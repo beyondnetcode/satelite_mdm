@@ -24,7 +24,7 @@
 - **Versión:** 0.2.0
 - **Estado:** Borrador
 - **Autor:** Arquitectura MDM (aarroyo)
-- **Producto:** MDM — Master Data Management, alojado provisionalmente en `organizacion-unilog` ([G-257](../../GAPS.md))
+- **Producto:** MDM — Master Data Management, alojado en `organizacion-ssm` (antes `organizacion-unilog`, [D-050](../../DECISIONS.md#decisiones-locales); domicilio definitivo en [G-257](../../GAPS.md))
 - **Bounded Context:** MDM — maestro de organización y sede
 - **Capa Arquitectónica:** Dominio, Aplicación, Infraestructura y Presentación
 

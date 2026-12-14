@@ -1,4 +1,4 @@
-# Guía de Contribución — organizacion-unilog
+# Guía de Contribución — organizacion-ssm
 
 > **Estado:** Activo | **Propietario:** Organización S.A. | **Reglas:** S-06, S-16, S-18, SD-05, SD-07, SD-08
 
@@ -100,7 +100,7 @@ flowchart LR
 3. **Abre la propuesta como PR en `organizacion_arch`**, contra la fuente del estándar (`.harness/`), nunca contra una copia local. Si el cambio es una decisión técnica, lleva su ADR.
 
    ```bash
-   gh pr create --repo organizacion-peru/organizacion_arch --title "..." --body "Origen: organizacion-unilog, gap G-NNN"
+   gh pr create --repo organizacion-peru/organizacion_arch --title "..." --body "Origen: organizacion-ssm, gap G-NNN"
    ```
 
 4. **Cuando el núcleo acepte y publique**, sube la versión del plugin en `STANDARD_REF` y cierra el gap **con la evidencia enlazada**: el PR del núcleo, o el tag de la versión que lo trae.

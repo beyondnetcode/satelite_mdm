@@ -1,4 +1,4 @@
-# Reglas del núcleo Organización — organizacion-unilog
+# Reglas del núcleo Organización — organizacion-ssm
 
 Vinculantes en toda sesión de este repositorio, para agentes y humanos.
 

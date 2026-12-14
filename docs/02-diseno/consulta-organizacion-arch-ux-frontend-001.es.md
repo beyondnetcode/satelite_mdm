@@ -9,7 +9,7 @@
 > **Artefacto:** Informe de puntos por decidir (complementario de la Fase 2)
 > **Identificador:** `CN-SIL-001`
 > **Fase:** 2 — Diseño y Arquitectura
-> **Alcance:** satélite `organizacion-unilog` frente al estándar aceptado de `organizacion_arch`
+> **Alcance:** satélite `organizacion-ssm` (antes `organizacion-unilog`) frente al estándar aceptado de `organizacion_arch`
 > **Fecha:** 2026-10-22
 > **Estado:** Borrador — para decisión del propietario de SIL. Si decide llevar algún punto al estándar, sigue el camino de [Contribuir al núcleo](../../CONTRIBUTING.md#contribuir-al-núcleo): este repositorio no puede editarlo (S-16).
 > **Plantilla canónica:** ninguna; el estándar no tiene plantilla de informe de puntos por decidir
