@@ -138,7 +138,7 @@ const DESTINATIONS: readonly SystemEntry[] = [
     label: 'Studio',
     // «Configuración de MDM» (Studio, D-053): marca, nodo de comunicación y red de MDM en el tenant. Hoy la ve todo rol; quién
     // puede entrar se decidirá después (G-654).
-    items: [{ path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'build' }],
+    items: [{ path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'settings' }],
   },
 ];
 
@@ -196,6 +196,7 @@ export function MdmShell({
       destinations={destinationsFor(session.can)}
       signIn={{ fullName: session.displayName, roleLabel: MDM_ROLE_LABEL[session.role], site, ...(businessUnit === undefined ? {} : { businessUnit }) }}
       screenKey={mdmScreenKey}
+      settingsLink={{ to: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.headerLink }}
     >
       {/* Centrada en la ventana, no en el hueco que deja el riel (G-803). */}
       <div className="w-full window-column-400">{children}</div>

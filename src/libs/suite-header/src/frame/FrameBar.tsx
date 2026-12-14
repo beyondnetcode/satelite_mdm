@@ -174,13 +174,24 @@ export function BarActions({
   systemName,
   signIn,
   accountExtras,
+  settingsLink,
   notifications,
-}: Pick<SystemFrameProps, 'systemName' | 'signIn' | 'accountExtras'> & { readonly notifications: boolean }) {
+}: Pick<SystemFrameProps, 'systemName' | 'signIn' | 'accountExtras'> & {
+  readonly settingsLink: SystemFrameProps['settingsLink'] | undefined;
+  readonly notifications: boolean;
+}) {
   const frame = useSystemFrame();
   return (
     <>
       {signIn !== undefined && <SignInIndicator signIn={signIn} />}
       {notifications && <NotificationsButton />}
+      {settingsLink !== undefined && (
+        <Tooltip text={settingsLink.label}>
+          <Link to={settingsLink.to} aria-label={settingsLink.label} className={iconButtonStyles()}>
+            <Icon name="settings" />
+          </Link>
+        </Tooltip>
+      )}
       <HelpButton />
       <AccountMenu
         currentSystem={systemName}

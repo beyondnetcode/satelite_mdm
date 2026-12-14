@@ -1,6 +1,8 @@
 /** Textos de «Configuración de MDM» (Studio, D-053). */
 export const CONFIGURATION_TEXTS = {
   title: 'Configuración de MDM',
+  /** Nombre del botón de la cabecera que abre esta pantalla. */
+  headerLink: 'Studio: configuración de MDM',
   tenant: (name: string, code: string) => `Tenant: ${name} (${code}). Lo que configures aquí aplica solo a MDM en este tenant.`,
   unavailable: 'Este anfitrión no entrega la configuración del tenant: MDM usa sus valores de fábrica.',
   inherit: 'Heredar de Studio',
