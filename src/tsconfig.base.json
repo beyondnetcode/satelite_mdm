@@ -29,8 +29,6 @@
       "@sil/ui-tokens": ["./libs/ui-tokens/src/index.ts"],
       "@suite/contracts": ["./libs/suite-contracts/src/index.ts"],
       "@suite/header": ["./libs/suite-header/src/index.ts"],
-      "@suite/mock": ["./libs/suite-mock/src/index.ts"],
-      "@suite/shell": ["./libs/suite-shell/src/index.ts"]
     }
   }
 }

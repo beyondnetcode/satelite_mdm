@@ -12,8 +12,8 @@ Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, co
 
 | Documento | Para qué |
 | :--- | :--- |
-| [Contrato de la API](../../../docs/03-construccion/MDM/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints, `ETag`, errores y catálogo de `code`; fuente mientras no haya OpenAPI ([G-258](../../../GAPS.md)) |
-| [Especificación técnica](../../../docs/03-construccion/MDM/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño, decisiones de construcción, pruebas y riesgos |
+| [Contrato de la API](../../../docs/03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints, `ETag`, errores y catálogo de `code`; fuente mientras no haya OpenAPI ([G-258](../../../GAPS.md)) |
+| [Especificación técnica](../../../docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño, decisiones de construcción, pruebas y riesgos |
 | [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | Modelo físico: esquema `mdm`, nombres, índices, `Version` como token |
 | [D-031](../../../DECISIONS.md#decisiones-locales) | Decisión que autoriza el CRUD |
 | [G-257](../../../GAPS.md) | Frontera de alojamiento de MDM pendiente en `organizacion_arch` |
@@ -103,7 +103,7 @@ export MDM_MIGRATIONS_CONNECTION='<cadena-de-conexión>'
 
 ## Contrato HTTP
 
-Resumen; el contrato completo está [aquí](../../../docs/03-construccion/MDM/contrato-api-organizacion-sede-mdm-001.es.md).
+Resumen; el contrato completo está [aquí](../../../docs/03-construccion/contrato-api-organizacion-sede-mdm-001.es.md).
 
 | Método | Ruta | Respuesta |
 | :--- | :--- | :--- |

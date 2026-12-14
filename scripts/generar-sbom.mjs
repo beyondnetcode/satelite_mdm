@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Genera el SBOM del build (ADR-0165 P-SEC-03, §2.4): inventario CycloneDX 1.5 de las dependencias de
- * producción del frontend, archivado junto al artefacto en `src/apps/sil-web/dist/sbom.cdx.json`.
+ * producción del frontend, archivado junto al artefacto en `src/apps/mdm-web/dist/sbom.cdx.json`.
  *
  * No usa `npm sbom`: con `overrides` que apuntan a una dependencia directa (`"react": "$react"`) omite en
  * silencio esos paquetes —medido aquí: salían 5 componentes sin `react`, `react-dom` ni `scheduler`—, y un
@@ -16,7 +16,7 @@ import { resolve } from 'node:path';
 
 const raiz = resolve(import.meta.dirname, '..');
 const src = resolve(raiz, 'src');
-const dist = resolve(src, 'apps/sil-web/dist');
+const dist = resolve(src, 'apps/mdm-web/dist');
 
 // Sin `shell`: con npm se reutiliza el ejecutable que lanzó el script; solo se cae a `npm` si se ejecuta suelto.
 const lsArgs = ['ls', '--omit=dev', '--all', '--json'];
@@ -46,7 +46,7 @@ const sbom = {
   bomFormat: 'CycloneDX',
   specVersion: '1.5',
   version: 1,
-  metadata: { timestamp: new Date().toISOString(), component: { type: 'application', name: 'sil-web', version: tree.version ?? '0.0.0' } },
+  metadata: { timestamp: new Date().toISOString(), component: { type: 'application', name: 'mdm-web', version: tree.version ?? '0.0.0' } },
   components: packages.map((pkg) => ({
     type: 'library',
     name: pkg.name,
@@ -67,4 +67,4 @@ if (missing.length > 0) {
 
 mkdirSync(dist, { recursive: true });
 writeFileSync(resolve(dist, 'sbom.cdx.json'), `${JSON.stringify(sbom, null, 2)}\n`, 'utf8');
-console.log(`SBOM CycloneDX con ${packages.length} componentes en src/apps/sil-web/dist/sbom.cdx.json`);
+console.log(`SBOM CycloneDX con ${packages.length} componentes en src/apps/mdm-web/dist/sbom.cdx.json`);

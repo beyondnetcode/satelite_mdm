@@ -12,7 +12,7 @@
     "test:all": "nx run-many -t test",
     "typecheck:all": "nx run-many -t typecheck",
     "lint:all": "nx run-many -t lint",
-    "dev:sil-web": "nx run sil-web:serve",
+    "dev:mdm-web": "nx run mdm-web:serve",
     "tokens:generate": "node libs/ui-tokens/scripts/build-tokens.mjs",
     "tokens:check": "node libs/ui-tokens/scripts/build-tokens.mjs --check",
     "bundle:check": "node ../scripts/presupuesto-bundle.mjs",

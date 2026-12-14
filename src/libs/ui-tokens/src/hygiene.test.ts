@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * encuentra el patrón: es la puerta que impide que el sistema se erosione sin que nadie lo vea.
  */
 const SRC = resolve(import.meta.dirname, '../../..');
-const ROOTS = ['libs', 'apps/sil-web/src'];
+const ROOTS = ['libs', 'apps/mdm-web/src'];
 const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', 'testing', 'ui-tokens']);
 
 function sources(folder: string): string[] {
