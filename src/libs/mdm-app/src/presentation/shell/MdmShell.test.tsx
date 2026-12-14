@@ -19,6 +19,18 @@ function frameBar(): HTMLElement {
 }
 
 describe('Marco de MDM: el mismo riel que SIL (UI-MDM-001 §3.1, G-584)', () => {
+  it('la cabecera lleva un acceso fijo a Studio, antes de «Ayuda», en todos los tamaños (D-053)', async () => {
+    for (const width of [WIDTHS.compact, WIDTHS.expanded]) {
+      const { unmount } = renderMdm({ path: '/mdm/servicios', width });
+      await screen.findByRole('heading', { level: 1, name: 'Servicios' });
+      const studio = within(frameBar()).getByRole('link', { name: 'Studio: configuración de MDM' });
+      expect(studio).toHaveAttribute('href', '/mdm/configuracion');
+      const help = within(frameBar()).getByRole('button', { name: 'Ayuda' });
+      expect(studio.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      unmount();
+    }
+  });
+
   it('el riel agrupa los veintitrés destinos de quien administra en Partes, Ubicaciones, Comercio exterior, Servicios, Configuración y Studio, con «Servicios» activo', async () => {
     renderMdm({ path: '/mdm/servicios' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();

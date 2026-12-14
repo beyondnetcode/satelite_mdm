@@ -27,6 +27,11 @@ export interface SystemFrameProps {
   readonly signIn?: SignInDetails | undefined;
   /** Ítems que el sistema añade al menú de cuenta antes de «Cerrar sesión» (p. ej. herramientas del prototipo, R-11). */
   readonly accountExtras?: ReactNode;
+  /**
+   * Acceso fijo a la configuración del sistema en el tenant (Studio, D-053): un botón de icono en la cabecera, antes de
+   * «Ayuda», siempre a la vista. Sin él, no se pinta.
+   */
+  readonly settingsLink?: { readonly to: string; readonly label: string };
   /** Muestra la campana de la suite (por omisión, sí). */
   readonly notifications?: boolean;
   /**

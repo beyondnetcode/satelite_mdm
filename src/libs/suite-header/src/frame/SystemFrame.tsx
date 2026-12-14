@@ -75,7 +75,7 @@ export function SystemFrame(props: SystemFrameProps) {
             menuOpen={menuOpen}
             scrolled={scrolled}
           >
-            <BarActions systemName={systemName} signIn={props.signIn} accountExtras={props.accountExtras} notifications={props.notifications ?? true} />
+            <BarActions systemName={systemName} signIn={props.signIn} accountExtras={props.accountExtras} settingsLink={props.settingsLink} notifications={props.notifications ?? true} />
           </TopBar>
         )}
         {!hidesBar && compact && <FrameChip signIn={props.signIn} />}
