@@ -1,5 +1,6 @@
 import { withResponseValidation } from '@mdm/contracts';
 import type { NetworkSettings } from '@suite/contracts';
+import type { CommunicationNode } from '@suite/studio';
 import { PageLoading } from '@suite/ui';
 import { lazy, Suspense, useMemo, type ComponentType, type ReactNode } from 'react';
 import { MdmGatewayContext } from '../application/gateway-context.ts';
@@ -19,6 +20,8 @@ export interface MdmGatewayProviderProps {
   readonly settings: NetworkSettings;
   /** Quién escribe: queda en la auditoría del mock; con HTTP lo deriva el servidor de la sesión. */
   readonly actor: string;
+  /** Nodo de comunicación del tenant (Studio, D-053): origen de datos, base y tope. Sin él, los de fábrica. */
+  readonly node?: CommunicationNode | null;
 }
 
 type MockProvider = ComponentType<MdmGatewayProviderProps>;
@@ -35,16 +38,26 @@ const LazyMock: MockProvider | null =
     ? null
     : lazy(() => import('./MockMdmGatewayProvider.tsx').then((module) => ({ default: module.MockMdmGatewayProvider })));
 
-function HttpMdmGatewayProvider({ children }: Pick<MdmGatewayProviderProps, 'children'>) {
+function HttpMdmGatewayProvider({ children, baseUrl, timeoutMs }: Pick<MdmGatewayProviderProps, 'children'> & { readonly baseUrl: string; readonly timeoutMs: number | undefined }) {
   // La base es la del BFF de MDM (ADR-0246 D4): el mismo origen; la sesión viaja en su cookie.
-  const gateway = useMemo(() => withResponseValidation(createHttpMdmGateway(createHttpTransport({ baseUrl: MDM_BFF_BASE }))), []);
+  const gateway = useMemo(
+    () => withResponseValidation(createHttpMdmGateway(createHttpTransport({ baseUrl, ...(timeoutMs === undefined ? {} : { timeoutMs }) }))),
+    [baseUrl, timeoutMs],
+  );
   return <MdmGatewayContext value={gateway}>{children}</MdmGatewayContext>;
 }
 
 export function MdmGatewayProvider(props: MdmGatewayProviderProps) {
-  if (import.meta.env.VITE_MDM_DATA_SOURCE === 'http') return <HttpMdmGatewayProvider>{props.children}</HttpMdmGatewayProvider>;
+  const node = props.node ?? null;
   const Mock = registeredMock ?? LazyMock;
-  if (Mock === null) return null;
+  // El nodo del tenant elige el origen; un build `http` no lleva el mock y siempre habla con la API.
+  if (import.meta.env.VITE_MDM_DATA_SOURCE === 'http' || node?.dataSource === 'http' || Mock === null) {
+    return (
+      <HttpMdmGatewayProvider baseUrl={node?.baseUrl ?? MDM_BFF_BASE} timeoutMs={node?.timeoutMs}>
+        {props.children}
+      </HttpMdmGatewayProvider>
+    );
+  }
   return (
     <Suspense fallback={<PageLoading />}>
       <Mock {...props} />

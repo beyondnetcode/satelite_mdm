@@ -47,7 +47,8 @@ describe('sesión de MDM', () => {
     expect(consultor?.role).toBe('CONSULTOR');
     if (consultor === undefined) return;
     const now = Date.parse('2026-12-14T08:00:00-05:00');
-    const session = createMdmSession(consultor, now);
+    const session = createMdmSession(consultor, { code: 'ACME', name: 'Acme Corporación' }, now);
+    expect(session.tenant).toEqual({ code: 'ACME', name: 'Acme Corporación' });
     expect(session.profiles).toEqual([{ profileId: 'carlos.vega:MDM:PIURA', system: 'MDM', role: 'CONSULTOR', site: 'Piura' }]);
     expect(session.expiresAt).toBe('2026-12-14T16:00:00-05:00');
   });
@@ -56,7 +57,7 @@ describe('sesión de MDM', () => {
     const analista = findTestUser('rosa.medina');
     if (analista === undefined) throw new Error('falta la analista de prueba');
     const now = Date.parse('2026-12-14T08:00:00-05:00');
-    globalThis.sessionStorage.setItem(MDM_SESSION_KEY, JSON.stringify(createMdmSession(analista, now)));
+    globalThis.sessionStorage.setItem(MDM_SESSION_KEY, JSON.stringify(createMdmSession(analista, undefined, now)));
     expect(readSession(globalThis.sessionStorage, now + 1000)?.user.id).toBe('rosa.medina');
     expect(readSession(globalThis.sessionStorage, now + 9 * 60 * 60 * 1000)).toBeNull();
     globalThis.sessionStorage.setItem(MDM_SESSION_KEY, '{no es json');

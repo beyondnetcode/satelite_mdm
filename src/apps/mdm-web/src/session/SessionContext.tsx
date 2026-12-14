@@ -1,20 +1,20 @@
-import type { SuiteSession } from '@suite/contracts';
+import type { SignInTenant, SuiteSession } from '@suite/contracts';
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { createMdmSession, readSession, writeSession, type MdmTestUser } from './mdm-session.ts';
 
 interface Session {
   readonly session: SuiteSession | null;
-  readonly signIn: (user: MdmTestUser) => void;
+  readonly signIn: (user: MdmTestUser, tenant: SignInTenant) => void;
   readonly signOut: () => void;
 }
 
 const Context = createContext<Session | null>(null);
 
-/** Sesión de MDM autónomo (D-051): se lee una vez de `sessionStorage` y se escribe al entrar y al salir. */
+/** Sesión de MDM autónomo (D-051), siempre en un tenant (D-053): se lee una vez de `sessionStorage` y se escribe al entrar y al salir. */
 export function SessionProvider({ children }: { readonly children: ReactNode }) {
   const [session, setSession] = useState(() => readSession(globalThis.sessionStorage));
-  const signIn = useCallback((user: MdmTestUser) => {
-    const next = createMdmSession(user);
+  const signIn = useCallback((user: MdmTestUser, tenant: SignInTenant) => {
+    const next = createMdmSession(user, tenant);
     writeSession(globalThis.sessionStorage, next);
     setSession(next);
   }, []);

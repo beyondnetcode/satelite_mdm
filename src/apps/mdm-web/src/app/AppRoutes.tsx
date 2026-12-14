@@ -1,5 +1,3 @@
-import { readNetworkSettings } from '@suite/contracts';
-import { useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { useSession } from '../session/SessionContext.tsx';
 import { MdmHost } from './MdmHost.tsx';
@@ -9,9 +7,8 @@ import { SignInPage } from './SignInPage.tsx';
 function MdmRoute() {
   const { session } = useSession();
   const location = useLocation();
-  const [settings] = useState(() => readNetworkSettings(location.search));
   if (session === null) return <Navigate to="/acceso" replace state={{ from: `${location.pathname}${location.search}` }} />;
-  return <MdmHost session={session} settings={settings} />;
+  return <MdmHost session={session} search={location.search} />;
 }
 
 /**

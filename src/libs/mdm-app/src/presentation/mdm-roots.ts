@@ -161,6 +161,9 @@ export function organizationEstablishmentsPath(partyId: string): string {
 /** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes; grupo Configuración. */
 export const TENANTS_PATH = `/${MDM_ROOT}/inquilinos`;
 
+/** «Configuración de MDM» (Studio, D-053): lo propio de MDM en el tenant vigente. */
+export const CONFIGURATION_PATH = `/${MDM_ROOT}/configuracion`;
+
 /** Pestañas de la ficha del Tenant: forman parte de la URL (`/mdm/inquilinos/{id}/sedes`). */
 export const TENANT_TABS = ['datos', 'sedes'] as const;
 export type TenantTab = (typeof TENANT_TABS)[number];

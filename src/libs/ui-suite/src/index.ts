@@ -33,6 +33,7 @@ export { ActiveStatus } from './ActiveStatus.tsx';
 export { EmptyState } from './EmptyState.tsx';
 export { Logo, versionForBackground, type LogoBackground, type LogoShape, type LogoSize, type ColorVersion } from './brand/Logo.tsx';
 export { LOGO_IS_PLACEHOLDER } from './brand/assets.tsx';
+export { BrandingContext, DEFAULT_BRANDING, brandInitials, useBranding, type Branding } from './brand/branding.tsx';
 export { Checkbox } from './Checkbox.tsx';
 export { RadioGroup, type RadioOption } from './RadioGroup.tsx';
 export { useFocusOnTitle } from './use-focus-on-title.ts';

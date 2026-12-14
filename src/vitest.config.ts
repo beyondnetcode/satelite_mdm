@@ -17,6 +17,7 @@ export default defineConfig({
       '@suite/ui': resolve(import.meta.dirname, 'libs/ui-suite/src/index.ts'),
       '@suite/http': resolve(import.meta.dirname, 'libs/suite-http/src/index.ts'),
       '@suite/zip': resolve(import.meta.dirname, 'libs/suite-zip/src/index.ts'),
+      '@suite/studio': resolve(import.meta.dirname, 'libs/suite-studio/src/index.ts'),
       '@suite/locale': resolve(import.meta.dirname, 'libs/suite-locale/src/index.ts'),
       '@suite/contracts': resolve(import.meta.dirname, 'libs/suite-contracts/src/index.ts'),
       '@suite/header': resolve(import.meta.dirname, 'libs/suite-header/src/index.ts'),
