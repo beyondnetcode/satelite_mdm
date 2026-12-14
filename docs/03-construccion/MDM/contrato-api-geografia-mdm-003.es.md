@@ -8,32 +8,32 @@
 
 > **Código:** `API-MDM-003`
 > **Fase:** 3 — Construcción (diseño de contrato; **sin implementación**)
-> **Sistema:** MDM, contexto `Geography`, alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
-> **Deriva de:** [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) · [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local de implementación) · [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, núcleo)
-> **Decisiones que lo enmarcan:** [D-047](../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
-> **Modelo de datos:** [MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)
+> **Sistema:** MDM, contexto `Geography`, alojado provisionalmente en este satélite ([D-027](../../../DECISIONS.md#decisiones-locales), [G-257](../../../GAPS.md))
+> **Deriva de:** [PRD-MDM-002](../../01-concepcion/MDM/prd-mdm-002.es.md) · [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local de implementación) · [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, núcleo)
+> **Decisiones que lo enmarcan:** [D-047](../../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
+> **Modelo de datos:** [MD-MDM-003](../../02-diseno/MDM/modelo-datos-geografia-mdm-003.es.md)
 > **Documento máquina:** [OpenAPI 3.1](./openapi-geografia-mdm-003.yaml), fuente del mock del frontend
-> **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
+> **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../../DECISIONS.md#decisiones-locales), consecuencia 3). Hub del área: [MDM — Datos Maestros](../../02-diseno/MDM/hub-mdm.es.md)
 
 ---
 
-**Convención de idioma.** La prosa está en español (SD-08). Rutas, campos JSON, enumeraciones, eventos y valores de `code` van en inglés ([D-025](../../DECISIONS.md#decisiones-locales)).
+**Convención de idioma.** La prosa está en español (SD-08). Rutas, campos JSON, enumeraciones, eventos y valores de `code` van en inglés ([D-025](../../../DECISIONS.md#decisiones-locales)).
 
 **Fuente de verdad.** Este documento fija las reglas y su porqué; el [OpenAPI](./openapi-geografia-mdm-003.yaml) fija la forma exacta (tipos, longitudes, enumeraciones). Si discrepan, es un defecto de este Borrador y se corrigen los dos a la vez.
 
-**Qué vincula.** La norma es [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`), con sus decisiones D1 a D8. [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) está en `Borrador`: sus D1 a D12 se citan como **trazabilidad de diseño**, no como norma (SD-03). Lo que este contrato añade a ambos está marcado como **propuesta** y tiene su gap en §11.
+**Qué vincula.** La norma es [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`), con sus decisiones D1 a D8. [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) está en `Borrador`: sus D1 a D12 se citan como **trazabilidad de diseño**, no como norma (SD-03). Lo que este contrato añade a ambos está marcado como **propuesta** y tiene su gap en §11.
 
 ## 1. Alcance
 
-Primera etapa de [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) (requisitos **Must** y **Should**):
+Primera etapa de [PRD-MDM-002](../../01-concepcion/MDM/prd-mdm-002.es.md) (requisitos **Must** y **Should**):
 
 | Dentro | Fuera |
 | :--- | :--- |
-| Países ISO 3166-1 (alfa-2 canónico, alfa-3 y numérico) y su **política territorial**: escalera de niveles y uso del código postal | Coordenadas de cada dirección y geocodificación (RF-GEO-015, RF-GEO-016): etapa posterior, con ADR de proveedor ([G-614](../../GAPS.md)) |
+| Países ISO 3166-1 (alfa-2 canónico, alfa-3 y numérico) y su **política territorial**: escalera de niveles y uso del código postal | Coordenadas de cada dirección y geocodificación (RF-GEO-015, RF-GEO-016): etapa posterior, con ADR de proveedor ([G-614](../../../GAPS.md)) |
 | Divisiones administrativas de cualquier país; en el Perú, departamento, provincia y distrito con ubigeo INEI canónico | Búsqueda por proximidad (MDM-002 D11): reservada para la etapa posterior |
 | Búsqueda por código de cualquier esquema, por nombre normalizado, por prefijo de ruta, por padre y «tal como era» en una fecha | Lugares de tipo `Locality` (centros poblados, ciudades de GeoNames): el alta responde `422` `geo.place.type_not_supported` (PRD §5.2) |
-| Nombres oficiales, alternativos y transliterados por idioma | La dirección como dato de la organización (calle, número): sigue en [API-MDM-002](./contrato-api-party-mdm-002.es.md); su paso a `geoPlaceId` es [G-615](../../GAPS.md) |
-| Códigos oficiales con esquema, autoridad, vigencia y fuente; correspondencias entre esquemas | Publicación de `GeoPlaceEvent` (se describe en §9; no se emite hasta que haya outbox, [G-312](../../GAPS.md)) |
+| Nombres oficiales, alternativos y transliterados por idioma | La dirección como dato de la organización (calle, número): sigue en [API-MDM-002](./contrato-api-party-mdm-002.es.md); su paso a `geoPlaceId` es [G-615](../../../GAPS.md) |
+| Códigos oficiales con esquema, autoridad, vigencia y fuente; correspondencias entre esquemas | Publicación de `GeoPlaceEvent` (se describe en §9; no se emite hasta que haya outbox, [G-312](../../../GAPS.md)) |
 | Sucesión territorial con revisión humana y lista de direcciones afectadas | Códigos propios de aduanas (aduana, depósito temporal de SUNAT), PRD §5.2 |
 | Lugares de comercio exterior UN/LOCODE (funciones, estado UNECE) y lugares propios `ORG-SITE` | Exportación masiva del catálogo a terceros: la hace XMS ([ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md), `Aceptado`) |
 | Zonas postales con relación M:N a lugares | — |
@@ -54,13 +54,13 @@ Se conservan las de [API-MDM-002](./contrato-api-party-mdm-002.es.md) §2 salvo 
 | Motivo | Las acciones (`deactivate`, `reactivate`, `move`, `expire`, `reject`, `resolve`) aceptan `{ "reason" }` de hasta 500 caracteres; en `move`, `reject` y la corrección del nombre oficial es **obligatorio**, porque cambian algo que otros ya usan |
 | Normalización de códigos oficiales | Recorte, mayúsculas invariantes y sin espacios internos (`PE CLL` → `PECLL`). Después, el valor debe cumplir el `valuePattern` de su esquema (§5.7) |
 | Normalización de nombres para buscar | Recorte, espacios colapsados, mayúsculas invariantes y **sin diacríticos** (descomposición NFD y descarte de marcas): `Áncash` → `ANCASH`, `Ñuñoa` → `NUNOA`. El nombre oficial se guarda y se devuelve **tal cual**, con tildes (RNF-GEO-03) |
-| Vigencias | Intervalo cerrado `[validFrom, validTo]`; `validTo` `null` es indefinido. «Hoy» se calcula en `America/Lima` (supuesto heredado, [G-575](../../GAPS.md)) y se publica como `isCurrent` |
+| Vigencias | Intervalo cerrado `[validFrom, validTo]`; `validTo` `null` es indefinido. «Hoy» se calcula en `America/Lima` (supuesto heredado, [G-575](../../../GAPS.md)) y se publica como `isCurrent` |
 | Fecha de consulta | `asOf` (`date`) en las lecturas devuelve el catálogo **tal como era** ese día: lugares, códigos, nombres y padres vigentes en esa fecha (RF-GEO-009). Ausente, hoy |
 | Nada se borra | No hay `DELETE` en este contrato. Un lugar se desactiva o pasa a `Historical` por sucesión; un código, un nombre, una correspondencia o una zona postal se **vencen** (RN-GEO-02) |
 
 ### 2.1 Concurrencia optimista: qué versión protege cada escritura
 
-**Una transacción, un agregado** ([ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md), `Aceptado`): toda mutación sube la `version` entera del agregado, que es su `ETag` y la `sequence` de su evento (MDM-002 D3, `Borrador`; misma regla que [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) D4, `Borrador`).
+**Una transacción, un agregado** ([ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md), `Aceptado`): toda mutación sube la `version` entera del agregado, que es su `ETag` y la `sequence` de su evento (MDM-002 D3, `Borrador`; misma regla que [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) D4, `Borrador`).
 
 | Agregado | Recursos HTTP que lo mutan | `ETag` |
 | :--- | :--- | :--- |
@@ -120,7 +120,7 @@ El país se busca por alfa-2 aunque esté `Historical`: un documento antiguo sig
 | PL-12 | `POST /places/{placeId}/move` | Reubica el padre para **corregir un error de carga**; solo lugares sin hijos | A | Lugar | `204` | `400`, `404`, `409`, `412`, `422`, `428` |
 | PL-13 | `PUT /places/{placeId}/geo-reference` | Fija o corrige el punto de referencia (WGS 84) con su fuente | M | Lugar | `204` | `400`, `404`, `409`, `412`, `422`, `428` |
 
-**`Historical` solo por sucesión** (propuesta, [G-621](../../GAPS.md)). Este contrato no ofrece un verbo para pasar un lugar a `Historical` directamente: lo hace la aplicación de una sucesión aprobada (§3.5), que deja la constancia de la norma legal y de los sucesores (MDM-002 D6). `Inactive` es el estado reversible que RF-GEO-007 pide y que MDM-002 D3 no nombra.
+**`Historical` solo por sucesión** (propuesta, [G-621](../../../GAPS.md)). Este contrato no ofrece un verbo para pasar un lugar a `Historical` directamente: lo hace la aplicación de una sucesión aprobada (§3.5), que deja la constancia de la norma legal y de los sucesores (MDM-002 D6). `Inactive` es el estado reversible que RF-GEO-007 pide y que MDM-002 D3 no nombra.
 
 **Reubicar no es reasignar.** Un cambio territorial real (un distrito que pasa a otra provincia por ley) es una sucesión de tipo `Reassignment`. PL-12 solo corrige un padre mal cargado y exige que el lugar no tenga hijos (`409` `geo.place.has_children`): la ruta materializada de los descendientes cambiaría y eso tocaría más de un agregado.
 
@@ -157,12 +157,12 @@ Ninguna correspondencia se deduce del código (RN-GEO-04): el ejemplo de RF-GEO-
 | SU-06 | `GET /successions/{successionId}/affected-addresses` | Direcciones afectadas, paginadas; filtro `reviewStatus` | L | — | `200` | `400`, `404` |
 | SU-07 | `POST /successions/{successionId}/affected-addresses/{reviewId}/resolve` | Registra la decisión sobre una dirección: `Reassign` a un lugar sucesor o `Keep` | A | Sucesión | `204` | `400`, `404`, `409`, `412`, `422`, `428` |
 
-**Revisión humana, sin reasignación automática** ([ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) D5, [D-048](../../DECISIONS.md#decisiones-locales)):
+**Revisión humana, sin reasignación automática** ([ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) D5, [D-048](../../../DECISIONS.md#decisiones-locales)):
 
 1. **Proponer** (SU-02) no cambia ningún lugar. Mientras la sucesión esté `Proposed`, los lugares que participan rechazan `move`, `deactivate`, `reactivate`, el vencimiento de su código canónico y una segunda propuesta con `409` `geo.succession.pending_review`.
 2. **Aprobar** (SU-04) escribe solo la sucesión (`Approved`) y la lista de direcciones afectadas. Los sucesores deben existir y estar `Active` (`409` `geo.succession.successor_not_active`): un distrito nuevo se da de alta antes con PL-03 y `validFrom` = fecha de efecto.
 3. **Aplicar** es un paso posterior, **un lugar por transacción** e idempotente: los predecesores que no continúan pasan a `Historical` con `validTo` = día anterior a la fecha de efecto y apuntan a sus sucesores; en `Recoding` se vence el código antiguo y se añade el nuevo; en `Rename`, el nombre. Cuando todos los lugares están aplicados, la sucesión pasa a `Applied`. SU-03 informa el avance (`appliedParticipantCount`).
-4. **Revisar las direcciones** (SU-06, SU-07): cada dirección queda `Pending` hasta que una persona decide. La decisión se registra aquí con actor e instante; el cambio de la dirección lo ejecuta el maestro de partes con su propia versión ([API-MDM-002](./contrato-api-party-mdm-002.es.md) P-19), porque es otro agregado. Mientras las direcciones no lleven `geoPlaceId` ([G-615](../../GAPS.md)), la lista se calcula comparando el `ubigeo` de texto con los códigos `UBIGEO-INEI` de los predecesores ([G-625](../../GAPS.md)).
+4. **Revisar las direcciones** (SU-06, SU-07): cada dirección queda `Pending` hasta que una persona decide. La decisión se registra aquí con actor e instante; el cambio de la dirección lo ejecuta el maestro de partes con su propia versión ([API-MDM-002](./contrato-api-party-mdm-002.es.md) P-19), porque es otro agregado. Mientras las direcciones no lleven `geoPlaceId` ([G-615](../../../GAPS.md)), la lista se calcula comparando el `ubigeo` de texto con los códigos `UBIGEO-INEI` de los predecesores ([G-625](../../../GAPS.md)).
 
 | Tipo | Predecesores | Sucesores | `continues` del predecesor |
 | :--- | :--- | :--- | :--- |
@@ -185,7 +185,7 @@ Ninguna correspondencia se deduce del código (RN-GEO-04): el ejemplo de RF-GEO-
 
 Un lugar de comercio es un `GeoPlace` de tipo `TradeLocation` (MDM-002 D7): se lee también por PL-04 y se mantienen sus nombres y códigos por §3.2 y §3.3. Su padre es una división administrativa o el país del **mismo país** que su UN/LOCODE (`422` `geo.code.country_mismatch`). Un lugar propio tiene como padre un lugar con UN/LOCODE (`422` `geo.place.parent_level_invalid`) y un código `ORG-SITE` que empieza por ese UN/LOCODE (`PECLL-DT01`): nunca un código de cinco caracteres inventado (RN-GEO-09).
 
-**`usableInTradeDocuments`** se deriva: `true` si el lugar está `Active`, su estado UNECE es `AM`, `RL`, `AA`, `AC`, `AF`, `AI`, `AS` o `AQ`, y tiene alguna función distinta de `BORDER_CROSSING` (legado `B`) y de `NOT_OFFICIAL` (`0`). `RQ`, `RN` y `XX` nunca son utilizables (RN-GEO-08). Los lugares propios heredan el valor de su padre. El conjunto de estados es **supuesto** hasta confirmarlo con operaciones y aduanas ([G-628](../../GAPS.md)).
+**`usableInTradeDocuments`** se deriva: `true` si el lugar está `Active`, su estado UNECE es `AM`, `RL`, `AA`, `AC`, `AF`, `AI`, `AS` o `AQ`, y tiene alguna función distinta de `BORDER_CROSSING` (legado `B`) y de `NOT_OFFICIAL` (`0`). `RQ`, `RN` y `XX` nunca son utilizables (RN-GEO-08). Los lugares propios heredan el valor de su padre. El conjunto de estados es **supuesto** hasta confirmarlo con operaciones y aduanas ([G-628](../../../GAPS.md)).
 
 ### 3.7 Zonas postales
 
@@ -217,7 +217,7 @@ Un país cuya política dice `usesPostalCode: false` no admite zonas (`422` `geo
 - Una `SuccessionProposed` aceptada **no** aplica la sucesión: crea una sucesión `Proposed` (SU-02) que sigue su propia revisión.
 - Si el canónico cambió desde que se calcularon las diferencias (otro lote aplicado, una edición manual de un lugar afectado), aprobar responde `409` `geo.import.stale` y hay que recalcular subiendo de nuevo el archivo.
 - El mismo archivo (huella SHA-256) de la misma fuente no se sube dos veces (`409` `geo.import.duplicate_file`).
-- Tamaño máximo del archivo **propuesto**: 50 MB (`413`); formatos admitidos por fuente en el catálogo de esquemas, por definir ([G-627](../../GAPS.md)).
+- Tamaño máximo del archivo **propuesto**: 50 MB (`413`); formatos admitidos por fuente en el catálogo de esquemas, por definir ([G-627](../../../GAPS.md)).
 
 ### 3.9 Catálogo de esquemas de código y fuentes
 
@@ -242,13 +242,13 @@ Esquemas de la carga inicial (MDM-002 D4 y D7; [ADR-0266](https://github.com/org
 | `ISO-3166-1-A3` | ISO/MA | `Country` | — | `^[A-Z]{3}$` | — | No |
 | `ISO-3166-1-N` | ONU (vía ISO/MA) | `Country` | — | `^[0-9]{3}$` | — | No |
 | `ISO-3166-2` | ISO/MA | `AdministrativeDivision` | — | `^[A-Z]{2}-[A-Z0-9]{1,3}$` | `CountryAlpha2` | Sí, primer nivel fuera del Perú |
-| `UBIGEO-INEI` | INEI | `AdministrativeDivision` | `PE` | `^[0-9]{2}([0-9]{2}){0,2}$` | `ParentValue` | **Sí**, Perú ([D-048](../../DECISIONS.md#decisiones-locales)) |
+| `UBIGEO-INEI` | INEI | `AdministrativeDivision` | `PE` | `^[0-9]{2}([0-9]{2}){0,2}$` | `ParentValue` | **Sí**, Perú ([D-048](../../../DECISIONS.md#decisiones-locales)) |
 | `UBIGEO-RENIEC` | RENIEC | `AdministrativeDivision` | `PE` | `^[0-9]{2}([0-9]{2}){0,2}$` | `ParentValue` | No |
 | `UBIGEO-SUNAT` | SUNAT | `AdministrativeDivision` | `PE` | `^[0-9]{6}$` | — | No |
 | `UN-LOCODE` | UNECE | `TradeLocation` | — | `^[A-Z]{2}[A-Z2-9]{3}$` | `CountryAlpha2` | Sí, comercio exterior |
 | `ORG-SITE` | Organización | `TradeLocation` | — | `^[A-Z]{2}[A-Z2-9]{3}-[A-Z0-9]{1,10}$` | `ParentValue` (del UN/LOCODE del padre) | Sí, lugares propios |
 
-Fuentes de la carga inicial y su licencia ([D-048](../../DECISIONS.md#decisiones-locales) punto 4, [G-616](../../GAPS.md)): `ISO` y `UNECE` como `InternalOnly`; `INEI`, `RENIEC`, `SUNAT` y `SERPOST` como `InternalOnly` mientras su licencia de reutilización siga POR VERIFICAR; `ORG` (dato propio) como `Redistributable`.
+Fuentes de la carga inicial y su licencia ([D-048](../../../DECISIONS.md#decisiones-locales) punto 4, [G-616](../../../GAPS.md)): `ISO` y `UNECE` como `InternalOnly`; `INEI`, `RENIEC`, `SUNAT` y `SERPOST` como `InternalOnly` mientras su licencia de reutilización siga POR VERIFICAR; `ORG` (dato propio) como `Redistributable`.
 
 ## 4. Búsqueda y vistas
 
@@ -269,7 +269,7 @@ Fuentes de la carga inicial y su licencia ([D-048](../../DECISIONS.md#decisiones
 | `usableForAddresses` | Con `true`, solo lugares `Active` del nivel de dirección de su país (en el Perú, distrito): lo que RF-GEO-017 ofrece al registrar una dirección |
 | `view` | `minimal` (defecto en la lista) o `path` |
 | `sortBy` | `name` (defecto, por nombre normalizado), `path`, `updatedAt`; `sortOrder` `asc` o `desc`; desempate por `id` |
-| `page`, `pageSize` | Desde 1; 1 a 100 (defecto 20). Desplazamiento, como API-MDM-002 §4 ([G-571](../../GAPS.md)) |
+| `page`, `pageSize` | Desde 1; 1 a 100 (defecto 20). Desplazamiento, como API-MDM-002 §4 ([G-571](../../../GAPS.md)) |
 
 Respuesta: `{ "items", "page", "pageSize", "totalCount", "totalPages" }`. Un nombre nunca identifica un lugar (RN-GEO-06): cada elemento lleva la **ruta legible** (`displayPath`: «Lima › Lima › Perú») para distinguir homónimos como los dos Aco.
 
@@ -277,7 +277,7 @@ Respuesta: `{ "items", "page", "pageSize", "totalCount", "totalPages" }`. Un nom
 
 `GET /places/resolve?scheme=UBIGEO-INEI&value=150101&asOf=2026-10-24&view=path`
 
-- `value` es obligatorio; `scheme` es opcional. Sin `scheme`, si el valor existe en más de un esquema para lugares distintos (por ejemplo, un ubigeo de dos dígitos que INEI y RENIEC asignan a departamentos diferentes, divergencia POR VERIFICAR del [análisis](../01-concepcion/fuentes/analisis-geografia-mdm.es.md) §4), responde `409` `geo.code.ambiguous` con los esquemas candidatos en `detail`: el consumidor debe decir qué esquema exige su trámite (factor de decisión de MDM-002 §2).
+- `value` es obligatorio; `scheme` es opcional. Sin `scheme`, si el valor existe en más de un esquema para lugares distintos (por ejemplo, un ubigeo de dos dígitos que INEI y RENIEC asignan a departamentos diferentes, divergencia POR VERIFICAR del [análisis](../../01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md) §4), responde `409` `geo.code.ambiguous` con los esquemas candidatos en `detail`: el consumidor debe decir qué esquema exige su trámite (factor de decisión de MDM-002 §2).
 - Encuentra códigos **vencidos** y lugares **inactivos o históricos** (RF-GEO-001: «aunque esté desactivado o sucedido»). La respuesta añade `resolution`: `matchedCode` (con `isCurrent`), `placeStatus` y `successors` (los lugares que lo sucedieron, si es `Historical`), para que un consumidor con una referencia vieja la remapee (MDM-002 D11).
 - `404` si el par nunca existió.
 
@@ -486,7 +486,7 @@ Respuesta de SU-04:
 | `ImportBatch` | `id`, `sourceCode`, `sourceVersion`, `dataCutoffDate`, `format`, `countryCode` (alcance opcional), `fileName`, `fileSha256`, `fileSizeBytes`, `status`, `counts` (`added`, `changed`, `removed`, `successionProposed`, `errors`, `pendingDecisions`, `applied`, `failed`), `uploadedAt`, `uploadedBy`, `decidedAt`, `decidedBy`, `decisionReason`, `version` |
 | `ImportDiff` | `id`, `lineNumber`, `kind`, `targetPlaceId`, `schemeCode`, `codeValue`, `before` y `after` (objetos con los campos que cambian), `requiresDecision`, `decision`, `decidedBy`, `applyStatus` (`Pending`, `Applied`, `Failed`, `Skipped`), `applyError` |
 
-IM-02 recibe `file` (binario) y `metadata` (JSON con `sourceCode`, `sourceVersion`, `dataCutoffDate`, `format`, `countryCode`). `format` ∈ {`UNLOCODE_CSV`, `ISO3166_CSV`, `UBIGEO_INEI_CSV`, `UBIGEO_RENIEC_CSV`, `UBIGEO_SUNAT_CSV`, `POSTAL_CSV`}, **propuesta** hasta conocer los archivos reales ([G-627](../../GAPS.md)).
+IM-02 recibe `file` (binario) y `metadata` (JSON con `sourceCode`, `sourceVersion`, `dataCutoffDate`, `format`, `countryCode`). `format` ∈ {`UNLOCODE_CSV`, `ISO3166_CSV`, `UBIGEO_INEI_CSV`, `UBIGEO_RENIEC_CSV`, `UBIGEO_SUNAT_CSV`, `POSTAL_CSV`}, **propuesta** hasta conocer los archivos reales ([G-627](../../../GAPS.md)).
 
 ## 6. Errores de negocio
 
@@ -604,7 +604,7 @@ Portador JWT **RS256** contra el JWKS de UMS ([ADR-0157](https://github.com/orga
 
 ### 8.2 Autorización: tres permisos
 
-El responsable del catálogo existe por decisión ([ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) D6, [D-048](../../DECISIONS.md#decisiones-locales) punto 5) y **la autorización la concede UMS** ([ADR-0230](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0230-sesion-por-portador-carril-satelite-ums.es.md), `Aceptado`). Los nombres de permiso y de rol son **SUPUESTO** hasta que UMS los publique ([G-622](../../GAPS.md)):
+El responsable del catálogo existe por decisión ([ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) D6, [D-048](../../../DECISIONS.md#decisiones-locales) punto 5) y **la autorización la concede UMS** ([ADR-0230](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0230-sesion-por-portador-carril-satelite-ums.es.md), `Aceptado`). Los nombres de permiso y de rol son **SUPUESTO** hasta que UMS los publique ([G-622](../../../GAPS.md)):
 
 | Nivel | Permiso | Roles (SUPUESTO) | Operaciones |
 | :--- | :--- | :--- | :--- |
@@ -618,17 +618,17 @@ El responsable del catálogo existe por decisión ([ADR-0266](https://github.com
 
 ### 8.3 Licencias: uso interno, no redistribuible
 
-[ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) D7 y [D-048](../../DECISIONS.md#decisiones-locales) punto 4: mientras la licencia de una fuente no esté confirmada, su dato es de **uso interno** y no sale de la suite.
+[ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) D7 y [D-048](../../../DECISIONS.md#decisiones-locales) punto 4: mientras la licencia de una fuente no esté confirmada, su dato es de **uso interno** y no sale de la suite.
 
 - **Cada código, nombre y punto lleva su fuente** (`source`: `code`, `version`) y su licencia (`license`: `redistribution`, `attributionText`). La ficha `full` agrega la licencia más restrictiva del lugar.
 - **Clientes internos** (usuarios de la suite y cuentas de servicio de SIL, DT, MDM): ven todo.
-- **Clientes de distribución externa** (la cuenta de XMS que entrega a terceros —TMS, ERP, navieras— y cualquier futuro portal): **propuesta** de un permiso aparte `geo.read.external` ([G-623](../../GAPS.md)). Para ellos, la API **omite** los códigos, nombres y puntos `InternalOnly` y lo declara en `redactedSchemes` de cada lugar; filtrar o resolver **por** un esquema restringido (`scheme=UN-LOCODE`, `unLocode=`) responde `403` `geo.license.restricted`, porque la propia respuesta revelaría el dato.
+- **Clientes de distribución externa** (la cuenta de XMS que entrega a terceros —TMS, ERP, navieras— y cualquier futuro portal): **propuesta** de un permiso aparte `geo.read.external` ([G-623](../../../GAPS.md)). Para ellos, la API **omite** los códigos, nombres y puntos `InternalOnly` y lo declara en `redactedSchemes` de cada lugar; filtrar o resolver **por** un esquema restringido (`scheme=UN-LOCODE`, `unLocode=`) responde `403` `geo.license.restricted`, porque la propia respuesta revelaría el dato.
 - Los eventos (`GeoPlaceEvent`) que XMS reenvía a terceros siguen la misma regla de omisión (MDM-002 D10).
-- Pasar una fuente a `Redistributable` exige `confirmedOn` y `evidenceRef` (la confirmación escrita de UNECE o de ISO, [G-616](../../GAPS.md)) y el permiso **A**.
+- Pasar una fuente a `Redistributable` exige `confirmedOn` y `evidenceRef` (la confirmación escrita de UNECE o de ISO, [G-616](../../../GAPS.md)) y el permiso **A**.
 
 ## 9. Trazabilidad: endpoint → requisito → decisión → evento
 
-Decisiones: **0266-Dn** = [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, norma); **M2-Dn** = [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, trazabilidad de diseño). Los eventos son **propuesta** del contrato sobre M2-D11: un solo `GeoPlaceEvent` de transferencia de estado con `sequence` = `version` del lugar y el tipo de cambio en `changeKind`; los demás agregados publican el suyo cuando haya outbox ([G-312](../../GAPS.md)).
+Decisiones: **0266-Dn** = [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, norma); **M2-Dn** = [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, trazabilidad de diseño). Los eventos son **propuesta** del contrato sobre M2-D11: un solo `GeoPlaceEvent` de transferencia de estado con `sequence` = `version` del lugar y el tipo de cambio en `changeKind`; los demás agregados publican el suyo cuando haya outbox ([G-312](../../../GAPS.md)).
 
 | Endpoint | Requisitos | Reglas | Decisiones | Evento (`changeKind`) |
 | :--- | :--- | :--- | :--- | :--- |
@@ -656,7 +656,7 @@ Decisiones: **0266-Dn** = [ADR-0266](https://github.com/organizacion-peru/organi
 | SC-01 a SC-06 | RF-GEO-006 | RN-GEO-04 | 0266-D4; M2-D4 | Sin evento |
 | SL-01 a SL-04 | RF-GEO-020 | RN-GEO-05 | 0266-D7; M2-D10 | Sin evento |
 
-**Sin endpoint en este contrato:** RF-GEO-015 y RF-GEO-016 (etapa posterior, [G-614](../../GAPS.md)); RF-GEO-017 se completa en API-MDM-002 cuando la dirección lleve `geoPlaceId` ([G-615](../../GAPS.md)), usando PL-01 con `usableForAddresses` y PL-02.
+**Sin endpoint en este contrato:** RF-GEO-015 y RF-GEO-016 (etapa posterior, [G-614](../../../GAPS.md)); RF-GEO-017 se completa en API-MDM-002 cuando la dirección lleve `geoPlaceId` ([G-615](../../../GAPS.md)), usando PL-01 con `usableForAddresses` y PL-02.
 
 ## 10. Trazabilidad a ADR
 
@@ -665,16 +665,16 @@ Decisiones: **0266-Dn** = [ADR-0266](https://github.com/organizacion-peru/organi
 | [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) | `Aceptado` | La geografía es maestro de MDM; niveles por país; un lugar con identidad estable; códigos con autoridad y vigencia; ubigeo INEI, ISO 3166-1 alfa-2 y UN/LOCODE canónicos; revisión humana; responsable del catálogo; licencias con el dato; coordenadas por etapas |
 | [ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md) | `Aceptado` | Un agregado por transacción: versión propia por agregado; aplicación de sucesiones e importaciones un lugar por transacción |
 | [ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md) | `Aceptado` | Terceros por XMS; el contrato es de MDM como emisor |
-| [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) | `Aceptado` | Contexto propio con esquema `mdm_geo` ([MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)) |
+| [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) | `Aceptado` | Contexto propio con esquema `mdm_geo` ([MD-MDM-003](../../02-diseno/MDM/modelo-datos-geografia-mdm-003.es.md)) |
 | [ADR-0041](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/dotnet/0041-arquitectura-backend-canonica-dotnet.es.md) | `Aceptado` | Backend .NET con Minimal API y Problem Details |
 | [ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md) · [ADR-0230](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0230-sesion-por-portador-carril-satelite-ums.es.md) | `Aceptado` | Portador RS256; la autorización la concede UMS |
 | [ADR-0193](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0193-el-dato-personal-no-llega-al-log.es.md) | `Aceptado` | Sin datos personales en registros |
-| [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) | `Borrador` (local) | Detalle de implementación de ADR-0266; se cita como trazabilidad, no como norma |
-| [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | `Borrador` (local) | Versión entera como `ETag`; no vincula, se conserva como regla de D-031 |
+| [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) | `Borrador` (local) | Detalle de implementación de ADR-0266; se cita como trazabilidad, no como norma |
+| [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | `Borrador` (local) | Versión entera como `ETag`; no vincula, se conserva como regla de D-031 |
 
 ## 11. Gaps propuestos
 
-Propuestos para [GAPS.md](../../GAPS.md); este documento no lo edita.
+Propuestos para [GAPS.md](../../../GAPS.md); este documento no lo edita.
 
 | Gap | Resumen |
 | :--- | :--- |

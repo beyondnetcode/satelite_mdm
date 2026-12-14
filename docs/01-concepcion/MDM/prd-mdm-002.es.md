@@ -15,12 +15,12 @@
 > **Plantilla canónica:** `plantilla-prd` (Hub de Plantillas del estándar, S-01) · vista publicada 0.2.0, fuente `plantilla-prd-fuente.es.md`, plugin `organizacion-core` 1.107.0
 > **Deriva de:** [PRD-MDM-001](./prd-mdm-001.es.md) (MDM). Amplía el maestro de la suite con el «dónde»: las direcciones de organizaciones, establecimientos y clientes que PRD-MDM-001 registra pasan a referenciar un lugar de este catálogo
 > **Base de evidencia:** [análisis de fuentes y requisitos de geografía](./fuentes/analisis-geografia-mdm.es.md) (agente `organizacion-analyst`, «Diana»), con los requisitos candidatos R-GEO-01 a R-GEO-15 y las preguntas P-GEO-01 a P-GEO-13
-> **Decisiones que lo fundamentan:** [D-047](../../DECISIONS.md#decisiones-locales) · [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (ambas en redacción por Arquitectura) · [D-027](../../DECISIONS.md#decisiones-locales) · [D-043](../../DECISIONS.md#decisiones-locales)
-> **Hub del área:** [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
+> **Decisiones que lo fundamentan:** [D-047](../../../DECISIONS.md#decisiones-locales) · [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (ambas en redacción por Arquitectura) · [D-027](../../../DECISIONS.md#decisiones-locales) · [D-043](../../../DECISIONS.md#decisiones-locales)
+> **Hub del área:** [MDM — Datos Maestros](../../02-diseno/MDM/hub-mdm.es.md)
 
 ---
 
-La suite necesita un **lenguaje común para decir «dónde»**: dónde está la dirección fiscal de un cliente, dónde opera un establecimiento, desde qué puerto sale un contenedor y a qué país va. Este PRD dice, en lenguaje de negocio, qué problema resuelve el catálogo geográfico de MDM, para quién y cómo se sabrá que lo resuelve. **No diseña la solución:** el modelo y la elección de fuentes viven en [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) y en los artefactos de diseño que se enlazan en la [§11](#11-trazabilidad).
+La suite necesita un **lenguaje común para decir «dónde»**: dónde está la dirección fiscal de un cliente, dónde opera un establecimiento, desde qué puerto sale un contenedor y a qué país va. Este PRD dice, en lenguaje de negocio, qué problema resuelve el catálogo geográfico de MDM, para quién y cómo se sabrá que lo resuelve. **No diseña la solución:** el modelo y la elección de fuentes viven en [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) y en los artefactos de diseño que se enlazan en la [§11](#11-trazabilidad).
 
 ## Tabla de Navegación
 
@@ -44,7 +44,7 @@ La suite necesita un **lenguaje común para decir «dónde»**: dónde está la 
 
 - **Identificador:** `PRD-MDM-002`
 - **Producto:** MDM — Datos Maestros de la suite (catálogo geográfico)
-- **Suite:** Suite ORG. MDM sirve a toda la suite; el catálogo lo sitúa en `organizacion-scm` y aquí vive provisionalmente ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+- **Suite:** Suite ORG. MDM sirve a toda la suite; el catálogo lo sitúa en `organizacion-scm` y aquí vive provisionalmente ([D-027](../../../DECISIONS.md#decisiones-locales), [G-257](../../../GAPS.md))
 - **Sistema:** MDM
 - **Versión:** 0.1.0
 - **Estado:** Borrador
@@ -52,7 +52,7 @@ La suite necesita un **lenguaje común para decir «dónde»**: dónde está la 
 - **Aprobador de Negocio:** por designar — dueño funcional del catálogo geográfico de Organización (pregunta abierta [P-GEO-02](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio))
 - **Aprobador de Arquitectura:** por designar — Arquitectura MDM, con el Architecture Board
 - **Fecha de Aprobación:** — (pendiente de la puerta «Aprobación de Negocio»)
-- **Iniciativa en el tablero SDLC:** `PRD-MDM-002` en el [índice de iniciativas del satélite](../../reporting/data/initiatives-index.json) (S-25); fechas y avance real viven en el tablero
+- **Iniciativa en el tablero SDLC:** `PRD-MDM-002` en el [índice de iniciativas del satélite](../../../reporting/data/initiatives-index.json) (S-25); fechas y avance real viven en el tablero
 
 **Convenciones de este PRD.**
 
@@ -60,7 +60,7 @@ La suite necesita un **lenguaje común para decir «dónde»**: dónde está la 
 - `R-GEO-NN` son los requisitos candidatos y `P-GEO-NN` las preguntas para negocio del [análisis de fuentes](./fuentes/analisis-geografia-mdm.es.md); cada requisito de este PRD cita el candidato del que nace.
 - **Lugar** es cualquier entrada del catálogo: un país, una división administrativa (departamento, provincia, distrito, estado, comuna…) o un lugar de comercio exterior (puerto, aeropuerto, depósito interior…).
 - **Etapas, no fechas.** Coordenadas y geocodificación se escalonan en **primera etapa** y **etapa posterior**: la etapa expresa precedencia (qué debe existir antes), no calendario.
-- **SUPUESTO** marca lo que no tiene evidencia (SD-05); cada supuesto tiene su gap en [GAPS.md](../../GAPS.md) o se propone uno.
+- **SUPUESTO** marca lo que no tiene evidencia (SD-05); cada supuesto tiene su gap en [GAPS.md](../../../GAPS.md) o se propone uno.
 
 ## 2. Resumen Ejecutivo
 
@@ -74,7 +74,7 @@ El valor es que una dirección, un puerto o un país signifiquen lo mismo en MDM
 
 ## 3. Contexto y Problema
 
-- **Situación actual.** La dirección de un establecimiento o de un cliente guarda país, ubigeo opcional y departamento, provincia y distrito escritos a mano ([análisis §1](./fuentes/analisis-geografia-mdm.es.md#1-propósito)). SIL espera de MDM «puertos, depósitos y ubicaciones» como dato maestro transversal, sin código definido ([análisis §3](./fuentes/analisis-geografia-mdm.es.md#3-consumidores-y-código-que-necesita-cada-uno)). [DOM-MDM-002 §10](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#10-qué-se-adopta-del-mdm-original) dejó la geografía del MDM original «para más adelante» y [G-538](../../GAPS.md) pide decidir dónde vive y quién mantiene el ubigeo.
+- **Situación actual.** La dirección de un establecimiento o de un cliente guarda país, ubigeo opcional y departamento, provincia y distrito escritos a mano ([análisis §1](./fuentes/analisis-geografia-mdm.es.md#1-propósito)). SIL espera de MDM «puertos, depósitos y ubicaciones» como dato maestro transversal, sin código definido ([análisis §3](./fuentes/analisis-geografia-mdm.es.md#3-consumidores-y-código-que-necesita-cada-uno)). [DOM-MDM-002 §10](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#10-qué-se-adopta-del-mdm-original) dejó la geografía del MDM original «para más adelante» y [G-538](../../../GAPS.md) pide decidir dónde vive y quién mantiene el ubigeo.
 - **Problema.**
   1. **Direcciones que no se pueden validar.** Con el distrito en texto libre, la misma ubicación se escribe de varias formas y un homónimo (Aco de Concepción frente a Aco de Corongo) no se distingue ([análisis §4](./fuentes/analisis-geografia-mdm.es.md#4-casos-difíciles-del-perú)).
   2. **Tres ubigeos y ninguna decisión.** INEI, RENIEC y SUNAT usan «ubigeo» con codificaciones que pueden diferir; un comprobante con el código equivocado puede ser rechazado (riesgo RG-GEO-02 del análisis).
@@ -102,7 +102,7 @@ Cada métrica se puede comprobar con una consulta sobre el catálogo, sobre el m
 
 ### 5.1 Dentro del Alcance
 
-Según la decisión del propietario que recoge [D-047](../../DECISIONS.md#decisiones-locales):
+Según la decisión del propietario que recoge [D-047](../../../DECISIONS.md#decisiones-locales):
 
 - **Países** con su código ISO 3166-1 (alfa-2, alfa-3 y numérico), incluidos los retirados para que los documentos históricos sigan resolviendo su país.
 - **Escalera de niveles por país:** cada país declara sus niveles (número y nombre variables) y sus divisiones administrativas; en Perú, departamento, provincia y distrito con su **ubigeo**.
@@ -205,12 +205,12 @@ Prioridad: **Must** para la primera etapa; **Should** para lo que depende de una
 | ID | Requisito | Respaldo |
 | :--- | :--- | :--- |
 | RNF-GEO-01 | **Trazabilidad:** todo cambio del catálogo deja constancia de quién, cuándo, desde qué fuente y versión, y qué diferencia se aprobó; nada se borra físicamente | R-GEO-14; patrón de [PRD-MDM-001](./prd-mdm-001.es.md) RNF-MDM-01 |
-| RNF-GEO-02 | **Control de acceso:** solo personas autorizadas mantienen el catálogo, y aprobar diferencias de importación y sucesiones queda reservado al responsable | **SUPUESTO** (dueño funcional sin designar: [P-GEO-02](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio), [G-555](../../GAPS.md)) |
+| RNF-GEO-02 | **Control de acceso:** solo personas autorizadas mantienen el catálogo, y aprobar diferencias de importación y sucesiones queda reservado al responsable | **SUPUESTO** (dueño funcional sin designar: [P-GEO-02](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio), [G-555](../../../GAPS.md)) |
 | RNF-GEO-03 | **Fidelidad a la fuente:** el nombre y el código oficiales se conservan tal como los publica la autoridad; las búsquedas toleran tildes y mayúsculas sin alterar el dato | [Análisis §4](./fuentes/analisis-geografia-mdm.es.md#4-casos-difíciles-del-perú) (nombres con y sin tildes) |
 | RNF-GEO-04 | **Actualidad:** el retraso máximo tolerado entre una publicación oficial y su uso en la suite está definido por fuente | **SUPUESTO**: sin valor ([P-GEO-13](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)) |
 | RNF-GEO-05 | **Volumen:** el catálogo soporta el núcleo que la suite usa (de miles a decenas de miles de lugares) y, si se carga UN/LOCODE completo, más de cien mil lugares, sin degradar la búsqueda para quien registra una dirección | **SUPUESTO**: estimaciones del [análisis §6](./fuentes/analisis-geografia-mdm.es.md#6-volúmenes-orientativos) |
 | RNF-GEO-06 | **Coherencia con los consumidores:** un cambio del catálogo llega a los sistemas de la suite sin que nadie lo vuelva a digitar | R-GEO-13; antigüedad máxima tolerada sin definir |
-| RNF-GEO-07 | **Accesibilidad:** las pantallas del catálogo son usables con teclado y lector de pantalla, con WCAG 2.2 AA como piso | **SUPUESTO**: se extiende el piso de [UX-MDM-001 §7](../02-diseno/especificacion-ux-mdm-001.es.md#7-accesibilidad) |
+| RNF-GEO-07 | **Accesibilidad:** las pantallas del catálogo son usables con teclado y lector de pantalla, con WCAG 2.2 AA como piso | **SUPUESTO**: se extiende el piso de [UX-MDM-001 §7](../../02-diseno/MDM/especificacion-ux-mdm-001.es.md#7-accesibilidad) |
 
 ## 6. Actores y Casos de Uso de Alto Nivel
 
@@ -242,25 +242,25 @@ Las personas de uso son **SUPUESTO**: se infieren del análisis y del patrón de
 | RN-GEO-09 | Un lugar propio sin UN/LOCODE se vincula al lugar UN/LOCODE que lo contiene; no se inventan códigos de cinco caracteres | R-GEO-08 |
 | RN-GEO-10 | El ubigeo solo aplica a lugares del Perú y debe ser coherente con el país de la dirección | Contrato de organizaciones citado en el [análisis §3](./fuentes/analisis-geografia-mdm.es.md#3-consumidores-y-código-que-necesita-cada-uno) |
 | RN-GEO-11 | Ningún cambio de una importación oficial se aplica sin la aprobación de un responsable | R-GEO-04 |
-| RN-GEO-12 | La geografía administrativa y los lugares de comercio son catálogos relacionados, no una sola lista: un puerto está en una división, pero no es una división | **SUPUESTO** S-GEO-01 del análisis; lo decide [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) |
+| RN-GEO-12 | La geografía administrativa y los lugares de comercio son catálogos relacionados, no una sola lista: un puerto está en una división, pero no es una división | **SUPUESTO** S-GEO-01 del análisis; lo decide [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) |
 
 ## 8. Restricciones, Supuestos y Dependencias
 
 - **Restricciones regulatorias:** los comprobantes electrónicos y la guía de remisión exigen el ubigeo que fija SUNAT; los documentos de comercio exterior siguen la Recomendación 16 de UNECE para puertos y la ISO 3166-1 para países (SUPUESTO S-GEO-02 hasta [P-GEO-05](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)).
 - **Restricciones de licencia:** ISO permite el uso gratuito de los códigos, pero la redistribución del listado está POR VERIFICAR; la licencia de UN/LOCODE es contradictoria; las fuentes peruanas son públicas sin licencia de reutilización confirmada ([análisis §2](./fuentes/analisis-geografia-mdm.es.md#2-estándares-y-fuentes)).
-- **Restricciones de gobierno:** la forma del catálogo y la fuente de verdad por esquema las fija [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md); el domicilio de MDM en este repositorio es provisional ([G-257](../../GAPS.md)).
+- **Restricciones de gobierno:** la forma del catálogo y la fuente de verdad por esquema las fija [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md); el domicilio de MDM en este repositorio es provisional ([G-257](../../../GAPS.md)).
 
 ### 8.1 Supuestos
 
 | ID | Supuesto | Gap |
 | :--- | :--- | :--- |
-| SP-GEO-01 | Las personas de uso (analista, responsable, operador de comercio exterior) y su frecuencia | [G-560](../../GAPS.md) (análogo en PRD-MDM-001) |
-| SP-GEO-02 | Quién es el dueño funcional del catálogo y quién aprueba las diferencias | [G-555](../../GAPS.md); propuesta de gap (hallazgo 4 del [análisis §9.3](./fuentes/analisis-geografia-mdm.es.md#93-hallazgos-para-gapsmd-sd-07)) |
-| SP-GEO-03 | Qué ubigeo manda en la suite (INEI, RENIEC o SUNAT) y si la tabla de SUNAT coincide con la del INEI | [G-538](../../GAPS.md); propuesta de gap (hallazgo 1) |
+| SP-GEO-01 | Las personas de uso (analista, responsable, operador de comercio exterior) y su frecuencia | [G-560](../../../GAPS.md) (análogo en PRD-MDM-001) |
+| SP-GEO-02 | Quién es el dueño funcional del catálogo y quién aprueba las diferencias | [G-555](../../../GAPS.md); propuesta de gap (hallazgo 4 del [análisis §9.3](./fuentes/analisis-geografia-mdm.es.md#93-hallazgos-para-gapsmd-sd-07)) |
+| SP-GEO-03 | Qué ubigeo manda en la suite (INEI, RENIEC o SUNAT) y si la tabla de SUNAT coincide con la del INEI | [G-538](../../../GAPS.md); propuesta de gap (hallazgo 1) |
 | SP-GEO-04 | Los puertos de los documentos de comercio exterior se codifican en UN/LOCODE y los países en ISO 3166-1 alfa-2 | Propuesta de gap (hallazgo 1) |
 | SP-GEO-05 | La factura y la guía de remisión del remitente las emite el ERP vía XMS con el ubigeo que mantiene MDM | Propuesta de gap (hallazgo 3) |
 | SP-GEO-06 | El volumen necesario es de miles a decenas de miles de lugares, sin nomenclátor mundial ni centros poblados | Sin gap: se propone abrirlo (P-GEO-03, P-GEO-06) |
-| SP-GEO-07 | MDM es la fuente de la geografía para toda la suite, como lo es de los demás datos maestros transversales | Lo confirma [D-047](../../DECISIONS.md#decisiones-locales) y [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) |
+| SP-GEO-07 | MDM es la fuente de la geografía para toda la suite, como lo es de los demás datos maestros transversales | Lo confirma [D-047](../../../DECISIONS.md#decisiones-locales) y [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) |
 | SP-GEO-08 | El TMS y el Depósito Temporal necesitan lugares de este catálogo (qué códigos aceptan, POR VERIFICAR) | Sin gap: se propone abrirlo |
 
 ### 8.2 Dependencias
@@ -271,7 +271,7 @@ Las personas de uso son **SUPUESTO**: se infieren del análisis y del patrón de
 | ISO 3166 (ISO/MA) | Listado de países y subdivisiones; decidir si basta la consulta gratuita o se contrata la suscripción | Pendiente ([P-GEO-09](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)) |
 | UN/LOCODE (UNECE) | Confirmación escrita del uso comercial y la redistribución a la suite | Pendiente ([P-GEO-09](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)); propuesta de gap (hallazgo 2) |
 | XMS | Hacer llegar el catálogo a terceros (TMS, ERP) traducido a sus códigos | Pendiente; mismo canal que [PRD-MDM-001](./prd-mdm-001.es.md) §8.2 |
-| Maestro de organizaciones ([PRD-MDM-001](./prd-mdm-001.es.md), [DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)) | Que la dirección de establecimientos y clientes referencie un lugar del catálogo | Por diseñar en ADR-MDM-002 y DOM-MDM-002 |
+| Maestro de organizaciones ([PRD-MDM-001](./prd-mdm-001.es.md), [DOM-MDM-002](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md)) | Que la dirección de establecimientos y clientes referencie un lugar del catálogo | Por diseñar en ADR-MDM-002 y DOM-MDM-002 |
 | ADR-MDM-002 y D-047 | Modelo del catálogo y fuente de verdad por esquema | En redacción por Arquitectura |
 
 ## 9. Riesgos de Negocio
@@ -296,11 +296,11 @@ El PRD se considera aprobado cuando:
 - [ ] P-GEO-01 (qué ubigeo manda) y P-GEO-05 (qué códigos usan BL, manifiesto y DAM) tienen respuesta registrada, y SP-GEO-03 y SP-GEO-04 se confirman o se corrigen.
 - [ ] Hay respuesta escrita de UNECE sobre el uso comercial de UN/LOCODE, o una decisión registrada de qué se carga sin ella (RR-GEO-01).
 - [ ] Cada métrica de §4 tiene su valor inicial medido o su forma de medirlo acordada, y su meta firmada.
-- [ ] Cada requisito RF-GEO-001 a RF-GEO-020 traza a un requisito candidato del análisis y a una regla de §7 o declara que no la necesita, y ninguno contradice a [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) ni a [D-047](../../DECISIONS.md#decisiones-locales).
+- [ ] Cada requisito RF-GEO-001 a RF-GEO-020 traza a un requisito candidato del análisis y a una regla de §7 o declara que no la necesita, y ninguno contradice a [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) ni a [D-047](../../../DECISIONS.md#decisiones-locales).
 - [ ] El alcance (§5.1 y §5.2), incluidas las etapas, está firmado por Producto y Arquitectura.
 - [ ] Las reglas de §7 no se contradicen entre sí ni con las de PRD-MDM-001.
 - [ ] Cada riesgo de §9 tiene mitigación con responsable.
-- [ ] Los hallazgos del [análisis §9.3](./fuentes/analisis-geografia-mdm.es.md#93-hallazgos-para-gapsmd-sd-07) y los supuestos sin gap de §8.1 están registrados en [GAPS.md](../../GAPS.md).
+- [ ] Los hallazgos del [análisis §9.3](./fuentes/analisis-geografia-mdm.es.md#93-hallazgos-para-gapsmd-sd-07) y los supuestos sin gap de §8.1 están registrados en [GAPS.md](../../../GAPS.md).
 
 ## 11. Trazabilidad
 
@@ -336,11 +336,11 @@ El PRD se considera aprobado cuando:
 | :--- | :--- |
 | [Análisis de fuentes y requisitos de geografía](./fuentes/analisis-geografia-mdm.es.md) | Base de evidencia: estándares, consumidores, casos peruanos, R-GEO-01 a 15, P-GEO-01 a 13, supuestos y riesgos |
 | [PRD-MDM-001 — maestro de organizaciones y partes](./prd-mdm-001.es.md) | PRD del que deriva: sus direcciones de establecimientos y clientes referenciarán un lugar de este catálogo |
-| [DOM-MDM-002 — modelo de dominio](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md) | Las direcciones de establecimientos y clientes referenciarán un lugar; su §10 dejaba la geografía para más adelante |
-| [DOM-MDM-001 — modelo del rol Cliente](../02-diseno/modelo-dominio-cliente-mdm-001.es.md) | Su dirección fiscal con ubigeo «informativo» se valida contra el catálogo (RF-GEO-017) |
-| [D-047](../../DECISIONS.md#decisiones-locales) | Decisión del propietario sobre el alcance de la geografía (en redacción por Arquitectura) |
-| [ADR-MDM-002 — modelo geográfico de la suite](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) | Modelo del catálogo y fuente de verdad por esquema (en redacción por Arquitectura) |
-| [GAPS.md](../../GAPS.md) | [G-538](../../GAPS.md) (ubigeo), [G-555](../../GAPS.md) (dueño de catálogos), [G-257](../../GAPS.md) (domicilio) y los hallazgos del análisis por registrar |
+| [DOM-MDM-002 — modelo de dominio](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md) | Las direcciones de establecimientos y clientes referenciarán un lugar; su §10 dejaba la geografía para más adelante |
+| [DOM-MDM-001 — modelo del rol Cliente](../../02-diseno/MDM/modelo-dominio-cliente-mdm-001.es.md) | Su dirección fiscal con ubigeo «informativo» se valida contra el catálogo (RF-GEO-017) |
+| [D-047](../../../DECISIONS.md#decisiones-locales) | Decisión del propietario sobre el alcance de la geografía (en redacción por Arquitectura) |
+| [ADR-MDM-002 — modelo geográfico de la suite](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) | Modelo del catálogo y fuente de verdad por esquema (en redacción por Arquitectura) |
+| [GAPS.md](../../../GAPS.md) | [G-538](../../../GAPS.md) (ubigeo), [G-555](../../../GAPS.md) (dueño de catálogos), [G-257](../../../GAPS.md) (domicilio) y los hallazgos del análisis por registrar |
 
 Las historias de usuario, el modelo de datos y las notas de lanzamiento de la geografía que se redacten citarán `PRD-MDM-002`.
 

@@ -4,11 +4,11 @@
 > **Fase:** 4 — Validación y QA
 > **Estado:** Borrador — evidencia del spike, sin efecto normativo
 > **Fecha:** 2026-10-17 (primera ejecución, §1–§7) y 2026-10-17 (segunda ejecución de D10.3, §8)
-> **Rama:** `spike/mfe-module-federation` (desde `develop` en `95ae407`); **no** se fusiona a `develop` mientras ADR-0246 no se acepte ([G-241](../../GAPS.md))
+> **Rama:** `spike/mfe-module-federation` (desde `develop` en `95ae407`); **no** se fusiona a `develop` mientras ADR-0246 no se acepte ([G-241](../../../GAPS.md))
 > **ADR evaluado:** ADR-0246 «Composición de la suite con microfrontends» (`Borrador`, rama local `feature/adr-composicion-suite-microfrontends` de `organizacion_arch`, sin publicar). No vincula (SD-03): este informe es la evidencia que su D10 exige **antes** de aceptarlo, no una decisión.
 > **Autoría:** aarroyo (agente `organizacion-dev-frontend`)
 >
-> **Dónde está el código del spike (2026-10-24):** no está en `develop`. Module Federation espera un ADR aceptado ([D-026](../../DECISIONS.md#decisiones-locales)) y el spike no cumplió el criterio 9 ([G-245](../../GAPS.md)). El código se conserva en la etiqueta [`archivo/spike-mfe-module-federation`](https://github.com/organizacion-peru/organizacion-unilog/tree/archivo/spike-mfe-module-federation).
+> **Dónde está el código del spike (2026-10-24):** no está en `develop`. Module Federation espera un ADR aceptado ([D-026](../../../DECISIONS.md#decisiones-locales)) y el spike no cumplió el criterio 9 ([G-245](../../../GAPS.md)). El código se conserva en la etiqueta [`archivo/spike-mfe-module-federation`](https://github.com/organizacion-peru/organizacion-unilog/tree/archivo/spike-mfe-module-federation).
 
 ---
 
@@ -19,7 +19,7 @@
 | 1 | `@module-federation/vite` construye anfitrión y remotes con Vite 8 y Nx 23, en desarrollo y producción | **Cumple** |
 | 2 | Una sola instancia de React, Router, Query, sistema de diseño, tokens y contrato | **Cumple** |
 | 3 | Enlace directo, atrás y adelante y cambio de sistema sin recarga completa | **Cumple** |
-| 4 | Traspaso de D5.3 con cookie por sistema acotada por `Path` | **No evaluable**: no existe BFF ([G-124](../../GAPS.md)) |
+| 4 | Traspaso de D5.3 con cookie por sistema acotada por `Path` | **No evaluable**: no existe BFF ([G-124](../../../GAPS.md)) |
 | 5 | 404, tiempo agotado, excepción de render y contrato incompatible con respaldo, sin afectar al resto | **Cumple** |
 | 6 | CSP estricta sin `unsafe-eval` ni `unsafe-inline` con el runtime de federación | **Cumple** |
 | 7 | Integridad del punto de entrada verificable; remote alterado que no se ejecuta | **Cumple para el punto de entrada**, con una limitación: los demás chunks del remote no se verifican (§3.7) |
@@ -75,7 +75,7 @@ El spike encontró y corrigió dos formas reales de romper este criterio sin que
 
 ### 3.4 Criterio 4 — Sesión con cookie por sistema · No evaluable
 
-No existe BFF: la sesión del prototipo es un mock en `sessionStorage` ([G-124](../../GAPS.md)). No se simula. Lo que el spike sí deja preparado: un solo origen (el borde ya enruta por prefijo y añadir `/api/<sistema>/` es una regla más) y CSP con `connect-src 'self'`. **Queda:** BFF de desarrollo por sistema que emita su cookie `HttpOnly; Secure; SameSite=Lax; Path=/api/<sistema>`; el 401 que provoca la navegación de nivel superior a `{bffBase}/auth/inicio?volver=…`; y la prueba de composición que compruebe que la cookie de SIL no viaja al BFF de DT y que el retorno vuelve a la ruta pedida. Requiere `bffBase` en el contrato, que el `SystemModule` del satélite aún no tiene.
+No existe BFF: la sesión del prototipo es un mock en `sessionStorage` ([G-124](../../../GAPS.md)). No se simula. Lo que el spike sí deja preparado: un solo origen (el borde ya enruta por prefijo y añadir `/api/<sistema>/` es una regla más) y CSP con `connect-src 'self'`. **Queda:** BFF de desarrollo por sistema que emita su cookie `HttpOnly; Secure; SameSite=Lax; Path=/api/<sistema>`; el 401 que provoca la navegación de nivel superior a `{bffBase}/auth/inicio?volver=…`; y la prueba de composición que compruebe que la cookie de SIL no viaja al BFF de DT y que el retorno vuelve a la ruta pedida. Requiere `bffBase` en el contrato, que el `SystemModule` del satélite aún no tiene.
 
 ### 3.5 Criterio 5 — Aislamiento de fallos · Cumple
 
@@ -211,16 +211,16 @@ Puertos: anfitrión 4200 y remotes 4201 (SIL) y 4202 (DT) en desarrollo (`npm ru
 **Ajustar ADR-0246 y repetir el criterio 9 antes de aceptarlo.** Concretamente:
 
 1. **Criterio 9:** aplicar y medir la poda `server-calc` de `react-router` y `@tanstack/react-query` y la precarga del sistema de la URL inicial; si aun así no baja del +15 %, el Board debería fijar el presupuesto sobre el coste del segundo sistema y sobre gzip, o asumir explícitamente el sobrecoste del primer acceso a cambio del despliegue independiente.
-2. **Criterio 4:** condicionar la aceptación a un BFF de desarrollo de SIL ([G-124](../../GAPS.md)) y su prueba de cookie por `Path`.
+2. **Criterio 4:** condicionar la aceptación a un BFF de desarrollo de SIL ([G-124](../../../GAPS.md)) y su prueba de cookie por `Path`.
 3. **Enmiendas al texto:** D3 debe exigir que todo compartido sea un **paquete** con versión y `peerDependencies` (no un alias); D2, que el remote incruste la versión del contrato al compilar; D9, que el manifiesto lleve raíces y etiquetas de rol y que la integridad cubra los chunks o se declare el almacén inmutable como control; D7, el contenedor `[data-system]` y `@scope` como mecanismo y la duplicación medida; D6.6, que la contingencia autónoma en producción exige un build propio.
 
-Mientras tanto, la rama del spike no se fusiona: `develop` sigue con la SPA modular de [D-026](../../DECISIONS.md#decisiones-locales).
+Mientras tanto, la rama del spike no se fusiona: `develop` sigue con la SPA modular de [D-026](../../../DECISIONS.md#decisiones-locales).
 
 ---
 
 ## 7. Hallazgos para registrar en GAPS.md
 
-No se editó [GAPS.md](../../GAPS.md) en el spike; estos son los hallazgos a registrar (SD-07):
+No se editó [GAPS.md](../../../GAPS.md) en el spike; estos son los hallazgos a registrar (SD-07):
 
 | # | Hallazgo | Dimensión | Criticidad | Complejidad |
 | :--- | :--- | :--- | :--- | :--- |
@@ -295,7 +295,7 @@ Los remedios de D10.5 reducen el sobrecoste a la mitad o más (JavaScript de +71
 | Escritura o archivo ajeno a través del borde | Borde de solo lectura y libro como lista cerrada | «el borde no admite escrituras ni sirve archivos fuera del libro del almacén» | `PUT`/`DELETE` → 405; archivo o versión fuera del libro → 404 |
 | Republicar una versión con otro contenido | Publicación de una sola escritura | Registro de §3.10 y `publish-remote.mjs` | Rechazado (exit 1) |
 
-**Condiciones.** El control vive en el borde local y en un almacén local en solo lectura: en un entorno real lo debe imponer el **almacenamiento** (bloqueo de objetos de una sola escritura, con el libro en un dominio de escritura distinto del del remote) y el borde real debe verificar al llenar su caché. Eso es [G-254](../../GAPS.md) y G-530 del núcleo; mientras no se cierre, ADR-0246 no se activa (D9). Una alteración **después** del borde, en la red, no la detecta este control: la cubre TLS en el mismo origen. Se mantiene descartado el mapa de integridad por archivo en el navegador (D9): obligaría a precargar todos los chunks y a mapas de importación en línea.
+**Condiciones.** El control vive en el borde local y en un almacén local en solo lectura: en un entorno real lo debe imponer el **almacenamiento** (bloqueo de objetos de una sola escritura, con el libro en un dominio de escritura distinto del del remote) y el borde real debe verificar al llenar su caché. Eso es [G-254](../../../GAPS.md) y G-530 del núcleo; mientras no se cierre, ADR-0246 no se activa (D9). Una alteración **después** del borde, en la red, no la detecta este control: la cubre TLS en el mismo origen. Se mantiene descartado el mapa de integridad por archivo en el navegador (D9): obligaría a precargar todos los chunks y a mapas de importación en línea.
 
 ### 8.5 Regresión de los demás criterios
 
@@ -368,13 +368,13 @@ Los artefactos de build (`dist/`, `dist-store/` y los módulos podados generados
 
 1. **R1 no usa el `server-calc` del plugin** sino un equivalente propio (§8.1): el del plugin degrada a cargar el paquete entero, que en un `singleton` rompe el criterio 2. Depende de un detalle interno de `@module-federation/vite` 1.23.1 (el módulo podado vive bajo `node_modules/<paquete>/` para que el plugin no lo convierta en un `loadShare` de sí mismo).
 2. **R2 se amplió con O1**: además del punto de entrada, el borde precarga sus chunks de arranque. Ambos sin `integrity` en los chunks, que controla el almacén (§8.4).
-3. **«No se descarga nada» pasa a «no se ejecuta»** en la navegación directa a un sistema sin perfil o con contrato o exports incompatibles: el borde no conoce el perfil (sin BFF, [G-124](../../GAPS.md)) ni lo que decidirá el anfitrión.
+3. **«No se descarga nada» pasa a «no se ejecuta»** en la navegación directa a un sistema sin perfil o con contrato o exports incompatibles: el borde no conoce el perfil (sin BFF, [G-124](../../../GAPS.md)) ni lo que decidirá el anfitrión.
 4. **Criterio 7 por verificación en el borde**, no en el navegador: es el control que D9 eligió (almacén inmutable), llevado a una verificación por archivo con un libro fuera de la carpeta del remote.
 5. **HTTP/2 como medida adicional**: la tabla da las dos; la comparable con el primer spike es la de HTTP/1.1.
 
 ### 8.9 Hallazgos de la segunda ejecución
 
-No se editó [GAPS.md](../../GAPS.md) en esta ejecución; estos son los hallazgos a registrar (SD-07):
+No se editó [GAPS.md](../../../GAPS.md) en esta ejecución; estos son los hallazgos a registrar (SD-07):
 
 | # | Hallazgo | Dimensión | Criticidad | Complejidad |
 | :--- | :--- | :--- | :--- | :--- |

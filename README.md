@@ -26,7 +26,7 @@ Es un satélite **multi-sistema**: cada sistema que se incorpore conserva su sig
 | Identidad | |
 | :--- | :--- |
 | Tipo de repositorio (ADR-0069) | `producto` |
-| Perfil | `multi-product` — migración desde `single-product` en curso ([D-050](./DECISIONS.md#decisiones-locales), [G-646](./GAPS.md), [G-647](./GAPS.md)) |
+| Perfil | `multi-product` — `docs/` por fase con `suite/` y `MDM/`; quedan restos de SIL ([D-050](./DECISIONS.md#decisiones-locales), [G-646](./GAPS.md), [G-647](./GAPS.md)) |
 | Suite | **SSM** — Shell Suite Management (sigla por ratificar, [G-646](./GAPS.md)) |
 | Raíz de fuente (ADR-0107) | `src/` (monorepo Nx: .NET 10 y Node.js 24) |
 | Repositorio | [`beyondnetcode/satelite_ssm`](https://github.com/beyondnetcode/satelite_ssm) (antes `satelite_mdm`) |
@@ -37,7 +37,7 @@ Es un satélite **multi-sistema**: cada sistema que se incorpore conserva su sig
 | Sistema | Qué es | Estado | Código | Entrada |
 | :--- | :--- | :--- | :--- | :--- |
 | **Anfitrión de la suite** | Composición web: inicio de sesión (mock), lanzador, cabecera común, tema y notificaciones | Prototipo contra mock | `src/apps/sil-web`, `src/libs/suite-*`, `src/libs/ui-*` | [README del anfitrión](./src/apps/sil-web/README.md) |
-| **MDM** — Datos Maestros | Quién es quién en la suite (Party con roles, establecimientos y relaciones) y dónde opera (geografía de la suite) | Diseño y construcción: interfaz contra mock; API .NET en revisión | `src/apps/mdm-api`, `src/libs/mdm-*` | [Hub de MDM](./docs/02-diseno/hub-mdm.es.md) |
+| **MDM** — Datos Maestros | Quién es quién en la suite (Party con roles, establecimientos y relaciones) y dónde opera (geografía de la suite) | Diseño y construcción: interfaz contra mock; API .NET en revisión | `src/apps/mdm-api`, `src/libs/mdm-*` | [Hub de MDM](./docs/02-diseno/MDM/hub-mdm.es.md) |
 
 Un sistema nuevo entra con su sigla ratificada, su PRD en Fase 1 y su fila en esta tabla.
 
@@ -59,8 +59,8 @@ Abre la fase en la que trabajas. Cada una declara su **meta**, sus documentos y 
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
 | [Hub de Fase 1](./docs/01-concepcion/README.md) | PRDs con su alcance, historias y backlog; diagramas conceptuales | Hub |
-| [PRD-MDM-001 — Maestro de organizaciones y partes](./docs/01-concepcion/prd-mdm-001.es.md) | Referencia de negocio de MDM: organizaciones, roles, establecimientos, relaciones, referencias al ERP y tipos de rol | PRD |
-| [PRD-MDM-002 — Geografía de la suite](./docs/01-concepcion/prd-mdm-002.es.md) | Países, niveles administrativos con ubigeo, lugares UN/LOCODE, códigos postales y coordenadas por etapas | PRD |
+| [PRD-MDM-001 — Maestro de organizaciones y partes](./docs/01-concepcion/MDM/prd-mdm-001.es.md) | Referencia de negocio de MDM: organizaciones, roles, establecimientos, relaciones, referencias al ERP y tipos de rol | PRD |
+| [PRD-MDM-002 — Geografía de la suite](./docs/01-concepcion/MDM/prd-mdm-002.es.md) | Países, niveles administrativos con ubigeo, lugares UN/LOCODE, códigos postales y coordenadas por etapas | PRD |
 
 </details>
 
@@ -74,8 +74,8 @@ Abre la fase en la que trabajas. Cada una declara su **meta**, sus documentos y 
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
 | [Hub de Fase 2](./docs/02-diseno/README.md) | Cómo cada sistema adopta o especializa la línea base, agrupado por PRD | Hub |
-| [MDM — Datos Maestros](./docs/02-diseno/hub-mdm.es.md) | Hub de área de MDM: modelo Party, geografía, decisiones, propuestas de ADR, código y gaps | Hub |
-| [Cuestionario para TI sobre el ERP (MDM)](./docs/02-diseno/cuestionario-erp-estructura-organizativa-mdm.es.md) | **Pendiente de revisión:** qué ERP es, su estructura organizativa y sus interfaces; sin enviar | Cuestionario |
+| [MDM — Datos Maestros](./docs/02-diseno/MDM/hub-mdm.es.md) | Hub de área de MDM: modelo Party, geografía, decisiones, propuestas de ADR, código y gaps | Hub |
+| [Cuestionario para TI sobre el ERP (MDM)](./docs/02-diseno/MDM/cuestionario-erp-estructura-organizativa-mdm.es.md) | **Pendiente de revisión:** qué ERP es, su estructura organizativa y sus interfaces; sin enviar | Cuestionario |
 | [Vista de contexto de la suite](./reference/architecture/vista-referencia-suite-scm-contexto.svg) | Contexto de la suite SCM en SVG | Vista |
 
 </details>
@@ -91,10 +91,10 @@ Abre la fase en la que trabajas. Cada una declara su **meta**, sus documentos y 
 | :--- | :--- | :--- |
 | Código (`src/`) | Runtime de los sistemas, bajo la raíz de fuente | Código |
 | [Hub de Fase 3](./docs/03-construccion/README.md) | Especificaciones técnicas y contratos | Hub |
-| [Especificación técnica de organización y sede (MDM)](./docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño del CRUD de Tenant y Branch en `mdm-api` (D-031), en revisión por D-043 | Especificación |
-| [Contrato de la API de organización y sede (MDM)](./docs/03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints, códigos, `If-Match`/`ETag` y errores de `mdm-api` | Contrato |
-| [Contrato de la API de Party (MDM)](./docs/03-construccion/contrato-api-party-mdm-002.es.md) | Partes, roles, establecimientos y catálogos | Contrato |
-| [Contrato de la API de geografía (MDM)](./docs/03-construccion/contrato-api-geografia-mdm-003.es.md) | Países, divisiones, lugares y esquemas de códigos | Contrato |
+| [Especificación técnica de organización y sede (MDM)](./docs/03-construccion/MDM/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño del CRUD de Tenant y Branch en `mdm-api` (D-031), en revisión por D-043 | Especificación |
+| [Contrato de la API de organización y sede (MDM)](./docs/03-construccion/MDM/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints, códigos, `If-Match`/`ETag` y errores de `mdm-api` | Contrato |
+| [Contrato de la API de Party (MDM)](./docs/03-construccion/MDM/contrato-api-party-mdm-002.es.md) | Partes, roles, establecimientos y catálogos | Contrato |
+| [Contrato de la API de geografía (MDM)](./docs/03-construccion/MDM/contrato-api-geografia-mdm-003.es.md) | Países, divisiones, lugares y esquemas de códigos | Contrato |
 
 </details>
 
@@ -108,7 +108,7 @@ Abre la fase en la que trabajas. Cada una declara su **meta**, sus documentos y 
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
 | [Hub de Fase 4](./docs/04-validacion/README.md) | Confiabilidad, pruebas y spikes | Hub |
-| [Informe del spike de microfrontends (ADR-0246)](./docs/04-validacion/informe-spike-mfe-adr-0246.es.md) | Composición de la suite con Module Federation: criterios y resultado | Informe |
+| [Informe del spike de microfrontends (ADR-0246)](./docs/04-validacion/suite/informe-spike-mfe-adr-0246.es.md) | Composición de la suite con Module Federation: criterios y resultado | Informe |
 
 </details>
 
@@ -231,7 +231,7 @@ src/                 raíz de fuente (ADR-0107) — todo el código bajo src/
   libs/mdm-*         interfaz, contratos y mock de MDM
   libs/ui-*          tokens y componentes de diseño compartidos
 scripts/             verify-local.sh: la puerta local de build y pruebas
-docs/                artefactos SDLC por fase (PRDs, diseño, contratos, informes)
+docs/                artefactos SDLC por fase; dentro, suite/ (toda la suite) y MDM/ (el sistema)
 reference/           corpus propio (ADRs locales, propuestas al núcleo, vistas)
 DECISIONS.md  GAPS.md  MADUREZ.md  CLAUDE.md  CONTRIBUTING.md  AGENTS.md
 ```

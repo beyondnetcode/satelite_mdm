@@ -2,9 +2,9 @@
 
 > **Tipo:** documento fuente de la Fase 1 (insumo, no artefacto de la cadena SDLC)
 > **Original:** `PRD_MODULO_TRANSPORTES.docx` · clasificación: documento confidencial — UNILOG
-> **Conversión:** pandoc 2026-09-24, sin edición del contenido funcional salvo quitar la tabla de contenidos de Word. **Actualización 2026-09-28:** versión del propietario modificada el 2026-09-26 (revisión 188 del .docx); solo cambia la fila RF-PLA-000 de la §13.1 —ahora HU-PLA-000.1 a 000.3 con CA-PLA-000.1 a 000.9 y seis criterios que la fuente numera todos «CA-PLA-001.1»—, transcrita desde el .docx sin corregir su texto. El resto del documento no cambia de contenido; análisis del impacto en [PRD-SIL-001 v0.5.0](../prd-sil-001.es.md#13-historial-de-cambios)
-> **Uso en este repositorio:** línea base del fit-gap con LOGAWARE ([ADR-SIL-001](../../../reference/architecture/adrs/SIL-001-integracion-sil-tms-logaware.es.md)) y fuente de los requisitos RF-EJE que construye SIL en el [PRD-SIL-001](../prd-sil-001.es.md)
-> **Estado:** tal como lo entregó el propietario; las correcciones se piden al dueño del documento ([G-020](../../../GAPS.md))
+> **Conversión:** pandoc 2026-09-24, sin edición del contenido funcional salvo quitar la tabla de contenidos de Word. **Actualización 2026-09-28:** versión del propietario modificada el 2026-09-26 (revisión 188 del .docx); solo cambia la fila RF-PLA-000 de la §13.1 —ahora HU-PLA-000.1 a 000.3 con CA-PLA-000.1 a 000.9 y seis criterios que la fuente numera todos «CA-PLA-001.1»—, transcrita desde el .docx sin corregir su texto. El resto del documento no cambia de contenido; análisis del impacto en [PRD-SIL-001 v0.5.0](../../prd-sil-001.es.md#13-historial-de-cambios)
+> **Uso en este repositorio:** línea base del fit-gap con LOGAWARE ([ADR-SIL-001](../../../../reference/architecture/adrs/SIL-001-integracion-sil-tms-logaware.es.md)) y fuente de los requisitos RF-EJE que construye SIL en el [PRD-SIL-001](../../prd-sil-001.es.md)
+> **Estado:** tal como lo entregó el propietario; las correcciones se piden al dueño del documento ([G-020](../../../../GAPS.md))
 
 ---
 

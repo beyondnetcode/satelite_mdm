@@ -8,10 +8,10 @@
 
 > **Código:** `UX-MDM-001`
 > **Fase:** 2 — Diseño
-> **Deriva de:** [PRD-MDM-001](../01-concepcion/prd-mdm-001.es.md), elaborado a posteriori como referencia de negocio de MDM
+> **Deriva de:** [PRD-MDM-001](../../01-concepcion/MDM/prd-mdm-001.es.md), elaborado a posteriori como referencia de negocio de MDM
 > **Estado:** Borrador. Parte A (alcance, personas, historias y flujos) y parte B (pantallas, microcopy y accesibilidad).
-> **Base funcional:** [PRD-MDM-001](../01-concepcion/prd-mdm-001.es.md), elaborado a posteriori el 2026-10-24. Antes de existir, esta especificación hizo de base funcional con sus supuestos marcados (§8), según [D-044](../../DECISIONS.md#decisiones-locales).
-> **Fuentes:** [modelo de dominio DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) y [contrato de la API de Party](../03-construccion/contrato-api-party-mdm-002.es.md).
+> **Base funcional:** [PRD-MDM-001](../../01-concepcion/MDM/prd-mdm-001.es.md), elaborado a posteriori el 2026-10-24. Antes de existir, esta especificación hizo de base funcional con sus supuestos marcados (§8), según [D-044](../../../DECISIONS.md#decisiones-locales).
+> **Fuentes:** [modelo de dominio DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) y [contrato de la API de Party](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md).
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
@@ -20,24 +20,24 @@
 
 ## 1. Propósito y alcance
 
-Describe **qué hace cada persona de uso** en la interfaz web de MDM (`mdm-app`, montada en el shell de la suite según [D-044](../../DECISIONS.md#decisiones-locales)) y **cómo recorre** las tareas de mantenimiento del maestro de organizaciones. Es la entrada de la especificación UI (paso 3 del orden de D-044) y del mock del contrato.
+Describe **qué hace cada persona de uso** en la interfaz web de MDM (`mdm-app`, montada en el shell de la suite según [D-044](../../../DECISIONS.md#decisiones-locales)) y **cómo recorre** las tareas de mantenimiento del maestro de organizaciones. Es la entrada de la especificación UI (paso 3 del orden de D-044) y del mock del contrato.
 
 | Dentro (primera entrega, D-044) | Fuera |
 | :--- | :--- |
-| Organizaciones: listado, búsqueda (por texto y por identificador exacto), ficha, alta y edición de nombres | Personas naturales: la UI no ofrece el alta de `PERSON`; el contrato la rechaza con `422` `party.person_not_supported` hasta cerrar [G-534](../../GAPS.md) |
-| Ciclo de vida de la organización: suspender, activar y archivar ([DOM-MDM-002 §4.4](./modelo-dominio-organizacion-erp-mdm-002.es.md#44-ciclo-de-vida)) | Fusión de duplicados y estado `Merged`: se muestra, no se produce ([G-537](../../GAPS.md)) |
-| Identificadores `(país, esquema, valor)` con vigencia y uno primario | Administración de los catálogos de esquemas, de tipos de establecimiento y de relación: solo lectura ([G-555](../../GAPS.md)) |
-| Roles con vigencia: asignar, suspender, reactivar y terminar | Establecimientos de tipo almacén (`WAREHOUSE`) ([G-547](../../GAPS.md)) |
+| Organizaciones: listado, búsqueda (por texto y por identificador exacto), ficha, alta y edición de nombres | Personas naturales: la UI no ofrece el alta de `PERSON`; el contrato la rechaza con `422` `party.person_not_supported` hasta cerrar [G-534](../../../GAPS.md) |
+| Ciclo de vida de la organización: suspender, activar y archivar ([DOM-MDM-002 §4.4](./modelo-dominio-organizacion-erp-mdm-002.es.md#44-ciclo-de-vida)) | Fusión de duplicados y estado `Merged`: se muestra, no se produce ([G-537](../../../GAPS.md)) |
+| Identificadores `(país, esquema, valor)` con vigencia y uno primario | Administración de los catálogos de esquemas, de tipos de establecimiento y de relación: solo lectura ([G-555](../../../GAPS.md)) |
+| Roles con vigencia: asignar, suspender, reactivar y terminar | Establecimientos de tipo almacén (`WAREHOUSE`) ([G-547](../../../GAPS.md)) |
 | Establecimientos sede, sucursal y planta: abrir, editar, desactivar, reactivar y cerrar | Datos comerciales del rol (crédito, tarifario): son de CMS o del ERP ([DOM-MDM-002 §4.2](./modelo-dominio-organizacion-erp-mdm-002.es.md#42-datos-del-rol-lo-mínimo)) |
 | Relaciones entre organizaciones con vigencia (matriz-filial, grupo, agente de) | Tenant y sucursal de autorización: son de UMS ([DOM-MDM-002 §6](./modelo-dominio-organizacion-erp-mdm-002.es.md#6-relación-con-ums-tenant-y-sucursal)) |
-| Referencias externas del ERP: vincular, consultar y desvincular | Acuse de sincronización desde XMS y publicación de eventos ([contrato §1](../03-construccion/contrato-api-party-mdm-002.es.md#1-alcance)) |
-| Catálogo de tipos de rol: alta, edición, desactivar y reactivar ([D-046](../../DECISIONS.md#decisiones-locales)) | — |
+| Referencias externas del ERP: vincular, consultar y desvincular | Acuse de sincronización desde XMS y publicación de eventos ([contrato §1](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#1-alcance)) |
+| Catálogo de tipos de rol: alta, edición, desactivar y reactivar ([D-046](../../../DECISIONS.md#decisiones-locales)) | — |
 
 ## 2. Personas y permisos
 
 ### 2.1 Personas de uso
 
-**SUPUESTO ([SU-MDM-01](#8-supuestos-y-gaps)).** No hay PRD ni entrevistas que identifiquen quién mantiene el maestro ([G-543](../../GAPS.md)). Las personas se infieren de los verbos del contrato y del reparto de responsabilidades de DOM-MDM-002.
+**SUPUESTO ([SU-MDM-01](#8-supuestos-y-gaps)).** No hay PRD ni entrevistas que identifiquen quién mantiene el maestro ([G-543](../../../GAPS.md)). Las personas se infieren de los verbos del contrato y del reparto de responsabilidades de DOM-MDM-002.
 
 | Persona | Objetivo | Frecuencia (SUPUESTO) | Tareas principales |
 | :--- | :--- | :--- | :--- |
@@ -48,7 +48,7 @@ Describe **qué hace cada persona de uso** en la interfaz web de MDM (`mdm-app`,
 
 ### 2.2 Matriz rol × acción
 
-**SUPUESTO ([SU-MDM-02](#8-supuestos-y-gaps)).** Hoy el contrato **no tiene autorización**: basta un portador válido para escribir ([contrato §8](../03-construccion/contrato-api-party-mdm-002.es.md#8-seguridad)). Faltan el permiso por operación ([G-314](../../GAPS.md)) y la regla por organización y establecimiento con permiso aparte para vincular el ERP ([G-536](../../GAPS.md)). La matriz expresa la **intención de diseño**; ocultar o deshabilitar un control en la UI **no es control de acceso**: la autorización la decide el servidor y la UI solo refleja su respuesta (`403` `auth.forbidden`, reservado).
+**SUPUESTO ([SU-MDM-02](#8-supuestos-y-gaps)).** Hoy el contrato **no tiene autorización**: basta un portador válido para escribir ([contrato §8](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#8-seguridad)). Faltan el permiso por operación ([G-314](../../../GAPS.md)) y la regla por organización y establecimiento con permiso aparte para vincular el ERP ([G-536](../../../GAPS.md)). La matriz expresa la **intención de diseño**; ocultar o deshabilitar un control en la UI **no es control de acceso**: la autorización la decide el servidor y la UI solo refleja su respuesta (`403` `auth.forbidden`, reservado).
 
 | Acción (endpoint) | Analista | Responsable | Integrador ERP | Consultor |
 | :--- | :---: | :---: | :---: | :---: |
@@ -65,7 +65,7 @@ Describe **qué hace cada persona de uso** en la interfaz web de MDM (`mdm-app`,
 | Iniciar y terminar relación (R-02, R-04) | Sí | Sí | No | No |
 | Vincular y desvincular referencia externa (X-02, X-04) | No | No | Sí | No |
 | Consultar tipos de rol (C-02) | Sí | Sí | Sí | Sí |
-| Alta, edición, desactivar y reactivar tipo de rol (C-05 a C-08, [D-046](../../DECISIONS.md#decisiones-locales)) | Sí | Sí | No | No |
+| Alta, edición, desactivar y reactivar tipo de rol (C-05 a C-08, [D-046](../../../DECISIONS.md#decisiones-locales)) | Sí | Sí | No | No |
 
 ## 3. Historias de usuario
 
@@ -80,7 +80,7 @@ Como **analista de datos maestros**, quiero buscar organizaciones por texto o po
 - **Dado** que indico solo uno o dos de los tres datos del identificador, **cuando** intento buscar, **entonces** la UI no envía la petición y me indica cuál falta.
 - **Dado** que filtro por un tipo de rol, **cuando** busco, **entonces** solo veo organizaciones con ese rol vigente.
 
-Sostén: P-01 ([contrato §4](../03-construccion/contrato-api-party-mdm-002.es.md#4-listado-y-búsqueda-de-parties-p-01)); `INV-PTY-02`; `400` `validation.identifier_filter_incomplete`.
+Sostén: P-01 ([contrato §4](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#4-listado-y-búsqueda-de-parties-p-01)); `INV-PTY-02`; `400` `validation.identifier_filter_incomplete`.
 
 ### US-MDM-002 — Consultar la ficha de una organización
 
@@ -111,7 +111,7 @@ Como **analista de datos maestros**, quiero corregir la razón social y el nombr
 - **Dado** que otro usuario cambió la organización mientras editaba, **cuando** guardo, **entonces** recibo `412` y sigo el flujo de recuperación (§4.6, US-MDM-013).
 - **Dado** el formulario de edición, **cuando** lo abro, **entonces** el código, el tipo y los identificadores no son editables.
 
-Sostén: P-04; `INV-PTY-01`, `INV-PTY-07`; [contrato §2.1](../03-construccion/contrato-api-party-mdm-002.es.md#21-concurrencia-optimista-qué-versión-protege-cada-escritura).
+Sostén: P-04; `INV-PTY-01`, `INV-PTY-07`; [contrato §2.1](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#21-concurrencia-optimista-qué-versión-protege-cada-escritura).
 
 ### US-MDM-005 — Suspender, activar y archivar una organización
 
@@ -121,7 +121,7 @@ Como **responsable de MDM**, quiero suspender, reactivar o archivar una organiza
 - **Dado** que intento archivar, **cuando** pulso «Archivar», **entonces** se me pide confirmación explícita que advierte que es definitivo y que no termina roles ni cierra establecimientos.
 - **Dado** una organización `Archived`, **cuando** la abro, **entonces** no hay acción para reactivarla.
 
-Sostén: P-05, P-06, P-07; `INV-PTY-11`; [contrato §6.2](../03-construccion/contrato-api-party-mdm-002.es.md#62-política-de-estado-de-la-party-sobre-sus-partes).
+Sostén: P-05, P-06, P-07; `INV-PTY-11`; [contrato §6.2](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#62-política-de-estado-de-la-party-sobre-sus-partes).
 
 ### US-MDM-006 — Mantener los identificadores
 
@@ -143,7 +143,7 @@ Como **analista de datos maestros**, quiero asignar un rol (cliente, proveedor, 
 - **Dado** el rol `INTERNAL_COMPANY` sin identificador fiscal vigente, **cuando** envío, **entonces** recibo `409` `party.role.fiscal_identifier_required`.
 - **Dado** una organización `Suspended`, **cuando** abro la ficha, **entonces** la acción «Asignar rol» está deshabilitada con su explicación.
 
-Sostén: P-12; `INV-PTY-05`, `06`; `party.not_active` ([contrato §6.2](../03-construccion/contrato-api-party-mdm-002.es.md#62-política-de-estado-de-la-party-sobre-sus-partes)).
+Sostén: P-12; `INV-PTY-05`, `06`; `party.not_active` ([contrato §6.2](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#62-política-de-estado-de-la-party-sobre-sus-partes)).
 
 ### US-MDM-008 — Suspender, reactivar y terminar un rol
 
@@ -196,7 +196,7 @@ Como **integrador del ERP**, quiero registrar la clave del ERP de una organizaci
 - **Dado** un establecimiento cerrado o una organización archivada, **cuando** intento vincular, **entonces** la acción no se ofrece; si llegara al servidor, `409` `external_reference.target_not_active`.
 - **Dado** que desvinculo, **cuando** confirmo, **entonces** la referencia queda `Unlinked`, visible en el historial y sin acciones.
 
-Sostén: X-01 a X-04; `INV-PTY-13`; [G-551](../../GAPS.md).
+Sostén: X-01 a X-04; `INV-PTY-13`; [G-551](../../../GAPS.md).
 
 ### US-MDM-013 — Recuperarse de un conflicto de versión
 
@@ -206,11 +206,11 @@ Como **analista de datos maestros**, quiero saber que otro usuario cambió la or
 - **Dado** el aviso, **cuando** elijo «Recargar», **entonces** veo la ficha actualizada y mi cambio sigue disponible para reaplicarlo.
 - **Dado** que cambio un establecimiento, **cuando** después guardo un rol abierto antes en otra pestaña, **entonces** también recibo `412`, porque la versión es la de toda la organización.
 
-Sostén: [contrato §2.1](../03-construccion/contrato-api-party-mdm-002.es.md#21-concurrencia-optimista-qué-versión-protege-cada-escritura); `ETag` e `If-Match`.
+Sostén: [contrato §2.1](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#21-concurrencia-optimista-qué-versión-protege-cada-escritura); `ETag` e `If-Match`.
 
 ### US-MDM-014 — Mantener los tipos de rol
 
-Como **analista de datos maestros**, quiero dar de alta, editar, desactivar y reactivar los tipos de rol, para que el catálogo recoja los papeles del sector logístico (consignatario, embarcador, depositario…) sin esperar a un cambio de la aplicación ([D-046](../../DECISIONS.md#decisiones-locales)).
+Como **analista de datos maestros**, quiero dar de alta, editar, desactivar y reactivar los tipos de rol, para que el catálogo recoja los papeles del sector logístico (consignatario, embarcador, depositario…) sin esperar a un cambio de la aplicación ([D-046](../../../DECISIONS.md#decisiones-locales)).
 
 - **Dado** que abro «Tipos de rol» en el riel de MDM, **cuando** carga, **entonces** veo cada tipo con su código, nombre, código UN/EDIFACT 3035, tipos de parte admitidos, si exige identificador fiscal y su estado con icono y texto; por defecto solo los activos, y «Mostrar inactivos» incluye los desactivados.
 - **Dado** que doy de alta un tipo, **cuando** escribo el código, **entonces** se normaliza a MAYÚSCULAS_CON_GUION_BAJO y, al crear, el tipo aparece activo y se ofrece en «Asignar rol» y en el alta de organizaciones.
@@ -221,13 +221,13 @@ Como **analista de datos maestros**, quiero dar de alta, editar, desactivar y re
 - **Dado** que otra persona cambió el tipo mientras lo editaba, **cuando** guardo, **entonces** recibo `412`, mis cambios se conservan y puedo recargar y revisar.
 - **Dado** que soy consultor o integrador del ERP, **cuando** abro «Tipos de rol», **entonces** lo consulto sin «Nuevo tipo de rol» ni menús por fila; si el servidor rechaza una escritura con `403`, el formulario lo explica sin cerrarse.
 
-Sostén: C-02, C-05 a C-08; código no reutilizable y `party_role_type.inactive` en P-02 y P-12 ([contrato §3.6](../03-construccion/contrato-api-party-mdm-002.es.md#36-catálogo-de-tipos-de-rol-d-046)); quién administra es SUPUESTO ([SU-MDM-02](#8-supuestos-y-gaps), [G-555](../../GAPS.md), [G-560](../../GAPS.md)).
+Sostén: C-02, C-05 a C-08; código no reutilizable y `party_role_type.inactive` en P-02 y P-12 ([contrato §3.6](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#36-catálogo-de-tipos-de-rol-d-046)); quién administra es SUPUESTO ([SU-MDM-02](#8-supuestos-y-gaps), [G-555](../../../GAPS.md), [G-560](../../../GAPS.md)).
 
 ## 4. Navegación y flujos
 
 ### 4.1 Mapa de navegación
 
-MDM entra como un `SystemModule` más del shell de la suite ([D-044](../../DECISIONS.md#decisiones-locales)). La estructura en una lista de organizaciones y una ficha con pestañas es **SUPUESTO ([SU-MDM-09](#8-supuestos-y-gaps))**; sus variantes por tamaño de ventana se fijan en [§5.2](#52-adaptación-por-tamaño-de-ventana), conforme a [D-021](../../DECISIONS.md#decisiones-locales).
+MDM entra como un `SystemModule` más del shell de la suite ([D-044](../../../DECISIONS.md#decisiones-locales)). La estructura en una lista de organizaciones y una ficha con pestañas es **SUPUESTO ([SU-MDM-09](#8-supuestos-y-gaps))**; sus variantes por tamaño de ventana se fijan en [§5.2](#52-adaptación-por-tamaño-de-ventana), conforme a [D-021](../../../DECISIONS.md#decisiones-locales).
 
 ```mermaid
 flowchart TD
@@ -251,7 +251,7 @@ flowchart TD
 
 ### 4.2 Alta de organización con detección de duplicado por identificador
 
-La UI **no** consulta el identificador antes de enviar: lo resuelve el `409` del alta, que es la única garantía (`INV-PTY-02`). El contrato no devuelve el id de la organización existente, así que la UI la localiza con una búsqueda exacta por identificador (**SUPUESTO [SU-MDM-05](#8-supuestos-y-gaps)**, [G-562](../../GAPS.md)).
+La UI **no** consulta el identificador antes de enviar: lo resuelve el `409` del alta, que es la única garantía (`INV-PTY-02`). El contrato no devuelve el id de la organización existente, así que la UI la localiza con una búsqueda exacta por identificador (**SUPUESTO [SU-MDM-05](#8-supuestos-y-gaps)**, [G-562](../../../GAPS.md)).
 
 ```mermaid
 flowchart TD
@@ -348,7 +348,7 @@ sequenceDiagram
     end
 ```
 
-Los campos de sistema, instancia y tipo de objeto no tienen catálogo en el contrato: son texto libre (**SUPUESTO [SU-MDM-07](#8-supuestos-y-gaps)**, [G-564](../../GAPS.md)).
+Los campos de sistema, instancia y tipo de objeto no tienen catálogo en el contrato: son texto libre (**SUPUESTO [SU-MDM-07](#8-supuestos-y-gaps)**, [G-564](../../../GAPS.md)).
 
 ### 4.6 Conflicto `412` por versión y recuperación
 
@@ -365,11 +365,11 @@ flowchart TD
     B -->|"428 precondition.required"| Z["Error de programa: se registra y se ofrece recargar"]
 ```
 
-La recuperación es **manual**: la UI no fusiona cambios automáticamente (**SUPUESTO [SU-MDM-06](#8-supuestos-y-gaps)**, [G-563](../../GAPS.md)).
+La recuperación es **manual**: la UI no fusiona cambios automáticamente (**SUPUESTO [SU-MDM-06](#8-supuestos-y-gaps)**, [G-563](../../../GAPS.md)).
 
 ## 5. Pantallas
 
-Material Design 3 en los cinco _window size classes_ ([D-021](../../DECISIONS.md#decisiones-locales)), con el color de [D-023](../../DECISIONS.md#decisiones-locales) y el módulo montado en el shell según [D-026](../../DECISIONS.md#decisiones-locales) y [D-044](../../DECISIONS.md#decisiones-locales). Se reutilizan las **composiciones** que la [especificación UX de SIL §7.3](./especificacion-ux-sil-001.es.md#73-composiciones-declaradas) ya declara (tabla de datos, paginación, etiqueta de estado, aviso en línea, marcador de carga) y sus estados comunes ([§3.7](./especificacion-ux-sil-001.es.md#37-estados-de-pantalla-comunes)); MDM no declara composiciones nuevas. Los wireframes son de **baja fidelidad en texto**: no hay SVG de MDM (**SUPUESTO [SU-MDM-12](#8-supuestos-y-gaps)**).
+Material Design 3 en los cinco _window size classes_ ([D-021](../../../DECISIONS.md#decisiones-locales)), con el color de [D-023](../../../DECISIONS.md#decisiones-locales) y el módulo montado en el shell según [D-026](../../../DECISIONS.md#decisiones-locales) y [D-044](../../../DECISIONS.md#decisiones-locales). Se reutilizan las **composiciones** que la [especificación UX de SIL §7.3](../especificacion-ux-sil-001.es.md#73-composiciones-declaradas) ya declara (tabla de datos, paginación, etiqueta de estado, aviso en línea, marcador de carga) y sus estados comunes ([§3.7](../especificacion-ux-sil-001.es.md#37-estados-de-pantalla-comunes)); MDM no declara composiciones nuevas. Los wireframes son de **baja fidelidad en texto**: no hay SVG de MDM (**SUPUESTO [SU-MDM-12](#8-supuestos-y-gaps)**).
 
 ### 5.1 Inventario
 
@@ -398,7 +398,7 @@ Las acciones reversibles de un clic (activar organización, suspender y reactiva
 
 ### 5.2 Adaptación por tamaño de ventana
 
-Clases y márgenes de M3 como en [SIL §7.2](./especificacion-ux-sil-001.es.md#72-tamaños-de-ventana-y-navegación-adaptativa); la navegación del shell es la de la suite y no se repite aquí.
+Clases y márgenes de M3 como en [SIL §7.2](../especificacion-ux-sil-001.es.md#72-tamaños-de-ventana-y-navegación-adaptativa); la navegación del shell es la de la suite y no se repite aquí.
 
 | Clase | P-MDM-01 | P-MDM-02 | P-MDM-03 | Formularios D-MDM | Confirmaciones D-MDM |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -491,10 +491,10 @@ Wireframe `compact`:
 | Roles | Tabla: tipo (nombre del catálogo y código), estado, desde, hasta, vigente. Un rol `Active` no vigente se marca «Fuera de vigencia» | «Asignar rol» (D-MDM-04); por fila: suspender, reactivar, «Terminar» (D-MDM-10) | P-03, P-11, C-02 |
 | Establecimientos | Filtro segmentado por pestañas secundarias «Activos», «Inactivos», «Cerrados», «Todos»; código, nombre, tipo, anexo SUNAT, principal, distrito. Detalle con dirección completa y sus referencias externas | «Abrir establecimiento» (D-MDM-05); por elemento: editar, desactivar, reactivar, «Cerrar» (D-MDM-09) | P-03, P-16, P-17, C-03 |
 | Relaciones | Tabla: sentido en texto («Es matriz de», «Es filial de»), otra organización (enlace a su ficha), tipo, desde, hasta, estado. Interruptor «Solo vigentes» (encendido) | «Nueva relación» (D-MDM-06); «Terminar» por fila (D-MDM-11) | R-01 (`partyId`, `currentOnly`), C-04 |
-| Referencias externas | Tabla: objeto (la organización o el establecimiento por código), sistema, instancia, tipo de objeto, clave, estado de sincronización (`Linked`, `PendingSync`, `SyncFailed`, `Unlinked`), última versión sincronizada. `SyncFailed` se muestra con etiqueta de error, pero sin causa ni reintento: el contrato no los expone (**SUPUESTO [SU-MDM-17](#8-supuestos-y-gaps)**, [G-568](../../GAPS.md)) | «Vincular» (D-MDM-07); «Desvincular» por fila (D-MDM-12) | X-01 (`partyId`) |
-| Historial | Línea de tiempo derivada: alta y última actualización de la organización; identificadores vencidos, roles terminados, establecimientos cerrados (`closedAt`, `closedBy`), relaciones terminadas y referencias desvinculadas, cada uno con su fecha | Solo lectura | Derivado de las anteriores; no hay endpoint de historial ([G-565](../../GAPS.md)) |
+| Referencias externas | Tabla: objeto (la organización o el establecimiento por código), sistema, instancia, tipo de objeto, clave, estado de sincronización (`Linked`, `PendingSync`, `SyncFailed`, `Unlinked`), última versión sincronizada. `SyncFailed` se muestra con etiqueta de error, pero sin causa ni reintento: el contrato no los expone (**SUPUESTO [SU-MDM-17](#8-supuestos-y-gaps)**, [G-568](../../../GAPS.md)) | «Vincular» (D-MDM-07); «Desvincular» por fila (D-MDM-12) | X-01 (`partyId`) |
+| Historial | Línea de tiempo derivada: alta y última actualización de la organización; identificadores vencidos, roles terminados, establecimientos cerrados (`closedAt`, `closedBy`), relaciones terminadas y referencias desvinculadas, cada uno con su fecha | Solo lectura | Derivado de las anteriores; no hay endpoint de historial ([G-565](../../../GAPS.md)) |
 
-- **Orden de carga:** P-03 trae cabecera, identificadores, roles y establecimientos; Relaciones y Referencias externas se cargan al abrir su pestaña y fallan por región sin dejar en blanco la ficha. El nombre de la otra organización de cada relación se resuelve con P-03 por id (**SUPUESTO [SU-MDM-14](#8-supuestos-y-gaps)**, [G-566](../../GAPS.md)).
+- **Orden de carga:** P-03 trae cabecera, identificadores, roles y establecimientos; Relaciones y Referencias externas se cargan al abrir su pestaña y fallan por región sin dejar en blanco la ficha. El nombre de la otra organización de cada relación se resuelve con P-03 por id (**SUPUESTO [SU-MDM-14](#8-supuestos-y-gaps)**, [G-566](../../../GAPS.md)).
 - **Versión:** la ficha guarda el `ETag` de P-03 y todo formulario envía ese `If-Match`; tras cada escritura correcta se recarga P-03 (el `204` trae el `ETag` nuevo, pero no los datos derivados, como `isCurrent`).
 
 | Estado | Diseño |
@@ -568,7 +568,7 @@ Wireframe `compact`:
 
 - **Propósito:** registrar una organización una sola vez, con su identificador primario y, si corresponde, sus roles iniciales.
 - **Historias:** US-MDM-003; flujo de §4.2.
-- **Contenido:** texto de apoyo al inicio: «Antes de registrar, busca la organización por su identificador.» con enlace a P-MDM-01. Grupo «Datos» (`fieldset`): código, razón social, nombre comercial (opcional). Grupo «Identificador primario»: país (por defecto `PE`), esquema (C-01 filtrado por país y por `ORGANIZATION`), valor y «Vigente desde» (opcional, propuesto con la fecha de hoy, como P-02). Grupo «Roles iniciales» (opcional): filas con tipo (C-02 filtrado por `ORGANIZATION`), desde y hasta, y botón «Agregar otro rol». El tipo de Party no se pregunta: es `ORGANIZATION` ([§1](#1-propósito-y-alcance), [G-534](../../GAPS.md)).
+- **Contenido:** texto de apoyo al inicio: «Antes de registrar, busca la organización por su identificador.» con enlace a P-MDM-01. Grupo «Datos» (`fieldset`): código, razón social, nombre comercial (opcional). Grupo «Identificador primario»: país (por defecto `PE`), esquema (C-01 filtrado por país y por `ORGANIZATION`), valor y «Vigente desde» (opcional, propuesto con la fecha de hoy, como P-02). Grupo «Roles iniciales» (opcional): filas con tipo (C-02 filtrado por `ORGANIZATION`), desde y hasta, y botón «Agregar otro rol». El tipo de Party no se pregunta: es `ORGANIZATION` ([§1](#1-propósito-y-alcance), [G-534](../../../GAPS.md)).
 - **Acciones:** primaria «Registrar»; secundaria «Cancelar», que pide confirmación si hay datos escritos («¿Descartar la organización sin registrar?»).
 - **Validación local** antes de enviar: obligatorios, patrón del esquema, dígito verificador del RUC al salir del campo, fechas (§6.3). El servidor decide igualmente: todo `422` o `409` se pinta en su campo y el formulario se conserva.
 - **Si viene de una búsqueda sin resultado** por identificador, país, esquema y valor llegan ya escritos (WCAG 3.3.7).
@@ -619,25 +619,25 @@ Wireframe `expanded`:
 | D-MDM-02 Agregar identificador | País, esquema (C-01), valor, desde, «Es primario», «Reemplaza al primario actual» (visible solo si «Es primario» está marcado y hay un primario vigente, con su valor a la vista) | Patrón, dígito del RUC, obligatorios | `party.identifier.*` en su campo; `primary_exists` propone marcar el reemplazo | _Snackbar_ «Identificador agregado.»; si reemplazó, «… El anterior quedó vencido el {fecha}.» |
 | D-MDM-03 Vencer identificador | Valor del identificador (texto), «Vence el» (por defecto hoy), motivo | «Vence el» ≥ «desde» del identificador | `primary_required`, `fiscal_required`, `already_expired` | _Snackbar_ «Identificador vencido.» |
 | D-MDM-04 Asignar rol | Tipo (C-02, solo `ORGANIZATION`), desde (por defecto hoy), hasta (opcional) | Hasta ≥ desde; aviso de solape con los roles cargados del mismo tipo, sin enviar (§4.3) | `party.role.*`, `party.not_active` | _Snackbar_ «Rol asignado.» |
-| D-MDM-05 Abrir o editar establecimiento | Código (solo al abrir; inmutable al editar), tipo (C-03 con `isSupported`), nombre, anexo SUNAT, principal, dirección: línea 1, línea 2, ubigeo, departamento, provincia, distrito, código postal, país, referencia | Código, tipo, nombre, línea 1 y país obligatorios; anexo de cuatro dígitos ([G-576](../../GAPS.md)); al marcar «Principal» con otro principal activo, aviso que lo nombra | `establishment.*`, `party.not_active` | _Snackbar_ «Establecimiento abierto.» o «Cambios guardados.» |
+| D-MDM-05 Abrir o editar establecimiento | Código (solo al abrir; inmutable al editar), tipo (C-03 con `isSupported`), nombre, anexo SUNAT, principal, dirección: línea 1, línea 2, ubigeo, departamento, provincia, distrito, código postal, país, referencia | Código, tipo, nombre, línea 1 y país obligatorios; anexo de cuatro dígitos ([G-576](../../../GAPS.md)); al marcar «Principal» con otro principal activo, aviso que lo nombra | `establishment.*`, `party.not_active` | _Snackbar_ «Establecimiento abierto.» o «Cambios guardados.» |
 | D-MDM-06 Nueva relación | Tipo (C-04), sentido expresado en texto según el tipo («ACME es matriz de…»), otra organización con buscador sobre P-01 ([SU-MDM-08](#8-supuestos-y-gaps)), desde, hasta | Otra organización obligatoria y distinta de la actual; hasta ≥ desde | `party_relationship.*` | _Snackbar_ «Relación registrada.» |
 | D-MDM-07 Vincular referencia externa | Objeto (la organización o un establecimiento no cerrado), sistema, instancia, tipo de objeto, clave (texto libre, [SU-MDM-07](#8-supuestos-y-gaps)) | Todos obligatorios | `external_reference.*`; `key_duplicate` ofrece «Ver a qué está vinculada» (X-01 con `externalKey`) | _Snackbar_ «Referencia vinculada.» |
 | D-MDM-13 Suspender organización | Sin campos: diálogo básico que enumera lo que queda deshabilitado | — | `party.already_suspended`, `412` | Aviso de suspendida en la ficha (§5.4) |
 | D-MDM-14 La organización cambió | Aviso en línea `error-container` dentro del formulario abierto, con «Recargar y revisar» y «Descartar mis cambios» | — | `412` `precondition.failed` | Flujo de [§4.6](#46-conflicto-412-por-versión-y-recuperación): el borrador se conserva sobre los datos nuevos |
 
-**Confirmaciones terminales** (D-MDM-08 a D-MDM-12). Diálogo básico con título en forma de pregunta, cuerpo que dice el efecto y que **no se deshace**, campo de motivo (opcional) **solo donde el contrato lo recibe** —P-10, P-15 y R-04 llevan `reason`; P-05, P-07, P-22 y X-04 no tienen cuerpo—, de modo que archivar, cerrar, suspender y desvincular no piden motivo hasta que el contrato lo admita (precisa [SU-MDM-04](#8-supuestos-y-gaps); [G-331](../../GAPS.md)), fecha cuando el endpoint la admite y dos botones: «Cancelar» (botón de texto, con el foco inicial) y la acción con el verbo exacto (botón relleno con `error`). No se pide escribir el nombre para confirmar: la acción no borra datos y queda en el historial. Textos en §6.2.
+**Confirmaciones terminales** (D-MDM-08 a D-MDM-12). Diálogo básico con título en forma de pregunta, cuerpo que dice el efecto y que **no se deshace**, campo de motivo (opcional) **solo donde el contrato lo recibe** —P-10, P-15 y R-04 llevan `reason`; P-05, P-07, P-22 y X-04 no tienen cuerpo—, de modo que archivar, cerrar, suspender y desvincular no piden motivo hasta que el contrato lo admita (precisa [SU-MDM-04](#8-supuestos-y-gaps); [G-331](../../../GAPS.md)), fecha cuando el endpoint la admite y dos botones: «Cancelar» (botón de texto, con el foco inicial) y la acción con el verbo exacto (botón relleno con `error`). No se pide escribir el nombre para confirmar: la acción no borra datos y queda en el historial. Textos en §6.2.
 
 | ID | Fecha | Prerrequisito visible en el diálogo |
 | :--- | :--- | :--- |
-| D-MDM-08 Archivar organización | — | Cuántos roles vigentes y establecimientos activos tiene, porque archivar no los termina ni los cierra ([G-572](../../GAPS.md)) |
+| D-MDM-08 Archivar organización | — | Cuántos roles vigentes y establecimientos activos tiene, porque archivar no los termina ni los cierra ([G-572](../../../GAPS.md)) |
 | D-MDM-09 Cerrar establecimiento | — | Si es el principal, lo dice; si tiene referencias externas vinculadas, cuántas |
 | D-MDM-10 Terminar rol | «Termina el» (por defecto hoy; entre «desde» y el «hasta» vigente) | Vigencia actual del rol |
 | D-MDM-11 Terminar relación | «Termina el» (por defecto hoy) | Las dos organizaciones y el tipo |
-| D-MDM-12 Desvincular referencia | — | Sistema, instancia y clave; aviso de que la clave no podrá vincularse a otro objeto ([G-574](../../GAPS.md)) |
+| D-MDM-12 Desvincular referencia | — | Sistema, instancia y clave; aviso de que la clave no podrá vincularse a otro objeto ([G-574](../../../GAPS.md)) |
 
 ### 5.7 P-MDM-04 — Tipos de rol
 
-- **Propósito:** mantener el catálogo `PartyRoleType` desde MDM ([D-046](../../DECISIONS.md#decisiones-locales)) y consultarlo.
+- **Propósito:** mantener el catálogo `PartyRoleType` desde MDM ([D-046](../../../DECISIONS.md#decisiones-locales)) y consultarlo.
 - **Historias:** US-MDM-014.
 - **Entrada:** destino «Tipos de rol» del riel de MDM, visible para todos los roles; dirección `/mdm/tipos-de-rol`.
 - **Contenido:** título, texto de apoyo («Un tipo desactivado ya no se asigna a roles nuevos; los roles que ya lo usan se conservan.»), interruptor «Mostrar inactivos» (apagado), recuento y la lista. Columnas: código, nombre (con la descripción debajo), código UN/EDIFACT 3035 («—» si no tiene, leído como «Sin código»), tipos de parte, «Exige identificador fiscal» (Sí · No) y estado (etiqueta «Activo» · «Inactivo» con icono y texto). Orden por código.
@@ -717,7 +717,7 @@ Tuteo, frases cortas, sin códigos técnicos a la vista: el `code` y el `instanc
 
 ### 6.1 Errores del contrato
 
-Fuente: [contrato §6.1](../03-construccion/contrato-api-party-mdm-002.es.md#61-catálogo-de-code). «Dónde» indica si el mensaje va junto a un campo o en un aviso en línea del formulario o de la ficha.
+Fuente: [contrato §6.1](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#61-catálogo-de-code). «Dónde» indica si el mensaje va junto a un campo o en un aviso en línea del formulario o de la ficha.
 
 | `code` | Mensaje | Acción sugerida | Dónde |
 | :--- | :--- | :--- | :--- |
@@ -772,7 +772,7 @@ Fuente: [contrato §6.1](../03-construccion/contrato-api-party-mdm-002.es.md#61-
 | `server.unexpected_error` | No pudimos completar la acción. No se guardó nada. | «Reintentar»; si se repite, avisa a soporte con la hora. | Aviso |
 | Sin respuesta (red) | No hay conexión con el servidor. No se guardó nada. | «Reintentar». | Aviso |
 
-Los datos entre llaves de `overlap` y `principal_exists` salen de la ficha cargada, porque el Problem Details no identifica el rol, la relación ni el establecimiento con el que choca (**SUPUESTO [SU-MDM-16](#8-supuestos-y-gaps)**, [G-567](../../GAPS.md)); si la ficha está desactualizada, el mensaje cae a su forma genérica sin datos («Ya tiene ese rol en fechas que se cruzan.») y se ofrece «Recargar».
+Los datos entre llaves de `overlap` y `principal_exists` salen de la ficha cargada, porque el Problem Details no identifica el rol, la relación ni el establecimiento con el que choca (**SUPUESTO [SU-MDM-16](#8-supuestos-y-gaps)**, [G-567](../../../GAPS.md)); si la ficha está desactualizada, el mensaje cae a su forma genérica sin datos («Ya tiene ese rol en fechas que se cruzan.») y se ofrece «Recargar».
 
 ### 6.2 Confirmaciones
 
@@ -812,7 +812,7 @@ Se valida al salir del campo y al enviar; nunca mientras se escribe el primer ca
 | Solape local de rol | Mismo tipo no terminado con fechas cruzadas (`INV-PTY-05`) | «Se cruza con el rol {tipo} del {desde} al {hasta \| sin fin}.» |
 | Código de establecimiento | Obligatorio, como el de la Party; no repetido en la organización (`INV-PTY-08`) | «Escribe un código.» · «Ya usaste este código en esta organización.» (si está en la ficha cargada) |
 | Nombre de establecimiento | Obligatorio, 1 a 200 (P-18) | «Escribe el nombre del establecimiento.» |
-| Anexo SUNAT | Cuatro dígitos (P-18, [G-576](../../GAPS.md)) | «El anexo tiene 4 dígitos, por ejemplo 0001.» |
+| Anexo SUNAT | Cuatro dígitos (P-18, [G-576](../../../GAPS.md)) | «El anexo tiene 4 dígitos, por ejemplo 0001.» |
 | Dirección: línea 1 y país | Obligatorios (P-18) | «Escribe la dirección.» · «Elige el país.» |
 | Principal | Uno activo (`INV-PTY-09`) | Aviso, no error: «El principal actual es {código}. Si guardas, el servidor lo rechazará; quita antes su marca.» |
 | Otra organización (relación) | Obligatoria y distinta de la actual (`INV-PTY-12`) | «Elige la otra organización.» · «Elige una organización distinta de {código}.» |
@@ -842,7 +842,7 @@ Se valida al salir del campo y al enviar; nunca mientras se escribe el primer ca
 
 ## 7. Accesibilidad
 
-WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](./especificacion-ux-sil-001.es.md#38-accesibilidad-wcag-22-aa-como-piso) (contraste por construcción con los roles `on-*`, anillo de foco de M3, idioma `es`). Aquí solo se concreta cómo se aplican a P-MDM-01 a P-MDM-03 y a los diálogos.
+WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](../especificacion-ux-sil-001.es.md#38-accesibilidad-wcag-22-aa-como-piso) (contraste por construcción con los roles `on-*`, anillo de foco de M3, idioma `es`). Aquí solo se concreta cómo se aplican a P-MDM-01 a P-MDM-03 y a los diálogos.
 
 | Criterio | Aplicación en MDM |
 | :--- | :--- |
@@ -866,7 +866,7 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](./
 | 4.1.3 Mensajes de estado | Región `role="status"` (`aria-live="polite"`) para el número de resultados de P-MDM-01 («134 organizaciones») y de cada filtro de sección, el fin de la carga y las _snackbar_ de éxito; los avisos de error de servidor, `412` y sesión van con `role="alert"`. El resumen de errores recibe el foco en lugar de anunciarse dos veces |
 | 2.3.3 y movimiento reducido | Con `prefers-reduced-motion: reduce`, las hojas y diálogos aparecen con fundido corto sin desplazamiento, el cambio de pestaña no anima el indicador y los marcadores de carga no laten |
 
-**Verificación.** La herramienta automática no acredita conformidad: cada pantalla se prueba con teclado y con lector de pantalla (NVDA o VoiceOver en escritorio; TalkBack y VoiceOver en móvil) en `compact` y `expanded` antes de darla por accesible; esas pruebas no están planificadas para `mdm-app` ([G-569](../../GAPS.md)).
+**Verificación.** La herramienta automática no acredita conformidad: cada pantalla se prueba con teclado y con lector de pantalla (NVDA o VoiceOver en escritorio; TalkBack y VoiceOver en móvil) en `compact` y `expanded` antes de darla por accesible; esas pruebas no están planificadas para `mdm-app` ([G-569](../../../GAPS.md)).
 
 ## 8. Supuestos y gaps
 
@@ -874,49 +874,49 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](./
 
 | ID | Supuesto | Dónde se usa | Gap |
 | :--- | :--- | :--- | :--- |
-| SU-MDM-01 | Las cuatro personas de uso (analista, responsable de MDM, integrador del ERP, consultor) y su frecuencia | §2.1 | [G-560](../../GAPS.md), [G-543](../../GAPS.md) |
-| SU-MDM-02 | La matriz rol × acción: acciones terminales (archivar, cerrar, terminar, vencer) solo para el responsable; referencias externas solo para el integrador | §2.2 | [G-560](../../GAPS.md), [G-314](../../GAPS.md), [G-536](../../GAPS.md) |
-| SU-MDM-03 | Las fechas de vigencia se muestran y se escriben como fecha local de `America/Lima`, sin hora, y «hasta» es inclusivo | US-MDM-007, 008, 011 | [G-575](../../GAPS.md) |
-| SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-331](../../GAPS.md) |
-| SU-MDM-05 | Tras `409` `party.identifier.duplicate`, la UI localiza la existente con una búsqueda exacta por identificador (P-01) | §4.2, US-MDM-003 | [G-562](../../GAPS.md) |
-| SU-MDM-06 | La recuperación del `412` es manual: se conserva el borrador, se recarga y el usuario reaplica | §4.6, US-MDM-013 | [G-563](../../GAPS.md) |
-| SU-MDM-07 | Sistema, instancia y tipo de objeto externo se escriben como texto libre, sin catálogo | §4.5, US-MDM-012 | [G-564](../../GAPS.md) |
+| SU-MDM-01 | Las cuatro personas de uso (analista, responsable de MDM, integrador del ERP, consultor) y su frecuencia | §2.1 | [G-560](../../../GAPS.md), [G-543](../../../GAPS.md) |
+| SU-MDM-02 | La matriz rol × acción: acciones terminales (archivar, cerrar, terminar, vencer) solo para el responsable; referencias externas solo para el integrador | §2.2 | [G-560](../../../GAPS.md), [G-314](../../../GAPS.md), [G-536](../../../GAPS.md) |
+| SU-MDM-03 | Las fechas de vigencia se muestran y se escriben como fecha local de `America/Lima`, sin hora, y «hasta» es inclusivo | US-MDM-007, 008, 011 | [G-575](../../../GAPS.md) |
+| SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-331](../../../GAPS.md) |
+| SU-MDM-05 | Tras `409` `party.identifier.duplicate`, la UI localiza la existente con una búsqueda exacta por identificador (P-01) | §4.2, US-MDM-003 | [G-562](../../../GAPS.md) |
+| SU-MDM-06 | La recuperación del `412` es manual: se conserva el borrador, se recarga y el usuario reaplica | §4.6, US-MDM-013 | [G-563](../../../GAPS.md) |
+| SU-MDM-07 | Sistema, instancia y tipo de objeto externo se escriben como texto libre, sin catálogo | §4.5, US-MDM-012 | [G-564](../../../GAPS.md) |
 | SU-MDM-08 | La otra organización de una relación se elige con un buscador sobre P-01, no escribiendo su id | US-MDM-011 | — |
 | SU-MDM-09 | Navegación en lista de organizaciones y ficha con pestañas: seis en §4.1, siete con Historial en §5.4 | §4.1, §5.4 | — |
-| SU-MDM-10 | Antes del alta, la búsqueda por texto basta para que el analista detecte duplicados con identificador distinto | US-MDM-001, 003 | [G-561](../../GAPS.md) |
-| SU-MDM-11 | La sección Historial se deriva de la auditoría de P-03 y de los elementos terminales (vencidos, terminados, cerrados, desvinculados); no muestra cambios de nombre ni suspensiones intermedias | §5.4 | [G-565](../../GAPS.md) |
+| SU-MDM-10 | Antes del alta, la búsqueda por texto basta para que el analista detecte duplicados con identificador distinto | US-MDM-001, 003 | [G-561](../../../GAPS.md) |
+| SU-MDM-11 | La sección Historial se deriva de la auditoría de P-03 y de los elementos terminales (vencidos, terminados, cerrados, desvinculados); no muestra cambios de nombre ni suspensiones intermedias | §5.4 | [G-565](../../../GAPS.md) |
 | SU-MDM-12 | La adaptación por tamaño sigue el precedente de SIL (lista en `compact`, hoja lateral desde `medium`, lista-detalle desde `large`) y los wireframes son de texto, sin SVG ni prueba con usuarios | §5.1, §5.2 | — |
 | SU-MDM-13 | Ruta `/mdm/organizaciones/{id}` y filtros en la dirección; el shell de la suite no fija aún las rutas de `mdm-app` | §5.2, §5.3 | — |
-| SU-MDM-14 | El nombre de la otra organización de cada relación se obtiene con un P-03 por relación | §5.4 | [G-566](../../GAPS.md) |
-| SU-MDM-15 | El microcopy de §6 es propuesta del diseño, sin validar con las personas de uso | §6 | [G-560](../../GAPS.md) |
-| SU-MDM-16 | El rol, la relación o el establecimiento con el que choca un `409` se identifica con los datos de la ficha cargada | §5.6, §6.1 | [G-567](../../GAPS.md) |
-| SU-MDM-17 | `SyncFailed` se muestra sin causa ni acción de reintento | §5.4 | [G-568](../../GAPS.md) |
+| SU-MDM-14 | El nombre de la otra organización de cada relación se obtiene con un P-03 por relación | §5.4 | [G-566](../../../GAPS.md) |
+| SU-MDM-15 | El microcopy de §6 es propuesta del diseño, sin validar con las personas de uso | §6 | [G-560](../../../GAPS.md) |
+| SU-MDM-16 | El rol, la relación o el establecimiento con el que choca un `409` se identifica con los datos de la ficha cargada | §5.6, §6.1 | [G-567](../../../GAPS.md) |
+| SU-MDM-17 | `SyncFailed` se muestra sin causa ni acción de reintento | §5.4 | [G-568](../../../GAPS.md) |
 
-**Precisión de SU-MDM-04 (parte B).** El contrato solo recibe `reason` en P-10, P-15 y R-04; archivar, cerrar, suspender y desvincular no tienen cuerpo, así que la UI no pide motivo en ellos hasta que el contrato lo admita ([G-331](../../GAPS.md)).
+**Precisión de SU-MDM-04 (parte B).** El contrato solo recibe `reason` en P-10, P-15 y R-04; archivar, cerrar, suspender y desvincular no tienen cuerpo, así que la UI no pide motivo en ellos hasta que el contrato lo admita ([G-331](../../../GAPS.md)).
 
 ### 8.2 Gaps propuestos
 
-Propuestos para [GAPS.md](../../GAPS.md): G-560 a G-564 en la parte A; G-565 a G-569 con pantallas, microcopy y accesibilidad (parte B).
+Propuestos para [GAPS.md](../../../GAPS.md): G-560 a G-564 en la parte A; G-565 a G-569 con pantallas, microcopy y accesibilidad (parte B).
 
 | Gap | Resumen |
 | :--- | :--- |
-| [G-560](../../GAPS.md) | Personas de uso y matriz rol × acción de MDM sin respaldo (no hay PRD ni entrevistas); la UI depende de ellas para habilitar acciones |
-| [G-561](../../GAPS.md) | No hay detección de posibles duplicados por nombre antes del alta: el `409` solo cubre el identificador exacto, y una organización con RUC y otra con identificador extranjero pueden coexistir |
-| [G-562](../../GAPS.md) | El `409` `party.identifier.duplicate` no devuelve el id de la organización existente; la UI necesita una segunda búsqueda, que además choca con la enumeración de [G-577](../../GAPS.md) |
-| [G-563](../../GAPS.md) | El `ETag` es de toda la Party: cualquier cambio en una pestaña invalida los formularios abiertos en otra; falta decidir la estrategia de recuperación y medir la frecuencia de `412` |
-| [G-564](../../GAPS.md) | Sistema, instancia y tipo de objeto de las referencias externas no tienen catálogo; el texto libre permite variantes del mismo sistema (`SAP`, `sap-ecc`) |
-| [G-565](../../GAPS.md) | No hay endpoint de historial de una Party: la sección Historial de P-MDM-02 solo puede derivar la auditoría de alta y última actualización y las fechas de los elementos terminales; los cambios de nombre, suspensiones y reactivaciones se pierden para el usuario |
-| [G-566](../../GAPS.md) | La lectura de relaciones (R-01) devuelve solo los ids de las dos organizaciones; mostrar el nombre de la otra exige un P-03 por relación (N + 1 peticiones) |
-| [G-567](../../GAPS.md) | Los `409` `party.role.overlap`, `party_relationship.overlap` y `establishment.principal_exists` no identifican el elemento con el que chocan; la UI lo infiere de la ficha cargada, que puede estar desactualizada |
-| [G-568](../../GAPS.md) | Una referencia externa en `SyncFailed` no expone causa ni acción de reintento; el integrador ve el fallo pero no puede actuar desde MDM |
-| [G-569](../../GAPS.md) | No están planificadas las pruebas manuales de accesibilidad (teclado y lector de pantalla en `compact` y `expanded`) de `mdm-app`; la herramienta automática no acredita WCAG 2.2 AA |
+| [G-560](../../../GAPS.md) | Personas de uso y matriz rol × acción de MDM sin respaldo (no hay PRD ni entrevistas); la UI depende de ellas para habilitar acciones |
+| [G-561](../../../GAPS.md) | No hay detección de posibles duplicados por nombre antes del alta: el `409` solo cubre el identificador exacto, y una organización con RUC y otra con identificador extranjero pueden coexistir |
+| [G-562](../../../GAPS.md) | El `409` `party.identifier.duplicate` no devuelve el id de la organización existente; la UI necesita una segunda búsqueda, que además choca con la enumeración de [G-577](../../../GAPS.md) |
+| [G-563](../../../GAPS.md) | El `ETag` es de toda la Party: cualquier cambio en una pestaña invalida los formularios abiertos en otra; falta decidir la estrategia de recuperación y medir la frecuencia de `412` |
+| [G-564](../../../GAPS.md) | Sistema, instancia y tipo de objeto de las referencias externas no tienen catálogo; el texto libre permite variantes del mismo sistema (`SAP`, `sap-ecc`) |
+| [G-565](../../../GAPS.md) | No hay endpoint de historial de una Party: la sección Historial de P-MDM-02 solo puede derivar la auditoría de alta y última actualización y las fechas de los elementos terminales; los cambios de nombre, suspensiones y reactivaciones se pierden para el usuario |
+| [G-566](../../../GAPS.md) | La lectura de relaciones (R-01) devuelve solo los ids de las dos organizaciones; mostrar el nombre de la otra exige un P-03 por relación (N + 1 peticiones) |
+| [G-567](../../../GAPS.md) | Los `409` `party.role.overlap`, `party_relationship.overlap` y `establishment.principal_exists` no identifican el elemento con el que chocan; la UI lo infiere de la ficha cargada, que puede estar desactualizada |
+| [G-568](../../../GAPS.md) | Una referencia externa en `SyncFailed` no expone causa ni acción de reintento; el integrador ve el fallo pero no puede actuar desde MDM |
+| [G-569](../../../GAPS.md) | No están planificadas las pruebas manuales de accesibilidad (teclado y lector de pantalla en `compact` y `expanded`) de `mdm-app`; la herramienta automática no acredita WCAG 2.2 AA |
 
 ## 9. Historial de cambios
 
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
-| 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | Mantenimiento del catálogo de tipos de rol ([D-046](../../DECISIONS.md#decisiones-locales)): historia US-MDM-014, filas de la matriz rol × acción (§2.2), destino en el mapa de navegación, pantalla P-MDM-04 con estados y wireframes (§5.7), microcopy de errores `party_role_type.*`, confirmaciones de desactivar y reactivar, validación por campo y estado vacío |
-| 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../DECISIONS.md#decisiones-locales), paso 4) |
+| 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | Mantenimiento del catálogo de tipos de rol ([D-046](../../../DECISIONS.md#decisiones-locales)): historia US-MDM-014, filas de la matriz rol × acción (§2.2), destino en el mapa de navegación, pantalla P-MDM-04 con estados y wireframes (§5.7), microcopy de errores `party_role_type.*`, confirmaciones de desactivar y reactivar, validación por campo y estado vacío |
+| 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../../DECISIONS.md#decisiones-locales), paso 4) |
 | 0.1.0 | 2026-10-24 | aarroyo, con el agente `organizacion-ux` | Parte A: alcance, personas y permisos, historias US-MDM-001 a US-MDM-013, mapa de navegación y cinco flujos, supuestos SU-MDM-01 a 10 y gaps G-560 a G-564. Parte B: inventario de pantallas P-MDM-01 a P-MDM-03 y diálogos D-MDM-01 a D-MDM-14 con estados y adaptación a los cinco tamaños de ventana (D-021), wireframes de texto, microcopy (errores del contrato, confirmaciones, validación por campo y estados vacíos), accesibilidad WCAG 2.2 AA, supuestos SU-MDM-11 a 17 y gaps G-565 a G-569 |
 
 ---

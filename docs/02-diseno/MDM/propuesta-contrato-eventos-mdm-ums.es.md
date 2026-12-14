@@ -8,7 +8,7 @@
 
 > **Para:** equipo de `organizacion-ums`
 > **De:** Arquitectura MDM (aarroyo)
-> **Motivo:** [D-043](../../DECISIONS.md#decisiones-locales) cambia lo que MDM publicaría a UMS ([G-553](../../GAPS.md)). Es una **propuesta para acordar**, no un contrato vigente: MDM no publica nada todavía ([G-312](../../GAPS.md)).
+> **Motivo:** [D-043](../../../DECISIONS.md#decisiones-locales) cambia lo que MDM publicaría a UMS ([G-553](../../../GAPS.md)). Es una **propuesta para acordar**, no un contrato vigente: MDM no publica nada todavía ([G-312](../../../GAPS.md)).
 > **Modelo de origen:** [DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) §6 y §7 · **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
@@ -58,12 +58,12 @@ Ejemplos completos en [DOM-MDM-002 §7](./modelo-dominio-organizacion-erp-mdm-00
 
 ### 3.3 Qué conserva UMS
 
-`IdpStrategy`, `ShowOnLogin`, `IsManagementOwner`, `IsSubtreeOwner`, `DefaultSystemSuiteId`, proveedores de identidad, parámetros del inquilino, permisos por sucursal y, mientras no se decida otra cosa, el geofencing ([G-326](../../GAPS.md)).
+`IdpStrategy`, `ShowOnLogin`, `IsManagementOwner`, `IsSubtreeOwner`, `DefaultSystemSuiteId`, proveedores de identidad, parámetros del inquilino, permisos por sucursal y, mientras no se decida otra cosa, el geofencing ([G-326](../../../GAPS.md)).
 
 ### 3.4 Transporte y domicilio del contrato
 
 - El contrato pasa al repositorio del **emisor**, MDM ([ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md) D6), con AsyncAPI; UMS lo cita por versión.
-- Si el bus es Kafka (ADR-0249, aceptado en `develop` de `organizacion_arch` y aún no en el estándar que vincula este satélite, [G-312](../../GAPS.md)), proponemos topics por agregado con clave = `subject`: `mdm.party.estado`, `mdm.establishment.estado`, `mdm.party-relationship.estado` (compactados). Sustituyen a los `mdm.inquilino.*` de `organizacion-ums#G-577`.
+- Si el bus es Kafka (ADR-0249, aceptado en `develop` de `organizacion_arch` y aún no en el estándar que vincula este satélite, [G-312](../../../GAPS.md)), proponemos topics por agregado con clave = `subject`: `mdm.party.estado`, `mdm.establishment.estado`, `mdm.party-relationship.estado` (compactados). Sustituyen a los `mdm.inquilino.*` de `organizacion-ums#G-577`.
 - `source` = `mdm`, no `mms` ([ADR-0225](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0225-el-sistema-de-data-maestra-se-llama-mdm.es.md), `Borrador`).
 
 ## 4. Preguntas para UMS
@@ -75,14 +75,14 @@ Ejemplos completos en [DOM-MDM-002 §7](./modelo-dominio-organizacion-erp-mdm-00
 | U-03 | ¿Necesitan proyectar todas las Parties o solo las que son Tenant? Si solo esas, ¿filtran al consumir o prefieren un topic aparte? |
 | U-04 | ¿Qué pasa con un usuario cuya sucursal se **cierra** en MDM? ¿UMS reacciona al evento, o MDM debe consultar antes de cerrar? |
 | U-05 | ¿Qué hace UMS si MDM no responde o el evento llega tarde (S-42)? |
-| U-06 | ¿Cómo se concilian los inquilinos y sucursales que ya existen en UMS con el maestro, conservando `Guid` y `Code` ([G-313](../../GAPS.md))? |
+| U-06 | ¿Cómo se concilian los inquilinos y sucursales que ya existen en UMS con el maestro, conservando `Guid` y `Code` ([G-313](../../../GAPS.md))? |
 | U-07 | ¿Reemplazamos los topics de `organizacion-ums#G-577` por los de §3.4 o conviven durante la migración? |
 
 ## 5. Registro de la consulta
 
 | Fecha | Acción | Resultado |
 | :--- | :--- | :--- |
-| 2026-10-24 | Propuesta redactada y consulta abierta a `organizacion-ums` como _issue_ | Ver [G-553](../../GAPS.md) |
+| 2026-10-24 | Propuesta redactada y consulta abierta a `organizacion-ums` como _issue_ | Ver [G-553](../../../GAPS.md) |
 
 ## 6. Historial de cambios
 

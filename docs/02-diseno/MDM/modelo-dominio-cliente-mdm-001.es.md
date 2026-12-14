@@ -8,20 +8,20 @@
 
 > **Código:** `DOM-MDM-001`
 > **Fase:** 2 — Diseño
-> **Sistema:** MDM (Datos Maestros), alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
-> **Estado:** Borrador **en realineación por [D-043](../../DECISIONS.md#decisiones-locales)**. Es un diseño: **no hay código ni migración**. Lee primero la sección 0: qué sigue vigente y qué pasa al [modelo base de MDM (DOM-MDM-002)](./modelo-dominio-organizacion-erp-mdm-002.es.md).
-> **Depende de:** [DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) (Party, roles y establecimientos). Las referencias a Tenant y Branch de [D-031](../../DECISIONS.md#decisiones-locales) en el resto del documento son históricas.
+> **Sistema:** MDM (Datos Maestros), alojado provisionalmente en este satélite ([D-027](../../../DECISIONS.md#decisiones-locales), [G-257](../../../GAPS.md))
+> **Estado:** Borrador **en realineación por [D-043](../../../DECISIONS.md#decisiones-locales)**. Es un diseño: **no hay código ni migración**. Lee primero la sección 0: qué sigue vigente y qué pasa al [modelo base de MDM (DOM-MDM-002)](./modelo-dominio-organizacion-erp-mdm-002.es.md).
+> **Depende de:** [DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) (Party, roles y establecimientos). Las referencias a Tenant y Branch de [D-031](../../../DECISIONS.md#decisiones-locales) en el resto del documento son históricas.
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
 
 **Convención de idioma.** La prosa, los títulos y las glosas están en español (SD-08). **Todo lo que es contrato o código va en inglés**: entidades, objetos de valor, eventos, enumeraciones, campos JSON, DTO, rutas, códigos de error, tablas y columnas del DDL. El lenguaje ubicuo (§2) fija el término inglés como canónico y el español de negocio como glosa.
 
-**Qué es y qué no es.** Diseña el maestro de Cliente por simetría con el de Tenant y Branch ([D-031](../../DECISIONS.md#decisiones-locales)), pensado para personas naturales y jurídicas y para una integración futura con un ERP de backoffice. **Qué es evidencia y qué es supuesto está separado**: lo primero lleva su enlace; lo segundo está en el [registro de supuestos (§11)](#11-supuestos-y-decisiones-pendientes) con su gap (SD-05, SD-07). Donde dice «decisión propuesta», nadie la ha aceptado todavía.
+**Qué es y qué no es.** Diseña el maestro de Cliente por simetría con el de Tenant y Branch ([D-031](../../../DECISIONS.md#decisiones-locales)), pensado para personas naturales y jurídicas y para una integración futura con un ERP de backoffice. **Qué es evidencia y qué es supuesto está separado**: lo primero lleva su enlace; lo segundo está en el [registro de supuestos (§11)](#11-supuestos-y-decisiones-pendientes) con su gap (SD-05, SD-07). Donde dice «decisión propuesta», nadie la ha aceptado todavía.
 
 ## 0. Alineación con D-043: Cliente es un rol de Party
 
-[D-043](../../DECISIONS.md#decisiones-locales) (2026-10-24) cambia la base de MDM: **`Customer` deja de ser agregado y pasa a ser el rol `CUSTOMER` de una `Party`** ([DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md)). La v0.1.0 de este documento se escribió antes, por simetría con Tenant y Branch. Esta tabla dice dónde queda cada parte; **donde el resto del documento la contradiga, manda esta tabla**.
+[D-043](../../../DECISIONS.md#decisiones-locales) (2026-10-24) cambia la base de MDM: **`Customer` deja de ser agregado y pasa a ser el rol `CUSTOMER` de una `Party`** ([DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md)). La v0.1.0 de este documento se escribió antes, por simetría con Tenant y Branch. Esta tabla dice dónde queda cada parte; **donde el resto del documento la contradiga, manda esta tabla**.
 
 | Parte de la v0.1.0 | Qué pasa | Dónde queda |
 | :--- | :--- | :--- |
@@ -29,13 +29,13 @@
 | `PersonType` y bloques `LegalEntityData` / `NaturalPersonData` (§3.2) | **Se conserva el diseño**, trasladado a la Party (`PartyType`, `OrganizationData`, `PersonData`) | DOM-MDM-002 §4.1 |
 | `TaxIdentifier` y su validación, incluido el dígito verificador del RUC (§3.3) | **Se conserva el algoritmo**; el tipo pasa a ser un esquema del catálogo `IdentifierScheme`, con clave `(país, esquema, valor)` | Aquí §3.3 y DOM-MDM-002 `INV-PTY-02` a `04` |
 | Unicidad del documento **por organización dueña** (`INV-CUS-04`) | **Cambia**: el identificador es único **en toda la suite**; una empresa es una sola Party aunque la atiendan varias organizaciones | DOM-MDM-002 `INV-PTY-02` |
-| `OwnerTenantId` y la ruta `/tenants/{tenantId}/customers` | **Se retira**. Qué organización atiende a qué cliente es una `PartyRelationship` o un dato de CMS, por decidir ([G-531](../../GAPS.md)) | DOM-MDM-002 §4.1 |
-| `Address` (§3.1) | **Se conserva** como dirección de la Party; la dirección de un lugar donde opera es un `Establishment` ([G-540](../../GAPS.md)) | DOM-MDM-002 §4.1 |
-| `ErpReference` y `ExternalReference` dentro del agregado (§9.2) | **Se retira** del agregado: la correspondencia es un agregado aparte ([G-551](../../GAPS.md)) | DOM-MDM-002 §4.1 y §9 |
+| `OwnerTenantId` y la ruta `/tenants/{tenantId}/customers` | **Se retira**. Qué organización atiende a qué cliente es una `PartyRelationship` o un dato de CMS, por decidir ([G-531](../../../GAPS.md)) | DOM-MDM-002 §4.1 |
+| `Address` (§3.1) | **Se conserva** como dirección de la Party; la dirección de un lugar donde opera es un `Establishment` ([G-540](../../../GAPS.md)) | DOM-MDM-002 §4.1 |
+| `ErpReference` y `ExternalReference` dentro del agregado (§9.2) | **Se retira** del agregado: la correspondencia es un agregado aparte ([G-551](../../../GAPS.md)) | DOM-MDM-002 §4.1 y §9 |
 | Estados `Active`, `Suspended`, `Archived`, `Merged` (§4) | Pasan a la Party. El rol `CUSTOMER` tiene los suyos (`Active`, `Suspended`, `Terminated`) con vigencia | DOM-MDM-002 §4.4 |
-| `CustomerEvent` (§5) | **Se sustituye** por `PartyEvent` con los roles vigentes; la proyección `cliente` de SIL filtra por rol `CUSTOMER` ([G-544](../../GAPS.md)) | DOM-MDM-002 §7 |
-| Reparto MDM (identidad) / CMS (ciclo comercial) (§2.1) | **Se conserva**: los datos comerciales del rol son de CMS ([G-530](../../GAPS.md)) | DOM-MDM-002 §4.2 |
-| Contratos de API y DDL (§7 y §8) | **Históricos**: se rehacen sobre Party cuando exista el ADR ([G-552](../../GAPS.md), [G-554](../../GAPS.md)) | — |
+| `CustomerEvent` (§5) | **Se sustituye** por `PartyEvent` con los roles vigentes; la proyección `cliente` de SIL filtra por rol `CUSTOMER` ([G-544](../../../GAPS.md)) | DOM-MDM-002 §7 |
+| Reparto MDM (identidad) / CMS (ciclo comercial) (§2.1) | **Se conserva**: los datos comerciales del rol son de CMS ([G-530](../../../GAPS.md)) | DOM-MDM-002 §4.2 |
+| Contratos de API y DDL (§7 y §8) | **Históricos**: se rehacen sobre Party cuando exista el ADR ([G-552](../../../GAPS.md), [G-554](../../../GAPS.md)) | — |
 | §9.3 a §9.8 (dueño por atributo, sincronización, conflictos, versionado, fusión, datos personales) | **Siguen vigentes** como criterio; aplican a la Party | — |
 
 **Qué queda propio de este documento:** las reglas del rol `CUSTOMER` (cuándo se asigna, qué exige, qué ve SIL) y el criterio de identificación y datos personales del cliente. La v0.3.0 lo reducirá a eso cuando el ADR del modelo Party esté aceptado.
@@ -61,15 +61,15 @@
 
 | Evidencia | Qué dice | Enlace |
 | :--- | :--- | :--- |
-| ADR-SIL-002 D3 (`Borrador`) | «Data maestra transversal (**clientes y proveedores de referencia**, ubicaciones, puertos…) → **MDM**, para toda la suite»; SIL conserva solo «proyección de solo lectura; nunca crea ni edita maestros» | [ADR-SIL-002](../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md#d3) |
-| Descomposición de SIL, fila «Datos maestros» | MDM: «Clientes y proveedores (**identidad y datos de referencia**)… Las altas y cambios pasan por el flujo de aprobación de MDM» | [descomposición](../../reference/architecture/descomposicion-sil-en-la-suite.es.md) |
-| Misma fuente, fila «Clientes y Comercial» | CMS: «CMS íntegro: RF-CLI-001, 006, 007 y 008… RF-CLI-002 (**empresa en CMS**, cuenta en UMS)» y «Ciclo comercial… acuerdo, tarifario, crédito» | [ADR-SIL-002 D3](../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md#d3) |
-| MD-SIL-001, proyección `cliente` | «Cliente de referencia. **Fuente: MDM**». Campos que SIL ya espera: `id`, `codigo` (texto 30), `nombre` (200), `version_origen` (entero largo monótono), `vigente`, `ruc` (11), `sistema_origen` | [`cliente`](./modelo-datos-sil-001.es.md#ent-cliente) |
-| Modelo de dominio de SIL | «Los maestros no son del dominio de SIL: cliente, producto, depósito… llegan como referencias de solo lectura» (INV-SOL-17) | [DOM-SIL-001](./modelo-dominio-sil-001.es.md) |
+| ADR-SIL-002 D3 (`Borrador`) | «Data maestra transversal (**clientes y proveedores de referencia**, ubicaciones, puertos…) → **MDM**, para toda la suite»; SIL conserva solo «proyección de solo lectura; nunca crea ni edita maestros» | [ADR-SIL-002](../../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md#d3) |
+| Descomposición de SIL, fila «Datos maestros» | MDM: «Clientes y proveedores (**identidad y datos de referencia**)… Las altas y cambios pasan por el flujo de aprobación de MDM» | [descomposición](../../../reference/architecture/descomposicion-sil-en-la-suite.es.md) |
+| Misma fuente, fila «Clientes y Comercial» | CMS: «CMS íntegro: RF-CLI-001, 006, 007 y 008… RF-CLI-002 (**empresa en CMS**, cuenta en UMS)» y «Ciclo comercial… acuerdo, tarifario, crédito» | [ADR-SIL-002 D3](../../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md#d3) |
+| MD-SIL-001, proyección `cliente` | «Cliente de referencia. **Fuente: MDM**». Campos que SIL ya espera: `id`, `codigo` (texto 30), `nombre` (200), `version_origen` (entero largo monótono), `vigente`, `ruc` (11), `sistema_origen` | [`cliente`](../modelo-datos-sil-001.es.md#ent-cliente) |
+| Modelo de dominio de SIL | «Los maestros no son del dominio de SIL: cliente, producto, depósito… llegan como referencias de solo lectura» (INV-SOL-17) | [DOM-SIL-001](../modelo-dominio-sil-001.es.md) |
 
-**La evidencia no es unánime, y eso es un supuesto.** La descomposición dice a la vez que «clientes y proveedores pertenecen al CMS» (tabla de capacidades) y que MDM es dueño de su «identidad y datos de referencia». Este diseño toma la lectura más fina: **MDM es dueño de quién es el cliente** (identidad, documento, nombre, direcciones, referencias externas) y **CMS de la relación comercial** (oportunidad, acuerdo, tarifario, crédito, documentos de cumplimiento; cf. [G-134](../../GAPS.md)). Mientras no haya un ADR que lo declare, el reparto es hipótesis ([G-017](../../GAPS.md), [G-530](../../GAPS.md)): si el ADR da el maestro a CMS, este modelo se traslada tal cual al repositorio de CMS, porque no depende de ningún otro agregado de MDM salvo la referencia a `Tenant`.
+**La evidencia no es unánime, y eso es un supuesto.** La descomposición dice a la vez que «clientes y proveedores pertenecen al CMS» (tabla de capacidades) y que MDM es dueño de su «identidad y datos de referencia». Este diseño toma la lectura más fina: **MDM es dueño de quién es el cliente** (identidad, documento, nombre, direcciones, referencias externas) y **CMS de la relación comercial** (oportunidad, acuerdo, tarifario, crédito, documentos de cumplimiento; cf. [G-134](../../../GAPS.md)). Mientras no haya un ADR que lo declare, el reparto es hipótesis ([G-017](../../../GAPS.md), [G-530](../../../GAPS.md)): si el ADR da el maestro a CMS, este modelo se traslada tal cual al repositorio de CMS, porque no depende de ningún otro agregado de MDM salvo la referencia a `Tenant`.
 
-Atributos que **no** son de `Customer` (para que no se cuelen): crédito y semáforo, tarifario y acuerdos, vigencia documental y habilitación BASC (CMS y Cumplimiento), contactos y preferencias de notificación (UMS y NMS; datos personales, [G-032](../../GAPS.md)), cuentas de usuario del portal (UMS).
+Atributos que **no** son de `Customer` (para que no se cuelen): crédito y semáforo, tarifario y acuerdos, vigencia documental y habilitación BASC (CMS y Cumplimiento), contactos y preferencias de notificación (UMS y NMS; datos personales, [G-032](../../../GAPS.md)), cuentas de usuario del portal (UMS).
 
 ### 2.2 Diagrama de contexto
 
@@ -93,7 +93,7 @@ flowchart LR
     UMS -.->|"usuario del cliente: referencia por CustomerId"| CUS
 ```
 
-Relaciones entre contextos ([ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md), `Aceptado`: integración entre sistemas por eventos sobre XMS): MDM es **upstream** y publica; SIL, CMS y UMS son **conformistas** que proyectan y referencian por `CustomerId`; el ERP queda **detrás de un ACL en XMS** (§9). Las flechas punteadas están **diferidas** hasta cerrar [G-312](../../GAPS.md) (outbox) y la sincronización ([G-313](../../GAPS.md)), igual que para `TenantEvent`.
+Relaciones entre contextos ([ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md), `Aceptado`: integración entre sistemas por eventos sobre XMS): MDM es **upstream** y publica; SIL, CMS y UMS son **conformistas** que proyectan y referencian por `CustomerId`; el ERP queda **detrás de un ACL en XMS** (§9). Las flechas punteadas están **diferidas** hasta cerrar [G-312](../../../GAPS.md) (outbox) y la sincronización ([G-313](../../../GAPS.md)), igual que para `TenantEvent`.
 
 ### 2.3 Lenguaje ubicuo
 
@@ -222,7 +222,7 @@ El nombre a mostrar se deriva en el dominio, no en el consumidor: `LEGAL` → `l
 | `PASSPORT` | 5 a 12 caracteres alfanuméricos (supuesto); `countryCode` del emisor | Solo formato | `NATURAL` |
 | `FOREIGN_TAX_ID` | 3 a 20 caracteres alfanuméricos (supuesto); `countryCode ≠ PE` | Solo formato | `LEGAL` y `NATURAL` extranjeros |
 
-**Dígito verificador del RUC.** Pesos `5 4 3 2 7 6 5 4 3 2` sobre los diez primeros dígitos; `suma = Σ dígito × peso`; `r = 11 − (suma mod 11)`; si `r ≥ 10`, `r = r − 10`; el undécimo dígito debe ser `r`. Comprobado con el RUC de Organización (`20100412447`): `2·5 + 0·4 + 1·3 + 0·2 + 0·7 + 4·6 + 1·5 + 2·4 + 4·3 + 4·2 = 70`; `70 mod 11 = 4`; `r = 7` → undécimo dígito `7`. ✓. Es una validación **estructural**: no prueba que el RUC exista ni que su condición sea «habida»; consultar el padrón de SUNAT queda fuera de alcance ([G-538](../../GAPS.md)).
+**Dígito verificador del RUC.** Pesos `5 4 3 2 7 6 5 4 3 2` sobre los diez primeros dígitos; `suma = Σ dígito × peso`; `r = 11 − (suma mod 11)`; si `r ≥ 10`, `r = r − 10`; el undécimo dígito debe ser `r`. Comprobado con el RUC de Organización (`20100412447`): `2·5 + 0·4 + 1·3 + 0·2 + 0·7 + 4·6 + 1·5 + 2·4 + 4·3 + 4·2 = 70`; `70 mod 11 = 4`; `r = 7` → undécimo dígito `7`. ✓. Es una validación **estructural**: no prueba que el RUC exista ni que su condición sea «habida»; consultar el padrón de SUNAT queda fuera de alcance ([G-538](../../../GAPS.md)).
 
 ### 3.4 Invariantes
 
@@ -262,14 +262,14 @@ stateDiagram-v2
 | :--- | :--- | :--- |
 | `Active` | Utilizable en operaciones nuevas | Sí |
 | `Suspended` | Datos conservados; no se debe usar en operaciones nuevas (la decisión comercial de crédito no es de MDM) | Sí, salvo `Archive` previo |
-| `Archived` | Borrado lógico, terminal; `Code` y `TaxIdentifier` siguen ocupados ([D-031](../../DECISIONS.md#decisiones-locales) regla 1 y 2; [ADR-0164](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0164-el-borrado-es-logico-y-la-clave-natural-no-se-reutiliza.es.md) sigue en `Borrador`, [G-324](../../GAPS.md)) | No |
+| `Archived` | Borrado lógico, terminal; `Code` y `TaxIdentifier` siguen ocupados ([D-031](../../../DECISIONS.md#decisiones-locales) regla 1 y 2; [ADR-0164](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0164-el-borrado-es-logico-y-la-clave-natural-no-se-reutiliza.es.md) sigue en `Borrador`, [G-324](../../../GAPS.md)) | No |
 | `Merged` | Duplicado absorbido por otro cliente; guarda `MergedIntoCustomerId`; terminal. **Fase 2** | No |
 
-La descomposición de SIL dice que «las altas y cambios pasan por el flujo de aprobación de MDM». No hay flujo de aprobación en Tenant; este diseño **no** lo incluye y deja un estado `PendingApproval` como candidato ([G-542](../../GAPS.md)).
+La descomposición de SIL dice que «las altas y cambios pasan por el flujo de aprobación de MDM». No hay flujo de aprobación en Tenant; este diseño **no** lo incluye y deja un estado `PendingApproval` como candidato ([G-542](../../../GAPS.md)).
 
 ## 5. Eventos de dominio
 
-Siguen la forma de los de Tenant: un `record` por hecho que lleva el identificador del agregado y su **`Version` posterior al cambio**, que será la `Sequence` del evento de integración. Hoy no se publicarían (outbox diferido, [G-312](../../GAPS.md)).
+Siguen la forma de los de Tenant: un `record` por hecho que lleva el identificador del agregado y su **`Version` posterior al cambio**, que será la `Sequence` del evento de integración. Hoy no se publicarían (outbox diferido, [G-312](../../../GAPS.md)).
 
 | Evento de dominio | Cuándo | Carga (además de `CustomerId`, `Version`) |
 | :--- | :--- | :--- |
@@ -307,18 +307,18 @@ Siguen la forma de los de Tenant: un `record` por hecho que lleva el identificad
 }
 ```
 
-`eventId` es la clave de deduplicación del consumidor (Inbox); `sequence` es `Customer.Version`. Las direcciones **no** viajan en el evento base: quien las necesite las pide por API o por un evento propio (`customer.addresses.changed`), para que un cambio de dirección no obligue a todos los consumidores a reprocesar. Un documento de persona natural es dato personal: la proyección de SIL solo necesita `ruc`, así que el contrato debe decidir qué consumidores reciben el número completo ([G-534](../../GAPS.md)). El contrato definitivo vive en el repositorio de su emisor y los consumidores lo citan por versión ([ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md) D6, `Aceptado`).
+`eventId` es la clave de deduplicación del consumidor (Inbox); `sequence` es `Customer.Version`. Las direcciones **no** viajan en el evento base: quien las necesite las pide por API o por un evento propio (`customer.addresses.changed`), para que un cambio de dirección no obligue a todos los consumidores a reprocesar. Un documento de persona natural es dato personal: la proyección de SIL solo necesita `ruc`, así que el contrato debe decidir qué consumidores reciben el número completo ([G-534](../../../GAPS.md)). El contrato definitivo vive en el repositorio de su emisor y los consumidores lo citan por versión ([ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md) D6, `Aceptado`).
 
 ## 6. Frontera transaccional
 
 - **Una transacción, un `Customer`**, con sus direcciones y referencias externas dentro. Toda mutación incrementa `Version` en `Customers` (incluidas las de direcciones), igual que Branch con Tenant: contención aceptable, porque las direcciones de un cliente las edita poca gente a la vez, y a cambio se obtiene un solo `ETag` y la protección de `INV-CUS-06`.
 - **Fuera de la transacción:** que `OwnerTenantId` exista y esté activo (`INV-CUS-12`, lectura previa) y toda proyección en otro contexto (SIL, CMS, UMS, ERP), que es consistencia eventual.
 - **Unicidad entre agregados** (código, documento, referencia ERP): índices únicos; el choque se traduce a `409` con su código, como en Tenant (errores 2601 y 2627 de SQL Server).
-- **Publicación:** el evento de integración se escribe en la tabla de Outbox **en la misma transacción** que el cambio y un relé lo publica; no hay publicación dentro del request (`consistencia-distribuida`: nunca dual write). Diseño de la tabla y del relé: fuera de alcance ([G-312](../../GAPS.md), [G-535](../../GAPS.md)).
+- **Publicación:** el evento de integración se escribe en la tabla de Outbox **en la misma transacción** que el cambio y un relé lo publica; no hay publicación dentro del request (`consistencia-distribuida`: nunca dual write). Diseño de la tabla y del relé: fuera de alcance ([G-312](../../../GAPS.md), [G-535](../../../GAPS.md)).
 
 ## 7. Contratos de API
 
-Reglas comunes **idénticas a las de Tenant** ([contrato de Tenant y Branch](../03-construccion/contrato-api-organizacion-sede-mdm-001.es.md), §1): prefijo `/api/v1`; `application/json` UTF-8; **camelCase**; instantes ISO 8601 con milisegundos y desfase (`2026-10-22T14:05:09.120+00:00`); portador JWT RS256; errores **Problem Details** ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) con la extensión `code` y, en validación, `errors` con un solo campo; `ETag` fuerte con la `version`; `If-Match` obligatorio en toda escritura sobre un recurso existente (`428` si falta, `400` si está mal formado, `412` si no coincide); `If-None-Match` con `304` en lecturas; `DELETE` archiva. Un `code` publicado no cambia de significado.
+Reglas comunes **idénticas a las de Tenant** ([contrato de Tenant y Branch](../../03-construccion/MDM/contrato-api-organizacion-sede-mdm-001.es.md), §1): prefijo `/api/v1`; `application/json` UTF-8; **camelCase**; instantes ISO 8601 con milisegundos y desfase (`2026-10-22T14:05:09.120+00:00`); portador JWT RS256; errores **Problem Details** ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) con la extensión `code` y, en validación, `errors` con un solo campo; `ETag` fuerte con la `version`; `If-Match` obligatorio en toda escritura sobre un recurso existente (`428` si falta, `400` si está mal formado, `412` si no coincide); `If-None-Match` con `304` en lecturas; `DELETE` archiva. Un `code` publicado no cambia de significado.
 
 ### 7.1 Endpoints
 
@@ -502,21 +502,21 @@ Los `validation.*` van en `errors` con `code` `validation.failed`; los demás so
 | `address.inactive` | `409` | Se intenta fijar como principal una dirección inactiva |
 | `common.not_found` | `404` | Cliente o dirección inexistentes en esa organización |
 | `precondition.required`, `precondition.failed` | `428`, `412` | Como Tenant |
-| `auth.unauthenticated`, `auth.forbidden` | `401`, `403` | Como Tenant; la autorización por organización y sucursal es [G-314](../../GAPS.md) y [G-536](../../GAPS.md) |
+| `auth.unauthenticated`, `auth.forbidden` | `401`, `403` | Como Tenant; la autorización por organización y sucursal es [G-314](../../../GAPS.md) y [G-536](../../../GAPS.md) |
 
 ### 7.5 Listado y paginación
 
-Se propone **paginación por conjunto de claves (_keyset_)**, **no** la de desplazamiento que usa Tenant: los clientes son una colección sin cota —crece con el negocio y el ERP la recorrerá completa en las cargas— y el desplazamiento recorre y descarta filas. Es una divergencia deliberada del contrato de Tenant, cuyo propio contrato prevé pasar a keyset pasadas unas 10 000 organizaciones ([G-327](../../GAPS.md)).
+Se propone **paginación por conjunto de claves (_keyset_)**, **no** la de desplazamiento que usa Tenant: los clientes son una colección sin cota —crece con el negocio y el ERP la recorrerá completa en las cargas— y el desplazamiento recorre y descarta filas. Es una divergencia deliberada del contrato de Tenant, cuyo propio contrato prevé pasar a keyset pasadas unas 10 000 organizaciones ([G-327](../../../GAPS.md)).
 
 - Parámetros: `limit` (1 a 100, defecto 20), `cursor` (opaco; ausente en la primera página), `status`, `personType`, `code` (exacto), `taxIdType` + `taxIdNumber` (exacto), `search` (prefijo de `name`, hasta 200 caracteres).
 - Orden fijo: `(code, id)`; el cursor codifica el último par. No hay `sortBy` ni salto a página arbitraria ni `totalCount` (cuesta un `COUNT` por petición).
 - Respuesta: `{ "items": [], "limit": 20, "nextCursor": null }`; `nextCursor` es `null` en la última página.
 
-La búsqueda por texto contenido (`LIKE '%x%'`) no usa índice: no se ofrece. Si negocio la pide, va a un índice de texto completo o a una proyección de lectura ([G-541](../../GAPS.md)).
+La búsqueda por texto contenido (`LIKE '%x%'`) no usa índice: no se ofrece. Si negocio la pide, va a un índice de texto completo o a una proyección de lectura ([G-541](../../../GAPS.md)).
 
 ## 8. Modelo relacional objetivo (SQL Server)
 
-Conceptual, **sin migración ejecutable**. Motor y convenciones de [ADR-0051](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0051-estrategia-motor-base-datos-empresarial.es.md) §3.1 (SQL Server para .NET), [ADR-0054](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0054-estandares-diseno-normalizacion-base-datos.es.md) §3.3 (`PascalCase`, `Id`), [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) (esquema por contexto) y [ADR-0229](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md) §3.5 (conceptos no portables), todos `Aceptado`, y las decisiones físicas de [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`) D1 a D5: esquema `mdm`, tablas en plural, `Guid` asignado por la aplicación, `datetimeoffset(3)`, `Version bigint` como token, índices `UX_`.
+Conceptual, **sin migración ejecutable**. Motor y convenciones de [ADR-0051](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0051-estrategia-motor-base-datos-empresarial.es.md) §3.1 (SQL Server para .NET), [ADR-0054](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0054-estandares-diseno-normalizacion-base-datos.es.md) §3.3 (`PascalCase`, `Id`), [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) (esquema por contexto) y [ADR-0229](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md) §3.5 (conceptos no portables), todos `Aceptado`, y las decisiones físicas de [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`) D1 a D5: esquema `mdm`, tablas en plural, `Guid` asignado por la aplicación, `datetimeoffset(3)`, `Version bigint` como token, índices `UX_`.
 
 ```mermaid
 erDiagram
@@ -668,11 +668,11 @@ CREATE UNIQUE INDEX UX_CustomerExternalReferences_CustomerId_System ON mdm.Custo
 
 **Decisiones de esquema.**
 
-- **Identificador.** `Guid` clave agrupada, como Tenant (ADR-MDM-001 D3). Con decenas de miles de clientes la fragmentación aún pesa poco; el plan de revisión de [G-327](../../GAPS.md) (más de 10 000 filas) se aplica a esta tabla antes que a Tenants. Si se vuelve un problema, la alternativa es un `Guid` secuencial generado por la aplicación o una clave agrupada aparte; **un `Guid` v7 en una columna `uniqueidentifier` de SQL Server no queda secuencial** (el motor compara por los últimos bytes).
+- **Identificador.** `Guid` clave agrupada, como Tenant (ADR-MDM-001 D3). Con decenas de miles de clientes la fragmentación aún pesa poco; el plan de revisión de [G-327](../../../GAPS.md) (más de 10 000 filas) se aplica a esta tabla antes que a Tenants. Si se vuelve un problema, la alternativa es un `Guid` secuencial generado por la aplicación o una clave agrupada aparte; **un `Guid` v7 en una columna `uniqueidentifier` de SQL Server no queda secuencial** (el motor compara por los últimos bytes).
 - **Unicidad.** `Code` y `TaxId` **sin filtro** (la clave natural no se reutiliza, D-031); `ErpReference` **filtrada** (opcional). La principal por tipo es un índice filtrado: lo único que hace imposible el estado de dos principales por tipo, aunque falle la aplicación.
 - **Búsqueda.** `Name` usa la intercalación del resto de MDM (`Latin1_General_100_CI_AS`, insensible a mayúsculas y sensible a acentos); la búsqueda de prefijo usa `IX_Customers_OwnerTenantId_Name`.
-- **Temporalidad.** La auditoría de columnas responde «quién y cuándo lo cambió», no «qué valor tenía el martes». Para lo segundo la opción es **tabla temporal con versionado de sistema** (`SYSTEM_VERSIONING = ON`) sobre `Customers` y `CustomerAddresses`. Es un concepto **no portable** que exigiría declararse en el ADR local ([ADR-0229](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md) §3.5), tiene un efecto sobre el derecho de cancelación de datos personales (el historial conserva el valor borrado) y depende de la versión de SQL Server ([G-321](../../GAPS.md)); por eso **no se incluye** en el DDL y se decide en [G-534](../../GAPS.md).
-- **Outbox.** La tabla de Outbox es transversal a MDM y se diseña con [G-312](../../GAPS.md); no se repite aquí.
+- **Temporalidad.** La auditoría de columnas responde «quién y cuándo lo cambió», no «qué valor tenía el martes». Para lo segundo la opción es **tabla temporal con versionado de sistema** (`SYSTEM_VERSIONING = ON`) sobre `Customers` y `CustomerAddresses`. Es un concepto **no portable** que exigiría declararse en el ADR local ([ADR-0229](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md) §3.5), tiene un efecto sobre el derecho de cancelación de datos personales (el historial conserva el valor borrado) y depende de la versión de SQL Server ([G-321](../../../GAPS.md)); por eso **no se incluye** en el DDL y se decide en [G-534](../../../GAPS.md).
+- **Outbox.** La tabla de Outbox es transversal a MDM y se diseña con [G-312](../../../GAPS.md); no se repite aquí.
 - **Migración desde el campo simple.** `ErpReference` ya es columna de `Customers`; el paso a `CustomerExternalReferences` es _expand/contract_ (§9.4).
 
 ## 9. Consideraciones para escalar a la integración con el ERP
@@ -681,9 +681,9 @@ No se diseña la integración; se deja el modelo preparado y se nombran las deci
 
 ### 9.1 ERP desconocido: ACL y modelo canónico propio
 
-Qué ERP es no está confirmado. La descomposición de SIL declara «la contabilidad la lleva el ERP (SAP), vía XMS» (decisión 18) y SIL-002 D3 sitúa la facturación y los acreedores en SAP, **pero no afirma que SAP sea el backoffice del maestro de clientes**: es un supuesto ([G-532](../../GAPS.md)). Por tanto:
+Qué ERP es no está confirmado. La descomposición de SIL declara «la contabilidad la lleva el ERP (SAP), vía XMS» (decisión 18) y SIL-002 D3 sitúa la facturación y los acreedores en SAP, **pero no afirma que SAP sea el backoffice del maestro de clientes**: es un supuesto ([G-532](../../../GAPS.md)). Por tanto:
 
-- **`Customer` no adopta el modelo del ERP.** Es el modelo canónico de la suite. Cualquier SAP, Dynamics u otro se adapta a él mediante un **ACL por tercero en XMS** ([ADR-SIL-002](../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md#d3): «frontera con cualquier externo: XMS, con un ACL por tercero»; [ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md), `Aceptado`). Ningún nombre de campo, enumeración ni longitud del ERP entra al dominio.
+- **`Customer` no adopta el modelo del ERP.** Es el modelo canónico de la suite. Cualquier SAP, Dynamics u otro se adapta a él mediante un **ACL por tercero en XMS** ([ADR-SIL-002](../../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md#d3): «frontera con cualquier externo: XMS, con un ACL por tercero»; [ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md), `Aceptado`). Ningún nombre de campo, enumeración ni longitud del ERP entra al dominio.
 - El ACL traduce en ambos sentidos: `PersonType` ↔ el clasificador del ERP, `TaxIdType` ↔ su catálogo de documentos, `AddressType` ↔ los roles de dirección del ERP, y las longitudes (si el ERP limita el nombre a 35 caracteres, trunca el ACL, nunca el maestro).
 
 ### 9.2 `ErpReference` simple hoy, `ExternalReference` mañana
@@ -698,7 +698,7 @@ Cada paso es _expand/contract_: el campo nuevo convive con el viejo, se mide el 
 
 ### 9.3 Fuente de verdad y propiedad de cada atributo
 
-Hay que decidir **quién manda en cada atributo** antes de sincronizar; si no, dos ediciones concurrentes terminan en «gana el último que escribió». Propuesta inicial, por ratificar ([G-533](../../GAPS.md)):
+Hay que decidir **quién manda en cada atributo** antes de sincronizar; si no, dos ediciones concurrentes terminan en «gana el último que escribió». Propuesta inicial, por ratificar ([G-533](../../../GAPS.md)):
 
 | Atributo | Manda | Razón |
 | :--- | :--- | :--- |
@@ -708,7 +708,7 @@ Hay que decidir **quién manda en cada atributo** antes de sincronizar; si no, d
 | Datos contables (cuentas, condiciones de pago, impuestos, bancos) | **ERP** | No pertenecen al maestro de identidad; **no entran en `Customer`** |
 | Crédito, tarifas | **CMS** | Ciclo comercial |
 
-Mientras el ERP sea el sistema donde hoy se crean clientes (en la migración), **se invierte** para la carga inicial: el ERP siembra y MDM adopta su código en `erpReference` ([G-313](../../GAPS.md) plantea el mismo problema para Tenant).
+Mientras el ERP sea el sistema donde hoy se crean clientes (en la migración), **se invierte** para la carga inicial: el ERP siembra y MDM adopta su código en `erpReference` ([G-313](../../../GAPS.md) plantea el mismo problema para Tenant).
 
 ### 9.4 Sincronización: eventos, Outbox e Inbox, idempotencia
 
@@ -716,7 +716,7 @@ Mientras el ERP sea el sistema donde hoy se crean clientes (en la migración), *
 - **Entrada (ERP → MDM).** Respuestas y cambios del ERP llegan a XMS, que los entrega a MDM; MDM los registra en una **tabla Inbox** con `UNIQUE(eventId)` **en la misma transacción** que el efecto (vincular `erpReference`, marcar `Linked` o `SyncFailed`). Un `SELECT` previo para «ver si existe» no protege nada: la restricción única sí.
 - **Idempotencia de la creación en el ERP.** La clave de idempotencia nace en el origen del intento lógico: aquí, `CustomerId` + `Version`, no un identificador generado por reintento. Un alta repetida en el ERP debe devolver el código ya asignado.
 - **Reintentos y fallos.** Backoff con _jitter_ y techo; cola de mensajes fallidos con alerta mayor que cero y procedimiento de reproceso; métricas: edad del mensaje más antiguo del Outbox, retraso por consumidor, profundidad de la cola de fallidos. Sin esa operación, el patrón es deuda.
-- **Reconciliación.** Un barrido periódico compara MDM con el ERP por `erpReference` como red de seguridad ante eventos perdidos ([G-313](../../GAPS.md) lo pide igual para Tenant).
+- **Reconciliación.** Un barrido periódico compara MDM con el ERP por `erpReference` como red de seguridad ante eventos perdidos ([G-313](../../../GAPS.md) lo pide igual para Tenant).
 - **Orden.** Se garantiza solo por `sequence` por cliente, no entre clientes; el ERP no debe suponer orden global.
 
 ### 9.5 Conflictos y consistencia eventual
@@ -728,19 +728,19 @@ Mientras el ERP sea el sistema donde hoy se crean clientes (en la migración), *
 ### 9.6 Versionado de contrato
 
 - La API se versiona en la ruta (`/api/v1`) y se evoluciona por **cambios aditivos**: campo nuevo en lectura, enumerados abiertos (los consumidores tratan un valor desconocido de `AddressType` o `status` con una rama por defecto), campo opcional en escritura.
-- `CustomerEvent` lleva `schemaVersion`; un cambio incompatible (renombrar, cambiar unidad o semántica) usa _expand/contract_: se publican ambos esquemas, se mide quién consume cada uno y se retira el viejo con `Deprecation` y `Sunset`. El diff de OpenAPI en CI ([G-258](../../GAPS.md)) debe bloquear lo no declarado.
+- `CustomerEvent` lleva `schemaVersion`; un cambio incompatible (renombrar, cambiar unidad o semántica) usa _expand/contract_: se publican ambos esquemas, se mide quién consume cada uno y se retira el viejo con `Deprecation` y `Sunset`. El diff de OpenAPI en CI ([G-258](../../../GAPS.md)) debe bloquear lo no declarado.
 - Un cambio de **significado** con la misma forma (p. ej. que `name` pase a incluir el nombre comercial) es el peor, porque ningún validador lo detecta: requiere un campo nuevo, no una reinterpretación.
 
 ### 9.7 Alta, baja y fusión de duplicados
 
 - **Alta:** MDM crea; el ERP se vincula después (`erpReference`) o, en la carga inicial, antes.
 - **Baja:** `Archive` en MDM es la baja lógica; el ACL la traduce a «bloqueado» o «inactivo» del ERP, **nunca a un borrado** (la historia contable lo impide).
-- **Fusión (fase 2):** el duplicado pasa a `Merged` con `MergedIntoCustomerId`; sus direcciones se trasladan al superviviente según reglas de supervivencia; se publica `CustomerMerged` para que SIL, CMS y el ERP reapunten sus referencias. La fusión **no es un `DELETE`**: los identificadores del absorbido siguen resolviendo (un `GET` devuelve `Merged` con el destino) y el índice de documento sigue ocupado. Las reglas de coincidencia y de supervivencia son un ADR propio ([G-537](../../GAPS.md)).
+- **Fusión (fase 2):** el duplicado pasa a `Merged` con `MergedIntoCustomerId`; sus direcciones se trasladan al superviviente según reglas de supervivencia; se publica `CustomerMerged` para que SIL, CMS y el ERP reapunten sus referencias. La fusión **no es un `DELETE`**: los identificadores del absorbido siguen resolviendo (un `GET` devuelve `Merged` con el destino) y el índice de documento sigue ocupado. Las reglas de coincidencia y de supervivencia son un ADR propio ([G-537](../../../GAPS.md)).
 
 ### 9.8 Datos personales y seguridad
 
-- **Ley 29733.** Un cliente `NATURAL` hace de `Customer` un **banco de datos personales** (documento de identidad, nombre, domicilio). Hay que decidir la base legal, la minimización, la retención y los derechos de acceso, rectificación y cancelación **antes** de almacenar personas naturales con datos reales ([G-534](../../GAPS.md), que amplía [G-032](../../GAPS.md)). Decisiones de diseño ya tomadas en este documento: no se pide fecha de nacimiento ni teléfono ni correo; el contacto no es parte del agregado; el documento de una persona natural no llega a registros de log ([ADR-0193](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0193-el-dato-personal-no-llega-al-log.es.md), `Aceptado`; [ADR-0065](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/dotnet/0065-pipeline-serilog-seguro-pii-dotnet.es.md), `Aceptado`); el evento a quien solo necesita el RUC no debería llevar el DNI. La **cancelación** colisiona con la clave natural que no se reutiliza (`Archived`) y con las tablas temporales: se resuelve con anonimización de los campos personales conservando `Id` y `Code` — **decisión pendiente**.
-- **Autorización.** Hoy `mdm-api` solo exige estar autenticado ([G-314](../../GAPS.md)). Para Cliente, la ruta ya cuelga de `tenantId`, de modo que el control mínimo es «el portador pertenece a esa organización o a una ancestra» ([ADR-0071](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0071-identidad-tenant-raiz-admin-root-tenant-owner.es.md), `Aceptado`: aislamiento por organización) y, aparte, un permiso para vincular el ERP (verbo C-12). La sucursal es **dimensión de negocio y de autorización**, no un discriminador de tenant ([ADR-0010](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0010-estrategia-arquitectura-multitenant.es.md), `Aceptado`): restringir clientes por sucursal es una regla ABAC por definir. [ADR-0012](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/nodejs/0012-autorizacion-avanzada-rbac-abac.es.md) (RBAC/ABAC) es `Aceptado` pero de ámbito Node.js: **no vincula a `mdm-api`** y falta el equivalente .NET ([G-536](../../GAPS.md)).
+- **Ley 29733.** Un cliente `NATURAL` hace de `Customer` un **banco de datos personales** (documento de identidad, nombre, domicilio). Hay que decidir la base legal, la minimización, la retención y los derechos de acceso, rectificación y cancelación **antes** de almacenar personas naturales con datos reales ([G-534](../../../GAPS.md), que amplía [G-032](../../../GAPS.md)). Decisiones de diseño ya tomadas en este documento: no se pide fecha de nacimiento ni teléfono ni correo; el contacto no es parte del agregado; el documento de una persona natural no llega a registros de log ([ADR-0193](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0193-el-dato-personal-no-llega-al-log.es.md), `Aceptado`; [ADR-0065](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/dotnet/0065-pipeline-serilog-seguro-pii-dotnet.es.md), `Aceptado`); el evento a quien solo necesita el RUC no debería llevar el DNI. La **cancelación** colisiona con la clave natural que no se reutiliza (`Archived`) y con las tablas temporales: se resuelve con anonimización de los campos personales conservando `Id` y `Code` — **decisión pendiente**.
+- **Autorización.** Hoy `mdm-api` solo exige estar autenticado ([G-314](../../../GAPS.md)). Para Cliente, la ruta ya cuelga de `tenantId`, de modo que el control mínimo es «el portador pertenece a esa organización o a una ancestra» ([ADR-0071](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0071-identidad-tenant-raiz-admin-root-tenant-owner.es.md), `Aceptado`: aislamiento por organización) y, aparte, un permiso para vincular el ERP (verbo C-12). La sucursal es **dimensión de negocio y de autorización**, no un discriminador de tenant ([ADR-0010](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0010-estrategia-arquitectura-multitenant.es.md), `Aceptado`): restringir clientes por sucursal es una regla ABAC por definir. [ADR-0012](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/nodejs/0012-autorizacion-avanzada-rbac-abac.es.md) (RBAC/ABAC) es `Aceptado` pero de ámbito Node.js: **no vincula a `mdm-api`** y falta el equivalente .NET ([G-536](../../../GAPS.md)).
 - **Identificadores públicos.** `Id` es un `Guid` no adivinable, pero la autorización por objeto sigue siendo obligatoria en cada endpoint (no basta con que el identificador sea opaco).
 
 ## 10. Trazabilidad a ADR
@@ -759,36 +759,36 @@ Solo **`Aceptado`** vincula (SD-03). Los `Borrador` se citan como contexto y el 
 | [ADR-0010](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0010-estrategia-arquitectura-multitenant.es.md) · [ADR-0071](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0071-identidad-tenant-raiz-admin-root-tenant-owner.es.md) | `Aceptado` | Sucursal como dimensión; aislamiento por organización |
 | [ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md) | `Aceptado` | Portador RS256 |
 | [ADR-0193](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0193-el-dato-personal-no-llega-al-log.es.md) · [ADR-0065](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/dotnet/0065-pipeline-serilog-seguro-pii-dotnet.es.md) | `Aceptado` | El dato personal no llega al log |
-| [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) · [ADR-SIL-002](../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md) | `Borrador` (locales) | Convenciones físicas y frontera MDM/CMS/SIL **como contexto, no como norma** |
-| [ADR-0164](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0164-el-borrado-es-logico-y-la-clave-natural-no-se-reutiliza.es.md) · [ADR-0225](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0225-el-sistema-de-data-maestra-se-llama-mdm.es.md) · [ADR-0212](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0212-el-contrato-de-integracion-vive-en-el-repositorio-de-su-emisor.es.md) | `Borrador` | **No vinculan**: borrado lógico y clave natural ([G-324](../../GAPS.md)), nombre MDM, contrato en el repositorio del emisor |
+| [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) · [ADR-SIL-002](../../../reference/architecture/adrs/SIL-002-frontera-contexto-sil-en-la-suite.es.md) | `Borrador` (locales) | Convenciones físicas y frontera MDM/CMS/SIL **como contexto, no como norma** |
+| [ADR-0164](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0164-el-borrado-es-logico-y-la-clave-natural-no-se-reutiliza.es.md) · [ADR-0225](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0225-el-sistema-de-data-maestra-se-llama-mdm.es.md) · [ADR-0212](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0212-el-contrato-de-integracion-vive-en-el-repositorio-de-su-emisor.es.md) | `Borrador` | **No vinculan**: borrado lógico y clave natural ([G-324](../../../GAPS.md)), nombre MDM, contrato en el repositorio del emisor |
 
 **ADR que faltan en `organizacion_arch`** (no se crean aquí, S-06; cada uno tiene su gap):
 
 | Propuesta de título | Alcance | Gap |
 | :--- | :--- | :--- |
-| «MDM es el dueño del maestro de Cliente; CMS conserva el ciclo comercial» | Reparto de dueños de la identidad del cliente frente al ciclo comercial; relación con `Tenant` de tipo `CLIENT` | [G-530](../../GAPS.md), [G-531](../../GAPS.md) |
-| «Integración con el ERP de backoffice por ACL en XMS y modelo canónico de la suite» | Un ACL por ERP, propiedad de atributos, sincronización, conflictos y reconciliación | [G-532](../../GAPS.md), [G-533](../../GAPS.md) |
-| «Datos personales en los maestros: base legal, minimización, retención y cancelación (Ley 29733)» | Qué se guarda de una persona natural, retención con tablas temporales, anonimización, datos en eventos | [G-534](../../GAPS.md) |
-| «Contrato de eventos de maestros (`CustomerEvent`) y Outbox/Inbox en .NET sobre SQL Server» | Transferencia de estado con `Sequence`, deduplicación, relé, cola de fallidos | [G-535](../../GAPS.md) |
-| «Autorización RBAC/ABAC por organización y sucursal en servicios .NET» | Equivalente .NET de ADR-0012 | [G-536](../../GAPS.md) |
-| «Coincidencia, supervivencia y fusión de duplicados en los maestros» | Reglas de _match & merge_, estado `Merged`, reapuntado de referencias | [G-537](../../GAPS.md) |
+| «MDM es el dueño del maestro de Cliente; CMS conserva el ciclo comercial» | Reparto de dueños de la identidad del cliente frente al ciclo comercial; relación con `Tenant` de tipo `CLIENT` | [G-530](../../../GAPS.md), [G-531](../../../GAPS.md) |
+| «Integración con el ERP de backoffice por ACL en XMS y modelo canónico de la suite» | Un ACL por ERP, propiedad de atributos, sincronización, conflictos y reconciliación | [G-532](../../../GAPS.md), [G-533](../../../GAPS.md) |
+| «Datos personales en los maestros: base legal, minimización, retención y cancelación (Ley 29733)» | Qué se guarda de una persona natural, retención con tablas temporales, anonimización, datos en eventos | [G-534](../../../GAPS.md) |
+| «Contrato de eventos de maestros (`CustomerEvent`) y Outbox/Inbox en .NET sobre SQL Server» | Transferencia de estado con `Sequence`, deduplicación, relé, cola de fallidos | [G-535](../../../GAPS.md) |
+| «Autorización RBAC/ABAC por organización y sucursal en servicios .NET» | Equivalente .NET de ADR-0012 | [G-536](../../../GAPS.md) |
+| «Coincidencia, supervivencia y fusión de duplicados en los maestros» | Reglas de _match & merge_, estado `Merged`, reapuntado de referencias | [G-537](../../../GAPS.md) |
 
 ## 11. Supuestos y decisiones pendientes
 
 | # | Supuesto o decisión pendiente | Gap |
 | :--- | :--- | :--- |
-| S1 | MDM es dueño de la identidad del cliente y CMS de la relación comercial | [G-530](../../GAPS.md) |
-| S2 | ~~`OwnerTenantId` es la organización (`Tenant`) que opera la relación~~ Retirado por D-043 (§0): el cliente es una Party con rol `CUSTOMER`, única en la suite; falta decidir cómo se expresa qué organización lo atiende | [G-531](../../GAPS.md) |
-| S3 | El ERP de backoffice es desconocido (SAP es solo el ERP contable según la descomposición) | [G-532](../../GAPS.md) |
-| S4 | Matriz de quién manda en cada atributo (§9.3) y política ante conflictos | [G-533](../../GAPS.md) |
-| S5 | Tratamiento de datos personales de clientes naturales | [G-534](../../GAPS.md) |
-| S6 | Formato de `CE`, pasaporte e identificador extranjero; prefijos del RUC (`10`, `15`, `17`, `20`); padrón SUNAT; catálogo de ubigeo | [G-538](../../GAPS.md) |
-| S7 | Formato y generación del `Code` (hasta 30 caracteres por SIL; aquí lo aporta quien da el alta) | [G-539](../../GAPS.md) |
-| S8 | `Address` frente a la proyección `ubicacion` de SIL («planta del cliente», [G-079](../../GAPS.md)); contactos fuera del agregado | [G-540](../../GAPS.md) |
-| S9 | Paginación por conjunto de claves en vez de desplazamiento; sin búsqueda por texto contenido | [G-541](../../GAPS.md) |
-| S10 | Flujo de aprobación de altas y cambios, y estado `PendingApproval` | [G-542](../../GAPS.md) |
-| S11 | Sin PRD ni historia funcional de Cliente (amplía [G-323](../../GAPS.md)); no hay cifras de volumen | [G-543](../../GAPS.md) |
-| S12 | Mapeo de `CustomerEvent` a la proyección `cliente` de SIL (`ruc` solo si el tipo es `RUC`; `vigente` = `status` `Active`) y vigencia documental ([G-134](../../GAPS.md)) | [G-544](../../GAPS.md) |
+| S1 | MDM es dueño de la identidad del cliente y CMS de la relación comercial | [G-530](../../../GAPS.md) |
+| S2 | ~~`OwnerTenantId` es la organización (`Tenant`) que opera la relación~~ Retirado por D-043 (§0): el cliente es una Party con rol `CUSTOMER`, única en la suite; falta decidir cómo se expresa qué organización lo atiende | [G-531](../../../GAPS.md) |
+| S3 | El ERP de backoffice es desconocido (SAP es solo el ERP contable según la descomposición) | [G-532](../../../GAPS.md) |
+| S4 | Matriz de quién manda en cada atributo (§9.3) y política ante conflictos | [G-533](../../../GAPS.md) |
+| S5 | Tratamiento de datos personales de clientes naturales | [G-534](../../../GAPS.md) |
+| S6 | Formato de `CE`, pasaporte e identificador extranjero; prefijos del RUC (`10`, `15`, `17`, `20`); padrón SUNAT; catálogo de ubigeo | [G-538](../../../GAPS.md) |
+| S7 | Formato y generación del `Code` (hasta 30 caracteres por SIL; aquí lo aporta quien da el alta) | [G-539](../../../GAPS.md) |
+| S8 | `Address` frente a la proyección `ubicacion` de SIL («planta del cliente», [G-079](../../../GAPS.md)); contactos fuera del agregado | [G-540](../../../GAPS.md) |
+| S9 | Paginación por conjunto de claves en vez de desplazamiento; sin búsqueda por texto contenido | [G-541](../../../GAPS.md) |
+| S10 | Flujo de aprobación de altas y cambios, y estado `PendingApproval` | [G-542](../../../GAPS.md) |
+| S11 | Sin PRD ni historia funcional de Cliente (amplía [G-323](../../../GAPS.md)); no hay cifras de volumen | [G-543](../../../GAPS.md) |
+| S12 | Mapeo de `CustomerEvent` a la proyección `cliente` de SIL (`ruc` solo si el tipo es `RUC`; `vigente` = `status` `Active`) y vigencia documental ([G-134](../../../GAPS.md)) | [G-544](../../../GAPS.md) |
 
 **Preguntas abiertas que bloquean la implementación:** S1 y S2 (¿dónde vive el maestro y qué es «por organización» para un cliente?), S5 (¿se pueden guardar personas naturales con datos reales?), S7 (¿quién asigna el código?), el volumen esperado de clientes y si `PersonType = LEGAL` admite identificador extranjero. Sin S1 y S2 no debería escribirse código: un cambio de dueño mueve el modelo de repositorio.
 
@@ -796,8 +796,8 @@ Solo **`Aceptado`** vincula (SD-03). Los `Borrador` se citan como contexto y el 
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
-| 0.1.0 | 2026-10-22 | aarroyo, con el agente `organizacion-architect` | Versión inicial en `Borrador`: contexto MDM para Cliente por simetría con Tenant y Branch ([D-031](../../DECISIONS.md#decisiones-locales)), agregado `Customer` con bloques por tipo de persona, invariantes, eventos, contratos DTO y JSON, DDL conceptual para SQL Server y consideraciones de la integración con el ERP. Supuestos y ADR faltantes registrados en [G-530](../../GAPS.md) a [G-544](../../GAPS.md) |
-| 0.2.0 | 2026-10-24 | aarroyo, con el agente `organizacion-architect` | Realineación por [D-043](../../DECISIONS.md#decisiones-locales): nueva §0 que retira `Customer` como agregado (pasa a rol `CUSTOMER` de una Party, [DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md)), retira `OwnerTenantId` y la correspondencia externa del agregado ([G-551](../../GAPS.md)) y conserva la validación de identificadores, los bloques por tipo de persona y los criterios de §9; el resto del documento queda como histórico hasta la v0.3.0 |
+| 0.1.0 | 2026-10-22 | aarroyo, con el agente `organizacion-architect` | Versión inicial en `Borrador`: contexto MDM para Cliente por simetría con Tenant y Branch ([D-031](../../../DECISIONS.md#decisiones-locales)), agregado `Customer` con bloques por tipo de persona, invariantes, eventos, contratos DTO y JSON, DDL conceptual para SQL Server y consideraciones de la integración con el ERP. Supuestos y ADR faltantes registrados en [G-530](../../../GAPS.md) a [G-544](../../../GAPS.md) |
+| 0.2.0 | 2026-10-24 | aarroyo, con el agente `organizacion-architect` | Realineación por [D-043](../../../DECISIONS.md#decisiones-locales): nueva §0 que retira `Customer` como agregado (pasa a rol `CUSTOMER` de una Party, [DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md)), retira `OwnerTenantId` y la correspondencia externa del agregado ([G-551](../../../GAPS.md)) y conserva la validación de identificadores, los bloques por tipo de persona y los criterios de §9; el resto del documento queda como histórico hasta la v0.3.0 |
 
 ---
 
