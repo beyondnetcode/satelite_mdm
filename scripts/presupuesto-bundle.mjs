@@ -6,18 +6,18 @@
  * (script de entrada, `modulepreload` y hojas de estilo) y lo compara con `presupuesto-bundle.json`.
  * Las rutas cargadas con `lazy()` quedan fuera: no son parte de la carga inicial.
  *
- * Uso: node scripts/presupuesto-bundle.mjs [directorio-de-la-app]   (por defecto src/apps/sil-web)
+ * Uso: node scripts/presupuesto-bundle.mjs [directorio-de-la-app]   (por defecto src/apps/mdm-web)
  * Salida: 0 dentro del presupuesto; 1 si lo supera o falta el build.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
-const app = resolve(process.argv[2] ?? resolve(import.meta.dirname, '../src/apps/sil-web'));
+const app = resolve(process.argv[2] ?? resolve(import.meta.dirname, '../src/apps/mdm-web'));
 const dist = resolve(app, 'dist');
 const index = resolve(dist, 'index.html');
 if (!existsSync(index)) {
-  console.error(`No hay build en ${dist}: ejecuta antes \`npm run build\` en src/apps/sil-web.`);
+  console.error(`No hay build en ${dist}: ejecuta antes \`npm run build\` en src/apps/mdm-web.`);
   process.exit(1);
 }
 const budget = JSON.parse(readFileSync(resolve(app, 'presupuesto-bundle.json'), 'utf8'));

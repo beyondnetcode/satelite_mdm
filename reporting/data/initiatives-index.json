@@ -1,11 +1,11 @@
 {
-  "_nota": "Índice de iniciativas (PRDs) de organizacion-ssm (antes organizacion-unilog), publicado por el satélite para la ingesta federada del Tablero SDLC de organizacion_arch (S-25, ADR-0140). El core no custodia este contenido: lo lee de esta ruta. `salud`, `calidad`, `produccion` y `ai` viajan como `na` porque no se han evaluado. `riesgo: alta` refleja las dependencias no observadas que declara el PRD: XMS vacío (G-022), CMS sin repositorio (G-024) y el fit-gap de LOGAWARE pendiente (G-023). PRD-MDM-001 (MDM, alojado provisionalmente aquí por D-027) entra con `riesgo: alta` por las dependencias que declara su §8: ADR-0264/0265 sin publicar en el plugin (G-554), ERP sin confirmar (G-545) y contrato con UMS en consulta (G-553). PRD-MDM-002 (geografía de la suite, deriva de PRD-MDM-001) entra con `riesgo: alta` por las dependencias que declara su §8: licencia de UN/LOCODE contradictoria, esquema de ubigeo sin decidir (G-538) y dueño funcional del catálogo sin designar (G-555).",
+  "_nota": "Índice de iniciativas (PRDs) de organizacion-mdm (antes organizacion-unilog), publicado por el satélite para la ingesta federada del Tablero SDLC de organizacion_arch (S-25, ADR-0140). El core no custodia este contenido: lo lee de esta ruta. `salud`, `calidad`, `produccion` y `ai` viajan como `na` porque no se han evaluado. `riesgo: alta` refleja las dependencias no observadas que declara el PRD: XMS vacío (G-022), CMS sin repositorio (G-024) y el fit-gap de LOGAWARE pendiente (G-023). PRD-MDM-001 (MDM, alojado provisionalmente aquí por D-027) entra con `riesgo: alta` por las dependencias que declara su §8: ADR-0264/0265 sin publicar en el plugin (G-554), ERP sin confirmar (G-545) y contrato con UMS en consulta (G-553). PRD-MDM-002 (geografía de la suite, deriva de PRD-MDM-001) entra con `riesgo: alta` por las dependencias que declara su §8: licencia de UN/LOCODE contradictoria, esquema de ubigeo sin decidir (G-538) y dueño funcional del catálogo sin designar (G-555).",
   "generado_en": "2026-09-24T21:00:00-05:00",
   "estandar_ref": "organizacion-core@1.103.0",
-  "satellite": "organizacion-ssm",
-  "producto": "ORG SSM",
+  "satellite": "organizacion-mdm",
+  "producto": "ORG MDM",
   "tipo_entidad": "PRD",
-  "descripcion_producto": "Shell Suite Management de la suite Organización: aloja el anfitrión web que compone la suite y los sistemas transversales que consume toda la organización, empezando por MDM (datos maestros: partes con roles, establecimientos y geografía de la suite).",
+  "descripcion_producto": "Maestro de datos de la suite Organización, autónomo: organizaciones y partes con sus roles, establecimientos, relaciones, referencias al ERP y geografía de la suite. Corre con su propio anfitrión y acceso, sin la Shell.",
   "facetas": {
     "estado": [
       "propuesta",
@@ -45,7 +45,7 @@
   "documentos": [
     {
       "ref": "PRD-SIL-001",
-      "satellite": "organizacion-ssm",
+      "satellite": "organizacion-mdm",
       "tipo": "iniciativa",
       "titulo": "SIL — Orquestación del servicio de transporte",
       "producto": "ORG SIL (UNILOG)",
@@ -86,10 +86,10 @@
     },
     {
       "ref": "PRD-MDM-001",
-      "satellite": "organizacion-ssm",
+      "satellite": "organizacion-mdm",
       "tipo": "iniciativa",
       "titulo": "MDM — Maestro de organizaciones y partes de la suite",
-      "producto": "ORG MDM (SSM)",
+      "producto": "ORG MDM",
       "version": "0.1.0",
       "descripcion": "Registro único de organizaciones de la suite con sus identificadores, roles con vigencia, establecimientos, relaciones, referencias al ERP y catálogo de tipos de rol. PRD elaborado a posteriori: ordena la cadena PRD → diseño → construcción de D-031, D-043, D-044 y D-046 sin cambiar ninguna decisión.",
       "estado": "propuesta",
@@ -101,7 +101,7 @@
       "produccion": "na",
       "ai": "na",
       "owner": "Organización S.A.",
-      "repo_path": "docs/01-concepcion/MDM/prd-mdm-001.es.md",
+      "repo_path": "docs/01-concepcion/prd-mdm-001.es.md",
       "componentes_impactados": [
         "mdm-api",
         "mdm-app",
@@ -122,10 +122,10 @@
     },
     {
       "ref": "PRD-MDM-002",
-      "satellite": "organizacion-ssm",
+      "satellite": "organizacion-mdm",
       "tipo": "iniciativa",
       "titulo": "MDM — Geografía de la suite: países, divisiones administrativas, ubigeo y lugares de comercio exterior",
-      "producto": "ORG MDM (SSM)",
+      "producto": "ORG MDM",
       "version": "0.1.0",
       "descripcion": "Catálogo geográfico único de la suite: países ISO 3166-1, escalera de niveles por país con ubigeo e ISO 3166-2, lugares de comercio exterior UN/LOCODE, códigos postales y coordenadas y geocodificación por etapas, con varios códigos por lugar, sucesión con vigencia y licencia por fuente. Deriva de PRD-MDM-001; base: el análisis de fuentes de geografía.",
       "estado": "propuesta",
@@ -137,7 +137,7 @@
       "produccion": "na",
       "ai": "na",
       "owner": "Organización S.A.",
-      "repo_path": "docs/01-concepcion/MDM/prd-mdm-002.es.md",
+      "repo_path": "docs/01-concepcion/prd-mdm-002.es.md",
       "componentes_impactados": [
         "mdm-api",
         "mdm-app",

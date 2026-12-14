@@ -2,9 +2,9 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "sil-web",
+      "name": "mdm-web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "src", "run", "dev:sil-web"],
+      "runtimeArgs": ["--prefix", "src", "run", "dev:mdm-web"],
       "port": 4200,
       "url": "http://127.0.0.1:4200"
     }

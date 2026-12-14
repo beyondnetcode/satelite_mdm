@@ -112,7 +112,7 @@ export default tseslint.config(
     rules: { complexity: ['error', 15] },
   },
   {
-    files: ['**/*.test.{ts,tsx}', '**/testing/**', 'apps/sil-web/e2e/**'],
+    files: ['**/*.test.{ts,tsx}', '**/testing/**', 'apps/mdm-web/e2e/**'],
     rules: {
       // En las pruebas se admiten bucles de casos y objetos de aproximación.
       'max-params': 'off',

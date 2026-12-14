@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-# Pipeline de calidad y SEGURIDAD LOCAL-FIRST de organizacion-ssm (Shell Suite Management: anfitrión de la suite y MDM).
+# Pipeline de calidad y SEGURIDAD LOCAL-FIRST de organizacion-mdm (MDM autónomo).
 #
 # Misma convención que organizacion-ums (D-018 allí, D-006 aquí; ADR-0106): todos los
 # controles corren en la máquina del desarrollador. El CI de servidor solo corre
@@ -20,7 +20,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 FAILED=0
-WEB="src/apps/sil-web"
+WEB="src/apps/mdm-web"
 
 # Soluciones .NET: una por app, descubiertas como src/apps/<app>/*.slnx. Cada gate .NET las recorre
 # todas una sola vez; una app nueva entra en las puertas sin tocar este script.
@@ -180,7 +180,7 @@ gate_node() {
 gate_e2e() {        # flujos y axe en tres tamaños de ventana; levanta el servidor de desarrollo
   sin_apps_node && return 0
   instalar_node || return 1
-  ( cd src && npx playwright test -c apps/sil-web/playwright.config.ts )
+  ( cd src && npx playwright test -c apps/mdm-web/playwright.config.ts )
 }
 
 # ── Orquestación ─────────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-# MADUREZ.md — organizacion-ssm
+# MADUREZ.md — organizacion-mdm
 
 <!--madurez-mide:real-->
 

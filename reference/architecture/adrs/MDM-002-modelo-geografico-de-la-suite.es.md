@@ -17,7 +17,7 @@ ambito_runtime: agnostico
 > Fecha: 2026-10-24
 > Owner: Arquitectura MDM (aarroyo), redactado por el agente `organizacion-architect`
 > Fase relacionada: Diseño y Arquitectura
-> Deriva de: [PRD-MDM-002](../../../docs/01-concepcion/MDM/prd-mdm-002.es.md) y del [análisis de fuentes de geografía](../../../docs/01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md); decisión local [D-047](../../../DECISIONS.md#decisiones-locales)
+> Deriva de: [PRD-MDM-002](../../../docs/01-concepcion/prd-mdm-002.es.md) y del [análisis de fuentes de geografía](../../../docs/01-concepcion/fuentes/analisis-geografia-mdm.es.md); decisión local [D-047](../../../DECISIONS.md#decisiones-locales)
 > Se apoya en (SD-03, todos `Aceptado`): [ADR-0264](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0264-el-maestro-de-partes-es-party-con-roles-y-sigue-los-dos-ejes-del-erp.es.md) D7 (lo que varía por país es dato), [ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md) (terceros por XMS; el contrato es del emisor), [ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md) (una transacción, un agregado), [ADR-0051](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0051-estrategia-motor-base-datos-empresarial.es.md) (SQL Server en .NET), [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) (esquema por contexto) y [ADR-0229](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md) (conceptos no portables)
 > Recupera como fuente de diseño, sin copiar código: `organizacion-scm#ADR-MMS-008` (modelo geográfico canónico), `organizacion-scm#ADR-MMS-009` (georreferencia), `organizacion-scm#ADR-MMS-010` (datos de terceros), `organizacion-scm#ADR-MMS-011` (geocodificación) y `organizacion-scm#ADR-MMS-012` (API geográfica), todos `Aceptado` en un repositorio que ya no existe y que no vinculan aquí
 > Ámbito: **local, detalle de implementación de [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md)** (`Aceptado`, núcleo), que hace de la geografía de MDM la referencia de toda la suite ([D-048](../../../DECISIONS.md#decisiones-locales)). Las decisiones de negocio que este borrador dejaba abiertas ya están tomadas: ubigeo INEI canónico, ISO 3166-1 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno hasta confirmar licencias y un responsable del catálogo
@@ -27,7 +27,7 @@ ambito_runtime: agnostico
 
 ## 1. Contexto
 
-La suite necesita una sola geografía. Hoy la dirección de un establecimiento lleva un `ubigeo` de texto y un `countryCode` sin catálogo ([DOM-MDM-002](../../../docs/02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md) §4.1), la del Cliente igual ([DOM-MDM-001](../../../docs/02-diseno/MDM/modelo-dominio-cliente-mdm-001.es.md) §3), y SIL registra puertos y depósitos sin un código común. Los documentos de comercio exterior —BL, manifiesto, declaración aduanera— identifican puertos con **UN/LOCODE** y países con **ISO 3166-1**; SUNAT exige el **ubigeo** de seis dígitos en la factura y en la guía de remisión ([análisis](../../../docs/01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md) §3).
+La suite necesita una sola geografía. Hoy la dirección de un establecimiento lleva un `ubigeo` de texto y un `countryCode` sin catálogo ([DOM-MDM-002](../../../docs/02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md) §4.1), la del Cliente igual ([DOM-MDM-001](../../../docs/02-diseno/modelo-dominio-cliente-mdm-001.es.md) §3), y SIL registra puertos y depósitos sin un código común. Los documentos de comercio exterior —BL, manifiesto, declaración aduanera— identifican puertos con **UN/LOCODE** y países con **ISO 3166-1**; SUNAT exige el **ubigeo** de seis dígitos en la factura y en la guía de remisión ([análisis](../../../docs/01-concepcion/fuentes/analisis-geografia-mdm.es.md) §3).
 
 El análisis de fuentes deja cinco hechos que el modelo tiene que soportar:
 
@@ -67,7 +67,7 @@ El análisis de fuentes deja cinco hechos que el modelo tiene que soportar:
 
 <a id="d5"></a>**D5 — Correspondencias explícitas cuando no son uno a uno.** `CodeCorrespondence { fromScheme, fromValue, toScheme, toValue, kind (Equivalent, PartOf, Overlaps) }` registra, por ejemplo, que `PE-LIM` y `PE-LMA` reparten la región de Lima o que un ubigeo RENIEC corresponde a otro INEI.
 
-<a id="d6"></a>**D6 — Sucesión territorial.** `SuccessionRelation { type (Creation, Split, Merge, Rename, Recoding, Reassignment), predecessors[], successors[], legalAct, effectiveOn }`. Un lugar que deja de existir pasa a `Historical` con su identidad intacta y apunta a sus sucesores; su `GeoPlaceId` y sus códigos no se reutilizan. Aprobar una sucesión produce la lista de direcciones afectadas para su revisión ([RF-GEO-010](../../../docs/01-concepcion/MDM/prd-mdm-002.es.md)); **ninguna dirección se reasigna sola**: cada una pasa por revisión ([D-048](../../../DECISIONS.md#decisiones-locales)).
+<a id="d6"></a>**D6 — Sucesión territorial.** `SuccessionRelation { type (Creation, Split, Merge, Rename, Recoding, Reassignment), predecessors[], successors[], legalAct, effectiveOn }`. Un lugar que deja de existir pasa a `Historical` con su identidad intacta y apunta a sus sucesores; su `GeoPlaceId` y sus códigos no se reutilizan. Aprobar una sucesión produce la lista de direcciones afectadas para su revisión ([RF-GEO-010](../../../docs/01-concepcion/prd-mdm-002.es.md)); **ninguna dirección se reasigna sola**: cada una pasa por revisión ([D-048](../../../DECISIONS.md#decisiones-locales)).
 
 <a id="d7"></a>**D7 — Los lugares de comercio exterior son `GeoPlace` de tipo `TradeLocation`.** Llevan su UN/LOCODE como código oficial, sus funciones (puerto marítimo, ferroviario, carretera, aeropuerto, postal, depósito interior, frontera), su estado UNECE y su padre administrativo. Un terminal o depósito sin UN/LOCODE se registra como lugar propio dentro del lugar UN/LOCODE que lo contiene, con código propio de Organización (esquema `ORG-SITE`). Si además es un establecimiento de una organización, el `Establishment` de DOM-MDM-002 lo referencia: un lugar no es una parte.
 
@@ -79,7 +79,7 @@ El análisis de fuentes deja cinco hechos que el modelo tiene que soportar:
 
 <a id="d11"></a>**D11 — Contrato de lectura con granularidad y eventos de lugar.** API de consulta por código (cualquier esquema), por nombre normalizado, por ruta y por proximidad (etapa posterior), con vista `minimal`, `path` o `full` para no servir árboles completos. Evento `GeoPlaceEvent` de transferencia de estado con `sequence`, que transporta la sucesión para que un consumidor con una referencia vieja la remapee sin consultar a MDM. El contrato es de MDM como emisor.
 
-<a id="d12"></a>**D12 — Las direcciones referencian un lugar.** `Address` de DOM-MDM-002 y de DOM-MDM-001 pasa a llevar `geoPlaceId` (el nivel más fino conocido) en lugar de `ubigeo` de texto; `countryCode` sale de la ruta del lugar. La transición es _expand/contract_: el campo de texto convive hasta que todas las direcciones tengan lugar ([RF-GEO-017](../../../docs/01-concepcion/MDM/prd-mdm-002.es.md), [G-615](../../../GAPS.md)).
+<a id="d12"></a>**D12 — Las direcciones referencian un lugar.** `Address` de DOM-MDM-002 y de DOM-MDM-001 pasa a llevar `geoPlaceId` (el nivel más fino conocido) en lugar de `ubigeo` de texto; `countryCode` sale de la ruta del lugar. La transición es _expand/contract_: el campo de texto convive hasta que todas las direcciones tengan lugar ([RF-GEO-017](../../../docs/01-concepcion/prd-mdm-002.es.md), [G-615](../../../GAPS.md)).
 
 ## 5. Consecuencias
 
@@ -117,10 +117,10 @@ El análisis de fuentes deja cinco hechos que el modelo tiene que soportar:
 
 | Ítem | Link / Notas |
 |---|---|
-| PRD | [PRD-MDM-002](../../../docs/01-concepcion/MDM/prd-mdm-002.es.md): RF-GEO-001 a RF-GEO-020 |
-| Análisis | [Análisis de fuentes de geografía](../../../docs/01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md) |
+| PRD | [PRD-MDM-002](../../../docs/01-concepcion/prd-mdm-002.es.md): RF-GEO-001 a RF-GEO-020 |
+| Análisis | [Análisis de fuentes de geografía](../../../docs/01-concepcion/fuentes/analisis-geografia-mdm.es.md) |
 | Decisión local | [D-047](../../../DECISIONS.md#decisiones-locales) |
-| Modelo afectado | [DOM-MDM-002](../../../docs/02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md) (`Address`) · [DOM-MDM-001](../../../docs/02-diseno/MDM/modelo-dominio-cliente-mdm-001.es.md) |
+| Modelo afectado | [DOM-MDM-002](../../../docs/02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md) (`Address`) · [DOM-MDM-001](../../../docs/02-diseno/modelo-dominio-cliente-mdm-001.es.md) |
 | Antecedente | `organizacion-scm#ADR-MMS-008` a `organizacion-scm#ADR-MMS-012` |
 
 ## 7. Historial de Cambios
