@@ -8,10 +8,10 @@
 
 > **Código:** `UX-MDM-002`
 > **Fase:** 2 — Diseño
-> **Deriva de:** [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) (RF-GEO-001 a RF-GEO-020)
+> **Deriva de:** [PRD-MDM-002](../../01-concepcion/MDM/prd-mdm-002.es.md) (RF-GEO-001 a RF-GEO-020)
 > **Estado:** Borrador. Alcance, personas, historias, flujos, pantallas, microcopy y accesibilidad en un solo documento.
-> **Decisiones que respeta:** [D-047](../../DECISIONS.md#decisiones-locales) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo canónico INEI, países ISO 3166-1 alfa-2, lugares de comercio UN/LOCODE, sucesiones e importaciones con revisión humana, uso interno por licencia, responsable del catálogo); modelo en [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local del ADR-0266 del núcleo, `Aceptado`), decisiones D1 a D12.
-> **Contrato:** [API-MDM-003 — contrato de la API de geografía](../03-construccion/contrato-api-geografia-mdm-003.es.md), en redacción en paralelo. Esta especificación no depende de su detalle: nombra las operaciones por lo que hacen y deja los códigos de error al contrato.
+> **Decisiones que respeta:** [D-047](../../../DECISIONS.md#decisiones-locales) y [D-048](../../../DECISIONS.md#decisiones-locales) (ubigeo canónico INEI, países ISO 3166-1 alfa-2, lugares de comercio UN/LOCODE, sucesiones e importaciones con revisión humana, uso interno por licencia, responsable del catálogo); modelo en [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local del ADR-0266 del núcleo, `Aceptado`), decisiones D1 a D12.
+> **Contrato:** [API-MDM-003 — contrato de la API de geografía](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md), en redacción en paralelo. Esta especificación no depende de su detalle: nombra las operaciones por lo que hacen y deja los códigos de error al contrato.
 > **Patrones que hereda:** [UX-MDM-001](./especificacion-ux-mdm-001.es.md) (personas, reglas de diálogos, confirmaciones, `412`, adaptación por tamaño, accesibilidad).
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
@@ -21,26 +21,26 @@
 
 ## 1. Propósito y alcance
 
-Describe **qué hace cada persona de uso** con el catálogo geográfico dentro de `mdm-app` (montada en el shell de la suite, [D-044](../../DECISIONS.md#decisiones-locales)) y **cómo recorre** sus tareas: encontrar un lugar, explorar la jerarquía de un país, mantener lugares y códigos, importar catálogos oficiales con revisión y registrar los cambios territoriales sin perder la historia. Es la entrada de la especificación UI y del mock del contrato [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md).
+Describe **qué hace cada persona de uso** con el catálogo geográfico dentro de `mdm-app` (montada en el shell de la suite, [D-044](../../../DECISIONS.md#decisiones-locales)) y **cómo recorre** sus tareas: encontrar un lugar, explorar la jerarquía de un país, mantener lugares y códigos, importar catálogos oficiales con revisión y registrar los cambios territoriales sin perder la historia. Es la entrada de la especificación UI y del mock del contrato [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md).
 
 | Dentro (primera etapa) | Fuera |
 | :--- | :--- |
-| **Países** con ISO 3166-1 alfa-2 (canónico), alfa-3 y numérico, incluidos los retirados (RF-GEO-002, [D-048](../../DECISIONS.md#decisiones-locales)) | Puntos de interés generales, rutas, distancias y tiempos de viaje (PRD-MDM-002 §5.2) |
-| **Escalera de niveles por país** como dato: número y nombre de niveles propios (RF-GEO-003, D2) | Centros poblados por debajo del distrito, hasta [P-GEO-06](../01-concepcion/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio) |
+| **Países** con ISO 3166-1 alfa-2 (canónico), alfa-3 y numérico, incluidos los retirados (RF-GEO-002, [D-048](../../../DECISIONS.md#decisiones-locales)) | Puntos de interés generales, rutas, distancias y tiempos de viaje (PRD-MDM-002 §5.2) |
+| **Escalera de niveles por país** como dato: número y nombre de niveles propios (RF-GEO-003, D2) | Centros poblados por debajo del distrito, hasta [P-GEO-06](../../01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio) |
 | **Divisiones administrativas y ubigeo**: en el Perú, departamento, provincia y distrito con su ubigeo INEI canónico (RF-GEO-004, D4) | Coordenadas de cada dirección y su edición (RF-GEO-015, etapa posterior) |
-| **Lugares de comercio exterior UN/LOCODE** con función, estado y división que los contiene, y **lugares propios** sin UN/LOCODE dentro de uno (RF-GEO-011, RF-GEO-012, D7) | **Geocodificación** de direcciones (RF-GEO-016, etapa posterior; proveedor sin elegir, [G-614](../../GAPS.md)) |
-| **Códigos oficiales** por autoridad y vigencia (INEI, RENIEC, SUNAT, ISO, UNECE, `ORG-SITE`) y **correspondencias** entre esquemas, incluidas las que no son uno a uno (RF-GEO-005, RF-GEO-006, D4, D5) | Un mapa interactivo: la primera etapa muestra el punto de referencia como texto (**SUPUESTO [SU-GEO-09](#81-supuestos)**, [G-634](../../GAPS.md)) |
-| **Sucesiones territoriales** propuestas, aprobadas por el responsable y con la lista de **direcciones afectadas revisadas una a una**: ninguna se reasigna sola (RF-GEO-009, RF-GEO-010, D6, [D-048](../../DECISIONS.md#decisiones-locales)) | La dirección como dato de la organización (calle, número): sigue en [UX-MDM-001](./especificacion-ux-mdm-001.es.md); aquí solo el **selector de lugar** que la dirección usa |
-| **Zonas postales** por país, solo donde el país las use (RF-GEO-013, D8) | Códigos propios de aduanas mientras no se resuelva [P-GEO-05](../01-concepcion/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio) ([G-620](../../GAPS.md)) |
+| **Lugares de comercio exterior UN/LOCODE** con función, estado y división que los contiene, y **lugares propios** sin UN/LOCODE dentro de uno (RF-GEO-011, RF-GEO-012, D7) | **Geocodificación** de direcciones (RF-GEO-016, etapa posterior; proveedor sin elegir, [G-614](../../../GAPS.md)) |
+| **Códigos oficiales** por autoridad y vigencia (INEI, RENIEC, SUNAT, ISO, UNECE, `ORG-SITE`) y **correspondencias** entre esquemas, incluidas las que no son uno a uno (RF-GEO-005, RF-GEO-006, D4, D5) | Un mapa interactivo: la primera etapa muestra el punto de referencia como texto (**SUPUESTO [SU-GEO-09](#81-supuestos)**, [G-634](../../../GAPS.md)) |
+| **Sucesiones territoriales** propuestas, aprobadas por el responsable y con la lista de **direcciones afectadas revisadas una a una**: ninguna se reasigna sola (RF-GEO-009, RF-GEO-010, D6, [D-048](../../../DECISIONS.md#decisiones-locales)) | La dirección como dato de la organización (calle, número): sigue en [UX-MDM-001](./especificacion-ux-mdm-001.es.md); aquí solo el **selector de lugar** que la dirección usa |
+| **Zonas postales** por país, solo donde el país las use (RF-GEO-013, D8) | Códigos propios de aduanas mientras no se resuelva [P-GEO-05](../../01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio) ([G-620](../../../GAPS.md)) |
 | **Importaciones** de catálogos oficiales con **revisión de diferencias** y aprobación del responsable; fuente, versión, fecha de corte y licencia registradas (RF-GEO-008, RF-GEO-020, D10) | La publicación a la suite (eventos, XMS): no tiene pantalla, es del contrato (RF-GEO-019, D11) |
-| **Coordenadas, primera etapa:** solo mostrar el punto de referencia que trae el catálogo oficial, con su fuente (RF-GEO-014, D9) | La conciliación masiva de direcciones en texto libre (RF-GEO-017): se especifica el selector, no la bandeja de conciliación ([G-632](../../GAPS.md)) |
-| **Marca de uso interno** en los datos cuya licencia no permite redistribuir (UN/LOCODE, ISO 3166-2) hasta resolver [G-616](../../GAPS.md) (RN-GEO-05, [D-048](../../DECISIONS.md#decisiones-locales)) | — |
+| **Coordenadas, primera etapa:** solo mostrar el punto de referencia que trae el catálogo oficial, con su fuente (RF-GEO-014, D9) | La conciliación masiva de direcciones en texto libre (RF-GEO-017): se especifica el selector, no la bandeja de conciliación ([G-632](../../../GAPS.md)) |
+| **Marca de uso interno** en los datos cuya licencia no permite redistribuir (UN/LOCODE, ISO 3166-2) hasta resolver [G-616](../../../GAPS.md) (RN-GEO-05, [D-048](../../../DECISIONS.md#decisiones-locales)) | — |
 
 ## 2. Personas y permisos
 
 ### 2.1 Personas de uso
 
-**SUPUESTO ([SU-GEO-01](#81-supuestos)).** [D-048](../../DECISIONS.md#decisiones-locales) fija que habrá **un responsable del catálogo geográfico** que aprueba cambios e importaciones, pero no lo nombra ([G-619](../../GAPS.md)); las demás personas y todas las frecuencias se infieren de PRD-MDM-002 §6, sin entrevistas ([G-560](../../GAPS.md)).
+**SUPUESTO ([SU-GEO-01](#81-supuestos)).** [D-048](../../../DECISIONS.md#decisiones-locales) fija que habrá **un responsable del catálogo geográfico** que aprueba cambios e importaciones, pero no lo nombra ([G-619](../../../GAPS.md)); las demás personas y todas las frecuencias se infieren de PRD-MDM-002 §6, sin entrevistas ([G-560](../../../GAPS.md)).
 
 | Persona | Objetivo | Frecuencia (SUPUESTO) | Tareas principales |
 | :--- | :--- | :--- | :--- |
@@ -50,7 +50,7 @@ Describe **qué hace cada persona de uso** con el catálogo geográfico dentro d
 
 ### 2.2 Matriz rol × acción
 
-**SUPUESTO ([SU-GEO-02](#81-supuestos)).** Como en [UX-MDM-001 §2.2](./especificacion-ux-mdm-001.es.md#22-matriz-rol--acción), la matriz es **intención de diseño**: la autorización la decide el servidor y la UI solo refleja su respuesta (`403`). Ocultar un botón no es control de acceso. Si quien prepara una importación o propone una sucesión puede también aprobarla está sin decidir ([G-629](../../GAPS.md)): la UI la impide por defecto.
+**SUPUESTO ([SU-GEO-02](#81-supuestos)).** Como en [UX-MDM-001 §2.2](./especificacion-ux-mdm-001.es.md#22-matriz-rol--acción), la matriz es **intención de diseño**: la autorización la decide el servidor y la UI solo refleja su respuesta (`403`). Ocultar un botón no es control de acceso. Si quien prepara una importación o propone una sucesión puede también aprobarla está sin decidir ([G-629](../../../GAPS.md)): la UI la impide por defecto.
 
 | Acción | Responsable | Analista | Consulta |
 | :--- | :---: | :---: | :---: |
@@ -62,9 +62,9 @@ Describe **qué hace cada persona de uso** con el catálogo geográfico dentro d
 | Mantener la escalera de niveles de un país | Sí | No | No |
 | Alta y edición de zonas postales | Sí | Sí | No |
 | Preparar una importación (subir, ver diferencias) | Sí | Sí | No |
-| Aprobar o rechazar diferencias y aplicar una importación | Sí, si no la preparó ([G-629](../../GAPS.md)) | No | No |
+| Aprobar o rechazar diferencias y aplicar una importación | Sí, si no la preparó ([G-629](../../../GAPS.md)) | No | No |
 | Proponer una sucesión | Sí | Sí | No |
-| Aprobar o rechazar una sucesión | Sí, si no la propuso ([G-629](../../GAPS.md)) | No | No |
+| Aprobar o rechazar una sucesión | Sí, si no la propuso ([G-629](../../../GAPS.md)) | No | No |
 | Revisar una a una las direcciones afectadas | Sí | Sí | No |
 
 ## 3. Historias de usuario
@@ -199,7 +199,7 @@ Como **analista de datos maestros**, quiero registrar un terminal o un depósito
 - **Dado** un código propio de cinco letras con forma de UN/LOCODE, **cuando** lo escribo, **entonces** la UI lo rechaza.
 - **Dado** que el lugar propio es además un establecimiento de una organización, **cuando** lo veo, **entonces** la ficha enlaza al establecimiento, sin duplicar sus datos.
 
-Sostén: RF-GEO-012; RN-GEO-09; D7. Lugar o establecimiento sigue abierto ([P-GEO-10](../01-concepcion/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)); la forma del código propio es **SUPUESTO [SU-GEO-08](#81-supuestos)**.
+Sostén: RF-GEO-012; RN-GEO-09; D7. Lugar o establecimiento sigue abierto ([P-GEO-10](../../01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)); la forma del código propio es **SUPUESTO [SU-GEO-08](#81-supuestos)**.
 
 ### US-GEO-011 — Mantener las zonas postales
 
@@ -208,7 +208,7 @@ Como **analista de datos maestros**, quiero registrar las zonas postales de un p
 - **Dado** un país sin zonas postales, **cuando** abro «Zonas postales» con ese país, **entonces** leo «Este país no usa código postal en el catálogo» y la dirección no lo exige.
 - **Dado** que doy de alta una zona, **cuando** la asocio a varios lugares, **entonces** la relación es de muchos a muchos y se ve desde la zona y desde cada lugar.
 
-Sostén: RF-GEO-013; D8. Formato del código postal por país: abierto ([P-GEO-07](../01-concepcion/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)).
+Sostén: RF-GEO-013; D8. Formato del código postal por país: abierto ([P-GEO-07](../../01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)).
 
 ### US-GEO-012 — Importar un catálogo oficial con revisión de diferencias
 
@@ -221,7 +221,7 @@ Como **analista de datos maestros**, quiero subir la publicación de una fuente 
 - **Dado** que aplico, **cuando** termina, **entonces** veo cuántas diferencias se aplicaron y cuántas se rechazaron, y el lote queda en el historial con quién y cuándo; una sucesión propuesta por el lote pasa a «Sucesiones» como propuesta, no aprobada.
 - **Dado** que el catálogo cambió mientras revisaba, **cuando** aplico, **entonces** las diferencias afectadas vuelven a «Pendiente» con el aviso de por qué.
 
-Sostén: RF-GEO-008, RF-GEO-020; RN-GEO-05, 11; D10; [D-048](../../DECISIONS.md#decisiones-locales) (3) y (5). Revisión por diferencia y regeneración ante cambios: **SUPUESTO [SU-GEO-10](#81-supuestos)**.
+Sostén: RF-GEO-008, RF-GEO-020; RN-GEO-05, 11; D10; [D-048](../../../DECISIONS.md#decisiones-locales) (3) y (5). Revisión por diferencia y regeneración ante cambios: **SUPUESTO [SU-GEO-10](#81-supuestos)**.
 
 ### US-GEO-013 — Proponer y aprobar una sucesión territorial
 
@@ -232,7 +232,7 @@ Como **analista de datos maestros**, quiero proponer la sucesión de una ley de 
 - **Dado** que la aprueba, **cuando** confirma, **entonces** los predecesores que dejan de existir pasan a histórico con sus códigos intactos, se genera la lista de direcciones afectadas y **ninguna se reasigna**: quedan todas pendientes de revisión.
 - **Dado** que la rechaza, **cuando** indica el motivo, **entonces** la propuesta queda rechazada y el catálogo no cambia.
 
-Sostén: RF-GEO-009, RF-GEO-010; RN-GEO-01, 03; D6; [D-048](../../DECISIONS.md#decisiones-locales) (3).
+Sostén: RF-GEO-009, RF-GEO-010; RN-GEO-01, 03; D6; [D-048](../../../DECISIONS.md#decisiones-locales) (3).
 
 ### US-GEO-014 — Revisar una a una las direcciones afectadas
 
@@ -243,7 +243,7 @@ Como **analista de datos maestros**, quiero decidir dirección por dirección a 
 - **Dado** que confirmo, **cuando** se guarda, **entonces** la siguiente pendiente se abre y el foco va a ella; no existe «Aplicar a todas».
 - **Dado** que el lugar de una dirección cambió por otra vía, **cuando** confirmo, **entonces** recibo el aviso de conflicto (`412`) y la dirección se recarga.
 
-Sostén: RF-GEO-010; RN-GEO-03; D6; [D-048](../../DECISIONS.md#decisiones-locales) (3). [G-617](../../GAPS.md) se cerró con D-048 (hay revisión), pero no nombra quién revisa ([P-GEO-08](../01-concepcion/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)): que lo hagan analista y responsable es **SUPUESTO [SU-GEO-02](#81-supuestos)**. El coste con muchas direcciones sigue abierto ([G-630](../../GAPS.md)).
+Sostén: RF-GEO-010; RN-GEO-03; D6; [D-048](../../../DECISIONS.md#decisiones-locales) (3). [G-617](../../../GAPS.md) se cerró con D-048 (hay revisión), pero no nombra quién revisa ([P-GEO-08](../../01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)): que lo hagan analista y responsable es **SUPUESTO [SU-GEO-02](#81-supuestos)**. El coste con muchas direcciones sigue abierto ([G-630](../../../GAPS.md)).
 
 ### US-GEO-015 — Elegir el lugar de una dirección
 
@@ -253,7 +253,7 @@ Como **analista de datos maestros**, quiero elegir el distrito de una dirección
 - **Dado** otro país, **cuando** escribo, **entonces** se ofrece el nivel más fino que ese país tenga en el catálogo; si no tiene divisiones, basta el país.
 - **Dado** una dirección antigua en texto libre, **cuando** la abro, **entonces** veo el texto como «Sin conciliar» con una propuesta de lugar que debo confirmar.
 
-Sostén: RF-GEO-017; RN-GEO-06, 10; D12. Afecta a D-MDM-05 de [UX-MDM-001](./especificacion-ux-mdm-001.es.md#56-diálogos-y-hojas) ([G-615](../../GAPS.md), [G-632](../../GAPS.md)).
+Sostén: RF-GEO-017; RN-GEO-06, 10; D12. Afecta a D-MDM-05 de [UX-MDM-001](./especificacion-ux-mdm-001.es.md#56-diálogos-y-hojas) ([G-615](../../../GAPS.md), [G-632](../../../GAPS.md)).
 
 ### US-GEO-016 — Reconocer el dato de uso interno por licencia
 
@@ -262,7 +262,7 @@ Como **consulta**, quiero saber qué datos no puedo compartir fuera de la empres
 - **Dado** un lugar o un código de UN/LOCODE o ISO 3166-2, **cuando** lo veo, **entonces** lleva la etiqueta «Uso interno» con icono y texto, y su ayuda explica por qué.
 - **Dado** una vista con datos de uso interno, **cuando** busco una acción de exportar o compartir fuera de MDM, **entonces** no existe en la primera etapa.
 
-Sostén: RF-GEO-020; RN-GEO-05; D10; [D-048](../../DECISIONS.md#decisiones-locales) (4); [G-616](../../GAPS.md), [G-631](../../GAPS.md).
+Sostén: RF-GEO-020; RN-GEO-05; D10; [D-048](../../../DECISIONS.md#decisiones-locales) (4); [G-616](../../../GAPS.md), [G-631](../../../GAPS.md).
 
 ### US-GEO-017 — Recuperarse de un conflicto de versión
 
@@ -284,11 +284,11 @@ Sostén: D3 (versión entera como `ETag` por lugar; una transacción toca un lug
 | 2. Vista saturada | `GeographyPage` muestra tarjetas de países, tres filtros (país, tipo, estado), dos buscadores (nombre y código) y una **tabla plana** paginada de 20 filas con la jerarquía como texto («Miraflores › Lima › Lima › Perú»); no hay árbol, ni agrupación, ni diferenciación visual por nivel | Parcial: [US-GEO-001](#us-geo-001--buscar-un-lugar-por-código-o-por-nombre) y [US-GEO-002](#us-geo-002--explorar-la-jerarquía-de-un-país) con P-GEO-01 y `GeoTree` ([UI-MDM-002 §3.3](./especificacion-ui-geografia-mdm-001.es.md)) están especificados, no construidos | US-GEO-020 |
 | 4. Datos de prueba insuficientes | `createGeoSeed()` carga **1 país** (Perú), **7 lugares** (Perú, Lima departamento, Lima provincia, Miraflores, Callao, Puerto del Callao `PECLL`, Terminal de demostración), 9 esquemas, 7 fuentes, **0 correspondencias, 0 sucesiones, 0 históricos, 0 desactivados, 0 zonas postales, 0 lotes de importación**; todo en estado vigente y de un solo país | Nada: no existe un conjunto de ejemplo con variantes | US-GEO-021 |
 
-**Vocabulario.** «Zona de Administración» y «Esquema y Mantenimiento de Organización» (nombres de la historia de origen) **no existen** en [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) ni en el código. Mientras no se resuelva [G-640](../../GAPS.md), estas historias hablan del **país y sus divisiones administrativas** (la jerarquía del catálogo) y **no inventan** una entidad nueva. El actor «administrador del sistema» tampoco es una persona de §2.1 ([G-641](../../GAPS.md)): se trata como el **responsable del catálogo** (alta de país y escalera) o el **analista de datos maestros** (resto), según la matriz de §2.2.
+**Vocabulario.** «Zona de Administración» y «Esquema y Mantenimiento de Organización» (nombres de la historia de origen) **no existen** en [PRD-MDM-002](../../01-concepcion/MDM/prd-mdm-002.es.md) ni en el código. Mientras no se resuelva [G-640](../../../GAPS.md), estas historias hablan del **país y sus divisiones administrativas** (la jerarquía del catálogo) y **no inventan** una entidad nueva. El actor «administrador del sistema» tampoco es una persona de §2.1 ([G-641](../../../GAPS.md)): se trata como el **responsable del catálogo** (alta de país y escalera) o el **analista de datos maestros** (resto), según la matriz de §2.2.
 
 ### US-GEO-018 — Recibir ayuda contextual y una guía rápida en el módulo
 
-- **Actor principal:** analista de datos maestros. **Secundarios:** responsable del catálogo y consulta (leen la misma ayuda); quien mantiene el contenido de la ayuda ([G-642](../../GAPS.md)).
+- **Actor principal:** analista de datos maestros. **Secundarios:** responsable del catálogo y consulta (leen la misma ayuda); quien mantiene el contenido de la ayuda ([G-642](../../../GAPS.md)).
 - **Prioridad:** Should. **Valor:** quien da de alta un país o un ubigeo no necesita preguntar qué significa cada campo ni con qué formato se escribe. **Talla:** M (**SUPUESTO**, sin estimar con el equipo).
 - **Contexto y alcance:** dentro, los campos y opciones de `GeographyPage`, `NewCountrySheet`, `NewPlaceSheet`, `TerritorialSchemaSheet` y las fichas de país y lugar, más un acceso «Guía rápida» en el encabezado. Fuera: ayuda de otros módulos de MDM (organizaciones, roles) y un asistente conversacional.
 - **Reglas de negocio:** la ayuda **explica y no valida**: la validación sigue en el servidor y en el mensaje de error (§6.2). Toda ayuda está en español (SD-08) y usa los términos de §6.1. El ejemplo de formato de un código sale del esquema del país (p. ej. ubigeo de 6 dígitos), no de un texto fijo copiado.
@@ -314,9 +314,9 @@ sequenceDiagram
 - **Dado** que la ayuda de un campo no está redactada, **cuando** lo miro, **entonces** no aparece un `?` vacío (se omite el ícono y el campo conserva su etiqueta).
 - **Flujo de excepción:** si la guía no carga, se avisa «No pudimos abrir la guía» con «Reintentar» y los `?` siguen funcionando.
 
-**Supuestos.** El texto de §6.5 es el punto de partida; ampliarlo a todos los campos es trabajo de contenido, no decidido ([G-642](../../GAPS.md)). Nombre exacto del botón: el de la historia de origen, a confirmar con diseño. **Dependencias de negocio:** redactor y dueño del contenido de la ayuda. **Cubierto ya:** el texto de apoyo bajo el campo y las 8 ayudas de §6.5 siguen valiendo; esta historia añade el `?` y la guía, no los reemplaza.
+**Supuestos.** El texto de §6.5 es el punto de partida; ampliarlo a todos los campos es trabajo de contenido, no decidido ([G-642](../../../GAPS.md)). Nombre exacto del botón: el de la historia de origen, a confirmar con diseño. **Dependencias de negocio:** redactor y dueño del contenido de la ayuda. **Cubierto ya:** el texto de apoyo bajo el campo y las 8 ayudas de §6.5 siguen valiendo; esta historia añade el `?` y la guía, no los reemplaza.
 
-**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ contenido de ayuda de cada campo redactado ([G-642](../../GAPS.md)) · ✖ talla acordada.
+**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ contenido de ayuda de cada campo redactado ([G-642](../../../GAPS.md)) · ✖ talla acordada.
 
 Sostén: RNF-GEO-07; [UX-MDM-001](./especificacion-ux-mdm-001.es.md) (ayudas de campo); [§6.5](#65-ayudas-de-campo) y [§7](#7-accesibilidad-wcag-22-aa).
 
@@ -324,7 +324,7 @@ Sostén: RNF-GEO-07; [UX-MDM-001](./especificacion-ux-mdm-001.es.md) (ayudas de 
 
 - **Actor principal:** analista de datos maestros (divisiones y lugares) y responsable del catálogo (países y escalera). **Secundarios:** consulta (ve el resultado); el servidor (decide las reglas y los permisos, `403`).
 - **Prioridad:** Must (dolor 1 del propietario). **Valor:** un alta de distrito pasa de «buscar padre → elegirlo → elegir tipo → escribir» a «elegir el padre donde ya estoy → escribir». **Talla:** M (**SUPUESTO**).
-- **Contexto y alcance:** alta de país, de división administrativa en cualquier nivel (departamento, provincia, distrito o el que tenga el país) y de lugar. Fuera: importación masiva ([US-GEO-012](#us-geo-012--importar-un-catálogo-oficial-con-revisión-de-diferencias)), sucesiones y la forma exacta del control (modal, hoja o fila en el árbol: **no se decide aquí**, [G-643](../../GAPS.md)).
+- **Contexto y alcance:** alta de país, de división administrativa en cualquier nivel (departamento, provincia, distrito o el que tenga el país) y de lugar. Fuera: importación masiva ([US-GEO-012](#us-geo-012--importar-un-catálogo-oficial-con-revisión-de-diferencias)), sucesiones y la forma exacta del control (modal, hoja o fila en el árbol: **no se decide aquí**, [G-643](../../../GAPS.md)).
 - **Reglas de negocio:** se conservan todas las reglas de [US-GEO-005](#us-geo-005--mantener-un-país-y-su-escalera-de-niveles) y [US-GEO-006](#us-geo-006--dar-de-alta-un-lugar-con-validación-de-nivel): un ubigeo empieza por los cuatro dígitos del padre, un alfa-2 retirado no se reutiliza, un padre histórico no admite hijos nuevos, el nivel lo fija la escalera del país. Un solo clic nunca crea sin mostrar lo que se va a crear.
 
 ```mermaid
@@ -351,20 +351,20 @@ flowchart TD
 - **Dado** que el código o el padre son inválidos (ubigeo que no empieza por los cuatro dígitos del padre, padre histórico), **cuando** envío, **entonces** el error va en el campo con la forma de corregirlo, igual que en [US-GEO-006](#us-geo-006--dar-de-alta-un-lugar-con-validación-de-nivel).
 - **Flujo de excepción:** un conflicto de versión del padre se resuelve como [US-GEO-017](#us-geo-017--recuperarse-de-un-conflicto-de-versión), sin perder lo escrito.
 
-**Métrica de pasos.** «Menos clics o pasos» necesita un punto de partida y una meta: hoy, desde `GeographyPage`, un alta de distrito exige abrir la hoja, escribir 2+ letras, pulsar Buscar, elegir el padre, elegir tipo, nombre, código y guardar; la meta no está acordada ([G-643](../../GAPS.md)).
+**Métrica de pasos.** «Menos clics o pasos» necesita un punto de partida y una meta: hoy, desde `GeographyPage`, un alta de distrito exige abrir la hoja, escribir 2+ letras, pulsar Buscar, elegir el padre, elegir tipo, nombre, código y guardar; la meta no está acordada ([G-643](../../../GAPS.md)).
 
 **Supuestos.** Que «Guardar y agregar otro» y la oferta de escalera tras crear un país son bienvenidas es **SUPUESTO [SU-GEO-18](#81-supuestos)**. **Dependencias de negocio:** [US-GEO-020](#us-geo-020--recorrer-la-jerarquía-por-país-con-filtros-rápidos-y-buscador) (el explorador de donde parte el alta). **Cubierto ya:** el padre y el nivel fijados desde el explorador ya son criterio de US-GEO-006; esta historia no lo duplica, lo extiende al alta de país y al alta sin contexto.
 
-**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ forma de control decidida y meta de pasos ([G-643](../../GAPS.md)) · ✖ talla acordada.
+**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ forma de control decidida y meta de pasos ([G-643](../../../GAPS.md)) · ✖ talla acordada.
 
-Sostén: RF-GEO-002, 003, 004, 007; RN-GEO-01, 07, 10; D2, D3; [D-048](../../DECISIONS.md#decisiones-locales).
+Sostén: RF-GEO-002, 003, 004, 007; RN-GEO-01, 07, 10; D2, D3; [D-048](../../../DECISIONS.md#decisiones-locales).
 
 ### US-GEO-020 — Recorrer la jerarquía por país con filtros rápidos y buscador
 
 - **Actor principal:** analista de datos maestros. **Secundarios:** responsable del catálogo y consulta.
 - **Prioridad:** Must (dolor 2 del propietario). **Valor:** ver de un vistazo qué hay en cada país y nivel sin leer una tabla plana de rutas en texto. **Talla:** L (**SUPUESTO**; incluye construir el explorador ya especificado).
-- **Contexto y alcance:** la jerarquía **país → divisiones** y su filtrado. Por [G-640](../../GAPS.md) «zona» no se interpreta como entidad: si el propietario la define como zona postal ([US-GEO-011](#us-geo-011--mantener-las-zonas-postales)), una división o un establecimiento, esta historia se reabre. Fuera: la ficha del lugar ([US-GEO-003](#us-geo-003--consultar-la-ficha-de-un-lugar)).
-- **Reglas de negocio:** un nivel se llama como lo declara la escalera del país, no con nombres peruanos fijos ([US-GEO-002](#us-geo-002--explorar-la-jerarquía-de-un-país)). El estado y el nivel **no se distinguen solo por color** (WCAG 1.4.1, [§7](#7-accesibilidad-wcag-22-aa)): el color por nivel de la historia de origen solo vale como refuerzo de icono, sangría y texto ([G-644](../../GAPS.md): choca con la regla de color de [UI-MDM-002](./especificacion-ui-geografia-mdm-001.es.md)).
+- **Contexto y alcance:** la jerarquía **país → divisiones** y su filtrado. Por [G-640](../../../GAPS.md) «zona» no se interpreta como entidad: si el propietario la define como zona postal ([US-GEO-011](#us-geo-011--mantener-las-zonas-postales)), una división o un establecimiento, esta historia se reabre. Fuera: la ficha del lugar ([US-GEO-003](#us-geo-003--consultar-la-ficha-de-un-lugar)).
+- **Reglas de negocio:** un nivel se llama como lo declara la escalera del país, no con nombres peruanos fijos ([US-GEO-002](#us-geo-002--explorar-la-jerarquía-de-un-país)). El estado y el nivel **no se distinguen solo por color** (WCAG 1.4.1, [§7](#7-accesibilidad-wcag-22-aa)): el color por nivel de la historia de origen solo vale como refuerzo de icono, sangría y texto ([G-644](../../../GAPS.md): choca con la regla de color de [UI-MDM-002](./especificacion-ui-geografia-mdm-001.es.md)).
 
 ```mermaid
 flowchart LR
@@ -385,9 +385,9 @@ flowchart LR
 - **Dado** que uso solo teclado, **cuando** recorro el árbol, **entonces** se cumple el patrón _treeview_ de [§7](#7-accesibilidad-wcag-22-aa) (flechas, `Inicio`, `Fin`, un solo nodo en el orden de tabulación).
 - **Flujo de excepción:** si un nivel no carga, el nodo lo dice y `Intro` reintenta, conservando los niveles ya abiertos ([UI-MDM-002 §3.3](./especificacion-ui-geografia-mdm-001.es.md)).
 
-**Cubierto ya (se pasa por alto, no se duplica).** El comportamiento del árbol, las migas, la adaptación por tamaño y la accesibilidad ya están en [US-GEO-001](#us-geo-001--buscar-un-lugar-por-código-o-por-nombre), [US-GEO-002](#us-geo-002--explorar-la-jerarquía-de-un-país), [§4.3](#43-explorar-el-árbol-país--departamento--provincia--distrito), [§5.3](#53-p-geo-01--lugares-búsqueda-y-explorador) y [UI-MDM-002 §3.3](./especificacion-ui-geografia-mdm-001.es.md); lo que falta es construirlo y añadir **filtros rápidos** (aquí nuevos como _chips_) y un buscador unificado por país o lugar. **Supuestos.** Los filtros rápidos son los de hoy (país, tipo, estado); «con/sin hijos» y «tarjetas» no están decididos ([G-644](../../GAPS.md)). **Dependencias de negocio:** [G-640](../../GAPS.md).
+**Cubierto ya (se pasa por alto, no se duplica).** El comportamiento del árbol, las migas, la adaptación por tamaño y la accesibilidad ya están en [US-GEO-001](#us-geo-001--buscar-un-lugar-por-código-o-por-nombre), [US-GEO-002](#us-geo-002--explorar-la-jerarquía-de-un-país), [§4.3](#43-explorar-el-árbol-país--departamento--provincia--distrito), [§5.3](#53-p-geo-01--lugares-búsqueda-y-explorador) y [UI-MDM-002 §3.3](./especificacion-ui-geografia-mdm-001.es.md); lo que falta es construirlo y añadir **filtros rápidos** (aquí nuevos como _chips_) y un buscador unificado por país o lugar. **Supuestos.** Los filtros rápidos son los de hoy (país, tipo, estado); «con/sin hijos» y «tarjetas» no están decididos ([G-644](../../../GAPS.md)). **Dependencias de negocio:** [G-640](../../../GAPS.md).
 
-**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ qué es «zona» ([G-640](../../GAPS.md)) · ✖ color por nivel frente a la regla de color ([G-644](../../GAPS.md)).
+**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ qué es «zona» ([G-640](../../../GAPS.md)) · ✖ color por nivel frente a la regla de color ([G-644](../../../GAPS.md)).
 
 Sostén: RF-GEO-001, 003, 004; RN-GEO-06, 07; D2, D3, D11; RNF-GEO-07.
 
@@ -395,7 +395,7 @@ Sostén: RF-GEO-001, 003, 004; RN-GEO-06, 07; D2, D3, D11; RNF-GEO-07.
 
 - **Actor principal:** analista de datos maestros (aprende y valida contra el ejemplo). **Secundarios:** quien prueba y quien diseña (usan el ejemplo como referencia visual); responsable del catálogo (valida que el ejemplo respeta lo que él aprobaría).
 - **Prioridad:** Should (dolor 4 del propietario). **Valor:** ver en pantalla todas las variantes del catálogo sin cargar un archivo oficial. **Talla:** M (**SUPUESTO**).
-- **Contexto y alcance:** un conjunto de ejemplo que cubra las variantes ya descritas en US-GEO-001 a 017. Fuera: la carga de catálogos oficiales completos ([US-GEO-012](#us-geo-012--importar-un-catálogo-oficial-con-revisión-de-diferencias)) y datos de producción. **Seed del mock o dato real:** no decidido ([G-645](../../GAPS.md)); esta historia lo escribe para el **mock** de [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) por ser lo que existe hoy.
+- **Contexto y alcance:** un conjunto de ejemplo que cubra las variantes ya descritas en US-GEO-001 a 017. Fuera: la carga de catálogos oficiales completos ([US-GEO-012](#us-geo-012--importar-un-catálogo-oficial-con-revisión-de-diferencias)) y datos de producción. **Seed del mock o dato real:** no decidido ([G-645](../../../GAPS.md)); esta historia lo escribe para el **mock** de [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md) por ser lo que existe hoy.
 - **Reglas de negocio:** el ejemplo respeta las reglas del catálogo (ubigeo coherente con el padre, alfa-2 único, un solo padre) y la marca de **uso interno** de [US-GEO-016](#us-geo-016--reconocer-el-dato-de-uso-interno-por-licencia); no contiene datos personales ni de clientes; es reconocible como ejemplo, no como dato oficial.
 
 ```mermaid
@@ -417,14 +417,14 @@ flowchart TD
 - **Dado** el ejemplo, **cuando** abro Comercio exterior, **entonces** veo lugares con funciones distintas, uno marcado «No válido para documentos» y un lugar propio dentro de un UN/LOCODE, vinculado a un establecimiento.
 - **Dado** el ejemplo, **cuando** abro Zonas postales, **entonces** veo una zona asociada a varios lugares y un país que no usa código postal.
 - **Dado** el ejemplo, **cuando** lo uso como referencia visual, **entonces** todo dato de UN/LOCODE o ISO 3166-2 lleva «Uso interno» y ningún dato se presenta como oficial vigente.
-- **Dado** que quiero partir de «plantilla», **cuando** pido ver un ejemplo, **entonces** puedo reconocer qué registros son de ejemplo; **si «plantilla» significa copiar el ejemplo para crear datos propios, no está decidido** ([G-645](../../GAPS.md)).
+- **Dado** que quiero partir de «plantilla», **cuando** pido ver un ejemplo, **entonces** puedo reconocer qué registros son de ejemplo; **si «plantilla» significa copiar el ejemplo para crear datos propios, no está decidido** ([G-645](../../../GAPS.md)).
 - **Flujo de excepción:** si el ejemplo está incompleto frente a la lista de variantes, la prueba de cobertura falla y nombra la variante faltante.
 
 **Requisitos técnicos asociados** (aislados de la historia, S-04): ver [§3.2](#32-requisitos-técnicos-asociados-aislados-de-las-historias), RT-GEO-04 a RT-GEO-06.
 
-**Supuestos.** «Zonas con subsedes» de la historia de origen se lee aquí como **lugar propio dentro de un UN/LOCODE** ([US-GEO-010](#us-geo-010--registrar-un-lugar-propio-dentro-de-un-unlocode)) o establecimiento con sede; no es una entidad del modelo ([G-640](../../GAPS.md)). **Dependencias de negocio:** que negocio revise y confirme las variantes. **Cubierto ya:** el seed mínimo de hoy (Perú, Lima, Callao, `PECLL`) se conserva dentro del ejemplo.
+**Supuestos.** «Zonas con subsedes» de la historia de origen se lee aquí como **lugar propio dentro de un UN/LOCODE** ([US-GEO-010](#us-geo-010--registrar-un-lugar-propio-dentro-de-un-unlocode)) o establecimiento con sede; no es una entidad del modelo ([G-640](../../../GAPS.md)). **Dependencias de negocio:** que negocio revise y confirme las variantes. **Cubierto ya:** el seed mínimo de hoy (Perú, Lima, Callao, `PECLL`) se conserva dentro del ejemplo.
 
-**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ seed del mock o dato real y significado de «plantilla» ([G-645](../../GAPS.md)).
+**DoR:** ✔ actor y valor · ✔ criterios verificables · ✖ seed del mock o dato real y significado de «plantilla» ([G-645](../../../GAPS.md)).
 
 Sostén: RF-GEO-001 a 014 (cobertura de variantes); RN-GEO-05; D3, D6, D7, D10.
 
@@ -435,10 +435,10 @@ Condiciones que acompañan a las historias de §3.1 sin formar parte del criteri
 | ID | Requisito | Historia |
 | :--- | :--- | :--- |
 | RT-GEO-01 | La ayuda emergente es operable con teclado y lector de pantalla, se descarta con `Esc`, no oculta el campo y no es la única vía de un dato esencial (WCAG 1.4.13, 2.1.1, 2.5.8) | US-GEO-018 |
-| RT-GEO-02 | El texto de la ayuda se mantiene sin tocar la lógica de las pantallas, está solo en español (SD-08) y el ejemplo de formato de un código se deriva del esquema del país cuando existe ([G-642](../../GAPS.md)) | US-GEO-018 |
-| RT-GEO-03 | Mejorar el alta y la vista no cambia el contrato [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md): las reglas y los permisos siguen en el servidor (`403`, `412`) | US-GEO-019, 020 |
+| RT-GEO-02 | El texto de la ayuda se mantiene sin tocar la lógica de las pantallas, está solo en español (SD-08) y el ejemplo de formato de un código se deriva del esquema del país cuando existe ([G-642](../../../GAPS.md)) | US-GEO-018 |
+| RT-GEO-03 | Mejorar el alta y la vista no cambia el contrato [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md): las reglas y los permisos siguen en el servidor (`403`, `412`) | US-GEO-019, 020 |
 | RT-GEO-04 | El ejemplo es determinista (mismos identificadores en cada carga), sin datos personales y reproducible para pruebas de pantalla | US-GEO-021 |
-| RT-GEO-05 | Las pruebas existentes que asumen el seed mínimo (`geo-gateway.test.ts`: 1 país, resultados de «Miraflores») no se rompen al ampliar el ejemplo; cómo se garantiza (perfil adicional o ajuste) no está decidido ([G-645](../../GAPS.md)) | US-GEO-021 |
+| RT-GEO-05 | Las pruebas existentes que asumen el seed mínimo (`geo-gateway.test.ts`: 1 país, resultados de «Miraflores») no se rompen al ampliar el ejemplo; cómo se garantiza (perfil adicional o ajuste) no está decidido ([G-645](../../../GAPS.md)) | US-GEO-021 |
 | RT-GEO-06 | Una prueba comprueba la cobertura de variantes de US-GEO-021 y nombra la que falte | US-GEO-021 |
 
 ## 4. Navegación y flujos
@@ -538,7 +538,7 @@ flowchart TD
 
 ### 4.5 Importar un catálogo con revisión de diferencias
 
-Tres capas de [D10](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d10): aterrizaje, revisión y canónico. La UI muestra el estado del lote en cada paso.
+Tres capas de [D10](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d10): aterrizaje, revisión y canónico. La UI muestra el estado del lote en cada paso.
 
 ```mermaid
 stateDiagram-v2
@@ -589,7 +589,7 @@ sequenceDiagram
 
 ### 4.6 Proponer y aprobar una sucesión con revisión de direcciones
 
-Ninguna dirección se reasigna sola ([D-048](../../DECISIONS.md#decisiones-locales) (3), [D6](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d6)): aprobar produce la lista, y cada dirección se decide por separado.
+Ninguna dirección se reasigna sola ([D-048](../../../DECISIONS.md#decisiones-locales) (3), [D6](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d6)): aprobar produce la lista, y cada dirección se decide por separado.
 
 ```mermaid
 flowchart TD
@@ -631,7 +631,7 @@ flowchart TD
 
 ## 5. Pantallas y diálogos
 
-Material Design 3 en los _window size classes_ de [D-021](../../DECISIONS.md#decisiones-locales), con las composiciones y estados comunes que ya usa [UX-MDM-001 §5](./especificacion-ux-mdm-001.es.md#5-pantallas) (tabla de datos, paginación, etiqueta de estado, aviso en línea, marcador de carga). La geografía añade tres composiciones: **migas de ruta**, **árbol de lugares** y **tarjeta de diferencia** (valor vigente frente a propuesto). Los wireframes son de **baja fidelidad en texto** (**SUPUESTO [SU-GEO-12](#81-supuestos)**).
+Material Design 3 en los _window size classes_ de [D-021](../../../DECISIONS.md#decisiones-locales), con las composiciones y estados comunes que ya usa [UX-MDM-001 §5](./especificacion-ux-mdm-001.es.md#5-pantallas) (tabla de datos, paginación, etiqueta de estado, aviso en línea, marcador de carga). La geografía añade tres composiciones: **migas de ruta**, **árbol de lugares** y **tarjeta de diferencia** (valor vigente frente a propuesto). Los wireframes son de **baja fidelidad en texto** (**SUPUESTO [SU-GEO-12](#81-supuestos)**).
 
 ### 5.1 Inventario
 
@@ -743,14 +743,14 @@ Los recuentos y códigos de los wireframes son ilustrativos, no datos verificado
 ### 5.4 P-GEO-02 — Ficha del lugar
 
 - **Propósito:** reunir lo que identifica a un lugar y lo que se puede hacer con él.
-- **Cabecera:** migas de la ruta; `h1` con el nombre oficial; tipo y nivel local («Distrito»); etiquetas de estado y, si aplica, «Uso interno»; código canónico con su esquema y botón «Copiar código» (copiar dentro de la empresa no es redistribuir, **SUPUESTO [SU-GEO-14](#81-supuestos)**, [G-631](../../GAPS.md)).
+- **Cabecera:** migas de la ruta; `h1` con el nombre oficial; tipo y nivel local («Distrito»); etiquetas de estado y, si aplica, «Uso interno»; código canónico con su esquema y botón «Copiar código» (copiar dentro de la empresa no es redistribuir, **SUPUESTO [SU-GEO-14](#81-supuestos)**, [G-631](../../../GAPS.md)).
 - **Secciones:**
   - **Datos:** nombre oficial, nombres alternativos con idioma y uso (comercio internacional, local, histórico), padre, nivel, hijos (enlace al explorador).
   - **Códigos:** esquema, valor, autoridad, «Canónico» si lo es, vigencia y estado (vigente, vencido).
   - **Correspondencias:** de qué esquema a cuál, tipo dicho en texto y vigencia.
   - **Comercio exterior** (solo `TradeLocation`): funciones, estado UNECE, «Válido para documentos» o «No válido para documentos», lugares propios que contiene.
   - **Zonas postales:** zonas que cubren el lugar.
-  - **Punto de referencia:** latitud y longitud en grados decimales con su fuente y precisión, o «Sin punto de referencia»; sin mapa en la primera etapa ([G-634](../../GAPS.md)).
+  - **Punto de referencia:** latitud y longitud en grados decimales con su fuente y precisión, o «Sin punto de referencia»; sin mapa en la primera etapa ([G-634](../../../GAPS.md)).
   - **Sucesión:** predecesores y sucesores con la sucesión, la norma legal y la fecha de efecto.
   - **Fuente y licencia:** fuente, versión, fecha de corte, lote de importación y licencia.
   - **Historial:** quién cambió qué, cuándo y desde qué fuente (RNF-GEO-01).
@@ -794,7 +794,7 @@ Wireframe `expanded`:
 
 - **Contenido:** filtros País, Función (puerto marítimo, ferroviario, carretera, aeropuerto, postal, multimodal o depósito interior, zona económica especial, frontera), Estado UNECE y «Solo válidos para documentos» (encendido por defecto). Columnas: UN/LOCODE, nombre (con el nombre sin diacríticos debajo si difiere), funciones como chips con texto, estado UNECE, «Válido para documentos» (Sí · No con icono), división que lo contiene y «Uso interno». Los lugares propios se listan bajo su UN/LOCODE, sangrados, con el esquema `ORG-SITE`.
 - **Acciones:** abrir; «Nuevo lugar propio» desde la fila de un UN/LOCODE (responsable y analista). El alta de un UN/LOCODE llega por importación, no a mano (**SUPUESTO [SU-GEO-15](#81-supuestos)**).
-- **Estados:** vacío «No hay lugares de comercio exterior para estos filtros.» + «Quitar filtros»; uso interno con banda en la cabecera de la lista mientras [G-616](../../GAPS.md) siga abierto: «Datos de UN/LOCODE para uso interno: no se comparten fuera de Organización.»
+- **Estados:** vacío «No hay lugares de comercio exterior para estos filtros.» + «Quitar filtros»; uso interno con banda en la cabecera de la lista mientras [G-616](../../../GAPS.md) siga abierto: «Datos de UN/LOCODE para uso interno: no se comparten fuera de Organización.»
 
 Wireframe `expanded`:
 
@@ -857,7 +857,7 @@ Wireframe `expanded`:
 - **Cabecera:** tipo y efecto en una frase, norma legal, fecha de efecto, quién la propuso y quién la aprobó, estado.
 - **Antes y después:** predecesores y sucesores con su ruta y sus códigos; los que pasan a histórico, marcados.
 - **Propuesta:** el responsable que no la propuso ve «Aprobar» y «Rechazar» (D-GEO-10), con el número de direcciones que apuntan a los predecesores.
-- **Direcciones afectadas** (tras aprobar): lista con organización o establecimiento, texto de la dirección, lugar de origen, decisión (Pendiente, Pasada a {sucesor}, Mantenida, Pendiente con nota), quién y cuándo. Filtro por decisión; «Revisar la siguiente pendiente» abre D-GEO-11. **No hay selección múltiple ni «Aplicar a todas»** ([D-048](../../DECISIONS.md#decisiones-locales) (3); coste en [G-630](../../GAPS.md)).
+- **Direcciones afectadas** (tras aprobar): lista con organización o establecimiento, texto de la dirección, lugar de origen, decisión (Pendiente, Pasada a {sucesor}, Mantenida, Pendiente con nota), quién y cuándo. Filtro por decisión; «Revisar la siguiente pendiente» abre D-GEO-11. **No hay selección múltiple ni «Aplicar a todas»** ([D-048](../../../DECISIONS.md#decisiones-locales) (3); coste en [G-630](../../../GAPS.md)).
 - **Estados:** sin direcciones afectadas: «Ninguna dirección apuntaba a los lugares de origen.»; todas revisadas: «Todas las direcciones están revisadas.» y estado Revisada; error de carga de la lista con «Reintentar» sin ocultar la cabecera.
 
 Wireframe `expanded`:
@@ -877,7 +877,7 @@ Wireframe `expanded`:
 
 ### 5.12 Diálogos y hojas
 
-**Reglas comunes**, heredadas de [UX-MDM-001 §5.6](./especificacion-ux-mdm-001.es.md#56-diálogos-y-hojas): formularios a pantalla completa en `compact` y hoja lateral modal desde `medium`; confirmaciones en diálogo básico; envían el `If-Match` del elemento salvo las altas; ante `412` el formulario no se cierra y muestra D-GEO-13; el error va en el campo que lo causa o en un aviso en línea; al cerrar, el foco vuelve al disparador; un formulario no se abre si la acción no está permitida en el estado actual. Los códigos de error concretos los fija [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md); aquí se nombra la situación.
+**Reglas comunes**, heredadas de [UX-MDM-001 §5.6](./especificacion-ux-mdm-001.es.md#56-diálogos-y-hojas): formularios a pantalla completa en `compact` y hoja lateral modal desde `medium`; confirmaciones en diálogo básico; envían el `If-Match` del elemento salvo las altas; ante `412` el formulario no se cierra y muestra D-GEO-13; el error va en el campo que lo causa o en un aviso en línea; al cerrar, el foco vuelve al disparador; un formulario no se abre si la acción no está permitida en el estado actual. Los códigos de error concretos los fija [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md); aquí se nombra la situación.
 
 | ID | Campos | Validación local | Situaciones del servidor que pinta | Resultado |
 | :--- | :--- | :--- | :--- | :--- |
@@ -933,7 +933,7 @@ Tuteo, frases cortas, sin códigos técnicos a la vista, como en [UX-MDM-001 §6
 | :--- | :--- | :--- |
 | Lugar | Nodo, registro, `GeoPlace` | Término del PRD para cualquier entrada del catálogo |
 | Ubigeo INEI, Ubigeo RENIEC, UN/LOCODE, ISO 3166-2 | `UBIGEO-INEI`, `UN-LOCODE` | El nombre del esquema, legible |
-| Canónico | Principal, por defecto | Es el código de referencia que fija [D-048](../../DECISIONS.md#decisiones-locales) |
+| Canónico | Principal, por defecto | Es el código de referencia que fija [D-048](../../../DECISIONS.md#decisiones-locales) |
 | Desactivar, Pasar a histórico | Eliminar, Borrar, Dar de baja | Nada se borra (RN-GEO-02) |
 | Sucesión, sucesor, predecesor | Migración, reemplazo | Lenguaje de RN-GEO-03 |
 | Revisar dirección | Reasignar, Migrar dirección | Ninguna dirección se reasigna sola |
@@ -1018,7 +1018,7 @@ WCAG 2.2 AA como piso, con los criterios transversales de [UX-MDM-001 §7](./esp
 | 4.1.2 Nombre, función, valor | D-GEO-12 sigue el patrón _combobox_ de ARIA 1.2 (`aria-expanded`, `aria-controls`, `aria-activedescendant`); cada opción se lee con su ruta: «Aco, distrito, Concepción, Junín» |
 | 4.1.3 Mensajes de estado | Región `role="status"` (`aria-live="polite"`) para: número de resultados de la búsqueda («12 lugares; 1 por código exacto»), sin resultados, carga de un nivel («Cargando provincias de Lima», luego «43 distritos»), progreso de la revisión («Dirección revisada. Quedan 27.») y _snackbar_ de éxito. Errores de servidor, `412` y «el catálogo cambió» con `role="alert"`. La búsqueda espera 300 ms sin escribir antes de anunciar, para no hablar a cada tecla |
 
-**Verificación.** La herramienta automática no acredita conformidad. El árbol y la revisión una a una se prueban con teclado y con lector de pantalla (NVDA y VoiceOver en escritorio; TalkBack y VoiceOver en móvil) en `compact` y `expanded`; esas pruebas no están planificadas ([G-633](../../GAPS.md), que amplía [G-569](../../GAPS.md)).
+**Verificación.** La herramienta automática no acredita conformidad. El árbol y la revisión una a una se prueban con teclado y con lector de pantalla (NVDA y VoiceOver en escritorio; TalkBack y VoiceOver en móvil) en `compact` y `expanded`; esas pruebas no están planificadas ([G-633](../../../GAPS.md), que amplía [G-569](../../../GAPS.md)).
 
 ## 8. Supuestos y gaps propuestos
 
@@ -1026,48 +1026,48 @@ WCAG 2.2 AA como piso, con los criterios transversales de [UX-MDM-001 §7](./esp
 
 | ID | Supuesto | Dónde se usa | Gap |
 | :--- | :--- | :--- | :--- |
-| SU-GEO-01 | Las tres personas (responsable del catálogo, analista, consulta) y su frecuencia; D-048 fija que habrá responsable, no quién es | §2.1 | [G-619](../../GAPS.md), [G-560](../../GAPS.md) |
-| SU-GEO-02 | La matriz rol × acción: desactivar, mantener la escalera y aprobar solo el responsable; revisar direcciones, analista y responsable; quien prepara o propone no aprueba | §2.2, US-GEO-012 a 014 | [G-629](../../GAPS.md) |
+| SU-GEO-01 | Las tres personas (responsable del catálogo, analista, consulta) y su frecuencia; D-048 fija que habrá responsable, no quién es | §2.1 | [G-619](../../../GAPS.md), [G-560](../../../GAPS.md) |
+| SU-GEO-02 | La matriz rol × acción: desactivar, mantener la escalera y aprobar solo el responsable; revisar direcciones, analista y responsable; quien prepara o propone no aprueba | §2.2, US-GEO-012 a 014 | [G-629](../../../GAPS.md) |
 | SU-GEO-03 | La geografía entra en el riel de MDM como un solo destino «Geografía» con seis secciones en pestañas, no como seis destinos | §4.1 | — |
 | SU-GEO-04 | Rutas `/mdm/geografia/...` y lugar en la dirección; el shell aún no fija las rutas de `mdm-app` (como SU-MDM-13) | §4.1, §5.2 | — |
-| SU-GEO-05 | El contrato [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) permite consultar lugares y códigos vigentes en una fecha pasada | US-GEO-004, P-GEO-01 | — |
+| SU-GEO-05 | El contrato [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md) permite consultar lugares y códigos vigentes en una fecha pasada | US-GEO-004, P-GEO-01 | — |
 | SU-GEO-06 | No se puede quitar de la escalera un nivel que ya tiene lugares | US-GEO-005, D-GEO-06 | — |
 | SU-GEO-07 | El código canónico de un lugar no se vence sin otro canónico vigente del mismo esquema | US-GEO-008, D-GEO-03 | — |
 | SU-GEO-08 | El código propio `ORG-SITE` es distinguible de un UN/LOCODE por su forma | US-GEO-010, D-GEO-01 | — |
-| SU-GEO-09 | En la primera etapa el punto de referencia se muestra como texto (latitud, longitud, fuente), sin mapa | §1, P-GEO-02 | [G-634](../../GAPS.md) |
+| SU-GEO-09 | En la primera etapa el punto de referencia se muestra como texto (latitud, longitud, fuente), sin mapa | §1, P-GEO-02 | [G-634](../../../GAPS.md) |
 | SU-GEO-10 | La revisión de una importación se decide **por diferencia**, y si el catálogo cambia antes de aplicar, las diferencias afectadas vuelven a pendiente | US-GEO-012, §4.5 | — |
 | SU-GEO-11 | Lotes de importación, sucesiones y direcciones afectadas tienen su propia versión (`ETag`) además de la del lugar (D3) | US-GEO-017, §4.7 | — |
-| SU-GEO-12 | Los wireframes son de texto y el microcopy es propuesta, sin prueba con usuarios | §5, §6 | [G-560](../../GAPS.md) |
+| SU-GEO-12 | Los wireframes son de texto y el microcopy es propuesta, sin prueba con usuarios | §5, §6 | [G-560](../../../GAPS.md) |
 | SU-GEO-13 | El explorador ordena primero los países con divisiones registradas | P-GEO-01 | — |
-| SU-GEO-14 | Copiar un código al portapapeles dentro de la empresa no es redistribuir un dato de uso interno | P-GEO-02 | [G-631](../../GAPS.md) |
+| SU-GEO-14 | Copiar un código al portapapeles dentro de la empresa no es redistribuir un dato de uso interno | P-GEO-02 | [G-631](../../../GAPS.md) |
 | SU-GEO-15 | Los UN/LOCODE llegan solo por importación; a mano solo se registran lugares propios | P-GEO-04 | — |
 | SU-GEO-16 | Desactivar un lugar no desactiva sus hijos | D-GEO-05 | — |
-| SU-GEO-17 | La ayuda contextual y la guía rápida (US-GEO-018) no tienen requisito funcional propio en PRD-MDM-002: se sostienen en RNF-GEO-07 y en los campos de RF-GEO-002 a 007 | US-GEO-018 | [G-642](../../GAPS.md) |
-| SU-GEO-18 | «Guardar y agregar otro» y ofrecer la escalera al crear un país mejoran el alta sin contradecir D-048 | US-GEO-019 | [G-643](../../GAPS.md) |
-| SU-GEO-19 | El conjunto de ejemplo (US-GEO-021) es del mock de API-MDM-003 y cubre las variantes de US-GEO-001 a 017; «zona con subsedes» se lee como lugar propio o establecimiento | US-GEO-021 | [G-640](../../GAPS.md), [G-645](../../GAPS.md) |
+| SU-GEO-17 | La ayuda contextual y la guía rápida (US-GEO-018) no tienen requisito funcional propio en PRD-MDM-002: se sostienen en RNF-GEO-07 y en los campos de RF-GEO-002 a 007 | US-GEO-018 | [G-642](../../../GAPS.md) |
+| SU-GEO-18 | «Guardar y agregar otro» y ofrecer la escalera al crear un país mejoran el alta sin contradecir D-048 | US-GEO-019 | [G-643](../../../GAPS.md) |
+| SU-GEO-19 | El conjunto de ejemplo (US-GEO-021) es del mock de API-MDM-003 y cubre las variantes de US-GEO-001 a 017; «zona con subsedes» se lee como lugar propio o establecimiento | US-GEO-021 | [G-640](../../../GAPS.md), [G-645](../../../GAPS.md) |
 
 ### 8.2 Gaps propuestos
 
-Propuestos para [GAPS.md](../../GAPS.md), G-629 a G-634. Esta especificación no edita `GAPS.md`: las filas las registra quien integre el cambio.
+Propuestos para [GAPS.md](../../../GAPS.md), G-629 a G-634. Esta especificación no edita `GAPS.md`: las filas las registra quien integre el cambio.
 
 | Gap | Resumen |
 | :--- | :--- |
-| [G-629](../../GAPS.md) | Sin regla de separación de funciones en el catálogo geográfico: no consta si quien prepara una importación o propone una sucesión puede aprobarla; la UI la impide por defecto (SU-GEO-02) |
-| [G-630](../../GAPS.md) | La revisión una a una de las direcciones afectadas por una sucesión no tiene volumen estimado ni criterio de ayuda (agrupar por sucesor probable, prioridad) cuando una división afecta a cientos de direcciones; D-048 prohíbe la reasignación automática |
-| [G-631](../../GAPS.md) | El uso interno por licencia no fija qué cuenta como redistribuir en la interfaz (copiar, imprimir, captura, exportar); la primera etapa no ofrece exportar |
-| [G-632](../../GAPS.md) | D-MDM-05 de UX-MDM-001 sigue con ubigeo, departamento, provincia y distrito en texto; falta especificar su cambio al selector de lugar (D-GEO-12) y la bandeja de conciliación de direcciones sin conciliar (RF-GEO-017) |
-| [G-633](../../GAPS.md) | No están planificadas las pruebas con teclado y lector de pantalla del árbol de lugares, del _combobox_ de lugar y de la revisión una a una; amplía G-569 |
-| [G-634](../../GAPS.md) | Mostrar el punto de referencia en un mapa exige un proveedor de teselas (decisión de stack y de licencia, S-07); la primera etapa lo muestra como texto |
+| [G-629](../../../GAPS.md) | Sin regla de separación de funciones en el catálogo geográfico: no consta si quien prepara una importación o propone una sucesión puede aprobarla; la UI la impide por defecto (SU-GEO-02) |
+| [G-630](../../../GAPS.md) | La revisión una a una de las direcciones afectadas por una sucesión no tiene volumen estimado ni criterio de ayuda (agrupar por sucesor probable, prioridad) cuando una división afecta a cientos de direcciones; D-048 prohíbe la reasignación automática |
+| [G-631](../../../GAPS.md) | El uso interno por licencia no fija qué cuenta como redistribuir en la interfaz (copiar, imprimir, captura, exportar); la primera etapa no ofrece exportar |
+| [G-632](../../../GAPS.md) | D-MDM-05 de UX-MDM-001 sigue con ubigeo, departamento, provincia y distrito en texto; falta especificar su cambio al selector de lugar (D-GEO-12) y la bandeja de conciliación de direcciones sin conciliar (RF-GEO-017) |
+| [G-633](../../../GAPS.md) | No están planificadas las pruebas con teclado y lector de pantalla del árbol de lugares, del _combobox_ de lugar y de la revisión una a una; amplía G-569 |
+| [G-634](../../../GAPS.md) | Mostrar el punto de referencia en un mapa exige un proveedor de teselas (decisión de stack y de licencia, S-07); la primera etapa lo muestra como texto |
 
-Filas propuestas para [GAPS.md](../../GAPS.md) (enlaces desde la raíz):
+Filas propuestas para [GAPS.md](../../../GAPS.md) (enlaces desde la raíz):
 
 ```text
-| G-629 | Sin regla de separación de funciones en el catálogo geográfico: no consta si quien prepara una importación o propone una sucesión puede aprobarla ([UX-MDM-002](./docs/02-diseno/especificacion-ux-geografia-mdm-001.es.md) §2.2, SU-GEO-02; [D-048](./DECISIONS.md#decisiones-locales) (5)) | Alta | Baja | Pendiente | SDLC-Concepcion | — | 2026-10-24 |
-| G-630 | La revisión una a una de las direcciones afectadas por una sucesión no tiene volumen estimado ni ayudas de priorización; con cientos de direcciones el coste es alto y D-048 prohíbe reasignar solo ([UX-MDM-002](./docs/02-diseno/especificacion-ux-geografia-mdm-001.es.md) US-GEO-014; [PRD-MDM-002](./docs/01-concepcion/prd-mdm-002.es.md) RF-GEO-010) | Media | Media | Pendiente | SDLC-Diseno | — | 2026-10-24 |
-| G-631 | El uso interno por licencia no fija qué cuenta como redistribuir desde la interfaz (copiar, imprimir, captura, exportar) ([UX-MDM-002](./docs/02-diseno/especificacion-ux-geografia-mdm-001.es.md) US-GEO-016, SU-GEO-14; [G-616](./GAPS.md)) | Media | Baja | Pendiente | Arq-Seguridad | — | 2026-10-24 |
-| G-632 | D-MDM-05 de [UX-MDM-001](./docs/02-diseno/especificacion-ux-mdm-001.es.md) sigue con ubigeo y divisiones en texto; falta especificar el selector de lugar y la bandeja de direcciones sin conciliar ([UX-MDM-002](./docs/02-diseno/especificacion-ux-geografia-mdm-001.es.md) US-GEO-015, D-GEO-12; RF-GEO-017; [G-615](./GAPS.md)) | Media | Media | Pendiente | SDLC-Diseno | — | 2026-10-24 |
-| G-633 | Sin pruebas planificadas con teclado y lector de pantalla del árbol de lugares, del selector de lugar y de la revisión una a una ([UX-MDM-002](./docs/02-diseno/especificacion-ux-geografia-mdm-001.es.md) §7; amplía [G-569](./GAPS.md)) | Media | Baja | Pendiente | SDLC-Validacion | — | 2026-10-24 |
-| G-634 | Mostrar el punto de referencia en un mapa exige elegir proveedor de teselas (stack y licencia, S-07); la primera etapa lo muestra como texto ([UX-MDM-002](./docs/02-diseno/especificacion-ux-geografia-mdm-001.es.md) §1, SU-GEO-09; [ADR-MDM-002](./reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) D9) | Baja | Media | Pendiente | SDLC-Diseno | — | 2026-10-24 |
+| G-629 | Sin regla de separación de funciones en el catálogo geográfico: no consta si quien prepara una importación o propone una sucesión puede aprobarla ([UX-MDM-002](../especificacion-ux-geografia-mdm-001.es.md) §2.2, SU-GEO-02; [D-048](../DECISIONS.md#decisiones-locales) (5)) | Alta | Baja | Pendiente | SDLC-Concepcion | — | 2026-10-24 |
+| G-630 | La revisión una a una de las direcciones afectadas por una sucesión no tiene volumen estimado ni ayudas de priorización; con cientos de direcciones el coste es alto y D-048 prohíbe reasignar solo ([UX-MDM-002](../especificacion-ux-geografia-mdm-001.es.md) US-GEO-014; [PRD-MDM-002](../../01-concepcion/prd-mdm-002.es.md) RF-GEO-010) | Media | Media | Pendiente | SDLC-Diseno | — | 2026-10-24 |
+| G-631 | El uso interno por licencia no fija qué cuenta como redistribuir desde la interfaz (copiar, imprimir, captura, exportar) ([UX-MDM-002](../especificacion-ux-geografia-mdm-001.es.md) US-GEO-016, SU-GEO-14; [G-616](../GAPS.md)) | Media | Baja | Pendiente | Arq-Seguridad | — | 2026-10-24 |
+| G-632 | D-MDM-05 de [UX-MDM-001](../especificacion-ux-mdm-001.es.md) sigue con ubigeo y divisiones en texto; falta especificar el selector de lugar y la bandeja de direcciones sin conciliar ([UX-MDM-002](../especificacion-ux-geografia-mdm-001.es.md) US-GEO-015, D-GEO-12; RF-GEO-017; [G-615](../GAPS.md)) | Media | Media | Pendiente | SDLC-Diseno | — | 2026-10-24 |
+| G-633 | Sin pruebas planificadas con teclado y lector de pantalla del árbol de lugares, del selector de lugar y de la revisión una a una ([UX-MDM-002](../especificacion-ux-geografia-mdm-001.es.md) §7; amplía [G-569](../GAPS.md)) | Media | Baja | Pendiente | SDLC-Validacion | — | 2026-10-24 |
+| G-634 | Mostrar el punto de referencia en un mapa exige elegir proveedor de teselas (stack y licencia, S-07); la primera etapa lo muestra como texto ([UX-MDM-002](../especificacion-ux-geografia-mdm-001.es.md) §1, SU-GEO-09; [ADR-MDM-002](../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) D9) | Baja | Media | Pendiente | SDLC-Diseno | — | 2026-10-24 |
 ```
 
 ## 9. Historial de cambios

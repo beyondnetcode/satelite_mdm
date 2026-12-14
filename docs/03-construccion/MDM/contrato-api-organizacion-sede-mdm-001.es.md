@@ -6,15 +6,15 @@
   <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
 </p>
 
-> **Sistema:** MDM, alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
-> **Decisión que lo autoriza:** [D-031](../../DECISIONS.md#decisiones-locales)
-> **Diseño:** [especificación técnica del maestro de organización y sede](./especificacion-tecnica-organizacion-sede-mdm-001.es.md) · [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`)
+> **Sistema:** MDM, alojado provisionalmente en este satélite ([D-027](../../../DECISIONS.md#decisiones-locales), [G-257](../../../GAPS.md))
+> **Decisión que lo autoriza:** [D-031](../../../DECISIONS.md#decisiones-locales)
+> **Diseño:** [especificación técnica del maestro de organización y sede](./especificacion-tecnica-organizacion-sede-mdm-001.es.md) · [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`)
 > **Fase:** 3 — Construcción
-> **Estado:** Borrador **en revisión por [D-043](../../DECISIONS.md#decisiones-locales)**: el modelo base de MDM pasa a ser Party con roles y establecimientos ([DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)). Lo que este documento describe es el código construido bajo D-031; se rehará sobre Party cuando exista el ADR aceptado ([G-552](../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
+> **Estado:** Borrador **en revisión por [D-043](../../../DECISIONS.md#decisiones-locales)**: el modelo base de MDM pasa a ser Party con roles y establecimientos ([DOM-MDM-002](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md)). Lo que este documento describe es el código construido bajo D-031; se rehará sobre Party cuando exista el ADR aceptado ([G-552](../../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../../02-diseno/MDM/hub-mdm.es.md)
 
 ---
 
-Este documento es el contrato HTTP que implementa `src/apps/mdm-api` y refleja su comportamiento tal como lo escribe el código de `Mdm.Presentation`. Las rutas, los campos y los códigos de error van en inglés, como en `organizacion-ums`; el texto, en español (SD-08). No hay todavía documento OpenAPI publicado ([G-258](../../GAPS.md)): mientras falte, **este documento es la fuente**. Las pruebas que lo ejercen contra SQL Server real aún no se han ejecutado ([G-328](../../GAPS.md)): lo que sigue está verificado contra el código, no contra un motor.
+Este documento es el contrato HTTP que implementa `src/apps/mdm-api` y refleja su comportamiento tal como lo escribe el código de `Mdm.Presentation`. Las rutas, los campos y los códigos de error van en inglés, como en `organizacion-ums`; el texto, en español (SD-08). No hay todavía documento OpenAPI publicado ([G-258](../../../GAPS.md)): mientras falte, **este documento es la fuente**. Las pruebas que lo ejercen contra SQL Server real aún no se han ejecutado ([G-328](../../../GAPS.md)): lo que sigue está verificado contra el código, no contra un motor.
 
 ## 1. Reglas comunes
 
@@ -22,15 +22,15 @@ Este documento es el contrato HTTP que implementa `src/apps/mdm-api` y refleja s
 | :--- | :--- |
 | Prefijo | `/api/v1`, agrupado con `MapGroup` |
 | Formato | `application/json` en UTF-8; instantes en ISO 8601 con milisegundos y desfase (`2026-10-21T15:04:05.123+00:00`) |
-| Autenticación | Portador JWT RS256 contra el JWKS de UMS ([ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md)): solo RS256, emisor y audiencia explícitos, desfase de reloj de 30 s. Toda ruta, incluso una desconocida, exige portador (política por defecto «usuario autenticado»): sin portador válido, `401` `auth.unauthenticated`; con portador válido, una ruta desconocida responde `404`. `/health` es anónimo. El emisor real está por confirmar ([G-315](../../GAPS.md)) |
+| Autenticación | Portador JWT RS256 contra el JWKS de UMS ([ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md)): solo RS256, emisor y audiencia explícitos, desfase de reloj de 30 s. Toda ruta, incluso una desconocida, exige portador (política por defecto «usuario autenticado»): sin portador válido, `401` `auth.unauthenticated`; con portador válido, una ruta desconocida responde `404`. `/health` es anónimo. El emisor real está por confirmar ([G-315](../../../GAPS.md)) |
 | Actor | El actor de auditoría es el claim `sub` del portador. Sin `sub`, las escrituras responden `401` `auth.user_required` |
-| Autorización | Basta estar autenticado. La autorización por permiso y por organización falta ([G-314](../../GAPS.md)); `403` `auth.forbidden` queda reservado para ella: hoy solo lo emitiría el framework |
+| Autorización | Basta estar autenticado. La autorización por permiso y por organización falta ([G-314](../../../GAPS.md)); `403` `auth.forbidden` queda reservado para ella: hoy solo lo emitiría el framework |
 | Identificadores | `id` y `branchId` son `Guid`; una ruta con un valor que no es `Guid` no coincide con ninguna ruta y responde `404` (con portador) |
 | Errores | Problem Details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) con `type`, `title`, `status`, `detail` e `instance`, más la extensión **`code`** (§5). Los errores de validación añaden `errors`, un objeto con **un solo campo** (el de la primera regla rota) cuyo valor es la lista con el código de validación, p. ej. `{"name": ["validation.name_required"]}` |
 
 ### 1.1 Concurrencia optimista: `ETag`, `If-Match` y `If-None-Match`
 
-- El **`ETag`** de una organización es su versión entera entre comillas: `"7"`. Es fuerte y es el mismo número que será la `Sequence` del `TenantEvent` ([ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md#d4) D4).
+- El **`ETag`** de una organización es su versión entera entre comillas: `"7"`. Es fuerte y es el mismo número que será la `Sequence` del `TenantEvent` ([ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md#d4) D4).
 - El `ETag` de una sede es **la versión de su organización**: la sede no tiene versión propia, así que cambiar una sede invalida el `ETag` de las demás de la misma organización.
 - Toda **escritura sobre un recurso que ya existe** —incluida el alta de una sede, que escribe en el agregado de su organización— exige **`If-Match`** con el `ETag` vigente:
   - sin `If-Match`, vacío o `If-Match: *`: **`428 Precondition Required`**, `code` `precondition.required`; no se escribe nada;
@@ -55,7 +55,7 @@ Por desplazamiento: `page` (desde 1, defecto 1) y `pageSize` (1 a 100, defecto 2
 }
 ```
 
-Ordenación: `sortBy` ∈ {`code`, `name`, `createdAt`} (defecto `code`) y `sortOrder` ∈ {`asc`, `desc`} (defecto `asc`), ambos sin distinguir mayúsculas; el desempate es siempre por `id`. Un valor fuera de la lista es `400` con `errors["sortBy"]` o `errors["sortOrder"]`. Filtros: `status` ∈ {`Active`, `Suspended`, `Archived`}, sin distinguir mayúsculas (otro valor, `400` con `errors["status"]`), y `search` (hasta 200 caracteres tras recortar), que busca el texto contenido en `code` o en `name`. Que la búsqueda no distinga mayúsculas depende de la intercalación `Latin1_General_100_CI_AS` de las columnas ([ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md#d1) D1) y no está verificada contra un motor real ([G-328](../../GAPS.md)). Pasar a *keyset* si se superan unas 10 000 organizaciones ([G-327](../../GAPS.md)).
+Ordenación: `sortBy` ∈ {`code`, `name`, `createdAt`} (defecto `code`) y `sortOrder` ∈ {`asc`, `desc`} (defecto `asc`), ambos sin distinguir mayúsculas; el desempate es siempre por `id`. Un valor fuera de la lista es `400` con `errors["sortBy"]` o `errors["sortOrder"]`. Filtros: `status` ∈ {`Active`, `Suspended`, `Archived`}, sin distinguir mayúsculas (otro valor, `400` con `errors["status"]`), y `search` (hasta 200 caracteres tras recortar), que busca el texto contenido en `code` o en `name`. Que la búsqueda no distinga mayúsculas depende de la intercalación `Latin1_General_100_CI_AS` de las columnas ([ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md#d1) D1) y no está verificada contra un motor real ([G-328](../../../GAPS.md)). Pasar a *keyset* si se superan unas 10 000 organizaciones ([G-327](../../../GAPS.md)).
 
 ## 2. Recursos
 
@@ -64,7 +64,7 @@ Ordenación: `sortBy` ∈ {`code`, `name`, `createdAt`} (defecto `code`) y `sort
 | Campo | Tipo | Escritura | Regla |
 | :--- | :--- | :--- | :--- |
 | `id` | `Guid` | Lo asigna el servidor | Inmutable |
-| `code` | `string` | Solo en el alta | Se normaliza (recorte, mayúsculas invariantes, espacios por `_`); obligatorio y de hasta 100 caracteres, sin alfabeto ni longitud mínima impuestos; **único en todo el maestro, incluidas las archivadas, y no se reutiliza** ([D-031](../../DECISIONS.md#decisiones-locales)) |
+| `code` | `string` | Solo en el alta | Se normaliza (recorte, mayúsculas invariantes, espacios por `_`); obligatorio y de hasta 100 caracteres, sin alfabeto ni longitud mínima impuestos; **único en todo el maestro, incluidas las archivadas, y no se reutiliza** ([D-031](../../../DECISIONS.md#decisiones-locales)) |
 | `name` | `string` | Alta y `PUT` | Obligatorio, 1 a 200 caracteres tras recortar |
 | `organizationType` | `string` | Alta y `PUT` | `INTERNAL`, `SUPPLIER` o `CLIENT`, sin distinguir mayúsculas en la entrada; la respuesta lo publica con el nombre canónico |
 | `companyReference` | `string?` | Alta y `PUT` | Referencia de empresa (p. ej. RUC), opcional; si se informa no puede ir vacía y llega a 100 caracteres tras recortar. **Única entre organizaciones** (`tenant.company_reference_not_unique`); un `PUT` sin ella la deja vacía |
@@ -85,7 +85,7 @@ Ordenación: `sortBy` ∈ {`code`, `name`, `createdAt`} (defecto `code`) y `sort
 | `isClosed` | `bool` | Por acción | Terminal: una sede cerrada no se modifica ni se reactiva |
 | `closedAt`, `closedBy` | instante?, `string?` | Al cerrar | `null` en sedes no cerradas |
 
-La sede no publica su versión ni su auditoría (`createdAt`, `updatedAt`): su `ETag` es el de la organización (§1.1). Cada alta, desactivación, reactivación y cierre añade una entrada a la bitácora de la sede, con el motivo si el cliente lo envió; no tiene endpoint de lectura en esta versión ([G-325](../../GAPS.md)).
+La sede no publica su versión ni su auditoría (`createdAt`, `updatedAt`): su `ETag` es el de la organización (§1.1). Cada alta, desactivación, reactivación y cierre añade una entrada a la bitácora de la sede, con el motivo si el cliente lo envió; no tiene endpoint de lectura en esta versión ([G-325](../../../GAPS.md)).
 
 ### 2.3 Instantes
 
@@ -116,9 +116,9 @@ Todos responden además `401` sin portador válido. `Location` apunta a E-02 o a
 
 **Cuerpo de un alta correcta.** E-03 y E-10 responden `201` con `{ "id": "…", "version": 1 }`: el identificador del recurso creado y la versión de la organización, que también viaja como `ETag`.
 
-**Acciones.** Las acciones de organización (E-05 a E-07) y de sede (E-12 a E-14) aceptan un cuerpo opcional `{ "reason": "…" }`. En las de **sede** el motivo (hasta 500 caracteres tras recortar; más es `400` `validation.reason_too_long`) va a la bitácora. En las de **organización** el cuerpo se acepta pero **se ignora**: los comandos no lo llevan ([G-331](../../GAPS.md)).
+**Acciones.** Las acciones de organización (E-05 a E-07) y de sede (E-12 a E-14) aceptan un cuerpo opcional `{ "reason": "…" }`. En las de **sede** el motivo (hasta 500 caracteres tras recortar; más es `400` `validation.reason_too_long`) va a la bitácora. En las de **organización** el cuerpo se acepta pero **se ignora**: los comandos no lo llevan ([G-331](../../../GAPS.md)).
 
-**Alta duplicada.** Un `POST` cuyo `code` ya existe responde `409` sin `Location` del recurso existente ([G-332](../../GAPS.md)).
+**Alta duplicada.** Un `POST` cuyo `code` ya existe responde `409` sin `Location` del recurso existente ([G-332](../../../GAPS.md)).
 
 ## 4. Transiciones y su código
 
@@ -143,7 +143,7 @@ Todos responden además `401` sin portador válido. `Location` apunta a E-02 o a
 
 Cuando una petición incumple varias reglas a la vez, el `409` lleva la primera que el dominio comprueba; el contrato no promete un orden entre ellas. La validación del cuerpo (`400`) y la existencia (`404`) se comprueban antes que la versión (`412`), y esta antes que las reglas de dominio (`409`).
 
-Las comprobaciones que dependen de UMS —usuarios o perfiles activos en la sede o en la organización— **no se hacen** en esta versión ([G-316](../../GAPS.md)).
+Las comprobaciones que dependen de UMS —usuarios o perfiles activos en la sede o en la organización— **no se hacen** en esta versión ([G-316](../../../GAPS.md)).
 
 ## 5. Catálogo de `code`
 
@@ -153,7 +153,7 @@ Las comprobaciones que dependen de UMS —usuarios o perfiles activos en la sede
 | `request.malformed` | `400` | Cuerpo ilegible (JSON mal formado). Lo fija `ProblemDetailsDefaults`; ninguna prueba comprueba el valor de `code`, solo el `400` y `application/problem+json` |
 | `auth.unauthenticated` | `401` | Sin portador, o portador inválido (firma, emisor, audiencia, caducado) |
 | `auth.user_required` | `401` | Portador válido sin claim `sub` en una escritura |
-| `auth.forbidden` | `403` | Reservado para la autorización por permiso ([G-314](../../GAPS.md)); hoy solo lo emitiría el framework |
+| `auth.forbidden` | `403` | Reservado para la autorización por permiso ([G-314](../../../GAPS.md)); hoy solo lo emitiría el framework |
 | `common.not_found` | `404` | La organización o la sede de la ruta no existen, o la ruta no existe |
 | `tenant.code_not_unique` | `409` | El `code` ya lo usa otra organización, aunque esté archivada |
 | `tenant.company_reference_not_unique` | `409` | La `companyReference` ya la usa otra organización |
@@ -198,16 +198,16 @@ Content-Type: application/problem+json
 
 ## 7. Lo que este contrato no cubre
 
-- La publicación de `TenantEvent` y la sincronización con UMS ([G-312](../../GAPS.md), [G-313](../../GAPS.md)).
-- Los atributos de identidad, que siguen en UMS ([G-317](../../GAPS.md)).
-- El geofencing de la sede ([G-326](../../GAPS.md)) y la lectura de la bitácora ([G-325](../../GAPS.md)).
+- La publicación de `TenantEvent` y la sincronización con UMS ([G-312](../../../GAPS.md), [G-313](../../../GAPS.md)).
+- Los atributos de identidad, que siguen en UMS ([G-317](../../../GAPS.md)).
+- El geofencing de la sede ([G-326](../../../GAPS.md)) y la lectura de la bitácora ([G-325](../../../GAPS.md)).
 
 ## 8. Historial de Cambios
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
-| 0.2.0 | 2026-10-21 | aarroyo | Alineado con el comportamiento real del código: catálogo de `code` completo y sin los códigos de transición genéricos, `If-Match` mal formado como `400`, política de estado de la organización sobre sus sedes, cuerpo `{id, version}` del alta, `reason` ignorado en organización, instantes con milisegundos, longitudes reales de `code` y `companyReference` ([G-328](../../GAPS.md), [G-331](../../GAPS.md), [G-332](../../GAPS.md)) |
-| 0.1.0 | 2026-10-21 | aarroyo | Versión inicial en `Borrador`: catorce endpoints de organización y sede, `ETag`/`If-Match` con `428` y `412`, Problem Details con `code`, paginación por desplazamiento y catálogo de códigos ([D-031](../../DECISIONS.md#decisiones-locales)) |
+| 0.2.0 | 2026-10-21 | aarroyo | Alineado con el comportamiento real del código: catálogo de `code` completo y sin los códigos de transición genéricos, `If-Match` mal formado como `400`, política de estado de la organización sobre sus sedes, cuerpo `{id, version}` del alta, `reason` ignorado en organización, instantes con milisegundos, longitudes reales de `code` y `companyReference` ([G-328](../../../GAPS.md), [G-331](../../../GAPS.md), [G-332](../../../GAPS.md)) |
+| 0.1.0 | 2026-10-21 | aarroyo | Versión inicial en `Borrador`: catorce endpoints de organización y sede, `ETag`/`If-Match` con `428` y `412`, Problem Details con `code`, paginación por desplazamiento y catálogo de códigos ([D-031](../../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

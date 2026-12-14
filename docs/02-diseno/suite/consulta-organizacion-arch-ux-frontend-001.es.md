@@ -11,9 +11,9 @@
 > **Fase:** 2 — Diseño y Arquitectura
 > **Alcance:** satélite `organizacion-ssm` (antes `organizacion-unilog`) frente al estándar aceptado de `organizacion_arch`
 > **Fecha:** 2026-10-22
-> **Estado:** Borrador — para decisión del propietario de SIL. Si decide llevar algún punto al estándar, sigue el camino de [Contribuir al núcleo](../../CONTRIBUTING.md#contribuir-al-núcleo): este repositorio no puede editarlo (S-16).
+> **Estado:** Borrador — para decisión del propietario de SIL. Si decide llevar algún punto al estándar, sigue el camino de [Contribuir al núcleo](../../../CONTRIBUTING.md#contribuir-al-núcleo): este repositorio no puede editarlo (S-16).
 > **Plantilla canónica:** ninguna; el estándar no tiene plantilla de informe de puntos por decidir
-> **Gap que la origina:** [G-343](../../GAPS.md)
+> **Gap que la origina:** [G-343](../../../GAPS.md)
 > **Método:** se leyeron en `origin/main` de `organizacion_arch` solo los ADR con estado `Aceptado` que gobiernan la interfaz (0110, 0109, 0165, 0245, 0246, 0131), el [stack agnóstico](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/stack-tecnologico-autorizado-agnostico.es.md), la [estrategia de frontend web](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/governance/standards/engineering/estrategia-frontend-web.es.md) y las reglas S-01 a S-25. El ADR-0228 (`Borrador`) no vincula y no se usó como norma (SD-03).
 
 ---
@@ -54,7 +54,7 @@ Cada punto lleva lo que dice cada fuente, el efecto en el satélite, lo que se h
 | [ADR-0110 P-UX-08](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0110-sistema-diseno-material-3-tokens.es.md) | El overlay «DEBE […] cerrarse con `Escape`». No prevé diálogos sin salida. |
 | [ADR-0245 D6.4](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0245-portal-comun-de-la-suite-y-traspaso-de-sesion.es.md) | Con la sesión terminada, el satélite pide reiniciar sesión y vuelve a la misma pantalla; no existe «seguir sin sesión». |
 
-**Efecto.** «Tu sesión terminó» es un diálogo con un solo botón. El [anexo A1 §2](./especificacion-ux-suite-acceso-sil-001.es.md) decía que `Escape` no lo cierra, lo que contradice P-UX-08.
+**Efecto.** «Tu sesión terminó» es un diálogo con un solo botón. El [anexo A1 §2](../especificacion-ux-suite-acceso-sil-001.es.md) decía que `Escape` no lo cierra, lo que contradice P-UX-08.
 **Hecho mientras tanto.** `Escape` ejecuta la acción segura del diálogo (la misma del botón: ir a iniciar sesión), de modo que la tecla actúa y no se puede descartar el aviso (G-338).
 **Se pide.** Declarar la excepción en el ADR-0110: «un diálogo sin salida puede no cerrarse con `Escape`, pero la tecla ejecuta su acción segura». Si el núcleo prefiere que `Escape` descarte, el satélite necesita definir qué pasa con una sesión muerta.
 
@@ -76,7 +76,7 @@ Cada punto lleva lo que dice cada fuente, el efecto en el satélite, lo que se h
 | [Estrategia de frontend web §2.2](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/governance/standards/engineering/estrategia-frontend-web.es.md) | «Bundle inicial < 200 KB». |
 | [ADR-0109 §2.11](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0109-doctrina-ingenieria-frontend-avanzada.es.md) | Cada satélite declara su presupuesto «en cifras» y lo audita antes de cada release. |
 
-**Efecto.** Sin unidad, la misma aplicación cumple (133 kB con gzip) o no (más de 400 kB sin comprimir). SIL declaró 200 kB **con gzip** de JavaScript inicial y 30 kB de CSS en [`presupuesto-bundle.json`](../../src/apps/sil-web/presupuesto-bundle.json), con un gate local (`bundle:check`).
+**Efecto.** Sin unidad, la misma aplicación cumple (133 kB con gzip) o no (más de 400 kB sin comprimir). SIL declaró 200 kB **con gzip** de JavaScript inicial y 30 kB de CSS en [`presupuesto-bundle.json`](../../../src/apps/sil-web/presupuesto-bundle.json), con un gate local (`bundle:check`).
 **Se pide.** Fijar la unidad (con gzip o sin él) y qué cuenta como «inicial» (entrada más `modulepreload` más CSS, como midió SIL).
 
 ### CN-06 — CSP «basada en nonce o hash» en una SPA estática sin nada en línea
@@ -97,7 +97,7 @@ Cada punto lleva lo que dice cada fuente, el efecto en el satélite, lo que se h
 | Medición en SIL (2026-10-22) | `npm sbom` devuelve 5 componentes y omite `react`, `react-dom` y `scheduler`: el `package.json` usa `overrides` con referencia a la dependencia directa (`"react": "$react"`) y la herramienta descarta en silencio esos paquetes. `npm ls --omit=dev --all` sí lista los 8. |
 
 **Efecto.** Un SBOM generado con el comando evidente cumple la letra del ADR y falla su propósito («¿esto que salió nos afecta?»): no incluye React.
-**Hecho mientras tanto.** [`scripts/generar-sbom.mjs`](../../scripts/generar-sbom.mjs) arma el CycloneDX desde `npm ls` y falla si falta una dependencia declarada (G-342).
+**Hecho mientras tanto.** [`scripts/generar-sbom.mjs`](../../../scripts/generar-sbom.mjs) arma el CycloneDX desde `npm ls` y falla si falta una dependencia declarada (G-342).
 **Se pide.** Nombrar la herramienta autorizada y añadir a P-SEC-03 un criterio de completitud verificable: «el SBOM contiene todas las dependencias de producción declaradas». Idealmente, un validador del plugin que lo compruebe.
 
 ### CN-08 — Curvas de movimiento: el ADR nombra cuatro, M3 define seis y una no es una curva
@@ -124,9 +124,9 @@ Cada punto lleva lo que dice cada fuente, el efecto en el satélite, lo que se h
 
 El estándar es explícito en estos puntos y no hizo falta preguntar al núcleo:
 
-- **Style Dictionary y los tres niveles de tokens** (ADR-0110 §2.2): aplicado en este PR ([G-230](../../GAPS.md)).
-- **Objetivos táctiles de 48 dp** (ADR-0110 §2.3): aplicados en este PR; la especificación UI de este repositorio (§4.5, §4.6 y §4.15) es la que debe corregirse ([G-339](../../GAPS.md)).
-- **Presupuestos de Core Web Vitals en campo** (ADR-0109 P-FE-09): no se pueden medir sin producción; queda pendiente ([G-151](../../GAPS.md)).
+- **Style Dictionary y los tres niveles de tokens** (ADR-0110 §2.2): aplicado en este PR ([G-230](../../../GAPS.md)).
+- **Objetivos táctiles de 48 dp** (ADR-0110 §2.3): aplicados en este PR; la especificación UI de este repositorio (§4.5, §4.6 y §4.15) es la que debe corregirse ([G-339](../../../GAPS.md)).
+- **Presupuestos de Core Web Vitals en campo** (ADR-0109 P-FE-09): no se pueden medir sin producción; queda pendiente ([G-151](../../../GAPS.md)).
 
 ## 4. Historial de cambios
 

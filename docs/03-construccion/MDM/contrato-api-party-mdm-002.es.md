@@ -8,15 +8,15 @@
 
 > **Código:** `API-MDM-002`
 > **Fase:** 3 — Construcción (diseño de contrato; **sin implementación**)
-> **Sistema:** MDM, alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
-> **Decisiones que lo enmarcan:** [D-043](../../DECISIONS.md#decisiones-locales) (MDM centrado en Party), [D-044](../../DECISIONS.md#decisiones-locales) (interfaz web contra un mock de este contrato) y [D-046](../../DECISIONS.md#decisiones-locales) (mantenimiento del catálogo de tipos de rol)
-> **Diseño de dominio:** [DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)
+> **Sistema:** MDM, alojado provisionalmente en este satélite ([D-027](../../../DECISIONS.md#decisiones-locales), [G-257](../../../GAPS.md))
+> **Decisiones que lo enmarcan:** [D-043](../../../DECISIONS.md#decisiones-locales) (MDM centrado en Party), [D-044](../../../DECISIONS.md#decisiones-locales) (interfaz web contra un mock de este contrato) y [D-046](../../../DECISIONS.md#decisiones-locales) (mantenimiento del catálogo de tipos de rol)
+> **Diseño de dominio:** [DOM-MDM-002](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md)
 > **Documento máquina:** [OpenAPI 3.1](./openapi-party-mdm-002.yaml), fuente del mock `mdm-mock` del frontend
-> **Estado:** Borrador. El backend de Party **no se escribe** hasta que el satélite vincule la versión del estándar que publique ADR-0264 y ADR-0265 ([G-552](../../GAPS.md), [G-554](../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
+> **Estado:** Borrador. El backend de Party **no se escribe** hasta que el satélite vincule la versión del estándar que publique ADR-0264 y ADR-0265 ([G-552](../../../GAPS.md), [G-554](../../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../../02-diseno/MDM/hub-mdm.es.md)
 
 ---
 
-**Convención de idioma.** La prosa está en español (SD-08). Rutas, campos JSON, enumeraciones, eventos y valores de `code` van en inglés ([D-025](../../DECISIONS.md#decisiones-locales)).
+**Convención de idioma.** La prosa está en español (SD-08). Rutas, campos JSON, enumeraciones, eventos y valores de `code` van en inglés ([D-025](../../../DECISIONS.md#decisiones-locales)).
 
 **Fuente de verdad.** Este documento fija las reglas y su porqué; el [OpenAPI](./openapi-party-mdm-002.yaml) fija la forma exacta (tipos, longitudes, enumeraciones). Si discrepan, es un defecto de este Borrador y se corrigen los dos a la vez.
 
@@ -24,17 +24,17 @@
 
 ## 1. Alcance
 
-Primera entrega, según [D-044](../../DECISIONS.md#decisiones-locales):
+Primera entrega, según [D-044](../../../DECISIONS.md#decisiones-locales):
 
 | Dentro | Fuera |
 | :--- | :--- |
-| Party `ORGANIZATION`: alta, consulta, búsqueda, edición de nombres y ciclo de vida (`Active` ⇄ `Suspended`, `Archived`) | Party `PERSON`: el alta se **rechaza** con `422` `party.person_not_supported` hasta cerrar [G-534](../../GAPS.md) (Ley 29733) |
-| Identificadores `(countryCode, schemeCode, value)` con vigencia y uno primario | Fusión de duplicados y estado `Merged`: se lee, no se produce ([G-537](../../GAPS.md)) |
-| Roles con vigencia: asignar, suspender, reactivar, terminar | Datos comerciales del rol (crédito, tarifario): son de CMS o del ERP ([DOM-MDM-002 §4.2](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#42-datos-del-rol-lo-mínimo)) |
-| Establecimientos `HEAD_OFFICE`, `BRANCH`, `PLANT`: abrir, editar, desactivar, reactivar, cerrar | Establecimientos `WAREHOUSE` ([G-547](../../GAPS.md)): `422` `establishment.kind_not_supported` |
-| Relaciones entre Parties con vigencia | Administración de los catálogos de esquemas, tipos de establecimiento y tipos de relación ([G-555](../../GAPS.md)): solo lectura |
-| Referencias externas (correspondencia con el ERP): vincular, consultar, desvincular | Acuse de sincronización desde XMS ([G-574](../../GAPS.md)) y publicación de eventos ([G-312](../../GAPS.md), [G-553](../../GAPS.md)) |
-| Lectura de los cuatro catálogos y mantenimiento del de tipos de rol: alta, edición, desactivar y reactivar ([D-046](../../DECISIONS.md#decisiones-locales)) | Tenant y sucursal: son de UMS ([DOM-MDM-002 §6](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#6-relación-con-ums-tenant-y-sucursal)) |
+| Party `ORGANIZATION`: alta, consulta, búsqueda, edición de nombres y ciclo de vida (`Active` ⇄ `Suspended`, `Archived`) | Party `PERSON`: el alta se **rechaza** con `422` `party.person_not_supported` hasta cerrar [G-534](../../../GAPS.md) (Ley 29733) |
+| Identificadores `(countryCode, schemeCode, value)` con vigencia y uno primario | Fusión de duplicados y estado `Merged`: se lee, no se produce ([G-537](../../../GAPS.md)) |
+| Roles con vigencia: asignar, suspender, reactivar, terminar | Datos comerciales del rol (crédito, tarifario): son de CMS o del ERP ([DOM-MDM-002 §4.2](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#42-datos-del-rol-lo-mínimo)) |
+| Establecimientos `HEAD_OFFICE`, `BRANCH`, `PLANT`: abrir, editar, desactivar, reactivar, cerrar | Establecimientos `WAREHOUSE` ([G-547](../../../GAPS.md)): `422` `establishment.kind_not_supported` |
+| Relaciones entre Parties con vigencia | Administración de los catálogos de esquemas, tipos de establecimiento y tipos de relación ([G-555](../../../GAPS.md)): solo lectura |
+| Referencias externas (correspondencia con el ERP): vincular, consultar, desvincular | Acuse de sincronización desde XMS ([G-574](../../../GAPS.md)) y publicación de eventos ([G-312](../../../GAPS.md), [G-553](../../../GAPS.md)) |
+| Lectura de los cuatro catálogos y mantenimiento del de tipos de rol: alta, edición, desactivar y reactivar ([D-046](../../../DECISIONS.md#decisiones-locales)) | Tenant y sucursal: son de UMS ([DOM-MDM-002 §6](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#6-relación-con-ums-tenant-y-sucursal)) |
 
 ## 2. Reglas comunes
 
@@ -48,21 +48,21 @@ Se conservan las del [contrato de Tenant y Branch](./contrato-api-organizacion-s
 | Autenticación y autorización | §8 |
 | Errores | Problem Details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) con `type`, `title`, `status`, `detail`, `instance` y la extensión **`code`**. Los `400` de validación añaden `errors`: un objeto con **un solo campo** (el de la primera regla rota) y la lista con su código `validation.*`, p. ej. `{"legalName": ["validation.legal_name_required"]}` |
 | Respuestas de escritura | Alta: `201` + `Location` + `ETag` y cuerpo `{ "id": "…", "version": n }`. Resto: `204` + `ETag` nuevo |
-| Motivo | Las acciones (`suspend`, `activate`, `terminate`, `deactivate`, `reactivate`, `end`, `DELETE`) aceptan un cuerpo opcional `{ "reason": "…" }` de hasta 500 caracteres tras recortar (`400` `validation.reason_too_long`). Dónde se guarda sigue abierto ([G-331](../../GAPS.md)) |
-| Normalización de `code` | Recorte, mayúsculas invariantes y espacios por `_`; 1 a 100 caracteres; inmutable y no reutilizable (regla 1 de [D-031](../../DECISIONS.md#decisiones-locales), conservada por [DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#43-invariantes) `INV-PTY-07` e `INV-PTY-08`) |
-| Normalización de `value` del identificador | Recorte, mayúsculas, sin espacios ni guiones ([DOM-MDM-001 §3.3](../02-diseno/modelo-dominio-cliente-mdm-001.es.md#33-validación-de-taxidentifier)) |
-| Vigencias | Intervalo cerrado `[validFrom, validTo]`; `validTo` `null` es indefinido. «Vigente» se calcula contra la fecha de hoy en `America/Lima` (supuesto, [G-575](../../GAPS.md)) y se publica como `isCurrent` |
+| Motivo | Las acciones (`suspend`, `activate`, `terminate`, `deactivate`, `reactivate`, `end`, `DELETE`) aceptan un cuerpo opcional `{ "reason": "…" }` de hasta 500 caracteres tras recortar (`400` `validation.reason_too_long`). Dónde se guarda sigue abierto ([G-331](../../../GAPS.md)) |
+| Normalización de `code` | Recorte, mayúsculas invariantes y espacios por `_`; 1 a 100 caracteres; inmutable y no reutilizable (regla 1 de [D-031](../../../DECISIONS.md#decisiones-locales), conservada por [DOM-MDM-002](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#43-invariantes) `INV-PTY-07` e `INV-PTY-08`) |
+| Normalización de `value` del identificador | Recorte, mayúsculas, sin espacios ni guiones ([DOM-MDM-001 §3.3](../../02-diseno/MDM/modelo-dominio-cliente-mdm-001.es.md#33-validación-de-taxidentifier)) |
+| Vigencias | Intervalo cerrado `[validFrom, validTo]`; `validTo` `null` es indefinido. «Vigente» se calcula contra la fecha de hoy en `America/Lima` (supuesto, [G-575](../../../GAPS.md)) y se publica como `isCurrent` |
 
 ### 2.1 Concurrencia optimista: qué versión protege cada escritura
 
-La regla viene de [DOM-MDM-002 §4.1](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#41-agregados) y [§8](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#8-frontera-transaccional): **una transacción, un agregado**, y toda mutación sube la `version` del agregado, que es su `ETag` y la `sequence` de sus eventos ([ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md), `Aceptado`; [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md#d4) D4, `Borrador` local, que se conserva como regla de D-031).
+La regla viene de [DOM-MDM-002 §4.1](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#41-agregados) y [§8](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#8-frontera-transaccional): **una transacción, un agregado**, y toda mutación sube la `version` del agregado, que es su `ETag` y la `sequence` de sus eventos ([ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md), `Aceptado`; [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md#d4) D4, `Borrador` local, que se conserva como regla de D-031).
 
 | Agregado | Recursos HTTP que lo mutan | `ETag` |
 | :--- | :--- | :--- |
 | `Party` | `/parties/{partyId}` y **todos** sus subrecursos: `identifiers`, `roles`, `establishments` | `version` de la Party. Identificadores, roles y establecimientos **no tienen versión propia**: cambiar un establecimiento invalida el `ETag` de los roles de la misma Party. Es lo que protege `INV-PTY-03`, `05` y `09`, que cruzan entidades |
 | `PartyRelationship` | `/party-relationships/{relationshipId}` | `version` propia. Crear o terminar una relación **no** sube la versión de ninguna Party: si lo hiciera, editar una relación bloquearía a las dos Parties |
-| `ExternalReference` | `/external-references/{externalReferenceId}` | `version` propia. Un acuse del ERP no debe subir la versión de la Party ([G-551](../../GAPS.md)) |
-| `PartyRoleType` | `/catalogs/party-role-types/{code}` y sus acciones `deactivate` y `activate` (§3.6) | `version` propia **por tipo**. Escribir un tipo no sube la versión de ninguna Party ni la de otro tipo ([D-046](../../DECISIONS.md#decisiones-locales)) |
+| `ExternalReference` | `/external-references/{externalReferenceId}` | `version` propia. Un acuse del ERP no debe subir la versión de la Party ([G-551](../../../GAPS.md)) |
+| `PartyRoleType` | `/catalogs/party-role-types/{code}` y sus acciones `deactivate` y `activate` (§3.6) | `version` propia **por tipo**. Escribir un tipo no sube la versión de ninguna Party ni la de otro tipo ([D-046](../../../DECISIONS.md#decisiones-locales)) |
 | Resto de catálogos | Solo lectura en esta versión | `ETag` del catálogo completo, para `304` |
 
 Reglas de `If-Match`, idénticas a las de Tenant:
@@ -111,7 +111,7 @@ Un identificador **no se edita ni se borra**: se corrige venciéndolo y añadien
 | P-11 | `GET /parties/{partyId}/roles` | Roles, en cualquier estado | — | `200` + `ETag`; `304` | `404` |
 | P-12 | `POST /parties/{partyId}/roles` | Asigna un rol con su vigencia; exige la Party `Active` | Party | `201` | `400`, `404`, `409`, `412`, `422`, `428` |
 | P-13 | `POST /parties/{partyId}/roles/{roleId}/suspend` | Suspende | Party | `204` | `404`, `409`, `412`, `428` |
-| P-14 | `POST /parties/{partyId}/roles/{roleId}/activate` | Reactiva un rol suspendido (propuesta, [G-570](../../GAPS.md)) | Party | `204` | `404`, `409`, `412`, `428` |
+| P-14 | `POST /parties/{partyId}/roles/{roleId}/activate` | Reactiva un rol suspendido (propuesta, [G-570](../../../GAPS.md)) | Party | `204` | `404`, `409`, `412`, `428` |
 | P-15 | `POST /parties/{partyId}/roles/{roleId}/terminate` | Termina (terminal); fija `validTo` (por defecto, hoy) | Party | `204` | `400`, `404`, `409`, `412`, `428` |
 
 ### 3.4 Establecimientos
@@ -143,11 +143,11 @@ Un identificador **no se edita ni se borra**: se corrige venciéndolo y añadien
 | C-03 | `GET /catalogs/establishment-kinds` | Tipos de establecimiento; `isSupported` dice si la primera entrega lo admite | — | `200` + `ETag`; `304` | `400` |
 | C-04 | `GET /catalogs/relationship-kinds` | Tipos de relación | — | `200` + `ETag`; `304` | `400` |
 
-Los catálogos son pequeños y se devuelven completos, sin paginar: `{ "items": [ … ] }`. La administración y la carga inicial de esquemas, tipos de establecimiento y tipos de relación no tienen dueño ([G-555](../../GAPS.md)); los tipos de rol se administran desde MDM (§3.6). Los valores de los ejemplos son **ilustrativos**.
+Los catálogos son pequeños y se devuelven completos, sin paginar: `{ "items": [ … ] }`. La administración y la carga inicial de esquemas, tipos de establecimiento y tipos de relación no tienen dueño ([G-555](../../../GAPS.md)); los tipos de rol se administran desde MDM (§3.6). Los valores de los ejemplos son **ilustrativos**.
 
 ### 3.6 Catálogo de tipos de rol (D-046)
 
-El catálogo `PartyRoleType` deja de ser fijo ([D-046](../../DECISIONS.md#decisiones-locales), que amplía [D-044](../../DECISIONS.md#decisiones-locales)): MDM lo mantiene. Cada tipo es su propio agregado, con versión propia; la ruta lleva su `code`.
+El catálogo `PartyRoleType` deja de ser fijo ([D-046](../../../DECISIONS.md#decisiones-locales), que amplía [D-044](../../../DECISIONS.md#decisiones-locales)): MDM lo mantiene. Cada tipo es su propio agregado, con versión propia; la ruta lleva su `code`.
 
 | # | Método y ruta | Propósito | `If-Match` | Éxito | Errores |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -160,14 +160,14 @@ Reglas del catálogo:
 
 - **El código es inmutable y no se reutiliza.** No hay borrado: desactivar conserva el tipo, así que un código que existió, aunque esté desactivado, responde `409` `party_role_type.code_duplicate`.
 - **Desactivar no toca los roles.** Los roles existentes de un tipo desactivado conservan su estado y su vigencia; P-02 y P-12 rechazan un tipo desactivado con `409` `party_role_type.inactive`. Es `409` y no `422` porque reactivar el tipo convierte la misma petición en éxito (§6.1). Un tipo inexistente sigue siendo `422` `party.role.type_unknown`.
-- **Autorización supuesta.** Administran el analista y el responsable de datos maestros; el resto consulta. Es un supuesto hasta que UMS conceda el permiso ([G-555](../../GAPS.md), [G-560](../../GAPS.md)); el `403` `auth.forbidden` se reserva como en el resto del contrato (§8).
-- **Código UN/EDIFACT 3035 como código.** Se guarda el calificador de parte (dos letras), no la estructura del segmento `NAD`, como fija D-046 (ADR-0264 D7 se cita como contexto, [G-554](../../GAPS.md)). Los de la carga inicial se verifican contra el directorio oficial antes de producción (consecuencia 4 de D-046).
+- **Autorización supuesta.** Administran el analista y el responsable de datos maestros; el resto consulta. Es un supuesto hasta que UMS conceda el permiso ([G-555](../../../GAPS.md), [G-560](../../../GAPS.md)); el `403` `auth.forbidden` se reserva como en el resto del contrato (§8).
+- **Código UN/EDIFACT 3035 como código.** Se guarda el calificador de parte (dos letras), no la estructura del segmento `NAD`, como fija D-046 (ADR-0264 D7 se cita como contexto, [G-554](../../../GAPS.md)). Los de la carga inicial se verifican contra el directorio oficial antes de producción (consecuencia 4 de D-046).
 
 ## 4. Listado y búsqueda de Parties (P-01)
 
 | Parámetro | Regla |
 | :--- | :--- |
-| `search` | Texto contenido en `code`, `legalName` o `tradeName`; hasta 200 caracteres tras recortar. Sin distinguir mayúsculas, sujeto a la intercalación (como en Tenant, [G-328](../../GAPS.md)) |
+| `search` | Texto contenido en `code`, `legalName` o `tradeName`; hasta 200 caracteres tras recortar. Sin distinguir mayúsculas, sujeto a la intercalación (como en Tenant, [G-328](../../../GAPS.md)) |
 | `roleTypeCode` | Parties con un rol **vigente** de ese tipo (estado `Active` e `isCurrent`) |
 | `status` | `Active`, `Suspended`, `Archived` o `Merged`, sin distinguir mayúsculas; ausente, todos menos `Archived` y `Merged` |
 | `type` | `ORGANIZATION` o `PERSON`; hoy solo existen organizaciones |
@@ -176,7 +176,7 @@ Reglas del catálogo:
 | `sortOrder` | `asc` (defecto) o `desc`. El desempate es siempre por `id` |
 | `page`, `pageSize` | Desde 1 (defecto 1); 1 a 100 (defecto 20) |
 
-**Paginación por desplazamiento, como Tenant.** El encargo pedía cursor si su ADR estaba aceptado; ni el ADR de paginación por cursor ni el de `If-Match` que se esperaban (`core/0261-*`, `core/0259-*`) existen en la versión vinculada del plugin (`organizacion-core` 1.107.0), así que no hay norma que adoptar y se conserva la forma vigente con su umbral de revisión ([G-327](../../GAPS.md), [G-571](../../GAPS.md)). La respuesta es `{ "items", "page", "pageSize", "totalCount", "totalPages" }` y cada elemento es un `PartySummary`: `id`, `type`, `code`, `legalName`, `tradeName`, `status`, `primaryIdentifier`, `currentRoleTypeCodes`, `version`, `updatedAt`.
+**Paginación por desplazamiento, como Tenant.** El encargo pedía cursor si su ADR estaba aceptado; ni el ADR de paginación por cursor ni el de `If-Match` que se esperaban (`core/0261-*`, `core/0259-*`) existen en la versión vinculada del plugin (`organizacion-core` 1.107.0), así que no hay norma que adoptar y se conserva la forma vigente con su umbral de revisión ([G-327](../../../GAPS.md), [G-571](../../../GAPS.md)). La respuesta es `{ "items", "page", "pageSize", "totalCount", "totalPages" }` y cada elemento es un `PartySummary`: `id`, `type`, `code`, `legalName`, `tradeName`, `status`, `primaryIdentifier`, `currentRoleTypeCodes`, `version`, `updatedAt`.
 
 ## 5. Recursos y DTO
 
@@ -212,7 +212,7 @@ Longitudes, formatos y obligatoriedad exactos en el [OpenAPI](./openapi-party-md
 | `primaryIdentifier` | Obligatorio (`INV-PTY-03`). `validFrom` opcional, por defecto hoy |
 | `roles` | Opcional; cada elemento como en P-12. Cada rol emite su propio evento |
 
-El RUC del ejemplo es el de Organización porque es el único con dígito verificador comprobado en [DOM-MDM-001 §3.3](../02-diseno/modelo-dominio-cliente-mdm-001.es.md#33-validación-de-taxidentifier); el resto de datos es ilustrativo.
+El RUC del ejemplo es el de Organización porque es el único con dígito verificador comprobado en [DOM-MDM-001 §3.3](../../02-diseno/MDM/modelo-dominio-cliente-mdm-001.es.md#33-validación-de-taxidentifier); el resto de datos es ilustrativo.
 
 ### 5.2 Ficha de Party (P-03)
 
@@ -280,18 +280,18 @@ El RUC del ejemplo es el de Organización porque es el único con dígito verifi
 }
 ```
 
-La ficha incluye establecimientos porque una Party tiene pocos ([DOM-MDM-002 §8](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#8-frontera-transaccional), umbral de unos 50 en [G-550](../../GAPS.md)); si se supera, salen de la ficha y quedan solo en P-16. Los datos del establecimiento son ilustrativos.
+La ficha incluye establecimientos porque una Party tiene pocos ([DOM-MDM-002 §8](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#8-frontera-transaccional), umbral de unos 50 en [G-550](../../../GAPS.md)); si se supera, salen de la ficha y quedan solo en P-16. Los datos del establecimiento son ilustrativos.
 
 ### 5.3 Cuerpos de los subrecursos
 
 | Operación | Cuerpo | Reglas |
 | :--- | :--- | :--- |
 | P-04 | `{ "legalName", "tradeName" }` | Como en el alta; un `tradeName` ausente lo deja vacío |
-| P-09 | `{ "countryCode", "schemeCode", "value", "isPrimary", "replacesPrimary", "validFrom" }` | `countryCode` ISO 3166-1 alfa-2; `schemeCode` del catálogo y del mismo país; `value` hasta 50 y validado por el patrón del esquema y, si es RUC, por su dígito verificador (`INV-PTY-04`). `replacesPrimary` solo vale con `isPrimary: true`: vence el primario anterior con `validTo = validFrom − 1 día` (propuesta, [G-570](../../GAPS.md)) |
+| P-09 | `{ "countryCode", "schemeCode", "value", "isPrimary", "replacesPrimary", "validFrom" }` | `countryCode` ISO 3166-1 alfa-2; `schemeCode` del catálogo y del mismo país; `value` hasta 50 y validado por el patrón del esquema y, si es RUC, por su dígito verificador (`INV-PTY-04`). `replacesPrimary` solo vale con `isPrimary: true`: vence el primario anterior con `validTo = validFrom − 1 día` (propuesta, [G-570](../../../GAPS.md)) |
 | P-10 | `{ "validTo", "reason" }` | `validTo` ≥ `validFrom` del identificador |
 | P-12 | `{ "roleTypeCode", "validFrom", "validTo" }` | `validFrom` por defecto hoy; `validTo` ≥ `validFrom` |
 | P-15 | `{ "validTo", "reason" }` | `validTo` ≥ `validFrom` del rol y ≤ su `validTo` vigente |
-| P-18 | `{ "code", "kindCode", "name", "taxEstablishmentCode", "isPrincipal", "address" }` | `code` como el de la Party, único dentro de ella y no reutilizable (`INV-PTY-08`); `name` 1 a 200; `taxEstablishmentCode` cuatro dígitos (supuesto, [G-576](../../GAPS.md)); `address` con `line1` y `countryCode` obligatorios, mismas longitudes que la dirección de [DOM-MDM-001](../02-diseno/modelo-dominio-cliente-mdm-001.es.md) |
+| P-18 | `{ "code", "kindCode", "name", "taxEstablishmentCode", "isPrincipal", "address" }` | `code` como el de la Party, único dentro de ella y no reutilizable (`INV-PTY-08`); `name` 1 a 200; `taxEstablishmentCode` cuatro dígitos (supuesto, [G-576](../../../GAPS.md)); `address` con `line1` y `countryCode` obligatorios, mismas longitudes que la dirección de [DOM-MDM-001](../../02-diseno/MDM/modelo-dominio-cliente-mdm-001.es.md) |
 | P-19 | Igual que P-18 sin `code` | `code` es inmutable |
 | R-02 | `{ "fromPartyId", "toPartyId", "kindCode", "validFrom", "validTo" }` | El sentido lo fija el tipo: `PARENT_OF` va de la matriz a la filial |
 | R-04 | `{ "validTo", "reason" }` | Como P-15 |
@@ -320,7 +320,7 @@ Formato `<recurso>.<regla>` o `<recurso>.<subrecurso>.<regla>`, segmentos en `sn
 
 | `code` | HTTP | Invariante o regla | Cuándo |
 | :--- | :--- | :--- | :--- |
-| `party.person_not_supported` | `422` | [G-534](../../GAPS.md) | Alta con `type` = `PERSON` |
+| `party.person_not_supported` | `422` | [G-534](../../../GAPS.md) | Alta con `type` = `PERSON` |
 | `party.code_not_unique` | `409` | `INV-PTY-07` | El `code` ya existe, aunque la Party esté archivada |
 | `party.archived` · `party.merged` | `409` | `INV-PTY-11` | Cualquier escritura sobre una Party terminal o sus subrecursos |
 | `party.already_active` · `party.already_suspended` | `409` | Ciclo de vida | `activate` sobre `Active`; `suspend` sobre `Suspended` |
@@ -340,7 +340,7 @@ Formato `<recurso>.<regla>` o `<recurso>.<subrecurso>.<regla>`, segmentos en `sn
 | `party.role.overlap` | `409` | `INV-PTY-05` | Otro rol del mismo tipo, no terminado, se solapa en vigencia |
 | `party.role.already_active` · `party.role.already_suspended` · `party.role.terminated` | `409` | Ciclo del rol | Transición no válida |
 | `establishment.kind_unknown` | `422` | Catálogo | Tipo inexistente o inactivo |
-| `establishment.kind_not_supported` | `422` | [G-547](../../GAPS.md) | `WAREHOUSE` en la primera entrega |
+| `establishment.kind_not_supported` | `422` | [G-547](../../../GAPS.md) | `WAREHOUSE` en la primera entrega |
 | `establishment.code_not_unique` | `409` | `INV-PTY-08` | El `code` ya existe en la Party, aunque esté cerrado |
 | `establishment.principal_exists` | `409` | `INV-PTY-09` | Otro establecimiento activo ya es el principal |
 | `establishment.already_active` · `establishment.already_inactive` · `establishment.closed` | `409` | `INV-PTY-10` | Transición no válida o escritura sobre uno cerrado |
@@ -352,7 +352,7 @@ Formato `<recurso>.<regla>` o `<recurso>.<subrecurso>.<regla>`, segmentos en `sn
 | `party_relationship.already_ended` | `409` | Ciclo | Terminar una relación ya terminada |
 | `external_reference.target_not_found` | `422` | Referencia por id | El objeto de MDM no existe |
 | `external_reference.target_not_active` | `409` | `INV-PTY-11`, `INV-PTY-10` | Party archivada o fusionada, o establecimiento cerrado |
-| `external_reference.key_duplicate` | `409` | `INV-PTY-13` | La clave externa ya apunta a un objeto, aunque esté desvinculada ([G-574](../../GAPS.md)) |
+| `external_reference.key_duplicate` | `409` | `INV-PTY-13` | La clave externa ya apunta a un objeto, aunque esté desvinculada ([G-574](../../../GAPS.md)) |
 | `external_reference.already_unlinked` | `409` | Ciclo | Desvincular una ya desvinculada |
 | `party_role_type.code_duplicate` | `409` | Código no reutilizable (D-046) | C-05 con un código que ya existe, aunque el tipo esté desactivado |
 | `party_role_type.code_invalid` | `422` | Formato del código (D-046) | El código normalizado no cumple `^[A-Z][A-Z0-9_]{1,49}$` |
@@ -372,7 +372,7 @@ Códigos transversales, heredados sin cambio del contrato de Tenant: `validation
 | `Suspended` | Editar nombres, añadir y vencer identificadores, suspender y terminar roles, editar, desactivar y cerrar establecimientos, `activate`, archivar | Asignar o reactivar roles, abrir o reactivar establecimientos: `409` `party.not_active` |
 | `Archived`, `Merged` | Solo lectura | Toda escritura: `409` `party.archived` o `party.merged` |
 
-`Archived` es más estricto que el Tenant archivado, que aún admitía desactivar y cerrar sedes: `INV-PTY-11` dice que no se modifica. Archivar **no** termina roles ni cierra establecimientos en cascada; los consumidores leen el `status` de la Party. Si debe cascadear sigue abierto ([G-572](../../GAPS.md)).
+`Archived` es más estricto que el Tenant archivado, que aún admitía desactivar y cerrar sedes: `INV-PTY-11` dice que no se modifica. Archivar **no** termina roles ni cierra establecimientos en cascada; los consumidores leen el `status` de la Party. Si debe cascadear sigue abierto ([G-572](../../../GAPS.md)).
 
 ### 6.3 Ejemplo
 
@@ -420,13 +420,13 @@ Content-Type: application/problem+json
 
 ## 8. Seguridad
 
-- **Autenticación.** Portador JWT **RS256** contra el JWKS de UMS ([ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md), `Aceptado`), con emisor y audiencia explícitos y desfase de 30 s, igual que hoy. El emisor real sigue sin confirmar ([G-315](../../GAPS.md)). El actor de auditoría es el claim `sub`.
-- **Autorización: pendiente.** Basta estar autenticado, lo que hoy deja a todo portador válido escribir en el maestro de la suite. Faltan el permiso por operación y el ámbito por organización ([G-314](../../GAPS.md)) y la regla ABAC por establecimiento, con un permiso aparte para vincular el ERP ([G-536](../../GAPS.md)), a conceder por UMS ([ADR-0230](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0230-sesion-por-portador-carril-satelite-ums.es.md) y [ADR-0010](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0010-estrategia-arquitectura-multitenant.es.md), `Aceptado`). `403` `auth.forbidden` queda reservado. Mientras falte, la búsqueda por identificador y el `409` `party.identifier.duplicate` revelan qué identificadores existen ([G-577](../../GAPS.md)).
+- **Autenticación.** Portador JWT **RS256** contra el JWKS de UMS ([ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md), `Aceptado`), con emisor y audiencia explícitos y desfase de 30 s, igual que hoy. El emisor real sigue sin confirmar ([G-315](../../../GAPS.md)). El actor de auditoría es el claim `sub`.
+- **Autorización: pendiente.** Basta estar autenticado, lo que hoy deja a todo portador válido escribir en el maestro de la suite. Faltan el permiso por operación y el ámbito por organización ([G-314](../../../GAPS.md)) y la regla ABAC por establecimiento, con un permiso aparte para vincular el ERP ([G-536](../../../GAPS.md)), a conceder por UMS ([ADR-0230](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0230-sesion-por-portador-carril-satelite-ums.es.md) y [ADR-0010](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0010-estrategia-arquitectura-multitenant.es.md), `Aceptado`). `403` `auth.forbidden` queda reservado. Mientras falte, la búsqueda por identificador y el `409` `party.identifier.duplicate` revelan qué identificadores existen ([G-577](../../../GAPS.md)).
 - **Sin datos personales en los registros** ([ADR-0193](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0193-el-dato-personal-no-llega-al-log.es.md), `Aceptado`). No se registran cuerpos de petición ni de respuesta, ni los parámetros `identifierValue`, `search` y `externalKey`; el valor de un identificador nunca viaja en la ruta (§3.2). Hoy solo hay organizaciones, pero la regla se fija ya para que habilitar `PERSON` no obligue a cambiar el contrato.
 
 ## 9. Trazabilidad: endpoint → invariante → evento
 
-Los eventos de dominio son los de [DOM-MDM-002 §7](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#7-eventos-de-dominio-y-contrato-de-integración); cada uno lleva el id y la `version` posterior. Los marcados como **propuesta** no están en DOM-MDM-002 ([G-570](../../GAPS.md), [G-574](../../GAPS.md)). Nada se publica hasta que haya outbox ([G-312](../../GAPS.md)).
+Los eventos de dominio son los de [DOM-MDM-002 §7](../../02-diseno/MDM/modelo-dominio-organizacion-erp-mdm-002.es.md#7-eventos-de-dominio-y-contrato-de-integración); cada uno lleva el id y la `version` posterior. Los marcados como **propuesta** no están en DOM-MDM-002 ([G-570](../../../GAPS.md), [G-574](../../../GAPS.md)). Nada se publica hasta que haya outbox ([G-312](../../../GAPS.md)).
 
 | Endpoint | Invariantes que comprueba | Evento de dominio |
 | :--- | :--- | :--- |
@@ -475,33 +475,33 @@ Los eventos de dominio son los de [DOM-MDM-002 §7](../02-diseno/modelo-dominio-
 | [ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md) | `Aceptado` | Portador RS256 con JWKS |
 | [ADR-0193](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0193-el-dato-personal-no-llega-al-log.es.md) | `Aceptado` | Sin datos personales en registros |
 | [ADR-0230](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0230-sesion-por-portador-carril-satelite-ums.es.md) · [ADR-0010](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0010-estrategia-arquitectura-multitenant.es.md) | `Aceptado` | La autorización la concede UMS; la sucursal es contexto de autorización |
-| [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | `Borrador` (local) | Versión entera como `ETag`; no vincula, se conserva como regla de D-031 |
-| [ADR-0164](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0164-el-borrado-es-logico-y-la-clave-natural-no-se-reutiliza.es.md) | `Borrador` | No vincula; el borrado lógico es regla local de D-031 ([G-324](../../GAPS.md)) |
+| [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | `Borrador` (local) | Versión entera como `ETag`; no vincula, se conserva como regla de D-031 |
+| [ADR-0164](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0164-el-borrado-es-logico-y-la-clave-natural-no-se-reutiliza.es.md) | `Borrador` | No vincula; el borrado lógico es regla local de D-031 ([G-324](../../../GAPS.md)) |
 
-ADR-0264 y ADR-0265 están aceptados en `develop` de `organizacion_arch` pero **no** en la versión vinculada del plugin; se citan como contexto de D-043, no como norma ([G-554](../../GAPS.md)).
+ADR-0264 y ADR-0265 están aceptados en `develop` de `organizacion_arch` pero **no** en la versión vinculada del plugin; se citan como contexto de D-043, no como norma ([G-554](../../../GAPS.md)).
 
 ## 12. Gaps propuestos
 
 | Gap | Resumen |
 | :--- | :--- |
-| [G-570](../../GAPS.md) | El contrato añade a DOM-MDM-002 identidad local para identificadores y roles, reactivar rol (`PartyRoleReactivated`) y reemplazo atómico del primario |
-| [G-571](../../GAPS.md) | No existen en el plugin vinculado los ADR de paginación por cursor ni de `If-Match` que se esperaban; el listado de Parties pagina por desplazamiento |
-| [G-572](../../GAPS.md) | Política de estado de la Party sobre roles y establecimientos (cascada al archivar, suspender con establecimientos activos) sin decidir en DOM-MDM-002 |
-| [G-573](../../GAPS.md) | `422` y los nuevos prefijos de `code` no son regla escrita de MDM |
-| [G-574](../../GAPS.md) | Referencia externa sin eventos, sin endpoint de acuse de XMS y sin regla de re-vinculación |
-| [G-575](../../GAPS.md) | Zona horaria de «hoy» y semántica inclusiva de `validTo`, supuestas |
-| [G-576](../../GAPS.md) | Formato y unicidad del código de establecimiento anexo de SUNAT, supuestos |
-| [G-577](../../GAPS.md) | Enumeración de identificadores sin autorización y registro de parámetros con dato personal |
-| [G-578](../../GAPS.md) | El OpenAPI escrito a mano no tiene prueba de contrato contra el mock ni contra la implementación futura |
-| [G-579](../../GAPS.md) | No hay verbo para prorrogar o corregir la vigencia de un rol o una relación |
+| [G-570](../../../GAPS.md) | El contrato añade a DOM-MDM-002 identidad local para identificadores y roles, reactivar rol (`PartyRoleReactivated`) y reemplazo atómico del primario |
+| [G-571](../../../GAPS.md) | No existen en el plugin vinculado los ADR de paginación por cursor ni de `If-Match` que se esperaban; el listado de Parties pagina por desplazamiento |
+| [G-572](../../../GAPS.md) | Política de estado de la Party sobre roles y establecimientos (cascada al archivar, suspender con establecimientos activos) sin decidir en DOM-MDM-002 |
+| [G-573](../../../GAPS.md) | `422` y los nuevos prefijos de `code` no son regla escrita de MDM |
+| [G-574](../../../GAPS.md) | Referencia externa sin eventos, sin endpoint de acuse de XMS y sin regla de re-vinculación |
+| [G-575](../../../GAPS.md) | Zona horaria de «hoy» y semántica inclusiva de `validTo`, supuestas |
+| [G-576](../../../GAPS.md) | Formato y unicidad del código de establecimiento anexo de SUNAT, supuestos |
+| [G-577](../../../GAPS.md) | Enumeración de identificadores sin autorización y registro de parámetros con dato personal |
+| [G-578](../../../GAPS.md) | El OpenAPI escrito a mano no tiene prueba de contrato contra el mock ni contra la implementación futura |
+| [G-579](../../../GAPS.md) | No hay verbo para prorrogar o corregir la vigencia de un rol o una relación |
 
 ## 13. Historial de cambios (bitácora)
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
-| 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | Mantenimiento del catálogo de tipos de rol ([D-046](../../DECISIONS.md#decisiones-locales)): §3.6 con C-05 a C-08 y versión propia por tipo, §5.4 con las reglas del tipo (`description`, `version` y auditoría en la lectura), códigos `party_role_type.*` en §6.1 y `party_role_type.inactive` al asignar un tipo desactivado; `party.role.type_unknown` queda para el tipo inexistente. OpenAPI 0.2.0 |
-| 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../DECISIONS.md#decisiones-locales), paso 4) |
-| 0.1.0 | 2026-10-24 | Agente `organizacion-dev-backend-dotnet` | Versión inicial en `Borrador`: 34 endpoints de Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos; versión de la Party como `ETag` de todos sus subrecursos; catálogo de `code` por invariante con `422`; OpenAPI 3.1 como fuente del mock ([D-043](../../DECISIONS.md#decisiones-locales), [D-044](../../DECISIONS.md#decisiones-locales)) |
+| 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | Mantenimiento del catálogo de tipos de rol ([D-046](../../../DECISIONS.md#decisiones-locales)): §3.6 con C-05 a C-08 y versión propia por tipo, §5.4 con las reglas del tipo (`description`, `version` y auditoría en la lectura), códigos `party_role_type.*` en §6.1 y `party_role_type.inactive` al asignar un tipo desactivado; `party.role.type_unknown` queda para el tipo inexistente. OpenAPI 0.2.0 |
+| 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../../DECISIONS.md#decisiones-locales), paso 4) |
+| 0.1.0 | 2026-10-24 | Agente `organizacion-dev-backend-dotnet` | Versión inicial en `Borrador`: 34 endpoints de Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos; versión de la Party como `ETag` de todos sus subrecursos; catálogo de `code` por invariante con `422`; OpenAPI 3.1 como fuente del mock ([D-043](../../../DECISIONS.md#decisiones-locales), [D-044](../../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

@@ -101,7 +101,7 @@
       "produccion": "na",
       "ai": "na",
       "owner": "Organización S.A.",
-      "repo_path": "docs/01-concepcion/prd-mdm-001.es.md",
+      "repo_path": "docs/01-concepcion/MDM/prd-mdm-001.es.md",
       "componentes_impactados": [
         "mdm-api",
         "mdm-app",
@@ -137,7 +137,7 @@
       "produccion": "na",
       "ai": "na",
       "owner": "Organización S.A.",
-      "repo_path": "docs/01-concepcion/prd-mdm-002.es.md",
+      "repo_path": "docs/01-concepcion/MDM/prd-mdm-002.es.md",
       "componentes_impactados": [
         "mdm-api",
         "mdm-app",

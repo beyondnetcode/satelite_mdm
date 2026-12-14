@@ -8,10 +8,10 @@
 
 > **Código:** `UI-MDM-001`
 > **Fase:** 2 — Diseño
-> **Estado:** Borrador. Paso 3 del orden de [D-044](../../DECISIONS.md#decisiones-locales): traduce la especificación UX a tokens, anatomía y componentes.
+> **Estado:** Borrador. Paso 3 del orden de [D-044](../../../DECISIONS.md#decisiones-locales): traduce la especificación UX a tokens, anatomía y componentes.
 > **Entrada UX:** [UX-MDM-001](./especificacion-ux-mdm-001.es.md) (§5 Pantallas, §6 Microcopy, §7 Accesibilidad).
-> **Sistema de diseño compartido:** [UI-SIL-001](./especificacion-ui-sistema-diseno-sil-001.es.md), implementado en `src/libs/ui-tokens` y `src/libs/ui-sil`.
-> **Contrato:** [contrato de la API de Party](../03-construccion/contrato-api-party-mdm-002.es.md) (solo los campos y estados que la UI pinta).
+> **Sistema de diseño compartido:** [UI-SIL-001](../especificacion-ui-sistema-diseno-sil-001.es.md), implementado en `src/libs/ui-tokens` y `src/libs/ui-sil`.
+> **Contrato:** [contrato de la API de Party](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md) (solo los campos y estados que la UI pinta).
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
@@ -20,9 +20,9 @@
 
 ## 1. Propósito y relación con el sistema de diseño compartido
 
-Fija **cómo se ve y de qué piezas se compone** la interfaz web de MDM (`mdm-app`, montada en el shell de la suite como un `SystemModule` más según [D-044](../../DECISIONS.md#decisiones-locales) y [D-026](../../DECISIONS.md#decisiones-locales)). Es la entrada de la implementación de `src/libs/mdm-app`, que **aún no existe** (`ls src/libs`, 2026-10-24).
+Fija **cómo se ve y de qué piezas se compone** la interfaz web de MDM (`mdm-app`, montada en el shell de la suite como un `SystemModule` más según [D-044](../../../DECISIONS.md#decisiones-locales) y [D-026](../../../DECISIONS.md#decisiones-locales)). Es la entrada de la implementación de `src/libs/mdm-app`, que **aún no existe** (`ls src/libs`, 2026-10-24).
 
-**Un solo sistema de diseño para la suite.** MDM no tiene sistema visual propio: consume la cadena de tokens de [UI-SIL-001 §3.1](./especificacion-ui-sistema-diseno-sil-001.es.md#31-la-cadena-de-tokens-y-su-origen) (ADR-0110, Material Design 3 sobre Tailwind v4 en modo CSS-first) y los componentes de `ui-sil`, con el color de [D-023](../../DECISIONS.md#decisiones-locales) y la conformidad M3 en los cinco tamaños de ventana de [D-021](../../DECISIONS.md#decisiones-locales).
+**Un solo sistema de diseño para la suite.** MDM no tiene sistema visual propio: consume la cadena de tokens de [UI-SIL-001 §3.1](../especificacion-ui-sistema-diseno-sil-001.es.md#31-la-cadena-de-tokens-y-su-origen) (ADR-0110, Material Design 3 sobre Tailwind v4 en modo CSS-first) y los componentes de `ui-sil`, con el color de [D-023](../../../DECISIONS.md#decisiones-locales) y la conformidad M3 en los cinco tamaños de ventana de [D-021](../../../DECISIONS.md#decisiones-locales).
 
 | Capa | Dónde vive | Qué hace MDM |
 | :--- | :--- | :--- |
@@ -33,7 +33,7 @@ Fija **cómo se ve y de qué piezas se compone** la interfaz web de MDM (`mdm-ap
 
 **Tokens nuevos: ninguno de sistema.** El análisis de §2 resuelve todos los estados con los roles existentes (`success`, `warning`, `error`, `secondary-container`, `outline`, `on-surface-variant`) y los seis tonos de `Tag`. Solo se justifica **un token de componente**, local a `mdm-app` y derivado de la escala: el ancho del panel de lista en lista-detalle (`--mdm-list-pane-width: 25.75rem`, 412 dp, de [UX-MDM-001 §5.2](./especificacion-ux-mdm-001.es.md#52-adaptación-por-tamaño-de-ventana)), y el de la lista de establecimientos (`--mdm-establishment-list-width: 22.5rem`, 360 dp). Ambos son anchos de panel de M3 y no colores ni medidas arbitrarias; se declaran en la hoja de estilos de `mdm-app` y se consumen como `w-(--mdm-list-pane-width)` (**SUPUESTO [SU-UI-MDM-01](#72-supuestos)**: que un token de componente local sea aceptable sin pasar por `ui-tokens`).
 
-**Reglas heredadas sin cambios** ([UI-SIL-001 §3.12](./especificacion-ui-sistema-diseno-sil-001.es.md#312-reglas-de-uso-y-prohibiciones)): ningún literal de color ni valor entre corchetes en `.tsx`; todo fondo con su `on-*`; un solo botón relleno por vista; pesos 400 y 500; espaciado en la escala de 4 dp; sombras solo `shadow-level-*`; estado nunca solo por color; **ocultar una acción no es control de acceso** (ADR-0165 P-SEC-01: el servidor decide y la UI pinta el `403`).
+**Reglas heredadas sin cambios** ([UI-SIL-001 §3.12](../especificacion-ui-sistema-diseno-sil-001.es.md#312-reglas-de-uso-y-prohibiciones)): ningún literal de color ni valor entre corchetes en `.tsx`; todo fondo con su `on-*`; un solo botón relleno por vista; pesos 400 y 500; espaciado en la escala de 4 dp; sombras solo `shadow-level-*`; estado nunca solo por color; **ocultar una acción no es control de acceso** (ADR-0165 P-SEC-01: el servidor decide y la UI pinta el `403`).
 
 ```mermaid
 flowchart LR
@@ -45,20 +45,20 @@ flowchart LR
 
 ## 2. Mapeo de tokens por elemento
 
-Todos los estados se pintan con el componente `Tag` de `ui-sil` (`src/libs/ui-sil/src/Tag.tsx`), que implementa los seis tonos de [UI-SIL-001 §4.8](./especificacion-ui-sistema-diseno-sil-001.es.md#48-etiqueta-de-estado-y-semáforo) (`block`, `attention`, `progress`, `outline`, `ready`, `quiet`). Cada estado lleva **tono + icono + texto**: el significado va en el texto, el icono es decorativo (`aria-hidden`) y el tono refuerza (WCAG 1.4.1). Los iconos siguen [UX-MDM-001 §7](./especificacion-ux-mdm-001.es.md#7-accesibilidad) (activa = círculo, suspendida = pausa, archivada = caja, fusionada = flechas que se unen, cerrado y terminado = aspa, fuera de vigencia = reloj). Los nombres son de Material Symbols; los marcados con † **no existen** hoy en `Icon.tsx` y hay que añadirlos ([§5.3](#53-componentes-a-proponer-para-ui-sil), [G-581](../../GAPS.md)).
+Todos los estados se pintan con el componente `Tag` de `ui-sil` (`src/libs/ui-sil/src/Tag.tsx`), que implementa los seis tonos de [UI-SIL-001 §4.8](../especificacion-ui-sistema-diseno-sil-001.es.md#48-etiqueta-de-estado-y-semáforo) (`block`, `attention`, `progress`, `outline`, `ready`, `quiet`). Cada estado lleva **tono + icono + texto**: el significado va en el texto, el icono es decorativo (`aria-hidden`) y el tono refuerza (WCAG 1.4.1). Los iconos siguen [UX-MDM-001 §7](./especificacion-ux-mdm-001.es.md#7-accesibilidad) (activa = círculo, suspendida = pausa, archivada = caja, fusionada = flechas que se unen, cerrado y terminado = aspa, fuera de vigencia = reloj). Los nombres son de Material Symbols; los marcados con † **no existen** hoy en `Icon.tsx` y hay que añadirlos ([§5.3](#53-componentes-a-proponer-para-ui-sil), [G-581](../../../GAPS.md)).
 
 **Regla de fila (heredada).** Solo `block`, `attention` y `progress` llevan contenedor de color; lo nominal (`ready`, `quiet`) calla con icono y texto, y lo terminal (`outline`) va delineado. Así una fila de la tabla muestra a lo sumo un contenedor de color salvo anomalía.
 
 ### 2.1 Estado de la Party
 
-Fuente: `status` de P-01 y P-03 ([contrato §4 y §5.2](../03-construccion/contrato-api-party-mdm-002.es.md#52-ficha-de-party-p-03)).
+Fuente: `status` de P-01 y P-03 ([contrato §4 y §5.2](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#52-ficha-de-party-p-03)).
 
 | Valor del contrato | Texto (femenino: «la organización») | Tono `Tag` | Fondo / texto / icono | Icono | Por qué |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `Active` | Activa | `ready` | sin fondo / `on-surface` / `success` | `check_circle` | Nominal: calla |
 | `Suspended` | Suspendida | `attention` | `warning-container` / `on-warning-container` | `pause` † | Restringe acciones (contrato §6.2): pide atención |
 | `Archived` | Archivada | `outline` | borde `outline` / `on-surface` / `on-surface-variant` | `inventory_2` † | Terminal, solo lectura |
-| `Merged` | Fusionada | `outline` | igual que `Archived` | `merge` † | Terminal; se muestra, no se produce ([G-537](../../GAPS.md)) |
+| `Merged` | Fusionada | `outline` | igual que `Archived` | `merge` † | Terminal; se muestra, no se produce ([G-537](../../../GAPS.md)) |
 
 ### 2.2 Estado del rol
 
@@ -87,13 +87,13 @@ Fuente: `isActive`, `isClosed`, `isPrincipal`, `closedAt` de P-03 y P-16. «Prin
 
 ### 2.4 Estado de la referencia externa
 
-Fuente: `syncStatus` de X-01 ([contrato §5.3](../03-construccion/contrato-api-party-mdm-002.es.md#53-cuerpos-de-los-subrecursos)).
+Fuente: `syncStatus` de X-01 ([contrato §5.3](../../03-construccion/MDM/contrato-api-party-mdm-002.es.md#53-cuerpos-de-los-subrecursos)).
 
 | Valor | Texto | Tono | Icono | Nota |
 | :--- | :--- | :--- | :--- | :--- |
 | `Linked` | Vinculada | `ready` | `link` † | Nominal |
 | `PendingSync` | Pendiente de sincronizar | `progress` | `sync` † | En marcha sin incidencia |
-| `SyncFailed` | Falló la sincronización | `block` | `sync_problem` † | Sin causa ni reintento: el contrato no los expone ([SU-MDM-17](./especificacion-ux-mdm-001.es.md#81-supuestos), [G-568](../../GAPS.md)) |
+| `SyncFailed` | Falló la sincronización | `block` | `sync_problem` † | Sin causa ni reintento: el contrato no los expone ([SU-MDM-17](./especificacion-ux-mdm-001.es.md#81-supuestos), [G-568](../../../GAPS.md)) |
 | `Unlinked` | Desvinculada | `outline` | `link_off` † | Terminal |
 
 ### 2.5 Otros elementos con estado
@@ -128,9 +128,9 @@ Calculado con WCAG 2.2 (luminancia relativa, `(L1 + 0,05)/(L2 + 0,05)`) sobre lo
 | `on-surface-variant` / `secondary-container` | `quiet` en la fila seleccionada | 4,5 | 7,21 | 5,46 | Cumple |
 | `outline` / `secondary-container` | Borde de `outline` en la fila seleccionada | 3 | 3,47 | **2,95** | **No cumple en oscuro** |
 
-**Hallazgo.** En `large` y superior la organización elegida en la lista se pinta con `secondary-container` ([UI-SIL-001 §3.9](./especificacion-ui-sistema-diseno-sil-001.es.md#39-capas-de-estado)); una organización archivada o fusionada seleccionada tiene su borde de etiqueta a 2,95:1 en oscuro. El texto («Archivada») sigue a 14:1 y lleva el significado, así que no se pierde información, pero el borde deja de delimitar la etiqueta. **Regla de MDM:** en la fila seleccionada la etiqueta `outline` cambia su borde a `on-secondary-container` (7,20:1). Es una variante que `Tag` no ofrece hoy ([G-582](../../GAPS.md)). **Por verificar:** el par equivalente en las tablas de SIL con fila seleccionada (fuera del alcance de este documento).
+**Hallazgo.** En `large` y superior la organización elegida en la lista se pinta con `secondary-container` ([UI-SIL-001 §3.9](../especificacion-ui-sistema-diseno-sil-001.es.md#39-capas-de-estado)); una organización archivada o fusionada seleccionada tiene su borde de etiqueta a 2,95:1 en oscuro. El texto («Archivada») sigue a 14:1 y lleva el significado, así que no se pierde información, pero el borde deja de delimitar la etiqueta. **Regla de MDM:** en la fila seleccionada la etiqueta `outline` cambia su borde a `on-secondary-container` (7,20:1). Es una variante que `Tag` no ofrece hoy ([G-582](../../../GAPS.md)). **Por verificar:** el par equivalente en las tablas de SIL con fila seleccionada (fuera del alcance de este documento).
 
-Las etiquetas no son interactivas: no tienen capa de estado ni foco, así que no aplica la tabla de capas de [UI-SIL-001 §3.3](./especificacion-ui-sistema-diseno-sil-001.es.md#33-contraste-calculado-wcag-22).
+Las etiquetas no son interactivas: no tienen capa de estado ni foco, así que no aplica la tabla de capas de [UI-SIL-001 §3.3](../especificacion-ui-sistema-diseno-sil-001.es.md#33-contraste-calculado-wcag-22).
 
 ## 3. Anatomía por pantalla y diálogo
 
@@ -140,14 +140,14 @@ Traduce a componentes M3 los wireframes de texto de [UX-MDM-001 §5](./especific
 
 | Pieza | Componente M3 | Quién la pinta | Tokens y medidas |
 | :--- | :--- | :--- | :--- |
-| Barra superior | _Small top app bar_ (64 dp) | `SystemFrame` de `suite-header` ([UI-SIL-001 §4.1](./especificacion-ui-sistema-diseno-sil-001.es.md#41-barra-superior-top-app-bar)), el mismo que SIL | Desde `medium`, cabecera de la suite en `surface-container` (conmutador, marca, «MDM», nombre, rol y sede, campana, ayuda y cuenta); en `compact`, `surface` → `surface-container` al desplazar |
-| Navegación del sistema | _Navigation rail_ (`medium` o más) o cajón modal (`compact`) | `SystemFrame` de `suite-header` con los destinos que aporta `mdm-app` ([ADR-0245](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0245-portal-comun-de-la-suite-y-traspaso-de-sesion.es.md) D4.1) | **El mismo marco y riel que SIL** ([UI-SIL-001 §4.2](./especificacion-ui-sistema-diseno-sil-001.es.md#42-navegación-riel-barra-inferior-y-cajón)): riel contraído de 96 dp en `medium` y expandido de 224 dp desde `expanded` (D-036), y en `compact` el cajón que abre el botón de menú. Destinos «Organizaciones», activo también en la ficha y en el alta, y «Tipos de rol» (icono `list_alt`, P-MDM-04, [§3.7](#37-p-mdm-04--tipos-de-rol)); sin barra inferior (M3 pide de 3 a 5 destinos). El FAB «Nueva organización» va arriba del riel y, en `compact`, flota abajo a la derecha en P-MDM-01; solo para analista y responsable (SU-MDM-02). Sustituye a [SU-UI-MDM-03](#72-supuestos) y cierra [G-584](../../GAPS.md) |
+| Barra superior | _Small top app bar_ (64 dp) | `SystemFrame` de `suite-header` ([UI-SIL-001 §4.1](../especificacion-ui-sistema-diseno-sil-001.es.md#41-barra-superior-top-app-bar)), el mismo que SIL | Desde `medium`, cabecera de la suite en `surface-container` (conmutador, marca, «MDM», nombre, rol y sede, campana, ayuda y cuenta); en `compact`, `surface` → `surface-container` al desplazar |
+| Navegación del sistema | _Navigation rail_ (`medium` o más) o cajón modal (`compact`) | `SystemFrame` de `suite-header` con los destinos que aporta `mdm-app` ([ADR-0245](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0245-portal-comun-de-la-suite-y-traspaso-de-sesion.es.md) D4.1) | **El mismo marco y riel que SIL** ([UI-SIL-001 §4.2](../especificacion-ui-sistema-diseno-sil-001.es.md#42-navegación-riel-barra-inferior-y-cajón)): riel contraído de 96 dp en `medium` y expandido de 224 dp desde `expanded` (D-036), y en `compact` el cajón que abre el botón de menú. Destinos «Organizaciones», activo también en la ficha y en el alta, y «Tipos de rol» (icono `list_alt`, P-MDM-04, [§3.7](#37-p-mdm-04--tipos-de-rol)); sin barra inferior (M3 pide de 3 a 5 destinos). El FAB «Nueva organización» va arriba del riel y, en `compact`, flota abajo a la derecha en P-MDM-01; solo para analista y responsable (SU-MDM-02). Sustituye a [SU-UI-MDM-03](#72-supuestos) y cierra [G-584](../../../GAPS.md) |
 | Título de página | Encabezado `h1` | `mdm-app` | `headline-small-emphasized` desde `medium`; en `compact` el título va en la barra superior (`title-large-emphasized`) |
 | Margen de página | — | `mdm-app` | `px-4` (16 dp) en `compact`, `medium:px-6` (24 dp); formularios y texto con ancho máximo de 840 dp; tablas a todo el ancho |
 | Separaciones | — | `mdm-app` | Entre secciones `gap-8` (32 dp); entre grupos `gap-6` (24 dp); entre campos `gap-4` (16 dp); entre controles contiguos `gap-2` (8 dp) |
-| Pie institucional | — | No se pinta en `mdm-app` (pantallas densas, como el shell de SIL, [UI-SIL-001 §4.14](./especificacion-ui-sistema-diseno-sil-001.es.md#414-pie-institucional)) | — |
+| Pie institucional | — | No se pinta en `mdm-app` (pantallas densas, como el shell de SIL, [UI-SIL-001 §4.14](../especificacion-ui-sistema-diseno-sil-001.es.md#414-pie-institucional)) | — |
 
-**Jerarquía tipográfica común** (escala de [UI-SIL-001 §3.4](./especificacion-ui-sistema-diseno-sil-001.es.md#34-tipografía), sin estilos nuevos):
+**Jerarquía tipográfica común** (escala de [UI-SIL-001 §3.4](../especificacion-ui-sistema-diseno-sil-001.es.md#34-tipografía), sin estilos nuevos):
 
 | Nivel | Estilo | Ejemplo en MDM |
 | :--- | :--- | :--- |
@@ -225,7 +225,7 @@ Todos se construyen con `ModalDialog` de `ui-sil` (`<dialog>` nativo: foco atrap
 | Tipo de diálogo | `compact` | `medium` a `extra-large` | Anatomía |
 | :--- | :--- | :--- | :--- |
 | Formulario (D-MDM-01 a 07) | `variant="full-screen"`: barra de 64 dp con `IconButton` `close` a la izquierda, título `title-large-emphasized` y botón de texto «Guardar» a la derecha | `variant="side-sheet"` (≤ 400 dp, `surface-container-low`, `radius-lg` interior, `shadow-level-1`), acciones fijas al pie con borde `outline-variant`: «Cancelar» (texto) y la acción (relleno) | Campos con `--field-background` del contenedor; resumen de errores al inicio; `InlineNotice` de D-MDM-14 al inicio si hay `412` |
-| Confirmación (D-MDM-08 a 13) | `variant="basic"` | `variant="basic"` | `surface-container-high`, `radius-xl`, `p-6`, `shadow-level-3`; título `headline-small` en forma de pregunta; cuerpo `body-medium` `on-surface-variant`; campos de fecha y motivo cuando el contrato los recibe; acciones: «Cancelar» (texto, foco inicial) y verbo exacto. Terminales (08 a 12): botón con `bg-error text-on-error` (6,46:1 claro y 7,72:1 oscuro, [UI-SIL-001 §3.3](./especificacion-ui-sistema-diseno-sil-001.es.md#33-contraste-calculado-wcag-22)); D-MDM-13 (reversible): botón relleno `primary` |
+| Confirmación (D-MDM-08 a 13) | `variant="basic"` | `variant="basic"` | `surface-container-high`, `radius-xl`, `p-6`, `shadow-level-3`; título `headline-small` en forma de pregunta; cuerpo `body-medium` `on-surface-variant`; campos de fecha y motivo cuando el contrato los recibe; acciones: «Cancelar» (texto, foco inicial) y verbo exacto. Terminales (08 a 12): botón con `bg-error text-on-error` (6,46:1 claro y 7,72:1 oscuro, [UI-SIL-001 §3.3](../especificacion-ui-sistema-diseno-sil-001.es.md#33-contraste-calculado-wcag-22)); D-MDM-13 (reversible): botón relleno `primary` |
 
 | ID | Componentes del cuerpo |
 | :--- | :--- |
@@ -254,7 +254,7 @@ P-MDM-04 sigue la misma pauta: tarjetas en `compact`, tabla reducida en `medium`
 
 ### 3.7 P-MDM-04 — Tipos de rol
 
-Catálogo `PartyRoleType` administrable ([D-046](../../DECISIONS.md#decisiones-locales); [UX-MDM-001 §5.7](./especificacion-ux-mdm-001.es.md#57-p-mdm-04--tipos-de-rol), US-MDM-014). Sin tokens ni componentes nuevos: reutiliza las composiciones de la ficha.
+Catálogo `PartyRoleType` administrable ([D-046](../../../DECISIONS.md#decisiones-locales); [UX-MDM-001 §5.7](./especificacion-ux-mdm-001.es.md#57-p-mdm-04--tipos-de-rol), US-MDM-014). Sin tokens ni componentes nuevos: reutiliza las composiciones de la ficha.
 
 ```mermaid
 flowchart TD
@@ -285,7 +285,7 @@ flowchart TD
 
 ### 4.1 Estados interactivos (capas de estado)
 
-Se derivan de las capas de [UI-SIL-001 §3.9](./especificacion-ui-sistema-diseno-sil-001.es.md#39-capas-de-estado) (`--md-sys-state-*-opacity` de `theme.css`), nunca de un color por control. MDM no añade estados.
+Se derivan de las capas de [UI-SIL-001 §3.9](../especificacion-ui-sistema-diseno-sil-001.es.md#39-capas-de-estado) (`--md-sys-state-*-opacity` de `theme.css`), nunca de un color por control. MDM no añade estados.
 
 | Componente | Enabled | Hover (8 %, solo `hover: hover`) | Focused (10 % + anillo 3 dp `secondary`) | Pressed (10 %) | Disabled (12 % / 38 %) | Otros |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -317,7 +317,7 @@ Se derivan de las capas de [UI-SIL-001 §3.9](./especificacion-ui-sistema-diseno
 
 ## 5. Inventario de componentes
 
-Rutas relativas a la raíz del repositorio; todos los de `ui-sil` se importan desde el índice de la lib (`src/libs/ui-sil/src/index.ts`). `mdm-app` no puede importar `sil-app` (frontera de [D-026](../../DECISIONS.md#decisiones-locales) aplicada por `@nx/enforce-module-boundaries`), así que lo que hoy vive en `sil-app` y MDM necesita se **promueve** a `ui-sil` o se rehace (§5.3).
+Rutas relativas a la raíz del repositorio; todos los de `ui-sil` se importan desde el índice de la lib (`src/libs/ui-sil/src/index.ts`). `mdm-app` no puede importar `sil-app` (frontera de [D-026](../../../DECISIONS.md#decisiones-locales) aplicada por `@nx/enforce-module-boundaries`), así que lo que hoy vive en `sil-app` y MDM necesita se **promueve** a `ui-sil` o se rehace (§5.3).
 
 ### 5.1 Reutilizados de `ui-sil`
 
@@ -345,7 +345,7 @@ Rutas relativas a la raíz del repositorio; todos los de `ui-sil` se importan de
 
 ### 5.2 Componentes nuevos en `mdm-app`
 
-Composiciones de dominio en `src/libs/mdm-app/src/presentation` (identificadores en inglés, [D-025](../../DECISIONS.md#decisiones-locales)). Ninguna introduce color ni medida: solo componen los de §5.1.
+Composiciones de dominio en `src/libs/mdm-app/src/presentation` (identificadores en inglés, [D-025](../../../DECISIONS.md#decisiones-locales)). Ninguna introduce color ni medida: solo componen los de §5.1.
 
 | Componente | Props principales | ARIA y comportamiento |
 | :--- | :--- | :--- |
@@ -362,7 +362,7 @@ Composiciones de dominio en `src/libs/mdm-app/src/presentation` (identificadores
 | `SectionToolbar` | `filter?: ReactNode`, `primaryAction?: ReactNode`, `blockedReason?: string` | Si `blockedReason`, el botón lleva `aria-disabled="true"` y `aria-describedby` al texto visible |
 | `IdentifiersTable`, `RolesTable`, `RelationshipsTable`, `ExternalReferencesTable` | `items`, `onAction(id, action)`, `readOnly`, `caption` | Como `OrganizationsTable`; `ActionMenu` por fila con nombre «Más acciones del rol Cliente»; en `compact` se pintan como lista de tarjetas |
 | `EstablishmentListDetail` | `items`, `filter`, `onFilter`, `selectedId` | Pestañas secundarias + lista con `aria-current`; detalle como `region` |
-| `PartyHistoryList` | `events` (derivados, [G-565](../../GAPS.md)) | `<ol>` con `<time datetime>` |
+| `PartyHistoryList` | `events` (derivados, [G-565](../../../GAPS.md)) | `<ol>` con `<time datetime>` |
 | `OrganizationForm` (P-MDM-03) | `initialIdentifier?`, `onSubmit`, `errors` | `fieldset`/`legend`; resumen de errores enfocado al enviar; conserva el borrador |
 | `NamesForm`, `IdentifierForm`, `RoleForm`, `EstablishmentForm`, `RelationshipForm`, `ExternalReferenceForm` | `party`, `etag`, `onClose`, `onSaved` | Dentro de `ModalDialog` con la variante por tamaño; foco inicial en el primer campo; D-MDM-14 al recibir `412` |
 | `TerminalConfirmDialog` | `title`, `effect`, `prerequisite?`, `dateField?`, `reasonField?`, `confirmLabel`, `onConfirm` | `ModalDialog` `basic`; foco inicial en «Cancelar»; botón de confirmar con `bg-error text-on-error` |
@@ -370,7 +370,7 @@ Composiciones de dominio en `src/libs/mdm-app/src/presentation` (identificadores
 
 ### 5.3 Componentes a proponer para `ui-sil`
 
-Genéricos, sin dominio de MDM ni de SIL. Mientras no existan en `ui-sil`, `mdm-app` no puede copiarlos de `sil-app` sin duplicar código ([G-580](../../GAPS.md)).
+Genéricos, sin dominio de MDM ni de SIL. Mientras no existan en `ui-sil`, `mdm-app` no puede copiarlos de `sil-app` sin duplicar código ([G-580](../../../GAPS.md)).
 
 | Componente | Hoy | Props principales | ARIA |
 | :--- | :--- | :--- | :--- |
@@ -381,13 +381,13 @@ Genéricos, sin dominio de MDM ni de SIL. Mientras no existan en `ui-sil`, `mdm-
 | `RadioGroup` | No existe | `legend`, `options`, `value`, `onChange` | `fieldset`/`legend`, radios nativos |
 | `SecondaryTabs` (o variante `secondary` de `Tabs`) | `Tabs` solo pinta pestañas primarias | Las de `Tabs` + `variant: 'primary' \| 'secondary'` | Igual que `Tabs`; indicador de 2 dp a todo el ancho de la pestaña |
 | `AsyncComboboxField` (o `onQueryChange` en `MasterDataField`) | `MasterDataField` filtra en local una lista dada | `label`, `onQueryChange(text)`, `options`, `loading`, `error`, `minChars` | Combobox del APG con `aria-busy` y número de resultados anunciado |
-| Variante de `Tag` sobre selección | `Tag` `outline` usa siempre borde `outline` | `onSelected?: boolean` (borde `on-secondary-container`) | Sin cambios ([§2.6](#26-contraste-verificado), [G-582](../../GAPS.md)) |
-| Iconos `pause`, `inventory_2`, `merge`, `star`, `link`, `link_off`, `sync`, `sync_problem` | No están en `Icon.tsx` (41 trazos copiados) | — | Decorativos ([G-581](../../GAPS.md); el origen en sprite oficial es [G-234](../../GAPS.md)) |
+| Variante de `Tag` sobre selección | `Tag` `outline` usa siempre borde `outline` | `onSelected?: boolean` (borde `on-secondary-container`) | Sin cambios ([§2.6](#26-contraste-verificado), [G-582](../../../GAPS.md)) |
+| Iconos `pause`, `inventory_2`, `merge`, `star`, `link`, `link_off`, `sync`, `sync_problem` | No están en `Icon.tsx` (41 trazos copiados) | — | Decorativos ([G-581](../../../GAPS.md); el origen en sprite oficial es [G-234](../../../GAPS.md)) |
 | `ListDetailLayout` | No existe en `ui-sil`; MDM lo necesita en dos sitios | `list`, `detail`, `listWidth`, `selectedLabel` | Dos `region` con nombre; en `compact` solo uno visible y «Atrás» al otro |
 
 ## 6. Accesibilidad verificable
 
-Criterios **binarios** (se cumple o no) que concretan [UX-MDM-001 §7](./especificacion-ux-mdm-001.es.md#7-accesibilidad) por componente. WCAG 2.2 AA es el piso; el objetivo táctil es 48 × 48 dp con 8 dp de separación (ADR-0110). La columna «Cómo» indica la prueba: **A** automática (Vitest + Testing Library o Playwright con axe), **M** manual (teclado y lector de pantalla; no planificada aún, [G-569](../../GAPS.md)).
+Criterios **binarios** (se cumple o no) que concretan [UX-MDM-001 §7](./especificacion-ux-mdm-001.es.md#7-accesibilidad) por componente. WCAG 2.2 AA es el piso; el objetivo táctil es 48 × 48 dp con 8 dp de separación (ADR-0110). La columna «Cómo» indica la prueba: **A** automática (Vitest + Testing Library o Playwright con axe), **M** manual (teclado y lector de pantalla; no planificada aún, [G-569](../../../GAPS.md)).
 
 | ID | Componente | Criterio (sí o no) | WCAG | Cómo |
 | :--- | :--- | :--- | :--- | :--- |
@@ -427,39 +427,39 @@ Criterios **binarios** (se cumple o no) que concretan [UX-MDM-001 §7](./especif
 
 | ID | Desviación | Respecto de | Motivo |
 | :--- | :--- | :--- | :--- |
-| DV-01 | La tabla de datos es una composición con tokens | M3 (no tiene componente de tabla) | Heredada de UI-SIL-001 §4.7 ([G-136](../../GAPS.md)) |
-| DV-02 | `success` y `warning` son colores personalizados provisionales | Paleta de ADR-0228 §2.6 (`Borrador`) | Heredada ([G-123](../../GAPS.md), [G-231](../../GAPS.md)); MDM los usa en `ready` y `attention` |
+| DV-01 | La tabla de datos es una composición con tokens | M3 (no tiene componente de tabla) | Heredada de UI-SIL-001 §4.7 ([G-136](../../../GAPS.md)) |
+| DV-02 | `success` y `warning` son colores personalizados provisionales | Paleta de ADR-0228 §2.6 (`Borrador`) | Heredada ([G-123](../../../GAPS.md), [G-231](../../../GAPS.md)); MDM los usa en `ready` y `attention` |
 | DV-03 | El aviso de organización archivada usa `InlineNotice` `neutral` (`surface-container-low`) en lugar de `surface-container-highest` | UX-MDM-001 §5.4 | El componente compartido define una sola superficie neutra; añadir una variante sería un token de uso nuevo sin necesidad: la distinción la dan el icono y el texto. Se propone corregir UX en su próxima versión (**SUPUESTO [SU-UI-MDM-04](#72-supuestos)**) |
-| DV-04 | La etiqueta `outline` cambia su borde a `on-secondary-container` sobre fila seleccionada | UI-SIL-001 §4.8 | Contraste 2,95:1 en oscuro (§2.6); [G-582](../../GAPS.md) |
+| DV-04 | La etiqueta `outline` cambia su borde a `on-secondary-container` sobre fila seleccionada | UI-SIL-001 §4.8 | Contraste 2,95:1 en oscuro (§2.6); [G-582](../../../GAPS.md) |
 
-No hay desviaciones de M3 propias de MDM: forma, elevación, movimiento y tipografía se usan como en el sistema compartido. La forma expresiva de M3 Expressive no se adopta, como en SIL ([G-237](../../GAPS.md)).
+No hay desviaciones de M3 propias de MDM: forma, elevación, movimiento y tipografía se usan como en el sistema compartido. La forma expresiva de M3 Expressive no se adopta, como en SIL ([G-237](../../../GAPS.md)).
 
 ### 7.2 Supuestos
 
 | ID | Supuesto | Dónde se usa | Gap |
 | :--- | :--- | :--- | :--- |
-| SU-UI-MDM-01 | Un token de componente local de `mdm-app` (anchos de panel de 412 y 360 dp) es aceptable sin pasar por `ui-tokens` | §1, §3.2, §3.3 | [G-583](../../GAPS.md) |
-| SU-UI-MDM-02 | Un rol `Active` vencido y no terminado no es una anomalía que pida atención (`quiet`, no `attention`) | §2.2 | [G-560](../../GAPS.md) |
-| SU-UI-MDM-03 | ~~MDM aporta un solo destino de navegación en la primera entrega y el shell de la suite no pinta barra inferior con un destino~~ **Sustituido el 2026-10-24:** MDM usa el riel compartido `SystemFrame` ([G-584](../../GAPS.md), cerrado) | §3.1, §3.6 | [G-584](../../GAPS.md) |
+| SU-UI-MDM-01 | Un token de componente local de `mdm-app` (anchos de panel de 412 y 360 dp) es aceptable sin pasar por `ui-tokens` | §1, §3.2, §3.3 | [G-583](../../../GAPS.md) |
+| SU-UI-MDM-02 | Un rol `Active` vencido y no terminado no es una anomalía que pida atención (`quiet`, no `attention`) | §2.2 | [G-560](../../../GAPS.md) |
+| SU-UI-MDM-03 | ~~MDM aporta un solo destino de navegación en la primera entrega y el shell de la suite no pinta barra inferior con un destino~~ **Sustituido el 2026-10-24:** MDM usa el riel compartido `SystemFrame` ([G-584](../../../GAPS.md), cerrado) | §3.1, §3.6 | [G-584](../../../GAPS.md) |
 | SU-UI-MDM-04 | El aviso de archivada en `surface-container-low` cumple la intención de UX (el texto y el icono distinguen, no el tono) | §2.5, DV-03 | — |
-| SU-UI-MDM-05 | El literal de `status` del rol es `Terminated`, tomado de DOM-MDM-002 §4.4; el contrato no enumera los valores de `status` del rol | §2.2 | [G-585](../../GAPS.md) |
-| SU-UI-MDM-06 | La densidad cómoda es la de MDM (filas de 48 y 56 dp); no hay investigación con las personas de uso | §3.2, §3.3 | [G-236](../../GAPS.md) |
-| SU-UI-MDM-07 | Los textos de las etiquetas de §2 («Pendiente de sincronizar», «Falló la sincronización», «Fuera de vigencia · venció el …») son propuesta de diseño sin validar | §2 | [G-560](../../GAPS.md) |
+| SU-UI-MDM-05 | El literal de `status` del rol es `Terminated`, tomado de DOM-MDM-002 §4.4; el contrato no enumera los valores de `status` del rol | §2.2 | [G-585](../../../GAPS.md) |
+| SU-UI-MDM-06 | La densidad cómoda es la de MDM (filas de 48 y 56 dp); no hay investigación con las personas de uso | §3.2, §3.3 | [G-236](../../../GAPS.md) |
+| SU-UI-MDM-07 | Los textos de las etiquetas de §2 («Pendiente de sincronizar», «Falló la sincronización», «Fuera de vigencia · venció el …») son propuesta de diseño sin validar | §2 | [G-560](../../../GAPS.md) |
 
 ### 7.3 Gaps propuestos
 
-Propuestos para [GAPS.md](../../GAPS.md) en el rango G-580 a G-589 (este documento no edita GAPS.md).
+Propuestos para [GAPS.md](../../../GAPS.md) en el rango G-580 a G-589 (este documento no edita GAPS.md).
 
 | Gap | Resumen |
 | :--- | :--- |
-| [G-580](../../GAPS.md) | `SearchBar`, `Pagination` y `ErrorSummary` viven en `sil-app` (el último duplicado) y `mdm-app` no puede importarlos por la frontera de D-026; hay que promoverlos a `ui-sil` antes de construir `mdm-app` o se duplicarán |
-| [G-581](../../GAPS.md) | Faltan en `Icon.tsx` ocho iconos que MDM necesita para comunicar estado (`pause`, `inventory_2`, `merge`, `star`, `link`, `link_off`, `sync`, `sync_problem`); sin ellos las etiquetas pierden el refuerzo de forma |
-| [G-582](../../GAPS.md) | La etiqueta `outline` sobre una fila seleccionada (`secondary-container`) mide 2,95:1 en oscuro (borde `outline`); `Tag` no tiene variante para superficie seleccionada y `contrast.test.ts` no comprueba ese par |
-| [G-583](../../GAPS.md) | No hay regla sobre dónde viven los tokens de componente propios de un sistema (`mdm-app`) ni componente `ListDetailLayout` compartido para el _canonical layout_ lista-detalle de M3 |
-| [G-584](../../GAPS.md) | El shell de la suite no define la navegación de un sistema con un solo destino (sin barra inferior en `compact`, riel en `medium` o más); MDM y futuros sistemas dependen de ello |
-| [G-585](../../GAPS.md) | El contrato de Party no enumera los valores de `status` del rol (`Active`, `Suspended`, `Terminated`) ni del establecimiento; la UI los toma del modelo de dominio |
-| [G-586](../../GAPS.md) | `ui-sil` no tiene `Checkbox`, `RadioGroup`, pestañas secundarias ni combobox con búsqueda en el servidor, que los formularios y la ficha de MDM necesitan (D-MDM-02, 05, 06, 07 y Establecimientos) |
-| [G-587](../../GAPS.md) | Los criterios AC-01 a AC-29 no tienen pruebas automáticas ni plan de pruebas manuales en `mdm-app`; complementa [G-569](../../GAPS.md) con la parte automática (axe, contraste, foco) |
+| [G-580](../../../GAPS.md) | `SearchBar`, `Pagination` y `ErrorSummary` viven en `sil-app` (el último duplicado) y `mdm-app` no puede importarlos por la frontera de D-026; hay que promoverlos a `ui-sil` antes de construir `mdm-app` o se duplicarán |
+| [G-581](../../../GAPS.md) | Faltan en `Icon.tsx` ocho iconos que MDM necesita para comunicar estado (`pause`, `inventory_2`, `merge`, `star`, `link`, `link_off`, `sync`, `sync_problem`); sin ellos las etiquetas pierden el refuerzo de forma |
+| [G-582](../../../GAPS.md) | La etiqueta `outline` sobre una fila seleccionada (`secondary-container`) mide 2,95:1 en oscuro (borde `outline`); `Tag` no tiene variante para superficie seleccionada y `contrast.test.ts` no comprueba ese par |
+| [G-583](../../../GAPS.md) | No hay regla sobre dónde viven los tokens de componente propios de un sistema (`mdm-app`) ni componente `ListDetailLayout` compartido para el _canonical layout_ lista-detalle de M3 |
+| [G-584](../../../GAPS.md) | El shell de la suite no define la navegación de un sistema con un solo destino (sin barra inferior en `compact`, riel en `medium` o más); MDM y futuros sistemas dependen de ello |
+| [G-585](../../../GAPS.md) | El contrato de Party no enumera los valores de `status` del rol (`Active`, `Suspended`, `Terminated`) ni del establecimiento; la UI los toma del modelo de dominio |
+| [G-586](../../../GAPS.md) | `ui-sil` no tiene `Checkbox`, `RadioGroup`, pestañas secundarias ni combobox con búsqueda en el servidor, que los formularios y la ficha de MDM necesitan (D-MDM-02, 05, 06, 07 y Establecimientos) |
+| [G-587](../../../GAPS.md) | Los criterios AC-01 a AC-29 no tienen pruebas automáticas ni plan de pruebas manuales en `mdm-app`; complementa [G-569](../../../GAPS.md) con la parte automática (axe, contraste, foco) |
 
 ## 8. Historial de cambios
 
@@ -467,7 +467,7 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango G-580 a G-589 (este documen
 | :--- | :--- | :--- | :--- |
 | 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | §3.1: el riel suma el destino «Tipos de rol» (`list_alt`). §3.7 nueva: anatomía de P-MDM-04 «Tipos de rol» (D-046) por tamaño de ventana, con tabla, tarjetas, etiqueta de estado activo e inactivo, formulario de alta y edición y confirmaciones de desactivar y reactivar; sin tokens ni componentes nuevos |
 | 0.1.2 | 2026-10-24 | aarroyo, con el agente `organizacion-dev-frontend` | §3.1, §3.2 y §3.6: MDM ya tiene riel. Usa el marco común `SystemFrame` de `suite-header`, el mismo que SIL (decisión del propietario dentro de ADR-0245 D4.1): riel con «Organizaciones» y el FAB «Nueva organización» solo para analista y responsable; P-MDM-01 deja de pintar su propio FAB. Sustituye a SU-UI-MDM-03 y cierra G-584 |
-| 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../DECISIONS.md#decisiones-locales), paso 4) |
+| 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../../DECISIONS.md#decisiones-locales), paso 4) |
 | 0.1.0 | 2026-10-24 | aarroyo, con el agente `organizacion-ui` | Versión inicial: relación con `ui-tokens` y `ui-sil` sin tokens de sistema nuevos; mapeo de estados de Party, rol, establecimiento, referencia externa, identificador y relación a tono, icono y texto con contraste calculado (hallazgo de 2,95:1 en fila seleccionada oscura); anatomía de P-MDM-01 a 03 y D-MDM-01 a 14 por tamaño de ventana; estados interactivos y de carga, error, vacío, sin permiso y solo lectura; inventario de 19 entradas reutilizadas de `ui-sil`, 18 composiciones nuevas en `mdm-app` y 10 propuestas para `ui-sil`; criterios AC-01 a AC-29; desviaciones DV-01 a 04, supuestos SU-UI-MDM-01 a 07 y gaps G-580 a G-587 |
 
 ---

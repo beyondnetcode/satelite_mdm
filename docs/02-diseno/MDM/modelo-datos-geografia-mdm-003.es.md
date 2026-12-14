@@ -11,15 +11,15 @@
 > **Fase:** 2 — Diseño y Arquitectura
 > **Alcance:** local
 > **Estado:** Borrador — modelo lógico y físico redactados; falta la migración de EF Core (Fase 3), la medición de índices y la aprobación del gate
-> **Deriva de:** [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) · [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local) · [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, núcleo)
-> **Contrato que lo usa:** [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) · [OpenAPI](../03-construccion/openapi-geografia-mdm-003.yaml)
+> **Deriva de:** [PRD-MDM-002](../../01-concepcion/MDM/prd-mdm-002.es.md) · [ADR-MDM-002](../../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local) · [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, núcleo)
+> **Contrato que lo usa:** [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md) · [OpenAPI](../../03-construccion/MDM/openapi-geografia-mdm-003.yaml)
 > **Normas que aplica:** [ADR-0229](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md) (`Aceptado`; un modelo por PRD, §3.6; conceptos no portables, §3.5) · [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) (`Aceptado`; esquema por contexto) · [ADR-0054](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0054-estandares-diseno-normalizacion-base-datos.es.md) (`Aceptado`; `PascalCase`, `Id`) · [ADR-0051](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0051-estrategia-motor-base-datos-empresarial.es.md) (`Aceptado`; SQL Server en .NET) · [ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md) (`Aceptado`; un agregado por transacción)
-> **Convenciones locales que sigue:** [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`): inglés, `PascalCase`, tablas en plural, `UX_`/`IX_`/`CK_`, `datetimeoffset(3)`, `Guid` asignado por la aplicación y `Version bigint` como token
+> **Convenciones locales que sigue:** [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`): inglés, `PascalCase`, tablas en plural, `UX_`/`IX_`/`CK_`, `datetimeoffset(3)`, `Guid` asignado por la aplicación y `Version bigint` como token
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
 
-Este modelo describe **lo que el contexto `Geography` de MDM persiste** para servir el contrato [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md). Es el modelo de datos de PRD-MDM-002 (un modelo por PRD, ADR-0229 §3.6). **Solo diseño:** la autoridad del esquema físico serán las migraciones versionadas de EF Core cuando se construya, y no se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales)).
+Este modelo describe **lo que el contexto `Geography` de MDM persiste** para servir el contrato [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md). Es el modelo de datos de PRD-MDM-002 (un modelo por PRD, ADR-0229 §3.6). **Solo diseño:** la autoridad del esquema físico serán las migraciones versionadas de EF Core cuando se construya, y no se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../../DECISIONS.md#decisiones-locales)).
 
 ## 1. Metadatos
 
@@ -28,11 +28,11 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 | Identificador | `MD-MDM-003` |
 | Versión | 0.1.0 |
 | Estado | Borrador |
-| PRD | [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) |
-| Motor | SQL Server ([D-008](../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../GAPS.md)) |
+| PRD | [PRD-MDM-002](../../01-concepcion/MDM/prd-mdm-002.es.md) |
+| Motor | SQL Server ([D-008](../../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../../GAPS.md)) |
 | Esquema | `mdm_geo` (MDM-002 D1; ADR-0031), separado de `mdm` (partes) |
 | Autor | Agente `organizacion-dev-backend-dotnet` |
-| Aprobadores | Arquitectura MDM y responsable del catálogo geográfico ([D-048](../../DECISIONS.md#decisiones-locales) punto 5) |
+| Aprobadores | Arquitectura MDM y responsable del catálogo geográfico ([D-048](../../../DECISIONS.md#decisiones-locales) punto 5) |
 
 ## 2. Alcance
 
@@ -53,10 +53,10 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 
 ### 2.2 Qué no modela
 
-- **La dirección** (calle, número): es del maestro de partes, esquema `mdm` ([DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md)). Su columna `GeoPlaceId` llegará con [G-615](../../GAPS.md); aquí solo se guarda la **decisión** de revisión.
-- **Coordenadas de cada dirección y geocodificación** (RF-GEO-015, RF-GEO-016): etapa posterior ([G-614](../../GAPS.md)).
-- **El archivo de aterrizaje**: se guarda fuera de la base (ubicación por decidir, [G-627](../../GAPS.md)); la tabla conserva su huella, tamaño y referencia.
-- **Outbox de eventos**: pendiente para todo MDM ([G-312](../../GAPS.md)).
+- **La dirección** (calle, número): es del maestro de partes, esquema `mdm` ([DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md)). Su columna `GeoPlaceId` llegará con [G-615](../../../GAPS.md); aquí solo se guarda la **decisión** de revisión.
+- **Coordenadas de cada dirección y geocodificación** (RF-GEO-015, RF-GEO-016): etapa posterior ([G-614](../../../GAPS.md)).
+- **El archivo de aterrizaje**: se guarda fuera de la base (ubicación por decidir, [G-627](../../../GAPS.md)); la tabla conserva su huella, tamaño y referencia.
+- **Outbox de eventos**: pendiente para todo MDM ([G-312](../../../GAPS.md)).
 
 ### 2.3 Principios
 
@@ -409,7 +409,7 @@ Una fila en `Countries` existe solo cuando la escalera se declaró (CO-06 con `I
 | | `DataCutoffDate` | `date` | No | Fecha de corte del dato (RF-GEO-008) |
 | | `Format` | `tinyint` | No | Formatos del contrato §5.7 |
 | | `CountryPlaceId` | `uniqueidentifier` | Sí | Alcance opcional |
-| | `FileName` · `FileSha256` · `FileSizeBytes` · `LandingRef` | `nvarchar(260)` · `binary(32)` · `bigint` · `nvarchar(400)` | No | `LandingRef` apunta al archivo fuera de la base ([G-627](../../GAPS.md)) |
+| | `FileName` · `FileSha256` · `FileSizeBytes` · `LandingRef` | `nvarchar(260)` · `binary(32)` · `bigint` · `nvarchar(400)` | No | `LandingRef` apunta al archivo fuera de la base ([G-627](../../../GAPS.md)) |
 | | `Status` | `tinyint` | No | 1 `Received` … 9 `Rejected` |
 | | `CatalogWatermark` | `bigint` | No | Marca del canónico al calcular las diferencias; si cambió al aprobar → `geo.import.stale` |
 | | `AddedCount` · `ChangedCount` · `RemovedCount` · `SuccessionCount` · `ErrorCount` · `PendingDecisionCount` · `AppliedCount` · `FailedCount` | `int` | No | Recuentos mantenidos por el lote |
@@ -494,7 +494,7 @@ Los únicos filtrados usan «abierto» (`ValidTo IS NULL`) y no «vigente hoy»:
 | `IX_GeoPlaceHistoryEntries_Place_OccurredAt` | `GeoPlaceId`, `OccurredAt` | PL-11 |
 | `SIX_GeoPlaces_Point` | Espacial sobre `Point` | Proximidad, **etapa posterior**; se crea cuando exista esa consulta (§7) |
 
-**Prefijo de ruta.** `UX_GeoPlaces_Path` en BIN2 resuelve `WHERE Path LIKE 'PE/15/%'` con una búsqueda por rango; el parámetro se escapa (`%`, `_`, `[`) en la aplicación. **Búsqueda `contains`.** `LIKE '%ACO%'` no usa índice: el contrato la exige acotada por país o padre (`validation.search_too_broad`), lo que limita el recorrido a unos 2 100 lugares peruanos o a los UN/LOCODE de un país. El rendimiento sobre el catálogo completo está sin medir ([G-626](../../GAPS.md)).
+**Prefijo de ruta.** `UX_GeoPlaces_Path` en BIN2 resuelve `WHERE Path LIKE 'PE/15/%'` con una búsqueda por rango; el parámetro se escapa (`%`, `_`, `[`) en la aplicación. **Búsqueda `contains`.** `LIKE '%ACO%'` no usa índice: el contrato la exige acotada por país o padre (`validation.search_too_broad`), lo que limita el recorrido a unos 2 100 lugares peruanos o a los UN/LOCODE de un país. El rendimiento sobre el catálogo completo está sin medir ([G-626](../../../GAPS.md)).
 
 ## 7. Conceptos no portables
 
@@ -502,16 +502,16 @@ ADR-0229 §3.5 (`Aceptado`) exige declarar en un ADR local qué garantiza cada c
 
 | Concepto | Uso aquí | Garantía que se da | ADR local que lo declara |
 | :--- | :--- | :--- | :--- |
-| **Tipo `geography` e índice espacial** | `GeoPlaces.Point` (SRID 4326) y `SIX_GeoPlaces_Point` (MDM-002 D9; ADR-0266 D8) | La verdad portable son `Latitude` y `Longitude` en `decimal(9,6)`; `Point` es una copia que la aplicación escribe en la misma transacción para servir la proximidad de la etapa posterior. Ninguna regla de negocio de la primera etapa lo lee | **Ninguno.** MDM-002 D9 lo anuncia pero está en `Borrador` y MDM-001 no lo cubre: [G-624](../../GAPS.md) |
-| Fecha con zona | `datetimeoffset(3)` en UTC en todos los instantes | Como MDM-001 D2 | [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) D2 (`Borrador`) |
+| **Tipo `geography` e índice espacial** | `GeoPlaces.Point` (SRID 4326) y `SIX_GeoPlaces_Point` (MDM-002 D9; ADR-0266 D8) | La verdad portable son `Latitude` y `Longitude` en `decimal(9,6)`; `Point` es una copia que la aplicación escribe en la misma transacción para servir la proximidad de la etapa posterior. Ninguna regla de negocio de la primera etapa lo lee | **Ninguno.** MDM-002 D9 lo anuncia pero está en `Borrador` y MDM-001 no lo cubre: [G-624](../../../GAPS.md) |
+| Fecha con zona | `datetimeoffset(3)` en UTC en todos los instantes | Como MDM-001 D2 | [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) D2 (`Borrador`) |
 | Bloqueo optimista | `Version bigint` incrementado por la aplicación; no `rowversion` | Como MDM-001 D4; es también la `sequence` del evento | ADR-MDM-001 D4 (`Borrador`) |
-| Estrategia de índice primario | PK no agrupada y agrupado sobre la ruta de lectura en cuatro tablas (§6) | Decisión exclusiva de SQL Server | ADR-MDM-001 D3 la cubre solo para PK agrupada: [G-624](../../GAPS.md) |
-| Documento JSON | `ImportDiffs.PayloadJson`, `GeoPlaceHistoryEntries.ChangesJson`, `SuccessionAddressReviews.CandidatePlaceIds` con `ISJSON` | Se almacena y valida; **no** se consulta por su contenido (ADR-0229, Anexo A: no equivalente en capacidad) | [G-624](../../GAPS.md) |
-| Intercalación binaria `Latin1_General_100_BIN2` | Códigos, rutas y nombres normalizados | La normalización la hace la aplicación; la base compara bytes | MDM-001 D1 declara solo `CI_AS`: [G-624](../../GAPS.md) |
+| Estrategia de índice primario | PK no agrupada y agrupado sobre la ruta de lectura en cuatro tablas (§6) | Decisión exclusiva de SQL Server | ADR-MDM-001 D3 la cubre solo para PK agrupada: [G-624](../../../GAPS.md) |
+| Documento JSON | `ImportDiffs.PayloadJson`, `GeoPlaceHistoryEntries.ChangesJson`, `SuccessionAddressReviews.CandidatePlaceIds` con `ISJSON` | Se almacena y valida; **no** se consulta por su contenido (ADR-0229, Anexo A: no equivalente en capacidad) | [G-624](../../../GAPS.md) |
+| Intercalación binaria `Latin1_General_100_BIN2` | Códigos, rutas y nombres normalizados | La normalización la hace la aplicación; la base compara bytes | MDM-001 D1 declara solo `CI_AS`: [G-624](../../../GAPS.md) |
 
 ## 8. Volúmenes orientativos
 
-Estimaciones del [análisis de fuentes](../01-concepcion/fuentes/analisis-geografia-mdm.es.md) §6, **no requisitos** (RNF-GEO-05). «Primera carga» es el núcleo que la suite usa (países, Perú completo y los UN/LOCODE de los destinos que opera Organización, P-GEO-03); «techo» es con UN/LOCODE completo.
+Estimaciones del [análisis de fuentes](../../01-concepcion/MDM/fuentes/analisis-geografia-mdm.es.md) §6, **no requisitos** (RNF-GEO-05). «Primera carga» es el núcleo que la suite usa (países, Perú completo y los UN/LOCODE de los destinos que opera Organización, P-GEO-03); «techo» es con UN/LOCODE completo.
 
 | Tabla | Primera carga | Techo | Crecimiento |
 | :--- | ---: | ---: | :--- |
@@ -526,7 +526,7 @@ Estimaciones del [análisis de fuentes](../01-concepcion/fuentes/analisis-geogra
 | `TradeLocationFunctions` | ~100 | ~250 000 | Con UN/LOCODE |
 | `PostalZones` · `PostalZonePlaces` | POR VERIFICAR con SERPOST (GeoNames lista ~97 000 entradas postales del Perú) | Igual | Con SERPOST |
 | `ImportBatches` | Decenas por año | — | Con cada publicación (UN/LOCODE semestral) |
-| `ImportDiffs` | Hasta ~2 000 por lote del Perú | Más de 100 000 por lote de UN/LOCODE completo | Retención por decidir ([G-626](../../GAPS.md)) |
+| `ImportDiffs` | Hasta ~2 000 por lote del Perú | Más de 100 000 por lote de UN/LOCODE completo | Retención por decidir ([G-626](../../../GAPS.md)) |
 | `GeoPlaceHistoryEntries` | ~1 por lugar en la carga | Cientos de miles | Append-only |
 
 El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo que pesa es **la latencia de la búsqueda por nombre** para quien registra una dirección y **el volumen de diferencias** que una persona puede revisar, no el almacenamiento.
@@ -535,12 +535,12 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 
 | Tema | Propuesta de este modelo | Gap |
 | :--- | :--- | :--- |
-| Estado `Inactive`, `Historical` solo por sucesión, `Locality` sin alta, reubicar solo hojas | Columnas y `CK_` ya lo admiten; la regla está en el contrato | [G-621](../../GAPS.md) |
-| Nivel de un país sin esquema oficial | Todo nivel exige `CanonicalSchemeId`; si un país no tiene código oficial en un nivel, el responsable registra un esquema (p. ej., `GEONAMES-ID` o uno propio) | [G-621](../../GAPS.md) |
-| Re-añadir un código vencido por error al mismo lugar | `UX_OfficialCodes_SchemeId_Value` sin filtro lo impide; se corrige con un nuevo valor o una operación de soporte | [G-621](../../GAPS.md) |
-| Conceptos no portables sin ADR local | §7 | [G-624](../../GAPS.md) |
-| Medición de índices y retención de `ImportDiffs` | §6, §8 | [G-626](../../GAPS.md) |
-| Ubicación del archivo de aterrizaje | `LandingRef` | [G-627](../../GAPS.md) |
+| Estado `Inactive`, `Historical` solo por sucesión, `Locality` sin alta, reubicar solo hojas | Columnas y `CK_` ya lo admiten; la regla está en el contrato | [G-621](../../../GAPS.md) |
+| Nivel de un país sin esquema oficial | Todo nivel exige `CanonicalSchemeId`; si un país no tiene código oficial en un nivel, el responsable registra un esquema (p. ej., `GEONAMES-ID` o uno propio) | [G-621](../../../GAPS.md) |
+| Re-añadir un código vencido por error al mismo lugar | `UX_OfficialCodes_SchemeId_Value` sin filtro lo impide; se corrige con un nuevo valor o una operación de soporte | [G-621](../../../GAPS.md) |
+| Conceptos no portables sin ADR local | §7 | [G-624](../../../GAPS.md) |
+| Medición de índices y retención de `ImportDiffs` | §6, §8 | [G-626](../../../GAPS.md) |
+| Ubicación del archivo de aterrizaje | `LandingRef` | [G-627](../../../GAPS.md) |
 
 ## 10. Historial de cambios
 

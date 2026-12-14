@@ -10,8 +10,8 @@
 > **Fase:** 2 — Diseño
 > **Deriva de:** [UX-MDM-002](./especificacion-ux-geografia-mdm-001.es.md) (P-GEO-01 a 09, D-GEO-01 a 14, §6 Microcopy, §7 Accesibilidad)
 > **Estado:** Borrador. Traduce la especificación UX de la geografía a estados visuales, anatomía y componentes, sobre lo ya aprobado y construido de MDM.
-> **Base aprobada:** [UI-MDM-001](./especificacion-ui-mdm-001.es.md) (tonos de etiqueta, marco, diálogos, criterios AC-01 a AC-29) y [UI-SIL-001](./especificacion-ui-sistema-diseno-sil-001.es.md) (sistema de diseño compartido).
-> **Contrato:** [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) (solo los estados y campos que la UI pinta).
+> **Base aprobada:** [UI-MDM-001](./especificacion-ui-mdm-001.es.md) (tonos de etiqueta, marco, diálogos, criterios AC-01 a AC-29) y [UI-SIL-001](../especificacion-ui-sistema-diseno-sil-001.es.md) (sistema de diseño compartido).
+> **Contrato:** [API-MDM-003](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md) (solo los estados y campos que la UI pinta).
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
@@ -22,9 +22,9 @@
 
 Fija **cómo se ve y de qué piezas se compone** el destino «Geografía» de `mdm-app`: explorador y ficha de lugares, países, comercio exterior, zonas postales, importaciones con revisión de diferencias y sucesiones con revisión una a una de las direcciones afectadas. Es la especificación de la implementación por etapas en `src/libs/mdm-app/src/presentation/features/geography`, contra el mock de API-MDM-003.
 
-**Alcance implementado en esta iteración:** consulta del explorador y fichas de país y ubicación; alta manual de países con sus tres códigos ISO 3166-1 (CO-02), declaración opcional de escalera (CO-06), divisiones administrativas (PL-03) y localidades sin generar un UBIGEO (PL-03), todo contra el mock. Las divisiones se crean según los niveles y esquemas declarados. Geografía no ofrece puertos, UN/LOCODE ni otras entidades de comercio exterior. La visibilidad de las acciones sigue los roles provisionales del contrato; su ratificación por UMS continúa pendiente en [G-622](../../GAPS.md). La admisión de localidades aún difiere del contrato API y permanece pendiente de decisión en [G-621](../../GAPS.md); las demás pantallas y acciones de esta especificación siguen siendo alcance de diseño, no funciones disponibles.
+**Alcance implementado en esta iteración:** consulta del explorador y fichas de país y ubicación; alta manual de países con sus tres códigos ISO 3166-1 (CO-02), declaración opcional de escalera (CO-06), divisiones administrativas (PL-03) y localidades sin generar un UBIGEO (PL-03), todo contra el mock. Las divisiones se crean según los niveles y esquemas declarados. Geografía no ofrece puertos, UN/LOCODE ni otras entidades de comercio exterior. La visibilidad de las acciones sigue los roles provisionales del contrato; su ratificación por UMS continúa pendiente en [G-622](../../../GAPS.md). La admisión de localidades aún difiere del contrato API y permanece pendiente de decisión en [G-621](../../../GAPS.md); las demás pantallas y acciones de esta especificación siguen siendo alcance de diseño, no funciones disponibles.
 
-**Un solo sistema de diseño.** La geografía no tiene sistema visual propio. Consume la cadena de tokens de [UI-SIL-001 §3.1](./especificacion-ui-sistema-diseno-sil-001.es.md#31-la-cadena-de-tokens-y-su-origen) (ADR-0110: Material Design 3 como sistema de tokens sobre Tailwind v4 en modo CSS-first, generados con Style Dictionary en `src/libs/ui-tokens`), los componentes de `ui-sil` y las composiciones de `mdm-app/presentation/common` que ya pinta MDM. Hereda sin cambios las reglas de [UI-MDM-001 §1](./especificacion-ui-mdm-001.es.md#1-propósito-y-relación-con-el-sistema-de-diseño-compartido): solo alias semánticos (`bg-surface`, `text-on-surface-variant`…), ningún literal de color ni valor entre corchetes en `.tsx`, todo fondo con su `on-*`, un solo botón relleno por vista, pesos 400 y 500, espaciado en la escala de 4 dp, sombras `shadow-level-*`, estado nunca solo por color, layout por _window size class_ y **ocultar una acción no es control de acceso** (ADR-0165: el servidor decide y la UI pinta el `403`).
+**Un solo sistema de diseño.** La geografía no tiene sistema visual propio. Consume la cadena de tokens de [UI-SIL-001 §3.1](../especificacion-ui-sistema-diseno-sil-001.es.md#31-la-cadena-de-tokens-y-su-origen) (ADR-0110: Material Design 3 como sistema de tokens sobre Tailwind v4 en modo CSS-first, generados con Style Dictionary en `src/libs/ui-tokens`), los componentes de `ui-sil` y las composiciones de `mdm-app/presentation/common` que ya pinta MDM. Hereda sin cambios las reglas de [UI-MDM-001 §1](./especificacion-ui-mdm-001.es.md#1-propósito-y-relación-con-el-sistema-de-diseño-compartido): solo alias semánticos (`bg-surface`, `text-on-surface-variant`…), ningún literal de color ni valor entre corchetes en `.tsx`, todo fondo con su `on-*`, un solo botón relleno por vista, pesos 400 y 500, espaciado en la escala de 4 dp, sombras `shadow-level-*`, estado nunca solo por color, layout por _window size class_ y **ocultar una acción no es control de acceso** (ADR-0165: el servidor decide y la UI pinta el `403`).
 
 | Capa | Dónde vive | Qué hace la geografía |
 | :--- | :--- | :--- |
@@ -34,7 +34,7 @@ Fija **cómo se ve y de qué piezas se compone** el destino «Geografía» de `m
 | Composiciones comunes de MDM | `src/libs/mdm-app/src/presentation/common` | Reutiliza (§5.2); amplía una (`AsyncCombobox`, §5.3) |
 | Composiciones de geografía | `src/libs/mdm-app/src/presentation/features/geography` (a crear) | Las crea solo como composición de lo anterior (§5.3) |
 
-**Tokens nuevos: ninguno de sistema.** Todos los estados de §2 se resuelven con los seis tonos que ya pinta `StatusTag` y con roles existentes. Solo se justifican **dos tokens de componente locales** en `src/libs/mdm-app/src/mdm-tokens.css`, el mismo archivo y la misma regla que `--mdm-establishment-list-width` ([SU-UI-MDM-01](./especificacion-ui-mdm-001.es.md#72-supuestos), [G-583](../../GAPS.md)):
+**Tokens nuevos: ninguno de sistema.** Todos los estados de §2 se resuelven con los seis tonos que ya pinta `StatusTag` y con roles existentes. Solo se justifican **dos tokens de componente locales** en `src/libs/mdm-app/src/mdm-tokens.css`, el mismo archivo y la misma regla que `--mdm-establishment-list-width` ([SU-UI-MDM-01](./especificacion-ui-mdm-001.es.md#72-supuestos), [G-583](../../../GAPS.md)):
 
 | Token | Valor | Origen | Uso |
 | :--- | :--- | :--- | :--- |
@@ -62,7 +62,7 @@ Iconos: nombres de Material Symbols. Sin marca, ya existen en `Icon.tsx` de `ui-
 
 ### 2.1 Estado del lugar
 
-Fuente: `status` (`Active`, `Inactive`, `Historical`) de las vistas `minimal`, `path` y `full` ([API-MDM-003 §4.3](../03-construccion/contrato-api-geografia-mdm-003.es.md#43-vistas-de-la-ficha-pl-04-y-listas)) y `placeStatus` de PL-02. Texto en masculino («el lugar»); para `Country` el estado `Historical` se dice «Retirado» ([UX-MDM-002 §5.5](./especificacion-ux-geografia-mdm-001.es.md#55-p-geo-03--países)).
+Fuente: `status` (`Active`, `Inactive`, `Historical`) de las vistas `minimal`, `path` y `full` ([API-MDM-003 §4.3](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#43-vistas-de-la-ficha-pl-04-y-listas)) y `placeStatus` de PL-02. Texto en masculino («el lugar»); para `Country` el estado `Historical` se dice «Retirado» ([UX-MDM-002 §5.5](./especificacion-ux-geografia-mdm-001.es.md#55-p-geo-03--países)).
 
 | Valor | Texto | Tono | Icono | Por qué |
 | :--- | :--- | :--- | :--- | :--- |
@@ -75,7 +75,7 @@ UX pide «icono de reloj» para histórico; `history` es el reloj con flecha de 
 
 ### 2.2 Uso interno por licencia
 
-Fuente: `license.redistribution` agregado de la ficha `full` y `license` de cada código, nombre y punto (`InternalOnly`, `Redistributable`, `RedistributableWithAttribution`; [API-MDM-003 §8.3](../03-construccion/contrato-api-geografia-mdm-003.es.md#83-licencias-uso-interno-no-redistribuible)). Es una **restricción de licencia, no de seguridad** ([UX-MDM-002 §6.1](./especificacion-ux-geografia-mdm-001.es.md#61-vocabulario)): no lleva `block` ni `error`.
+Fuente: `license.redistribution` agregado de la ficha `full` y `license` de cada código, nombre y punto (`InternalOnly`, `Redistributable`, `RedistributableWithAttribution`; [API-MDM-003 §8.3](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#83-licencias-uso-interno-no-redistribuible)). Es una **restricción de licencia, no de seguridad** ([UX-MDM-002 §6.1](./especificacion-ux-geografia-mdm-001.es.md#61-vocabulario)): no lleva `block` ni `error`.
 
 | Valor | Texto | Tono | Icono | Dónde |
 | :--- | :--- | :--- | :--- | :--- |
@@ -83,11 +83,11 @@ Fuente: `license.redistribution` agregado de la ficha `full` y `license` de cada
 | `RedistributableWithAttribution` | Con atribución | `quiet` | `info` | Solo en «Fuente y licencia», con el `attributionText` |
 | `Redistributable` | — | — | — | No se pinta: lo nominal calla |
 
-**Hallazgo.** El contrato carga como `InternalOnly` **todas** las fuentes iniciales salvo `ORG` (ISO, UNECE, INEI, RENIEC, SUNAT, SERPOST; [API-MDM-003 §3.9](../03-construccion/contrato-api-geografia-mdm-003.es.md#39-catálogo-de-esquemas-de-código-y-fuentes)), mientras UX la limita a UN/LOCODE e ISO 3166-2 (US-GEO-016). Con el contrato, casi todas las filas llevarían «Uso interno» y la marca deja de distinguir. **Regla de UI:** cuando todas las filas de una lista la comparten, se dice **una vez** en una banda `LicenseNotice` sobre la lista (con el texto de UX §5.6) y la fila no la repite; cuando la lista mezcla licencias, cada fila afectada lleva la etiqueta (**SUPUESTO [SU-UI-GEO-02](#72-supuestos)**, [G-636](#73-gaps-propuestos)). La ficha y la fila de código la llevan siempre.
+**Hallazgo.** El contrato carga como `InternalOnly` **todas** las fuentes iniciales salvo `ORG` (ISO, UNECE, INEI, RENIEC, SUNAT, SERPOST; [API-MDM-003 §3.9](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#39-catálogo-de-esquemas-de-código-y-fuentes)), mientras UX la limita a UN/LOCODE e ISO 3166-2 (US-GEO-016). Con el contrato, casi todas las filas llevarían «Uso interno» y la marca deja de distinguir. **Regla de UI:** cuando todas las filas de una lista la comparten, se dice **una vez** en una banda `LicenseNotice` sobre la lista (con el texto de UX §5.6) y la fila no la repite; cuando la lista mezcla licencias, cada fila afectada lleva la etiqueta (**SUPUESTO [SU-UI-GEO-02](#72-supuestos)**, [G-636](#73-gaps-propuestos)). La ficha y la fila de código la llevan siempre.
 
 ### 2.3 Sucesión
 
-Fuente: `status` de SU-01 y SU-03 (`Proposed`, `Approved`, `Applied`, `Rejected`) y `appliedParticipantCount` ([API-MDM-003 §3.5](../03-construccion/contrato-api-geografia-mdm-003.es.md#35-sucesiones-territoriales)). Texto en femenino («la sucesión»).
+Fuente: `status` de SU-01 y SU-03 (`Proposed`, `Approved`, `Applied`, `Rejected`) y `appliedParticipantCount` ([API-MDM-003 §3.5](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#35-sucesiones-territoriales)). Texto en femenino («la sucesión»).
 
 | Valor | Texto | Tono | Icono | Por qué |
 | :--- | :--- | :--- | :--- | :--- |
@@ -112,7 +112,7 @@ Fuente: `reviewStatus` de SU-06 (`Pending`, `Reassigned`, `Kept`; `AddressReview
 
 ### 2.5 Importación: lote
 
-Fuente: `status` de IM-01 e IM-03 (nueve valores de `ImportStatus`, [API-MDM-003 §3.8](../03-construccion/contrato-api-geografia-mdm-003.es.md#38-importaciones)). UX nombra seis estados ([§5.8](./especificacion-ux-geografia-mdm-001.es.md#58-p-geo-06--importaciones)); la UI agrupa los del contrato en esos seis y añade uno que UX no prevé. Texto en masculino («el lote»).
+Fuente: `status` de IM-01 e IM-03 (nueve valores de `ImportStatus`, [API-MDM-003 §3.8](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#38-importaciones)). UX nombra seis estados ([§5.8](./especificacion-ux-geografia-mdm-001.es.md#58-p-geo-06--importaciones)); la UI agrupa los del contrato en esos seis y añade uno que UX no prevé. Texto en masculino («el lote»).
 
 | Valor del contrato | Texto | Tono | Icono | Nota |
 | :--- | :--- | :--- | :--- | :--- |
@@ -126,7 +126,7 @@ Fuente: `status` de IM-01 e IM-03 (nueve valores de `ImportStatus`, [API-MDM-003
 
 ### 2.6 Importación: diferencias
 
-Fuente: `kind`, `requiresDecision`, `decision` (`Accept`, `Exclude`) y `applyStatus` de `ImportDiff` ([API-MDM-003 §5.7](../03-construccion/contrato-api-geografia-mdm-003.es.md#57-esquema-de-código-fuente-y-lote)). El **tipo** es una categoría, no un estado: va como etiqueta `quiet` (sin contenedor) para no competir con la decisión; la **decisión** es el estado de la fila.
+Fuente: `kind`, `requiresDecision`, `decision` (`Accept`, `Exclude`) y `applyStatus` de `ImportDiff` ([API-MDM-003 §5.7](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#57-esquema-de-código-fuente-y-lote)). El **tipo** es una categoría, no un estado: va como etiqueta `quiet` (sin contenedor) para no competir con la decisión; la **decisión** es el estado de la fila.
 
 | Tipo (`kind`) | Texto | Tono | Icono |
 | :--- | :--- | :--- | :--- |
@@ -154,7 +154,7 @@ Fuente: `kind`, `requiresDecision`, `decision` (`Accept`, `Exclude`) y `applySta
 
 ### 2.7 UN/LOCODE: estado y funciones
 
-Fuente: `tradeLocation` de TL-03 (`functions[]`, `uneceStatus`, `uneceStatusDate`, `usableInTradeDocuments`; [API-MDM-003 §3.6](../03-construccion/contrato-api-geografia-mdm-003.es.md#36-lugares-de-comercio-exterior-y-lugares-propios)).
+Fuente: `tradeLocation` de TL-03 (`functions[]`, `uneceStatus`, `uneceStatusDate`, `usableInTradeDocuments`; [API-MDM-003 §3.6](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#36-lugares-de-comercio-exterior-y-lugares-propios)).
 
 **Válido para documentos** es el único estado con etiqueta (derivado por el servidor, RN-GEO-08):
 
@@ -165,7 +165,7 @@ Fuente: `tradeLocation` de TL-03 (`functions[]`, `uneceStatus`, `uneceStatusDate
 
 `false` no lleva `block`: con el filtro «Solo válidos para documentos» apagado puede ser la mitad de la lista, y el rojo en cada fila taparía las excepciones reales. El texto lo dice todo.
 
-**Estado UNECE** como texto `body-medium` con el código en `tabular-nums` y su significado («AI · Adoptado por un organismo internacional»), sin etiqueta: es un dato de la fuente, no un estado de MDM. Los significados se toman de la publicación de UNECE y quedan **POR VERIFICAR** antes de la carga (**SUPUESTO [SU-UI-GEO-06](#72-supuestos)**; el conjunto utilizable es [G-628](../../GAPS.md)).
+**Estado UNECE** como texto `body-medium` con el código en `tabular-nums` y su significado («AI · Adoptado por un organismo internacional»), sin etiqueta: es un dato de la fuente, no un estado de MDM. Los significados se toman de la publicación de UNECE y quedan **POR VERIFICAR** antes de la carga (**SUPUESTO [SU-UI-GEO-06](#72-supuestos)**; el conjunto utilizable es [G-628](../../../GAPS.md)).
 
 **Funciones** como lista en línea (`<ul>` con elementos separados por « · », `body-medium`), siempre con texto y nunca con el dígito UNECE solo:
 
@@ -215,7 +215,7 @@ Calculado con WCAG 2.2 sobre los valores actuales de `colors.generated.css` (cla
 | `secondary` / `secondary-container` | Anillo de foco sobre el nodo seleccionado | 3 | 5,01 | 5,46 | Cumple |
 | `outline` / `secondary-container` | Borde de `outline` (histórico) en el nodo seleccionado | 3 | 3,47 | **2,95** | **No cumple en oscuro** |
 
-**Regla heredada.** Un lugar histórico seleccionado en el árbol o en la lista-detalle pinta su etiqueta con `StatusTag onSelected` (borde `on-secondary-container`, 7,20:1), como ya hace MDM ([DV-04 de UI-MDM-001](./especificacion-ui-mdm-001.es.md#71-desviaciones), [G-582](../../GAPS.md)). **Por verificar:** los pares de la insignia de pendientes de §3.1 (`on-error` / `error`, 6,46:1 y 7,72:1 según [UI-SIL-001 §3.3](./especificacion-ui-sistema-diseno-sil-001.es.md#33-contraste-calculado-wcag-22), no recalculados aquí) y ampliar `contrast.test.ts` con `primary` / `secondary-container` y `outline` / `secondary-container` ([G-587](../../GAPS.md)).
+**Regla heredada.** Un lugar histórico seleccionado en el árbol o en la lista-detalle pinta su etiqueta con `StatusTag onSelected` (borde `on-secondary-container`, 7,20:1), como ya hace MDM ([DV-04 de UI-MDM-001](./especificacion-ui-mdm-001.es.md#71-desviaciones), [G-582](../../../GAPS.md)). **Por verificar:** los pares de la insignia de pendientes de §3.1 (`on-error` / `error`, 6,46:1 y 7,72:1 según [UI-SIL-001 §3.3](../especificacion-ui-sistema-diseno-sil-001.es.md#33-contraste-calculado-wcag-22), no recalculados aquí) y ampliar `contrast.test.ts` con `primary` / `secondary-container` y `outline` / `secondary-container` ([G-587](../../../GAPS.md)).
 
 ## 3. Anatomía por pantalla y window size class
 
@@ -233,7 +233,7 @@ Traduce a componentes M3 los wireframes de texto de [UX-MDM-002 §5](./especific
 | Título de página | `h1` | Cada pantalla | `headline-small-emphasized` desde `medium`; en `compact`, en la barra (`title-large-emphasized`). En P-GEO-02, el nombre oficial; en P-GEO-09, «Sucesión: {efecto}» |
 | Margen y separaciones | — | Cada pantalla | Como [UI-MDM-001 §3.1](./especificacion-ui-mdm-001.es.md#31-marco-común): `px-4` en `compact`, `medium:px-6`; `gap-8` entre secciones, `gap-6` entre grupos, `gap-4` entre campos, `gap-2` entre controles |
 
-**Tipografía propia de la geografía** (escala de [UI-SIL-001 §3.4](./especificacion-ui-sistema-diseno-sil-001.es.md#34-tipografía), sin estilos nuevos): códigos (ubigeo, UN/LOCODE, ISO, `ORG-SITE`), coordenadas, fechas y recuentos en `tabular-nums`; nombres oficiales **tal como los publica la autoridad**, sin transformar mayúsculas (`normal-case`); ruta legible en `body-small` `on-surface-variant`.
+**Tipografía propia de la geografía** (escala de [UI-SIL-001 §3.4](../especificacion-ui-sistema-diseno-sil-001.es.md#34-tipografía), sin estilos nuevos): códigos (ubigeo, UN/LOCODE, ISO, `ORG-SITE`), coordenadas, fechas y recuentos en `tabular-nums`; nombres oficiales **tal como los publica la autoridad**, sin transformar mayúsculas (`normal-case`); ruta legible en `body-small` `on-surface-variant`.
 
 ### 3.2 P-GEO-01 — Lugares: búsqueda y explorador
 
@@ -306,7 +306,7 @@ La ruta de las migas va de la raíz a la hoja («Perú › Lima › Lima › Mir
 | Códigos | `CodeList` (nuevo): tabla de una línea (`SECTION_TABLE`) en `medium` o más, tarjetas en `compact` | Columnas Esquema, Valor (`tabular-nums`), Autoridad, Vigencia («desde 01/01/1990»), Estado (§2.8: vigente o vencido + «Canónico» + «Uso interno»), acciones por fila (`ActionMenu` «Más acciones del código Ubigeo RENIEC 150122»: «Vencer»). `SectionToolbar` con `Switch` «Mostrar vencidos» y botón tonal «Agregar código» |
 | Correspondencias | Tabla de sección | Columnas Desde (esquema y valor), Tipo dicho en frase («es parte de»), Hacia, Vigencia; fila con la frase completa en `body-small` debajo en `medium` |
 | Comercio exterior | `dl` + lista de lugares propios | UN/LOCODE, funciones (§2.7), estado UNECE en texto, «Válido para documentos» (§2.7), IATA; lugares propios como lista con código `ORG-SITE`, tipo y enlace; botón tonal «Nuevo lugar propio» |
-| Punto de referencia | `dl` | Latitud y longitud en grados decimales con seis decimales `tabular-nums`, precisión en texto («Localidad»), fuente («Punto de referencia de UN/LOCODE») y «Uso interno»; sin mapa ([G-634](../../GAPS.md)) |
+| Punto de referencia | `dl` | Latitud y longitud en grados decimales con seis decimales `tabular-nums`, precisión en texto («Localidad»), fuente («Punto de referencia de UN/LOCODE») y «Uso interno»; sin mapa ([G-634](../../../GAPS.md)) |
 | Sucesión | Lista `<ol>` de sucesiones del lugar | Por elemento: tipo y efecto en una frase, norma legal, fecha de efecto `tabular-nums`, `StatusTag` de la sucesión (§2.3) y enlace a P-GEO-09 |
 | Fuente y licencia | `dl` + `LicenseNotice` | Fuente, versión, fecha de corte, lote (enlace a P-GEO-07), licencia en texto y su efecto |
 | Historial | _List_ en línea de tiempo (como `PartyHistoryList`) | Elemento de 56 dp: icono `history`, texto `body-medium` «{qué} por {quién}», fecha y fuente `body-small` `tabular-nums` |
@@ -361,7 +361,7 @@ flowchart TD
 | Direcciones afectadas | `h2` + `LinearProgress` + `SectionToolbar` (`FilterChip` Decisión, botón tonal «Revisar la siguiente pendiente») + tabla de sección | Columnas: Organización o establecimiento (enlace a la ficha de la Party), Dirección, Origen, Decisión (§2.4), Por y cuándo. **Sin casillas de selección ni acción masiva** (D-048 (3)) |
 | Revisión una a una | D-GEO-11 (§3.8) | Se abre desde «Revisar la siguiente pendiente» o desde el menú de la fila |
 
-El contrato solo devuelve **identificadores** de la dirección (`partyId`, `establishmentId`, `currentPlaceId`; [API-MDM-003 §5.6](../03-construccion/contrato-api-geografia-mdm-003.es.md#56-sucesión-su-02-su-04-su-07)); el nombre de la organización y el texto de la dirección se leen de API-MDM-002 por fila. Mientras cargan, la celda muestra `Skeleton`; si fallan, «No pudimos cargar esta dirección» y la fila sigue revisable por su identificador ([G-637](#73-gaps-propuestos)).
+El contrato solo devuelve **identificadores** de la dirección (`partyId`, `establishmentId`, `currentPlaceId`; [API-MDM-003 §5.6](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#56-sucesión-su-02-su-04-su-07)); el nombre de la organización y el texto de la dirección se leen de API-MDM-002 por fila. Mientras cargan, la celda muestra `Skeleton`; si fallan, «No pudimos cargar esta dirección» y la fila sigue revisable por su identificador ([G-637](#73-gaps-propuestos)).
 
 ### 3.8 Diálogos y hojas (D-GEO-01 a D-GEO-14)
 
@@ -397,7 +397,7 @@ Todos con `ModalDialog` de `ui-sil` a través de `FormSheet` y `ConfirmDialog` d
 
 ### 4.1 Estados interactivos (capas de estado)
 
-Se derivan de las capas de [UI-SIL-001 §3.9](./especificacion-ui-sistema-diseno-sil-001.es.md#39-capas-de-estado) (`--md-sys-state-*-opacity`, utilidad `state-layer`), como en [UI-MDM-001 §4.1](./especificacion-ui-mdm-001.es.md#41-estados-interactivos-capas-de-estado), cuya tabla se aplica tal cual a botones, campos, pestañas, chips, interruptores, menús y filas. La geografía añade cuatro piezas interactivas:
+Se derivan de las capas de [UI-SIL-001 §3.9](../especificacion-ui-sistema-diseno-sil-001.es.md#39-capas-de-estado) (`--md-sys-state-*-opacity`, utilidad `state-layer`), como en [UI-MDM-001 §4.1](./especificacion-ui-mdm-001.es.md#41-estados-interactivos-capas-de-estado), cuya tabla se aplica tal cual a botones, campos, pestañas, chips, interruptores, menús y filas. La geografía añade cuatro piezas interactivas:
 
 | Componente | Enabled | Hover (8 %, solo `hover: hover`) | Focused (10 % + anillo 3 dp `secondary`) | Pressed (10 %) | Disabled | Otros |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -428,11 +428,11 @@ Textos de [UX-MDM-002 §5 y §6](./especificacion-ux-geografia-mdm-001.es.md#6-m
 | `PlacePicker` (D-GEO-12) | «Buscando…» en la lista (`aria-busy`) | Opción «No pudimos buscar. Reintentar» | «Ningún lugar coincide…» | — | Campo `readOnly` con la ruta |
 | Insignia de pendientes | No se pinta hasta tener el número | No se pinta (no se inventa un cero) | No se pinta | No se pinta | — |
 
-**Ocultar no es control de acceso** (ADR-0165). La matriz rol × acción de [UX-MDM-002 §2.2](./especificacion-ux-geografia-mdm-001.es.md#22-matriz-rol--acción) y los tres permisos supuestos del [contrato §8.2](../03-construccion/contrato-api-geografia-mdm-003.es.md#82-autorización-tres-permisos) (`geo.read`, `geo.maintain`, `geo.approve`, [G-622](../../GAPS.md)) sirven solo para **no ofrecer** lo que no se puede hacer. El servidor decide, y todo `403` (`auth.forbidden` o `geo.license.restricted`) se pinta aunque la UI hubiera ofrecido la acción. Las dos fuentes discrepan en quién resuelve direcciones afectadas (UX: analista y responsable; contrato: solo **A**): la UI ofrece la acción a quien tenga `geo.approve` y pinta el `403` si el servidor cambia de criterio ([G-635](#73-gaps-propuestos)).
+**Ocultar no es control de acceso** (ADR-0165). La matriz rol × acción de [UX-MDM-002 §2.2](./especificacion-ux-geografia-mdm-001.es.md#22-matriz-rol--acción) y los tres permisos supuestos del [contrato §8.2](../../03-construccion/MDM/contrato-api-geografia-mdm-003.es.md#82-autorización-tres-permisos) (`geo.read`, `geo.maintain`, `geo.approve`, [G-622](../../../GAPS.md)) sirven solo para **no ofrecer** lo que no se puede hacer. El servidor decide, y todo `403` (`auth.forbidden` o `geo.license.restricted`) se pinta aunque la UI hubiera ofrecido la acción. Las dos fuentes discrepan en quién resuelve direcciones afectadas (UX: analista y responsable; contrato: solo **A**): la UI ofrece la acción a quien tenga `geo.approve` y pinta el `403` si el servidor cambia de criterio ([G-635](#73-gaps-propuestos)).
 
 ## 5. Inventario de componentes
 
-Rutas relativas a la raíz del repositorio. Lo de `ui-sil` se importa desde `@sil/ui` (`src/libs/ui-sil/src/index.ts`, que también reexporta `patterns/index.ts`). `mdm-app` no importa `sil-app` (frontera de [D-026](../../DECISIONS.md#decisiones-locales)).
+Rutas relativas a la raíz del repositorio. Lo de `ui-sil` se importa desde `@sil/ui` (`src/libs/ui-sil/src/index.ts`, que también reexporta `patterns/index.ts`). `mdm-app` no importa `sil-app` (frontera de [D-026](../../../DECISIONS.md#decisiones-locales)).
 
 ### 5.1 Reutilizados de `ui-sil` y `suite-header`
 
@@ -483,7 +483,7 @@ Rutas relativas a la raíz del repositorio. Lo de `ui-sil` se importa desde `@si
 
 ### 5.3 Componentes nuevos en `mdm-app`
 
-En `src/libs/mdm-app/src/presentation/features/geography` (identificadores en inglés, [D-025](../../DECISIONS.md#decisiones-locales)). Ninguno introduce color ni medida: componen §5.1 y §5.2 con alias semánticos y los dos tokens locales de §1.
+En `src/libs/mdm-app/src/presentation/features/geography` (identificadores en inglés, [D-025](../../../DECISIONS.md#decisiones-locales)). Ninguno introduce color ni medida: componen §5.1 y §5.2 con alias semánticos y los dos tokens locales de §1.
 
 | Componente | Props principales | ARIA y comportamiento |
 | :--- | :--- | :--- |
@@ -518,7 +518,7 @@ En `src/libs/mdm-app/src/presentation/features/geography` (identificadores en in
 
 ## 6. Accesibilidad verificable
 
-Criterios **binarios** (se cumple o no) que concretan [UX-MDM-002 §7](./especificacion-ux-geografia-mdm-001.es.md#7-accesibilidad-wcag-22-aa) por componente. Se suman a AC-01 a AC-29 de [UI-MDM-001 §6](./especificacion-ui-mdm-001.es.md#6-accesibilidad-verificable), que siguen vigentes para las piezas compartidas (tablas, diálogos, campos, resumen de errores, reflujo, zoom, movimiento reducido, títulos). WCAG 2.2 AA es el piso; objetivo táctil de 48 × 48 dp con 8 dp de separación (ADR-0110). «Cómo»: **A** automática (Vitest + Testing Library, o Playwright con axe), **M** manual con teclado y lector de pantalla ([G-633](../../GAPS.md); la parte automática amplía [G-587](../../GAPS.md)).
+Criterios **binarios** (se cumple o no) que concretan [UX-MDM-002 §7](./especificacion-ux-geografia-mdm-001.es.md#7-accesibilidad-wcag-22-aa) por componente. Se suman a AC-01 a AC-29 de [UI-MDM-001 §6](./especificacion-ui-mdm-001.es.md#6-accesibilidad-verificable), que siguen vigentes para las piezas compartidas (tablas, diálogos, campos, resumen de errores, reflujo, zoom, movimiento reducido, títulos). WCAG 2.2 AA es el piso; objetivo táctil de 48 × 48 dp con 8 dp de separación (ADR-0110). «Cómo»: **A** automática (Vitest + Testing Library, o Playwright con axe), **M** manual con teclado y lector de pantalla ([G-633](../../../GAPS.md); la parte automática amplía [G-587](../../../GAPS.md)).
 
 | ID | Componente | Criterio (sí o no) | WCAG | Cómo |
 | :--- | :--- | :--- | :--- | :--- |
@@ -564,18 +564,18 @@ Criterios **binarios** (se cumple o no) que concretan [UX-MDM-002 §7](./especif
 | DV-GEO-04 | «Uso interno» se dice una vez por lista cuando todas las filas lo comparten | UX-MDM-002 US-GEO-016 y §5.3 (etiqueta en cada resultado) | Con el contrato casi todo es `InternalOnly` (§2.2) |
 | DV-GEO-05 | D-GEO-10 se separa en dos confirmaciones (aprobar; rechazar con motivo) | UX-MDM-002 §6.3 (tres botones en un diálogo) | Un verbo por confirmación y foco inicial inequívoco en «Cancelar» |
 
-Heredadas sin cambios: DV-01 a DV-04 de [UI-MDM-001 §7.1](./especificacion-ui-mdm-001.es.md#71-desviaciones) (tabla como composición, `success` y `warning` provisionales, aviso neutro en `surface-container-low`, `outline` sobre selección). La forma expresiva de M3 Expressive no se adopta ([G-237](../../GAPS.md)).
+Heredadas sin cambios: DV-01 a DV-04 de [UI-MDM-001 §7.1](./especificacion-ui-mdm-001.es.md#71-desviaciones) (tabla como composición, `success` y `warning` provisionales, aviso neutro en `surface-container-low`, `outline` sobre selección). La forma expresiva de M3 Expressive no se adopta ([G-237](../../../GAPS.md)).
 
 ### 7.2 Supuestos
 
 | ID | Supuesto | Dónde se usa | Gap |
 | :--- | :--- | :--- | :--- |
-| SU-UI-GEO-01 | Dos tokens de componente locales (`--mdm-tree-pane-width`, `--mdm-list-pane-width`) en `mdm-tokens.css` son aceptables sin pasar por `ui-tokens`, y el árbol no comparte token con la lista de establecimientos aunque midan lo mismo | §1, §3.2, §3.6 | [G-583](../../GAPS.md) |
+| SU-UI-GEO-01 | Dos tokens de componente locales (`--mdm-tree-pane-width`, `--mdm-list-pane-width`) en `mdm-tokens.css` son aceptables sin pasar por `ui-tokens`, y el árbol no comparte token con la lista de establecimientos aunque midan lo mismo | §1, §3.2, §3.6 | [G-583](../../../GAPS.md) |
 | SU-UI-GEO-02 | «Uso interno» una vez por lista cuando todas las filas lo comparten cumple la intención de US-GEO-016 | §2.2, AC-GEO-26 | [G-636](#73-gaps-propuestos) |
 | SU-UI-GEO-03 | El progreso de direcciones como texto sustituye al estado «Revisada» de UX | §2.3, §3.5 | [G-635](#73-gaps-propuestos) |
 | SU-UI-GEO-04 | «Dejar pendiente» no guarda nada (el contrato no admite nota sin decisión) | §2.4, D-GEO-11 | [G-635](#73-gaps-propuestos) |
 | SU-UI-GEO-05 | `AppliedWithErrors` se dice «Aplicado con errores» con tono `attention` | §2.5 | [G-635](#73-gaps-propuestos) |
-| SU-UI-GEO-06 | Los significados en español de los estados UNECE se toman de la publicación de UNECE; están POR VERIFICAR | §2.7 | [G-628](../../GAPS.md) |
+| SU-UI-GEO-06 | Los significados en español de los estados UNECE se toman de la publicación de UNECE; están POR VERIFICAR | §2.7 | [G-628](../../../GAPS.md) |
 | SU-UI-GEO-07 | Buscar al enviar es suficiente en P-GEO-01; en `PlacePicker`, búsqueda al escribir con 300 ms y 2 caracteres | §3.2, DV-GEO-02 | — |
 | SU-UI-GEO-08 | Ningún nivel del catálogo inicial del Perú supera 100 hijos; el nodo «Cargar más» queda para otros países | §3.3 | — |
 | SU-UI-GEO-09 | El árbol solo contiene países y divisiones; comercio exterior y lugares propios se ven en la tabla de hijos y en P-GEO-04 | §3.3 | — |
@@ -585,7 +585,7 @@ Se heredan los supuestos de UX que la UI pinta, en especial [SU-GEO-02](./especi
 
 ### 7.3 Gaps propuestos
 
-Propuestos para [GAPS.md](../../GAPS.md) en el rango **G-635 a G-639**. Este documento no edita `GAPS.md`: las filas las registra quien integre el cambio.
+Propuestos para [GAPS.md](../../../GAPS.md) en el rango **G-635 a G-639**. Este documento no edita `GAPS.md`: las filas las registra quien integre el cambio.
 
 | Gap | Resumen |
 | :--- | :--- |
@@ -595,14 +595,14 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango **G-635 a G-639**. Este doc
 | G-638 | Faltan iconos de estado: `pending`, `add_circle`, `remove_circle` y `call_split` en `MdmIcon`; el icono `public` del destino «Geografía» ya se incorporó a `Icon.tsx` de `ui-sil`. Sin los iconos pendientes, algunas etiquetas pierden el refuerzo de forma |
 | G-639 | `mdm-app/common` mantiene copias locales de piezas que `ui-sil` ya exporta (`Tag` frente a `StatusTag`, `EmptyState`, `ErrorSummary`, `ConfirmDialog`; sus comentarios dicen que no existen en `ui-sil`), y `AsyncCombobox` no admite segunda línea en las opciones; la geografía multiplicaría el uso de ambas variantes si no se decide antes cuál es la canónica |
 
-Filas propuestas para [GAPS.md](../../GAPS.md) (enlaces desde la raíz):
+Filas propuestas para [GAPS.md](../../../GAPS.md) (enlaces desde la raíz):
 
 ```text
-| G-635 | UX y contrato de la geografía discrepan en lo que la UI pinta: ciclo del lote, estado «Revisada» y «Dejar pendiente con nota» de la sucesión, diferencias sin decisión exigida, `geo.import.stale`, motivo al rechazar una diferencia y permiso para resolver direcciones afectadas ([UI-MDM-002](./docs/02-diseno/especificacion-ui-geografia-mdm-001.es.md) §2.3 a §2.6 y §4.2; [UX-MDM-002](./docs/02-diseno/especificacion-ux-geografia-mdm-001.es.md) §5.8 a §5.11; [API-MDM-003](./docs/03-construccion/contrato-api-geografia-mdm-003.es.md) §3.5, §3.8 y §8.2) | Alta | Baja | Pendiente | SDLC-Diseno | — | 2026-10-24 |
-| G-636 | El contrato marca `InternalOnly` casi todas las fuentes iniciales y UX limita «Uso interno» a UN/LOCODE e ISO 3166-2; la marca por fila deja de distinguir y falta la regla de presentación ([UI-MDM-002](./docs/02-diseno/especificacion-ui-geografia-mdm-001.es.md) §2.2, SU-UI-GEO-02; [API-MDM-003](./docs/03-construccion/contrato-api-geografia-mdm-003.es.md) §3.9 y §8.3; [G-616](./GAPS.md)) | Media | Baja | Pendiente | SDLC-Diseno | — | 2026-10-24 |
-| G-637 | Las direcciones afectadas por una sucesión solo traen identificadores; pintar organización y dirección exige una lectura de Party por fila sin operación por lotes ([UI-MDM-002](./docs/02-diseno/especificacion-ui-geografia-mdm-001.es.md) §3.7; [API-MDM-003](./docs/03-construccion/contrato-api-geografia-mdm-003.es.md) §5.6 y §8.2; [API-MDM-002](./docs/03-construccion/contrato-api-party-mdm-002.es.md)) | Media | Media | Pendiente | Arq-Rendimiento | — | 2026-10-24 |
-| G-638 | Faltan iconos para la geografía: `public` en `Icon.tsx` de `ui-sil` para el destino del riel y `pending`, `add_circle`, `remove_circle` y `call_split` en `MdmIcon` para los estados ([UI-MDM-002](./docs/02-diseno/especificacion-ui-geografia-mdm-001.es.md) §2 y §3.1; amplía [G-581](./GAPS.md)) | Baja | Baja | Pendiente | SDLC-Construccion | — | 2026-10-24 |
-| G-639 | `mdm-app/common` duplica piezas que `ui-sil` ya exporta (`Tag`, `EmptyState`, `ErrorSummary`, `ConfirmDialog`) y `AsyncCombobox` no admite segunda línea en las opciones; falta decidir la versión canónica antes de que la geografía las multiplique ([UI-MDM-002](./docs/02-diseno/especificacion-ui-geografia-mdm-001.es.md) §5.2 y §5.3; [G-580](./GAPS.md), [G-586](./GAPS.md)) | Media | Media | Pendiente | Arq-Mantenibilidad | — | 2026-10-24 |
+| G-635 | UX y contrato de la geografía discrepan en lo que la UI pinta: ciclo del lote, estado «Revisada» y «Dejar pendiente con nota» de la sucesión, diferencias sin decisión exigida, `geo.import.stale`, motivo al rechazar una diferencia y permiso para resolver direcciones afectadas ([UI-MDM-002](../especificacion-ui-geografia-mdm-001.es.md) §2.3 a §2.6 y §4.2; [UX-MDM-002](../especificacion-ux-geografia-mdm-001.es.md) §5.8 a §5.11; [API-MDM-003](../../03-construccion/contrato-api-geografia-mdm-003.es.md) §3.5, §3.8 y §8.2) | Alta | Baja | Pendiente | SDLC-Diseno | — | 2026-10-24 |
+| G-636 | El contrato marca `InternalOnly` casi todas las fuentes iniciales y UX limita «Uso interno» a UN/LOCODE e ISO 3166-2; la marca por fila deja de distinguir y falta la regla de presentación ([UI-MDM-002](../especificacion-ui-geografia-mdm-001.es.md) §2.2, SU-UI-GEO-02; [API-MDM-003](../../03-construccion/contrato-api-geografia-mdm-003.es.md) §3.9 y §8.3; [G-616](../GAPS.md)) | Media | Baja | Pendiente | SDLC-Diseno | — | 2026-10-24 |
+| G-637 | Las direcciones afectadas por una sucesión solo traen identificadores; pintar organización y dirección exige una lectura de Party por fila sin operación por lotes ([UI-MDM-002](../especificacion-ui-geografia-mdm-001.es.md) §3.7; [API-MDM-003](../../03-construccion/contrato-api-geografia-mdm-003.es.md) §5.6 y §8.2; [API-MDM-002](../../03-construccion/contrato-api-party-mdm-002.es.md)) | Media | Media | Pendiente | Arq-Rendimiento | — | 2026-10-24 |
+| G-638 | Faltan iconos para la geografía: `public` en `Icon.tsx` de `ui-sil` para el destino del riel y `pending`, `add_circle`, `remove_circle` y `call_split` en `MdmIcon` para los estados ([UI-MDM-002](../especificacion-ui-geografia-mdm-001.es.md) §2 y §3.1; amplía [G-581](../GAPS.md)) | Baja | Baja | Pendiente | SDLC-Construccion | — | 2026-10-24 |
+| G-639 | `mdm-app/common` duplica piezas que `ui-sil` ya exporta (`Tag`, `EmptyState`, `ErrorSummary`, `ConfirmDialog`) y `AsyncCombobox` no admite segunda línea en las opciones; falta decidir la versión canónica antes de que la geografía las multiplique ([UI-MDM-002](../especificacion-ui-geografia-mdm-001.es.md) §5.2 y §5.3; [G-580](../GAPS.md), [G-586](../GAPS.md)) | Media | Media | Pendiente | Arq-Mantenibilidad | — | 2026-10-24 |
 ```
 
 ## 8. Historial de cambios
