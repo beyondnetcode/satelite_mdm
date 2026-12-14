@@ -1,4 +1,4 @@
-# Convenciones para agentes — organizacion-unilog
+# Convenciones para agentes — organizacion-ssm
 
 > **Estado:** Activo | **Propietario:** Organización S.A. | **Reglas:** S-16, S-21, SD-07, SD-08
 

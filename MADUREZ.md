@@ -1,4 +1,4 @@
-# MADUREZ.md — organizacion-unilog
+# MADUREZ.md — organizacion-ssm
 
 <!--madurez-mide:real-->
 

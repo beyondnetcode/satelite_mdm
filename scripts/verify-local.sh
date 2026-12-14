@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-# Pipeline de calidad y SEGURIDAD LOCAL-FIRST de organizacion-unilog (MDM).
+# Pipeline de calidad y SEGURIDAD LOCAL-FIRST de organizacion-ssm (Shell Suite Management: anfitrión de la suite y MDM).
 #
 # Misma convención que organizacion-ums (D-018 allí, D-006 aquí; ADR-0106): todos los
 # controles corren en la máquina del desarrollador. El CI de servidor solo corre

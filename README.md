@@ -1,33 +1,45 @@
-# organizacion-unilog
+# organizacion-ssm
 
 <div align="center">
 
 ![Organización](https://img.shields.io/badge/Organización_Arch-003c6b?style=for-the-badge)
-![Perfil](https://img.shields.io/badge/Perfil-single--product-8e44ad?style=for-the-badge)
-![Producto](https://img.shields.io/badge/Producto-SIL-003c6b?style=for-the-badge)
+![Perfil](https://img.shields.io/badge/Perfil-multi--product-8e44ad?style=for-the-badge)
+![Suite](https://img.shields.io/badge/Suite-SSM-003c6b?style=for-the-badge)
+![Sistemas](https://img.shields.io/badge/Sistemas-MDM-0f3e67?style=for-the-badge)
 ![Estado](https://img.shields.io/badge/Estado-Activo-256c27?style=for-the-badge)
 ![Satélite](https://img.shields.io/badge/Sat%C3%A9lite-S--16-042139?style=for-the-badge)
 ![License](https://img.shields.io/badge/License-MIT-informational?style=for-the-badge)
 
 <br/>
 
-**Unilog — Sistema de Servicios Logísticos (SIL) de Organización**<br/>
+**SSM — Shell Suite Management de Organización**<br/>
 Satélite de [`organizacion_arch`](https://github.com/organizacion-peru/organizacion_arch): consume el estándar corporativo, versionado, desde el plugin `organizacion-core`. No lo copia.
 
 > _Operador Logístico Aduanero desde 1978_
 
 </div>
 
-Unilog implementa el sistema **SIL** (Servicios Logísticos), sigla `Ratificada` en el catálogo de la suite. Es **un** sistema desplegable (un Bounded Context); navegación plana `README → Producto → PRDs`.
+**SSM (Shell Suite Management)** es el repositorio de los **sistemas transversales de la suite**: los que comparten todos los sistemas de operación logística y que les dan su caparazón común. Aloja el anfitrión web que compone la suite (inicio de sesión, lanzador de sistemas, cabecera, tema y notificaciones) y, detrás de él, los sistemas de soporte que consume toda la organización. El primero es **MDM**, el maestro de datos: organizaciones y partes con sus roles, establecimientos y geografía de la suite.
+
+Es un satélite **multi-sistema**: cada sistema que se incorpore conserva su sigla, su PRD y sus artefactos, y comparte con los demás el anfitrión, los contratos de la suite, los tokens de diseño y la gobernanza ([D-050](./DECISIONS.md#decisiones-locales)).
 
 | Identidad | |
 | :--- | :--- |
 | Tipo de repositorio (ADR-0069) | `producto` |
-| Perfil | `single-product` |
-| Producto / Sistema | **SIL** — Sistema de Servicios Logísticos |
-| Identidad de sigla | `sistema.yaml` → `sigla: SIL`, `estado_sigla: Ratificada` |
-| Raíz de fuente (ADR-0107) | `src/` |
+| Perfil | `multi-product` — migración desde `single-product` en curso ([D-050](./DECISIONS.md#decisiones-locales), [G-646](./GAPS.md), [G-647](./GAPS.md)) |
+| Suite | **SSM** — Shell Suite Management (sigla por ratificar, [G-646](./GAPS.md)) |
+| Raíz de fuente (ADR-0107) | `src/` (monorepo Nx: .NET 10 y Node.js 24) |
+| Repositorio | [`beyondnetcode/satelite_ssm`](https://github.com/beyondnetcode/satelite_ssm) (antes `satelite_mdm`) |
 | Owner | aarroyo (Organización S.A.) |
+
+## Sistemas de la suite
+
+| Sistema | Qué es | Estado | Código | Entrada |
+| :--- | :--- | :--- | :--- | :--- |
+| **Anfitrión de la suite** | Composición web: inicio de sesión (mock), lanzador, cabecera común, tema y notificaciones | Prototipo contra mock | `src/apps/sil-web`, `src/libs/suite-*`, `src/libs/ui-*` | [README del anfitrión](./src/apps/sil-web/README.md) |
+| **MDM** — Datos Maestros | Quién es quién en la suite (Party con roles, establecimientos y relaciones) y dónde opera (geografía de la suite) | Diseño y construcción: interfaz contra mock; API .NET en revisión | `src/apps/mdm-api`, `src/libs/mdm-*` | [Hub de MDM](./docs/02-diseno/hub-mdm.es.md) |
+
+Un sistema nuevo entra con su sigla ratificada, su PRD en Fase 1 y su fila en esta tabla.
 
 ---
 
@@ -42,16 +54,13 @@ Abre la fase en la que trabajas. Cada una declara su **meta**, sus documentos y 
 
 <br/>
 
-> **Meta:** fijar el _qué_ y el _para quién_ del sistema.
-
-La Visión del producto es única para todo el sistema. Cada PRD (`PRD-SIL-NNN`, `PRD-MDM-NNN`) trae su propio alcance, historias de usuario y backlog — el hub los agrupa por PRD.
+> **Meta:** fijar el _qué_ y el _para quién_ de cada sistema.
 
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
 | [Hub de Fase 1](./docs/01-concepcion/README.md) | PRDs con su alcance, historias y backlog; diagramas conceptuales | Hub |
-| [Visión del producto](./docs/01-concepcion/vision-producto-sil.es.md) | Visión de SIL y su modelo conceptual en la suite — no varía por PRD | Visión |
-| [PRD-MDM-001 — Maestro de organizaciones y partes](./docs/01-concepcion/prd-mdm-001.es.md) | Referencia de negocio de MDM, elaborada a posteriori: organizaciones, roles, establecimientos, relaciones, referencias al ERP y tipos de rol | PRD |
-| [PRD-MDM-002 — Geografía de la suite](./docs/01-concepcion/prd-mdm-002.es.md) | Deriva de PRD-MDM-001: países, niveles administrativos por país con ubigeo, lugares de comercio exterior UN/LOCODE, códigos postales y coordenadas por etapas | PRD |
+| [PRD-MDM-001 — Maestro de organizaciones y partes](./docs/01-concepcion/prd-mdm-001.es.md) | Referencia de negocio de MDM: organizaciones, roles, establecimientos, relaciones, referencias al ERP y tipos de rol | PRD |
+| [PRD-MDM-002 — Geografía de la suite](./docs/01-concepcion/prd-mdm-002.es.md) | Países, niveles administrativos con ubigeo, lugares UN/LOCODE, códigos postales y coordenadas por etapas | PRD |
 
 </details>
 
@@ -62,15 +71,12 @@ La Visión del producto es única para todo el sistema. Cada PRD (`PRD-SIL-NNN`,
 
 > **Meta:** fijar el _cómo_ estructural, trazado a decisiones (ADRs).
 
-El diseño se agrupa por el PRD del que deriva — hoy desciende de `PRD-SIL-001` y, el de MDM, de `PRD-MDM-001`.
-
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
-| [Hub de Fase 2](./docs/02-diseno/README.md) | Cómo el sistema adopta o especializa la línea base, agrupado por PRD | Hub |
-| [Integración LOGAWARE TMS](./docs/02-diseno/integracion-logaware-tms.es.md) | Hub de área: documentos, vista interactiva, cuestionario en Word y descargas | Hub |
-| [Vistas de referencia de la arquitectura](./docs/02-diseno/vistas-referencia-arquitectura-suite-sil.es.md) | Contexto de la suite SCM y SIL Fase 1 (Kafka, XMS, TMS) en SVG, contrastadas con las decisiones | Vista |
+| [Hub de Fase 2](./docs/02-diseno/README.md) | Cómo cada sistema adopta o especializa la línea base, agrupado por PRD | Hub |
+| [MDM — Datos Maestros](./docs/02-diseno/hub-mdm.es.md) | Hub de área de MDM: modelo Party, geografía, decisiones, propuestas de ADR, código y gaps | Hub |
 | [Cuestionario para TI sobre el ERP (MDM)](./docs/02-diseno/cuestionario-erp-estructura-organizativa-mdm.es.md) | **Pendiente de revisión:** qué ERP es, su estructura organizativa y sus interfaces; sin enviar | Cuestionario |
-| [MDM — Datos Maestros](./docs/02-diseno/hub-mdm.es.md) | Hub de área de MDM (`mdm-api`, alojado aquí de forma provisional): modelo Party, decisiones, propuestas de ADR, código en revisión y gaps | Hub |
+| [Vista de contexto de la suite](./reference/architecture/vista-referencia-suite-scm-contexto.svg) | Contexto de la suite SCM en SVG | Vista |
 
 </details>
 
@@ -83,13 +89,12 @@ El diseño se agrupa por el PRD del que deriva — hoy desciende de `PRD-SIL-001
 
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
-| Código (`src/`) | Runtime del sistema, bajo la raíz de fuente | Código |
-| [Hub de Fase 3](./docs/03-construccion/README.md) | Historias técnicas y planes | Hub |
-| [Historia técnica](./docs/03-construccion/historia-tecnica-sil-001.es.md) | Requisitos técnicos de implementación | Historia |
-| [Guía de la estructura de `src/`](./docs/03-construccion/guia-estructura-src-sil-001.es.md) | Qué hay en cada directorio y dónde se crea cada archivo | Estándar |
-| [Glosario de código web](./docs/03-construccion/glosario-codigo-web-sil-001.es.md) | Equivalencias español → inglés de los identificadores | Glosario |
-| [Especificación técnica de organización y sede (MDM)](./docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño del CRUD de Tenant y Branch en `mdm-api` (D-031), en revisión por D-043; ver el [hub de MDM](./docs/02-diseno/hub-mdm.es.md) | Especificación |
+| Código (`src/`) | Runtime de los sistemas, bajo la raíz de fuente | Código |
+| [Hub de Fase 3](./docs/03-construccion/README.md) | Especificaciones técnicas y contratos | Hub |
+| [Especificación técnica de organización y sede (MDM)](./docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño del CRUD de Tenant y Branch en `mdm-api` (D-031), en revisión por D-043 | Especificación |
 | [Contrato de la API de organización y sede (MDM)](./docs/03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints, códigos, `If-Match`/`ETag` y errores de `mdm-api` | Contrato |
+| [Contrato de la API de Party (MDM)](./docs/03-construccion/contrato-api-party-mdm-002.es.md) | Partes, roles, establecimientos y catálogos | Contrato |
+| [Contrato de la API de geografía (MDM)](./docs/03-construccion/contrato-api-geografia-mdm-003.es.md) | Países, divisiones, lugares y esquemas de códigos | Contrato |
 
 </details>
 
@@ -98,12 +103,12 @@ El diseño se agrupa por el PRD del que deriva — hoy desciende de `PRD-SIL-001
 
 <br/>
 
-> **Meta:** comprobar que el sistema cumple lo prometido.
+> **Meta:** comprobar que cada sistema cumple lo prometido.
 
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
-| [Hub de Fase 4](./docs/04-validacion/README.md) | Confiabilidad y latencia | Calidad |
-| [Reporte resumen de pruebas](./docs/04-validacion/reporte-resumen-pruebas-sil-001.es.md) | Evidencia por capa | Pruebas |
+| [Hub de Fase 4](./docs/04-validacion/README.md) | Confiabilidad, pruebas y spikes | Hub |
+| [Informe del spike de microfrontends (ADR-0246)](./docs/04-validacion/informe-spike-mfe-adr-0246.es.md) | Composición de la suite con Module Federation: criterios y resultado | Informe |
 
 </details>
 
@@ -112,12 +117,11 @@ El diseño se agrupa por el PRD del que deriva — hoy desciende de `PRD-SIL-001
 
 <br/>
 
-> **Meta:** operar el servicio y sostener su superficie de integración.
+> **Meta:** operar los sistemas y sostener su superficie de integración.
 
 | Documento | Descripción | Tipo |
 | :--- | :--- | :--- |
 | [Hub de Fase 5](./docs/05-entrega/README.md) | Topología de despliegue | Hub |
-| [Notas de lanzamiento](./docs/05-entrega/notas-lanzamiento-sil-001.es.md) | Cambios entregados por versión | Release |
 
 </details>
 
@@ -175,6 +179,7 @@ Este repositorio no lleva el estándar dentro. Lo obtiene del plugin `organizaci
 
    ```bash
    bash scripts/verify-local.sh node   # frontend: typecheck, lint, pruebas y build
+   npm --prefix src ci && npm --prefix src run dev:sil-web   # anfitrión en http://127.0.0.1:4200
    bash scripts/verify-local.sh e2e    # Playwright + axe
    ```
 
@@ -220,16 +225,18 @@ El detalle del flujo, con roles y categorías de cambio, está en [CONTRIBUTING.
 
 ```text
 src/                 raíz de fuente (ADR-0107) — todo el código bajo src/
-  apps/sil-web/      cliente web: anfitrión que compone la suite y SIL (D-026)
-  libs/              librerías Nx: suite-*, sil-*, ui-sil, ui-tokens
-                     (API .NET prevista en apps/sil.api; hoy sin proyecto, G-014)
+  apps/sil-web/      anfitrión web que compone la suite y monta cada sistema (D-026)
+  apps/mdm-api/      API .NET de MDM (Clean Architecture)
+  libs/suite-*       cabecera, contratos, shell y mock de la suite
+  libs/mdm-*         interfaz, contratos y mock de MDM
+  libs/ui-*          tokens y componentes de diseño compartidos
 scripts/             verify-local.sh: la puerta local de build y pruebas
-docs/                artefactos SDLC (PRDs, planes, reportes)
-reference/           corpus propio (ADRs locales, blueprints, deployment)
+docs/                artefactos SDLC por fase (PRDs, diseño, contratos, informes)
+reference/           corpus propio (ADRs locales, propuestas al núcleo, vistas)
 DECISIONS.md  GAPS.md  MADUREZ.md  CLAUDE.md  CONTRIBUTING.md  AGENTS.md
 ```
 
-El detalle de cada directorio de `src/` y dónde se crea cada archivo está en la [guía de la estructura de `src/`](./docs/03-construccion/guia-estructura-src-sil-001.es.md).
+Cada sistema se añade con sus propias `apps/` y `libs/` bajo `src/`, prefijadas con su sigla.
 
 </details>
 
@@ -296,7 +303,7 @@ En [GAPS.md](./GAPS.md), con su dimensión de madurez, criticidad y complejidad 
 
 <br/>
 
-No. Toda decisión técnica referencia un ADR **aceptado** de `organizacion_arch`; si no existe, se crea allí primero (S-06). Lo que sí vive aquí son los ADR **locales** (`ADR-SIL-NNN`): decisiones propias del sistema que no alteran el estándar.
+No. Toda decisión técnica referencia un ADR **aceptado** de `organizacion_arch`; si no existe, se crea allí primero (S-06). Lo que sí vive aquí son los ADR **locales** (`ADR-<SIGLA>-NNN`, hoy `ADR-MDM-NNN`): decisiones propias de cada sistema que no alteran el estándar.
 
 </details>
 
