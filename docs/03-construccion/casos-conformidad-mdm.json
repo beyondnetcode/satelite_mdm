@@ -1,0 +1,147 @@
+{
+  "$comment": [
+    "Casos de conformidad simulador/API de MDM (O20, G-766, G-578). UNA sola definición que consumen dos ejecutores:",
+    "el simulador (src/libs/mdm-mock/src/conformance.test.ts, sobre MockMdmGateway) y la API real en proceso",
+    "(src/apps/mdm-api/Organización.Mdm.Api.Presentation.IntegrationTest/Conformance/SimulatorConformanceTest.cs, WebApplicationFactory + SQL Server).",
+    "Si el simulador y la API difieren en un caso, una de las dos pruebas falla: la API es la verdad y el simulador se corrige.",
+    "",
+    "Formato: cada paso llama a la operación `op` (nombre del método de MdmGateway) con `args` posicionales. En los textos, {u} es un sufijo",
+    "único por caso y ejecución (mayúsculas y dígitos) y {n8} un número de 8 dígitos nuevo en cada aparición; {\"$\": \"a.version\"} inserta un",
+    "campo de lo guardado con `save` (id y version de un alta o escritura, o el cuerpo de una lectura). `expect`: {\"ok\": true} o",
+    "{\"status\": N, \"code\": \"...\"}. `check`: aserciones sobre el resultado ({\"path\", \"equals\" | \"includes\" | \"length\"}; en un arreglo,",
+    "«items.code» es la lista de los `code` de sus elementos).",
+    "",
+    "`pending`: el caso se documenta pero no se ejecuta en el lado que dice `side` (mock, api o both) hasta que se cierre el gap `gap`."
+  ],
+  "version": 1,
+  "cases": [
+    {
+      "id": "party.codigo-duplicado",
+      "title": "Un código de Party ya usado se rechaza con 409 aunque el identificador sea otro",
+      "pending": null,
+      "steps": [
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Otra {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "expect": { "status": 409, "code": "party.code_not_unique" } }
+      ]
+    },
+    {
+      "id": "party.version-vieja",
+      "title": "Escribir con la versión (ETag) de antes de otro cambio es 412; con la vigente, sale bien y la versión avanza",
+      "pending": null,
+      "steps": [
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
+        { "op": "renameParty", "args": [ { "$": "a.id" }, { "legalName": "Renombrada {u} S.A.", "tradeName": null }, { "$": "a.version" } ], "save": "b", "expect": { "ok": true } },
+        { "op": "renameParty", "args": [ { "$": "a.id" }, { "legalName": "Otra vez {u} S.A.", "tradeName": null }, { "$": "a.version" } ], "expect": { "status": 412, "code": "precondition.failed" } },
+        { "op": "renameParty", "args": [ { "$": "a.id" }, { "legalName": "Otra vez {u} S.A.", "tradeName": null }, { "$": "b.version" } ], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "id": "party.busqueda-sin-tildes-ni-mayusculas",
+      "title": "La búsqueda de nombres ignora tildes y mayúsculas (O15, G-662) y no inventa coincidencias",
+      "pending": null,
+      "steps": [
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Logística Perú {u} Compañía S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "expect": { "ok": true } },
+        { "op": "listParties", "args": [ { "search": "LOGISTICA PERU {u} COMPANIA", "roleTypeCode": null, "roleTypeCodes": [], "asOf": null, "status": null, "type": null, "identifier": null, "sortBy": "code", "sortOrder": "asc", "page": 1, "pageSize": 20 } ], "expect": { "ok": true }, "check": [ { "path": "items.code", "includes": "CNF-{u}" }, { "path": "totalCount", "equals": 1 } ] },
+        { "op": "listParties", "args": [ { "search": "logística perú {u} compañía", "roleTypeCode": null, "roleTypeCodes": [], "asOf": null, "status": null, "type": null, "identifier": null, "sortBy": "code", "sortOrder": "asc", "page": 1, "pageSize": 20 } ], "expect": { "ok": true }, "check": [ { "path": "totalCount", "equals": 1 } ] },
+        { "op": "listParties", "args": [ { "search": "logistica peru {u} zzz", "roleTypeCode": null, "roleTypeCodes": [], "asOf": null, "status": null, "type": null, "identifier": null, "sortBy": "code", "sortOrder": "asc", "page": 1, "pageSize": 20 } ], "expect": { "ok": true }, "check": [ { "path": "totalCount", "equals": 0 } ] }
+      ]
+    },
+    {
+      "id": "geo.codigo-de-pais-duplicado",
+      "title": "Registrar dos veces el mismo país es 409 geo.code.duplicate",
+      "pending": null,
+      "steps": [
+        { "op": "registerCountry", "args": [ { "alpha2": "XZ", "alpha3": "XZA", "numeric": "991", "officialName": "País de prueba XZ", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "ok": true } },
+        { "op": "registerCountry", "args": [ { "alpha2": "XZ", "alpha3": "XZB", "numeric": "992", "officialName": "País de prueba XZ", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "status": 409, "code": "geo.code.duplicate" } }
+      ]
+    },
+    {
+      "id": "geo.pais-sin-niveles",
+      "title": "Un país sin escalera declarada: la escalera es 404 geo.country.schema_not_declared y su dirección no exige lugar",
+      "pending": null,
+      "steps": [
+        { "op": "registerCountry", "args": [ { "alpha2": "XY", "alpha3": "XYA", "numeric": "993", "officialName": "País de prueba XY", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "ok": true } },
+        { "op": "getTerritorialSchema", "args": [ "XY" ], "expect": { "status": 404, "code": "geo.country.schema_not_declared" } },
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
+        { "op": "openEstablishment", "args": [ { "$": "a.id" }, { "code": "SEDE-{u}", "kindCode": "BRANCH", "name": "Sede sin escalera {u}", "taxEstablishmentCode": null, "isPrincipal": false, "address": { "line1": "Calle 1", "line2": null, "geoPlaceId": null, "ubigeo": null, "department": null, "province": null, "district": null, "postalCode": null, "countryCode": "XY", "reference": null } }, { "$": "a.version" } ], "expect": { "ok": true } }
+      ]
+    },
+    {
+      "id": "address.pais-desactivado",
+      "title": "La dirección de una sede en un país desactivado en Geografía es 422 address.country_unknown (G-759)",
+      "pending": null,
+      "steps": [
+        { "op": "registerCountry", "args": [ { "alpha2": "XX", "alpha3": "XXA", "numeric": "994", "officialName": "País de prueba XX", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "save": "c", "expect": { "ok": true } },
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
+        { "op": "openEstablishment", "args": [ { "$": "a.id" }, { "code": "SEDE-{u}", "kindCode": "BRANCH", "name": "Sede activa {u}", "taxEstablishmentCode": null, "isPrincipal": false, "address": { "line1": "Calle 1", "line2": null, "geoPlaceId": null, "ubigeo": null, "department": null, "province": null, "district": null, "postalCode": null, "countryCode": "XX", "reference": null } }, { "$": "a.version" } ], "save": "e", "expect": { "ok": true } },
+        { "op": "deactivatePlace", "args": [ { "$": "c.id" }, { "reason": null }, { "$": "c.version" } ], "expect": { "ok": true } },
+        { "op": "openEstablishment", "args": [ { "$": "a.id" }, { "code": "SEDE2-{u}", "kindCode": "BRANCH", "name": "Sede en país desactivado {u}", "taxEstablishmentCode": null, "isPrincipal": false, "address": { "line1": "Calle 2", "line2": null, "geoPlaceId": null, "ubigeo": null, "department": null, "province": null, "district": null, "postalCode": null, "countryCode": "XX", "reference": null } }, { "$": "e.version" } ], "expect": { "status": 422, "code": "address.country_unknown" } }
+      ]
+    },
+    {
+      "id": "address.ubigeo-en-pais-sin-escalera-de-ubigeo",
+      "title": "El ubigeo solo cabe en un país cuya escalera lo declara: en uno sin escalera es 400 (D-054)",
+      "pending": null,
+      "steps": [
+        { "op": "registerCountry", "args": [ { "alpha2": "XW", "alpha3": "XWA", "numeric": "995", "officialName": "País de prueba XW", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "ok": true } },
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
+        { "op": "openEstablishment", "args": [ { "$": "a.id" }, { "code": "SEDE-{u}", "kindCode": "BRANCH", "name": "Sede con ubigeo {u}", "taxEstablishmentCode": null, "isPrincipal": false, "address": { "line1": "Calle 1", "line2": null, "geoPlaceId": null, "ubigeo": "150101", "department": null, "province": null, "district": null, "postalCode": null, "countryCode": "XW", "reference": null } }, { "$": "a.version" } ], "expect": { "status": 400, "code": "validation.failed", "field": "address.ubigeo" } }
+      ]
+    },
+    {
+      "id": "address.ubigeo-por-escalera-de-peru",
+      "title": "Con la escalera de Perú declarada, el lugar es obligatorio en el alta de una sede y un ubigeo escrito sin lugar no lo sustituye (G-781): la obligatoriedad sale de la escalera, no del literal «PE»",
+      "pending": null,
+      "steps": [
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
+        { "op": "getTerritorialSchema", "args": [ "PE" ], "expect": { "ok": true }, "check": [ { "path": "levels.canonicalSchemeCode", "includes": "UBIGEO-INEI" } ] },
+        { "op": "openEstablishment", "args": [ { "$": "a.id" }, { "code": "SINLUGAR-{u}", "kindCode": "BRANCH", "name": "Sede SINLUGAR {u}", "taxEstablishmentCode": null, "isPrincipal": false, "address": { "line1": "Calle 1", "line2": null, "geoPlaceId": null, "ubigeo": null, "department": null, "province": null, "district": null, "postalCode": null, "countryCode": "PE", "reference": null } }, { "$": "a.version" } ], "expect": { "status": 422, "code": "address.geo_place.required" } },
+        { "op": "openEstablishment", "args": [ { "$": "a.id" }, { "code": "SOLOUBIGEO-{u}", "kindCode": "BRANCH", "name": "Sede SOLOUBIGEO {u}", "taxEstablishmentCode": null, "isPrincipal": false, "address": { "line1": "Calle 1", "line2": null, "geoPlaceId": null, "ubigeo": "150101", "department": null, "province": null, "district": null, "postalCode": null, "countryCode": "PE", "reference": null } }, { "$": "a.version" } ], "expect": { "status": 422, "code": "address.geo_place.required" } }
+      ]
+    },
+    {
+      "id": "business-unit.catalogo",
+      "title": "C-28 a C-30: el código de la unidad se normaliza, no se reutiliza ni admite otro patrón; la versión es de la unidad (PROP-MDM-006)",
+      "pending": null,
+      "steps": [
+        { "op": "createBusinessUnit", "args": [ { "code": " bu {u} ", "name": "Unidad {u}", "description": null } ], "save": "u", "expect": { "ok": true }, "check": [ { "path": "code", "equals": "BU_{u}" }, { "path": "version", "equals": 1 } ] },
+        { "op": "createBusinessUnit", "args": [ { "code": "bu-{u}", "name": "Otra", "description": null } ], "expect": { "status": 409, "code": "business_unit.code_duplicate" } },
+        { "op": "createBusinessUnit", "args": [ { "code": "9X", "name": "Mal", "description": null } ], "expect": { "status": 422, "code": "business_unit.code_invalid" } },
+        { "op": "createBusinessUnit", "args": [ { "code": "OK", "name": " ", "description": null } ], "expect": { "status": 400, "code": "validation.failed", "field": "name" } },
+        { "op": "changeBusinessUnit", "args": [ "BU_{u}", { "name": "x", "description": null }, 9 ], "expect": { "status": 412, "code": "precondition.failed" } },
+        { "op": "deactivateBusinessUnit", "args": [ "BU_{u}", 1 ], "expect": { "ok": true }, "check": [ { "path": "version", "equals": 2 } ] },
+        { "op": "deactivateBusinessUnit", "args": [ "BU_{u}", 2 ], "expect": { "status": 409, "code": "business_unit.already_inactive" } }
+      ]
+    },
+    {
+      "id": "business-unit.asignar-sin-rol-habilitante",
+      "title": "BU-03: sin rol habilitante vigente es 409 role_required; el 422 del catálogo gana al 409 y 21 sistemas son 400 (PROP-MDM-006 §5.5)",
+      "pending": null,
+      "steps": [
+        { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
+        { "op": "createBusinessUnit", "args": [ { "code": "bu {u}", "name": "Unidad {u}", "description": null } ], "expect": { "ok": true } },
+        { "op": "assignBusinessUnit", "args": [ { "$": "a.id" }, { "businessUnitCode": "BU_{u}", "validFrom": null, "validTo": null, "observations": null, "systems": [] }, { "$": "a.version" } ], "expect": { "status": 409, "code": "party_business_unit.role_required" } },
+        { "op": "assignBusinessUnit", "args": [ { "$": "a.id" }, { "businessUnitCode": "NADA_{u}", "validFrom": null, "validTo": null, "observations": null, "systems": [] }, { "$": "a.version" } ], "expect": { "status": 422, "code": "party_business_unit.business_unit_unknown" } },
+        { "op": "assignBusinessUnit", "args": [ { "$": "a.id" }, { "businessUnitCode": "BU_{u}", "validFrom": null, "validTo": null, "observations": null, "systems": [ { "systemCode": "S0", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S1", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S2", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S3", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S4", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S5", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S6", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S7", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S8", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S9", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S10", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S11", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S12", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S13", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S14", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S15", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S16", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S17", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S18", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S19", "systemInstanceCode": null, "addedOn": null }, { "systemCode": "S20", "systemInstanceCode": null, "addedOn": null } ] }, { "$": "a.version" } ], "expect": { "status": 400, "code": "validation.failed", "field": "systems" } }
+      ]
+    },
+    {
+      "id": "business-unit.consulta-transversal",
+      "title": "BU-06: exige partyId, businessUnitCode o systemCode (422); la instancia sin sistema es 400 en su campo y el límite fuera de rango, 422",
+      "pending": null,
+      "steps": [
+        { "op": "searchBusinessUnitAssignments", "args": [ { "partyId": null, "businessUnitCode": null, "systemCode": null, "systemInstanceCode": null, "status": null, "effectiveOnly": false, "asOf": null, "limit": 50, "cursor": null } ], "expect": { "status": 422, "code": "validation.filter_required" } },
+        { "op": "searchBusinessUnitAssignments", "args": [ { "partyId": null, "businessUnitCode": null, "systemCode": null, "systemInstanceCode": "PROD", "status": null, "effectiveOnly": false, "asOf": null, "limit": 50, "cursor": null } ], "expect": { "status": 400, "code": "validation.failed", "field": "systemInstanceCode" } },
+        { "op": "searchBusinessUnitAssignments", "args": [ { "partyId": null, "businessUnitCode": "BU_{u}", "systemCode": null, "systemInstanceCode": null, "status": null, "effectiveOnly": false, "asOf": null, "limit": 0, "cursor": null } ], "expect": { "status": 422, "code": "validation.limit_out_of_range" } }
+      ]
+    },
+    {
+      "id": "business-unit.p01-mas-de-diez-unidades",
+      "title": "P-01 businessUnitCode: repetible hasta 10; once es 400 en su campo",
+      "pending": null,
+      "steps": [
+        { "op": "listParties", "args": [ { "search": null, "roleTypeCode": null, "roleTypeCodes": [], "businessUnitCodes": [ "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9", "U10" ], "asOf": null, "status": null, "type": null, "identifier": null, "sortBy": "code", "sortOrder": "asc", "page": 1, "pageSize": 20 } ], "expect": { "status": 400, "code": "validation.failed", "field": "businessUnitCode" } }
+      ]
+    }
+  ]
+}

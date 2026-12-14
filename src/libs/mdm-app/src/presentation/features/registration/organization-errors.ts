@@ -2,9 +2,10 @@ import { hasProblemCode, type IdentifierScheme } from '@mdm/contracts';
 import type { OrganizationDraft, OrganizationField, OrganizationIssue } from '../../../domain/organization-form.ts';
 import { roleField } from '../../../domain/organization-form.ts';
 import { fieldMessage, type FieldKind, type RoleNames } from '../../common/field-messages.ts';
-import { findScheme, identifierProblemField, identifierProblemText } from '../../common/identifier-display.ts';
+import { findScheme, identifierProblemField, identifierProblemText, type CountryNameOf } from '../../common/identifier-display.ts';
 import { problemSentence } from '../../common/problem-text.ts';
 import { serverFieldIssue } from '../../common/server-fields.ts';
+import { locationRejection } from '../party/location-problems.ts';
 
 export type OrganizationErrors = Partial<Record<OrganizationField, string>>;
 
@@ -22,6 +23,8 @@ const FIXED_KIND: Readonly<Partial<Record<OrganizationField, FieldKind>>> = {
   schemeCode: 'schemeCode',
   value: 'value',
   validFrom: 'date',
+  locationCountryCode: 'addressCountry',
+  locationPlaceId: 'geoPlace',
 };
 
 /** Clase de mensaje de cada campo del formulario. */
@@ -62,12 +65,20 @@ function formFieldOf(serverField: string, draft: OrganizationDraft): Organizatio
  * Error del alta → campo y mensaje (UX-MDM-001 §4.2 y §6.1, «Dónde»). `null` si no tiene campo: va en el aviso del
  * formulario. El duplicado se trata aparte (aviso con la organización existente).
  */
-export function rejectionErrors(error: unknown, draft: OrganizationDraft, schemes: readonly IdentifierScheme[]): OrganizationErrors | null {
+export function rejectionErrors(error: unknown, draft: OrganizationDraft, schemes: readonly IdentifierScheme[], countryNameOf: CountryNameOf): OrganizationErrors | null {
   if (hasProblemCode(error, 'party.code_not_unique')) return { code: problemSentence(error) };
+  // D-1057: los `422` y `400` de la ubicación, en su campo y con su texto.
+  const location = locationRejection(error);
+  if (location !== null) {
+    return {
+      ...(location.countryCode === undefined ? {} : { locationCountryCode: location.countryCode }),
+      ...(location.placeId === undefined ? {} : { locationPlaceId: location.placeId }),
+    };
+  }
   const identifierField = identifierProblemField(error);
   if (identifierField !== null) {
     return {
-      [identifierField]: identifierProblemText(error, findScheme(schemes, draft.countryCode, draft.schemeCode), draft.countryCode),
+      [identifierField]: identifierProblemText(error, findScheme(schemes, draft.countryCode, draft.schemeCode), draft.countryCode, countryNameOf),
     };
   }
   const invalid = serverFieldIssue(error);

@@ -1,4 +1,4 @@
-import type { MenuItem } from '@sil/ui';
+import type { MenuItem } from '@suite/ui';
 import type { CommandAvailability, PartyCommand } from '../../../domain/party-policy.ts';
 import { BLOCKED_TEXTS } from './texts.ts';
 
@@ -9,9 +9,9 @@ export type Availability = (command: PartyCommand) => CommandAvailability;
  * Elementos del menú de una fila: las órdenes ocultas no se pintan; las bloqueadas por la organización suspendida
  * se pintan deshabilitadas con su motivo visible (`MenuItem.reason`, UI-MDM-001 §3.3). Sin elementos, no hay menú.
  */
-export function rowMenuItems<C extends PartyCommand>(
+export function rowMenuItems<C extends string>(
   commands: readonly C[],
-  availability: Availability,
+  availability: (command: C) => CommandAvailability,
   labels: Readonly<Record<C, string>>,
   onSelect: (command: C) => void,
 ): MenuItem[] {

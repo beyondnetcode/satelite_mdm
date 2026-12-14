@@ -1,10 +1,11 @@
-import { Button, ModalDialog } from '@sil/ui';
+import { Button, ModalDialog } from '@suite/ui';
 import { useNavigate } from 'react-router';
 import { useLeaveGuard } from '../LeaveGuardContext.tsx';
 import { NO_FILTERS, useNotificationActions } from './notification-queries.ts';
 import { NotificationList } from './NotificationList.tsx';
 import { useHeaderNotifications } from '../SuiteHeaderContext.tsx';
 import { NOTIFICATION_TEXTS, unreadText } from './notification-texts.ts';
+import { NOTIFICATIONS_PATH } from '@suite/contracts';
 
 interface Props {
   readonly isOpen: boolean;
@@ -34,10 +35,10 @@ export function NotificationsSheet({ isOpen, onClose }: Props) {
           <Button
             className="w-full"
             onClick={() =>
-              // «Ver todas» sale de SIL como «Ir al portal»: con cambios sin guardar pide confirmar y la hoja sigue abierta.
+              // «Ver todas» sale del sistema como la salida al portal: con cambios sin guardar pide confirmar y la hoja sigue abierta.
               request(() => {
                 onClose();
-                void navigate('/notificaciones');
+                void navigate(NOTIFICATIONS_PATH);
               })
             }
           >

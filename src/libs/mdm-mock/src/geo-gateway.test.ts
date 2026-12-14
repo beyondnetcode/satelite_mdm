@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EMPTY_PLACE_CURSOR_QUERY,
   EMPTY_PLACE_QUERY,
+  parsePlace,
+  parsePlaceCursorPage,
   type CorrespondenceQuery,
   type PlaceQuery,
   type TradeLocationQuery,
@@ -24,9 +27,14 @@ describe('MockMdmGateway — geografía', () => {
   it('lee países, ficha, escalera y resolución con jerarquía completa', async () => {
     const mock = gateway();
     const countries = await mock.listCountries({ status: null, search: null });
-    expect(countries.items).toHaveLength(1);
+    // Perú con su escalera y los demás países de las sedes y esquemas de ejemplo, sin escalera declarada.
+    expect(countries.items.map((country) => country.alpha2)).toEqual(['AR', 'BO', 'BR', 'CL', 'CN', 'CO', 'EC', 'US', 'PE']);
+    expect(countries.items).toHaveLength(9);
+    expect(countries.items.find((country) => country.alpha2 === 'CL')).toMatchObject({ officialName: 'Chile', levelCount: 0, status: 'Active' });
+    expect(countries.items.find((country) => country.alpha2 === 'PE')).toMatchObject({ officialName: 'Perú', levelCount: 3 });
+    await expect(mock.getTerritorialSchema('CL')).rejects.toMatchObject({ problem: { status: 404, code: 'geo.country.schema_not_declared' } });
     expect((await mock.getCountry('PE')).territorialSchema).toMatchObject({ declared: true, levelCount: 3 });
-    expect((await mock.getTerritorialSchema('PE')).levels[2]).toMatchObject({ localLabel: 'Distrito', placeCount: 1 });
+    expect((await mock.getTerritorialSchema('PE')).levels[2]).toMatchObject({ localLabel: 'Distrito', placeCount: 1874 });
     const place = await mock.getPlace('90000000-0000-4000-8000-000000000004');
     expect(place.displayPath).toBe('Miraflores › Lima › Lima › Perú');
     expect(place.path).toBe('PE/15/1501/150122');
@@ -38,9 +46,9 @@ describe('MockMdmGateway — geografía', () => {
   it('filtra, normaliza y pagina búsquedas; limita los barridos amplios', async () => {
     const mock = gateway();
     const page = await mock.searchPlaces(placeQuery({ name: 'lima', countryCode: 'PE', page: 1, pageSize: 1 }));
-    expect(page.totalCount).toBe(2);
+    expect(page.totalCount).toBe(5);
     expect(page.items).toHaveLength(1);
-    expect(page.totalPages).toBe(2);
+    expect(page.totalPages).toBe(5);
     expect(page.items[0]?.officialName).toBe('Lima');
     await expect(mock.searchPlaces(placeQuery({ name: 'ima', nameMatch: 'contains' }))).rejects.toMatchObject({
       problem: { code: 'validation.search_too_broad', status: 400 },
@@ -143,24 +151,51 @@ describe('MockMdmGateway — geografía', () => {
     expect((await analyst.getCountry('FJ')).placeId).toBe(created.id);
   });
 
-  it('registra una localidad manual sin inventar UBIGEO', async () => {
+  it('registra una localidad sin código canónico con el segmento de su nombre (D-1044)', async () => {
     const mock = gateway();
-    const created = await mock.registerPlace({
+    const locality = (officialName: string, parentId = '90000000-0000-4000-8000-000000000004') => mock.registerPlace({
       type: 'Locality',
-      parentId: '90000000-0000-4000-8000-000000000004',
+      parentId,
       canonicalCode: null,
-      officialName: 'Asentamiento de prueba',
+      officialName,
       languageCode: 'es',
       validFrom: null,
       sourceCode: 'ORG',
       sourceVersion: null,
     });
-    expect(await mock.getPlace(created.id)).toMatchObject({
+    const created = await locality('Asentamiento de prueba');
+    const place = await mock.getPlace(created.id);
+    expect(place).toMatchObject({
       type: 'Locality',
-      levelLabel: 'Localidad',
+      level: null,
+      levelLabel: null,
       canonicalCode: null,
       displayPath: 'Asentamiento de prueba › Miraflores › Lima › Lima › Perú',
+      path: 'PE/15/1501/150122/ASENTAMIENTO-DE-PRUEBA',
     });
+    expect(parsePlace(place, '$')).toMatchObject({ ok: true });
+
+    // Mismo nombre normalizado bajo el mismo padre: 409; otro nombre con el mismo segmento: sufijo -2.
+    await expect(locality('ASENTAMIENTO  DE PRUEBA')).rejects.toMatchObject({ problem: { status: 409, code: 'geo.place.name_duplicate' } });
+    const sibling = await locality('Asentamiento-de-prueba');
+    expect((await mock.getPlace(sibling.id)).path).toBe('PE/15/1501/150122/ASENTAMIENTO-DE-PRUEBA-2');
+    // Una localidad no cuelga de otra ni lleva código canónico.
+    await expect(locality('Barrio', created.id)).rejects.toMatchObject({ problem: { status: 422, code: 'geo.place.parent_level_invalid' } });
+    await expect(mock.registerPlace({
+      type: 'Locality',
+      parentId: '90000000-0000-4000-8000-000000000004',
+      canonicalCode: { schemeCode: 'MDM-INTERNAL', value: 'X' },
+      officialName: 'Otra',
+      languageCode: 'es',
+      validFrom: null,
+      sourceCode: 'ORG',
+      sourceVersion: null,
+    })).rejects.toMatchObject({ problem: { status: 422, code: 'geo.scheme.not_applicable' } });
+  });
+
+  it('la semilla trae una localidad sin código bajo Carabayllo (D-1044)', async () => {
+    const page = await gateway().searchPlaces({ ...EMPTY_PLACE_QUERY, name: 'Punchauca' });
+    expect(page.items).toEqual([expect.objectContaining({ type: 'Locality', canonicalCode: null, path: 'PE/15/1501/150106/PUNCHAUCA' })]);
   });
 
   it('aplica If-Match, incrementa versión y conserva auditoría en escrituras del lugar', async () => {
@@ -174,8 +209,8 @@ describe('MockMdmGateway — geografía', () => {
     const request = {
       type: 'AdministrativeDivision',
       parentId: PROVINCE_ID,
-      canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '150101' },
-      officialName: 'San Borja',
+      canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '150199' },
+      officialName: 'Distrito de prueba',
       languageCode: null,
       validFrom: null,
       sourceCode: 'INEI',
@@ -186,12 +221,12 @@ describe('MockMdmGateway — geografía', () => {
     today = '2026-10-26';
     const nameChanged = await mock.correctOfficialName(created.id, {
       languageCode: 'es',
-      officialName: 'San Borja corregido',
+      officialName: 'Distrito de prueba corregido',
       reason: 'Corrección de demostración',
     }, created.version);
     expect(nameChanged.version).toBe(2);
     const record = await mock.getPlace(created.id);
-    expect(record).toMatchObject({ version: 2, officialName: 'San Borja corregido', updatedBy: 'geo.test' });
+    expect(record).toMatchObject({ version: 2, officialName: 'Distrito de prueba corregido', updatedBy: 'geo.test' });
     await expect(mock.deactivatePlace(created.id, { reason: 'Baja' }, 1)).rejects.toMatchObject({
       problem: { code: 'precondition.failed', status: 412 },
     });
@@ -199,7 +234,7 @@ describe('MockMdmGateway — geografía', () => {
     expect(inactive.version).toBe(3);
     const active = await mock.reactivatePlace(created.id, { reason: 'Reactivación' }, 3);
     expect(active.version).toBe(4);
-    const historicalName = await mock.searchPlaces(placeQuery({ name: 'San Borja', countryCode: 'PE', asOf: '2026-10-25' }));
+    const historicalName = await mock.searchPlaces(placeQuery({ name: 'Distrito de prueba', countryCode: 'PE', asOf: '2026-10-25' }));
     expect(historicalName.items.some((item) => item.id === created.id)).toBe(true);
 
     const consultant = new MockMdmGateway({ store: new MdmMockStore(), clock: fixedClock('2026-10-26'), role: 'CONSULTOR' });
@@ -272,7 +307,7 @@ describe('MockMdmGateway — geografía', () => {
     const mock = gateway();
     const query: TradeLocationQuery = {
       countryCode: 'PE', unLocode: 'PE', name: null, functions: ['SEAPORT'], uneceStatus: 'AA',
-      usableInTradeDocuments: true, includeSites: false, asOf: null, page: 1, pageSize: 20,
+      usableInTradeDocuments: true, origin: null, includeSites: false, asOf: null, limit: 20, cursor: null,
     };
     const results = await mock.searchTradeLocations(query);
     expect(results.items.map((item) => item.tradeLocation.unLocode)).toEqual(['PECLL']);
@@ -285,3 +320,42 @@ describe('MockMdmGateway — geografía', () => {
     }, miraflores.version)).rejects.toMatchObject({ problem: { code: 'geo.code.invalid_format', status: 422 } });
   });
 });
+
+describe('MockMdmGateway — PL-01 por cursor (G-773)', () => {
+  it('recorre los distritos del Perú por cursor, sin repetir ni saltar, con el orden de la búsqueda por número', async () => {
+    const mock = gateway();
+    const filters = { ...EMPTY_PLACE_CURSOR_QUERY, countryCode: 'PE', type: 'AdministrativeDivision' as const, level: 3 };
+    const byNumber = await mock.searchPlaces(placeQuery({ countryCode: 'PE', type: 'AdministrativeDivision', level: 3, pageSize: 100 }));
+
+    const first = await mock.searchPlacesByCursor({ ...filters, limit: 100 });
+    const second = await mock.searchPlacesByCursor({ ...filters, limit: 100, cursor: first.nextCursor });
+
+    expect(parsePlaceCursorPage(first, '$').ok).toBe(true);
+    expect(first.items).toHaveLength(100);
+    expect(first.hasMore).toBe(true);
+    expect(first.items.map((item) => item.id)).toEqual(byNumber.items.map((item) => item.id));
+    expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
+    expect(new Set([...first.items, ...second.items].map((item) => item.id)).size).toBe(200);
+  });
+
+  it('la última página no trae cursor ni «hay más»', async () => {
+    const mock = gateway();
+    const page = await mock.searchPlacesByCursor({ ...EMPTY_PLACE_CURSOR_QUERY, countryCode: 'PE', level: 1, limit: 200 });
+
+    expect(page.items.length).toBeGreaterThan(0);
+    expect(page.hasMore).toBe(false);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it('rechaza el límite fuera de rango y un cursor ilegible o de otros filtros', async () => {
+    const mock = gateway();
+    const peru = { ...EMPTY_PLACE_CURSOR_QUERY, countryCode: 'PE', level: 3, limit: 10 };
+    const page = await mock.searchPlacesByCursor(peru);
+
+    await expect(mock.searchPlacesByCursor({ ...peru, limit: 0 })).rejects.toMatchObject({ problem: { status: 422, code: 'validation.limit_out_of_range' } });
+    await expect(mock.searchPlacesByCursor({ ...peru, limit: 201 })).rejects.toMatchObject({ problem: { status: 422, code: 'validation.limit_out_of_range' } });
+    await expect(mock.searchPlacesByCursor({ ...peru, cursor: 'roto' })).rejects.toMatchObject({ problem: { status: 400, code: 'validation.cursor_invalid' } });
+    await expect(mock.searchPlacesByCursor({ ...peru, level: 2, cursor: page.nextCursor })).rejects.toMatchObject({ problem: { status: 400, code: 'validation.cursor_invalid' } });
+  });
+});
+

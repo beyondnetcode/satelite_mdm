@@ -1,5 +1,5 @@
 /*
- * jsdom no implementa `HTMLDialogElement.showModal()` ni `close()`: `ModalDialog` de `ui-sil` cae a marcar `open` y
+ * jsdom no implementa `HTMLDialogElement.showModal()` ni `close()`: `ModalDialog` de `ui-suite` cae a marcar `open` y
  * entonces `Escape` no hace nada. Este sustituto, SOLO PARA PRUEBAS, reproduce lo que la plataforma hace y la
  * interfaz necesita observar: `showModal` abre en modo modal, `Escape` lanza `cancel` (cancelable) y, si nadie lo
  * impide, cierra; `close` quita `open` y lanza `close`. La trampa del foco y el resto `inert` son de la plataforma:

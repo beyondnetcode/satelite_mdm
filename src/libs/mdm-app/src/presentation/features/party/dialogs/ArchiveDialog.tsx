@@ -1,4 +1,4 @@
-import { useSnackbar } from '@sil/ui';
+import { useSnackbar } from '@suite/ui';
 import { useRef } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';

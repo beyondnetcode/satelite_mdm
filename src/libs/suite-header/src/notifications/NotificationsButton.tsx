@@ -1,10 +1,11 @@
-import { IconButton, Icon, useWindowSizeClass } from '@sil/ui';
+import { Badge, IconButton, Icon, useWindowSizeClass } from '@suite/ui';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useLeaveGuard } from '../LeaveGuardContext.tsx';
 import { NotificationsSheet } from './NotificationsSheet.tsx';
 import { useHeaderNotifications } from '../SuiteHeaderContext.tsx';
 import { bellName } from './notification-texts.ts';
+import { NOTIFICATIONS_PATH } from '@suite/contracts';
 
 /**
  * Campana «Notificaciones» de la cabecera de la suite y de SIL (anexo A1 §10.3): siempre presente, siempre
@@ -28,7 +29,7 @@ export function NotificationsButton() {
           aria-label={bellName(unreadCount)}
           aria-haspopup={compact ? undefined : 'dialog'}
           onClick={() => {
-            if (compact) request(() => void navigate('/notificaciones'));
+            if (compact) request(() => void navigate(NOTIFICATIONS_PATH));
             else setSheetOpen(true);
           }}
         >
@@ -39,12 +40,9 @@ export function NotificationsButton() {
           <span aria-hidden="true" className="pointer-events-none absolute top-2 right-2 size-1.5 rounded-full bg-error" />
         ) : (
           unreadCount > 0 && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-label-small text-on-error"
-            >
+            <Badge aria-hidden="true" className="pointer-events-none absolute top-1 right-1">
               {unreadCount > 99 ? '99+' : unreadCount}
-            </span>
+            </Badge>
           )
         )}
       </span>

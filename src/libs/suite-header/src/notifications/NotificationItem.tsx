@@ -1,5 +1,5 @@
 import { destinationPath, notificationText, type Notification } from '@suite/contracts';
-import { Button, IconButton, Icon, joinClasses } from '@sil/ui';
+import { Button, IconButton, Icon, joinClasses } from '@suite/ui';
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router';
 import { shortTime } from './group-by-date.ts';

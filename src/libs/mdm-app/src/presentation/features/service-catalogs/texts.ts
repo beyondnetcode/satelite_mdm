@@ -1,0 +1,171 @@
+import type { ServiceCatalogField, ServiceCatalogIssue, ServiceCatalogKind } from '../../../domain/service-catalog-form.ts';
+
+/**
+ * Microcopy de P-SRV-04 «Categorías de servicio» y P-SRV-05 «Unidades de medida» (UI-MDM-003 §6). Nació del de
+ * «Paquetes» (P-CEX-04, retirada el 2026-11-04) y hoy es el patrón de los catálogos de servicio. Propuesta sin
+ * validar con usuarios (SU-UI-SRV-04). Los dos sustantivos son femeninos: «la categoría», «la unidad de medida».
+ */
+
+export interface ServiceCatalogTexts {
+  readonly title: string;
+  readonly showInactiveHelp: string;
+  readonly newItem: string;
+  /**
+   * Motivo de «Nuevo…» bloqueado para quien no administra el catálogo (SC-07 a SC-10 y SC-12 a SC-15 exigen
+   * `service.catalog_admin`, API-MDM-004 0.13.0, D-996).
+   */
+  readonly onlyCatalogAdmin: string;
+  /** Sujeto de la barra de carga y del error de carga: «las categorías». */
+  readonly loading: string;
+  readonly count: (total: number) => string;
+  readonly caption: (total: number) => string;
+  readonly none: string;
+  readonly noneAtAll: string;
+  readonly moreActions: (name: string) => string;
+  /** Título de la hoja de detalles de solo lectura (el «ver» de quien no edita). */
+  readonly viewTitle: (name: string) => string;
+  /** Campo del servicio en el que se ofrece: «Categoría». */
+  readonly serviceField: string;
+  readonly createTitle: string;
+  readonly editTitle: (name: string) => string;
+  readonly help: string;
+  readonly nameHelp: string;
+  /** Ayuda del código en el alta: la regla común (`SERVICE_CATALOG_COMMON_TEXTS.codeHelp`) con un ejemplo de este catálogo. */
+  readonly codeHelp: string;
+  readonly created: (code: string) => string;
+  readonly activated: (code: string) => string;
+  readonly deactivated: (name: string) => string;
+  readonly conflict: string;
+  readonly toggleConflict: string;
+  readonly takenText: string;
+  readonly notFoundSubject: 'la categoría' | 'la unidad de medida';
+}
+
+/** Regla del código de categorías y unidades (la misma en las dos), con el ejemplo propio de cada catálogo. */
+function codeHelp(example: string): string {
+  return `Mayúsculas, números y guiones bajos, de 2 a 50, empezando por letra; por ejemplo ${example}. No se puede cambiar después.`;
+}
+
+const CATEGORY: ServiceCatalogTexts = {
+  title: 'Categorías de servicio',
+  showInactiveHelp: 'Incluye las categorías desactivadas.',
+  newItem: 'Nueva categoría',
+  onlyCatalogAdmin: 'Solo quien administra los catálogos de servicio (analista, responsable de MDM o responsable de servicios) crea, edita, activa o desactiva categorías. Puedes consultarlas.',
+  loading: 'las categorías',
+  count: (total) => (total === 1 ? '1 categoría' : `${total} categorías`),
+  caption: (total) => `Categorías de servicio, ${total} ${total === 1 ? 'resultado' : 'resultados'}`,
+  none: 'No hay categorías activas.',
+  noneAtAll: 'Aún no hay categorías.',
+  moreActions: (name) => `Más acciones de la categoría ${name}`,
+  viewTitle: (name) => `Categoría ${name}`,
+  serviceField: 'Categoría',
+  createTitle: 'Nueva categoría',
+  editTitle: (name) => `Editar la categoría ${name}`,
+  help: 'Agrupa servicios por lo que se presta, no por quién lo presta ni por cómo se factura.',
+  nameHelp: 'El nombre que verán quienes dan de alta servicios.',
+  codeHelp: codeHelp('CUSTOMS'),
+  created: (code) => `Categoría ${code} creada. Queda inactiva: hasta activarla no se ofrece en los servicios.`,
+  activated: (code) => `Categoría ${code} activada.`,
+  deactivated: (name) => `Categoría ${name} desactivada.`,
+  conflict: 'Esta categoría cambió mientras la editabas. Tus cambios siguen aquí.',
+  toggleConflict: 'Esta categoría cambió mientras la veías.',
+  takenText: 'Este código ya identifica a otra categoría. Un código no se reutiliza, aunque esté inactiva.',
+  notFoundSubject: 'la categoría',
+};
+
+const UNIT: ServiceCatalogTexts = {
+  title: 'Unidades de medida',
+  showInactiveHelp: 'Incluye las unidades desactivadas.',
+  newItem: 'Nueva unidad',
+  onlyCatalogAdmin: 'Solo quien administra los catálogos de servicio (analista, responsable de MDM o responsable de servicios) crea, edita, activa o desactiva unidades de medida. Puedes consultarlas.',
+  loading: 'las unidades de medida',
+  count: (total) => (total === 1 ? '1 unidad' : `${total} unidades`),
+  caption: (total) => `Unidades de medida, ${total} ${total === 1 ? 'resultado' : 'resultados'}`,
+  none: 'No hay unidades activas.',
+  noneAtAll: 'Aún no hay unidades de medida.',
+  moreActions: (name) => `Más acciones de la unidad ${name}`,
+  viewTitle: (name) => `Unidad de medida ${name}`,
+  serviceField: 'Unidad de medida',
+  createTitle: 'Nueva unidad de medida',
+  editTitle: (name) => `Editar la unidad ${name}`,
+  help: 'Cómo se cuenta el servicio al liquidarlo. Tras activar un servicio, su unidad ya no cambia.',
+  nameHelp: 'El nombre que verán quienes dan de alta servicios.',
+  // CONTAINER es la unidad que siembra mdm-api (migración `ServiceContext`) y también está en el simulador.
+  codeHelp: codeHelp('CONTAINER'),
+  created: (code) => `Unidad ${code} creada. Queda inactiva: hasta activarla no se ofrece en los servicios.`,
+  activated: (code) => `Unidad ${code} activada.`,
+  deactivated: (name) => `Unidad ${name} desactivada.`,
+  conflict: 'Esta unidad cambió mientras la editabas. Tus cambios siguen aquí.',
+  toggleConflict: 'Esta unidad cambió mientras la veías.',
+  takenText: 'Este código ya identifica a otra unidad de medida. Un código no se reutiliza, aunque esté inactiva.',
+  notFoundSubject: 'la unidad de medida',
+};
+
+export const SERVICE_CATALOG_TEXTS: Readonly<Record<ServiceCatalogKind, ServiceCatalogTexts>> = { categories: CATEGORY, units: UNIT };
+
+/** Textos comunes a las dos pantallas. */
+export const SERVICE_CATALOG_COMMON_TEXTS = {
+  showInactive: 'Mostrar inactivos',
+  noneHint: 'Enciende «Mostrar inactivos» para ver las desactivadas.',
+  rowActions: 'Acciones',
+  edit: 'Editar',
+  activate: 'Activar',
+  deactivate: 'Desactivar',
+  create: 'Crear',
+  save: 'Guardar',
+  code: 'Código',
+  codePreview: (code: string) => `Se guardará como ${code}. No se puede cambiar después.`,
+  codeFixed: (code: string) => `Código: ${code}. No se puede cambiar.`,
+  name: 'Nombre',
+  unEce20Code: 'Código UN/ECE Rec. 20 (opcional)',
+  unEce20CodeHelp: '2 o 3 letras o números, por ejemplo DAY o TNE.',
+  sunatCode: 'Código SUNAT, catálogo 03 (opcional)',
+  sunatCodeHelp: 'El que va en el comprobante; suele ser el mismo que el UN/ECE. «Servicio» va como ZZ.',
+  noCode: 'Sin código',
+  saved: 'Cambios guardados.',
+  activateNow: 'Activar ahora',
+  activateTitle: (code: string) => `¿Activar ${code}?`,
+  activateBody: (field: string) => `Empezará a ofrecerse en el campo «${field}» al dar de alta o editar servicios.`,
+  activateConfirm: 'Activar',
+  deactivateTitle: (name: string) => `¿Desactivar ${name}?`,
+  deactivateBody: (field: string) =>
+    `Dejará de ofrecerse en el campo «${field}» al dar de alta o editar servicios. Los servicios que ya la tienen la conservan. Puedes activarla de nuevo cuando quieras.`,
+  deactivateConfirm: 'Desactivar',
+} as const;
+
+export const SERVICE_CATALOG_COLUMNS = {
+  code: 'Código',
+  name: 'Nombre',
+  unEce20Code: 'UN/ECE',
+  sunatCode: 'SUNAT',
+  status: 'Estado',
+} as const;
+
+/** Estado visible: con icono y texto, nunca solo el color. */
+export const SERVICE_CATALOG_STATE_TEXTS = {
+  active: 'Activa',
+  inactive: 'Inactiva',
+} as const;
+
+const FIELD_NAMES: Readonly<Record<ServiceCatalogField, string>> = {
+  code: 'el código',
+  name: 'el nombre',
+  unEce20Code: 'el código UN/ECE',
+  sunatCode: 'el código SUNAT',
+};
+
+/** Mensaje de un problema de campo: dice qué pasó y cómo corregirlo. */
+export function serviceCatalogIssueText(kind: ServiceCatalogKind, field: ServiceCatalogField, issue: ServiceCatalogIssue): string {
+  switch (issue.kind) {
+    case 'required':
+      return `Indica ${FIELD_NAMES[field]}.`;
+    case 'too_long':
+      return `Usa como máximo ${issue.max} caracteres.`;
+    case 'code_format':
+      return 'Empieza por una letra y usa letras sin tilde, números y guiones bajos, de 2 a 50 caracteres.';
+    case 'taken':
+      return SERVICE_CATALOG_TEXTS[kind].takenText;
+    case 'unit_code_format':
+      return 'Usa 2 o 3 letras sin tilde o números, sin espacios.';
+  }
+}

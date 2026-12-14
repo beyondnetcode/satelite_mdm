@@ -1,14 +1,15 @@
 import { MDM_ROLE_LABEL, type MdmGateway, type MdmRole } from '@mdm/contracts';
 import { MdmMockStore } from '@mdm/mock';
-import { SnackbarProvider } from '@sil/ui';
-import { WIDTHS, setWidth } from '@sil/ui/testing';
-import type { NetworkSettings, SuiteSession, SystemContext } from '@suite/contracts';
+import { SnackbarProvider } from '@suite/ui';
+import { WIDTHS, setWidth } from '@suite/ui/testing';
+import { grantedWithSite, type NetworkSettings, type Site, type SiteRef, type SuiteSession, type SystemContext } from '@suite/contracts';
 import { HeaderThemeContext, SuiteHeaderContext, type HeaderTheme, type SuiteHeader } from '@suite/header';
 import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import './register-mock.ts';
 import { MdmTestDataContext } from '../infrastructure/MockMdmGatewayProvider.tsx';
 import MdmEntry from '../mdm-entry.tsx';
 import { MDM_ROUTE_ROOTS } from '../presentation/mdm-roots.ts';
@@ -65,15 +66,21 @@ export interface MdmRenderOptions {
   readonly store?: MdmMockStore;
   /** Sustituye partes del gateway (p. ej. para forzar un fallo solo al listar). */
   readonly decorateGateway?: (base: MdmGateway) => MdmGateway;
+  /** Sucursal del perfil de prueba (G-427): la que el gateway emite junto a `site`. */
+  readonly siteRef?: SiteRef;
+  /** Sede del catálogo del perfil de prueba (Callao por defecto); `null` con `siteRef`: una sede fuera de `SITES` (D-952). */
+  readonly site?: Site | null;
+  /** `sub` y nombre del usuario de la sesión, para probar cómo se nombra a quien hizo algo (G-565). */
+  readonly user?: { readonly id: string; readonly fullName: string };
 }
 
 function TestHost({ session, settings }: { readonly session: SuiteSession; readonly settings: NetworkSettings }) {
   const context = useMemo<SystemContext>(() => {
     const profile = session.profiles[0];
     if (profile === undefined) throw new Error('La sesión de prueba no concede MDM');
-    // El anfitrión solo monta un sistema con un perfil que tiene sede de UMS (`GrantedProfile`, US-SIL-004).
-    if (profile.site === null) throw new Error('El perfil de prueba de MDM no tiene sede');
-    const currentProfile = { ...profile, site: profile.site };
+    // El anfitrión solo monta un sistema con un perfil que tiene sede —`site` o `siteRef`— (`GrantedProfile`, US-SIL-004, D-952).
+    const currentProfile = grantedWithSite(profile);
+    if (currentProfile === null) throw new Error('El perfil de prueba de MDM no tiene sede');
     return { session, currentProfile, selectProfile: () => undefined, networkSettings: settings };
   }, [session, settings]);
   const header = useMemo(() => testHeader(session), [session]);
@@ -91,10 +98,24 @@ function TestHost({ session, settings }: { readonly session: SuiteSession; reado
 /** Monta MDM solo, con un almacén propio, sin latencia y con un perfil de prueba. */
 export function renderMdm(options: MdmRenderOptions = {}) {
   setWidth(options.width ?? WIDTHS.expanded);
+  // Las búsquedas recientes viven en `sessionStorage`, que jsdom comparte entre las pruebas de un archivo: cada
+  // render empieza sin ellas para que ninguna prueba dependa del orden.
+  window.sessionStorage.clear();
   const settings: NetworkSettings = { ...TEST_SETTINGS, ...options.settings };
   const store = options.store ?? new MdmMockStore();
   const user = userEvent.setup();
-  const session = mdmTestSession(options.role);
+  const tested = mdmTestSession(options.role);
+  const base: SuiteSession = options.user === undefined ? tested : { ...tested, user: { ...tested.user, ...options.user } };
+  const { siteRef, site = 'Callao' } = options;
+  const session: SuiteSession =
+    siteRef === undefined && site === 'Callao'
+      ? base
+      : {
+          ...base,
+          profiles: base.profiles.map((profile) => ({ ...profile, site, ...(siteRef === undefined ? {} : { siteRef }) })),
+          currentSite: site,
+          ...(siteRef === undefined ? {} : { currentSiteRef: siteRef }),
+        };
   const result = render(
     <SnackbarProvider>
       <HeaderThemeContext value={TEST_THEME}>

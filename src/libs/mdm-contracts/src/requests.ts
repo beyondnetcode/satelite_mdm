@@ -1,4 +1,4 @@
-import type { Address } from './party.ts';
+import type { AddressInput } from './party.ts';
 import type { MdmObjectType, PartySortField, PartyStatus, PartyType, SortOrder, SyncStatus } from './vocabulary.ts';
 
 /**
@@ -17,10 +17,29 @@ export interface IdentifierFilter {
 export interface PartyQuery {
   readonly search: string | null;
   readonly roleTypeCode: string | null;
+  /**
+   * Varios roles: devuelve las Parties que tienen ALGUNO vigente (P-01, `roleTypeCode` repetible, máx. 10). Se suma a
+   * `roleTypeCode`. Vacío = sin filtro por estos roles. Lo usa el selector de la relación (G-790).
+   */
+  readonly roleTypeCodes: readonly string[];
+  /** Fecha civil en la que se evalúa la vigencia de los roles (P-01 `asOf`); `null` = hoy. */
+  readonly asOf: string | null;
+  /** Con `roles`, cada resumen trae todos sus roles con su vigencia (P-01 `include=roles`, 0.3.0). Ausente = sin ellos. */
+  readonly include?: ReadonlyArray<'roles'>;
   /** Ausente: todos menos `Archived` y `Merged`. El contrato admite un solo valor. */
   readonly status: PartyStatus | null;
   readonly type: PartyType | null;
   readonly identifier: IdentifierFilter | null;
+  /**
+   * País de la organización (P-01 `countryCode` solo, 0.13.0, G-764): el de su identificador primario vigente. Distinto de
+   * `identifier`, que es la búsqueda exacta con los tres datos. Ausente o `null` = sin filtro.
+   */
+  readonly countryCode?: string | null;
+  /**
+   * Unidades de negocio (P-01 `businessUnitCode`, repetible hasta 10; PROP-MDM-006 §5.1): organizaciones con una asignación
+   * EFECTIVA en `asOf` de alguna de ellas. Cuenta como filtro mínimo (ADR-0283). Ausente o vacía = sin filtro.
+   */
+  readonly businessUnitCodes?: readonly string[];
   readonly sortBy: PartySortField;
   readonly sortOrder: SortOrder;
   readonly page: number;
@@ -44,6 +63,16 @@ export interface RoleInput {
 }
 
 /** P-02. */
+/**
+ * Ubicación propia de la organización en entrada (D-1057): país y, si su escalera territorial lo pide, el lugar del
+ * nivel de dirección. `422`: `address.country_unknown`, `address.geo_place.country_mismatch` y
+ * `address.geo_place.required` (más `not_found`, `not_active` y `not_address_level` del lugar).
+ */
+export interface PartyLocationInput {
+  readonly countryCode: string;
+  readonly placeId?: string | null;
+}
+
 export interface RegisterPartyRequest {
   readonly type: PartyType;
   readonly code: string;
@@ -51,12 +80,18 @@ export interface RegisterPartyRequest {
   readonly tradeName: string | null;
   readonly primaryIdentifier: IdentifierInput;
   readonly roles: readonly RoleInput[];
+  /** Opcional (D-1057): sin ella, la organización nace sin ubicación. */
+  readonly location?: PartyLocationInput;
 }
 
-/** P-04. */
+/**
+ * P-04, el comando de datos generales. `location` (D-1057): ausente, no cambia; `null`, se quita; con valor, se
+ * reemplaza.
+ */
 export interface RenamePartyRequest {
   readonly legalName: string;
   readonly tradeName: string | null;
+  readonly location?: PartyLocationInput | null;
 }
 
 /** Cuerpo opcional de las acciones (`suspend`, `activate`…). */
@@ -84,7 +119,7 @@ export interface EstablishmentInput {
   readonly name: string;
   readonly taxEstablishmentCode: string | null;
   readonly isPrincipal: boolean;
-  readonly address: Address;
+  readonly address: AddressInput;
 }
 
 /** P-18. */
@@ -114,7 +149,8 @@ export interface RelationshipQuery {
 /** X-02. */
 export interface LinkExternalReferenceRequest {
   readonly systemCode: string;
-  readonly systemInstance: string;
+  /** Obligatoria solo si el sistema declara instancias (catálogo C-09); si no, `null` (se omite en el cuerpo). */
+  readonly systemInstance: string | null;
   readonly externalObjectType: string;
   readonly externalKey: string;
   readonly mdmObjectType: MdmObjectType;
@@ -128,7 +164,8 @@ export interface LinkExternalReferenceRequest {
  */
 export interface ExternalKeyFilter {
   readonly systemCode: string;
-  readonly systemInstance: string;
+  /** `null`: la referencia no tiene instancia. */
+  readonly systemInstance: string | null;
   readonly externalObjectType: string;
   readonly externalKey: string;
 }
@@ -139,6 +176,11 @@ export interface ExternalReferenceQuery {
   readonly mdmObject: { readonly type: MdmObjectType; readonly id: string } | null;
   readonly externalKey: ExternalKeyFilter | null;
   readonly syncStatus: SyncStatus | null;
+  /**
+   * 0.14.0 (G-763). `false`: solo las referencias sin conciliar con el catálogo de sistemas externos; `true`: solo las
+   * conciliadas; omitido: todas. Coincide con el campo `reconciled` de la lectura.
+   */
+  readonly reconciled?: boolean | undefined;
   readonly page: number;
   readonly pageSize: number;
 }

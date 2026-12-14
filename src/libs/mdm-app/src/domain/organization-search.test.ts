@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MDM_DESCRIPTOR } from './mdm-descriptor.ts';
+import { IDENTIFIER_SCHEMES } from '@mdm/mock';
 import {
   EMPTY_SEARCH,
+  appliedOptionsCount,
   checkIdentifierDraft,
+  identifierCandidates,
   hasFilters,
   nextSort,
   parseOrganizationSearch,
@@ -16,7 +19,7 @@ describe('búsqueda de P-MDM-01 en la dirección', () => {
     const search = {
       ...EMPTY_SEARCH,
       text: 'acme',
-      roleTypeCode: 'CUSTOMER',
+      roleTypeCodes: ['CARRIER', 'CUSTOMER'],
       status: 'Suspended' as const,
       identifier: { countryCode: 'PE', schemeCode: 'PE-RUC', value: '20601234565' },
       sort: { field: 'legalName' as const, order: 'desc' as const },
@@ -24,8 +27,42 @@ describe('búsqueda de P-MDM-01 en la dirección', () => {
       pageSize: 50 as const,
     };
     const params = toSearchParams(search);
-    expect(params.toString()).toBe('q=acme&rol=CUSTOMER&estado=suspendida&pais=PE&esquema=PE-RUC&valor=20601234565&orden=razon-social&dir=desc&pagina=3&filas=50');
+    expect(params.toString()).toBe('q=acme&rol=CARRIER&rol=CUSTOMER&estado=suspendida&pais=PE&esquema=PE-RUC&valor=20601234565&orden=razon-social&dir=desc&pagina=3&filas=50');
     expect(parseOrganizationSearch(params)).toEqual(search);
+  });
+
+  it('el país solo (0.13.0, G-764): va a la URL como pais y a la consulta; con un identificador exacto no coexiste', () => {
+    const byCountry = { ...EMPTY_SEARCH, countryCode: 'PE' };
+    const params = toSearchParams(byCountry);
+    expect(params.toString()).toBe('pais=PE');
+    expect(parseOrganizationSearch(params)).toEqual(byCountry);
+    expect(toPartyQuery(byCountry)).toMatchObject({ countryCode: 'PE', identifier: null });
+    // Con los tres parámetros `pais` es parte del identificador y no un filtro aparte.
+    const exact = parseOrganizationSearch(new URLSearchParams('pais=PE&esquema=PE-RUC&valor=20601234565'));
+    expect(exact).toMatchObject({ identifier: { countryCode: 'PE', schemeCode: 'PE-RUC', value: '20601234565' }, countryCode: null });
+    // Entrada no confiable: un país que no son dos letras mayúsculas se descarta.
+    expect(parseOrganizationSearch(new URLSearchParams('pais=peru')).countryCode).toBeNull();
+    expect(parseOrganizationSearch(new URLSearchParams('pais=pe')).countryCode).toBeNull();
+  });
+
+  it('varios roles: sin repetidos, ordenados, sin códigos inválidos y hasta 10; la consulta los envía todos (O25)', () => {
+    const many = Array.from({ length: 14 }, (_, index) => `ROL_${String(index).padStart(2, '0')}`);
+    const params = new URLSearchParams([...many.toReversed().map((code) => ['rol', code]), ['rol', 'ROL_00'], ['rol', 'a b']]);
+    const search = parseOrganizationSearch(params);
+    expect(search.roleTypeCodes).toEqual(many.slice(0, 10));
+    expect(toSearchParams(search).getAll('rol')).toEqual(many.slice(0, 10));
+    expect(toPartyQuery(search)).toMatchObject({ roleTypeCode: null, roleTypeCodes: many.slice(0, 10) });
+    expect(parseOrganizationSearch(new URLSearchParams('rol=CARRIER,CUSTOMER')).roleTypeCodes).toEqual([]);
+  });
+
+  it('unidad de negocio (PROP-MDM-006 §9.3): va a la URL como unidad, cuenta como filtro y la consulta envía businessUnitCodes', () => {
+    const search = parseOrganizationSearch(new URLSearchParams('unidad=TRANSPORT&unidad=DEPOT&unidad=DEPOT&unidad=a b'));
+    expect(search.businessUnitCodes).toEqual(['DEPOT', 'TRANSPORT']);
+    expect(toSearchParams(search).getAll('unidad')).toEqual(['DEPOT', 'TRANSPORT']);
+    expect(hasFilters(search)).toBe(true);
+    expect(appliedOptionsCount(search)).toBe(1);
+    expect(toPartyQuery(search)).toMatchObject({ businessUnitCodes: ['DEPOT', 'TRANSPORT'] });
+    expect(toPartyQuery(EMPTY_SEARCH)).not.toHaveProperty('businessUnitCodes');
   });
 
   it('los valores por defecto no ensucian la URL', () => {
@@ -50,7 +87,8 @@ describe('búsqueda de P-MDM-01 en la dirección', () => {
   it('«Limpiar filtros» solo aparece con texto, rol, estado o identificador', () => {
     expect(hasFilters(EMPTY_SEARCH)).toBe(false);
     expect(hasFilters({ ...EMPTY_SEARCH, page: 2 })).toBe(false);
-    expect(hasFilters({ ...EMPTY_SEARCH, roleTypeCode: 'CARRIER' })).toBe(true);
+    expect(hasFilters({ ...EMPTY_SEARCH, roleTypeCodes: ['CARRIER'] })).toBe(true);
+    expect(hasFilters({ ...EMPTY_SEARCH, countryCode: 'PE' })).toBe(true);
   });
 });
 
@@ -72,12 +110,14 @@ describe('MDM ante la suite', () => {
     expect(MDM_DESCRIPTOR.roleLabel('Consulta')).toBeNull();
   });
 
-  it('matriz rol × acción (supuesto SU-MDM-02): registrar es de analista y responsable; vincular el ERP, del integrador', () => {
+  it('matriz rol × acción (supuesto SU-MDM-02): registrar es de analista y responsable; vincular el ERP, del integrador y de ambos', () => {
     expect(can('ANALISTA_DATOS_MAESTROS', 'organization.register')).toBe(true);
     expect(can('CONSULTOR', 'organization.register')).toBe(false);
     expect(can('ANALISTA_DATOS_MAESTROS', 'organization.archive')).toBe(false);
     expect(can('INTEGRADOR_ERP', 'externalReference.maintain')).toBe(true);
-    expect(can('RESPONSABLE_MDM', 'externalReference.maintain')).toBe(false);
+    expect(can('RESPONSABLE_MDM', 'externalReference.maintain')).toBe(true);
+    expect(can('ANALISTA_DATOS_MAESTROS', 'externalReference.maintain')).toBe(true);
+    expect(can('CONSULTOR', 'externalReference.maintain')).toBe(false);
   });
 
   it('mantenimiento geográfico sigue los roles provisionales del mock (G-622)', () => {
@@ -88,5 +128,32 @@ describe('MDM ante la suite', () => {
     expect(can('RESPONSABLE_MDM', 'geography.approve')).toBe(true);
     expect(can('RESPONSABLE_GEOGRAFIA', 'geography.approve')).toBe(true);
     expect(can('ANALISTA_DATOS_MAESTROS', 'geography.approve')).toBe(true);
+  });
+});
+
+describe('detección de identificador en la barra (UX-MDM-001 §5.3)', () => {
+  it('un RUC con dígito verificador válido es un único candidato, normalizado', () => {
+    expect(identifierCandidates(' 20100412447 ', IDENTIFIER_SCHEMES)).toEqual([{ countryCode: 'PE', schemeCode: 'PE-RUC', value: '20100412447' }]);
+  });
+
+  it('un RUC con dígito verificador incorrecto no es candidato', () => {
+    expect(identifierCandidates('20100412448', IDENTIFIER_SCHEMES)).toEqual([]);
+  });
+
+  it('ocho dígitos encajan en varios esquemas, también de otros países (G-777); un texto, en ninguno', () => {
+    expect(identifierCandidates('12345678', IDENTIFIER_SCHEMES).map((filter) => filter.schemeCode)).toEqual(['PE-DNI', 'PE-PARTIDA', 'CL-RUT']);
+    expect(identifierCandidates('12345678', IDENTIFIER_SCHEMES)[2]).toEqual({ countryCode: 'CL', schemeCode: 'CL-RUT', value: '12345678' });
+    expect(identifierCandidates('acme', IDENTIFIER_SCHEMES)).toEqual([]);
+  });
+
+  it('un esquema sin patrón (catálogo 06 de SUNAT: CE, cédula diplomática) no se sugiere, porque casaría con cualquier texto', () => {
+    expect(IDENTIFIER_SCHEMES.filter((scheme) => scheme.pattern === null).map((scheme) => scheme.code)).toEqual(['PE-CE', 'PE-CDI']);
+    expect(identifierCandidates('X1234567', IDENTIFIER_SCHEMES)).toEqual([]);
+  });
+
+  it('la insignia cuenta identificador, rol y estado, no el texto', () => {
+    expect(appliedOptionsCount({ ...EMPTY_SEARCH, text: 'acme' })).toBe(0);
+    expect(appliedOptionsCount({ ...EMPTY_SEARCH, roleTypeCodes: ['CARRIER', 'CUSTOMER'], status: 'Archived' })).toBe(2);
+    expect(appliedOptionsCount({ ...EMPTY_SEARCH, countryCode: 'PE' })).toBe(1);
   });
 });

@@ -1,25 +1,71 @@
-import type { TerritorialSchema } from '@mdm/contracts';
-import { Button, LoadError, LoadingBar, Skeleton, useDocumentTitle } from '@sil/ui';
+import type { Country, PlaceStatus, TerritorialSchema } from '@mdm/contracts';
+import { EmptyState, Button, LoadError, LoadingBar, Skeleton, useDocumentTitle } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useCountryCache } from '../../../application/geo-catalog-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { BackLink } from '../../common/BackLink.tsx';
-import { EmptyState } from '../../common/EmptyState.tsx';
+import { StatusTag } from '../../common/StatusTag.tsx';
 import { GEOGRAPHY_PATH, MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
+import { describePostalCodePattern, useSchemeName } from './place-display.ts';
+import { COUNTRY_EDIT_TEXTS as E, GEOGRAPHY_FICHA_TEXTS as F, TERRITORIAL_CHANGE_TEXTS as C } from './texts.ts';
 import { TerritorialSchemaSheet } from './TerritorialSchemaSheet.tsx';
+import { CountryStatusDialog, RenameCountrySheet } from './CountryEditDialogs.tsx';
+
+/** Estado del país (UI-MDM-002 §2.1): para `Country`, `Historical` se dice «Retirado». El texto lleva el significado. */
+const COUNTRY_STATUS: Readonly<Record<PlaceStatus, { readonly text: string; readonly tone: 'ready' | 'quiet' | 'outline'; readonly icon: 'check_circle' | 'pause' | 'cancel' }>> = {
+  Active: { text: 'Vigente', tone: 'ready', icon: 'check_circle' },
+  Inactive: { text: 'Desactivado', tone: 'quiet', icon: 'pause' },
+  Historical: { text: 'Retirado', tone: 'outline', icon: 'cancel' },
+};
+
+/** El diálogo abierto de la ficha: uno a la vez. */
+type CountryEditing = { readonly kind: 'none' } | { readonly kind: 'schema' } | { readonly kind: 'rename' } | { readonly kind: 'status'; readonly action: 'deactivate' | 'reactivate' };
+
+/**
+ * Acciones de la ficha del país (US-GEO-024): «Cambiar nombre» con `geo.approve` (CO-04) y desactivar o reactivar con
+ * `geo.maintain` (PL-09, PL-10 sobre el lugar país). Un país retirado no se edita. Ocultar no es control: decide el servidor.
+ */
+function CountryActions({ country, canApprove, canMaintain, onEdit }: { readonly country: Country; readonly canApprove: boolean; readonly canMaintain: boolean; readonly onEdit: (next: CountryEditing) => void }) {
+  if (country.status === 'Historical' || (!canApprove && !canMaintain)) return null;
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      {canApprove && <Button variant="outlined" onClick={() => onEdit({ kind: 'rename' })}>{E.rename}</Button>}
+      {canMaintain && country.status === 'Active' && <Button variant="text" onClick={() => onEdit({ kind: 'status', action: 'deactivate' })}>{E.deactivate}</Button>}
+      {canMaintain && country.status === 'Inactive' && <Button variant="text" onClick={() => onEdit({ kind: 'status', action: 'reactivate' })}>{E.reactivate}</Button>}
+    </div>
+  );
+}
+
+function PostalCodeLine({ schema }: { readonly schema: TerritorialSchema }) {
+  if (!schema.usesPostalCode) return <p className="text-body-medium">{F.postalNo}</p>;
+  const words = describePostalCodePattern(schema.postalCodePattern);
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-body-medium">{words === null ? F.postalCustom : F.postalFormat(words)}</p>
+      {schema.postalCodePattern !== null && words === null && (
+        <p className="text-body-small text-on-surface-variant">{F.technicalDetail}: <code>{schema.postalCodePattern}</code></p>
+      )}
+    </div>
+  );
+}
 
 function SchemaDetails({ schema }: { readonly schema: TerritorialSchema }) {
+  const schemeName = useSchemeName();
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-body-medium">Código postal: {schema.usesPostalCode ? `sí${schema.postalCodePattern === null ? '' : ` · patrón ${schema.postalCodePattern}`}` : 'no'}</p>
-      {schema.levels.length === 0 ? <EmptyState icon="info" title="La escalera territorial no tiene niveles." /> :
-        <ol className="flex flex-col gap-2">
+      <PostalCodeLine schema={schema} />
+      {schema.levels.length === 0 ? <EmptyState icon="info" title={F.noLevels} /> :
+        <ol aria-label={F.levelsHeading} className="flex flex-col gap-2">
           {schema.levels.map((level) => (
             <li key={level.order} className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-surface-container-low p-3">
-              <span className="font-medium">{level.order}. {level.localLabel}</span>
-              <span className="text-body-small text-on-surface-variant">{level.canonicalLabel} · {level.canonicalSchemeCode} · {level.placeCount} lugares{level.isAddressLevel ? ' · nivel para direcciones' : ''}</span>
+              <span className="text-body-medium-emphasized">{level.order}. {level.localLabel}{level.isAddressLevel ? ` · ${F.addressLevel.toLocaleLowerCase('es')}` : ''}</span>
+              <span className="text-body-small text-on-surface-variant">
+                {level.placeCount === 0 ? F.levelNoPlaces : F.levelPlaces(level.placeCount)} · {schemeName(level.canonicalSchemeCode)}
+                <span className="ms-1">({level.canonicalLabel})</span>
+              </span>
             </li>
           ))}
         </ol>}
@@ -27,11 +73,48 @@ function SchemaDetails({ schema }: { readonly schema: TerritorialSchema }) {
   );
 }
 
+/** «Definir» si aún no hay escalera; «Cambiar» cuando ya se leyó (el cambio parte de la versión vigente). */
+function schemaActionLabel(declared: boolean, loaded: boolean): string | null {
+  if (!declared) return 'Definir escalera territorial';
+  return loaded ? C.action : null;
+}
+
+function CountryHeader({ country, onEdit }: { readonly country: Country; readonly onEdit: (next: CountryEditing) => void }) {
+  const session = useMdmSession();
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 className="text-headline-small">{country.officialName}</h1>
+        {country.englishName !== null && <p lang="en" className="mt-1 text-body-medium text-on-surface-variant">{country.englishName}</p>}
+      </div>
+      <div className="flex flex-col items-end gap-2">
+        <StatusTag {...COUNTRY_STATUS[country.status]} size="regular" />
+        <CountryActions country={country} canApprove={session.can('geography.approve')} canMaintain={session.can('geography.maintain')} onEdit={onEdit} />
+      </div>
+    </header>
+  );
+}
+
+/** El diálogo abierto de la ficha del país, si lo hay. */
+function CountryDialog({ editing, country, schema, onClose }: { readonly editing: CountryEditing; readonly country: Country; readonly schema: TerritorialSchema | undefined; readonly onClose: () => void }) {
+  const cache = useCountryCache(country.alpha2);
+  switch (editing.kind) {
+    case 'none':
+      return null;
+    case 'schema':
+      return <TerritorialSchemaSheet countryCode={country.alpha2} countryName={country.officialName} current={schema} onClose={onClose} />;
+    case 'rename':
+      return <RenameCountrySheet country={country} cache={cache} onClose={onClose} />;
+    case 'status':
+      return <CountryStatusDialog country={country} action={editing.action} cache={cache} onClose={onClose} />;
+  }
+}
+
 export function CountryDetailPage() {
   const { countryCode = '' } = useParams();
   const gateway = useMdmGateway();
   const session = useMdmSession();
-  const [showSchemaEditor, setShowSchemaEditor] = useState(false);
+  const [editing, setEditing] = useState<CountryEditing>({ kind: 'none' });
   const country = useQuery({
     queryKey: ['mdm', session.role, 'geo', 'country', countryCode],
     queryFn: ({ signal }) => gateway.getCountry(countryCode, { signal }),
@@ -48,13 +131,11 @@ export function CountryDetailPage() {
   if (country.data === undefined) return <div className="flex flex-col gap-3"><LoadingBar subject="Cargando país" /><Skeleton className="h-12 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
   const item = country.data;
+  const schemaAction = schemaActionLabel(item.territorialSchema.declared, schema.data !== undefined && !schema.isFetching);
   return (
     <div className="flex flex-col gap-5">
       <BackLink to={GEOGRAPHY_PATH}>Volver a Geografía</BackLink>
-      <header>
-        <h1 className="text-headline-small">{item.officialName}</h1>
-        {item.englishName !== null && <p className="mt-1 text-body-medium text-on-surface-variant">{item.englishName}</p>}
-      </header>
+      <CountryHeader country={item} onEdit={setEditing} />
       <section aria-labelledby="country-codes-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
         <h2 id="country-codes-heading" className="text-title-large">Identificación</h2>
         <dl className="grid gap-3 medium:grid-cols-3">
@@ -66,23 +147,19 @@ export function CountryDetailPage() {
       <section aria-labelledby="country-schema-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="country-schema-heading" className="text-title-large">Política territorial</h2>
-          {!item.territorialSchema.declared && session.can('geography.approve') ? (
-            <Button variant="outlined" onClick={() => setShowSchemaEditor(true)}>Definir escalera territorial</Button>
-          ) : null}
+          {session.can('geography.approve') && schemaAction !== null ? <Button variant="outlined" onClick={() => setEditing({ kind: 'schema' })}>{schemaAction}</Button> : null}
         </div>
         {schema.isError ? <LoadError subject="escalera territorial" error={schema.error} onRetry={() => void schema.refetch()} /> :
           schema.isFetching ? <Skeleton className="h-28 w-full" /> :
             schema.data !== undefined ? <SchemaDetails schema={schema.data} /> :
-            <p className="text-body-medium text-on-surface-variant">Este país aún no tiene una escalera territorial declarada.</p>}
+            <p className="text-body-medium text-on-surface-variant">{F.noSchema}</p>}
       </section>
       <section aria-labelledby="country-place-heading" className="flex flex-col gap-2 rounded-md border border-outline-variant p-4">
         <h2 id="country-place-heading" className="text-title-large">Catálogo geográfico</h2>
         <p className="text-body-medium text-on-surface-variant">Explora divisiones administrativas, códigos y lugares asociados a este país.</p>
         <Link className="w-fit text-primary underline-offset-4 hover:underline" to={`${GEOGRAPHY_PATH}?pais=${encodeURIComponent(item.alpha2)}`}>Ver lugares de {item.officialName}</Link>
       </section>
-      {showSchemaEditor ? (
-        <TerritorialSchemaSheet countryCode={item.alpha2} countryName={item.officialName} onClose={() => setShowSchemaEditor(false)} />
-      ) : null}
+      <CountryDialog editing={editing} country={item} schema={schema.data} onClose={() => setEditing({ kind: 'none' })} />
     </div>
   );
 }

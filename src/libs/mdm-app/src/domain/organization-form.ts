@@ -1,5 +1,7 @@
 import { normalizeIdentifierValue, type IdentifierScheme, type RegisterPartyRequest, type RoleInput } from '@mdm/contracts';
+import type { IdentifierChoice } from './identifier-form.ts';
 import { checkDate, checkIdentifierValue, checkText, isCivilDate, validitiesOverlap, type FieldIssue } from './field-rules.ts';
+import { EMPTY_LOCATION_DRAFT, toLocationInput, validateLocationDraft, type LocationDraft } from './location-form.ts';
 
 /**
  * Borrador del alta de organización (P-MDM-03, US-MDM-003): lo que la persona escribe, tal cual, para conservarlo
@@ -23,12 +25,17 @@ export interface OrganizationDraft {
   readonly value: string;
   readonly validFrom: string;
   readonly roles: readonly RoleDraft[];
+  /** Ubicación propia, opcional (D-1057): sin país, la organización nace sin ubicación. */
+  readonly location: LocationDraft;
 }
 
 export type RoleField = 'roleTypeCode' | 'validFrom' | 'validTo';
 export type IdentifierField = 'countryCode' | 'schemeCode' | 'value' | 'validFrom';
 /** Campos del formulario; los de cada rol inicial llevan la clave de su fila. */
-export type OrganizationField = 'code' | 'legalName' | 'tradeName' | IdentifierField | `role-${number}-${RoleField}`;
+export type OrganizationField = 'code' | 'legalName' | 'tradeName' | IdentifierField | LocationFormField | `role-${number}-${RoleField}`;
+
+/** Campos de la ubicación en el alta (D-1057). */
+export type LocationFormField = 'locationCountryCode' | 'locationPlaceId';
 
 export interface OrganizationIssue {
   readonly field: OrganizationField;
@@ -43,16 +50,18 @@ export function roleField(key: number, field: RoleField): OrganizationField {
 export const CODE_MAX = 100;
 export const NAME_MAX = 200;
 
-export function emptyDraft(today: string): OrganizationDraft {
+/** Borrador vacío. País y esquema parten de `choice` (el catálogo es administrable: no se asume Perú, 0.7.0). */
+export function emptyDraft(today: string, choice: IdentifierChoice = { countryCode: '', schemeCode: '' }): OrganizationDraft {
   return {
     code: '',
     legalName: '',
     tradeName: '',
-    countryCode: 'PE',
-    schemeCode: 'PE-RUC',
+    countryCode: choice.countryCode,
+    schemeCode: choice.schemeCode,
     value: '',
     validFrom: today,
     roles: [],
+    location: EMPTY_LOCATION_DRAFT,
   };
 }
 
@@ -114,13 +123,28 @@ function roleIssues(roles: readonly RoleDraft[], today: string): OrganizationIss
   });
 }
 
+/** Reglas que dependen de la escalera territorial del país de la ubicación (G-781). */
+export interface OrganizationRules {
+  readonly locationPlaceRequired: boolean;
+}
+
+function locationIssues(draft: OrganizationDraft, rules: OrganizationRules): OrganizationIssue[] {
+  return issue('locationPlaceId', validateLocationDraft(draft.location, { placeRequired: rules.locationPlaceRequired }).placeId ?? null);
+}
+
 /** Todos los problemas del borrador, en el orden de los campos en pantalla (para el resumen de errores). */
-export function validateOrganization(draft: OrganizationDraft, schemes: readonly IdentifierScheme[], today: string): readonly OrganizationIssue[] {
+export function validateOrganization(
+  draft: OrganizationDraft,
+  schemes: readonly IdentifierScheme[],
+  today: string,
+  rules: OrganizationRules = { locationPlaceRequired: false },
+): readonly OrganizationIssue[] {
   return [
     ...issue('code', checkText(draft.code, { required: true, max: CODE_MAX })),
     ...issue('legalName', checkText(draft.legalName, { required: true, max: NAME_MAX })),
     ...issue('tradeName', checkText(draft.tradeName, { required: false, max: NAME_MAX })),
     ...identifierIssues(draft, schemes),
+    ...locationIssues(draft, rules),
     ...roleIssues(draft.roles, today),
   ];
 }
@@ -138,8 +162,9 @@ function toRoleInput(role: RoleDraft): RoleInput {
   };
 }
 
-/** Cuerpo de P-02. El tipo no se pregunta: es `ORGANIZATION` (UX-MDM-001 §1, G-534). */
+/** Cuerpo de P-02. El tipo no se pregunta: es `ORGANIZATION` (UX-MDM-001 §1, G-534). La ubicación solo si se eligió país. */
 export function toRegisterRequest(draft: OrganizationDraft): RegisterPartyRequest {
+  const location = toLocationInput(draft.location);
   return {
     type: 'ORGANIZATION',
     code: draft.code.trim(),
@@ -152,6 +177,7 @@ export function toRegisterRequest(draft: OrganizationDraft): RegisterPartyReques
       validFrom: optional(draft.validFrom),
     },
     roles: draft.roles.map(toRoleInput),
+    ...(location === null ? {} : { location }),
   };
 }
 
@@ -162,7 +188,8 @@ export function isDraftTouched(draft: OrganizationDraft, initial: OrganizationDr
     draft.legalName.trim() !== '' ||
     draft.tradeName.trim() !== '' ||
     draft.value.trim() !== initial.value.trim() ||
-    draft.roles.length > 0
+    draft.roles.length > 0 ||
+    draft.location.countryCode !== ''
   );
 }
 
@@ -179,4 +206,25 @@ export function prefilledIdentifier(params: URLSearchParams): Pick<OrganizationD
   const value = normalizeIdentifierValue(params.get('valor') ?? '').slice(0, 50);
   if (!COUNTRY.test(countryCode) || !CATALOG_CODE.test(schemeCode) || value === '') return null;
   return { countryCode, schemeCode, value };
+}
+
+/** Formas societarias que no aportan al código («S.A.C.», «SRL», «E.I.R.L.»…). */
+const LEGAL_FORMS = new Set(['SA', 'SAC', 'SAA', 'SRL', 'EIRL', 'SCRL', 'SL', 'LTDA', 'LTD', 'INC', 'CORP', 'LLC', 'SPA']);
+
+/**
+ * Código sugerido desde la razón social (U15): mayúsculas, sin tildes ni signos, sin la forma societaria y con «_»
+ * entre palabras, como lo guarda el servidor. Es una propuesta: el código no se puede cambiar después y lo decide la
+ * persona. Vacío si no queda nada utilizable.
+ */
+export function suggestCode(legalName: string): string {
+  const words = legalName
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s.]/g, ' ')
+    .split(/\s+/)
+    .map((word) => word.replaceAll('.', ''))
+    .filter((word) => word !== '');
+  const kept = words.filter((word) => !LEGAL_FORMS.has(word));
+  return (kept.length === 0 ? words : kept).join('_').slice(0, CODE_MAX);
 }

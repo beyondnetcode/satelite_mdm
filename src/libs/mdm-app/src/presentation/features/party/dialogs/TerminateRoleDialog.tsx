@@ -1,8 +1,9 @@
 import type { PartyRole } from '@mdm/contracts';
-import { DateField, TextAreaField, useSnackbar } from '@sil/ui';
+import { DateField, InlineNotice, TextAreaField, useSnackbar } from '@suite/ui';
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
+import { assignmentsEndedWithRole } from '../../../../domain/business-unit-assignment.ts';
 import { limaToday } from '../../../../domain/field-rules.ts';
 import { checkTerminationDate, defaultTerminationDate } from '../../../../domain/role-state.ts';
 import { ConfirmDialog } from '../../../common/dialogs/ConfirmDialog.tsx';
@@ -37,6 +38,8 @@ export function TerminateRoleDialog({ party, role, roleNames, cache, onClose }: 
   const [dateError, setDateError] = useState<string | undefined>(undefined);
   const saved = useRef(false);
   const name = roleNames[role.roleTypeCode] ?? role.roleTypeCode;
+  // BU-UC-09 (DA-07): terminar el rol habilitante termina también sus unidades de negocio no terminadas, en la misma escritura.
+  const cascading = assignmentsEndedWithRole(party, role.roleId);
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
@@ -86,6 +89,7 @@ export function TerminateRoleDialog({ party, role, roleNames, cache, onClose }: 
       <p className="text-body-large text-on-surface">{roleTypeLabel(role, roleNames)}</p>
       <p className="tabular-nums">{T.currentValidity(role.validFrom, role.validTo)}</p>
       <p>{T.terminateBody}</p>
+      {cascading.length > 0 && <InlineNotice severity="warning">{T.terminateBusinessUnits(cascading.map((unit) => unit.businessUnitName))}</InlineNotice>}
       <DateField
         fieldId={dateId}
         label={T.terminateDate}

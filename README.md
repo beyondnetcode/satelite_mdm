@@ -37,7 +37,7 @@ Satélite de [`organizacion_arch`](https://github.com/organizacion-peru/organiza
 | Interfaz de MDM | Organizaciones, tipos de rol y geografía; adaptador `mdmModule` del contrato de la suite | `src/libs/mdm-app` |
 | Contratos y mock | Tipos del gateway de MDM y almacén de prueba | `src/libs/mdm-contracts`, `src/libs/mdm-mock` |
 | API de MDM | Backend .NET (Clean Architecture), en revisión hacia el modelo Party | `src/apps/mdm-api` |
-| Contrato, marco y diseño | Copias de `suite-contracts`, `suite-header`, `ui-sil` y `ui-tokens`; la de referencia vive en SSM ([G-648](./GAPS.md)) | `src/libs/suite-*`, `src/libs/ui-*` |
+| Contrato, marco y diseño | Copias de `suite-contracts`, `suite-header`, `suite-http`, `suite-zip`, `suite-locale`, `ui-suite` y `ui-tokens`, sincronizadas desde `unimar-scm-develop` ([D-052](./DECISIONS.md#decisiones-locales), [G-648](./GAPS.md)) | `src/libs/suite-*`, `src/libs/ui-*` |
 
 ```bash
 npm --prefix src ci

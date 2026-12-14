@@ -11,6 +11,12 @@ export interface SystemFrameControls {
   readonly compactSlot: HTMLElement | null;
   readonly registerCompactHeader: (active: boolean) => void;
   readonly openMenu: () => void;
+  /**
+   * La hoja «Tu sesión» de `compact` (UX-SIL-001-A2 §3.4): la abren el avatar del menú de cuenta y el chip de contexto,
+   * así que su estado es del marco y no de cada uno.
+   */
+  readonly sessionSheetOpen: boolean;
+  readonly setSessionSheetOpen: (open: boolean) => void;
 }
 
 export const SystemFrameContext = createContext<SystemFrameControls | null>(null);

@@ -1,12 +1,11 @@
 import { type RegisterCountryRequest } from '@mdm/contracts';
-import { LoadError, TextField, useSnackbar } from '@sil/ui';
+import { ErrorSummary, LoadError, TextField, useSnackbar } from '@suite/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { ErrorSummary } from '../../common/ErrorSummary.tsx';
 import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';

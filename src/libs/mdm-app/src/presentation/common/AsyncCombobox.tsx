@@ -1,5 +1,5 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-to-interactive-role -- patrón combobox del APG: la lista es un ul con role listbox y options; no hay elemento nativo equivalente con búsqueda en el servidor */
-import { Icon, joinClasses } from '@sil/ui';
+import { Icon, RequiredMark, joinClasses } from '@suite/ui';
 import { useId, useState, type KeyboardEvent } from 'react';
 
 export interface ComboboxOption {
@@ -33,9 +33,16 @@ interface Props {
   /** «{n} resultados»: se anuncia al llegar. */
   readonly countText: (count: number) => string;
   readonly readOnly?: boolean;
+  /** Recibe el foco al abrir el diálogo que lo contiene (`data-autofocus` de `ModalDialog`). */
+  readonly initialFocus?: boolean;
 }
 
 const RETRY_ID = 'reintentar';
+
+/** Marca `data-autofocus` (la lee `ModalDialog` al abrir), o ninguna. */
+function autofocusMark(on: boolean | undefined): '' | undefined {
+  return on === true ? '' : undefined;
+}
 
 type Row = { readonly kind: 'option'; readonly option: ComboboxOption } | { readonly kind: 'retry' };
 
@@ -132,7 +139,7 @@ function Supporting({ id, help, error }: { readonly id: string; readonly help: s
  * opciones (`aria-activedescendant`, el foco no sale del campo); `Enter` elige; `Escape` cierra la lista y, si ya
  * estaba cerrada, borra lo escrito, sin cerrar el diálogo que lo contiene. «Buscando…», el número de resultados y
  * el vacío se anuncian en una región `status`. El error es una opción «No pudimos buscar. Reintentar».
- * `MasterDataField` de `ui-sil` filtra en local una lista dada (G-586): composición local hasta que se promueva.
+ * `MasterDataSelect` de `ui-suite` filtra en local una lista dada (G-586): composición local hasta que se promueva.
  */
 export function AsyncCombobox({
   label,
@@ -148,6 +155,7 @@ export function AsyncCombobox({
   emptyText,
   countText,
   readOnly,
+  initialFocus,
 }: Props) {
   const listId = `${fieldId}-lista`;
   const supportingId = `${fieldId}-apoyo`;
@@ -206,6 +214,7 @@ export function AsyncCombobox({
       <div className="relative">
         <input
           id={fieldId}
+          data-autofocus={autofocusMark(initialFocus)}
           type="text"
           role="combobox"
           autoComplete="off"
@@ -237,7 +246,7 @@ export function AsyncCombobox({
           className="absolute -top-2 left-3 z-10 bg-surface px-1 text-body-small text-on-surface-variant peer-aria-invalid:text-error peer-focus:text-primary"
         >
           {label}
-          {required === true && ' (obligatorio)'}
+          <RequiredMark required={required} />
         </label>
         <Icon name="search" className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-on-surface-variant" />
         <OptionList id={listId} label={label} rows={showList ? rows : []} active={activeRow} optionId={optionId} onChoose={choose} />

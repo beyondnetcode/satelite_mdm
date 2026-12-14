@@ -1,0 +1,27 @@
+{
+  "name": "@mdm/app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MDM montable (remote de la composición). Paquete del espacio de trabajo (PLAN-MFE-001 F4, G-729): se consume por su nombre y versión, no por alias de Vite.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./remote": "./src/remote.ts"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "peerDependencies": {
+    "react": "19.2.8",
+    "react-router": "8.5.3",
+    "@tanstack/react-query": "5.104.2",
+    "@suite/ui": "1.12.0",
+    "@suite/contracts": "2.1.0",
+    "@suite/header": "1.3.0",
+    "@sil/ui-tokens": "1.0.0",
+    "@mdm/contracts": "1.0.0",
+    "@mdm/mock": "1.0.0",
+    "@suite/http": "1.1.0"
+  }
+}

@@ -1,6 +1,6 @@
 import type { MdmGateway } from '@mdm/contracts';
 import { MdmMockStore } from '@mdm/mock';
-import { WIDTHS } from '@sil/ui/testing';
+import { WIDTHS } from '@suite/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
@@ -40,25 +40,25 @@ describe('Roles: lista y estado derivado (US-MDM-007, UI-MDM-001 §2.2)', () => 
   it('tabla con tipo, estado con texto y vigencia; los históricos se ocultan por defecto', async () => {
     const { user } = await openRoles('AGROEXPORT-NORTE', { role: 'CONSULTOR' });
     expect(screen.getByRole('heading', { level: 2, name: 'Roles de AGROEXPORT-NORTE' })).toBeInTheDocument();
-    expect(within(rowOf('AGROEXPORT-NORTE', 'Cliente (CUSTOMER)')).getByText('Vigente')).toBeInTheDocument();
-    expect(within(rolesTable('AGROEXPORT-NORTE')).queryByText('Transportista (CARRIER)')).not.toBeInTheDocument();
+    expect(within(rowOf('AGROEXPORT-NORTE', 'Cliente')).getByText('Vigente')).toBeInTheDocument();
+    expect(within(rolesTable('AGROEXPORT-NORTE')).queryByText('Transportista')).not.toBeInTheDocument();
     // El consultor solo lee: sin «Asignar rol» ni menús por fila.
     expect(screen.queryByRole('button', { name: 'Asignar rol' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Más acciones del rol/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('switch', { name: 'Mostrar históricos' }));
-    expect(within(rowOf('AGROEXPORT-NORTE', 'Transportista (CARRIER)')).getByText('Fuera de vigencia · venció el 31/12/2025')).toBeInTheDocument();
+    expect(within(rowOf('AGROEXPORT-NORTE', 'Transportista')).getByText('Fuera de vigencia · venció el 31/12/2025')).toBeInTheDocument();
   });
 
   it('un rol futuro se muestra «Fuera de vigencia · empieza el …»', async () => {
     await openRoles('ACME');
-    expect(within(rowOf('ACME', 'Proveedor (SUPPLIER)')).getByText('Fuera de vigencia · empieza el 01/01/2099')).toBeInTheDocument();
+    expect(within(rowOf('ACME', 'Proveedor')).getByText('Fuera de vigencia · empieza el 01/01/2099')).toBeInTheDocument();
   });
 
   it('en compact, tarjetas en lugar de tabla', async () => {
     await openRoles('ACME', { width: WIDTHS.compact });
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.getByText('Cliente (CUSTOMER)', { selector: 'span.text-title-medium' })).toBeInTheDocument();
+    expect(screen.getByText('Cliente', { selector: 'span.text-title-medium button' })).toBeInTheDocument();
   });
 
   it('archivada: solo lectura, sin «Asignar rol» ni menús (INV-PTY-11)', async () => {
@@ -84,13 +84,13 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     const dialog = await openAssign(user);
     // Los papeles logísticos de la carga inicial (D-046) se ofrecen; los desactivados no (prueba siguiente).
     const type = within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
-    expect(within(type).getByRole('option', { name: 'Agente de carga internacional (FREIGHT_FORWARDER)' })).toBeInTheDocument();
-    await user.selectOptions(type, 'Transportista (CARRIER)');
+    expect(within(type).getByRole('option', { name: 'Agente de carga internacional' })).toBeInTheDocument();
+    await user.selectOptions(type, 'Transportista');
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
 
     expect(await screen.findByText('Rol asignado.')).toBeInTheDocument();
     expect(assign).toHaveBeenCalledWith(version);
-    expect(await within(rowOf('ACME', 'Transportista (CARRIER)')).findByText('Vigente')).toBeInTheDocument();
+    expect(await within(rowOf('ACME', 'Transportista')).findByText('Vigente')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Asignar rol' })).toHaveFocus());
   });
 
@@ -102,19 +102,19 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     customer.isActive = false;
     shipping.isActive = false;
     const { user } = await openRoles('ACME', { store });
-    expect(within(rowOf('ACME', 'Cliente (CUSTOMER)')).getByText('Vigente')).toBeInTheDocument();
+    expect(within(rowOf('ACME', 'Cliente')).getByText('Vigente')).toBeInTheDocument();
     const dialog = await openAssign(user);
     const type = within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
     expect(within(type).queryByRole('option', { name: /CUSTOMER/ })).not.toBeInTheDocument();
     expect(within(type).queryByRole('option', { name: /SHIPPING_AGENT/ })).not.toBeInTheDocument();
-    expect(within(type).getByRole('option', { name: 'Consignatario (CONSIGNEE)' })).toBeInTheDocument();
+    expect(within(type).getByRole('option', { name: 'Consignatario' })).toBeInTheDocument();
   });
 
   it('409 party_role_type.inactive (otra persona lo desactivó con el diálogo abierto): error en el tipo', async () => {
     const store = new MdmMockStore();
     const { user } = await openRoles('ACME', { store });
     const dialog = await openAssign(user);
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Importador (IMPORTER)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Importador');
     const importer = store.roleTypes.get('IMPORTER');
     if (importer !== undefined) importer.isActive = false;
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
@@ -127,7 +127,7 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { assignRole: (...args) => (assign(), base.assignRole(...args)) });
     const { user } = await openRoles('ACME', { decorateGateway });
     const dialog = await openAssign(user);
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Cliente (CUSTOMER)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Cliente · ya asignado');
     expect(within(dialog).getByText('Las fechas se cruzan con un rol que ya tiene.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     expect(await within(dialog).findByRole('link', { name: 'Se cruza con el rol Cliente del 01/03/2024 al sin fin.' })).toBeInTheDocument();
@@ -141,7 +141,7 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     const dialog = await openAssign(user);
     // Otra persona asignó «Transportista» sin que esta ficha lo sepa (misma versión: no es 412, es 409).
     store.parties.get(partyIdOf(store, 'ACME'))?.roles.push({ roleId: 'd0000000-0000-4000-8000-000000000777', roleTypeCode: 'CARRIER', status: 'Active', validFrom: '2024-01-01', validTo: null });
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Transportista (CARRIER)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Transportista');
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('Ya tiene ese rol en fechas que se cruzan.');
@@ -158,18 +158,35 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     if (ruc !== undefined) ruc.validTo = '2024-12-31';
     const { user } = await openRoles('ACME', { store });
     const dialog = await openAssign(user);
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Empresa del grupo (INTERNAL_COMPANY)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Empresa del grupo · exige identificador fiscal');
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Para ser empresa del grupo, la organización necesita un identificador fiscal vigente.Agrega un identificador fiscal y vuelve a asignar el rol.',
     );
   });
 
+  it('U14: marca los tipos ya asignados y los que exigen identificador fiscal, y avisa antes de enviar', async () => {
+    const store = new MdmMockStore();
+    const ruc = store.parties.get(partyIdOf(store, 'ACME'))?.identifiers[0];
+    if (ruc !== undefined) ruc.validTo = '2024-12-31';
+    const { user } = await openRoles('ACME', { store });
+    const dialog = await openAssign(user);
+    const type = within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
+    await waitFor(() => expect(within(type).getByRole('option', { name: 'Empresa del grupo · exige identificador fiscal' })).toBeInTheDocument());
+    expect(within(type).getByRole('option', { name: 'Cliente · ya asignado' })).toBeInTheDocument();
+    expect(within(type).getByRole('option', { name: 'Agente de aduanas' })).toBeInTheDocument();
+    expect(within(dialog).queryByText(/exige un identificador fiscal vigente/)).not.toBeInTheDocument();
+    await user.selectOptions(type, 'Empresa del grupo · exige identificador fiscal');
+    expect(within(dialog).getByText(/exige un identificador fiscal vigente \(como el RUC\) y la organización no lo tiene/)).toBeInTheDocument();
+    await user.selectOptions(type, 'Agente de aduanas');
+    expect(within(dialog).queryByText(/exige un identificador fiscal vigente/)).not.toBeInTheDocument();
+  });
+
   it('412: conserva el borrador, «Recargar y revisar» y asigna sobre la versión nueva', async () => {
     const { user, store, partyId } = await openRoles('ACME');
     const dialog = await openAssign(user);
     const type = within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
-    await user.selectOptions(type, 'Agente de aduanas (CUSTOMS_BROKER)');
+    await user.selectOptions(type, 'Agente de aduanas');
     store.simulateConcurrentEdit(partyId);
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     const alert = await within(dialog).findByRole('alert');
@@ -185,7 +202,7 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { assignRole: () => Promise.reject(forbiddenError()) });
     const { user } = await openRoles('ACME', { decorateGateway });
     const dialog = await openAssign(user);
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Transportista (CARRIER)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Transportista');
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('No tienes permiso para esta acción.');
     expect(screen.getByRole('dialog', { name: 'Asignar rol' })).toBeInTheDocument();
@@ -199,7 +216,7 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Asignar rol' })).toHaveFocus());
 
     const dialog = await openAssign(user);
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Transportista (CARRIER)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Transportista');
     await user.keyboard('{Escape}');
     expect(within(dialog).getByText('¿Descartar los cambios sin guardar?')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Seguir editando' })).toHaveFocus();
@@ -214,13 +231,13 @@ describe('Suspender, reactivar y D-MDM-10 terminar rol (US-MDM-008)', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Suspender']);
     await user.click(screen.getByRole('menuitem', { name: 'Suspender' }));
     expect(await screen.findByText('Rol Cliente suspendido.')).toBeInTheDocument();
-    expect(await within(rowOf('ACME', 'Cliente (CUSTOMER)')).findByText('Suspendido')).toBeInTheDocument();
+    expect(await within(rowOf('ACME', 'Cliente')).findByText('Suspendido')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Más acciones del rol Cliente' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'Más acciones del rol Cliente' }));
     await user.click(screen.getByRole('menuitem', { name: 'Reactivar' }));
     expect(await screen.findByText('Rol Cliente reactivado.')).toBeInTheDocument();
-    expect(await within(rowOf('ACME', 'Cliente (CUSTOMER)')).findByText('Vigente')).toBeInTheDocument();
+    expect(await within(rowOf('ACME', 'Cliente')).findByText('Vigente')).toBeInTheDocument();
   });
 
   it('412 en una acción de un clic: aviso en la sección con «Recargar»', async () => {
@@ -264,7 +281,7 @@ describe('Suspender, reactivar y D-MDM-10 terminar rol (US-MDM-008)', () => {
     // Terminado, es histórico y se oculta: el foco va al encabezado de la sección.
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Roles de ACME' })).toHaveFocus());
     await user.click(screen.getByRole('switch', { name: 'Mostrar históricos' }));
-    const row = rowOf('ACME', 'Cliente (CUSTOMER)');
+    const row = rowOf('ACME', 'Cliente');
     expect(within(row).getByText('Terminado')).toBeInTheDocument();
     expect(within(row).queryByRole('button', { name: /Más acciones/ })).not.toBeInTheDocument();
   });
@@ -303,5 +320,33 @@ describe('Organización suspendida (contrato §6.2, UX-MDM-001 §5.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Más acciones del rol Transportista' }));
     await user.click(screen.getByRole('menuitem', { name: 'Suspender' }));
     expect(await screen.findByText('Rol Transportista suspendido.')).toBeInTheDocument();
+  });
+});
+
+describe('El tipo del rol abre su hoja (patrón de la suite)', () => {
+  it('un rol no se edita: quien lo mantiene y quien solo consulta abren la hoja de detalles, sin campos editables', async () => {
+    const owner = await openRoles('AGROEXPORT-NORTE', { role: 'RESPONSABLE_MDM' });
+    const type = within(rowOf('AGROEXPORT-NORTE', 'Cliente')).getByRole('button', { name: 'Cliente' });
+    expect(type).toHaveAttribute('aria-haspopup', 'dialog');
+    await owner.user.click(type);
+    const own = await screen.findByRole('dialog', { name: 'Rol Cliente' });
+    expect(within(own).getByText('Vigente')).toBeInTheDocument();
+    expect(within(own).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(own).queryByRole('button', { name: 'Suspender' })).not.toBeInTheDocument();
+    owner.unmount();
+
+    const consultant = await openRoles('AGROEXPORT-NORTE', { role: 'CONSULTOR' });
+    await consultant.user.click(within(rowOf('AGROEXPORT-NORTE', 'Cliente')).getByRole('button', { name: 'Cliente' }));
+    const details = await screen.findByRole('dialog', { name: 'Rol Cliente' });
+    expect(within(details).getByText('Desde')).toBeInTheDocument();
+    expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
+    await consultant.user.click(within(details).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(within(rowOf('AGROEXPORT-NORTE', 'Cliente')).getByRole('button', { name: 'Cliente' })).toHaveFocus());
+  });
+
+  it('compact: el tipo de la tarjeta abre la hoja de detalles', async () => {
+    const { user } = await openRoles('ACME', { role: 'CONSULTOR', width: WIDTHS.compact });
+    await user.click(screen.getByRole('button', { name: 'Cliente' }));
+    expect(await screen.findByRole('dialog', { name: 'Rol Cliente' })).toBeInTheDocument();
   });
 });

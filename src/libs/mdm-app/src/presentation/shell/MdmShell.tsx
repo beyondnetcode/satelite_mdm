@@ -1,39 +1,195 @@
 import { MDM_ROLE_LABEL } from '@mdm/contracts';
-import { SystemFrame, type SystemDestination, type SystemPrimaryAction } from '@suite/header';
+import type { BusinessUnitRef } from '@suite/contracts';
+import { SystemFrame, type SystemEntry } from '@suite/header';
 import type { ReactNode } from 'react';
+import type { MdmAction } from '../../domain/permissions.ts';
+import { canOpen } from '../mdm-access.ts';
+import { TAX_CATALOG_KIND_TEXTS } from '../features/tax-catalogs/texts.ts';
 import { useMdmSession } from '../../application/session-context.ts';
 import { ORGANIZATIONS_TEXTS } from '../features/organizations/texts.ts';
+import { IDENTIFIER_SCHEME_TEXTS } from '../features/identifier-schemes/texts.ts';
+import { EXTERNAL_SYSTEM_TEXTS } from '../features/external-systems/texts.ts';
 import { ROLE_TYPE_TEXTS } from '../features/role-types/texts.ts';
-import { GEOGRAPHY_PATH, NEW_ORGANIZATION_PATH, ORGANIZATIONS_PATH, ROLE_TYPES_PATH } from '../mdm-roots.ts';
+import { CONTACT_TYPE_TEXTS } from '../features/contact-types/texts.ts';
+import { BUSINESS_UNIT_TEXTS } from '../features/business-units/texts.ts';
+import { RELATIONSHIP_KIND_TEXTS } from '../features/relationship-kinds/texts.ts';
+import { SERVICE_CATALOG_TEXTS } from '../features/service-catalogs/texts.ts';
+import { OPERATION_TYPE_PAGE_TEXTS } from '../features/operation-types/texts.ts';
+import { CONTAINER_PAGE_TEXTS } from '../features/containers/texts.ts';
+import { CARGO_TYPES_PAGE_TEXTS } from '../features/cargo-types/texts.ts';
+import { DANGEROUS_GOODS_PAGE_TEXTS } from '../features/dangerous-goods/texts.ts';
+import { PORT_TEXTS } from '../features/ports/texts.ts';
+import { PORT_INSTITUTION_TEXTS } from '../features/port-institutions/texts.ts';
+import { VESSEL_TEXTS } from '../features/vessels/texts.ts';
+import { PRODUCT_TEXTS } from '../features/products/texts.ts';
+import { CODE_SCHEME_TEXTS, SOURCE_TEXTS } from '../features/geo-catalogs/texts.ts';
+import { TENANT_TEXTS } from '../features/tenants/texts.ts';
+import {
+  BUSINESS_UNITS_PATH,
+  CODE_SCHEMES_PATH,
+  CONTACT_TYPES_PATH,
+  GEO_SOURCES_PATH,
+  CONTAINERS_PATH,
+  DANGEROUS_GOODS_PATH,
+  CARGO_TYPES_PATH,
+  DETRACTION_CODES_PATH,
+  EXTERNAL_SYSTEMS_PATH,
+  GEOGRAPHY_PATH,
+  IDENTIFIER_SCHEMES_PATH,
+  OPERATION_TYPES_PATH,
+  ORGANIZATIONS_PATH,
+  PORTS_PATH,
+  PORT_INSTITUTIONS_PATH,
+  PRODUCTS_PATH,
+  RELATIONSHIP_KINDS_PATH,
+  ROLE_TYPES_PATH,
+  SERVICE_CATEGORIES_PATH,
+  SERVICES_PATH,
+  UNITS_OF_MEASURE_PATH,
+  TAX_AFFECTATION_TYPES_PATH,
+  TENANTS_PATH,
+  VESSELS_PATH,
+  mdmScreenKey,
+} from '../mdm-roots.ts';
 
 /**
- * Destinos de MDM: «Organizaciones» (P-MDM-01), activo también en la ficha y en el alta, y «Tipos de rol» (P-MDM-04,
- * D-046), el catálogo que se mantiene desde MDM. Los dos se ven para todos los roles: consultar es de todos.
+ * Destinos de MDM (UI-MDM-001 §3.1), agrupados por cómo piensa quien los usa: quién (Partes), dónde (Ubicaciones), con
+ * qué se opera (Comercio exterior), qué se vende y cómo tributa (Servicios) y cómo se configura (Configuración, al final
+ * porque se usa poco). Cada destino lleva un icono distinto del conjunto cerrado de `@suite/ui`. Qué destinos ve cada rol, en
+ * `destinationsFor`. Orden aprobado por el propietario el 2026-11-04.
  */
-const DESTINATIONS: readonly SystemDestination[] = [
-  { path: ORGANIZATIONS_PATH, label: ORGANIZATIONS_TEXTS.title, icon: 'group' },
-  { path: ROLE_TYPES_PATH, label: ROLE_TYPE_TEXTS.title, icon: 'list_alt' },
-  { path: GEOGRAPHY_PATH, label: 'Geografía', icon: 'public' },
+const DESTINATIONS: readonly SystemEntry[] = [
+  {
+    id: 'partes',
+    label: 'Partes',
+    // «Organizaciones» (P-MDM-01), activo también en la ficha y en el alta. Los roles (cliente, proveedor…) son un
+    // filtro de esta pantalla, no destinos propios.
+    items: [{ path: ORGANIZATIONS_PATH, label: ORGANIZATIONS_TEXTS.title, icon: 'group' }],
+  },
+  {
+    id: 'ubicaciones',
+    label: 'Ubicaciones',
+    // «Geografía» (D-048) y «Puertos» (P-CEX-05, UX-MDM-005 §4.1): los lugares UN/LOCODE con su importación. «Puertos e
+    // instituciones» (PROP-MDM-008 §6) va tras «Puertos»: leer es `logistics.read`, de todos; mantener, `logistics.maintain`.
+    items: [
+      { path: GEOGRAPHY_PATH, label: 'Geografía', icon: 'public' },
+      { path: PORTS_PATH, label: PORT_TEXTS.title, icon: 'anchor' },
+      { path: PORT_INSTITUTIONS_PATH, label: PORT_INSTITUTION_TEXTS.title, icon: 'link' },
+    ],
+  },
+  {
+    id: 'comercio-exterior',
+    label: 'Comercio exterior',
+    items: [
+      // «Tipos de operación» (P-CEX-01, UX-MDM-005 §4.1), con su pestaña «Regímenes», que no es entrada del menú.
+      { path: OPERATION_TYPES_PATH, label: OPERATION_TYPE_PAGE_TEXTS.title, icon: 'directions_boat' },
+      // «Contenedores» (P-CEX-03, UX-MDM-005 §4.1): tipos, tamaños y tecnologías, cada pestaña con su dirección.
+      { path: CONTAINERS_PATH, label: CONTAINER_PAGE_TEXTS.title, icon: 'inventory_2' },
+      // «Clases IMO» (API-MDM-005 0.6.0 §3.7 y §3.8): categorías e IMO, cada pestaña con su dirección.
+      { path: DANGEROUS_GOODS_PATH, label: DANGEROUS_GOODS_PAGE_TEXTS.title, icon: 'warning' },
+      // «Tipos de carga» (API-MDM-005 0.7.0 §3.10 y §3.11, propuesta): tipos de producto y de embarque, trasladados desde SIL.
+      { path: CARGO_TYPES_PATH, label: CARGO_TYPES_PAGE_TEXTS.title, icon: 'local_shipping' },
+      // «Naves» y «Productos» (API-MDM-005 0.8.0 §3.12 y §3.13, PROP-MDM-009 §9.1): leer es `vessel.read` y `product.read`, de
+      // todos; mantener, `vessel.maintain` y `product.maintain`.
+      { path: VESSELS_PATH, label: VESSEL_TEXTS.title, icon: 'sailing' },
+      { path: PRODUCTS_PATH, label: PRODUCT_TEXTS.title, icon: 'category' },
+    ],
+  },
+  {
+    id: 'servicios',
+    label: 'Servicios',
+    items: [
+      // «Servicios» (UI-MDM-003 §1, P-SRV-01, D-058) y sus catálogos: categorías y unidades (P-SRV-04 y P-SRV-05,
+      // UI-MDM-003 §6) y los tributarios (P-SRV-06 y P-SRV-07, §7; solo con `service.approve`). «Paquetes» (P-CEX-04) se
+      // retiró el 2026-11-04: el servicio integral logístico es una casilla del servicio.
+      { path: SERVICES_PATH, label: 'Servicios', icon: 'design_services' },
+      { path: SERVICE_CATEGORIES_PATH, label: SERVICE_CATALOG_TEXTS.categories.title, icon: 'tag' },
+      { path: UNITS_OF_MEASURE_PATH, label: SERVICE_CATALOG_TEXTS.units.title, icon: 'tune' },
+      { path: TAX_AFFECTATION_TYPES_PATH, label: TAX_CATALOG_KIND_TEXTS.affectation.title, icon: 'add' },
+      { path: DETRACTION_CODES_PATH, label: TAX_CATALOG_KIND_TEXTS.detraction.title, icon: 'remove' },
+    ],
+  },
+  {
+    id: 'configuracion',
+    label: 'Configuración',
+    items: [
+      // Catálogos de partes: «Tipos de rol» (P-MDM-04, D-046), «Tipos de relación» (P-MDM-07, 0.21.0) y «Tipos de
+      // contacto» (P-MDM-09, 0.20.0), estos dos solo para quien administra los catálogos, «Tipos de documento» (P-MDM-06)
+      // y «Sistemas externos» (P-MDM-05, G-564). «Unidades de negocio» (P-MDM-10) va tras «Tipos de contacto».
+      { path: ROLE_TYPES_PATH, label: ROLE_TYPE_TEXTS.title, icon: 'list_alt' },
+      { path: RELATIONSHIP_KINDS_PATH, label: RELATIONSHIP_KIND_TEXTS.title, icon: 'content_copy' },
+      { path: IDENTIFIER_SCHEMES_PATH, label: IDENTIFIER_SCHEME_TEXTS.title, icon: 'description' },
+      { path: CONTACT_TYPES_PATH, label: CONTACT_TYPE_TEXTS.title, icon: 'person' },
+      // «Unidades de negocio» (P-MDM-10, PROP-MDM-006 §9.3): sigue a P-MDM-09; solo para quien administra los catálogos.
+      { path: BUSINESS_UNITS_PATH, label: BUSINESS_UNIT_TEXTS.title, icon: 'account_tree' },
+      { path: EXTERNAL_SYSTEMS_PATH, label: EXTERNAL_SYSTEM_TEXTS.title, icon: 'apps' },
+      // Catálogos de geografía: «Esquemas de código» y «Fuentes y licencias» (P-GEO-14 y P-GEO-15, UX-MDM-002 §4.1).
+      // Sus direcciones viven bajo Geografía; el riel marca activo el destino más específico.
+      { path: CODE_SCHEMES_PATH, label: CODE_SCHEME_TEXTS.title, icon: 'view_column' },
+      { path: GEO_SOURCES_PATH, label: SOURCE_TEXTS.title, icon: 'storage' },
+      // «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Leer es de todos (`tenant.read`).
+      { path: TENANTS_PATH, label: TENANT_TEXTS.title, icon: 'warehouse' },
+    ],
+  },
 ];
 
-const NEW_ORGANIZATION: SystemPrimaryAction = { path: NEW_ORGANIZATION_PATH, label: ORGANIZATIONS_TEXTS.newOrganization, icon: 'add' };
+/**
+ * Destinos que, además de la lectura de su área, exigen un permiso propio; sin él no figuran. «Tipos de relación» (0.21.0),
+ * «Tipos de contacto» (0.20.0) y «Unidades de negocio» (PROP-MDM-006) solo se mantienen (`party.catalog_admin`); los catálogos
+ * tributarios, solo con `service.approve` (UI-MDM-003 §7).
+ */
+const REQUIRED_ACTION: ReadonlyMap<string, MdmAction> = new Map<string, MdmAction>([
+  [RELATIONSHIP_KINDS_PATH, 'relationshipKind.maintain'],
+  [CONTACT_TYPES_PATH, 'contactType.maintain'],
+  [BUSINESS_UNITS_PATH, 'businessUnit.maintain'],
+  [TAX_AFFECTATION_TYPES_PATH, 'service.approve'],
+  [DETRACTION_CODES_PATH, 'service.approve'],
+]);
+
+/**
+ * Los destinos que ve el rol: los de las áreas que lee (`canOpen`) cuyo permiso propio tiene (`REQUIRED_ACTION`). Un grupo sin
+ * destinos no figura.
+ */
+function destinationsFor(can: (action: MdmAction) => boolean): readonly SystemEntry[] {
+  const hidden = (path: string) => {
+    const required = REQUIRED_ACTION.get(path);
+    return !canOpen(path, can) || (required !== undefined && !can(required));
+  };
+  return DESTINATIONS.flatMap<SystemEntry>((entry) => {
+    if (!('items' in entry)) return hidden(entry.path) ? [] : [entry];
+    const items = entry.items.filter((item) => !hidden(item.path));
+    return items.length === 0 ? [] : [{ ...entry, items }];
+  });
+}
 
 /**
  * Marco de MDM (UI-MDM-001 §3.1): el mismo marco común que SIL (`SystemFrame` de `@suite/header`, ADR-0245 D4.1),
- * con la cabecera de la suite y el riel de MDM (G-584). El FAB «Nueva organización» lo pinta el riel y solo para
- * quien puede registrar según la matriz de UX-MDM-001 §2.2 (analista y responsable; SU-MDM-02). Sin pie
- * institucional: pantallas densas, como SIL.
+ * con la cabecera de la suite y el riel de MDM (G-584). El riel solo lleva destinos: las acciones («Nueva
+ * organización») van en el contexto de su pantalla. Sin pie institucional: pantallas densas, como SIL.
  */
-export function MdmShell({ site, children }: { readonly site: string; readonly children: ReactNode }) {
+export function MdmShell({
+  site,
+  businessUnit,
+  children,
+}: {
+  readonly site: string;
+  /**
+   * La unidad de negocio del perfil vigente de MDM (organizacion_arch#ADR-0296 D6.4): `null` si ve todas. Ausente, la cabecera conserva
+   * la línea anterior (quien monta el marco aún no la pasa).
+   */
+  readonly businessUnit?: BusinessUnitRef | null;
+  readonly children: ReactNode;
+}) {
   const session = useMdmSession();
   return (
     <SystemFrame
       systemName="MDM"
-      destinations={DESTINATIONS}
-      primaryAction={session.can('organization.register') ? NEW_ORGANIZATION : undefined}
-      signIn={{ fullName: session.displayName, roleLabel: MDM_ROLE_LABEL[session.role], site }}
+      destinations={destinationsFor(session.can)}
+      signIn={{ fullName: session.displayName, roleLabel: MDM_ROLE_LABEL[session.role], site, ...(businessUnit === undefined ? {} : { businessUnit }) }}
+      screenKey={mdmScreenKey}
     >
-      <div className="mx-auto w-full max-w-400">{children}</div>
+      {/* Centrada en la ventana, no en el hueco que deja el riel (G-803). */}
+      <div className="w-full window-column-400">{children}</div>
     </SystemFrame>
   );
 }

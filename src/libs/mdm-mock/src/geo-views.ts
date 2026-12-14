@@ -74,8 +74,10 @@ function codeAt(place: GeoPlaceRecord, asOf: string): OfficialCode | null {
 export function toPlacePath(store: MdmMockStore, place: GeoPlaceRecord, today: string, asOf = today): PlacePath {
   const ancestors = parentChain(store, place);
   const trail = [...ancestors, place];
+  // Una localidad, sin código canónico, usa el segmento de su nombre (API-MDM-003 0.14.0, D-1044); el id solo queda como último
+  // recurso, en mayúsculas como exige el patrón de `path` del contrato (§5.3).
   const path = trail
-    .map((item) => item.canonicalCode?.value ?? (item.type === 'Country' ? item.countryCode : item.id))
+    .map((item) => item.pathSegment ?? item.canonicalCode?.value ?? (item.type === 'Country' ? item.countryCode : item.id.toUpperCase()))
     .join('/');
   const displayPath = trail.map((item) => nameAt(item, asOf)).reverse().join(' › ');
   return {

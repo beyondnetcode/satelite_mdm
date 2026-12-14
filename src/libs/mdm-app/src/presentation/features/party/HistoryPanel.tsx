@@ -1,16 +1,15 @@
 import type { ExternalReference, Party, PartyRelationship } from '@mdm/contracts';
-import { InlineNotice, LoadError, LoadingBar, Skeleton, formatDateTime } from '@sil/ui';
+import { DateTime, InlineNotice, LoadError, LoadingBar, Skeleton } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { usePartyNames, type PartyName } from '../../../application/party-names.ts';
 import { mdmQueries } from '../../../application/queries.ts';
-import { useMdmSession } from '../../../application/session-context.ts';
+import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
+import { isKnownActor } from '../../../domain/actor-label.ts';
 import { deriveHistory, type HistoryEvent, type HistoryMoment } from '../../../domain/party-history.ts';
-import { viewFrom } from '../../../domain/relationship-state.ts';
 import type { RoleNames } from '../../common/field-messages.ts';
 import { MdmIcon } from '../../common/MdmIcon.tsx';
 import { referenceObject } from './ExternalReferencesPanel.tsx';
-import { partyNameText, relationshipSentence, useRelationshipKinds, type RelationshipKinds } from './RelationshipsPanel.tsx';
+import { otherPartyText, relationshipSentence, useRelationshipKinds, type RelationshipKinds } from './RelationshipsPanel.tsx';
 import { HISTORY_TEXTS as T, REFERENCE_TEXTS as R } from './texts.ts';
 
 interface Props {
@@ -19,18 +18,29 @@ interface Props {
   readonly today: string;
 }
 
-function momentText(moment: HistoryMoment): string {
-  return moment.kind === 'instant' ? formatDateTime(moment.value) : T.onDate(moment.value);
+/** Un instante con `<DateTime>` (región y zona del navegador, D-1072); una fecha civil de fin de vigencia, tal cual. */
+function Moment({ moment }: { readonly moment: HistoryMoment }) {
+  return moment.kind === 'instant' ? <DateTime instant={moment.value} /> : <>{T.onDate(moment.value)}</>;
+}
+
+/** « · por Ana Pérez», o nada si no consta quién: nunca un GUID (D-1072). */
+function byText(who: string): string {
+  return isKnownActor(who) ? ` · ${T.by(who)}` : '';
 }
 
 interface Describe {
   readonly party: Party;
   readonly roleNames: RoleNames;
   readonly kinds: RelationshipKinds;
-  readonly names: ReadonlyMap<string, PartyName>;
 }
 
-function describe(event: HistoryEvent, { party, roleNames, kinds, names }: Describe): { readonly text: string; readonly actor: string | null } {
+/*
+ * TODO(G-565): `actor` es el `sub` del usuario tal como lo guarda el contrato (`createdBy`, `closedBy`...); se muestra con
+ * `useActorLabel` (tu nombre si fuiste tú, «otro usuario» si no; nunca el GUID). El nombre
+ * completo se resolverá cuando UMS publique su directorio de usuarios; hasta entonces NO se copian nombres a la
+ * bitácora de MDM (decisión O12). La ayuda visible está en `HISTORY_TEXTS.partialBody`.
+ */
+function describe(event: HistoryEvent, { party, roleNames, kinds }: Describe): { readonly text: string; readonly actor: string | null } {
   switch (event.kind) {
     case 'created':
       return { text: T.created, actor: event.actor };
@@ -43,8 +53,7 @@ function describe(event: HistoryEvent, { party, roleNames, kinds, names }: Descr
     case 'establishmentClosed':
       return { text: T.establishmentClosed(event.code), actor: event.actor };
     case 'relationshipEnded': {
-      const other = viewFrom(event.relationship, party.id).otherPartyId;
-      return { text: T.relationshipEnded(relationshipSentence(event.relationship, party.id, kinds), partyNameText(names.get(other))), actor: null };
+      return { text: T.relationshipEnded(relationshipSentence(event.relationship, party.id, kinds), otherPartyText(event.relationship, party.id)), actor: null };
     }
     case 'referenceUnlinked': {
       const { reference } = event;
@@ -60,6 +69,7 @@ function eventKey(event: HistoryEvent, index: number): string {
 }
 
 function Timeline({ party, events, ...rest }: Omit<Describe, 'party'> & { readonly party: Party; readonly events: readonly HistoryEvent[] }) {
+  const actorName = useActorLabel();
   return (
     <ul aria-label={T.list(party.code)} className="flex flex-col">
       {events.map((event, index) => {
@@ -69,7 +79,8 @@ function Timeline({ party, events, ...rest }: Omit<Describe, 'party'> & { readon
             <MdmIcon name="history" className="mt-1 text-on-surface-variant" />
             <div className="flex min-w-0 flex-col gap-1">
               <span className="text-body-medium text-on-surface break-words">{text}</span>
-              <span className="text-body-small text-on-surface-variant tabular-nums">{actor === null ? momentText(event.at) : `${momentText(event.at)} · ${T.by(actor)}`}</span>
+              <span className="text-body-small text-on-surface-variant tabular-nums"><Moment moment={event.at} />
+                {actor === null ? '' : byText(actorName(actor))}</span>
             </div>
           </li>
         );
@@ -91,7 +102,6 @@ export function HistoryPanel({ party, roleNames, today }: Props) {
   const references = useQuery(mdmQueries.partyReferences(gateway, role, party.id));
   const kinds = useRelationshipKinds();
   const relationshipItems = relationships.data?.items ?? [];
-  const names = usePartyNames(relationshipItems.filter((item) => item.status === 'Ended').map((item) => viewFrom(item, party.id).otherPartyId));
   const failed = relationships.isError ? relationships : references.isError ? references : null;
 
   return (
@@ -110,7 +120,7 @@ export function HistoryPanel({ party, roleNames, today }: Props) {
         </>
       )}
       {relationships.data !== undefined && references.data !== undefined && (
-        <HistoryBody party={party} roleNames={roleNames} kinds={kinds} names={names} today={today} relationships={relationshipItems} references={references.data.items} />
+        <HistoryBody party={party} roleNames={roleNames} kinds={kinds} today={today} relationships={relationshipItems} references={references.data.items} />
       )}
     </div>
   );
@@ -122,10 +132,18 @@ function HistoryBody({
   today,
   ...rest
 }: Describe & { readonly today: string; readonly relationships: readonly PartyRelationship[]; readonly references: readonly ExternalReference[] }) {
+  const actorName = useActorLabel();
   const events = deriveHistory(rest.party, relationships, references, today);
   const [only] = events;
   if (events.length === 1 && only?.kind === 'created') {
-    return <p className="text-body-medium text-on-surface-variant">{T.onlyCreated(rest.party.createdAt, only.actor)}</p>;
+    const who = actorName(only.actor);
+    return (
+      <p className="text-body-medium text-on-surface-variant">
+        {T.onlyCreated}
+        <DateTime instant={rest.party.createdAt} />
+        {isKnownActor(who) ? T.onlyCreatedBy(who) : '.'}
+      </p>
+    );
   }
   return <Timeline events={events} {...rest} />;
 }

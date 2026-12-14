@@ -1,0 +1,268 @@
+import type { Service } from '@mdm/contracts';
+import { formatCivilDate } from '@suite/ui';
+import type { ServiceCache } from '../../../../application/service-queries.ts';
+import { useServiceGateway } from '../../../../application/service-queries.ts';
+import { limaToday } from '../../../../domain/field-rules.ts';
+import { earliestEndDate, proposedEndDate } from '../../../../domain/usage-assignment.ts';
+import { ASSIGNMENT_DIALOG_TEXTS as A, DIALOG_TEXTS as T, USAGE_LABEL } from '../texts.ts';
+import type { ServiceCatalogs } from '../use-service-catalogs.ts';
+import { AssignmentSheet } from './AssignmentSheet.tsx';
+import { RequirementsList } from './RequirementsList.tsx';
+import { ServiceActionDialog, type ServiceActionDialogProps } from './ServiceActionDialog.tsx';
+import type { ServiceDialog } from './service-dialog.ts';
+import { AddTreatmentSheet, AddUsageSheet, EditServiceSheet, LinkReferenceSheet, SupplierRoleSheet } from './ServiceSheets.tsx';
+
+interface Props {
+  readonly dialog: ServiceDialog;
+  readonly service: Service;
+  readonly cache: ServiceCache;
+  readonly catalogs: ServiceCatalogs;
+  readonly onClose: () => void;
+}
+
+type Confirm = Omit<ServiceActionDialogProps, 'cache' | 'onClose'>;
+
+const requirements = (error: unknown) => <RequirementsList error={error} />;
+
+/** Resumen de usos y tributación de la versión leída: lo que aprueba quien aprueba (§3.2 regla 3). */
+function ApprovalSummary({ service, catalogs }: { readonly service: Service; readonly catalogs: ServiceCatalogs }) {
+  const date = service.validFrom ?? limaToday();
+  return (
+    <ul className="flex list-disc flex-col gap-1 ps-5">
+      {service.usages.map((usage) => {
+        const treatment = usage.taxTreatments.find((item) => item.countryCode === 'PE' && item.validFrom <= date && (item.validTo === null || item.validTo >= date));
+        const affectation = treatment === undefined ? T.summaryNoTax : (catalogs.affectations.get(treatment.taxAffectationTypeCode)?.name ?? treatment.taxAffectationTypeCode);
+        const detraction = treatment === undefined || treatment.detractionCode === null ? '' : ` · ${catalogs.detractions.get(treatment.detractionCode)?.name ?? treatment.detractionCode}`;
+        return <li key={usage.kind}>{T.summaryUsage(USAGE_LABEL[usage.kind], `${affectation}${detraction}`)}</li>;
+      })}
+    </ul>
+  );
+}
+
+type Gateway = ReturnType<typeof useServiceGateway>['gateway'];
+
+const reason = (note: string | null) => ({ reason: note });
+
+/** Confirmaciones de la activación con un segundo usuario (D-SRV-01 a D-SRV-03 y retirar). */
+function activationConfirm(dialog: ServiceDialog, service: Service, catalogs: ServiceCatalogs, gateway: Gateway): Confirm | null {
+  const { id, code, version } = service;
+  switch (dialog.kind) {
+    case 'requestActivation':
+      return {
+        title: T.requestTitle(code),
+        confirmLabel: T.requestConfirm,
+        tone: 'primary',
+        children: <p>{T.requestBody}</p>,
+        note: { label: T.requestComment, required: false },
+        operation: 'S-06',
+        write: ({ note }) => gateway.requestServiceActivation(id, { comment: note }, version),
+        success: T.requested(code),
+        detail: requirements,
+      };
+    case 'approve':
+      return {
+        title: T.approveTitle(code),
+        confirmLabel: T.approveConfirm,
+        tone: 'primary',
+        children: (
+          <>
+            <p>{T.approveBody(service.validFrom)}</p>
+            <ApprovalSummary service={service} catalogs={catalogs} />
+          </>
+        ),
+        note: { label: T.approveComment, required: false },
+        operation: 'S-08',
+        write: ({ note }) => gateway.approveServiceActivation(id, { comment: note }, version),
+        success: T.approved(code),
+        detail: requirements,
+      };
+    case 'reject':
+      return {
+        title: T.rejectTitle(code),
+        confirmLabel: T.rejectConfirm,
+        tone: 'primary',
+        children: <p>{T.rejectBody}</p>,
+        note: { label: T.rejectReason, required: true },
+        operation: 'S-09',
+        write: ({ note }) => gateway.rejectServiceActivation(id, { reason: note ?? '' }, version),
+        success: T.rejected(code),
+      };
+    case 'withdraw':
+      return {
+        title: T.withdrawTitle(code),
+        confirmLabel: T.withdrawConfirm,
+        tone: 'primary',
+        children: <p>{T.withdrawBody}</p>,
+        note: { label: T.reasonOptional, required: false },
+        operation: 'S-07',
+        write: ({ note }) => gateway.withdrawServiceActivationRequest(id, reason(note), version),
+        success: T.withdrawn(code),
+      };
+    default:
+      return null;
+  }
+}
+
+/** Confirmaciones del ciclo de vida del servicio. */
+function lifecycleConfirm(dialog: ServiceDialog, service: Service, gateway: Gateway): Confirm | null {
+  const { id, code, version } = service;
+  switch (dialog.kind) {
+    case 'discard':
+      return {
+        title: T.discardTitle(code),
+        confirmLabel: T.discardConfirm,
+        tone: 'danger',
+        children: <p>{T.discardBody}</p>,
+        note: { label: T.reasonOptional, required: false },
+        operation: 'S-05',
+        write: ({ note }) => gateway.discardService(id, reason(note), version),
+        success: T.discarded(code),
+      };
+    case 'block':
+      return {
+        title: T.blockTitle(code),
+        confirmLabel: T.blockConfirm,
+        tone: 'primary',
+        children: <p>{T.blockBody}</p>,
+        note: { label: T.reasonOptional, required: false },
+        operation: 'S-10',
+        write: ({ note }) => gateway.blockService(id, reason(note), version),
+        success: T.blocked(code),
+      };
+    case 'unblock':
+      return {
+        title: T.unblockTitle(code),
+        confirmLabel: T.unblockConfirm,
+        tone: 'primary',
+        children: <p>{T.unblockBody}</p>,
+        operation: 'S-11',
+        write: () => gateway.unblockService(id, { reason: null }, version),
+        success: T.unblocked(code),
+      };
+    case 'discontinue':
+      return {
+        title: T.discontinueTitle(code),
+        confirmLabel: T.discontinueConfirm,
+        tone: 'danger',
+        children: <p>{T.discontinueBody}</p>,
+        note: { label: T.reason, required: true },
+        operation: 'S-12',
+        write: ({ note }) => gateway.discontinueService(id, { reason: note ?? '' }, version),
+        success: T.discontinued(code),
+      };
+    default:
+      return null;
+  }
+}
+
+/** Confirmaciones sobre las partes: usos, tratamientos y referencias. */
+function partConfirm(dialog: ServiceDialog, service: Service, catalogs: ServiceCatalogs, gateway: Gateway): Confirm | null {
+  const { id, version } = service;
+  switch (dialog.kind) {
+    case 'removeUsage':
+      return {
+        title: T.removeUsageTitle(USAGE_LABEL[dialog.usage.kind]),
+        confirmLabel: T.removeUsageConfirm,
+        tone: 'danger',
+        children: <p>{T.removeUsageBody}</p>,
+        operation: 'S-15',
+        write: () => gateway.removeServiceUsage(id, dialog.usage.kind, version),
+        success: T.usageRemoved(USAGE_LABEL[dialog.usage.kind]),
+      };
+    case 'toggleUsage': {
+      const label = USAGE_LABEL[dialog.usage.kind];
+      const blocking = dialog.usage.status === 'Open';
+      return {
+        title: blocking ? T.blockUsageTitle(label) : T.unblockUsageTitle(label),
+        confirmLabel: blocking ? T.blockConfirm : T.unblockConfirm,
+        tone: 'primary',
+        children: <p>{blocking ? T.blockUsageBody : T.unblockUsageBody}</p>,
+        note: { label: T.reasonOptional, required: false },
+        operation: blocking ? 'S-16' : 'S-17',
+        write: ({ note }) => (blocking ? gateway.blockServiceUsage(id, dialog.usage.kind, reason(note), version) : gateway.unblockServiceUsage(id, dialog.usage.kind, reason(note), version)),
+        success: blocking ? `Uso ${label} bloqueado.` : `Uso ${label} desbloqueado.`,
+      };
+    }
+    case 'endTreatment': {
+      const name = catalogs.affectations.get(dialog.treatment.taxAffectationTypeCode)?.name ?? dialog.treatment.taxAffectationTypeCode;
+      return {
+        title: T.endTitle(name),
+        confirmLabel: T.endConfirm,
+        tone: 'primary',
+        children: <p>{`${T.endBody} Vigente desde el ${formatCivilDate(dialog.treatment.validFrom)}.`}</p>,
+        date: { label: T.endDate, help: T.endDateHelp, initial: limaToday() },
+        note: { label: T.reasonOptional, required: false },
+        operation: 'S-19',
+        write: ({ note, date }) => gateway.endServiceTaxTreatment({ serviceId: id, usageKind: dialog.usage.kind, taxTreatmentId: dialog.treatment.id }, { validTo: date, reason: note }, version),
+        success: T.ended,
+      };
+    }
+    case 'removeTreatment': {
+      const name = catalogs.affectations.get(dialog.treatment.taxAffectationTypeCode)?.name ?? dialog.treatment.taxAffectationTypeCode;
+      return {
+        title: T.removeTreatmentTitle(name),
+        confirmLabel: T.removeTreatmentConfirm,
+        tone: 'danger',
+        children: <p>{T.removeTreatmentBody}</p>,
+        operation: 'S-20',
+        write: () => gateway.removeServiceTaxTreatment({ serviceId: id, usageKind: dialog.usage.kind, taxTreatmentId: dialog.treatment.id }, version),
+        success: T.treatmentRemoved,
+      };
+    }
+    case 'unlink':
+      return {
+        title: T.unlinkTitle(dialog.reference.externalKey),
+        confirmLabel: T.unlinkConfirm,
+        tone: 'danger',
+        children: <p>{T.unlinkBody}</p>,
+        operation: 'S-24',
+        write: () => gateway.unlinkServiceExternalReference(id, dialog.reference.id, { reason: null }, dialog.reference.version),
+        success: T.unlinked,
+      };
+    default:
+      return null;
+  }
+}
+
+/** Terminar una asociación del uso con empresa y unidad (S-27, 0.12.0): terminal, con fecha y motivo. */
+function assignmentConfirm(dialog: ServiceDialog, service: Service, gateway: Gateway): Confirm | null {
+  if (dialog.kind !== 'endAssignment') return null;
+  const { id, version } = service;
+  const { assignment } = dialog;
+  return {
+    title: A.endTitle(assignment.partyCode, dialog.unitName),
+    confirmLabel: A.endConfirm,
+    tone: 'danger',
+    children: <p>{A.endBody}</p>,
+    date: { label: A.endDate, help: A.endDateHelp, initial: proposedEndDate(assignment, limaToday()), min: earliestEndDate(assignment) },
+    note: { label: T.reasonOptional, required: false },
+    operation: 'S-27',
+    write: ({ note, date }) => gateway.endServiceUsageAssignment({ serviceId: id, usageKind: assignment.usageKind, assignmentId: assignment.id }, { validTo: date, reason: note }, version),
+    success: A.ended,
+  };
+}
+
+/** El diálogo abierto de la ficha: una confirmación o una hoja de formulario. */
+export function ServiceDialogHost({ dialog, service, cache, catalogs, onClose }: Props) {
+  const { gateway } = useServiceGateway();
+  const sheet = { service, cache, catalogs, onClose };
+  switch (dialog.kind) {
+    case 'edit':
+      return <EditServiceSheet {...sheet} />;
+    case 'addUsage':
+      return <AddUsageSheet {...sheet} />;
+    case 'addTreatment':
+      return <AddTreatmentSheet {...sheet} usage={dialog.usage} />;
+    case 'supplierRole':
+      return <SupplierRoleSheet {...sheet} usage={dialog.usage} />;
+    case 'link':
+      return <LinkReferenceSheet service={service} cache={cache} onClose={onClose} />;
+    case 'addAssignment':
+      return <AssignmentSheet service={service} usageKind={dialog.usageKind} cache={cache} onClose={onClose} />;
+    default: {
+      const confirm =
+        activationConfirm(dialog, service, catalogs, gateway) ?? lifecycleConfirm(dialog, service, gateway) ?? partConfirm(dialog, service, catalogs, gateway) ?? assignmentConfirm(dialog, service, gateway);
+      return confirm === null ? null : <ServiceActionDialog {...confirm} cache={cache} onClose={onClose} />;
+    }
+  }
+}

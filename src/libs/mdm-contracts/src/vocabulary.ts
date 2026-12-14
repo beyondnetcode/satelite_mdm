@@ -14,6 +14,13 @@ export function isTerminalPartyStatus(status: PartyStatus): boolean {
   return status === 'Archived' || status === 'Merged';
 }
 
+/**
+ * Procedencia de un sistema del catálogo «Sistemas» (`origin`, PROP-MDM-006 DA-18): de la suite, del grupo o de clientes.
+ * Vive aquí (y `external-systems.ts` la reexporta) para que las unidades de negocio la lean sin importar `party.ts`.
+ */
+export const SYSTEM_ORIGINS = ['INTERNAL', 'GROUP', 'CUSTOMER'] as const;
+export type SystemOrigin = (typeof SYSTEM_ORIGINS)[number];
+
 /** Literales del rol tomados de DOM-MDM-002 §4.4 (SU-UI-MDM-05, G-585). */
 export const ROLE_STATUSES = ['Active', 'Suspended', 'Terminated'] as const;
 export type RoleStatus = (typeof ROLE_STATUSES)[number];

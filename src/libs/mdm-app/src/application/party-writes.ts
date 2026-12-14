@@ -1,9 +1,10 @@
 import { DEFAULT_PAGE_SIZE, problemFrom, type IdentifierFilter, type MdmGateway, type Party, type PartySummary } from '@mdm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useMdmGateway } from './gateway-context.ts';
 import { mdmQueries } from './queries.ts';
 import { useMdmSession } from './session-context.ts';
+import { nullOnFailure, useLoadedItem, type LoadedItem } from './loaded-item.ts';
 
 /**
  * Resultado de una escritura, como unión discriminada: guardada, conflicto de versión (`412`, US-MDM-013) o
@@ -47,37 +48,15 @@ export function usePartyCache(partyId: string): PartyCache {
   }, [queryClient, gateway, role, partyId]);
 }
 
-export interface LoadedVersion {
-  /** Versión con la que se abrió el formulario: la que viaja en `If-Match` (API-MDM-002 §2.1). */
-  readonly version: number;
-  readonly reloading: boolean;
-  /**
-   * «Recargar y revisar» (D-MDM-14): lee la ficha nueva y adopta su versión, sin tocar el borrador. Devuelve la
-   * ficha, o `null` si no se pudo leer (la versión no cambia y se puede reintentar).
-   */
-  readonly reload: () => Promise<Party | null>;
-}
+export type LoadedVersion<T extends { readonly version: number } = Party> = LoadedItem<T>;
 
 /**
  * Versión cargada de un formulario abierto. No sigue a la caché: si la ficha se refresca de fondo mientras se
- * edita, el formulario conserva la versión con la que se abrió y el servidor responde `412` (US-MDM-013).
+ * edita, el formulario conserva la versión con la que se abrió y el servidor responde `412` (US-MDM-013). Sirve a la
+ * ficha de la organización y a la del Tenant: basta una lectura fresca con su versión.
  */
-export function useLoadedVersion(initial: number, cache: PartyCache): LoadedVersion {
-  const [version, setVersion] = useState(initial);
-  const [reloading, setReloading] = useState(false);
-  const reload = useCallback(async () => {
-    setReloading(true);
-    try {
-      const fresh = await cache.reload();
-      setVersion(fresh.version);
-      return fresh;
-    } catch {
-      return null;
-    } finally {
-      setReloading(false);
-    }
-  }, [cache]);
-  return { version, reloading, reload };
+export function useLoadedVersion<T extends { readonly version: number } = Party>(initial: number, cache: { readonly reload: () => Promise<T> }): LoadedVersion<T> {
+  return useLoadedItem(initial, nullOnFailure(() => cache.reload()));
 }
 
 /**
@@ -90,6 +69,8 @@ export async function findIdentifierOwner(gateway: MdmGateway, { countryCode, sc
     const page = await gateway.listParties({
       search: null,
       roleTypeCode: null,
+      roleTypeCodes: [],
+      asOf: null,
       status: null,
       type: null,
       identifier: { countryCode, schemeCode, value },

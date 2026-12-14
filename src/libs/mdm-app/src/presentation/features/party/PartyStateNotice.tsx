@@ -1,5 +1,5 @@
 import type { Party } from '@mdm/contracts';
-import { Button, InlineNotice } from '@sil/ui';
+import { Button, InlineNotice } from '@suite/ui';
 import { PARTY_TEXTS as T } from './texts.ts';
 
 interface Props {

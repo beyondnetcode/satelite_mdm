@@ -1,6 +1,6 @@
-import { hasProblemCode, type ExternalReference, type MdmGateway, type MdmRole } from '@mdm/contracts';
-import { InlineNotice, TextField, buttonStyles, useSnackbar } from '@sil/ui';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { hasProblemCode, type ExternalReference, type ExternalSystem, type MdmGateway, type MdmRole } from '@mdm/contracts';
+import { ErrorSummary, InlineNotice, LoadError, LoadingBar, RadioGroup, TextField, buttonStyles, useSnackbar } from '@suite/ui';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
@@ -9,44 +9,36 @@ import { attemptWrite } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
 import {
+  CHOICE_FIELDS,
+  EXTERNAL_KEY_MAX,
   PARTY_TARGET,
-  REFERENCE_LIMITS,
   REFERENCE_TEXT_FIELDS,
   emptyReferenceDraft,
   externalKeyOf,
+  initialChoice,
   linkableEstablishments,
+  rechooseForTarget,
+  selectableSystems,
+  targetKind,
   toLinkRequest,
   validateReferenceDraft,
   type ReferenceDraft,
   type ReferenceTextField,
 } from '../../../../domain/reference-form.ts';
-import { ErrorSummary } from '../../../common/ErrorSummary.tsx';
+import type { FieldIssue } from '../../../../domain/field-rules.ts';
+import { EXTERNAL_KEY_TEXTS as K } from '../../../common/external-key-texts.ts';
+import { ExternalKeyFields, externalKeyProblemField } from '../../../common/ExternalKeyFields.tsx';
 import { fieldMessage } from '../../../common/field-messages.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
 import { logProblem, problemSentence } from '../../../common/problem-text.ts';
-import { RadioGroup } from '../../../common/RadioGroup.tsx';
 import { serverFieldIssue } from '../../../common/server-fields.ts';
 import { organizationPath } from '../../../mdm-roots.ts';
 import { REFERENCE_TEXTS as T } from '../texts.ts';
 import type { PartyDialogProps } from './party-dialog.ts';
 
 type Errors = Partial<Record<ReferenceTextField, string>>;
-
-const HELP: Readonly<Record<ReferenceTextField, string | undefined>> = {
-  systemCode: T.systemCodeHelp,
-  systemInstance: T.systemInstanceHelp,
-  externalObjectType: T.externalObjectTypeHelp,
-  externalKey: undefined,
-};
-
-const LABEL: Readonly<Record<ReferenceTextField, string>> = {
-  systemCode: T.systemCode,
-  systemInstance: T.systemInstance,
-  externalObjectType: T.externalObjectType,
-  externalKey: T.externalKey,
-};
 
 /** Dueña de una clave duplicada: dónde está vinculada, como unión discriminada. */
 type KeyOwner = { readonly kind: 'none' } | { readonly kind: 'unknown' } | { readonly kind: 'found'; readonly reference: ExternalReference; readonly code: string | null };
@@ -74,43 +66,65 @@ function ownerText(owner: KeyOwner): string | null {
   return owner.reference.mdmObjectType === 'PARTY' ? T.ownerParty(owner.code) : T.ownerEstablishment(owner.code);
 }
 
+/** Mensaje de un problema de campo: la elección del catálogo dice «Elige…»; la clave, lo de siempre. */
+function localMessage(field: ReferenceTextField, issue: FieldIssue): string {
+  return field === 'externalKey' ? fieldMessage(field, issue) : K.required[field];
+}
+
 /** Error del servidor → campo y mensaje (UX-MDM-001 §6.1, «Dónde»); `null` si va en el aviso del formulario. */
 function rejectionErrors(error: unknown, draft: ReferenceDraft): Errors | null {
+  // 0.6.0 (G-564): el `422` de la regla única del catálogo va en el selector que corresponde.
+  const choiceField = externalKeyProblemField(error);
+  if (choiceField !== null) return { [choiceField]: problemSentence(error) };
   if (hasProblemCode(error, 'external_reference.key_duplicate')) {
     const key = externalKeyOf(draft);
     return { externalKey: problemSentence(error, { externalKey: { key: key.externalKey, system: key.systemCode } }) };
   }
   const invalid = serverFieldIssue(error);
   const named = REFERENCE_TEXT_FIELDS.find((field) => field === invalid?.field);
-  return invalid === null || named === undefined ? null : { [named]: fieldMessage(named, invalid.issue) };
+  return invalid === null || named === undefined ? null : { [named]: localMessage(named, invalid.issue) };
 }
 
 /**
  * D-MDM-07 «Vincular referencia externa» (US-MDM-012; UX-MDM-001 §4.5 y §5.6; UI-MDM-001 §3.5): objeto (la organización
- * o uno de sus establecimientos no cerrados, en un grupo de radio), sistema, instancia, tipo de objeto y clave, todos
- * obligatorios y en texto libre (SU-MDM-07, G-564). X-02 no lleva `If-Match`: la referencia es un agregado nuevo.
- * Si la clave ya está vinculada a otro objeto (`INV-PTY-13`), el error va en «Clave» y se ofrece ver a qué.
+ * o uno de sus establecimientos no cerrados, en un grupo de radio), Sistema → Instancia (solo si el sistema las
+ * declara) → Tipo de objeto elegidos del catálogo de sistemas externos con sus nombres en español y solo lo activo
+ * (0.6.0, G-564), y la clave en texto libre. X-02 no lleva `If-Match`: la referencia es un agregado nuevo. Si la clave
+ * ya está vinculada a otro objeto (`INV-PTY-13`), el error va en «Clave» y se ofrece ver a qué.
  */
 export function LinkReferenceDialog({ party, onClose }: PartyDialogProps) {
+  const gateway = useMdmGateway();
+  const catalog = useQuery(mdmQueries.externalSystems(gateway));
+  if (catalog.data !== undefined) return <LinkReferenceForm party={party} systems={catalog.data.items} onClose={onClose} />;
+  // El catálogo se carga antes de abrir el formulario: así la elección inicial ya sabe qué sistemas hay.
+  return (
+    <FormSheet title={T.linkTitle} formId="vincular-referencia-carga" submitLabel={T.linkSubmit} onSubmit={(event) => event.preventDefault()} pending={false} disabled dirty={false} onClose={onClose}>
+      {catalog.isError ? <LoadError subject={K.loading} error={catalog.error} onRetry={() => void catalog.refetch()} /> : <LoadingBar subject={K.loading} />}
+    </FormSheet>
+  );
+}
+
+function LinkReferenceForm({ party, systems, onClose }: Pick<PartyDialogProps, 'party' | 'onClose'> & { readonly systems: readonly ExternalSystem[] }) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const queryClient = useQueryClient();
   const snackbar = useSnackbar();
   const links = useLinkCache(party.id);
   const formId = useId();
-  const [initial] = useState(emptyReferenceDraft);
+  const [initial] = useState<ReferenceDraft>(() => ({ ...emptyReferenceDraft(), ...initialChoice(systems, 'PARTY') }));
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [owner, setOwner] = useState<KeyOwner>({ kind: 'none' });
   const saved = useRef(false);
   const establishments = linkableEstablishments(party.establishments);
   const targetEstablishment = establishments.some((item) => item.id === draft.target);
+  const noSystems = selectableSystems(systems).length === 0;
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
     setOwner({ kind: 'none' });
-    const issues = validateReferenceDraft(draft);
-    const found: Errors = Object.fromEntries(REFERENCE_TEXT_FIELDS.flatMap((field) => (issues[field] === undefined ? [] : [[field, fieldMessage(field, issues[field])]])));
+    const issues = validateReferenceDraft(draft, systems);
+    const found: Errors = Object.fromEntries(REFERENCE_TEXT_FIELDS.flatMap((field) => (issues[field] === undefined ? [] : [[field, localMessage(field, issues[field])]])));
     setErrors(found);
     if (Object.keys(found).length > 0) return { kind: 'invalid' };
     const outcome = await attemptWrite(() => gateway.linkExternalReference(toLinkRequest(draft, party.id)));
@@ -133,10 +147,15 @@ export function LinkReferenceDialog({ party, onClose }: PartyDialogProps) {
     return { kind: 'failed', error };
   });
 
-  function change(next: Partial<ReferenceDraft>, field: ReferenceTextField | 'target'): void {
-    setDraft((previous) => ({ ...previous, ...next }));
-    setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== field)));
-    if (field === 'externalKey' || field === 'systemCode' || field === 'systemInstance' || field === 'externalObjectType') setOwner({ kind: 'none' });
+  function change(next: Partial<ReferenceDraft>, fields: readonly ReferenceTextField[] | 'target'): void {
+    // 0.13.0: cambiar de objeto (organización o sede) cambia los tipos de objeto aplicables; el elegido se conserva solo si sigue valiendo.
+    setDraft((previous) => {
+      const merged = { ...previous, ...next };
+      return next.target === undefined ? merged : { ...merged, ...rechooseForTarget(systems, merged, targetKind(next.target)) };
+    });
+    const cleared = fields === 'target' ? [] : fields;
+    setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => !cleared.some((field) => field === key))));
+    if (fields !== 'target') setOwner({ kind: 'none' });
   }
 
   const id = (field: ReferenceTextField | 'target') => `${formId}-${field}`;
@@ -158,6 +177,7 @@ export function LinkReferenceDialog({ party, onClose }: PartyDialogProps) {
       onClose={onClose}
       notices={
         <>
+          {noSystems && <InlineNotice severity="warning" title={K.noSystems} />}
           <WriteNotice state={submit.state} context={{ referenceTarget: targetEstablishment ? 'ESTABLISHMENT' : 'PARTY' }} />
           <ErrorSummary errors={submit.state.kind === 'invalid' ? summary : []} attempt={submit.state.kind === 'invalid' ? submit.state.attempt : 0} />
           {ownerMessage !== null && (
@@ -189,20 +209,26 @@ export function LinkReferenceDialog({ party, onClose }: PartyDialogProps) {
         readOnly={submit.pending}
         onChange={(target) => change({ target }, 'target')}
       />
-      {REFERENCE_TEXT_FIELDS.map((field) => (
-        <TextField
-          key={field}
-          fieldId={id(field)}
-          label={LABEL[field]}
-          required
-          maxLength={REFERENCE_LIMITS[field]}
-          {...(HELP[field] === undefined ? {} : { help: HELP[field] })}
-          value={draft[field]}
-          error={errors[field]}
-          readOnly={submit.pending}
-          onChange={(event) => change({ [field]: event.target.value }, field)}
-        />
-      ))}
+      <ExternalKeyFields
+        systems={systems}
+        target={targetKind(draft.target)}
+        choice={draft}
+        errors={errors}
+        readOnly={submit.pending}
+        idPrefix={formId}
+        onChange={(next, field) => change(next, field === 'systemCode' ? CHOICE_FIELDS : [field])}
+      />
+      <TextField
+        fieldId={id('externalKey')}
+        label={T.externalKey}
+        required
+        maxLength={EXTERNAL_KEY_MAX}
+        help={T.externalKeyHelp}
+        value={draft.externalKey}
+        error={errors.externalKey}
+        readOnly={submit.pending}
+        onChange={(event) => change({ externalKey: event.target.value }, ['externalKey'])}
+      />
     </FormSheet>
   );
 }

@@ -1,4 +1,9 @@
-import { array, boolean, civilDate, failure, integer, nullable, object, oneOf, success, text, uuid, type Parser } from './parse.ts';
+/*
+ * Lector tolerante de API-MDM-003: mdm-api omite los campos nulos de las vistas de Geografía (`validTo`, `geoReference`,
+ * `tradeLocation`…) y el mock los envía como `null`; ausente se lee como `null`. Sin esto, editar una sede con lugar o
+ * resolver un ubigeo contra la API real fallaba el contrato y la interfaz lo ocultaba (sin cascada preseleccionada).
+ */
+import { absentAs, absentAsNull as nullable, array, boolean, civilDate, failure, integer, object, oneOf, success, text, uuid, type Parser } from './parse.ts';
 import { auditShape, pageInfoShape, pageOf, type Audit, type PageInfo } from './party.ts';
 
 /**
@@ -10,7 +15,7 @@ import { auditShape, pageInfoShape, pageOf, type Audit, type PageInfo } from './
 export const PLACE_TYPES = ['Country', 'AdministrativeDivision', 'Locality', 'TradeLocation'] as const;
 export type PlaceType = (typeof PLACE_TYPES)[number];
 
-/** `Inactive` es propuesta del contrato (G-621); `Historical`, solo por sucesión. */
+/** `Inactive` es reversible (ADR-MDM-002 0.4.0 D3); `Historical`, solo por sucesión. */
 export const PLACE_STATUSES = ['Active', 'Inactive', 'Historical'] as const;
 export type PlaceStatus = (typeof PLACE_STATUSES)[number];
 
@@ -31,6 +36,14 @@ export type SuccessionType = (typeof SUCCESSION_TYPES)[number];
 
 export const SUCCESSION_STATUSES = ['Proposed', 'Approved', 'Applied', 'Rejected'] as const;
 export type SuccessionStatus = (typeof SUCCESSION_STATUSES)[number];
+
+/**
+ * Dueño de una dirección afectada por una sucesión territorial (API-MDM-003 0.15.0, `AddressOwnerType`). `PartyLocation`
+ * (D-1057) es la ubicación propia de la organización: va sin `establishmentId`. La web aún no pinta la revisión de
+ * direcciones afectadas; el vocabulario queda declarado para cuando lo haga.
+ */
+export const ADDRESS_OWNER_TYPES = ['Establishment', 'PartyAddress', 'PartyLocation'] as const;
+export type AddressOwnerType = (typeof ADDRESS_OWNER_TYPES)[number];
 
 export const PARTICIPANT_ROLES = ['Predecessor', 'Successor', 'Subject'] as const;
 export type ParticipantRole = (typeof PARTICIPANT_ROLES)[number];
@@ -53,6 +66,13 @@ export type TradeFunction = (typeof TRADE_FUNCTIONS)[number];
 
 export const UNECE_STATUSES = ['AM', 'RL', 'RQ', 'XX', 'AA', 'AC', 'AF', 'AI', 'AS', 'AQ', 'RN'] as const;
 export type UneceStatus = (typeof UNECE_STATUSES)[number];
+
+/**
+ * Origen de un lugar de comercio (API-MDM-003 0.6.1, _propuesta_ RN-CEX-15): `Unece` si llegó por una importación aplicada
+ * y `Manual` si lo creó TL-02. De solo lectura; un lugar propio no lo tiene.
+ */
+export const TRADE_LOCATION_ORIGINS = ['Unece', 'Manual'] as const;
+export type TradeLocationOrigin = (typeof TRADE_LOCATION_ORIGINS)[number];
 
 export const SITE_KINDS = ['Terminal', 'TemporaryWarehouse', 'ContainerYard', 'Plant', 'Other'] as const;
 export type SiteKind = (typeof SITE_KINDS)[number];
@@ -150,6 +170,8 @@ export interface TradeLocationInfo {
   /** Derivado por el servidor (RN-GEO-08); los lugares propios heredan el de su padre. */
   readonly usableInTradeDocuments: boolean;
   readonly siteCount: number;
+  /** 0.6.1 (obligatorio en 0.5.0 del OpenAPI; un lugar propio es `Manual`). Ausente se lee como `null`. */
+  readonly origin: TradeLocationOrigin | null;
 }
 
 export interface SuccessionRef {
@@ -184,6 +206,13 @@ export interface PlaceSummary {
 
 export interface PlacePage extends PageInfo {
   readonly items: readonly PlaceSummary[];
+}
+
+/** PL-01 por cursor (API-MDM-003 §4.4, ADR-0261): sin total; `hasMore` y `nextCursor` dicen si hay otra página. */
+export interface PlaceCursorPage {
+  readonly items: readonly PlaceSummary[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
 }
 
 /** Ficha en vista `path` (PL-04 por defecto, PL-02): la jerarquía sin servir el árbol. */
@@ -320,8 +349,11 @@ export interface TradeLocationSummary extends PlaceSummary {
   readonly tradeLocation: TradeLocationInfo;
 }
 
-export interface TradeLocationPage extends PageInfo {
+/** TL-01 por cursor (0.6.2): sin total; `hasMore` y `nextCursor` dicen si hay otra página. Orden `(unLocode, id)`. */
+export interface TradeLocationPage {
   readonly items: readonly TradeLocationSummary[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
 }
 
 export interface TradeLocationList {
@@ -443,7 +475,9 @@ const parseTradeLocationInfo = object<TradeLocationInfo>({
   uneceStatusDate: nullable(civilDate),
   iataCode: nullable(text({ pattern: /^[A-Z]{3}$/ })),
   usableInTradeDocuments: boolean,
-  siteCount: integer(0),
+  // El OpenAPI 0.5.0 no lo exige (TL-01 puede omitirlo): ausente se lee como 0.
+  siteCount: absentAs(integer(0), 0),
+  origin: nullable(oneOf(TRADE_LOCATION_ORIGINS)),
 });
 
 const parseSuccessionRef = object<SuccessionRef>({
@@ -472,6 +506,11 @@ const summaryShape = {
 
 export const parsePlaceSummary: Parser<PlaceSummary> = object<PlaceSummary>(summaryShape);
 export const parsePlacePage: Parser<PlacePage> = pageOf(object<PlacePage>({ ...pageInfoShape, items: array(parsePlaceSummary) }));
+export const parsePlaceCursorPage: Parser<PlaceCursorPage> = object<PlaceCursorPage>({
+  items: array(parsePlaceSummary),
+  nextCursor: nullable(text({ min: 1, max: 500 })),
+  hasMore: boolean,
+});
 
 const pathShape = {
   id: uuid,
@@ -595,7 +634,11 @@ export const parseCorrespondence: Parser<Correspondence> = object<Correspondence
 export const parseCorrespondencePage: Parser<CorrespondencePage> = pageOf(object<CorrespondencePage>({ ...pageInfoShape, items: array(parseCorrespondence) }));
 
 const parseTradeLocationSummary = object<TradeLocationSummary>({ ...summaryShape, tradeLocation: parseTradeLocationInfo });
-export const parseTradeLocationPage: Parser<TradeLocationPage> = pageOf(object<TradeLocationPage>({ ...pageInfoShape, items: array(parseTradeLocationSummary) }));
+export const parseTradeLocationPage: Parser<TradeLocationPage> = object<TradeLocationPage>({
+  items: array(parseTradeLocationSummary),
+  nextCursor: nullable(text({ min: 1, max: 500 })),
+  hasMore: boolean,
+});
 export const parseTradeLocationList: Parser<TradeLocationList> = object<TradeLocationList>({ items: array(parseTradeLocationSummary) });
 
 export const parseCodeScheme: Parser<CodeScheme> = object<CodeScheme>({

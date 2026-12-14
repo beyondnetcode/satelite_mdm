@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import type { NetworkSettings } from './network-settings.ts';
-import { profilesOf, type SuiteProfile, type SuiteSession } from './session.ts';
+import { profilesOf, type BusinessUnitRef, type SiteRef, type SuiteProfile, type SuiteSession } from './session.ts';
 import type { Site, SystemCode } from './systems.ts';
 
 /**
@@ -29,8 +29,25 @@ export interface SystemDescriptor {
   readonly acceptsAllSites?: boolean;
 }
 
-/** Perfil con el que se ingresa a un sistema: además de un rol reconocido, una sede registrada en UMS. */
-export type GrantedProfile = SuiteProfile & { readonly site: Site };
+/**
+ * Perfil con el que se ingresa a un sistema: además de un rol reconocido, una sede registrada en UMS. La sede la da
+ * `siteRef` (D-952) o, de un emisor anterior a G-427, `site`; una sede fuera de `SITES` llega con `site: null` y `siteRef`.
+ */
+export type GrantedProfile = SuiteProfile &
+  ({ readonly site: Site } | { readonly site: null; readonly siteRef: SiteRef });
+
+/** El nombre visible de la sede de un perfil concedido: el de su sucursal (G-427) o, si no viene, `site`. */
+export function profileSiteName(profile: GrantedProfile): string {
+  if (profile.site === null) return profile.siteRef.name;
+  return profile.siteRef?.name ?? profile.site;
+}
+
+/** El perfil con sede —`site` o `siteRef`— como `GrantedProfile`; `null` si no tiene ninguna (D-030, US-SIL-004). */
+export function grantedWithSite(profile: SuiteProfile): GrantedProfile | null {
+  const { site, siteRef } = profile;
+  if (site !== null) return { ...profile, site };
+  return siteRef ? { ...profile, site: null, siteRef } : null;
+}
 
 /** Lo que el anfitrión entrega al sistema al montarlo. */
 export interface SystemContext {
@@ -40,8 +57,15 @@ export interface SystemContext {
   readonly currentProfile: GrantedProfile;
   /** Cambia el perfil vigente del sistema (la sede de SIL): el anfitrión vuelve a montar el sistema con él. */
   readonly selectProfile: (profileId: string) => void;
-  /** Ajustes de red y simulaciones del prototipo (`?sim=`). */
+  /** Ajustes de red y simulaciones del prototipo (`?simulation=`). */
   readonly networkSettings: NetworkSettings;
+  /**
+   * Base del gateway del sistema que fijó el MANIFIESTO del entorno (`ManifestSystem.bffBase`, ya validada contra la que declara
+   * el remote, ADR-0246 D4): el sistema la usa en vez de la suya compilada (G-1372). Es de la 2.1.0 del contrato y opcional: un
+   * anfitrión que no la entregue (o una SPA sin manifiesto) deja al sistema con la suya. El sistema la vuelve a validar
+   * (`isBffBase`) antes de usarla.
+   */
+  readonly bffBase?: string;
 }
 
 export interface SystemEntryProps {
@@ -50,10 +74,28 @@ export interface SystemEntryProps {
 
 /** Un sistema montable: el anfitrión monta cada raíz de ruta con `/*` y entrega el resto a `Entry`. */
 export interface SystemModule extends SystemDescriptor {
-  /** Primer segmento de cada dirección del sistema, sin barras (`'solicitudes'`). Las URLs no cambian. */
+  /** Primer segmento de cada dirección del sistema, sin barras (`'service-requests'`); incluye las raíces viejas que redirigen. */
   readonly routeRoots: readonly string[];
-  /** Punto de entrada, cargado con `React.lazy(import())`: es lo que se convertirá en el remote. */
+  /** Punto de entrada: en el remote es el componente; en la SPA, un `React.lazy(import())`. */
   readonly Entry: ComponentType<SystemEntryProps>;
+  /**
+   * Versión de `@suite/contracts` con la que se COMPILÓ el sistema (ADR-0246 D2, D8.2). El anfitrión la valida contra
+   * la suya en la ventana N/N-1 y no monta el sistema fuera de ella. `@suite/contracts` es `singleton`: en ejecución
+   * la constante es la del anfitrión, así que cada remote incrusta la suya al compilar (`define`).
+   */
+  readonly contractVersion: string;
+  /**
+   * Base del gateway del sistema (ADR-0246 D4, criterio 4; PROPUESTA G-977: gateway único bajo `/api/<sistema>`): ruta del mismo origen, sin barra final (`/api/sil`: el gateway único, G-977). El
+   * sistema solo habla con su BFF; el navegador nunca lleva tokens ni conoce a UMS ni a los servicios internos.
+   */
+  readonly bffBase: string;
+}
+
+const BFF_BASE = /^\/[a-z0-9][a-z0-9-]*(?:\/[a-z0-9][a-z0-9-]*)*$/;
+
+/** `bffBase` válida: ruta absoluta del mismo origen, en minúsculas, sin `//`, `..`, consulta ni barra final. */
+export function isBffBase(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 120 && BFF_BASE.test(value);
 }
 
 /** Perfiles de la sesión en el sistema cuyo rol el sistema reconoce. */
@@ -88,9 +130,9 @@ export type SystemAccess =
 export function systemAccess(session: SuiteSession, system: SystemDescriptor): SystemAccess {
   const profile = currentGrantedProfile(session, system);
   if (profile === null) return { type: 'no-role' };
-  const { site } = profile;
-  if (site === null) return { type: 'no-site' };
-  return { type: 'granted', profile: { ...profile, site } };
+  // La sede la da `siteRef` o `site` (D-952): sin ninguna, el perfil no tiene sede registrada (escenario 4).
+  const granted = grantedWithSite(profile);
+  return granted === null ? { type: 'no-site' } : { type: 'granted', profile: granted };
 }
 
 /** Rol visible: el que da el sistema si lo conoce; si no, el texto tal cual (sistemas sin descriptor). */
@@ -102,24 +144,42 @@ export function roleText(profile: SuiteProfile, systems: readonly SystemDescript
 /** Cómo se nombra la ausencia de sede: un perfil de todas las sedes, o la sede de trabajo sin elegir (D-030). */
 export const ALL_SITES = 'Todas las sedes';
 
-/** «Callao», o «Todas las sedes» si no hay sede. */
-export function siteText(site: Site | null): string {
-  return site ?? ALL_SITES;
+/** El nombre de la sede («Callao»), o «Todas las sedes» si no hay sede. */
+export function siteText(siteName: string | null): string {
+  return siteName ?? ALL_SITES;
 }
 
 /**
- * La sede de un perfil como se muestra. Sin sede, depende del sistema: el que se monta y no admite todas las sedes
+ * La sede de un perfil como se muestra: el nombre de su sucursal (`siteRef`, G-427) o, si no viene, `site`. Sin sede, depende del sistema: el que se monta y no admite todas las sedes
  * (SIL, MDM) dice «sin sede» (US-SIL-004 escenario 4); los demás, «Todas las sedes» (`OrgWide` de UMS, D-030).
  */
 export function profileSiteText(profile: SuiteProfile, systems: readonly SystemDescriptor[]): string {
-  if (profile.site !== null) return profile.site;
+  // El nombre de la sucursal si el emisor la trae (G-427); si no, la sede del catálogo. Sin ninguna, el perfil no tiene sede.
+  const granted = grantedWithSite(profile);
+  if (granted !== null) return profileSiteName(granted);
   const system = systems.find((candidate) => candidate.code === profile.system);
   return system !== undefined && system.acceptsAllSites !== true ? 'sin sede' : ALL_SITES;
 }
 
-/** «{Rol} · {Sede}». */
+/**
+ * Cómo se nombra un perfil sin unidad de negocio (organizacion_arch#ADR-0296 D6.4): ve todas las unidades heredadas del tenant que
+ * usan el sistema. Sigue el patrón de la sede (`ALL_SITES`, D-030) y no oculta la ausencia: un perfil acotado y uno sin acotar
+ * ven datos distintos, y quien mira la sesión debe saber cuál de los dos es el vigente (UX-SIL-001-A2 §1).
+ */
+export const ALL_BUSINESS_UNITS = 'Todas las unidades';
+
+/**
+ * El texto visible de la unidad de un perfil: su código o «Todas las unidades». UMS solo publica el código; el nombre de la
+ * unidad (F-2 de UX-SIL-001-A2) no está en la sesión hasta que se decida de dónde sale (G-1135): sin él se muestra el código y
+ * nunca un error. Ausente y `null` son lo mismo para el contrato: todas las unidades.
+ */
+export function businessUnitText(unit: BusinessUnitRef | null | undefined): string {
+  return unit?.code ?? ALL_BUSINESS_UNITS;
+}
+
+/** «{Rol} · {Sede} · {Unidad}» (UX-SIL-001-A2 §3.3): la unidad es del perfil, «Todas las unidades» si no está acotado. */
 export function profileLabel(profile: SuiteProfile, systems: readonly SystemDescriptor[]): string {
-  return `${roleText(profile, systems)} · ${profileSiteText(profile, systems)}`;
+  return `${roleText(profile, systems)} · ${profileSiteText(profile, systems)} · ${businessUnitText(profile.businessUnit)}`;
 }
 
 /** Línea de apoyo de una tarjeta del lanzador: «Negocio · Piura»; con roles distintos, separados por «; ». */

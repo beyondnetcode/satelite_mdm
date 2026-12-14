@@ -1,19 +1,17 @@
 import type { PartyRelationship } from '@mdm/contracts';
-import { DateField, TextAreaField, formatCivilDate, useSnackbar } from '@sil/ui';
+import { DateField, TextAreaField, formatCivilDate, useSnackbar } from '@suite/ui';
 import { useCallback, useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { useLinkCache, useLinkVersion } from '../../../../application/link-writes.ts';
-import { usePartyNames } from '../../../../application/party-names.ts';
 import { attemptWrite } from '../../../../application/party-writes.ts';
 import { limaToday } from '../../../../domain/field-rules.ts';
-import { viewFrom } from '../../../../domain/relationship-state.ts';
 import { checkTerminationDate, defaultTerminationDate } from '../../../../domain/role-state.ts';
 import { ConfirmDialog } from '../../../common/dialogs/ConfirmDialog.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
 import { fieldMessage } from '../../../common/field-messages.ts';
 import { logProblem } from '../../../common/problem-text.ts';
-import { partyNameText, useRelationshipKinds } from '../RelationshipsPanel.tsx';
+import { otherPartyText, useRelationshipKinds } from '../RelationshipsPanel.tsx';
 import { RELATIONSHIP_TEXTS as T } from '../texts.ts';
 import type { PartyDialogProps } from './party-dialog.ts';
 
@@ -36,8 +34,7 @@ export function EndRelationshipDialog({ party, relationship, onClose }: Props) {
   const dateId = useId();
   const today = limaToday();
   const kinds = useRelationshipKinds();
-  const { otherPartyId } = viewFrom(relationship, party.id);
-  const other = partyNameText(usePartyNames([otherPartyId]).get(otherPartyId));
+  const other = otherPartyText(relationship, party.id);
   const read = useCallback(() => links.readRelationship(relationship.id), [links, relationship.id]);
   const loaded = useLinkVersion(relationship.version, read);
   const [validTo, setValidTo] = useState(() => defaultTerminationDate(relationship, today));
@@ -92,7 +89,7 @@ export function EndRelationshipDialog({ party, relationship, onClose }: Props) {
         />
       }
     >
-      <p className="text-body-large text-on-surface">{`${names.from} → ${names.to} · ${kind === undefined ? relationship.kindCode : T.kindName(kind.name, kind.code)}`}</p>
+      <p className="text-body-large text-on-surface">{`${names.from} → ${names.to} · ${kind === undefined ? relationship.kindCode : T.kindName(kind.name)}`}</p>
       <p className="tabular-nums">{`${T.from} ${formatCivilDate(relationship.validFrom)} – ${relationship.validTo === null ? T.open : formatCivilDate(relationship.validTo)}`}</p>
       <p>{T.endBody(names.from, kind?.fromLabel ?? relationship.kindCode, names.to)}</p>
       <DateField

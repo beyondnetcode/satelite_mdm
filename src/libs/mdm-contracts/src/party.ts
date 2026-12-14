@@ -1,4 +1,5 @@
-import { array, boolean, civilDate, instant, integer, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
+import { parsePartyBusinessUnit, type PartyBusinessUnit } from './business-units.ts';
+import { absentAs, absentAsNull, array, boolean, civilDate, instant, integer, isRecord, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
 import { PARTY_STATUSES, PARTY_TYPES, ROLE_STATUSES, MAX_PAGE_SIZE, type PartyStatus, type PartyType, type RoleStatus } from './vocabulary.ts';
 
 /** Lecturas de Party (API-MDM-002 §5.2, `PartySummary`, `Party`, `PartyIdentifier`, `PartyRole`, `Establishment`). */
@@ -13,6 +14,8 @@ export interface PartyIdentifier {
   readonly validTo: string | null;
   /** Vigente hoy (fecha de `America/Lima`, G-575). */
   readonly isCurrent: boolean;
+  /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
+  readonly redactedFields?: readonly string[];
 }
 
 export interface PartyRole {
@@ -25,9 +28,23 @@ export interface PartyRole {
   readonly isCurrent: boolean;
 }
 
+/** Vista mínima del lugar de geografía al que enlaza una dirección (API-MDM-002 0.5.0 §5.5; solo lectura). */
+export interface AddressGeoPlace {
+  readonly id: string;
+  readonly officialName: string;
+  readonly canonicalCode: { readonly schemeCode: string; readonly value: string };
+}
+
+/**
+ * Dirección en lectura. Desde 0.5.0 (D-074) `geoPlaceId` y `geoPlace` enlazan con la geografía (`null` en las sedes
+ * anteriores) y `ubigeo`, `department`, `province` y `district` son lectura derivada del lugar.
+ */
 export interface Address {
   readonly line1: string;
   readonly line2: string | null;
+  readonly geoPlaceId: string | null;
+  readonly geoPlace: AddressGeoPlace | null;
+  /** Derivado del lugar (código `UBIGEO-INEI`); obsoleto como entrada. */
   readonly ubigeo: string | null;
   readonly department: string | null;
   readonly province: string | null;
@@ -35,6 +52,14 @@ export interface Address {
   readonly postalCode: string | null;
   readonly countryCode: string;
   readonly reference: string | null;
+}
+
+/**
+ * Dirección en entrada (P-18, P-19): `geoPlaceId` opcional; `geoPlace` no se envía; los textos son obsoletos y solo
+ * se admiten sin `geoPlaceId` (países sin escalera o sedes anteriores).
+ */
+export interface AddressInput extends Omit<Address, 'geoPlaceId' | 'geoPlace'> {
+  readonly geoPlaceId?: string | null;
 }
 
 export interface Establishment {
@@ -51,6 +76,31 @@ export interface Establishment {
   readonly closedAt: string | null;
   readonly closedBy: string | null;
   readonly address: Address;
+  /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
+  readonly redactedFields?: readonly string[];
+}
+
+/**
+ * Un nivel de la ruta territorial de la ubicación de la organización (D-1057): del nivel 1 al del lugar, de arriba
+ * abajo y sin el país. `code` es el código canónico del lugar (en Perú, el ubigeo del INEI).
+ */
+export interface PartyLocationStep {
+  readonly placeId: string;
+  readonly level: number;
+  readonly code: string;
+  readonly name: string;
+}
+
+/**
+ * Ubicación propia de la organización (D-1057): país y lugar territorial, SIN líneas de dirección (las direcciones
+ * viven en los establecimientos). `placeId` es `null` en un país sin escalera territorial; entonces `path` va vacío.
+ * Con lugar, el último paso de `path` es el propio lugar.
+ */
+export interface PartyLocation {
+  readonly countryCode: string;
+  readonly countryName: string;
+  readonly placeId: string | null;
+  readonly path: readonly PartyLocationStep[];
 }
 
 export interface Audit {
@@ -72,6 +122,15 @@ export interface Party extends Audit {
   readonly identifiers: readonly PartyIdentifier[];
   readonly roles: readonly PartyRole[];
   readonly establishments: readonly Establishment[];
+  /**
+   * Unidades de negocio de la empresa del grupo (PROP-MDM-006 §5.1, aditivo en P-03): todas, también las terminadas, con la
+   * forma de BU-01 evaluada hoy. Un servidor que aún no lo emite se lee como lista vacía.
+   */
+  readonly businessUnits: readonly PartyBusinessUnit[];
+  /** Ubicación propia (D-1057), o `null` si no la tiene. Un servidor que aún no la emite se lee como `null`. */
+  readonly location: PartyLocation | null;
+  /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
+  readonly redactedFields?: readonly string[];
 }
 
 export interface PartySummary {
@@ -85,6 +144,10 @@ export interface PartySummary {
   readonly currentRoleTypeCodes: readonly string[];
   readonly version: number;
   readonly updatedAt: string | null;
+  /** Solo con `include=roles` (P-01, 0.3.0): todos los roles, en cualquier estado, con `isCurrent` evaluado en `asOf`. */
+  readonly roles?: readonly PartyRole[];
+  /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
+  readonly redactedFields?: readonly string[];
 }
 
 export interface PageInfo {
@@ -111,7 +174,17 @@ export const version = integer(1);
 const name200 = text({ max: 200 });
 const optionalText = (max: number) => nullable(text({ max }));
 
-export const parsePartyIdentifier: Parser<PartyIdentifier> = object<PartyIdentifier>({
+/** `redactedFields` (ADR-0293 D8): si llega, se valida y se conserva; si no, no se inventa. */
+function withRedactedFields<T extends object>(parser: Parser<T>): Parser<T> {
+  return (input, path) => {
+    const result = parser(input, path);
+    if (!result.ok || !isRecord(input) || input.redactedFields === undefined) return result;
+    const fields = array(text({ min: 1, max: 100 }))(input.redactedFields, `${path}.redactedFields`);
+    return fields.ok ? { ok: true, value: { ...result.value, redactedFields: fields.value } } : fields;
+  };
+}
+
+export const parsePartyIdentifier: Parser<PartyIdentifier> = withRedactedFields(object<PartyIdentifier>({
   identifierId: uuid,
   countryCode,
   schemeCode: catalogCode,
@@ -120,7 +193,7 @@ export const parsePartyIdentifier: Parser<PartyIdentifier> = object<PartyIdentif
   validFrom: civilDate,
   validTo: nullable(civilDate),
   isCurrent: boolean,
-});
+}));
 
 export const parsePartyRole: Parser<PartyRole> = object<PartyRole>({
   roleId: uuid,
@@ -131,9 +204,17 @@ export const parsePartyRole: Parser<PartyRole> = object<PartyRole>({
   isCurrent: boolean,
 });
 
+export const parseAddressGeoPlace: Parser<AddressGeoPlace> = object<AddressGeoPlace>({
+  id: uuid,
+  officialName: text({ min: 1, max: 200 }),
+  canonicalCode: object<AddressGeoPlace['canonicalCode']>({ schemeCode: catalogCode, value: text({ min: 1, max: 50 }) }),
+});
+
 export const parseAddress: Parser<Address> = object<Address>({
   line1: text({ min: 1, max: 200 }),
   line2: optionalText(200),
+  geoPlaceId: nullable(uuid),
+  geoPlace: nullable(parseAddressGeoPlace),
   ubigeo: nullable(text({ pattern: /^[0-9]{6}$/ })),
   department: optionalText(100),
   province: optionalText(100),
@@ -143,7 +224,7 @@ export const parseAddress: Parser<Address> = object<Address>({
   reference: optionalText(200),
 });
 
-export const parseEstablishment: Parser<Establishment> = object<Establishment>({
+export const parseEstablishment: Parser<Establishment> = withRedactedFields(object<Establishment>({
   id: uuid,
   partyId: uuid,
   code: partyCode,
@@ -156,7 +237,35 @@ export const parseEstablishment: Parser<Establishment> = object<Establishment>({
   closedAt: nullable(instant),
   closedBy: nullable(actor),
   address: parseAddress,
+}));
+
+export const parsePartyLocationStep: Parser<PartyLocationStep> = object<PartyLocationStep>({
+  placeId: uuid,
+  level: integer(1),
+  code: text({ min: 1, max: 50 }),
+  name: text({ min: 1, max: 200 }),
 });
+
+const parseLocationFields = object<PartyLocation>({
+  countryCode,
+  countryName: text({ min: 1, max: 200 }),
+  placeId: nullable(uuid),
+  path: array(parsePartyLocationStep, 10),
+});
+
+/**
+ * Ubicación (D-1057). Además de la forma: sin lugar, la ruta va vacía; con lugar, la ruta termina en él y sus niveles
+ * bajan de uno en uno desde el 1.
+ */
+export const parsePartyLocation: Parser<PartyLocation> = (input, path) => {
+  const result = parseLocationFields(input, path);
+  if (!result.ok) return result;
+  const { placeId, path: steps } = result.value;
+  if (placeId === null) return steps.length === 0 ? result : { ok: false, path: `${path}.path`, expected: 'ruta vacía sin lugar' };
+  if (steps.at(-1)?.placeId !== placeId) return { ok: false, path: `${path}.path`, expected: 'ruta que termina en placeId' };
+  const broken = steps.findIndex((step, index) => step.level !== index + 1);
+  return broken === -1 ? result : { ok: false, path: `${path}.path[${broken}].level`, expected: `nivel ${broken + 1}` };
+};
 
 export const auditShape = {
   createdAt: instant,
@@ -165,7 +274,7 @@ export const auditShape = {
   updatedBy: nullable(actor),
 } as const;
 
-const parsePartyFields = object<Party>({
+const parsePartyFields = withRedactedFields(object<Party>({
   ...auditShape,
   id: uuid,
   type: oneOf(PARTY_TYPES),
@@ -177,17 +286,21 @@ const parsePartyFields = object<Party>({
   identifiers: array(parsePartyIdentifier),
   roles: array(parsePartyRole),
   establishments: array(parseEstablishment),
-});
+  businessUnits: absentAs(array(parsePartyBusinessUnit), []),
+  location: absentAsNull(parsePartyLocation),
+}));
 
-/** La ficha (P-03). Además de la forma, comprueba que cada establecimiento sea de esta Party. */
+/** La ficha (P-03). Además de la forma, comprueba que cada establecimiento y cada unidad de negocio sean de esta Party. */
 export const parseParty: Parser<Party> = (input, path) => {
   const result = parsePartyFields(input, path);
   if (!result.ok) return result;
   const foreign = result.value.establishments.findIndex((establishment) => establishment.partyId !== result.value.id);
-  return foreign === -1 ? result : { ok: false, path: `${path}.establishments[${foreign}].partyId`, expected: 'el id de la Party' };
+  if (foreign !== -1) return { ok: false, path: `${path}.establishments[${foreign}].partyId`, expected: 'el id de la Party' };
+  const foreignUnit = result.value.businessUnits.findIndex((unit) => unit.partyId !== result.value.id);
+  return foreignUnit === -1 ? result : { ok: false, path: `${path}.businessUnits[${foreignUnit}].partyId`, expected: 'el id de la Party' };
 };
 
-export const parsePartySummary: Parser<PartySummary> = object<PartySummary>({
+const parseSummaryFields = withRedactedFields(object<Omit<PartySummary, 'roles'>>({
   id: uuid,
   type: oneOf(PARTY_TYPES),
   code: partyCode,
@@ -198,7 +311,15 @@ export const parsePartySummary: Parser<PartySummary> = object<PartySummary>({
   currentRoleTypeCodes: array(catalogCode),
   version,
   updatedAt: nullable(instant),
-});
+}));
+
+/** Resumen de P-01. `roles` solo viaja con `include=roles`: si llega, se valida; si no, no se inventa. */
+export const parsePartySummary: Parser<PartySummary> = (input, path) => {
+  const fields = parseSummaryFields(input, path);
+  if (!fields.ok || !isRecord(input) || input.roles === undefined) return fields;
+  const roles = array(parsePartyRole)(input.roles, `${path}.roles`);
+  return roles.ok ? { ok: true, value: { ...fields.value, roles: roles.value } } : roles;
+};
 
 export const pageInfoShape = {
   page: integer(1),

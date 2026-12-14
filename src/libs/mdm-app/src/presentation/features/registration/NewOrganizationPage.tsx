@@ -1,10 +1,12 @@
 import { hasProblemCode, normalizeCode, type IdentifierScheme, type PartyRoleType, type PartySummary } from '@mdm/contracts';
-import { Button, LoadError, LoadingBar, useDocumentTitle, useSnackbar, useWindowSizeClass } from '@sil/ui';
+import { Button, ErrorSummary, LoadError, LoadingBar, useDocumentTitle, useSnackbar, useWindowSizeClass } from '@suite/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite, findIdentifierOwner } from '../../../application/party-writes.ts';
+import { useLadder } from '../../../application/place-ladder.ts';
 import { assignableRoleTypes, mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { limaToday } from '../../../domain/field-rules.ts';
@@ -19,14 +21,17 @@ import {
   type OrganizationField,
   type RoleDraft,
 } from '../../../domain/organization-form.ts';
+import { defaultIdentifierChoice } from '../../../domain/identifier-form.ts';
+import type { LocationDraft, LocationField } from '../../../domain/location-form.ts';
 import { BackLink } from '../../common/BackLink.tsx';
 import { ConfirmDialog } from '../../common/dialogs/ConfirmDialog.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
-import { ErrorSummary } from '../../common/ErrorSummary.tsx';
 import type { RoleNames } from '../../common/field-messages.ts';
 import { logProblem } from '../../common/problem-text.ts';
 import { MDM_TITLE_SUFFIX, ORGANIZATIONS_PATH, organizationPath } from '../../mdm-roots.ts';
+import { LocationFields } from '../party/LocationFields.tsx';
+import { LOCATION_TEXTS } from '../party/texts.ts';
 import { DataFields, DuplicateNotice, IdentifierFields, RolesFields } from './OrganizationFields.tsx';
 import { messagesOf, rejectionErrors, type OrganizationErrors } from './organization-errors.ts';
 import { REGISTRATION_TEXTS as T } from './texts.ts';
@@ -34,7 +39,7 @@ import { REGISTRATION_TEXTS as T } from './texts.ts';
 /** «Registrar»: botón relleno (único de la vista) con progreso mientras se envía, sin perder el foco. */
 function SubmitButton({ disabled, pending }: { readonly disabled: boolean; readonly pending: boolean }) {
   return (
-    <Button type="submit" variant="filled" aria-disabled={pending || disabled ? true : undefined} aria-busy={pending}>
+    <Button type="submit" variant="filled" pending={pending} aria-disabled={disabled ? true : undefined}>
       {pending ? T.submitting : T.submit}
     </Button>
   );
@@ -49,7 +54,7 @@ interface FormProps {
 
 /** Orden de los campos en pantalla: el del resumen de errores. */
 function fieldOrder(draft: OrganizationDraft): OrganizationField[] {
-  const fixed: OrganizationField[] = ['code', 'legalName', 'tradeName', 'countryCode', 'schemeCode', 'value', 'validFrom'];
+  const fixed: OrganizationField[] = ['code', 'legalName', 'tradeName', 'countryCode', 'schemeCode', 'value', 'validFrom', 'locationCountryCode', 'locationPlaceId'];
   return [...fixed, ...draft.roles.flatMap((role) => [roleField(role.key, 'roleTypeCode'), roleField(role.key, 'validFrom'), roleField(role.key, 'validTo')])];
 }
 
@@ -64,7 +69,7 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
   const formId = useId();
   const today = limaToday();
   const [initial] = useState<OrganizationDraft>(() => ({
-    ...emptyDraft(today),
+    ...emptyDraft(today, defaultIdentifierChoice(schemes)),
     ...prefilledIdentifier(params),
   }));
   const [draft, setDraft] = useState(initial);
@@ -75,11 +80,15 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
   const nextKey = useRef(1);
   const saved = useRef(false);
   const roleNames: RoleNames = Object.fromEntries(roleTypes.map((type) => [type.code, type.name]));
+  const countryNameOf = useCountryName();
   const idOf = (field: OrganizationField) => `${formId}-${field}`;
+  // D-1057: el lugar de la ubicación es obligatorio si el país declara una escalera con nivel de dirección (G-781).
+  const ladder = useLadder(draft.location.countryCode);
+  const rules = { locationPlaceRequired: ladder.kind === 'levels' };
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current || !ready) return { kind: 'idle' };
-    const found = messagesOf(validateOrganization(draft, schemes, today), roleNames);
+    const found = messagesOf(validateOrganization(draft, schemes, today, rules), roleNames);
     setErrors(found);
     setDuplicateOwner(undefined);
     if (Object.keys(found).length > 0) return { kind: 'invalid' };
@@ -100,7 +109,7 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
       setDuplicateOwner(await findIdentifierOwner(gateway, request.primaryIdentifier));
       return { kind: 'idle' };
     }
-    const mapped = rejectionErrors(error, draft, schemes);
+    const mapped = rejectionErrors(error, draft, schemes, countryNameOf);
     if (mapped !== null) {
       setErrors(mapped);
       return { kind: 'invalid' };
@@ -115,7 +124,7 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
   }
 
   function blur(field: OrganizationField): void {
-    const issue = validateOrganization(draft, schemes, today).find((item) => item.field === field);
+    const issue = validateOrganization(draft, schemes, today, rules).find((item) => item.field === field);
     if (issue !== undefined)
       setErrors((previous) => ({
         ...previous,
@@ -150,6 +159,13 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
     }));
     setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([field]) => !field.startsWith(`role-${key}-`))));
     document.getElementById(`${formId}-agregar-rol`)?.focus();
+  }
+
+  /** Ubicación (D-1057): otro país vacía la cascada y los errores de la ubicación. */
+  function changeLocation(location: LocationDraft, field: LocationField): void {
+    setDraft((previous) => ({ ...previous, location }));
+    const cleared: readonly string[] = field === 'countryCode' ? ['locationCountryCode', 'locationPlaceId'] : ['locationPlaceId'];
+    setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => !cleared.includes(key))));
   }
 
   function cancel(): void {
@@ -192,13 +208,28 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
             }}
           />
           <IdentifierFields {...fields} schemes={schemes} />
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-4 text-title-medium">{LOCATION_TEXTS.registrationGroup}</legend>
+            <p className="text-body-small text-on-surface-variant">{LOCATION_TEXTS.registrationHelp}</p>
+            <LocationFields
+              idOf={(field) => idOf(field === 'countryCode' ? 'locationCountryCode' : 'locationPlaceId')}
+              draft={draft.location}
+              onChange={changeLocation}
+              errors={{
+                ...(errors.locationCountryCode === undefined ? {} : { countryCode: errors.locationCountryCode }),
+                ...(errors.locationPlaceId === undefined ? {} : { placeId: errors.locationPlaceId }),
+              }}
+              placeRequired={rules.locationPlaceRequired}
+              readOnly={submit.pending}
+            />
+          </fieldset>
         </div>
         <div>
           <RolesFields
             {...fields}
             roleOptions={assignableRoleTypes(roleTypes).map((type) => ({
               id: type.code,
-              name: `${type.name} (${type.code})`,
+              name: type.name,
             }))}
             roleNames={roleNames}
             onAdd={addRole}
@@ -248,7 +279,8 @@ function RegistrationContent() {
       {loading && <LoadingBar subject={T.catalogsLoading} />}
       {schemes.isError && <LoadError subject={T.schemesSubject} error={schemes.error} onRetry={() => void schemes.refetch()} />}
       {roleTypes.isError && <LoadError subject={T.roleTypesSubject} error={roleTypes.error} onRetry={() => void roleTypes.refetch()} />}
-      <OrganizationForm schemes={schemes.data?.items ?? []} roleTypes={roleTypes.data?.items ?? []} ready={schemes.isSuccess && roleTypes.isSuccess} />
+      {/* El borrador parte del catálogo (país y documento por omisión): el formulario se monta cuando C-01 llegó. */}
+      {schemes.isSuccess && <OrganizationForm schemes={schemes.data.items} roleTypes={roleTypes.data?.items ?? []} ready={roleTypes.isSuccess} />}
     </>
   );
 }

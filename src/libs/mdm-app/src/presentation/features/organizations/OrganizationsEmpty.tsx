@@ -1,7 +1,6 @@
-import { Button, buttonStyles } from '@sil/ui';
+import { EmptyState, Button, buttonStyles } from '@suite/ui';
 import { Link } from 'react-router';
-import { hasFilters, type OrganizationSearch } from '../../../domain/organization-search.ts';
-import { EmptyState } from '../../common/EmptyState.tsx';
+import type { OrganizationSearch } from '../../../domain/organization-search.ts';
 import { NEW_ORGANIZATION_PATH } from '../../mdm-roots.ts';
 import { ORGANIZATIONS_TEXTS as T } from './texts.ts';
 
@@ -27,10 +26,10 @@ export function OrganizationsEmpty({ search, canRegister, onSearchByIdentifier, 
     </Link>
   ) : undefined;
   if (search.identifier !== null) {
-    return <EmptyState icon="search" announce title={T.emptyIdentifier(search.identifier.schemeCode, search.identifier.value)} actions={register} />;
+    return <EmptyState icon="search" announce title={T.emptyIdentifier(search.identifier.schemeCode, search.identifier.value)} action={register} />;
   }
-  if (search.roleTypeCode !== null || search.status !== null) {
-    return <EmptyState icon="tune" announce title={T.emptyFilters} actions={<Button onClick={onClear}>{T.clearFilters}</Button>} />;
+  if (search.roleTypeCodes.length > 0 || search.status !== null) {
+    return <EmptyState icon="tune" announce title={T.emptyFilters} action={<Button onClick={onClear}>{T.clearFilters}</Button>} />;
   }
   if (search.text !== '') {
     return (
@@ -38,16 +37,17 @@ export function OrganizationsEmpty({ search, canRegister, onSearchByIdentifier, 
         icon="search"
         announce
         title={T.emptyText(search.text)}
-        actions={
-          <>
+        action={
+          <span className="flex flex-wrap justify-center gap-2">
             <Button onClick={onSearchByIdentifier}>{T.identifierToggle}</Button>
             {register}
-          </>
+          </span>
         }
       >
         {T.emptyTextHelp}
       </EmptyState>
     );
   }
-  return <EmptyState icon="storage" announce={hasFilters(search)} title={T.emptyMaster} actions={register} />;
+  // Sin filtros la pantalla no consulta (ADR-0283): el vacío siempre responde a una búsqueda.
+  return <EmptyState icon="tune" announce title={T.emptyFilters} action={<Button onClick={onClear}>{T.clearFilters}</Button>} />;
 }

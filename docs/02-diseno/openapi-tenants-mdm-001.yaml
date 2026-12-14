@@ -1,0 +1,1236 @@
+openapi: 3.1.0
+info:
+  title: MDM — mantenimiento del Tenant y sus sedes
+  version: 1.2.1
+  summary: Contrato API-MDM-001 1.1.0 de mdm-api para administrar el Tenant y sus sedes desde la web de MDM.
+  description: |
+    Documento máquina del contrato `API-MDM-001` 1.1.0 (Borrador): Tenant (T-01 a T-12) y sus sedes (T-13 a T-19). La
+    prosa y el porqué de cada regla están en `contrato-api-organizacion-sede-mdm-001.es.md`; la norma en ADR-0270 1.1.0
+    (D-078). MDM es la única fuente del Tenant; UMS y SIL lo reciben por el topic compactado mdm.tenant.state y no
+    leen esta API (no hay superficie de consumidores).
+
+    1.2.1 (contrato 1.2.0): nombres de topic en inglés en un solo corte (D-1043, ADR-0249 v1.2.0 D16 §2), en las descripciones y en la clave de webhooks; sin cambio HTTP ni de cuerpo.
+
+    Organización (D3): el Tenant es manual (nombre e identificador propios, sedes propias) o vinculado a una Party
+    ORGANIZATION (nombre, identificador primario y sedes se leen de ella en cada consulta). Al desvincular, los
+    establecimientos pasan a ser sedes propias con su mismo id y código (D4). Vincular un Tenant con sedes propias
+    abiertas deja una propuesta pendiente (DP-TEN-02 b) que se confirma o se rechaza.
+
+    Reglas comunes (§1): ETag fuerte con la versión entera del Tenant, también para sus sedes; toda escritura sobre un
+    Tenant existente exige If-Match (428 sin él, 400 mal formado, 412 distinto). Cuerpos estrictos (400
+    validation.field_not_allowed). Orden de evaluación 401, 403, 428, 400, 404, 412, 422, 409. Permisos supuestos (§6):
+    tenant.read (L) y tenant.maintain (M), declarados en x-required-permission.
+
+    1.2.0 (aditiva; ADR-0172 §2.5, decisiones del propietario del 2026-11-24, G-1465 y G-1466): todo Problem Details añade errorCode
+    (el Error.Code exacto; code no cambia y sigue siendo genérico en common.not_found, validation.failed y precondition.failed) y,
+    si hay reglas rotas, brokenRules [{ property, code, message }] (errors se conserva). detail es siempre un texto para la
+    persona, en español y sin términos técnicos (catálogo único de mdm-api).
+
+    1.1.0 (aditiva; organizacion_arch#ADR-0296 Aceptado el 2026-11-06, D2 y D4): el cuerpo de TenantEvent se declara en webhooks
+    (mdm.tenant.state; no es un webhook HTTP; el contrato del topic es asyncapi-tenants-mdm-001.yaml) y gana, en organization, version (de la Party),
+    roles[] (código, estado y vigencia) y businessUnits[] (código, estado, vigencia y systems[] con el id del sistema de D4 como
+    mdmReferenceId y su sigla como code), sin nombres; schemaVersion sigue en 1. Las 19 operaciones no cambian. Contrato antes
+    del código: mdm-api aún no publica los campos nuevos.
+  contact:
+    name: Organización S.A.
+  license:
+    name: Propietaria — © Organización S.A.
+    identifier: LicenseRef-Organización-Proprietary
+servers:
+  - url: /api/v1
+    description: Prefijo común de mdm-api
+security:
+  - umsBearer: []
+tags:
+  - name: Tenants
+    description: Agregado Tenant (ADR-0270 1.1.0)
+  - name: Tenant branches
+    description: Sedes resueltas del Tenant; solo las propias se editan aquí (D4)
+  - name: TenantEvents
+    description: 1.1.0. Mensaje de estado del Tenant en mdm.tenant.state (declarado en webhooks; no es un webhook HTTP)
+
+paths:
+  /tenants:
+    get:
+      tags: [Tenants]
+      operationId: listTenants
+      summary: T-01 Tenants por cursor
+      description: |
+        Colección de búsqueda (ADR-0283 D2): sin search, status, partyId, parentTenantId ni linked responde 422
+        validation.filter_required con requiredFilters. Sin status, todos menos Archived. Orden (code, id).
+      x-required-permission: tenant.read
+      parameters:
+        - name: search
+          in: query
+          description: Texto contenido en code o en el nombre publicado (hasta 200 caracteres).
+          schema: { type: string, maxLength: 200 }
+        - name: status
+          in: query
+          description: Active, Suspended o Archived sin distinguir mayúsculas; otro valor 400.
+          schema: { type: string }
+        - name: partyId
+          in: query
+          description: Tenant vinculado a esa organización.
+          schema: { type: string, format: uuid }
+        - name: parentTenantId
+          in: query
+          description: Hijos directos de ese Tenant.
+          schema: { type: string, format: uuid }
+        - name: linked
+          in: query
+          description: true solo vinculados; false solo manuales.
+          schema: { type: boolean }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de Tenants.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Tenants]
+      operationId: registerTenant
+      summary: T-02 Alta manual o vinculada
+      description: |
+        Sin If-Match. Manual con name (identifier opcional) o vinculada con partyId (sin name ni identifier: 400). La Party
+        debe existir y ser ORGANIZATION (422) y no estar archivada ni fusionada ni vinculada a otro Tenant (409).
+      x-required-permission: tenant.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterTenantRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [Tenants]
+      operationId: getTenant
+      summary: T-03 Ficha con organización, padre y sedes resueltas
+      x-required-permission: tenant.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del Tenant.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Tenants]
+      operationId: changeTenant
+      summary: T-04 Cambia name e identifier propios (solo manual)
+      description: |
+        Reemplazo completo: sin identifier se retira. Vinculado (o con propuesta pendiente) 409 tenant.data_from_organization.
+        Archivado 409 tenant.archived.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangeTenantRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Tenants]
+      operationId: archiveTenant
+      summary: T-07 Archiva (terminal; el código y la Party vinculada quedan ocupados)
+      description: Sin cuerpo. Archivado 409 tenant.archived.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/suspend:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      tags: [Tenants]
+      operationId: suspendTenant
+      summary: T-05 Active a Suspended
+      description: Sin cuerpo. Ya suspendido 409 tenant.already_suspended; archivado 409 tenant.archived.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/activate:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      tags: [Tenants]
+      operationId: activateTenant
+      summary: T-06 Suspended a Active
+      description: Sin cuerpo. Ya activo 409 tenant.already_active; archivado 409 tenant.archived.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/link-organization:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      tags: [Tenants]
+      operationId: linkTenantOrganization
+      summary: T-08 Vincula a una organización
+      description: |
+        Sin sedes propias abiertas, las sedes pasan a ser los establecimientos. Con alguna abierta queda la propuesta
+        pendiente (branchProposal) y las propias siguen rigiendo hasta T-10 o T-11. Party inexistente o no organización 422;
+        ya vinculado 409 tenant.already_linked; Party archivada o fusionada 409 tenant.party_not_linkable; Party de otro
+        Tenant 409 tenant.party_already_linked.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkTenantOrganizationRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/unlink-organization:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      tags: [Tenants]
+      operationId: unlinkTenantOrganization
+      summary: T-09 Desvincula; los establecimientos pasan a sedes propias
+      description: |
+        Sin cuerpo. Las sedes propias toman el id y el código de cada establecimiento y el nombre y el identificador propios
+        pasan a ser los de la organización. Manual 409 tenant.not_linked; propuesta pendiente 409
+        tenant.branch_proposal_pending; un código ocupado por otra sede propia 409 tenant.branch.code_conflict.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/branch-proposal/confirm:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      tags: [Tenants]
+      operationId: confirmTenantBranchProposal
+      summary: T-10 Confirma la propuesta; rigen los establecimientos y se cierran las sedes propias
+      description: Sin cuerpo. Sin propuesta 409 tenant.no_branch_proposal.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/branch-proposal/reject:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      tags: [Tenants]
+      operationId: rejectTenantBranchProposal
+      summary: T-11 Rechaza la propuesta; se deshace la vinculación y siguen las sedes propias
+      description: Sin cuerpo. Sin propuesta 409 tenant.no_branch_proposal.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/parent:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    put:
+      tags: [Tenants]
+      operationId: setTenantParent
+      summary: T-12 Fija o quita el padre (DP-TEN-04)
+      description: |
+        parentTenantId nulo o ausente quita el padre; fijar el que ya tiene no sube la versión. Inexistente 422
+        tenant.parent_not_found; él mismo 422 tenant.parent_self; archivado 409 tenant.parent_archived; ciclo 409
+        tenant.parent_cycle.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetTenantParentRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/branches:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [Tenant branches]
+      operationId: listTenantBranches
+      summary: T-13 Sedes resueltas (propias o establecimientos de la organización)
+      description: Sin paginar (pocas por Tenant). status active, inactive o closed; ausente, todas. Orden por code.
+      x-required-permission: tenant.read
+      parameters:
+        - name: status
+          in: query
+          description: active, inactive o closed (exacto); otro valor 400.
+          schema: { type: string, enum: [active, inactive, closed] }
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Sedes y su origen; ETag es la versión del Tenant.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantBranchList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Tenant branches]
+      operationId: openTenantBranch
+      summary: T-14 Abre una sede propia (solo Tenant manual y activo)
+      description: |
+        Mismo cuerpo que un establecimiento. Vinculado 409 tenant.branches_from_organization; propuesta pendiente 409
+        tenant.branch_proposal_pending; suspendido 409 tenant.not_active; código usado 409 tenant.branch.code_not_unique;
+        segunda principal activa 409 tenant.branch.principal_exists.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpenTenantBranchRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/branches/{branchId}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/BranchId'
+    get:
+      tags: [Tenant branches]
+      operationId: getTenantBranch
+      summary: T-15 Una sede resuelta
+      x-required-permission: tenant.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Sede; ETag es la versión del Tenant.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantBranch' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Tenant branches]
+      operationId: changeTenantBranch
+      summary: T-16 Cambia una sede propia (el código no)
+      description: |
+        Vinculado 409 tenant.branches_from_organization (también si branchId es un establecimiento de la organización:
+        nunca 404); propuesta pendiente 409 tenant.branch_proposal_pending; sede cerrada 409 tenant.branch.closed.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TenantBranchRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Tenant branches]
+      operationId: closeTenantBranch
+      summary: T-19 Cierra una sede propia (terminal; el código queda ocupado)
+      description: Sin cuerpo. Admitido con el Tenant suspendido. Mismos 409 de origen que T-16.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/branches/{branchId}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/BranchId'
+    post:
+      tags: [Tenant branches]
+      operationId: deactivateTenantBranch
+      summary: T-17 Desactiva una sede propia (reversible)
+      description: Sin cuerpo. Admitido con el Tenant suspendido. Ya inactiva 409 tenant.branch.already_inactive.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenants/{tenantId}/branches/{branchId}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+      - $ref: '#/components/parameters/BranchId'
+    post:
+      tags: [Tenant branches]
+      operationId: reactivateTenantBranch
+      summary: T-18 Reactiva una sede propia (exige el Tenant activo)
+      description: Sin cuerpo. Ya activa 409 tenant.branch.already_active; Tenant suspendido 409 tenant.not_active.
+      x-required-permission: tenant.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    umsBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Portador JWT RS256 validado contra el JWKS de UMS (ADR-0157). Permisos tenant.* supuestos (§6).
+
+  headers:
+    ETag:
+      description: Versión entera fuerte del Tenant, entre comillas; es también la de sus sedes.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"4"'
+    Location:
+      description: URL del recurso creado (T-03 o T-15).
+      schema: { type: string, format: uri-reference }
+
+  parameters:
+    TenantId:
+      name: tenantId
+      in: path
+      required: true
+      description: Id del Tenant; un valor que no es Guid no coincide con ninguna ruta (404).
+      schema: { type: string, format: uuid }
+    BranchId:
+      name: branchId
+      in: path
+      required: true
+      description: Id de la sede (propia o establecimiento de la organización vinculada).
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag vigente del Tenant. Ausente, vacío o * → 428; mal formado → 400; distinto → 412.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"4"'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Si coincide con el ETag del Tenant (comparación débil) o es *, responde 304.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      description: |
+        De 1 a 200, defecto 50 (ADR-0261). Fuera de rango 422 validation.limit_out_of_range con maxLimit; ilegible 400.
+      schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Cursor opaco que devolvió nextCursor; ilegible o de otros filtros 400 validation.cursor_invalid.
+      schema: { type: string }
+
+  responses:
+    Created:
+      description: Recurso creado; Location apunta a su GET y ETag es la versión del Tenant.
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CreatedResponse' }
+    NoContent:
+      description: Escritura correcta; devuelve el ETag nuevo del Tenant.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    NotModified:
+      description: If-None-Match coincide; sin cuerpo.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    BadRequest:
+      description: validation.failed (con errors) o request.malformed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example:
+            type: /problems/validation-failed
+            title: La solicitud no es válida
+            status: 400
+            detail: Corrige el campo indicado en errors y reintenta.
+            instance: /api/v1/tenants
+            code: validation.failed
+            errors:
+              name: [validation.tenant_name_with_party]
+    Unauthorized:
+      description: auth.unauthenticated o auth.user_required.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Forbidden:
+      description: auth.forbidden; sin el permiso de la operación (supuesto).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    NotFound:
+      description: common.not_found; el Tenant o la sede de la ruta no existen.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: Conflicto con el estado o con la unicidad.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/ConflictCode' }
+          example:
+            type: /problems/tenant-branches-from-organization
+            title: Conflicto con el estado actual
+            status: 409
+            detail: La operación choca con el estado actual del recurso o con otro dato.
+            instance: /api/v1/tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11/branches
+            code: tenant.branches_from_organization
+    UnprocessableContent:
+      description: Valor que el catálogo o una regla sin estado no admite, o consulta sin filtro mínimo.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/UnprocessableCode' }
+    PreconditionFailed:
+      description: precondition.failed; la versión cambió.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    PreconditionRequired:
+      description: precondition.required; falta If-Match.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    UnsupportedMediaType:
+      description: request.unsupported_media_type.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    InternalError:
+      description: server.unexpected_error.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    Code:
+      type: string
+      description: Se normaliza (recorte, mayúsculas invariantes, espacios por _). Único entre todos los Tenants, inmutable y no reutilizable.
+      minLength: 1
+      maxLength: 100
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    Actor:
+      type: string
+      description: Claim sub del portador.
+      maxLength: 200
+    Version:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Versión del Tenant; igual al ETag sin comillas y a la sequence de TenantEvent.
+    Instant:
+      type: string
+      format: date-time
+    TenantStatus:
+      type: string
+      description: Vocabulario propio, alineado con UMS. Active y Suspended se alternan; Archived es terminal.
+      enum: [Active, Suspended, Archived]
+    BranchSource:
+      type: string
+      description: Own (sedes propias) u Organization (establecimientos de la organización vinculada).
+      enum: [Own, Organization]
+    ProblemDetails:
+      type: object
+      description: RFC 9457 con las extensiones code y errorCode; detail es siempre un texto para la persona, en español.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference, description: 'Caso del error: /problems/<code en kebab>.' }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        transactionId:
+          type: string
+          pattern: '^TX-[0-9]{4}-[0-9A-Z]{8}$'
+          description: Localizador legible de la transacción (ADR-0096 §2.2).
+        code:
+          type: string
+          description: Código estable de negocio o transversal.
+        errorCode:
+          type: string
+          description: El código exacto del fallo (Error.Code, ADR-0172 §2.5, G-1465). Coincide con code salvo donde code es genérico (common.not_found, validation.failed, precondition.failed). Para el cliente y soporte; no se muestra a la persona. En un 500 vale server.unexpected_error, y el código interno no se publica y queda en la traza del servidor.
+          examples: [tenant.not_found, validation.name_required]
+        brokenRules:
+          type: array
+          description: Las reglas rotas que explican el fallo (ADR-0172 §2.5, G-1466), una por regla. Cuando el cuerpo trae errors, repite sus campos y códigos con el texto para la persona; una regla de datos lleva el código del fallo. Ausente si no hay reglas rotas.
+          items:
+            type: object
+            required: [property, code, message]
+            properties:
+              property: { type: string, description: 'Campo de la petición o dato al que se refiere la regla.' }
+              code: { type: string, description: 'Código de la regla o, en una regla de datos, el del fallo.' }
+              message: { type: string, description: 'Texto para la persona, en español; del mismo catálogo que detail.' }
+        errors:
+          type: object
+          description: En validation.failed y en los 422 de consulta; un único campo con la lista de códigos validation.*.
+          additionalProperties:
+            type: array
+            items: { type: string }
+        requiredFilters:
+          type: array
+          description: Solo en validation.filter_required; los filtros de los que debe llegar al menos uno.
+          items: { type: string }
+        maxLimit:
+          type: integer
+          format: int32
+          description: Solo en validation.limit_out_of_range; el limit máximo (200).
+    ConflictCode:
+      type: string
+      enum:
+        - tenant.code_not_unique
+        - tenant.archived
+        - tenant.already_active
+        - tenant.already_suspended
+        - tenant.not_active
+        - tenant.party_not_linkable
+        - tenant.party_already_linked
+        - tenant.already_linked
+        - tenant.not_linked
+        - tenant.branch_proposal_pending
+        - tenant.no_branch_proposal
+        - tenant.branches_from_organization
+        - tenant.data_from_organization
+        - tenant.parent_cycle
+        - tenant.parent_archived
+        - tenant.branch.code_not_unique
+        - tenant.branch.principal_exists
+        - tenant.branch.already_active
+        - tenant.branch.already_inactive
+        - tenant.branch.closed
+        - tenant.branch.code_conflict
+    UnprocessableCode:
+      type: string
+      enum:
+        - tenant.party_not_found
+        - tenant.party_not_organization
+        - tenant.parent_not_found
+        - tenant.parent_self
+        - party.identifier.scheme_unknown
+        - party.identifier.scheme_not_allowed
+        - party.identifier.invalid_format
+        - party.identifier.check_digit_invalid
+        - establishment.kind_unknown
+        - establishment.kind_not_supported
+        - address.country_unknown
+        - address.geo_place.not_found
+        - address.geo_place.not_active
+        - address.geo_place.not_address_level
+        - address.geo_place.country_mismatch
+        - address.geo_place.required
+        - address.geo_place.text_mismatch
+        - validation.filter_required
+        - validation.limit_out_of_range
+
+    TenantIdentifier:
+      type: object
+      description: País, esquema y valor. En Perú el RUC es PE, PE-RUC y once dígitos.
+      required: [countryCode, schemeCode, value]
+      additionalProperties: false
+      properties:
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        schemeCode: { type: string, maxLength: 50 }
+        value: { type: string, maxLength: 50 }
+    TenantOrganization:
+      type: object
+      description: Organización vinculada, leída de la Party en cada consulta.
+      required: [partyId, code, legalName, tradeName, status, primaryIdentifier]
+      properties:
+        partyId: { type: string, format: uuid }
+        code: { type: string }
+        legalName: { type: string }
+        tradeName: { type: [string, 'null'] }
+        status: { type: string, description: Estado de la Party (Active o Suspended o Archived o Merged). }
+        primaryIdentifier:
+          oneOf:
+            - $ref: '#/components/schemas/TenantIdentifier'
+            - type: 'null'
+    TenantBranchProposal:
+      type: object
+      description: DP-TEN-02 (b), propuesta de sedes de la organización pendiente de decidir (T-10 o T-11).
+      required: [proposedAt, proposedBy]
+      properties:
+        proposedAt: { $ref: '#/components/schemas/Instant' }
+        proposedBy: { $ref: '#/components/schemas/Actor' }
+    TenantRef:
+      type: object
+      description: Otro Tenant (el padre) con su nombre publicado.
+      required: [id, code, name, status]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/TenantStatus' }
+    TenantBranchAddress:
+      type: object
+      required: [line1, countryCode, line2, geoPlaceId, ubigeo, department, province, district, postalCode, reference]
+      properties:
+        line1: { type: string }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        line2: { type: [string, 'null'] }
+        geoPlaceId: { type: [string, 'null'], format: uuid }
+        ubigeo: { type: [string, 'null'] }
+        department: { type: [string, 'null'] }
+        province: { type: [string, 'null'] }
+        district: { type: [string, 'null'] }
+        postalCode: { type: [string, 'null'] }
+        reference: { type: [string, 'null'] }
+    TenantBranch:
+      type: object
+      description: Sede resuelta; su id es el de la sede propia o el del establecimiento (el mismo que publica TenantEvent).
+      required: [id, code, kindCode, name, address, taxEstablishmentCode, isPrincipal, isActive, isClosed, closedAt, closedBy]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        kindCode: { type: string }
+        name: { type: string }
+        address: { $ref: '#/components/schemas/TenantBranchAddress' }
+        taxEstablishmentCode: { type: [string, 'null'] }
+        isPrincipal: { type: boolean }
+        isActive: { type: boolean }
+        isClosed: { type: boolean }
+        closedAt: { type: [string, 'null'], format: date-time }
+        closedBy: { type: [string, 'null'] }
+    Tenant:
+      type: object
+      required: [id, code, name, status, version, identifier, organization, branchSource, branchProposal, parent, branches, createdAt, createdBy, updatedAt, updatedBy]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string, description: Publicado; la razón social de la organización si está vinculada. }
+        status: { $ref: '#/components/schemas/TenantStatus' }
+        version: { $ref: '#/components/schemas/Version' }
+        identifier:
+          oneOf:
+            - $ref: '#/components/schemas/TenantIdentifier'
+            - type: 'null'
+        organization:
+          oneOf:
+            - $ref: '#/components/schemas/TenantOrganization'
+            - type: 'null'
+        branchSource: { $ref: '#/components/schemas/BranchSource' }
+        branchProposal:
+          oneOf:
+            - $ref: '#/components/schemas/TenantBranchProposal'
+            - type: 'null'
+        parent:
+          oneOf:
+            - $ref: '#/components/schemas/TenantRef'
+            - type: 'null'
+        branches:
+          type: array
+          items: { $ref: '#/components/schemas/TenantBranch' }
+        createdAt: { $ref: '#/components/schemas/Instant' }
+        createdBy: { $ref: '#/components/schemas/Actor' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+    TenantSummary:
+      type: object
+      required: [id, code, name, status, version, identifier, partyId, organizationCode, parentTenantId, branchSource, branchProposalPending, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/TenantStatus' }
+        version: { $ref: '#/components/schemas/Version' }
+        identifier:
+          oneOf:
+            - $ref: '#/components/schemas/TenantIdentifier'
+            - type: 'null'
+        partyId: { type: [string, 'null'], format: uuid }
+        organizationCode: { type: [string, 'null'] }
+        parentTenantId: { type: [string, 'null'], format: uuid }
+        branchSource: { $ref: '#/components/schemas/BranchSource' }
+        branchProposalPending: { type: boolean }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    TenantPage:
+      type: object
+      description: Página por cursor (ADR-0261 D5); sin total.
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TenantSummary' }
+        nextCursor: { type: [string, 'null'] }
+        hasMore: { type: boolean }
+    TenantBranchList:
+      type: object
+      required: [branchSource, items]
+      properties:
+        branchSource: { $ref: '#/components/schemas/BranchSource' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TenantBranch' }
+    CreatedResponse:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: '#/components/schemas/Version' }
+
+    RegisterTenantRequest:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code: { $ref: '#/components/schemas/Code' }
+        name:
+          type: [string, 'null']
+          description: Obligatorio sin partyId; con partyId 400 validation.tenant_name_with_party.
+          maxLength: 200
+        partyId:
+          type: [string, 'null']
+          format: uuid
+          description: Organización a vincular.
+        identifier:
+          description: Solo sin partyId; con partyId 400 validation.tenant_identifier_with_party.
+          oneOf:
+            - $ref: '#/components/schemas/TenantIdentifier'
+            - type: 'null'
+    ChangeTenantRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { $ref: '#/components/schemas/Name' }
+        identifier:
+          description: Ausente o null retira el identificador propio.
+          oneOf:
+            - $ref: '#/components/schemas/TenantIdentifier'
+            - type: 'null'
+    LinkTenantOrganizationRequest:
+      type: object
+      additionalProperties: false
+      required: [partyId]
+      properties:
+        partyId: { type: string, format: uuid }
+    SetTenantParentRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        parentTenantId:
+          type: [string, 'null']
+          format: uuid
+          description: Null o ausente quita el padre.
+    TenantBranchAddressRequest:
+      type: object
+      additionalProperties: false
+      required: [line1, countryCode]
+      properties:
+        line1: { type: string, maxLength: 200 }
+        line2: { type: [string, 'null'], maxLength: 200 }
+        geoPlaceId:
+          type: [string, 'null']
+          format: uuid
+          description: Lugar de geografía (D-074); obligatorio si el país lo exige (422 address.geo_place.required).
+        ubigeo: { type: [string, 'null'] }
+        department: { type: [string, 'null'] }
+        province: { type: [string, 'null'] }
+        district: { type: [string, 'null'] }
+        postalCode: { type: [string, 'null'] }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        reference: { type: [string, 'null'], maxLength: 200 }
+    TenantBranchRequest:
+      type: object
+      additionalProperties: false
+      required: [kindCode, name, address]
+      properties:
+        kindCode: { type: string, description: Tipo de sede del catálogo de establecimientos (422 establishment.kind_unknown). }
+        name: { $ref: '#/components/schemas/Name' }
+        taxEstablishmentCode: { type: [string, 'null'], description: Código de establecimiento anexo SUNAT (cuatro caracteres). }
+        isPrincipal: { type: [boolean, 'null'], description: Por omisión false. }
+        address: { $ref: '#/components/schemas/TenantBranchAddressRequest' }
+    OpenTenantBranchRequest:
+      allOf:
+        - $ref: '#/components/schemas/TenantBranchRequest'
+        - type: object
+          required: [code]
+          properties:
+            code: { $ref: '#/components/schemas/Code' }
+
+    TenantEvent:
+      type: object
+      description: |
+        Cuerpo del mensaje de mdm.tenant.state (ADR-0270 1.1.0 D6, enmendado por organizacion_arch#ADR-0296 D2): estado COMPLETO del
+        Tenant con sus sedes resueltas; clave = mdmReferenceId del Tenant; el consumidor aplica solo sequence estrictamente mayores y
+        reemplaza su copia. Nombres en camelCase y nulos explícitos. Tolerant reader: el consumidor ignora lo que no conoce. Sin
+        actores (ADR-0249 D12). schemaVersion sigue en 1: todo lo de la 1.1.0 es aditivo.
+      required: [mdmReferenceId, sequence, code, name, status, schemaVersion, parentMdmReferenceId, identifier, organization, branchSource, branchProposalPending, branches, occurredAt]
+      properties:
+        mdmReferenceId: { type: string, format: uuid }
+        sequence: { type: integer, format: int64, minimum: 1, description: Versión del Tenant (la del ETag). }
+        code: { type: string }
+        name: { type: string, description: Publicado; la razón social de la organización si está vinculada. }
+        status: { $ref: '#/components/schemas/TenantStatus' }
+        schemaVersion: { type: integer, format: int32, enum: [1] }
+        parentMdmReferenceId: { type: [string, 'null'], format: uuid }
+        identifier:
+          oneOf:
+            - $ref: '#/components/schemas/TenantIdentifier'
+            - type: 'null'
+        organization:
+          oneOf:
+            - $ref: '#/components/schemas/TenantEventOrganization'
+            - type: 'null'
+        branchSource: { $ref: '#/components/schemas/BranchSource' }
+        branchProposalPending: { type: boolean }
+        branches:
+          type: array
+          items: { $ref: '#/components/schemas/TenantEventBranch' }
+        occurredAt: { type: string, format: date-time }
+    TenantEventOrganization:
+      type: object
+      description: |
+        Organización vinculada (DP-TEN-03). 1.1.0, aditivo (organizacion_arch#ADR-0296 D2.1 y D2.3): version, roles[] y businessUnits[].
+        Pendiente de construir en mdm-api: hasta entonces el mensaje no los trae y un consumidor que no los encuentre trata al tenant
+        como sin unidades heredadas (no aplica la regla de visibilidad, D7.4).
+      required: [mdmReferenceId, code, legalName, status, tradeName, primaryIdentifier]
+      properties:
+        mdmReferenceId: { type: string, format: uuid, description: Id de la Party; el mismo que ServiceEvent publica en partyMdmReferenceId. }
+        code: { type: string }
+        legalName: { type: string }
+        status: { type: string, description: 'Estado de la Party (Active, Suspended, Archived o Merged).' }
+        tradeName: { type: [string, 'null'] }
+        primaryIdentifier:
+          oneOf:
+            - $ref: '#/components/schemas/TenantIdentifier'
+            - type: 'null'
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: |
+            1.1.0 (D2.3). Versión de la Party con la que se construyó este estado. La reconciliación periódica de los tenants vinculados
+            compara esta versión con la de la Party y reemite si quedó atrás (cubre la reemisión sin outbox, ADR-0098 D6).
+        roles:
+          type: array
+          description: |
+            1.1.0 (D2.1). TODOS los roles de la organización, en cualquier estado; sin nombres. «Interna» es rol INTERNAL_COMPANY
+            Active y vigente en la fecha: lo evalúa el consumidor con status y vigencia, no con un tipo proyectado (D2.4).
+          items: { $ref: '#/components/schemas/TenantEventOrganizationRole' }
+        businessUnits:
+          type: array
+          description: |
+            1.1.0 (D2.1). TODAS las asignaciones de unidades de negocio de la organización (ADR-0295), también las terminadas; vacía si
+            no tiene ninguna. La baja se lee del status, nunca de la ausencia. Sin nombres (ADR-0295 D5) ni cálculos por fecha.
+          items: { $ref: '#/components/schemas/TenantEventBusinessUnit' }
+    TenantEventOrganizationRole:
+      type: object
+      description: 1.1.0. Rol de la organización (API-MDM-002 §3.3), con código, estado y vigencia.
+      required: [mdmReferenceId, roleTypeCode, status, validFrom, validTo]
+      properties:
+        mdmReferenceId: { type: string, format: uuid, description: Id del rol (roleId de API-MDM-002). }
+        roleTypeCode: { type: string, examples: [INTERNAL_COMPANY] }
+        status: { type: string, enum: [Active, Suspended, Terminated] }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+    TenantEventBusinessUnit:
+      type: object
+      description: 1.1.0. Asignación de una unidad de negocio a la organización (BU-03 de API-MDM-002), con los sistemas que usa.
+      required: [mdmReferenceId, businessUnitCode, status, validFrom, validTo, systems]
+      properties:
+        mdmReferenceId: { type: string, format: uuid, description: Id de la asignación. }
+        businessUnitCode: { type: string }
+        status: { type: string, enum: [Active, Ended] }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        systems:
+          type: array
+          description: TODOS los usos de sistemas de la asignación, también los quitados.
+          items: { $ref: '#/components/schemas/TenantEventBusinessUnitSystem' }
+    TenantEventBusinessUnitSystem:
+      type: object
+      description: |
+        1.1.0 (organizacion_arch#ADR-0296 D2.1 y D4.2). Un sistema que usa la unidad, en [addedOn, removedOn). mdmReferenceId es el id del
+        sistema en el catálogo C-09 de API-MDM-002 (no el del uso): UMS lo correlaciona con el MDMReferenceId de SystemSuites (D4.3);
+        code es su sigla.
+      required: [mdmReferenceId, code, instanceCode, status, addedOn, removedOn]
+      properties:
+        mdmReferenceId: { type: string, format: uuid }
+        code: { type: string, examples: [SIL] }
+        instanceCode: { type: [string, 'null'] }
+        status: { type: string, enum: [InUse, Removed] }
+        addedOn: { type: string, format: date }
+        removedOn: { type: [string, 'null'], format: date, description: Primer día SIN uso. }
+    TenantEventBranch:
+      type: object
+      description: Sede resuelta; su mdmReferenceId es el del establecimiento o el de la sede propia (el mismo tras desvincular).
+      required: [mdmReferenceId, code, name, kindCode, address, isPrincipal, isActive, isClosed, closedAt, taxEstablishmentCode]
+      properties:
+        mdmReferenceId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        kindCode: { type: string }
+        address: { $ref: '#/components/schemas/TenantEventAddress' }
+        isPrincipal: { type: boolean }
+        isActive: { type: boolean }
+        isClosed: { type: boolean }
+        closedAt: { type: [string, 'null'], format: date-time }
+        taxEstablishmentCode: { type: [string, 'null'] }
+    TenantEventAddress:
+      type: object
+      required: [line1, countryCode]
+      properties:
+        line1: { type: string }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        line2: { type: [string, 'null'] }
+        geoPlaceId: { type: [string, 'null'], format: uuid }
+        ubigeo: { type: [string, 'null'] }
+        department: { type: [string, 'null'] }
+        province: { type: [string, 'null'] }
+        district: { type: [string, 'null'] }
+        postalCode: { type: [string, 'null'] }
+        reference: { type: [string, 'null'] }
+
+webhooks:
+  mdm.tenant.state:
+    post:
+      tags: [TenantEvents]
+      operationId: publishTenantState
+      summary: Mensaje de estado del Tenant en el topic mdm.tenant.state (1.1.0)
+      description: |
+        No es un webhook HTTP: OpenAPI 3.1 no tiene otra forma de declarar un mensaje saliente. El contrato del topic es asyncapi-tenants-mdm-001.yaml.
+        Documenta el cuerpo (data) del mensaje que MDM escribe en su outbox y el relay publica en el topic compactado
+        mdm.tenant.state, con clave = mdmReferenceId del Tenant y sobre CloudEvents en modo binario (ADR-0249 1.1.0 D6).
+        1.1.0 (organizacion_arch#ADR-0296 D2): organization.version, organization.roles[] y organization.businessUnits[] con sus
+        systems[{mdmReferenceId, code}]. MDM reemite el Tenant vinculado cuando cambian los roles, las unidades o sus sistemas; los
+        cambios de la organización que el evento no lleva no lo reemiten (D2.2). Cada consumidor lee las unidades del tenant solo
+        de este topic (D2.5).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TenantEvent' }
+            example:
+              mdmReferenceId: 0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11
+              sequence: 12
+              code: UNILOG
+              name: UNILOG S.A.C.
+              status: Active
+              schemaVersion: 1
+              parentMdmReferenceId: null
+              identifier: { countryCode: PE, schemeCode: PE-RUC, value: '20100000001' }
+              organization:
+                mdmReferenceId: 1b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11
+                code: UNILOG
+                legalName: UNILOG S.A.C.
+                status: Active
+                tradeName: null
+                primaryIdentifier: { countryCode: PE, schemeCode: PE-RUC, value: '20100000001' }
+                version: 27
+                roles:
+                  - { mdmReferenceId: 2c0d8f1f-3a5b-4d4a-8b62-2e1f8b4f0d22, roleTypeCode: INTERNAL_COMPANY, status: Active, validFrom: '2026-01-01', validTo: null }
+                  - { mdmReferenceId: 3d1e9a2a-4b6c-4e5b-9c73-3f2a9c5a1e33, roleTypeCode: CUSTOMER, status: Terminated, validFrom: '2025-01-01', validTo: '2025-12-31' }
+                businessUnits:
+                  - mdmReferenceId: 4e2fab3b-5c7d-4f6c-ad84-4a3bad6b2f44
+                    businessUnitCode: DEPOT
+                    status: Active
+                    validFrom: '2026-11-05'
+                    validTo: null
+                    systems:
+                      - { mdmReferenceId: 5f3abc4c-6d8e-4a7d-be95-5b4cbe7c3a55, code: SIL, instanceCode: null, status: InUse, addedOn: '2026-11-05', removedOn: null }
+                      - { mdmReferenceId: 3f6c2a1e-9b7d-4e85-a1c0-5d2e8f9a7b31, code: ERP, instanceCode: PROD, status: Removed, addedOn: '2026-11-05', removedOn: '2026-11-20' }
+              branchSource: Organization
+              branchProposalPending: false
+              branches:
+                - mdmReferenceId: 2b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11
+                  code: CALLAO
+                  name: Sede Callao
+                  kindCode: BRANCH
+                  address: { line1: Av. 1, countryCode: PE, line2: null, geoPlaceId: null, ubigeo: '070101', department: Callao, province: Callao, district: Callao, postalCode: null, reference: null }
+                  isPrincipal: true
+                  isActive: true
+                  isClosed: false
+                  closedAt: null
+                  taxEstablishmentCode: '0001'
+              occurredAt: '2026-11-20T15:00:00.000+00:00'
+      responses:
+        '200':
+          description: No aplica. El mensaje no tiene respuesta HTTP; el consumidor confirma con su offset (al menos una vez, inbox idempotente).

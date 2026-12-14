@@ -127,4 +127,9 @@
   --md-comp-list-detail-list-min-width: 42rem;
   --md-comp-list-detail-detail-width: 22.5rem;
   --md-comp-form-index-index-width: 15rem;
+  --md-comp-navigation-drawer-width: 16rem;
+  --md-comp-navigation-drawer-item-height: 2rem;
+  --md-comp-navigation-drawer-icon-size: 1.25rem;
+  --md-comp-search-bar-height: 3rem;
+  --md-comp-filter-chip-height: 2rem;
 }

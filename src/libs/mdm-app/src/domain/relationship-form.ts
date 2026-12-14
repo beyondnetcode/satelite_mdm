@@ -1,4 +1,4 @@
-import type { PartyRelationship, StartRelationshipRequest } from '@mdm/contracts';
+import type { PartyRelationship, PartyRole, RelationshipKind, StartRelationshipRequest } from '@mdm/contracts';
 import { checkDate, isCivilDate, validitiesOverlap, type FieldIssue } from './field-rules.ts';
 import type { RelationshipSide } from './relationship-state.ts';
 
@@ -77,4 +77,59 @@ export function findLoadedRelationshipOverlap(draft: RelationshipDraft, partyId:
         item.status === 'Active' && item.kindCode === draft.kindCode && item.fromPartyId === fromPartyId && item.toPartyId === toPartyId && validitiesOverlap(item, validity),
     ) ?? null
   );
+}
+
+/**
+ * Roles que el tipo exige a cada extremo (C-04, 0.8.0, G-790), vistos desde la organización de la ficha: `current` es
+ * lo que se le pide a ella según el sentido elegido y `other` lo que se le pide a la otra. Vacío = cualquier
+ * organización. La regla es un dato del catálogo: aquí no se conoce ningún código de rol.
+ */
+export interface RoleRequirement {
+  readonly current: readonly string[];
+  readonly other: readonly string[];
+}
+
+export function requiredRoles(kind: RelationshipKind | undefined, side: RelationshipSide): RoleRequirement {
+  if (kind === undefined) return { current: [], other: [] };
+  return side === 'from' ? { current: kind.fromRoleTypeCodes, other: kind.toRoleTypeCodes } : { current: kind.toRoleTypeCodes, other: kind.fromRoleTypeCodes };
+}
+
+/** Por qué un rol admitido no vale en la fecha de inicio. */
+export type RoleLapse = 'suspended' | 'terminated' | 'expired' | 'future';
+
+/** Cómo está una organización frente a lo que exige el tipo en una fecha. */
+export type RoleStanding =
+  | { readonly kind: 'ok' }
+  /** Sin ninguno de los roles exigidos, en ningún estado ni fecha. */
+  | { readonly kind: 'missing' }
+  /** Tiene alguno, pero no vigente ese día: `role` es el más cercano a estarlo. */
+  | { readonly kind: 'not_current'; readonly role: PartyRole; readonly lapse: RoleLapse };
+
+const LAPSE_ORDER: readonly RoleLapse[] = ['suspended', 'future', 'expired', 'terminated'];
+
+function lapseOn(role: PartyRole, day: string): RoleLapse | null {
+  if (role.status === 'Terminated') return 'terminated';
+  if (role.status === 'Suspended') return 'suspended';
+  if (role.validFrom > day) return 'future';
+  if (role.validTo !== null && role.validTo < day) return 'expired';
+  return null;
+}
+
+/**
+ * Misma comprobación que hace el servidor en R-02 (el rol debe estar activo y cubrir el día de inicio), con los roles
+ * cargados de la ficha. Es una ayuda previa: el servidor decide, porque los roles pueden haber cambiado.
+ */
+export function roleStandingOn(roles: readonly PartyRole[], required: readonly string[], day: string): RoleStanding {
+  if (required.length === 0) return { kind: 'ok' };
+  const admitted = roles.filter((role) => required.includes(role.roleTypeCode));
+  if (admitted.length === 0) return { kind: 'missing' };
+  const lapses = admitted.map((role) => ({ role, lapse: lapseOn(role, day) }));
+  if (lapses.some((item) => item.lapse === null)) return { kind: 'ok' };
+  const [nearest] = lapses.filter((item): item is { role: PartyRole; lapse: RoleLapse } => item.lapse !== null).toSorted((a, b) => LAPSE_ORDER.indexOf(a.lapse) - LAPSE_ORDER.indexOf(b.lapse));
+  return nearest === undefined ? { kind: 'ok' } : { kind: 'not_current', role: nearest.role, lapse: nearest.lapse };
+}
+
+/** Fecha en la que el servidor evalúa los roles: la de inicio de la relación; si no es una fecha válida, hoy. */
+export function roleCheckDay(draft: Pick<RelationshipDraft, 'validFrom'>, today: string): string {
+  return draft.validFrom !== '' && isCivilDate(draft.validFrom) ? draft.validFrom : today;
 }

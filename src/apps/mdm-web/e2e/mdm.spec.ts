@@ -1,27 +1,33 @@
-import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { chooseTestUser, expect, test } from './fixtures.ts';
+import { axeViolations, chooseTestUser, expect, test } from './fixtures.ts';
 
 /**
  * MDM en el navegador (D-044, D-046; UX-MDM-001 y UI-MDM-001): el flujo principal de la analista de datos maestros
- * contra el mock, el mantenimiento de tipos de rol y axe en P-MDM-01, P-MDM-02 (sus siete secciones), P-MDM-03 y
- * P-MDM-04, en los tres tamaños de ventana del
+ * contra el mock, el mantenimiento de tipos de rol y axe en P-MDM-01, P-MDM-02 (sus siete secciones), P-MDM-03,
+ * P-MDM-04 y P-MDM-06, en los tres tamaños de ventana del
  * `playwright.config.ts`, en claro y en oscuro. La herramienta automática no acredita conformidad (ADR-0110 §2.8):
  * detecta una parte de los defectos; el resto se prueba con teclado y lector de pantalla (G-140, G-569).
  */
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const ORG_ID = 'b0000000-0000-4000-8000-000000000001';
 
-async function violationsList(page: Page): Promise<string[]> {
-  const result = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-  return result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
-}
+/** P-MDM-01 abre vacía y sin consultar (ADR-0283 D1): invita a buscar. */
+const ORGANIZATIONS_IDLE = 'Busca una organización para ver resultados.';
+/** P-GEO-01 abre vacía y sin consultar (ADR-0283 D1): invita a buscar. */
+const PLACES_IDLE = 'Busca un lugar para ver resultados.';
+const ORGANIZATION_SEARCH = 'Buscar por código, razón social, nombre o identificador';
 
-/** La entrada de un diálogo es un fundido: axe mide el contraste con la opacidad a medias. */
-const waitForAnimations = (page: Page): Promise<unknown> =>
-  page.evaluate(() =>
-    Promise.all((document.querySelector('dialog[open]')?.getAnimations() ?? []).map((animation) => animation.finished.catch(() => undefined))),
-  );
+/**
+ * Busca en P-MDM-01 con la search bar: Intro aplica el texto (ADR-0283 D1). En `compact` la barra es un botón que abre la search
+ * view a pantalla completa, con el mismo campo dentro.
+ */
+async function searchOrganizations(page: Page, text: string): Promise<void> {
+  const field = page.getByRole('combobox', { name: ORGANIZATION_SEARCH });
+  const opener = page.getByRole('main').getByRole('button', { name: new RegExp(`^${ORGANIZATION_SEARCH}`) });
+  await expect(field.or(opener)).toBeVisible();
+  if (await opener.isVisible()) await opener.click();
+  await field.fill(text);
+  await field.press('Enter');
+}
 
 test.describe('flujo de la analista de datos maestros', () => {
   test.use({ session: null });
@@ -32,6 +38,14 @@ test.describe('flujo de la analista de datos maestros', () => {
     await chooseTestUser(page, 'Rosa Medina');
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Organizaciones' })).toBeVisible();
+    // Abre vacía y sin consultar (ADR-0283 D1): ni tabla ni tarjetas hasta buscar.
+    await expect(page.getByText(ORGANIZATIONS_IDLE)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'ORG', exact: true })).toHaveCount(0);
+
+    await searchOrganizations(page, 'organizacion');
+    const organizacion = page.getByRole('link', { name: 'ORG', exact: true });
+    await expect(organizacion).toBeVisible();
+    await expect(page.getByText(ORGANIZATIONS_IDLE)).toHaveCount(0);
 
     // Las celdas quedan bajo su encabezado: una capa de estado mal aplicada a la fila desplazaba las columnas.
     // En `compact` la lista es de tarjetas, sin tabla.
@@ -42,22 +56,20 @@ test.describe('flujo de la analista de datos maestros', () => {
       expect(Math.round(firstCode?.x ?? -1)).toBe(Math.round(codeHeader?.x ?? -2));
     }
 
-    const search = page.getByRole('searchbox', { name: 'Buscar por código, razón social o nombre comercial' });
-    await search.fill('organizacion');
-    await search.press('Enter');
-    await page.getByRole('link', { name: 'ORG', exact: true }).click();
+    await organizacion.click();
     await expect(page.getByRole('heading', { level: 1, name: 'ORG' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/mdm/organizaciones/${ORG_ID}`));
 
-    await page.getByRole('tab', { name: 'Roles (1)' }).click();
+    // La semilla le da a ORG dos roles: empresa del grupo y agente marítimo (G-790).
+    await page.getByRole('tab', { name: 'Roles (2)' }).click();
     await page.getByRole('button', { name: 'Asignar rol' }).click();
     const dialog = page.getByRole('dialog', { name: 'Asignar rol' });
     await expect(dialog.getByRole('combobox', { name: 'Tipo de rol (obligatorio)' })).toBeFocused();
-    await dialog.getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }).selectOption({ label: 'Cliente (CUSTOMER)' });
+    await dialog.getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }).selectOption({ label: 'Cliente' });
     await dialog.getByRole('button', { name: 'Asignar' }).click();
     await expect(page.getByText('Rol asignado.')).toBeVisible();
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('tab', { name: 'Roles (2)' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Roles (3)' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Asignar rol' })).toBeFocused();
 
     await page.getByRole('tab', { name: 'Establecimientos (2)' }).click();
@@ -67,12 +79,15 @@ test.describe('flujo de la analista de datos maestros', () => {
       // `expanded` o más: lista-detalle; el detalle es una región con nombre.
       await list.getByRole('button', { name: /PIURA · Sede Piura/ }).click();
       const detail = page.getByRole('region', { name: 'Establecimiento PIURA' });
-      await expect(detail.getByText('Av. Sánchez Cerro 0000, Piura, Piura, Piura, PE')).toBeVisible();
+      // El detalle separa dirección, país y lugar (un campo cada uno); las tarjetas los unen en una línea.
+      await expect(detail.getByText('Av. Sánchez Cerro 0000', { exact: true })).toBeVisible();
+      await expect(detail.getByText('Piura › Piura › Piura', { exact: true })).toBeVisible();
+      await expect(detail.getByText('Perú', { exact: true })).toBeVisible();
       await expect(detail.getByText('ERP / PRD-100 / BRANCH / 1000-02')).toBeVisible();
     } else {
       // `compact` y `medium`: tarjetas con el detalle dentro.
       const card = page.getByRole('listitem').filter({ hasText: 'PIURA · Sede Piura' });
-      await expect(card.getByText('Av. Sánchez Cerro 0000, Piura, Piura, Piura, PE')).toBeVisible();
+      await expect(card.getByText('Av. Sánchez Cerro 0000, Piura › Piura › Piura, Perú')).toBeVisible();
       await expect(card.getByText('ERP / PRD-100 / BRANCH / 1000-02')).toBeVisible();
     }
     await expect(page.getByText('Pendiente de sincronizar').first()).toBeVisible();
@@ -111,19 +126,100 @@ test.describe('tipos de rol (US-MDM-014, D-046)', () => {
 
     // Navegación dentro de la aplicación: el almacén del mock vive en la pestaña y una recarga lo reinicia.
     await openDestination(page, compact, 'Organizaciones');
-    const search = page.getByRole('searchbox', { name: 'Buscar por código, razón social o nombre comercial' });
-    await search.fill('organizacion');
-    await search.press('Enter');
+    await searchOrganizations(page, 'organizacion');
     await page.getByRole('link', { name: 'ORG', exact: true }).click();
-    await page.getByRole('tab', { name: 'Roles (1)' }).click();
+    await page.getByRole('tab', { name: 'Roles (2)' }).click();
     await page.getByRole('button', { name: 'Asignar rol' }).click();
     const assign = page.getByRole('dialog', { name: 'Asignar rol' });
     const type = assign.getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
-    await expect(type.getByRole('option', { name: 'Operador portuario (OPERADOR_PORTUARIO)' })).toBeAttached();
-    await type.selectOption({ label: 'Operador portuario (OPERADOR_PORTUARIO)' });
+    await expect(type.getByRole('option', { name: 'Operador portuario' })).toBeAttached();
+    await type.selectOption({ label: 'Operador portuario' });
     await assign.getByRole('button', { name: 'Asignar' }).click();
     await expect(page.getByText('Rol asignado.')).toBeVisible();
-    await expect(page.getByText('Operador portuario (OPERADOR_PORTUARIO)').first()).toBeVisible();
+    await expect(page.getByText('Operador portuario').first()).toBeVisible();
+  });
+});
+
+test.describe('sistemas externos (G-564)', () => {
+  test.use({ session: { user: 'rosa.medina' } });
+
+  test('Rosa Medina vincula una referencia eligiendo sistema, instancia y tipo del catálogo; las de la semilla casan con él', async ({ page }, info) => {
+    const compact = info.project.name === 'compact';
+    await page.goto('/mdm/organizaciones');
+    await expect(page.getByRole('heading', { level: 1, name: 'Organizaciones' })).toBeVisible();
+    await openDestination(page, compact, 'Sistemas');
+    await expect(page.getByRole('heading', { level: 1, name: 'Sistemas' })).toBeVisible();
+    await expect(page.getByText('ERP', { exact: true })).toBeVisible();
+    // Propuesta G-972: el catálogo trae también los sistemas internos de la suite.
+    await expect(page.getByText('UMS', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nuevo sistema' })).toBeVisible();
+
+    await openDestination(page, compact, 'Organizaciones');
+    await searchOrganizations(page, 'organizacion');
+    await page.getByRole('link', { name: 'ORG', exact: true }).click();
+    await page.getByRole('tab', { name: /^Referencias externas/ }).click();
+    // La semilla no trae referencias sin conciliar: mdm-api no las admite al vincular (X-02, D-962); el aviso lo prueban las
+    // pruebas de la ficha con una clave anterior al catálogo.
+    await expect(page.getByText('1000-02').first()).toBeVisible();
+    await expect(page.getByText('Sin conciliar', { exact: true })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Vincular' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Vincular referencia externa' });
+    // Varios sistemas admiten una organización: ninguno llega elegido (decisión del propietario del 2026-11-05). Se elige el ERP
+    // y, como declara dos instancias (PROD y la de demostración PRD-100), también la instancia.
+    await expect(dialog.getByRole('combobox', { name: 'Sistema (obligatorio)' })).toHaveValue('');
+    await dialog.getByRole('combobox', { name: 'Sistema (obligatorio)' }).selectOption('ERP');
+    await dialog.getByRole('combobox', { name: 'Instancia (obligatorio)' }).selectOption('PROD');
+    // 0.13.0 (G-763): para una organización se ofrecen los tipos que el catálogo le aplica (Empresa y Cliente).
+    await dialog.getByRole('combobox', { name: 'Tipo de objeto (obligatorio)' }).selectOption('COMPANY');
+    await dialog.getByRole('textbox', { name: 'Clave (obligatorio)' }).fill('SV-0001');
+    await dialog.getByRole('button', { name: 'Vincular' }).click();
+    await expect(page.getByText('Referencia vinculada.')).toBeVisible();
+    await expect(page.getByText('SV-0001')).toBeVisible();
+  });
+});
+
+test.describe('tipos de documento (esquemas de identificador, 0.7.0)', () => {
+  test.use({ session: { user: 'rosa.medina' } });
+
+  test('Rosa Medina crea el CUIT de Argentina y registra con él una organización del exterior', async ({ page }, info) => {
+    const compact = info.project.name === 'compact';
+    await page.goto('/mdm/organizaciones');
+    await expect(page.getByRole('heading', { level: 1, name: 'Organizaciones' })).toBeVisible();
+    await openDestination(page, compact, 'Tipos de documento');
+    await expect(page.getByRole('heading', { level: 1, name: 'Tipos de documento' })).toBeVisible();
+    await expect(page.getByText('PE-RUC', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Nuevo tipo de documento' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Nuevo tipo de documento' });
+    await dialog.getByRole('combobox', { name: 'País (obligatorio)' }).selectOption({ label: 'Argentina' });
+    await dialog.getByRole('textbox', { name: 'Código (obligatorio)' }).fill('ar-cuit');
+    await dialog.getByRole('textbox', { name: 'Nombre del documento (obligatorio)' }).fill('CUIT');
+    await dialog.getByRole('textbox', { name: 'Longitud mínima (obligatorio)' }).fill('11');
+    await dialog.getByRole('textbox', { name: 'Longitud máxima (obligatorio)' }).fill('11');
+    await dialog.getByRole('textbox', { name: 'Patrón de validación (opcional)' }).fill('^[0-9]{11}$');
+    await dialog.getByRole('textbox', { name: 'Pista de formato (opcional)' }).fill('11 dígitos, sin guiones');
+    await dialog.getByRole('button', { name: 'Crear' }).click();
+    await expect(page.getByText('Tipo de documento AR-CUIT creado.')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('AR-CUIT', { exact: true })).toBeVisible();
+
+    // Navegación dentro de la aplicación: el almacén del mock vive en la pestaña y una recarga lo reinicia.
+    await openDestination(page, compact, 'Organizaciones');
+    // La acción principal: botón de la cabecera desde `medium` y FAB fuera de `main` en `compact` (UI-SUITE-001 §4.1, PS-04).
+    await page.getByRole('link', { name: 'Nueva organización', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Nueva organización' })).toBeVisible();
+    const country = page.getByRole('combobox', { name: 'País (obligatorio)' });
+    await expect(country.getByRole('option', { name: 'Argentina' })).toBeAttached();
+    await country.selectOption({ label: 'Argentina' });
+    await page.getByRole('combobox', { name: 'Esquema (obligatorio)' }).selectOption({ label: 'CUIT' });
+    await expect(page.getByText('Formato: 11 dígitos, sin guiones.')).toBeVisible();
+    await page.getByRole('textbox', { name: 'Código (obligatorio)' }).fill('acme-ar');
+    await page.getByRole('textbox', { name: 'Razón social (obligatorio)' }).fill('ACME ARGENTINA S.A.');
+    await page.getByRole('textbox', { name: 'Valor (obligatorio)' }).fill('30123456789');
+    await page.getByRole('button', { name: 'Registrar' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'ACME-AR' })).toBeVisible();
+    await expect(page.getByText('AR-CUIT 30123456789')).toBeVisible();
   });
 });
 
@@ -131,19 +227,21 @@ test.describe('marco común: MDM tiene el mismo riel que SIL (ADR-0245 D4.1, G-5
   test.describe('analista de datos maestros', () => {
     test.use({ session: { user: 'rosa.medina' } });
 
-    test('riel con «Organizaciones» activo y el FAB «Nueva organización»', async ({ page }, info) => {
+    test('riel con «Organizaciones» activo y la acción «Nueva organización» en el encabezado de la pantalla', async ({ page }, info) => {
       await page.goto('/mdm/organizaciones');
       await expect(page.getByRole('heading', { level: 1, name: 'Organizaciones' })).toBeVisible();
-      if (info.project.name === 'compact') {
-        // En compact el FAB flota abajo a la derecha y el riel abre como cajón desde el menú.
-        await expect(page.getByRole('link', { name: 'Nueva organización' })).toBeVisible();
-        await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
-      }
+      // La acción «Nueva organización» va en el encabezado de P-MDM-01 (OrganizationsPage): el riel de MDM lleva solo
+      // destinos. La prueba pedía un FAB en el riel, que el rediseño retiró (`ee102e5`); el defecto era de la prueba.
+      // Desde `medium` es el botón de la cabecera; en `compact`, el FAB extendido abajo a la derecha (UI-SUITE-001 §4.1, PS-04).
+      const action = page.getByRole('link', { name: 'Nueva organización', exact: true });
+      await expect(action).toBeVisible();
+      if (info.project.name === 'compact') await expect(action).toHaveAttribute('data-page-fab', '');
+      if (info.project.name === 'compact') await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
       const rail = page.getByRole('navigation', { name: 'Navegación de MDM' });
       await expect(rail.getByRole('link', { name: 'Organizaciones' })).toHaveAttribute('aria-current', 'page');
-      const fab = rail.getByRole('link', { name: 'Nueva organización' });
-      await expect(fab).toBeVisible();
-      await fab.click();
+      await expect(rail.getByRole('link', { name: 'Nueva organización' })).toHaveCount(0);
+      if (info.project.name === 'compact') await page.keyboard.press('Escape');
+      await action.click();
       await expect(page.getByRole('heading', { level: 1, name: 'Nueva organización' })).toBeVisible();
     });
   });
@@ -151,8 +249,10 @@ test.describe('marco común: MDM tiene el mismo riel que SIL (ADR-0245 D4.1, G-5
   test.describe('consultor', () => {
     test.use({ session: { user: 'carlos.vega' } });
 
-    test('ve el riel con «Organizaciones» pero no el FAB', async ({ page }, info) => {
+    test('ve el riel con «Organizaciones» pero no la acción «Nueva organización»', async ({ page }, info) => {
       await page.goto('/mdm/organizaciones');
+      await expect(page.getByText(ORGANIZATIONS_IDLE)).toBeVisible();
+      await searchOrganizations(page, 'acme');
       await expect(page.getByText('ACME PERÚ S.A.C.').first()).toBeVisible();
       if (info.project.name === 'compact') await page.getByRole('button', { name: 'Abrir menú de navegación' }).click();
       const rail = page.getByRole('navigation', { name: 'Navegación de MDM' });
@@ -168,18 +268,34 @@ interface View {
   readonly ready: (page: Page) => Locator;
 }
 
-const fichaPath = (section: string): string => `/mdm/organizaciones/${ORG_ID}?seccion=${section}`;
+/** Provincia de Lima de los datos de ejemplo de Geografía. */
+const LIMA_PROVINCE_ID = '90000000-0000-4000-8000-000000000003';
+/** Miraflores (ubigeo 150122): sin lugares que dependan de él ni punto de referencia; admite mover y fijar punto. */
+const MIRAFLORES_ID = '90000000-0000-4000-8000-000000000004';
+
+const recordPath = (section: string): string => `/mdm/organizaciones/${ORG_ID}?seccion=${section}`;
 
 const VIEWS: readonly View[] = [
-  { name: 'P-MDM-01 Organizaciones', path: '/mdm/organizaciones', ready: (p) => p.getByText('ACME PERÚ S.A.C.').first() },
-  { name: 'P-MDM-02 Datos generales', path: fichaPath('datos'), ready: (p) => p.getByText('Razón social') },
-  { name: 'P-MDM-02 Roles', path: fichaPath('roles'), ready: (p) => p.getByText('Empresa del grupo (INTERNAL_COMPANY)').first() },
-  { name: 'P-MDM-02 Establecimientos', path: fichaPath('establecimientos'), ready: (p) => p.getByText('CALLAO · Sede Callao').first() },
-  { name: 'P-MDM-02 Relaciones', path: fichaPath('relaciones'), ready: (p) => p.getByRole('link', { name: 'NAVIERA-PACIFICO · NAVIERA DEL PACÍFICO S.A.C.' }) },
-  { name: 'P-MDM-02 Referencias externas', path: fichaPath('referencias'), ready: (p) => p.getByText('Pendiente de sincronizar').first() },
-  { name: 'P-MDM-02 Historial', path: fichaPath('historial'), ready: (p) => p.getByRole('list', { name: 'Historial de ORG' }) },
+  { name: 'P-MDM-01 Organizaciones recién abierta (vacía, ADR-0283)', path: '/mdm/organizaciones', ready: (p) => p.getByText(ORGANIZATIONS_IDLE) },
+  { name: 'P-MDM-01 Organizaciones con resultados', path: '/mdm/organizaciones?q=acme', ready: (p) => p.getByText('ACME PERÚ S.A.C.').first() },
+  { name: 'P-MDM-02 Datos generales', path: recordPath('datos'), ready: (p) => p.getByText('Razón social') },
+  { name: 'P-MDM-02 Roles', path: recordPath('roles'), ready: (p) => p.getByText('Empresa del grupo').first() },
+  { name: 'P-MDM-02 Establecimientos', path: recordPath('establecimientos'), ready: (p) => p.getByText('CALLAO · Sede Callao').first() },
+  { name: 'P-MDM-02 Relaciones', path: recordPath('relaciones'), ready: (p) => p.getByRole('link', { name: 'NAVIERA-PACIFICO · NAVIERA DEL PACÍFICO S.A.C.' }) },
+  { name: 'P-MDM-02 Referencias externas', path: recordPath('referencias'), ready: (p) => p.getByText('Pendiente de sincronizar').first() },
+  { name: 'P-MDM-02 Historial', path: recordPath('historial'), ready: (p) => p.getByRole('list', { name: 'Historial de ORG' }) },
   { name: 'P-MDM-03 Nueva organización', path: '/mdm/organizaciones/nueva', ready: (p) => p.getByRole('heading', { level: 1, name: 'Nueva organización' }) },
   { name: 'P-MDM-04 Tipos de rol', path: '/mdm/tipos-de-rol', ready: (p) => p.getByText('CONSIGNEE', { exact: true }) },
+  { name: 'P-MDM-05 Sistemas', path: '/mdm/sistemas-externos', ready: (p) => p.getByText('ERP', { exact: true }) },
+  { name: 'P-MDM-06 Tipos de documento', path: '/mdm/tipos-de-documento', ready: (p) => p.getByText('PE-RUC', { exact: true }) },
+  { name: 'P-GEO-01 Geografía recién abierta (vacía, ADR-0283)', path: '/mdm/geografia', ready: (p) => p.getByText(PLACES_IDLE) },
+  { name: 'P-GEO-01 Geografía (lista por cursor)', path: '/mdm/geografia?pais=PE', ready: (p) => p.getByText(/^\d+ lugares/) },
+  { name: 'P-GEO-02 Ficha de país', path: '/mdm/geografia/paises/PE', ready: (p) => p.getByText('Se usa código postal: 5 dígitos.') },
+  { name: 'P-GEO-03 Ficha de lugar con sus sedes', path: `/mdm/geografia/lugares/${LIMA_PROVINCE_ID}`, ready: (p) => p.getByRole('region', { name: 'Sedes que usan este lugar' }).getByRole('listitem').first() },
+  { name: 'P-GEO-14 Esquemas de código', path: '/mdm/geografia/esquemas-de-codigo', ready: (p) => p.getByRole('link', { name: 'UBIGEO-INEI' }) },
+  { name: 'P-GEO-14 Ficha de esquema', path: '/mdm/geografia/esquemas-de-codigo/UBIGEO-INEI', ready: (p) => p.getByRole('region', { name: 'Datos del esquema' }) },
+  { name: 'P-GEO-15 Fuentes y licencias', path: '/mdm/geografia/fuentes', ready: (p) => p.getByRole('link', { name: 'UNECE' }) },
+  { name: 'P-GEO-15 Ficha de fuente', path: '/mdm/geografia/fuentes/ORG', ready: (p) => p.getByRole('region', { name: 'Licencia' }) },
 ];
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -191,7 +307,7 @@ for (const scheme of ['light', 'dark'] as const) {
         await page.goto(view.path);
         await expect(view.ready(page)).toBeVisible();
         await page.waitForLoadState('networkidle');
-        expect(await violationsList(page)).toEqual([]);
+        expect(await axeViolations(page)).toEqual([]);
       });
     }
 
@@ -202,21 +318,152 @@ for (const scheme of ['light', 'dark'] as const) {
       const dialog = page.getByRole('dialog', { name: 'Nuevo tipo de rol' });
       await dialog.getByRole('button', { name: 'Crear' }).click();
       await expect(dialog.getByRole('link', { name: 'Escribe un código.' })).toBeVisible();
-      await waitForAnimations(page);
-      expect(await violationsList(page)).toEqual([]);
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-GEO-14 con «Nuevo esquema» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
+      await page.goto('/mdm/geografia/esquemas-de-codigo');
+      await expect(page.getByRole('link', { name: 'UBIGEO-INEI' })).toBeVisible();
+      await page.getByRole('button', { name: 'Nuevo esquema' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Nuevo esquema de código' });
+      await dialog.getByRole('button', { name: 'Crear' }).click();
+      await expect(dialog.getByRole('link', { name: 'Escribe un código.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-GEO-15 con «Cambiar licencia» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
+      await page.goto('/mdm/geografia/fuentes/SERPOST');
+      await page.getByRole('button', { name: 'Cambiar licencia' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Cambiar la licencia de SERPOST' });
+      await dialog.getByRole('combobox', { name: /Redistribución/ }).selectOption({ label: 'Redistribuible' });
+      await dialog.getByRole('button', { name: 'Guardar' }).click();
+      await expect(dialog.getByRole('link', { name: 'Para una fuente redistribuible, indica dónde consta la confirmación.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-MDM-06 con «Nuevo tipo de documento» abierto y errores de campo sin violaciones', async ({ page }) => {
+      await page.goto('/mdm/tipos-de-documento');
+      await expect(page.getByText('PE-RUC', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Nuevo tipo de documento' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Nuevo tipo de documento' });
+      await dialog.getByRole('button', { name: 'Crear' }).click();
+      await expect(dialog.getByRole('link', { name: 'Escribe un código.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('D-MDM-07 con los selectores del catálogo abiertos y un error de campo sin violaciones', async ({ page }) => {
+      await page.goto(recordPath('referencias'));
+      await page.getByRole('button', { name: 'Vincular' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Vincular referencia externa' });
+      // Con los sistemas internos de la suite en el catálogo (G-972) ninguno llega elegido: se elige el ERP.
+      const system = dialog.getByRole('combobox', { name: 'Sistema (obligatorio)' });
+      await system.selectOption('ERP');
+      await expect(system).toHaveValue('ERP');
+      await dialog.getByRole('button', { name: 'Vincular' }).click();
+      await expect(dialog.getByRole('link', { name: 'Escribe la clave.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('D-MDM-05 en un país sin escalera: ciudad y región «sin catálogo», con el país ordenado y sin violaciones', async ({ page }) => {
+      await page.goto(recordPath('establecimientos'));
+      await expect(page.getByText('CALLAO · Sede Callao').first()).toBeVisible();
+      await page.getByRole('button', { name: 'Abrir establecimiento' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Abrir establecimiento' });
+      const country = dialog.getByRole('combobox', { name: 'País (obligatorio)' });
+      // G-780: Perú primero y el resto por nombre en español. Se espera a que el catálogo termine de cargar: mientras llega,
+      // el único `option` es «Cargando países…» (intermitencia medida bajo carga en la corrida completa).
+      await expect(country.locator('option', { hasText: 'Perú' })).toBeAttached();
+      const names = await country.locator('option').allTextContents();
+      const countries = names.filter((name) => name !== 'Elige el país');
+      expect(countries[0]).toBe('Perú');
+      expect(countries.slice(1)).toEqual([...countries.slice(1)].sort((a, b) => a.localeCompare(b, 'es')));
+      await country.selectOption({ label: 'Chile' });
+      // O8: sin escalera declarada, no se exige lugar y se escribe ciudad y región en texto libre.
+      await expect(dialog.getByText(/aún no tiene niveles territoriales cargados/)).toBeVisible();
+      await dialog.getByRole('textbox', { name: 'Región (sin catálogo)' }).fill('Región Metropolitana');
+      await dialog.getByRole('textbox', { name: 'Ciudad (sin catálogo)' }).fill('Santiago');
+      await dialog.getByRole('button', { name: 'Abrir' }).click();
+      await expect(dialog.getByRole('link', { name: 'Escribe el nombre del establecimiento.' })).toBeVisible();
+      await expect(dialog.getByRole('link', { name: 'Elige el departamento, la provincia y el distrito.' })).toBeHidden();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-GEO-03 con «Corregir nombre» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
+      await page.goto(`/mdm/geografia/lugares/${LIMA_PROVINCE_ID}`);
+      await page.getByRole('button', { name: 'Corregir nombre' }).click();
+      const dialog = page.getByRole('dialog', { name: /Corregir el nombre de/ });
+      await dialog.getByRole('button', { name: 'Guardar' }).click();
+      await expect(dialog.getByRole('link', { name: 'El nombre es el mismo que ya tiene el lugar. Cámbialo o cancela.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-GEO-03 con «Fijar punto de referencia» abierto y errores de campo sin violaciones (G-779)', async ({ page }) => {
+      await page.goto(`/mdm/geografia/lugares/${MIRAFLORES_ID}`);
+      await page.getByRole('button', { name: 'Fijar punto de referencia' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Punto de referencia de Miraflores' });
+      await dialog.getByRole('textbox', { name: /Latitud/ }).fill('95');
+      await dialog.getByRole('button', { name: 'Guardar punto' }).click();
+      await expect(dialog.getByRole('link', { name: /Escribe la latitud en grados decimales/ })).toBeVisible();
+      await expect(dialog.getByRole('link', { name: 'Elige qué tan exacto es el punto.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-GEO-03 con «Mover de lugar superior» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
+      await page.goto(`/mdm/geografia/lugares/${MIRAFLORES_ID}`);
+      await page.getByRole('button', { name: 'Mover de lugar superior' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Mover Miraflores a otro lugar superior' });
+      await dialog.getByRole('button', { name: 'Mover' }).click();
+      await expect(dialog.getByRole('link', { name: 'Elige el nuevo lugar superior de la lista.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-GEO-02 con «Cambiar escalera territorial» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
+      await page.goto('/mdm/geografia/paises/PE');
+      await page.getByRole('button', { name: 'Cambiar escalera territorial' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Cambiar la escalera territorial de Perú' });
+      await dialog.getByRole('group', { name: 'Nivel ADM1' }).getByRole('textbox', { name: /Nombre local/ }).fill('');
+      await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+      await expect(dialog.getByRole('link', { name: 'Escribe el nombre local del nivel.' })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('P-MDM-01 con VARIOS roles elegidos y el menú del chip abierto sin violaciones (O25)', async ({ page }) => {
+      await page.goto('/mdm/organizaciones?rol=CARRIER&rol=CUSTOMER');
+      const chip = page.getByRole('button', { name: 'Rol: Transportista y Cliente' });
+      await expect(chip).toBeVisible();
+      await chip.click();
+      const group = page.getByRole('group', { name: 'Rol' });
+      await expect(group.getByRole('checkbox', { name: 'Transportista' })).toBeChecked();
+      await expect(group.getByRole('checkbox', { name: 'Cliente' })).toBeChecked();
+      await page.waitForLoadState('networkidle');
+      expect(await axeViolations(page)).toEqual([]);
+      // Con el teclado: Escape cierra el menú y devuelve el foco al chip.
+      await page.keyboard.press('Escape');
+      await expect(chip).toBeFocused();
+    });
+
+    test('P-MDM-01 «Opciones de búsqueda» con el selector de varios roles abierto sin violaciones (O25)', async ({ page }) => {
+      await page.goto('/mdm/organizaciones');
+      await page.getByRole('button', { name: 'Opciones de búsqueda' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Opciones de búsqueda' });
+      await dialog.getByRole('button', { name: /Roles vigentes/ }).click();
+      await dialog.getByRole('checkbox', { name: 'Transportista' }).check();
+      await dialog.getByRole('checkbox', { name: 'Cliente' }).check();
+      expect(await axeViolations(page)).toEqual([]);
     });
 
     test('D-MDM-06 con el buscador abierto sin violaciones', async ({ page }) => {
-      await page.goto(fichaPath('relaciones'));
+      await page.goto(recordPath('relaciones'));
       await page.getByRole('button', { name: 'Nueva relación' }).click();
       const dialog = page.getByRole('dialog', { name: 'Nueva relación' });
-      await dialog.getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }).selectOption({ label: 'Matriz de (PARENT_OF)' });
+      await dialog.getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }).selectOption({ label: 'Matriz de' });
       const field = dialog.getByRole('combobox', { name: 'Otra organización (obligatorio)' });
-      await field.fill('acme');
-      await expect(dialog.getByRole('option', { name: 'ACME · ACME PERÚ S.A.C.' })).toBeVisible();
+      // G-790: «Matriz de» exige INTERNAL_COMPANY en la otra organización; el buscador solo ofrece las que lo tienen.
+      // Solo ORG, ORG TRANSPORTES y UNILOG lo tienen (D-962, enmienda del 2026-11-06).
+      await field.fill('unilog');
+      await expect(dialog.getByRole('option', { name: 'UNILOG · UNILOG S.A.C.' })).toBeVisible();
       await field.press('ArrowDown');
-      await waitForAnimations(page);
-      expect(await violationsList(page)).toEqual([]);
+      expect(await axeViolations(page)).toEqual([]);
       // Escape cierra la lista, no el diálogo.
       await field.press('Escape');
       await expect(field).toHaveAttribute('aria-expanded', 'false');

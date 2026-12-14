@@ -1,0 +1,3543 @@
+openapi: 3.1.0
+info:
+  title: MDM — geografía de la suite (Geography)
+  version: 0.13.0
+  summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
+  description: |
+    Documento máquina del contrato `API-MDM-003` (Borrador; F3a y, desde 0.5.0, comercio exterior e importaciones construidos en mdm-api).
+    La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
+    el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
+    y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.13.0 (contrato 0.15.0, aditiva; D-1057 punto 6, decisión del propietario del 2026-11-26): las direcciones afectadas de SU-04 y SU-06
+    incluyen la ubicación propia de las organizaciones (Party.location de API-MDM-002 0.32.0, D-1057) que apunta a un lugar afectado,
+    con ownerType PartyLocation y establishmentId null. Mismo cálculo, mismos candidatos y misma resolución (SU-07); la revisión solo
+    registra la decisión y la ubicación la cambia P-04. Las organizaciones archivadas o fusionadas no se listan.
+
+    0.12.0 (contrato 0.14.0; D-1044, decisión del propietario del 2026-11-25, G-621): PL-03 da de alta una localidad
+    (type = Locality) SIN código canónico: canonicalCode no se envía (si llega, 422 geo.scheme.not_applicable); el padre es
+    el país o una división (422 geo.place.parent_level_invalid); su nombre normalizado es único entre los hermanos no
+    históricos (409 geo.place.name_duplicate, código nuevo); su segmento de ruta sale del nombre sin tildes, en mayúsculas y
+    con guiones (SAN-JOSE-DE-NANA), con sufijo -2, -3… si un hermano ya lo usa; su esquema canónico es el interno
+    MDM-INTERNAL, que no admite códigos ni se edita, desactiva o activa por SC-04 a SC-06 (422 geo.scheme.system_managed,
+    código nuevo). La ficha devuelve canonicalCode null, level null y codes vacío. PL-03 ya no emite
+    geo.place.type_not_supported, que queda en el catálogo. Aditivo para quien no daba de alta localidades.
+    0.11.0 (contrato 0.12.0; ADR-0283 v1.1.0 D4 y D6.2, D-1041, G-1485): los type de los errores de consulta pasan a inglés,
+    corte único sin alias: /problems/filtro-obligatorio → /problems/filter-required, /problems/rango-excedido →
+    /problems/range-exceeded y /problems/limite-fuera-de-rango → /problems/limit-out-of-range. Estado 422, code y
+    extensiones (requiredFilters, maxDays, maxLimit) no cambian.
+    0.3.0 (B-06 de CONF-MDM-001, ADR-0259 D2): el type de todo Problem Details es /problems/<code en kebab>
+    (precondition-required, precondition-failed, invalid-if-match, invalid-cursor, page-too-deep,
+    pagination-mode-conflict, …) y no el enlace genérico al estado de RFC 9110; code y estado no cambian.
+    El ETag sigue siendo el entero entre comillas (divergencia de ADR-0259 D1, G-850).
+
+    0.10.0 (contrato 0.11.0; decisión del propietario del 2026-11-24, G-1473): PL-03 deja de exigir canonicalCode cuando
+    type = Locality, porque una localidad no lleva código canónico; sin él ya no es un 400 validation.failed en canonicalCode,
+    sino el 422 geo.place.type_not_supported de la primera etapa (G-621). Para AdministrativeDivision sigue obligatorio.
+
+    0.9.0 (aditiva; ADR-0172 §2.5, decisiones del propietario del 2026-11-24, G-1465 y G-1466): todo Problem Details añade errorCode
+    (el Error.Code exacto; code no cambia y sigue siendo genérico en common.not_found, validation.failed y precondition.failed) y,
+    si hay reglas rotas, brokenRules [{ property, code, message }] (errors se conserva). detail es siempre un texto para la
+    persona, en español y sin términos técnicos (catálogo único de mdm-api).
+
+    0.8.0 (contrato 0.9.0, propuesta): SU-08 retrySuccessionParticipant devuelve a la aplicación un participante en fallo
+    terminal (A, If-Match de la sucesión, 204; 409 geo.succession.participant_not_failed si no lo está); Participant de SU-03
+    añade su id. SC-02 y SC-04 con un
+    countryCode que no es un país registrado: 422 geo.scheme.country_unknown.
+
+    0.7.0 (contrato 0.8.0): Participant de SU-03 añade attempts, failedAt y failureReason (tope de intentos de la aplicación,
+    propuesta 5; con failedAt el participante está en fallo terminal y ya no se reintenta, G-1026). Código nuevo (propuesta, G-1025):
+    409 geo.succession.participant_changed en SU-02 si un participante cambió mientras se proponía. Sin cambio de forma: PL-02 rellena
+    resolution.successors de un lugar Historical, y PL-04 (vista full) y PL-11 rellenan successions (G-1024). SU-01: solo
+    status = Proposed basta como filtro; Approved, Rejected o Applied exigen placeId o el rango de 31 días (ADR-0283 D2/D3, propuesta).
+
+    0.6.0 (contrato 0.7.0, F3b construida): CR-01, SU-01, SU-06 y PZ-01 paginan por cursor (limit, cursor; respuesta
+    { items, nextCursor, hasMore }, ADR-0261) en vez de page/pageSize; CR-01, SU-01 y PZ-01 exigen filtro (ADR-0283 D2,
+    propuesta): CR-01 value con scheme, o placeId (nuevo); SU-01 placeId, status o el rango effectiveFrom-effectiveTo de
+    31 días como máximo (422 validation.range_exceeded); PZ-01 countryCode, placeId o code de 3 caracteres. Códigos nuevos
+    (propuesta): 409 geo.succession.same_actor (quien propuso no aprueba ni rechaza, G-629) y 422 geo.postal_zone.place_unknown.
+    SU-04 devuelve en next el enlace a SU-06 con el cursor siguiente.
+
+    0.5.0 (contrato 0.6.0 a 0.6.2, comercio exterior construido): TL-01 con filtro obligatorio (countryCode, o unLocode/name
+    de 3 caracteres o más; 422 validation.filter_required con requiredFilters y minLength), filtro origin y paginación por
+    cursor; origin (Unece | Manual, solo lectura) en tradeLocation; TL-02 y TL-04 con permiso A y reason obligatorio;
+    TL-02 exige uneceStatusDate; TL-07 getTradeLocationByCode bajo /internal/trade-locations; IM-01 e IM-04 por cursor
+    (IM-01 exige sourceCode o status); ImportBatch.failureReason; una baja (Removed) lleva lineNumber 0.
+
+    Concurrencia: toda escritura sobre un recurso existente exige `If-Match` con la
+    versión del agregado dueño (GeoPlace, CountryTerritorialSchema, CodeScheme,
+    CodeCorrespondence, Succession, PostalZone, ImportBatch o SourceLicense).
+    Nombres, códigos y funciones comparten la versión de su lugar.
+
+    Permisos (SUPUESTO, G-622): L = geo.read, M = geo.maintain, A = geo.approve.
+    Datos con licencia InternalOnly se omiten para clientes de distribución externa (G-623).
+  contact:
+    name: Organización S.A.
+  license:
+    name: Propietaria — © Organización S.A.
+    identifier: LicenseRef-Organización-Proprietary
+servers:
+  - url: /api/v1
+    description: Prefijo común de mdm-api
+security:
+  - umsBearer: []
+tags:
+  - name: Countries
+    description: Países (lugar de tipo Country) y su política territorial (agregado aparte)
+  - name: Places
+    description: Agregado GeoPlace, búsqueda, resolución por código y vistas
+  - name: Codes
+    description: Códigos oficiales del lugar (versión del lugar)
+  - name: Correspondences
+    description: Agregado CodeCorrespondence (versión propia)
+  - name: Successions
+    description: Agregado Succession con revisión de direcciones afectadas
+  - name: TradeLocations
+    description: Lugares UN/LOCODE y lugares propios ORG-SITE (son GeoPlace)
+  - name: PostalZones
+    description: Agregado PostalZone con relación M:N a lugares
+  - name: Imports
+    description: Agregado ImportBatch en tres capas (aterrizaje, diferencias, canónico)
+  - name: Catalogs
+    description: Esquemas de código y fuentes con su licencia
+
+paths:
+  /geo/countries:
+    get:
+      tags: [Countries]
+      operationId: listCountries
+      summary: CO-01 Lista completa de países (L)
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PlaceStatus' }
+        - name: search
+          in: query
+          description: Nombre normalizado o código ISO; no se registra en logs.
+          schema: { type: string, maxLength: 100 }
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Todos los países, sin paginar.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountryList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Countries]
+      operationId: registerCountry
+      summary: CO-02 Alta de un país con sus tres códigos ISO 3166-1 (A)
+      description: Crea el lugar de tipo Country; no exige If-Match. Evento GeoPlaceEvent (Created).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterCountryRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/countries/{countryCode}:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+    get:
+      tags: [Countries]
+      operationId: getCountry
+      summary: CO-03 Ficha del país (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: País con códigos y resumen de su escalera.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Country' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Countries]
+      operationId: updateCountry
+      summary: CO-04 Cambia officialName y englishName (A)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCountryRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/countries/{countryCode}/territorial-schema:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+    get:
+      tags: [Countries]
+      operationId: getTerritorialSchema
+      summary: CO-05 Escalera de niveles y política postal (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Política territorial del país.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TerritorialSchema' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Countries]
+      operationId: putTerritorialSchema
+      summary: CO-06 Declara o cambia la escalera y la política postal (A)
+      description: If-None-Match * declara (201); If-Match cambia (204). Sin ninguna → 428. Evento CountryTerritorialSchemaChanged.
+      parameters:
+        - $ref: '#/components/parameters/IfMatchOptional'
+        - $ref: '#/components/parameters/IfNoneMatchCreate'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TerritorialSchemaInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places:
+    get:
+      tags: [Places]
+      operationId: searchPlaces
+      summary: PL-01 Búsqueda de lugares (L)
+      description: "ADR-0283 D2 (0.4.0, G-219): exige al menos un filtro (name, code, pathPrefix, parentId o countryCode); sin ninguno, 422 validation.filter_required con requiredFilters. status, type y usableForAddresses solos no acotan."
+      parameters:
+        - name: name
+          in: query
+          description: Texto normalizado (sin tildes ni mayúsculas) sobre todos los nombres vigentes. No se registra en logs.
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: nameMatch
+          in: query
+          description: contains exige countryCode o parentId (400 validation.search_too_broad).
+          schema:
+            type: string
+            enum: [prefix, contains]
+            default: prefix
+        - name: scheme
+          in: query
+          schema: { $ref: '#/components/schemas/SchemeCode' }
+        - name: code
+          in: query
+          schema: { $ref: '#/components/schemas/CodeValue' }
+        - name: pathPrefix
+          in: query
+          schema: { type: string, maxLength: 400, examples: [PE/15/] }
+        - name: parentId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: countryCode
+          in: query
+          schema: { $ref: '#/components/schemas/CountryCode' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/PlaceType' }
+        - name: level
+          in: query
+          description: Solo con countryCode.
+          schema: { type: integer, minimum: 0, maximum: 6 }
+        - name: status
+          in: query
+          description: Repetible. Ausente, Active e Inactive.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/PlaceStatus' }
+        - name: usableForAddresses
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/AsOf'
+        - name: view
+          in: query
+          schema:
+            type: string
+            enum: [minimal, path]
+            default: minimal
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [name, path, updatedAt]
+            default: name
+        - $ref: '#/components/parameters/SortOrder'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de lugares con su ruta legible. Con `limit` o `cursor`, `{ items, nextCursor, hasMore }`; con `page`/`pageSize` (obsoleto) o sin parámetros, la forma por desplazamiento y la cabecera `Deprecation`.
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlacePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Places]
+      operationId: registerPlace
+      summary: PL-03 Alta de una división administrativa o de una localidad (M)
+      description: >-
+        Lee el padre sin escribirlo; no exige If-Match. Evento GeoPlaceEvent (Created). Una localidad no lleva código canónico
+        (D-1044): su segmento de ruta sale del nombre y su nombre normalizado es único entre los hermanos no históricos
+        (409 geo.place.name_duplicate).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterPlaceRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/resolve:
+    get:
+      tags: [Places]
+      operationId: resolvePlaceByCode
+      summary: PL-02 Resuelve un código exacto a un lugar (L)
+      description: Encuentra códigos vencidos y lugares inactivos o históricos; devuelve los sucesores. Sin scheme y con varios esquemas → 409 geo.code.ambiguous.
+      parameters:
+        - name: value
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/CodeValue' }
+        - name: scheme
+          in: query
+          schema: { $ref: '#/components/schemas/SchemeCode' }
+        - $ref: '#/components/parameters/AsOf'
+        - $ref: '#/components/parameters/View'
+      responses:
+        '200':
+          description: Lugar resuelto con el detalle de la resolución.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceResolution' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [Places]
+      operationId: getPlace
+      summary: PL-04 Ficha del lugar con vista minimal, path o full (L)
+      parameters:
+        - $ref: '#/components/parameters/View'
+        - $ref: '#/components/parameters/AsOf'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Lugar.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Place' }
+              example:
+                id: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e150101
+                type: AdministrativeDivision
+                status: Active
+                countryCode: PE
+                level: 3
+                levelLabel: Distrito
+                officialName: Lima
+                canonicalCode: { schemeCode: UBIGEO-INEI, value: '150101' }
+                parentId: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e6f1501
+                path: PE/15/1501/150101
+                displayPath: Lima › Lima › Lima › Perú
+                ancestors:
+                  - { id: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e6f1b01, type: Country, level: 0, officialName: Perú, canonicalCode: { schemeCode: ISO-3166-1-A2, value: PE } }
+                  - { id: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e6f1b15, type: AdministrativeDivision, level: 1, officialName: Lima, canonicalCode: { schemeCode: UBIGEO-INEI, value: '15' } }
+                  - { id: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e6f1501, type: AdministrativeDivision, level: 2, officialName: Lima, canonicalCode: { schemeCode: UBIGEO-INEI, value: '1501' } }
+                validFrom: '1821-01-01'
+                validTo: null
+                isCurrent: true
+                version: 3
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/official-name:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    put:
+      tags: [Places]
+      operationId: correctOfficialName
+      summary: PL-05 Corrige el nombre oficial en un idioma (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectOfficialNameRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/names:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [Places]
+      operationId: listPlaceNames
+      summary: PL-06 Nombres del lugar (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Nombres oficiales, alternativos e históricos.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlaceNameList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Places]
+      operationId: addPlaceName
+      summary: PL-07 Añade un nombre no oficial (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddNameRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/names/{nameId}/expire:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+      - $ref: '#/components/parameters/NameId'
+    post:
+      tags: [Places]
+      operationId: expirePlaceName
+      summary: PL-08 Vence un nombre no oficial (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalExpire' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    post:
+      tags: [Places]
+      operationId: deactivatePlace
+      summary: PL-09 Desactiva un lugar (reversible) (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/reactivate:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    post:
+      tags: [Places]
+      operationId: reactivatePlace
+      summary: PL-10 Reactiva un lugar Inactive (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/history:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [Places]
+      operationId: getPlaceHistory
+      summary: PL-11 Histórico del lugar (L)
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Bitácora de cambios y sucesiones en que participa. Con `limit` o `cursor`, `{ items, nextCursor, hasMore }`; con `page`/`pageSize` (obsoleto) o sin parámetros, la forma por desplazamiento y la cabecera `Deprecation`.
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/move:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    post:
+      tags: [Places]
+      operationId: movePlace
+      summary: PL-12 Reubica el padre para corregir un error de carga; solo hojas (A)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovePlaceRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/geo-reference:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    put:
+      tags: [Places]
+      operationId: putGeoReference
+      summary: PL-13 Fija o corrige el punto de referencia WGS 84 (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GeoReferenceInput' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/codes:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [Codes]
+      operationId: listPlaceCodes
+      summary: CD-01 Códigos del lugar, vigentes y vencidos (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Códigos con autoridad, fuente y licencia.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OfficialCodeList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Codes]
+      operationId: addPlaceCode
+      summary: CD-02 Añade un código oficial (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddCodeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/places/{placeId}/codes/{codeId}/expire:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+      - $ref: '#/components/parameters/CodeId'
+    post:
+      tags: [Codes]
+      operationId: expirePlaceCode
+      summary: CD-03 Vence un código (M; A si el esquema es canónico)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalExpire' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/code-correspondences:
+    get:
+      tags: [Correspondences]
+      operationId: listCorrespondences
+      summary: CR-01 Correspondencias entre códigos (L)
+      description: |
+        Filtro obligatorio (ADR-0283 D2, propuesta): value con su scheme (en cualquier extremo), o placeId (cualquier código del
+        lugar en cualquier extremo); si no, 422 validation.filter_required con requiredFilters = [value, placeId]. scheme sin
+        value, o al revés, es 400. Por cursor, orden por id.
+      parameters:
+        - name: scheme
+          in: query
+          description: Junto con value, en cualquier extremo.
+          schema: { $ref: '#/components/schemas/SchemeCode' }
+        - name: value
+          in: query
+          schema: { $ref: '#/components/schemas/CodeValue' }
+        - name: kind
+          in: query
+          schema: { $ref: '#/components/schemas/CorrespondenceKind' }
+        - name: placeId
+          in: query
+          description: Correspondencias de cualquier código del lugar (0.6.0).
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CurrentOnly'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de correspondencias.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CorrespondencePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Correspondences]
+      operationId: registerCorrespondence
+      summary: CR-02 Registra una correspondencia (M)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterCorrespondenceRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/code-correspondences/{correspondenceId}:
+    parameters:
+      - $ref: '#/components/parameters/CorrespondenceId'
+    get:
+      tags: [Correspondences]
+      operationId: getCorrespondence
+      summary: CR-03 Una correspondencia (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Correspondencia.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Correspondence' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/code-correspondences/{correspondenceId}/expire:
+    parameters:
+      - $ref: '#/components/parameters/CorrespondenceId'
+    post:
+      tags: [Correspondences]
+      operationId: expireCorrespondence
+      summary: CR-04 Vence una correspondencia (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalExpire' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/successions:
+    get:
+      tags: [Successions]
+      operationId: listSuccessions
+      summary: SU-01 Sucesiones (L)
+      description: |
+        Filtro obligatorio (ADR-0283 D2, propuesta): placeId, status = Proposed, o el rango effectiveFrom-effectiveTo completo; si no,
+        422 validation.filter_required con requiredFilters = [placeId, status, effectiveFrom]. Desde 0.7.0, status = Approved, Rejected
+        o Applied (estados que crecen sin fin, ADR-0283 D3) no basta sin placeId: exige el rango. Un rango de más de 31 días es 422
+        validation.range_exceeded (maxDays). Por cursor, orden (effectiveOn desc, id).
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/SuccessionStatus' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/SuccessionType' }
+        - name: placeId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: effectiveFrom
+          in: query
+          schema: { type: string, format: date }
+        - name: effectiveTo
+          in: query
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de sucesiones.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessionPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Successions]
+      operationId: proposeSuccession
+      summary: SU-02 Propone una sucesión territorial (M)
+      description: No cambia ningún lugar; bloquea sus participantes con geo.succession.pending_review hasta decidir. Si otra escritura cambió un participante mientras se proponía, 409 geo.succession.participant_changed (propuesta, G-1025).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProposeSuccessionRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/successions/{successionId}:
+    parameters:
+      - $ref: '#/components/parameters/SuccessionId'
+    get:
+      tags: [Successions]
+      operationId: getSuccession
+      summary: SU-03 Una sucesión con participantes y avance de aplicación (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Sucesión.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Succession' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/successions/{successionId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/SuccessionId'
+    post:
+      tags: [Successions]
+      operationId: approveSuccession
+      summary: SU-04 Aprueba y devuelve las direcciones afectadas (A)
+      description: |
+        Escribe solo la sucesión y las revisiones Pending de las direcciones afectadas (establecimientos con geoPlaceId); no
+        reasigna ninguna. La aplicación a cada lugar es posterior, en segundo plano y un lugar por transacción (ADR-0098), desde
+        la fecha de efecto. Quien propuso no aprueba (409 geo.succession.same_actor, propuesta, G-629).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
+      responses:
+        '200':
+          description: Sucesión aprobada con la primera página de direcciones afectadas.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuccessionApprovalResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/successions/{successionId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/SuccessionId'
+    post:
+      tags: [Successions]
+      operationId: rejectSuccession
+      summary: SU-05 Rechaza con motivo (A)
+      description: Quien propuso no rechaza (409 geo.succession.same_actor, propuesta, G-629).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/RequiredReason' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/successions/{successionId}/affected-addresses:
+    parameters:
+      - $ref: '#/components/parameters/SuccessionId'
+    get:
+      tags: [Successions]
+      operationId: listAffectedAddresses
+      summary: SU-06 Direcciones afectadas (L)
+      parameters:
+        - name: reviewStatus
+          in: query
+          schema: { $ref: '#/components/schemas/AddressReviewStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de direcciones afectadas.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AffectedAddressPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/successions/{successionId}/participants/{participantId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/SuccessionId'
+      - $ref: '#/components/parameters/ParticipantId'
+    post:
+      tags: [Successions]
+      operationId: retrySuccessionParticipant
+      summary: SU-08 Devuelve a la aplicación un participante en fallo terminal (A)
+      description: |
+        Propuesta (G-1026). Pone attempts a 0, borra failedAt y failureReason, sube la versión de la sucesión y la encola: la
+        aplicación lo vuelve a tratar con el mismo tope de intentos. Participante de otra sucesión, 404; que no está en fallo
+        terminal, 409 geo.succession.participant_not_failed.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/successions/{successionId}/affected-addresses/{reviewId}/resolve:
+    parameters:
+      - $ref: '#/components/parameters/SuccessionId'
+      - $ref: '#/components/parameters/ReviewId'
+    post:
+      tags: [Successions]
+      operationId: resolveAffectedAddress
+      summary: SU-07 Registra la decisión sobre una dirección afectada (A)
+      description: La dirección la cambia el maestro de partes con su propia versión (API-MDM-002 P-19).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResolveAffectedAddressRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/trade-locations:
+    get:
+      tags: [TradeLocations]
+      operationId: searchTradeLocations
+      summary: TL-01 Búsqueda de lugares de comercio exterior (L)
+      description: |
+        Filtro obligatorio (0.6.0, ADR-0283 D2): countryCode, o unLocode o name de 3 caracteres o más tras recortar; si no,
+        422 validation.filter_required con requiredFilters = [countryCode, unLocode, name] y minLength = 3. function (cualquiera
+        de las indicadas), uneceStatus, usableInTradeDocuments, includeSites y origin solos no acotan.
+      parameters:
+        - name: countryCode
+          in: query
+          schema: { $ref: '#/components/schemas/CountryCode' }
+        - name: unLocode
+          in: query
+          description: Prefijo del UN/LOCODE. Restringido para clientes externos (403 geo.license.restricted).
+          schema: { type: string, pattern: '^[A-Z]{2}[A-Z2-9]{0,3}$' }
+        - name: name
+          in: query
+          schema: { type: string, minLength: 2, maxLength: 100 }
+        - name: function
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/TradeFunction' }
+        - name: uneceStatus
+          in: query
+          schema: { $ref: '#/components/schemas/UneceStatus' }
+        - name: usableInTradeDocuments
+          in: query
+          schema: { type: boolean }
+        - name: includeSites
+          in: query
+          schema: { type: boolean, default: false }
+        - name: origin
+          in: query
+          description: Filtra por origen (0.6.1); no acota por sí solo.
+          schema: { $ref: '#/components/schemas/TradeOrigin' }
+        - $ref: '#/components/parameters/AsOf'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de lugares de comercio, por cursor y orden (unLocode, id); sin total.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TradeLocationPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [TradeLocations]
+      operationId: registerTradeLocation
+      summary: TL-02 Alta puntual de un lugar UN/LOCODE (A, con motivo)
+      description: Nace con origin Manual. BORDER_CROSSING es 422 geo.trade_location.function_deprecated. Sin evento (ADR-0291 D1).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterTradeLocationRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/trade-locations/{placeId}:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [TradeLocations]
+      operationId: getTradeLocation
+      summary: TL-03 Ficha del lugar de comercio (L)
+      description: Vista path con tradeLocation. Un lugar de otro tipo responde 422 geo.trade_location.not_trade_location.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Lugar de comercio con sus atributos UNECE.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TradeLocation' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/trade-locations/{placeId}/trade-attributes:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    put:
+      tags: [TradeLocations]
+      operationId: updateTradeAttributes
+      summary: TL-04 Corrige funciones, estado UNECE e IATA (A, con motivo)
+      description: Solo lugares UN/LOCODE (un lugar propio es 422 not_trade_location). BORDER_CROSSING es 422. El origin no cambia.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTradeAttributesRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/trade-locations/{placeId}/sites:
+    parameters:
+      - $ref: '#/components/parameters/PlaceId'
+    get:
+      tags: [TradeLocations]
+      operationId: listSites
+      summary: TL-06 Lugares propios contenidos (L)
+      responses:
+        '200':
+          description: Lugares ORG-SITE del lugar UN/LOCODE.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TradeLocationList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [TradeLocations]
+      operationId: registerSite
+      summary: TL-05 Alta de un lugar propio ORG-SITE (M)
+      description: Crea otro agregado; lee el padre sin escribirlo, por eso no exige If-Match.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterSiteRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/trade-locations/{unLocode}:
+    parameters:
+      - name: unLocode
+        in: path
+        required: true
+        description: UN/LOCODE (PECLL) o código ORG-SITE (PECLL-DT01). Un valor que no tiene esa forma responde 404.
+        schema: { type: string, maxLength: 16 }
+    get:
+      tags: [TradeLocations]
+      operationId: getTradeLocationByCode
+      summary: TL-07 Lectura para consumidores por código (L)
+      description: |
+        Superficie interna común (ADR-0291 D2.4, la misma de API-MDM-005 §4). ETag del lugar (su version) y 304 si
+        If-None-Match coincide; toda respuesta lleva Cache-Control private, max-age=0, must-revalidate. Para un cliente de
+        distribución externa, el UN/LOCODE es InternalOnly: 403 geo.license.restricted.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Lugar de comercio (vista path con tradeLocation).
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TradeLocation' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/postal-zones:
+    get:
+      tags: [PostalZones]
+      operationId: listPostalZones
+      summary: PZ-01 Zonas postales (L)
+      description: |
+        Filtro obligatorio (ADR-0283 D2, propuesta): countryCode, placeId, o code (prefijo) de 3 caracteres o más; si no, 422
+        validation.filter_required con requiredFilters = [countryCode, placeId, code] y minLength = 3. Por cursor, orden (code, id).
+      parameters:
+        - name: countryCode
+          in: query
+          schema: { $ref: '#/components/schemas/CountryCode' }
+        - name: code
+          in: query
+          description: Prefijo del código postal.
+          schema: { type: string, maxLength: 20 }
+        - name: placeId
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CurrentOnly'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de zonas postales.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostalZonePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [PostalZones]
+      operationId: registerPostalZone
+      summary: PZ-02 Alta de una zona postal (M)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterPostalZoneRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/postal-zones/{postalZoneId}:
+    parameters:
+      - $ref: '#/components/parameters/PostalZoneId'
+    get:
+      tags: [PostalZones]
+      operationId: getPostalZone
+      summary: PZ-03 Una zona postal con sus lugares (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Zona postal.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostalZone' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/postal-zones/{postalZoneId}/places:
+    parameters:
+      - $ref: '#/components/parameters/PostalZoneId'
+    put:
+      tags: [PostalZones]
+      operationId: replacePostalZonePlaces
+      summary: PZ-04 Reemplaza el conjunto de lugares de la zona (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReplacePostalZonePlacesRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/postal-zones/{postalZoneId}/expire:
+    parameters:
+      - $ref: '#/components/parameters/PostalZoneId'
+    post:
+      tags: [PostalZones]
+      operationId: expirePostalZone
+      summary: PZ-05 Vence la zona postal (M)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalExpire' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/imports:
+    get:
+      tags: [Imports]
+      operationId: listImports
+      summary: IM-01 Lotes de importación (L)
+      description: Filtro obligatorio sourceCode o status (ADR-0283 D2); sin ninguno, 422 validation.filter_required.
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/ImportStatus' }
+        - name: sourceCode
+          in: query
+          schema: { $ref: '#/components/schemas/SourceCode' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de lotes por cursor, del más reciente al más antiguo (uploadedAt, id).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportBatchPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Imports]
+      operationId: uploadImport
+      summary: IM-02 Sube un archivo de una fuente oficial (M)
+      description: |
+        Queda en aterrizaje; las diferencias se calculan en segundo plano (Received → Parsing → ReadyForReview), en el mismo
+        proceso de mdm-api. Solo el formato UNLOCODE_CSV de la fuente UNECE tiene lector; otro formato, otra fuente o un archivo
+        ilegible responden 422 geo.import.file_unsupported con el motivo en detail. Más de 50 MB, 413; sin multipart, 415.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ImportUploadForm' }
+            encoding:
+              metadata:
+                contentType: application/json
+      responses:
+        '202':
+          description: Lote recibido.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportAccepted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/imports/{importId}:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      tags: [Imports]
+      operationId: getImport
+      summary: IM-03 Estado y recuentos del lote (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Lote.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportBatch' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/imports/{importId}/diffs:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    get:
+      tags: [Imports]
+      operationId: listImportDiffs
+      summary: IM-04 Diferencias del lote (L)
+      parameters:
+        - name: kind
+          in: query
+          schema: { $ref: '#/components/schemas/DiffKind' }
+        - name: requiresDecision
+          in: query
+          schema: { type: boolean }
+        - name: decision
+          in: query
+          schema: { $ref: '#/components/schemas/DiffDecision' }
+        - name: applyStatus
+          in: query
+          schema: { $ref: '#/components/schemas/DiffApplyStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de diferencias por cursor (lineNumber, id).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportDiffPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/imports/{importId}/diff-decisions:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      tags: [Imports]
+      operationId: decideImportDiffs
+      summary: IM-05 Decide en bloque Accept o Exclude por diferencia (A)
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiffDecisionsRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/imports/{importId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      tags: [Imports]
+      operationId: approveImport
+      summary: IM-06 Aprueba el lote; la aplicación sigue en segundo plano (A)
+      description: Exige todas las diferencias con requiresDecision decididas (409 geo.import.not_reviewed) y canónico sin cambios (409 geo.import.stale). Quien subió el lote no lo aprueba (409 geo.import.same_actor, G-629).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
+      responses:
+        '202':
+          description: Lote aprobado; pasa a Applying.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ImportAccepted' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/imports/{importId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/ImportId'
+    post:
+      tags: [Imports]
+      operationId: rejectImport
+      summary: IM-07 Rechaza el lote con motivo (A)
+      description: Quien subió el lote no lo rechaza (409 geo.import.same_actor, G-629).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/RequiredReason' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/code-schemes:
+    get:
+      tags: [Catalogs]
+      operationId: listCodeSchemes
+      summary: SC-01 Esquemas de código (L)
+      parameters:
+        - name: countryCode
+          in: query
+          schema: { $ref: '#/components/schemas/CountryCode' }
+        - name: appliesTo
+          in: query
+          schema: { $ref: '#/components/schemas/PlaceType' }
+        - $ref: '#/components/parameters/IncludeInactive'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Lista completa de esquemas.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeSchemeList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Catalogs]
+      operationId: registerCodeScheme
+      summary: SC-02 Alta de un esquema de código (A)
+      description: Con countryCode, el país debe estar registrado (422 geo.scheme.country_unknown, propuesta).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterCodeSchemeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/code-schemes/{schemeCode}:
+    parameters:
+      - $ref: '#/components/parameters/SchemeCodePath'
+    get:
+      tags: [Catalogs]
+      operationId: getCodeScheme
+      summary: SC-03 Un esquema de código (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Esquema.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeScheme' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Catalogs]
+      operationId: updateCodeScheme
+      summary: SC-04 Cambia un esquema; el patrón solo si no tiene códigos (A)
+      description: >-
+        Con countryCode, el país debe estar registrado (422 geo.scheme.country_unknown, propuesta). El esquema del sistema
+        MDM-INTERNAL no se edita (422 geo.scheme.system_managed, D-1044).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeSchemeInput' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/code-schemes/{schemeCode}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/SchemeCodePath'
+    post:
+      tags: [Catalogs]
+      operationId: deactivateCodeScheme
+      summary: SC-05 Desactiva un esquema (A)
+      description: El esquema del sistema MDM-INTERNAL no cambia de estado (422 geo.scheme.system_managed, D-1044).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/code-schemes/{schemeCode}/activate:
+    parameters:
+      - $ref: '#/components/parameters/SchemeCodePath'
+    post:
+      tags: [Catalogs]
+      operationId: activateCodeScheme
+      summary: SC-06 Reactiva un esquema (A)
+      description: El esquema del sistema MDM-INTERNAL no cambia de estado (422 geo.scheme.system_managed, D-1044).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/sources:
+    get:
+      tags: [Catalogs]
+      operationId: listSources
+      summary: SL-01 Fuentes con su licencia (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Lista completa de fuentes.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SourceList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Catalogs]
+      operationId: registerSource
+      summary: SL-02 Registra una fuente; nace InternalOnly (A)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterSourceRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/sources/{sourceCode}:
+    parameters:
+      - $ref: '#/components/parameters/SourceCodePath'
+    get:
+      tags: [Catalogs]
+      operationId: getSource
+      summary: SL-03 Una fuente (L)
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Fuente.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Source' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/sources/{sourceCode}/license:
+    parameters:
+      - $ref: '#/components/parameters/SourceCodePath'
+    put:
+      tags: [Catalogs]
+      operationId: updateSourceLicense
+      summary: SL-04 Cambia la licencia de una fuente (A)
+      description: Pasar a redistribuible exige confirmedOn y evidenceRef (422 geo.source.evidence_required).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateLicenseRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    umsBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Portador JWT RS256 emitido por UMS y validado contra su JWKS (ADR-0157). Permisos geo.read, geo.maintain y geo.approve supuestos (G-622).
+
+  headers:
+    ETag:
+      description: Versión entera fuerte del agregado dueño, entre comillas.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"3"'
+    Location:
+      description: URL del recurso creado o del lote.
+      schema: { type: string, format: uri-reference }
+    Deprecation:
+      description: "`true` en la paginación por desplazamiento (page/pageSize) de PL-01 y PL-11, obsoleta desde 0.2.0 (ADR-0261 D6)."
+      schema: { type: string, enum: ['true'] }
+
+  parameters:
+    PlaceId:
+      name: placeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CountryCodePath:
+      name: countryCode
+      in: path
+      required: true
+      description: ISO 3166-1 alfa-2, vigente o vencido.
+      schema: { $ref: '#/components/schemas/CountryCode' }
+    CodeId:
+      name: codeId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    NameId:
+      name: nameId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CorrespondenceId:
+      name: correspondenceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SuccessionId:
+      name: successionId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ParticipantId:
+      name: participantId
+      in: path
+      required: true
+      description: Id del participante (el de participants[].id en SU-03).
+      schema: { type: string, format: uuid }
+    ReviewId:
+      name: reviewId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PostalZoneId:
+      name: postalZoneId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ImportId:
+      name: importId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    SchemeCodePath:
+      name: schemeCode
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/SchemeCode' }
+    SourceCodePath:
+      name: sourceCode
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/SourceCode' }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag vigente del agregado dueño. Ausente, vacío o * → 428; mal formado → 400; distinto → 412.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"3"'
+    IfMatchOptional:
+      name: If-Match
+      in: header
+      required: false
+      description: Para cambiar una escalera ya declarada. Excluyente con If-None-Match; sin ninguna de las dos → 428.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    IfNoneMatchCreate:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Solo `*`, para declarar la escalera por primera vez; si ya existe → 412.
+      schema: { type: string, enum: ['*'] }
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Si coincide con el ETag (comparación débil) o es *, responde 304.
+      schema: { type: string }
+    AsOf:
+      name: asOf
+      in: query
+      description: Catálogo tal como era ese día (America/Lima). Ausente, hoy.
+      schema: { type: string, format: date }
+    View:
+      name: view
+      in: query
+      schema: { $ref: '#/components/schemas/PlaceView' }
+    Limit:
+      name: limit
+      in: query
+      description: |
+        Paginación por cursor (ADR-0261): PL-01, PL-11, TL-01, IM-01, IM-04 y, desde 0.6.0, CR-01, SU-01, SU-06 y PZ-01. De 1 a 200, defecto 50; fuera de rango,
+        422 con code validation.limit_out_of_range y la extensión maxLimit (ADR-0283 D4); ilegible, 400
+        validation.failed. Su presencia, o la de cursor, elige el modo cursor; no se combina con page ni pageSize (400 validation.pagination_mode_conflict).
+      schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: |
+        Cursor opaco que devolvió nextCursor (base64url sobre {v,k,f}). Ilegible, de otra versión o de otros
+        filtros: 400 validation.failed con code validation.cursor_invalid en el campo cursor.
+      schema: { type: string }
+    Page:
+      name: page
+      in: query
+      deprecated: true
+      description: Obsoleto en PL-01 y PL-11 (ADR-0261 D6, compatibilidad temporal). page × pageSize ≤ 10000; más allá, 400 validation.page_too_deep.
+      schema: { type: integer, format: int32, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      deprecated: true
+      schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 20 }
+    SortOrder:
+      name: sortOrder
+      in: query
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
+    IncludeInactive:
+      name: includeInactive
+      in: query
+      schema: { type: boolean, default: false }
+    CurrentOnly:
+      name: currentOnly
+      in: query
+      schema: { type: boolean, default: true }
+
+  requestBodies:
+    OptionalReason:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ReasonRequest' }
+    RequiredReason:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RequiredReasonRequest' }
+    OptionalExpire:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ExpireRequest' }
+
+  responses:
+    Created:
+      description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CreatedResponse' }
+    NoContent:
+      description: Escritura correcta; devuelve el ETag nuevo.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    NotModified:
+      description: If-None-Match coincide; sin cuerpo.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    BadRequest:
+      description: validation.failed (con errors), validation.search_too_broad o request.malformed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example:
+            type: /problems/validation-failed
+            title: La petición no es válida
+            status: 400
+            detail: Revisa el campo indicado.
+            instance: /api/v1/geo/places
+            code: validation.failed
+            errors:
+              officialName: [validation.official_name_required]
+    Unauthorized:
+      description: auth.unauthenticated o auth.user_required.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Forbidden:
+      description: auth.forbidden (sin el permiso) o geo.license.restricted (licencia InternalOnly para un cliente externo).
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/ForbiddenCode' }
+          example:
+            type: /problems/geo-license-restricted
+            title: Dato de uso interno
+            status: 403
+            detail: La licencia de UN/LOCODE no permite entregar este dato fuera de la suite.
+            instance: /api/v1/geo/trade-locations
+            code: geo.license.restricted
+    NotFound:
+      description: common.not_found (el recurso de la ruta no existe) o geo.country.schema_not_declared en CO-05.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: Conflicto con el estado o con la unicidad.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/ConflictCode' }
+          example:
+            type: /problems/geo-code-duplicate
+            title: El código ya pertenece a otro lugar
+            status: 409
+            detail: UBIGEO-INEI 150101 ya está asignado y no se reutiliza.
+            instance: /api/v1/geo/places
+            code: geo.code.duplicate
+    UnprocessableContent:
+      description: Valor que el catálogo o una regla sin estado no admite.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/UnprocessableCode' }
+          example:
+            type: /problems/geo-place-parent-level-invalid
+            title: El padre no es del nivel anterior
+            status: 422
+            detail: Un Distrito (nivel 3) del Perú debe colgar de una Provincia (nivel 2).
+            instance: /api/v1/geo/places
+            code: geo.place.parent_level_invalid
+    PreconditionFailed:
+      description: precondition.failed; la versión cambió o la escalera ya estaba declarada.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    PreconditionRequired:
+      description: precondition.required; falta If-Match.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    PayloadTooLarge:
+      description: request.payload_too_large; el archivo supera el máximo propuesto (50 MB).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    UnsupportedMediaType:
+      description: request.unsupported_media_type.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    InternalError:
+      description: server.unexpected_error.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    # --- Primitivos ---
+    Version:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Versión del agregado; igual al ETag sin comillas y a la sequence del evento.
+    CountryCode:
+      type: string
+      description: ISO 3166-1 alfa-2.
+      pattern: '^[A-Z]{2}$'
+      minLength: 2
+      maxLength: 2
+      examples: [PE]
+    SchemeCode:
+      type: string
+      description: Código del esquema de código oficial; inmutable.
+      pattern: '^[A-Z][A-Z0-9-]{1,29}$'
+      minLength: 2
+      maxLength: 30
+      examples: [UBIGEO-INEI]
+    SourceCode:
+      type: string
+      description: Código de la fuente registrada.
+      pattern: '^[A-Z][A-Z0-9_]{1,19}$'
+      minLength: 2
+      maxLength: 20
+      examples: [INEI]
+    CodeValue:
+      type: string
+      description: Valor normalizado (recorte, mayúsculas, sin espacios internos) y conforme al valuePattern del esquema.
+      minLength: 1
+      maxLength: 35
+      examples: ['150101']
+    PlaceName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    LanguageCode:
+      type: string
+      description: Etiqueta BCP 47 corta.
+      pattern: '^[a-z]{2,3}(-[A-Z]{2})?$'
+      maxLength: 8
+      examples: [es]
+    PlacePath:
+      type: string
+      description: Ruta materializada con el segmento de cada antepasado (código canónico al dar de alta, inmutable; en una localidad, su nombre normalizado, D-1044).
+      pattern: '^[A-Z0-9-]+(/[A-Z0-9-]+)*$'
+      maxLength: 400
+      examples: [PE/15/1501/150101]
+    Reason:
+      type: string
+      maxLength: 500
+    Actor:
+      type: string
+      description: Claim sub del portador.
+      maxLength: 200
+    Instant:
+      type: string
+      format: date-time
+      description: ISO 8601 con milisegundos y desfase.
+    Sha256:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+
+    # --- Enumeraciones ---
+    PlaceType:
+      type: string
+      enum: [Country, AdministrativeDivision, Locality, TradeLocation]
+    PlaceStatus:
+      type: string
+      description: Inactive es reversible (RF-GEO-007, ADR-MDM-002 0.4.0 D3). Historical solo por sucesión.
+      enum: [Active, Inactive, Historical]
+    PlaceView:
+      type: string
+      enum: [minimal, path, full]
+      default: path
+    CanonicalLabel:
+      type: string
+      enum: [ADM1, ADM2, ADM3, ADM4, ADM5, ADM6]
+    NameKind:
+      type: string
+      enum: [Official, Alternative, InternationalTrade, Transliterated, Short, Historical]
+    AddableNameKind:
+      type: string
+      enum: [Alternative, InternationalTrade, Transliterated, Short]
+    PrefixRule:
+      type: string
+      enum: [None, CountryAlpha2, ParentValue]
+    CorrespondenceKind:
+      type: string
+      enum: [Equivalent, PartOf, Overlaps]
+    SuccessionType:
+      type: string
+      enum: [Creation, Split, Merge, Rename, Recoding, Reassignment]
+    SuccessionStatus:
+      type: string
+      enum: [Proposed, Approved, Applied, Rejected]
+    ParticipantRole:
+      type: string
+      enum: [Predecessor, Successor, Subject]
+    AddressOwnerType:
+      type: string
+      enum: [Establishment, PartyAddress, PartyLocation]
+      description: PartyLocation (0.13.0, D-1057 punto 6) es la ubicación propia de la organización; va sin establishmentId.
+    AddressReviewStatus:
+      type: string
+      enum: [Pending, Reassigned, Kept]
+    AddressReviewDecision:
+      type: string
+      enum: [Reassign, Keep]
+    TradeFunction:
+      type: string
+      description: 'Dígito UNECE: SEAPORT 1, RAIL 2, ROAD 3, AIRPORT 4, POSTAL 5, MULTIMODAL 6, FIXED_TRANSPORT 7, INLAND_WATERWAY 8, SPECIAL_ECONOMIC_ZONE A, NOT_OFFICIAL 0, BORDER_CROSSING B (legado, no asignable a mano).'
+      enum: [SEAPORT, RAIL, ROAD, AIRPORT, POSTAL, MULTIMODAL, FIXED_TRANSPORT, INLAND_WATERWAY, SPECIAL_ECONOMIC_ZONE, NOT_OFFICIAL, BORDER_CROSSING]
+    UneceStatus:
+      type: string
+      description: Estado UNECE. Utilizables en documentos (supuesto, G-628) AM, RL, AA, AC, AF, AI, AS, AQ; nunca RQ, RN, XX.
+      enum: [AM, RL, RQ, XX, AA, AC, AF, AI, AS, AQ, RN]
+    SiteKind:
+      type: string
+      enum: [Terminal, TemporaryWarehouse, ContainerYard, Plant, Other]
+    TradeOrigin:
+      type: string
+      description: 'Origen del lugar de comercio (0.6.1, solo lectura): Unece si llegó por una importación aplicada; Manual si lo creó TL-02 (o es un lugar propio).'
+      enum: [Unece, Manual]
+    GeoPrecision:
+      type: string
+      enum: [Exact, Address, Locality, Area]
+    Redistribution:
+      type: string
+      enum: [InternalOnly, Redistributable, RedistributableWithAttribution]
+    ImportStatus:
+      type: string
+      enum: [Received, Parsing, ReadyForReview, Failed, Approved, Applying, Applied, AppliedWithErrors, Rejected]
+    ImportFormat:
+      type: string
+      description: Propuesta hasta conocer los archivos reales (G-627).
+      enum: [UNLOCODE_CSV, ISO3166_CSV, UBIGEO_INEI_CSV, UBIGEO_RENIEC_CSV, UBIGEO_SUNAT_CSV, POSTAL_CSV]
+    DiffKind:
+      type: string
+      enum: [Added, Changed, Removed, SuccessionProposed, Error]
+    DiffDecision:
+      type: string
+      enum: [Accept, Exclude]
+    DiffApplyStatus:
+      type: string
+      enum: [Pending, Applied, Failed, Skipped]
+
+    # --- Errores ---
+    ProblemDetails:
+      type: object
+      description: RFC 9457 con las extensiones code y errorCode; detail es siempre un texto para la persona, en español.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference, description: 'Caso del error: /problems/<code en kebab>.', examples: [/problems/precondition-required] }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        transactionId:
+          type: string
+          pattern: '^TX-[0-9]{4}-[0-9A-Z]{8}$'
+          description: Localizador legible de la transacción (ADR-0096 §2.2); el mismo viaja en la cabecera X-Transaction-Id. Se cita en el ticket de soporte.
+          examples: [TX-2026-7K3M9Q2X]
+        code:
+          type: string
+          description: Código estable de negocio o transversal.
+          examples: [validation.failed, precondition.required, geo.code.duplicate]
+        errorCode:
+          type: string
+          description: El código exacto del fallo (Error.Code, ADR-0172 §2.5, G-1465). Coincide con code salvo donde code es genérico (common.not_found, validation.failed, precondition.failed). Para el cliente y soporte; no se muestra a la persona. En un 500 vale server.unexpected_error, y el código interno no se publica y queda en la traza del servidor.
+          examples: [geo.place.not_found, geo.code.duplicate]
+        brokenRules:
+          type: array
+          description: Las reglas rotas que explican el fallo (ADR-0172 §2.5, G-1466), una por regla. Cuando el cuerpo trae errors, repite sus campos y códigos con el texto para la persona; una regla de datos lleva el código del fallo. Ausente si no hay reglas rotas.
+          items:
+            type: object
+            required: [property, code, message]
+            properties:
+              property: { type: string, description: 'Campo de la petición o dato al que se refiere la regla.' }
+              code: { type: string, description: 'Código de la regla o, en una regla de datos, el del fallo.' }
+              message: { type: string, description: 'Texto para la persona, en español; del mismo catálogo que detail.' }
+        errors:
+          type: object
+          description: En validation.failed y en los 422 de consulta; un único campo con la lista de códigos validation.*.
+          additionalProperties:
+            type: array
+            items: { type: string }
+        requiredFilters:
+          type: array
+          description: Solo en validation.filter_required (ADR-0283 D4); los filtros de los que debe llegar al menos uno.
+          items: { type: string }
+        minLength:
+          type: integer
+          format: int32
+          description: Solo en validation.filter_required de TL-01 (0.6.0); longitud mínima de unLocode o name tras recortar (3).
+        maxDays:
+          type: integer
+          format: int32
+          description: Solo en validation.range_exceeded (ADR-0283 D4); el rango máximo de fechas permitido, en días (31 por defecto).
+        maxLimit:
+          type: integer
+          format: int32
+          description: Solo en validation.limit_out_of_range (ADR-0283 D4); el limit máximo permitido (200).
+    ForbiddenCode:
+      type: string
+      enum: [auth.forbidden, geo.license.restricted]
+    ConflictCode:
+      type: string
+      enum:
+        - geo.place.historical
+        - geo.place.parent_inactive
+        - geo.place.already_active
+        - geo.place.already_inactive
+        - geo.place.has_children
+        - geo.place.name_duplicate
+        - geo.country.schema_not_declared
+        - geo.country.level_in_use
+        - geo.scheme.code_duplicate
+        - geo.scheme.in_use
+        - geo.scheme.already_active
+        - geo.scheme.already_inactive
+        - geo.code.duplicate
+        - geo.code.current_exists
+        - geo.code.canonical_required
+        - geo.code.already_expired
+        - geo.code.ambiguous
+        - geo.name.duplicate
+        - geo.name.already_expired
+        - geo.name.official_not_expirable
+        - geo.correspondence.duplicate
+        - geo.correspondence.already_expired
+        - geo.succession.pending_review
+        - geo.succession.successor_not_active
+        - geo.succession.already_decided
+        - geo.succession.same_actor
+        - geo.succession.participant_changed
+        - geo.succession.participant_not_failed
+        - geo.address_review.already_resolved
+        - geo.postal_zone.code_duplicate
+        - geo.postal_zone.already_expired
+        - geo.source.code_duplicate
+        - geo.import.duplicate_file
+        - geo.import.not_ready
+        - geo.import.not_reviewed
+        - geo.import.stale
+        - geo.import.already_decided
+        - geo.import.same_actor
+    UnprocessableCode:
+      type: string
+      enum:
+        # ADR-0283 D4 v1.1.0 (G-219, G-1485): errores semánticos de una consulta; el type es /problems/filter-required, /problems/range-exceeded y /problems/limit-out-of-range.
+        - validation.filter_required
+        - validation.range_exceeded
+        - validation.limit_out_of_range
+        - geo.place.parent_not_found
+        - geo.place.parent_level_invalid
+        - geo.place.type_not_supported
+        - geo.scheme.system_managed
+        - geo.place.cycle
+        - geo.country.level_order_invalid
+        - geo.scheme.unknown
+        - geo.scheme.not_applicable
+        - geo.scheme.code_invalid
+        - geo.scheme.country_unknown
+        - geo.code.invalid_format
+        - geo.code.country_mismatch
+        - geo.code.hierarchy_mismatch
+        - geo.correspondence.code_unknown
+        - geo.correspondence.self_reference
+        - geo.succession.participants_invalid
+        - geo.address_review.target_invalid
+        - geo.trade_location.function_deprecated
+        - geo.trade_location.not_trade_location
+        - geo.postal_zone.not_used_by_country
+        - geo.postal_zone.invalid_format
+        - geo.postal_zone.place_country_mismatch
+        - geo.postal_zone.place_unknown
+        - geo.source.unknown
+        - geo.source.evidence_required
+        - geo.import.file_unsupported
+        - geo.import.diff_not_found
+
+    # --- Comunes ---
+    CreatedResponse:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: '#/components/schemas/Version' }
+      example: { id: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e150101, version: 1 }
+    ReasonRequest:
+      type: object
+      properties:
+        reason: { $ref: '#/components/schemas/Reason' }
+    RequiredReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    ExpireRequest:
+      type: object
+      properties:
+        validTo:
+          type: string
+          format: date
+          description: Por defecto, hoy. Debe ser ≥ validFrom.
+        reason: { $ref: '#/components/schemas/Reason' }
+    CodeRef:
+      type: object
+      required: [schemeCode, value]
+      properties:
+        schemeCode: { $ref: '#/components/schemas/SchemeCode' }
+        value: { $ref: '#/components/schemas/CodeValue' }
+    SourceRef:
+      type: object
+      required: [code]
+      properties:
+        code: { $ref: '#/components/schemas/SourceCode' }
+        version:
+          type: [string, 'null']
+          maxLength: 50
+    LicenseInfo:
+      type: object
+      required: [redistribution]
+      properties:
+        redistribution: { $ref: '#/components/schemas/Redistribution' }
+        attributionText:
+          type: [string, 'null']
+          maxLength: 500
+    Audit:
+      type: object
+      properties:
+        createdAt: { $ref: '#/components/schemas/Instant' }
+        createdBy: { $ref: '#/components/schemas/Actor' }
+        updatedAt: { $ref: '#/components/schemas/Instant' }
+        updatedBy: { $ref: '#/components/schemas/Actor' }
+    CursorInfo:
+      type: object
+      description: Envoltorio de la paginación por cursor (ADR-0261 D5). Sin total.
+      required: [nextCursor, hasMore]
+      properties:
+        nextCursor: { type: [string, 'null'], description: Cursor de la página siguiente; null si no hay más. }
+        hasMore: { type: boolean }
+    PagingFields:
+      type: object
+      required: [page, pageSize, totalCount, totalPages]
+      properties:
+        page: { type: integer, format: int32, minimum: 1 }
+        pageSize: { type: integer, format: int32, minimum: 1, maximum: 100 }
+        totalCount: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, format: int32, minimum: 0 }
+
+    # --- Lugares ---
+    PlaceRef:
+      type: object
+      description: Vista mínima de un antepasado, sucesor o lugar asociado.
+      required: [id, type, officialName]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/PlaceType' }
+        level:
+          type: [integer, 'null']
+          minimum: 0
+          maximum: 6
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        canonicalCode:
+          oneOf:
+            - $ref: '#/components/schemas/CodeRef'
+            - type: 'null'
+        status: { $ref: '#/components/schemas/PlaceStatus' }
+    GeoReference:
+      type: object
+      required: [latitude, longitude, precision, source]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        precision: { $ref: '#/components/schemas/GeoPrecision' }
+        isProposed:
+          type: boolean
+          default: false
+          description: Reservado para la geocodificación de la etapa posterior; hoy siempre false.
+        source: { $ref: '#/components/schemas/SourceRef' }
+        license: { $ref: '#/components/schemas/LicenseInfo' }
+    GeoReferenceInput:
+      type: object
+      required: [latitude, longitude, precision, sourceCode]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        precision: { $ref: '#/components/schemas/GeoPrecision' }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+    PlaceNameItem:
+      type: object
+      required: [nameId, name, languageCode, kind, isPreferred, validFrom, isCurrent]
+      properties:
+        nameId: { type: string, format: uuid }
+        name: { $ref: '#/components/schemas/PlaceName' }
+        languageCode: { $ref: '#/components/schemas/LanguageCode' }
+        kind: { $ref: '#/components/schemas/NameKind' }
+        isPreferred: { type: boolean }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isCurrent: { type: boolean }
+        source: { $ref: '#/components/schemas/SourceRef' }
+        license: { $ref: '#/components/schemas/LicenseInfo' }
+    PlaceNameList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlaceNameItem' }
+    OfficialCode:
+      type: object
+      required: [codeId, schemeCode, value, authority, isCanonical, validFrom, isCurrent]
+      properties:
+        codeId: { type: string, format: uuid }
+        schemeCode: { $ref: '#/components/schemas/SchemeCode' }
+        value: { $ref: '#/components/schemas/CodeValue' }
+        authority: { type: string, maxLength: 100 }
+        isCanonical: { type: boolean }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isCurrent: { type: boolean }
+        source: { $ref: '#/components/schemas/SourceRef' }
+        license: { $ref: '#/components/schemas/LicenseInfo' }
+        importId: { type: [string, 'null'], format: uuid }
+    OfficialCodeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OfficialCode' }
+    TradeLocationInfo:
+      type: object
+      required: [functions, usableInTradeDocuments, origin]
+      properties:
+        unLocode:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}$'
+          description: Nulo en un lugar propio ORG-SITE.
+        siteCode:
+          type: [string, 'null']
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}-[A-Z0-9]{1,10}$'
+        siteKind:
+          oneOf:
+            - $ref: '#/components/schemas/SiteKind'
+            - type: 'null'
+        functions:
+          type: array
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/TradeFunction' }
+        uneceStatus:
+          oneOf:
+            - $ref: '#/components/schemas/UneceStatus'
+            - type: 'null'
+        uneceStatusDate: { type: [string, 'null'], format: date }
+        iataCode:
+          type: [string, 'null']
+          pattern: '^[A-Z]{3}$'
+        usableInTradeDocuments:
+          type: boolean
+          description: Derivado (RN-GEO-08); los lugares propios heredan el de su padre.
+        siteCount: { type: integer, minimum: 0 }
+        origin: { $ref: '#/components/schemas/TradeOrigin' }
+    SuccessionRef:
+      type: object
+      required: [successionId, type, status, role, effectiveOn]
+      properties:
+        successionId: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/SuccessionType' }
+        status: { $ref: '#/components/schemas/SuccessionStatus' }
+        role: { $ref: '#/components/schemas/ParticipantRole' }
+        effectiveOn: { type: string, format: date }
+    Place:
+      description: Ficha de lugar. minimal trae los campos obligatorios; path añade la jerarquía; full, el resto.
+      allOf:
+        - type: object
+          required: [id, type, status, countryCode, officialName, version]
+          properties:
+            id: { type: string, format: uuid }
+            type: { $ref: '#/components/schemas/PlaceType' }
+            status: { $ref: '#/components/schemas/PlaceStatus' }
+            countryCode: { $ref: '#/components/schemas/CountryCode' }
+            level:
+              type: [integer, 'null']
+              minimum: 0
+              maximum: 6
+              description: 0 = país; nulo en lugares de comercio.
+            levelLabel: { type: [string, 'null'], maxLength: 100 }
+            officialName: { $ref: '#/components/schemas/PlaceName' }
+            canonicalCode:
+              oneOf:
+                - $ref: '#/components/schemas/CodeRef'
+                - type: 'null'
+            parentId: { type: [string, 'null'], format: uuid }
+            path: { $ref: '#/components/schemas/PlacePath' }
+            displayPath: { type: string, maxLength: 1000 }
+            ancestors:
+              type: array
+              items: { $ref: '#/components/schemas/PlaceRef' }
+            validFrom: { type: string, format: date }
+            validTo: { type: [string, 'null'], format: date }
+            isCurrent: { type: boolean }
+            names:
+              type: array
+              items: { $ref: '#/components/schemas/PlaceNameItem' }
+            codes:
+              type: array
+              items: { $ref: '#/components/schemas/OfficialCode' }
+            geoReference:
+              oneOf:
+                - $ref: '#/components/schemas/GeoReference'
+                - type: 'null'
+            tradeLocation:
+              oneOf:
+                - $ref: '#/components/schemas/TradeLocationInfo'
+                - type: 'null'
+            successions:
+              type: array
+              items: { $ref: '#/components/schemas/SuccessionRef' }
+            childCount: { type: integer, minimum: 0 }
+            license: { $ref: '#/components/schemas/LicenseInfo' }
+            redactedSchemes:
+              type: array
+              description: Esquemas omitidos por licencia para un cliente de distribución externa (G-623).
+              items: { $ref: '#/components/schemas/SchemeCode' }
+            version: { $ref: '#/components/schemas/Version' }
+        - $ref: '#/components/schemas/Audit'
+    PlaceSummary:
+      type: object
+      required: [id, type, status, countryCode, officialName, displayPath, version]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/PlaceType' }
+        status: { $ref: '#/components/schemas/PlaceStatus' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        level: { type: [integer, 'null'], minimum: 0, maximum: 6 }
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        matchedName:
+          type: [string, 'null']
+          maxLength: 200
+          description: Nombre alternativo que coincidió con la búsqueda, si no es el oficial.
+        canonicalCode:
+          oneOf:
+            - $ref: '#/components/schemas/CodeRef'
+            - type: 'null'
+        parentId: { type: [string, 'null'], format: uuid }
+        path: { $ref: '#/components/schemas/PlacePath' }
+        displayPath: { type: string, maxLength: 1000 }
+        redactedSchemes:
+          type: array
+          items: { $ref: '#/components/schemas/SchemeCode' }
+        version: { $ref: '#/components/schemas/Version' }
+    PlacePage:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/PlacePageItems'
+            - $ref: '#/components/schemas/PagingFields'
+        - allOf:
+            - $ref: '#/components/schemas/PlacePageItems'
+            - $ref: '#/components/schemas/CursorInfo'
+    PlacePageItems:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PlaceSummary' }
+    PlaceResolution:
+      type: object
+      required: [place, resolution]
+      properties:
+        place: { $ref: '#/components/schemas/Place' }
+        resolution:
+          type: object
+          required: [matchedCode, placeStatus, successors]
+          properties:
+            matchedCode: { $ref: '#/components/schemas/OfficialCode' }
+            placeStatus: { $ref: '#/components/schemas/PlaceStatus' }
+            successors:
+              type: array
+              items: { $ref: '#/components/schemas/PlaceRef' }
+    RegisterPlaceRequest:
+      type: object
+      required: [type, parentId, officialName, sourceCode]
+      if:
+        properties: { type: { const: AdministrativeDivision } }
+      then:
+        required: [canonicalCode]
+      properties:
+        type:
+          type: string
+          enum: [AdministrativeDivision, Locality]
+          description: >-
+            Locality (D-1044) nace sin código canónico; su padre es el país o una división y su segmento de ruta sale del
+            nombre (sin tildes, en mayúsculas y con guiones; sufijo -2, -3… si un hermano ya lo usa).
+        parentId: { type: string, format: uuid }
+        canonicalCode:
+          description: >-
+            Obligatorio en AdministrativeDivision. Una localidad no lleva código canónico (G-1473, D-1044): si llega, se valida su
+            forma y el alta responde 422 geo.scheme.not_applicable.
+          oneOf:
+            - { $ref: '#/components/schemas/CodeRef' }
+            - { type: 'null' }
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        languageCode: { $ref: '#/components/schemas/LanguageCode' }
+        validFrom: { type: string, format: date }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+      example:
+        type: AdministrativeDivision
+        parentId: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e6f1501
+        canonicalCode: { schemeCode: UBIGEO-INEI, value: '150101' }
+        officialName: Lima
+        validFrom: '1821-01-01'
+        sourceCode: INEI
+        sourceVersion: Ubigeo INEI 2026
+    CorrectOfficialNameRequest:
+      type: object
+      required: [languageCode, officialName, reason]
+      properties:
+        languageCode: { $ref: '#/components/schemas/LanguageCode' }
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    AddNameRequest:
+      type: object
+      required: [name, languageCode, kind, sourceCode]
+      properties:
+        name: { $ref: '#/components/schemas/PlaceName' }
+        languageCode: { $ref: '#/components/schemas/LanguageCode' }
+        kind: { $ref: '#/components/schemas/AddableNameKind' }
+        isPreferred: { type: boolean, default: false }
+        validFrom: { type: string, format: date }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+      example: { name: Cuzco, languageCode: es, kind: Alternative, isPreferred: false, sourceCode: ORG }
+    MovePlaceRequest:
+      type: object
+      required: [newParentId, reason]
+      properties:
+        newParentId: { type: string, format: uuid }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+    AddCodeRequest:
+      type: object
+      required: [schemeCode, value, sourceCode]
+      properties:
+        schemeCode: { $ref: '#/components/schemas/SchemeCode' }
+        value: { $ref: '#/components/schemas/CodeValue' }
+        validFrom: { type: string, format: date }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+      example: { schemeCode: ISO-3166-2, value: PE-LMA, sourceCode: ISO, sourceVersion: OBP 2026-10-24 }
+    HistoryEntry:
+      type: object
+      required: [entryId, occurredAt, actor, action, placeVersion]
+      properties:
+        entryId: { type: string, format: uuid }
+        occurredAt: { $ref: '#/components/schemas/Instant' }
+        actor: { $ref: '#/components/schemas/Actor' }
+        action:
+          type: string
+          enum: [Created, Renamed, NamesChanged, CodesChanged, Deactivated, Reactivated, Moved, GeoReferenceChanged, TradeAttributesChanged, Succeeded]
+        placeVersion: { $ref: '#/components/schemas/Version' }
+        reason: { type: [string, 'null'], maxLength: 500 }
+        source:
+          oneOf:
+            - $ref: '#/components/schemas/SourceRef'
+            - type: 'null'
+        importId: { type: [string, 'null'], format: uuid }
+        successionId: { type: [string, 'null'], format: uuid }
+    HistoryPage:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/HistoryPageItems'
+            - $ref: '#/components/schemas/PagingFields'
+        - allOf:
+            - $ref: '#/components/schemas/HistoryPageItems'
+            - $ref: '#/components/schemas/CursorInfo'
+    HistoryPageItems:
+      type: object
+      required: [items, successions]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryEntry' }
+        successions:
+          type: array
+          items: { $ref: '#/components/schemas/SuccessionRef' }
+
+    # --- Países ---
+    TerritorialSchemaSummary:
+      type: object
+      required: [declared, levelCount]
+      properties:
+        declared: { type: boolean }
+        levelCount: { type: integer, minimum: 0, maximum: 6 }
+        usesPostalCode: { type: [boolean, 'null'] }
+        version:
+          oneOf:
+            - $ref: '#/components/schemas/Version'
+            - type: 'null'
+    CountrySummary:
+      type: object
+      required: [placeId, alpha2, alpha3, numeric, officialName, status, version]
+      properties:
+        placeId: { type: string, format: uuid }
+        alpha2: { $ref: '#/components/schemas/CountryCode' }
+        alpha3: { type: string, pattern: '^[A-Z]{3}$' }
+        numeric: { type: string, pattern: '^[0-9]{3}$' }
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        englishName: { type: [string, 'null'], maxLength: 200 }
+        status: { $ref: '#/components/schemas/PlaceStatus' }
+        levelCount: { type: integer, minimum: 0, maximum: 6 }
+        version: { $ref: '#/components/schemas/Version' }
+    CountryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CountrySummary' }
+      example:
+        items:
+          - placeId: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e6f1b01
+            alpha2: PE
+            alpha3: PER
+            numeric: '604'
+            officialName: Perú
+            englishName: Peru
+            status: Active
+            levelCount: 3
+            version: 2
+    Country:
+      allOf:
+        - $ref: '#/components/schemas/CountrySummary'
+        - type: object
+          required: [territorialSchema]
+          properties:
+            validFrom: { type: string, format: date }
+            validTo: { type: [string, 'null'], format: date }
+            codes:
+              type: array
+              items: { $ref: '#/components/schemas/OfficialCode' }
+            territorialSchema: { $ref: '#/components/schemas/TerritorialSchemaSummary' }
+        - $ref: '#/components/schemas/Audit'
+    RegisterCountryRequest:
+      type: object
+      required: [alpha2, alpha3, numeric, officialName, sourceCode]
+      properties:
+        alpha2: { $ref: '#/components/schemas/CountryCode' }
+        alpha3: { type: string, pattern: '^[A-Z]{3}$' }
+        numeric: { type: string, pattern: '^[0-9]{3}$' }
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        englishName: { type: string, minLength: 1, maxLength: 200 }
+        validFrom: { type: string, format: date }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+      example:
+        alpha2: PE
+        alpha3: PER
+        numeric: '604'
+        officialName: Perú
+        englishName: Peru
+        sourceCode: ISO
+        sourceVersion: OBP 2026-10-24
+    UpdateCountryRequest:
+      type: object
+      required: [officialName]
+      properties:
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        englishName: { type: [string, 'null'], maxLength: 200 }
+    TerritorialLevel:
+      type: object
+      required: [order, canonicalLabel, localLabel, canonicalSchemeCode, isAddressLevel]
+      properties:
+        order: { type: integer, minimum: 1, maximum: 6 }
+        canonicalLabel: { $ref: '#/components/schemas/CanonicalLabel' }
+        localLabel: { type: string, minLength: 1, maxLength: 100 }
+        canonicalSchemeCode: { $ref: '#/components/schemas/SchemeCode' }
+        isAddressLevel: { type: boolean }
+        placeCount:
+          type: integer
+          minimum: 0
+          readOnly: true
+    TerritorialSchemaInput:
+      type: object
+      required: [levels, usesPostalCode]
+      properties:
+        levels:
+          type: array
+          maxItems: 6
+          items: { $ref: '#/components/schemas/TerritorialLevel' }
+        usesPostalCode: { type: boolean }
+        postalCodePattern:
+          type: [string, 'null']
+          maxLength: 200
+          description: Obligatorio si usesPostalCode es true.
+      example:
+        levels:
+          - { order: 1, canonicalLabel: ADM1, localLabel: Departamento, canonicalSchemeCode: UBIGEO-INEI, isAddressLevel: false }
+          - { order: 2, canonicalLabel: ADM2, localLabel: Provincia, canonicalSchemeCode: UBIGEO-INEI, isAddressLevel: false }
+          - { order: 3, canonicalLabel: ADM3, localLabel: Distrito, canonicalSchemeCode: UBIGEO-INEI, isAddressLevel: true }
+        usesPostalCode: true
+        postalCodePattern: '^[0-9]{5}$'
+    TerritorialSchema:
+      allOf:
+        - $ref: '#/components/schemas/TerritorialSchemaInput'
+        - type: object
+          required: [countryCode, version]
+          properties:
+            countryCode: { $ref: '#/components/schemas/CountryCode' }
+            version: { $ref: '#/components/schemas/Version' }
+        - $ref: '#/components/schemas/Audit'
+
+    # --- Correspondencias ---
+    Correspondence:
+      allOf:
+        - type: object
+          required: [id, from, to, kind, validFrom, isCurrent, version]
+          properties:
+            id: { type: string, format: uuid }
+            from: { $ref: '#/components/schemas/CodeRef' }
+            to: { $ref: '#/components/schemas/CodeRef' }
+            kind: { $ref: '#/components/schemas/CorrespondenceKind' }
+            validFrom: { type: string, format: date }
+            validTo: { type: [string, 'null'], format: date }
+            isCurrent: { type: boolean }
+            note: { type: [string, 'null'], maxLength: 500 }
+            source: { $ref: '#/components/schemas/SourceRef' }
+            version: { $ref: '#/components/schemas/Version' }
+        - $ref: '#/components/schemas/Audit'
+    CorrespondencePage:
+      allOf:
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/Correspondence' }
+        - $ref: '#/components/schemas/CursorInfo'
+    RegisterCorrespondenceRequest:
+      type: object
+      required: [from, to, kind, sourceCode]
+      properties:
+        from: { $ref: '#/components/schemas/CodeRef' }
+        to: { $ref: '#/components/schemas/CodeRef' }
+        kind: { $ref: '#/components/schemas/CorrespondenceKind' }
+        validFrom: { type: string, format: date }
+        note: { type: string, maxLength: 500 }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+      example:
+        from: { schemeCode: UBIGEO-INEI, value: '1501' }
+        to: { schemeCode: ISO-3166-2, value: PE-LMA }
+        kind: Equivalent
+        sourceCode: ORG
+
+    # --- Sucesiones ---
+    ParticipantInput:
+      type: object
+      required: [placeId, role]
+      properties:
+        placeId: { type: string, format: uuid }
+        role: { $ref: '#/components/schemas/ParticipantRole' }
+        continues:
+          type: boolean
+          description: Solo en Predecessor; true si el lugar sigue Active tras la sucesión.
+        newParentId:
+          type: [string, 'null']
+          format: uuid
+          description: Solo en Reassignment (Subject).
+        newCode:
+          oneOf:
+            - $ref: '#/components/schemas/CodeRef'
+            - type: 'null'
+          description: Solo en Recoding (Subject).
+        newOfficialName:
+          type: [string, 'null']
+          maxLength: 200
+          description: Solo en Rename (Subject).
+    Participant:
+      allOf:
+        - $ref: '#/components/schemas/ParticipantInput'
+        - type: object
+          required: [id, place]
+          properties:
+            id:
+              type: string
+              format: uuid
+              description: Id del participante; lo usa SU-08 (0.8.0).
+            place: { $ref: '#/components/schemas/PlaceRef' }
+            appliedAt:
+              oneOf:
+                - $ref: '#/components/schemas/Instant'
+                - type: 'null'
+            attempts:
+              type: integer
+              minimum: 0
+              description: Intentos fallidos de la aplicación de este participante (0 si no falló).
+            failedAt:
+              description: Con valor, fallo terminal; agotó el tope de intentos y la aplicación ya no lo reintenta (propuesta, G-1026).
+              oneOf:
+                - $ref: '#/components/schemas/Instant'
+                - type: 'null'
+            failureReason:
+              type: [string, 'null']
+              maxLength: 100
+              description: Código estable del último fallo (un code de §6.1 o server.unexpected_error); nunca el mensaje.
+    ProposeSuccessionRequest:
+      type: object
+      required: [type, legalAct, effectiveOn, participants]
+      properties:
+        type: { $ref: '#/components/schemas/SuccessionType' }
+        legalAct: { type: string, minLength: 1, maxLength: 300 }
+        effectiveOn: { type: string, format: date }
+        participants:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: { $ref: '#/components/schemas/ParticipantInput' }
+        note: { type: string, maxLength: 500 }
+      example:
+        type: Split
+        legalAct: Ley N.° 00000 (ilustrativa)
+        effectiveOn: '2027-01-01'
+        participants:
+          - { placeId: 0d4e2f6a-1b3c-4d5e-8f70-9a1b2c3d4e01, role: Predecessor, continues: true }
+          - { placeId: 0d4e2f6a-1b3c-4d5e-8f70-9a1b2c3d4e02, role: Successor }
+        note: Segregación de un distrito nuevo
+    SuccessionSummary:
+      type: object
+      required: [id, type, status, legalAct, effectiveOn, participantCount, version]
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: '#/components/schemas/SuccessionType' }
+        status: { $ref: '#/components/schemas/SuccessionStatus' }
+        legalAct: { type: string, maxLength: 300 }
+        effectiveOn: { type: string, format: date }
+        participantCount: { type: integer, minimum: 1 }
+        appliedParticipantCount: { type: integer, minimum: 0 }
+        affectedAddressCount: { type: [integer, 'null'], minimum: 0 }
+        version: { $ref: '#/components/schemas/Version' }
+    SuccessionPage:
+      allOf:
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SuccessionSummary' }
+        - $ref: '#/components/schemas/CursorInfo'
+    Succession:
+      allOf:
+        - $ref: '#/components/schemas/SuccessionSummary'
+        - type: object
+          required: [participants]
+          properties:
+            note: { type: [string, 'null'], maxLength: 500 }
+            participants:
+              type: array
+              items: { $ref: '#/components/schemas/Participant' }
+            proposedAt: { $ref: '#/components/schemas/Instant' }
+            proposedBy: { $ref: '#/components/schemas/Actor' }
+            decidedAt:
+              oneOf:
+                - $ref: '#/components/schemas/Instant'
+                - type: 'null'
+            decidedBy: { type: [string, 'null'], maxLength: 200 }
+            decisionReason: { type: [string, 'null'], maxLength: 500 }
+            importId: { type: [string, 'null'], format: uuid }
+    AffectedAddress:
+      type: object
+      description: Solo identificadores; nunca calle ni número (ADR-0193).
+      required: [reviewId, ownerType, partyId, currentPlaceId, candidatePlaceIds, reviewStatus]
+      properties:
+        reviewId: { type: string, format: uuid }
+        ownerType: { $ref: '#/components/schemas/AddressOwnerType' }
+        partyId: { type: string, format: uuid }
+        establishmentId: { type: [string, 'null'], format: uuid }
+        currentPlaceId: { type: string, format: uuid }
+        candidatePlaceIds:
+          type: array
+          minItems: 1
+          items: { type: string, format: uuid }
+        reviewStatus: { $ref: '#/components/schemas/AddressReviewStatus' }
+        targetPlaceId: { type: [string, 'null'], format: uuid }
+        resolvedAt:
+          oneOf:
+            - $ref: '#/components/schemas/Instant'
+            - type: 'null'
+        resolvedBy: { type: [string, 'null'], maxLength: 200 }
+        reason: { type: [string, 'null'], maxLength: 500 }
+    AffectedAddressPage:
+      allOf:
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/AffectedAddress' }
+        - $ref: '#/components/schemas/CursorInfo'
+    SuccessionApprovalResult:
+      type: object
+      required: [successionId, status, version, affectedAddresses]
+      properties:
+        successionId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/SuccessionStatus' }
+        version: { $ref: '#/components/schemas/Version' }
+        affectedAddresses:
+          type: object
+          required: [totalCount, items]
+          properties:
+            totalCount: { type: integer, minimum: 0 }
+            items:
+              type: array
+              maxItems: 100
+              items: { $ref: '#/components/schemas/AffectedAddress' }
+            next:
+              type: [string, 'null']
+              format: uri-reference
+              description: SU-06 con limit=100 y el cursor siguiente (0.6.0); null si no hay más.
+      example:
+        successionId: 5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d
+        status: Approved
+        version: 2
+        affectedAddresses:
+          totalCount: 1
+          items:
+            - reviewId: e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b
+              ownerType: Establishment
+              partyId: 0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11
+              establishmentId: 7e2c4a91-3d5b-4f60-8a17-b9c0d2e4f681
+              currentPlaceId: 0d4e2f6a-1b3c-4d5e-8f70-9a1b2c3d4e01
+              candidatePlaceIds: [0d4e2f6a-1b3c-4d5e-8f70-9a1b2c3d4e01, 0d4e2f6a-1b3c-4d5e-8f70-9a1b2c3d4e02]
+              reviewStatus: Pending
+          next: null
+    ResolveAffectedAddressRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { $ref: '#/components/schemas/AddressReviewDecision' }
+        targetPlaceId:
+          type: string
+          format: uuid
+          description: Obligatorio con Reassign; debe ser un candidato.
+        reason: { $ref: '#/components/schemas/Reason' }
+
+    # --- Comercio exterior ---
+    TradeLocationSummary:
+      allOf:
+        - $ref: '#/components/schemas/PlaceSummary'
+        - type: object
+          required: [tradeLocation]
+          properties:
+            tradeLocation: { $ref: '#/components/schemas/TradeLocationInfo' }
+    TradeLocationPage:
+      allOf:
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/TradeLocationSummary' }
+        - $ref: '#/components/schemas/CursorInfo'
+    TradeLocation:
+      allOf:
+        - $ref: '#/components/schemas/Place'
+        - type: object
+          required: [tradeLocation]
+          properties:
+            tradeLocation: { $ref: '#/components/schemas/TradeLocationInfo' }
+      example:
+        id: 7c1d9e2a-4b3f-4a6e-8d50-2e9f1a6c0c11
+        type: TradeLocation
+        status: Active
+        countryCode: PE
+        level: null
+        officialName: Callao
+        canonicalCode: { schemeCode: UN-LOCODE, value: PECLL }
+        parentId: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e070101
+        path: PE/07/0701/070101/PECLL
+        displayPath: Callao › Callao › Callao › Callao › Perú
+        tradeLocation:
+          unLocode: PECLL
+          functions: [SEAPORT, ROAD, AIRPORT]
+          uneceStatus: AI
+          uneceStatusDate: '2025-01-01'
+          iataCode: null
+          usableInTradeDocuments: true
+          siteCount: 1
+          origin: Unece
+        version: 1
+    TradeLocationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TradeLocationSummary' }
+    RegisterTradeLocationRequest:
+      type: object
+      required: [unLocode, officialName, parentId, functions, uneceStatus, uneceStatusDate, sourceCode, reason]
+      properties:
+        unLocode: { type: string, pattern: '^[A-Z]{2}[A-Z2-9]{3}$' }
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        nameWithoutDiacritics: { type: string, maxLength: 200 }
+        parentId: { type: string, format: uuid }
+        functions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/TradeFunction' }
+        uneceStatus: { $ref: '#/components/schemas/UneceStatus' }
+        uneceStatusDate: { type: string, format: date }
+        iataCode: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+        geoReference:
+          oneOf:
+            - $ref: '#/components/schemas/GeoReferenceInput'
+            - type: 'null'
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+        reason: { $ref: '#/components/schemas/Reason' }
+      example:
+        unLocode: PEPAI
+        officialName: Paita
+        nameWithoutDiacritics: Paita
+        parentId: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e200501
+        functions: [SEAPORT]
+        uneceStatus: AI
+        uneceStatusDate: '2025-01-01'
+        iataCode: null
+        geoReference: { latitude: -5.08, longitude: -81.11, precision: Locality, sourceCode: UNECE }
+        sourceCode: UNECE
+        sourceVersion: UN/LOCODE 2025-1
+        reason: Puerto aún no publicado por UNECE
+    UpdateTradeAttributesRequest:
+      type: object
+      required: [functions, uneceStatus, reason]
+      properties:
+        functions:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/TradeFunction' }
+        uneceStatus: { $ref: '#/components/schemas/UneceStatus' }
+        uneceStatusDate: { type: string, format: date, description: 'Ausente, se conserva la fecha vigente.' }
+        iataCode: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+        reason: { $ref: '#/components/schemas/Reason' }
+    RegisterSiteRequest:
+      type: object
+      required: [siteCode, officialName, siteKind]
+      properties:
+        siteCode:
+          type: string
+          pattern: '^[A-Z]{2}[A-Z2-9]{3}-[A-Z0-9]{1,10}$'
+          description: Empieza por el UN/LOCODE del padre (RN-GEO-09).
+        officialName: { $ref: '#/components/schemas/PlaceName' }
+        siteKind: { $ref: '#/components/schemas/SiteKind' }
+        geoReference:
+          oneOf:
+            - $ref: '#/components/schemas/GeoReferenceInput'
+            - type: 'null'
+      example: { siteCode: PECLL-DT01, officialName: Depósito temporal Organización Callao, siteKind: TemporaryWarehouse, geoReference: null }
+
+    # --- Zonas postales ---
+    PostalZone:
+      allOf:
+        - type: object
+          required: [id, countryCode, code, validFrom, isCurrent, places, version]
+          properties:
+            id: { type: string, format: uuid }
+            countryCode: { $ref: '#/components/schemas/CountryCode' }
+            code: { type: string, minLength: 1, maxLength: 20 }
+            validFrom: { type: string, format: date }
+            validTo: { type: [string, 'null'], format: date }
+            isCurrent: { type: boolean }
+            places:
+              type: array
+              items: { $ref: '#/components/schemas/PlaceRef' }
+            source: { $ref: '#/components/schemas/SourceRef' }
+            license: { $ref: '#/components/schemas/LicenseInfo' }
+            version: { $ref: '#/components/schemas/Version' }
+        - $ref: '#/components/schemas/Audit'
+    PostalZonePage:
+      allOf:
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/PostalZone' }
+        - $ref: '#/components/schemas/CursorInfo'
+    RegisterPostalZoneRequest:
+      type: object
+      required: [countryCode, code, placeIds, sourceCode]
+      properties:
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        code: { type: string, minLength: 1, maxLength: 20 }
+        placeIds:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+        validFrom: { type: string, format: date }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+      example: { countryCode: PE, code: '15001', placeIds: [3f2b6c1e-0a4d-4e8b-9c71-5d2a8e150101], sourceCode: SERPOST }
+    ReplacePostalZonePlacesRequest:
+      type: object
+      required: [placeIds]
+      properties:
+        placeIds:
+          type: array
+          maxItems: 500
+          uniqueItems: true
+          items: { type: string, format: uuid }
+
+    # --- Importaciones ---
+    ImportMetadata:
+      type: object
+      required: [sourceCode, sourceVersion, dataCutoffDate, format]
+      properties:
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, minLength: 1, maxLength: 50 }
+        dataCutoffDate: { type: string, format: date }
+        format: { $ref: '#/components/schemas/ImportFormat' }
+        countryCode:
+          oneOf:
+            - $ref: '#/components/schemas/CountryCode'
+            - type: 'null'
+      example: { sourceCode: UNECE, sourceVersion: UN/LOCODE 2025-1, dataCutoffDate: '2025-01-01', format: UNLOCODE_CSV, countryCode: PE }
+    ImportUploadForm:
+      type: object
+      required: [file, metadata]
+      properties:
+        file:
+          type: string
+          contentMediaType: application/octet-stream
+          description: Archivo tal cual; máximo propuesto 50 MB.
+        metadata: { $ref: '#/components/schemas/ImportMetadata' }
+    ImportCounts:
+      type: object
+      required: [added, changed, removed, successionProposed, errors, pendingDecisions, applied, failed]
+      properties:
+        added: { type: integer, minimum: 0 }
+        changed: { type: integer, minimum: 0 }
+        removed: { type: integer, minimum: 0 }
+        successionProposed: { type: integer, minimum: 0 }
+        errors: { type: integer, minimum: 0 }
+        pendingDecisions: { type: integer, minimum: 0 }
+        applied: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+    ImportBatch:
+      type: object
+      required: [id, sourceCode, sourceVersion, dataCutoffDate, format, fileName, fileSha256, fileSizeBytes, status, counts, uploadedAt, uploadedBy, version]
+      properties:
+        id: { type: string, format: uuid }
+        sourceCode: { $ref: '#/components/schemas/SourceCode' }
+        sourceVersion: { type: string, maxLength: 50 }
+        dataCutoffDate: { type: string, format: date }
+        format: { $ref: '#/components/schemas/ImportFormat' }
+        countryCode:
+          oneOf:
+            - $ref: '#/components/schemas/CountryCode'
+            - type: 'null'
+        fileName: { type: string, maxLength: 260 }
+        fileSha256: { $ref: '#/components/schemas/Sha256' }
+        fileSizeBytes: { type: integer, format: int64, minimum: 1 }
+        status: { $ref: '#/components/schemas/ImportStatus' }
+        counts: { $ref: '#/components/schemas/ImportCounts' }
+        uploadedAt: { $ref: '#/components/schemas/Instant' }
+        uploadedBy: { $ref: '#/components/schemas/Actor' }
+        decidedAt:
+          oneOf:
+            - $ref: '#/components/schemas/Instant'
+            - type: 'null'
+        decidedBy: { type: [string, 'null'], maxLength: 200 }
+        decisionReason: { type: [string, 'null'], maxLength: 500 }
+        failureReason:
+          type: [string, 'null']
+          maxLength: 500
+          description: Por qué el lote quedó Failed (archivo sin filas legibles); sin datos personales.
+        version: { $ref: '#/components/schemas/Version' }
+    ImportBatchPage:
+      allOf:
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ImportBatch' }
+        - $ref: '#/components/schemas/CursorInfo'
+    ImportAccepted:
+      type: object
+      required: [id, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/ImportStatus' }
+        version: { $ref: '#/components/schemas/Version' }
+      example: { id: 9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d, status: Received, version: 1 }
+    ImportDiff:
+      type: object
+      required: [id, lineNumber, kind, requiresDecision, applyStatus]
+      properties:
+        id: { type: string, format: uuid }
+        lineNumber: { type: integer, minimum: 0, description: 'Línea del archivo; 0 en una baja (Removed), que no tiene línea.' }
+        kind: { $ref: '#/components/schemas/DiffKind' }
+        targetPlaceId: { type: [string, 'null'], format: uuid }
+        schemeCode:
+          oneOf:
+            - $ref: '#/components/schemas/SchemeCode'
+            - type: 'null'
+        codeValue: { type: [string, 'null'], maxLength: 35 }
+        before:
+          description: Campos que cambian, con su valor actual (todos en una baja).
+          oneOf:
+            - $ref: '#/components/schemas/ImportDiffValues'
+            - type: 'null'
+        after:
+          description: Campos que cambian, con el valor del archivo (todos en un alta).
+          oneOf:
+            - $ref: '#/components/schemas/ImportDiffValues'
+            - type: 'null'
+        requiresDecision: { type: boolean }
+        decision:
+          oneOf:
+            - $ref: '#/components/schemas/DiffDecision'
+            - type: 'null'
+        decidedBy: { type: [string, 'null'], maxLength: 200 }
+        applyStatus: { $ref: '#/components/schemas/DiffApplyStatus' }
+        applyError: { type: [string, 'null'], maxLength: 500 }
+    ImportDiffValues:
+      type: object
+      description: 'Valores de un lugar UN/LOCODE que compara la importación (UNLOCODE_CSV). Un campo que desaparece llega como null.'
+      properties:
+        officialName: { type: [string, 'null'], maxLength: 200 }
+        countryCode: { type: [string, 'null'], pattern: '^[A-Z]{2}$' }
+        functions:
+          type: [array, 'null']
+          items: { $ref: '#/components/schemas/TradeFunction' }
+        uneceStatus:
+          oneOf:
+            - $ref: '#/components/schemas/UneceStatus'
+            - type: 'null'
+        uneceStatusDate: { type: [string, 'null'], format: date }
+        iataCode: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+        origin:
+          oneOf:
+            - $ref: '#/components/schemas/TradeOrigin'
+            - type: 'null'
+        status:
+          oneOf:
+            - $ref: '#/components/schemas/PlaceStatus'
+            - type: 'null'
+        latitude: { type: [number, 'null'], minimum: -90, maximum: 90 }
+        longitude: { type: [number, 'null'], minimum: -180, maximum: 180 }
+    ImportDiffPage:
+      allOf:
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/ImportDiff' }
+        - $ref: '#/components/schemas/CursorInfo'
+    DiffDecisionsRequest:
+      type: object
+      required: [decisions]
+      properties:
+        decisions:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [diffId, decision]
+            properties:
+              diffId: { type: string, format: uuid }
+              decision: { $ref: '#/components/schemas/DiffDecision' }
+
+    # --- Catálogos ---
+    CodeSchemeInput:
+      type: object
+      required: [name, authority, appliesTo, valuePattern, maxLength, prefixRule, isCanonical, defaultSourceCode]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        authority: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: [string, 'null'], maxLength: 500 }
+        countryCode:
+          oneOf:
+            - $ref: '#/components/schemas/CountryCode'
+            - type: 'null'
+        appliesTo:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/PlaceType' }
+        valuePattern: { type: string, minLength: 1, maxLength: 200 }
+        maxLength: { type: integer, minimum: 1, maximum: 35 }
+        prefixRule: { $ref: '#/components/schemas/PrefixRule' }
+        isCanonical: { type: boolean }
+        defaultSourceCode: { $ref: '#/components/schemas/SourceCode' }
+    RegisterCodeSchemeRequest:
+      allOf:
+        - type: object
+          required: [code]
+          properties:
+            code: { $ref: '#/components/schemas/SchemeCode' }
+        - $ref: '#/components/schemas/CodeSchemeInput'
+    CodeScheme:
+      allOf:
+        - $ref: '#/components/schemas/RegisterCodeSchemeRequest'
+        - type: object
+          required: [isActive, codeCount, version]
+          properties:
+            isActive: { type: boolean }
+            codeCount: { type: integer, format: int64, minimum: 0 }
+            version: { $ref: '#/components/schemas/Version' }
+        - $ref: '#/components/schemas/Audit'
+    CodeSchemeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CodeScheme' }
+      example:
+        items:
+          - code: UBIGEO-INEI
+            name: Ubigeo del INEI
+            authority: INEI
+            description: Ubigeo canónico del Perú (D-048)
+            countryCode: PE
+            appliesTo: [AdministrativeDivision]
+            valuePattern: '^[0-9]{2}([0-9]{2}){0,2}$'
+            maxLength: 6
+            prefixRule: ParentValue
+            isCanonical: true
+            defaultSourceCode: INEI
+            isActive: true
+            codeCount: 2112
+            version: 1
+    RegisterSourceRequest:
+      type: object
+      required: [code, authority, licenseName]
+      properties:
+        code: { $ref: '#/components/schemas/SourceCode' }
+        authority: { type: string, minLength: 1, maxLength: 100 }
+        licenseName: { type: string, minLength: 1, maxLength: 200 }
+        licenseUrl: { type: [string, 'null'], format: uri, maxLength: 400 }
+        attributionText: { type: [string, 'null'], maxLength: 500 }
+    UpdateLicenseRequest:
+      type: object
+      required: [licenseName, redistribution]
+      properties:
+        licenseName: { type: string, minLength: 1, maxLength: 200 }
+        licenseUrl: { type: [string, 'null'], format: uri, maxLength: 400 }
+        redistribution: { $ref: '#/components/schemas/Redistribution' }
+        attributionText: { type: [string, 'null'], maxLength: 500 }
+        confirmedOn:
+          type: [string, 'null']
+          format: date
+          description: Obligatorio para pasar a redistribuible (geo.source.evidence_required).
+        evidenceRef:
+          type: [string, 'null']
+          maxLength: 400
+    Source:
+      allOf:
+        - $ref: '#/components/schemas/RegisterSourceRequest'
+        - type: object
+          required: [redistribution, version]
+          properties:
+            redistribution: { $ref: '#/components/schemas/Redistribution' }
+            confirmedOn: { type: [string, 'null'], format: date }
+            evidenceRef: { type: [string, 'null'], maxLength: 400 }
+            version: { $ref: '#/components/schemas/Version' }
+        - $ref: '#/components/schemas/Audit'
+    SourceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Source' }
+      example:
+        items:
+          - code: UNECE
+            authority: UNECE (UN/CEFACT)
+            licenseName: Términos de UNECE, contradictorios (G-616)
+            licenseUrl: https://unlocode.unece.org/terms
+            attributionText: null
+            redistribution: InternalOnly
+            confirmedOn: null
+            evidenceRef: null
+            version: 1

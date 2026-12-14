@@ -1,8 +1,9 @@
 import type { PartyRoleType } from '@mdm/contracts';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useMdmGateway } from './gateway-context.ts';
 import { ROLE_TYPES_KEY, mdmQueries } from './queries.ts';
+import { useLoadedItem, type LoadedItem } from './loaded-item.ts';
 
 /**
  * Caché de servidor del catálogo de tipos de rol (C-02, D-046). Cada tipo es su propio agregado con su versión: tras
@@ -34,27 +35,9 @@ export function useRoleTypeCache(): RoleTypeCache {
   );
 }
 
-export interface LoadedRoleType {
-  /** Versión con la que se abrió el formulario: la que viaja en `If-Match`. */
-  readonly version: number;
-  readonly reloading: boolean;
-  /** «Recargar y revisar»: lee el tipo nuevo y adopta su versión, sin tocar el borrador. */
-  readonly reload: () => Promise<PartyRoleType | null>;
-}
+export type LoadedRoleType = LoadedItem<PartyRoleType>;
 
 /** Versión cargada de un tipo de rol abierto en un formulario: no sigue a la caché (el servidor responde `412`). */
 export function useLoadedRoleType(type: PartyRoleType, cache: RoleTypeCache): LoadedRoleType {
-  const [version, setVersion] = useState(type.version);
-  const [reloading, setReloading] = useState(false);
-  const reload = useCallback(async () => {
-    setReloading(true);
-    try {
-      const fresh = await cache.reload(type.code);
-      if (fresh !== null) setVersion(fresh.version);
-      return fresh;
-    } finally {
-      setReloading(false);
-    }
-  }, [cache, type.code]);
-  return { version, reloading, reload };
+  return useLoadedItem(type.version, () => cache.reload(type.code));
 }

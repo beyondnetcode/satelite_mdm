@@ -1,4 +1,4 @@
-import { RUC_SCHEME_CODE, isValidRuc, normalizeIdentifierValue, type IdentifierScheme } from '@mdm/contracts';
+import { RUC_SCHEME_CODE, checkSchemeValue, isValidRuc, normalizeIdentifierValue, type IdentifierScheme } from '@mdm/contracts';
 
 /**
  * Reglas de campo que la interfaz anticipa antes de enviar (UX-MDM-001 §6.3). El servidor decide igualmente:
@@ -15,6 +15,12 @@ export type FieldIssue =
       readonly kind: 'pattern';
       readonly schemeCode: string;
       readonly schemeName: string;
+      /** `null`: el esquema solo valida la longitud. */
+      readonly pattern: string | null;
+      readonly minLength: number;
+      readonly maxLength: number;
+      readonly formatHint: string | null;
+      readonly example: string | null;
     }
   /** RUC con dígito verificador incorrecto (módulo 11). */
   | { readonly kind: 'check_digit' }
@@ -23,12 +29,10 @@ export type FieldIssue =
   | { readonly kind: 'before'; readonly from: string }
   /** La fecha cae fuera de `[from, to]` (término de un rol con «hasta» vigente, P-15). */
   | { readonly kind: 'out_of_range'; readonly from: string; readonly to: string }
-  /** No cumple el formato fijo del campo (anexo SUNAT, ubigeo, país). */
+  /** No cumple el formato fijo del campo (anexo SUNAT, lugar, país). */
   | { readonly kind: 'format' }
   /** El código ya está usado en lo cargado (`INV-PTY-08`). */
   | { readonly kind: 'taken' }
-  /** El dato no aplica con el resto del formulario (ubigeo fuera de Perú). */
-  | { readonly kind: 'not_applicable' }
   /** La otra organización de una relación es la propia (`INV-PTY-12`). */
   | { readonly kind: 'same_party'; readonly code: string }
   /** Se cruza con otro rol del mismo tipo (`INV-PTY-05`). */
@@ -75,18 +79,23 @@ export function checkDate(value: string, rule: DateRule): FieldIssue | null {
   return rule.notBefore !== null && isCivilDate(rule.notBefore) && value < rule.notBefore ? { kind: 'before', from: rule.notBefore } : null;
 }
 
-/** Valor del identificador (`INV-PTY-04`): obligatorio, hasta 50, patrón del esquema y dígito del RUC. */
+/** Valor del identificador (`INV-PTY-04`): obligatorio, hasta 50, patrón (si lo hay) y longitud del esquema, y dígito del RUC. */
 export function checkIdentifierValue(value: string, scheme: IdentifierScheme | undefined): FieldIssue | null {
   const normalized = normalizeIdentifierValue(value);
   if (normalized === '') return { kind: 'required' };
   if (normalized.length > 50) return { kind: 'too_long' };
   // Sin esquema elegido, el error lo dice el campo del esquema.
   if (scheme === undefined) return null;
-  if (!new RegExp(scheme.pattern).test(normalized))
+  if (checkSchemeValue(scheme, normalized) !== null)
     return {
       kind: 'pattern',
       schemeCode: scheme.code,
       schemeName: scheme.name,
+      pattern: scheme.pattern,
+      minLength: scheme.minLength,
+      maxLength: scheme.maxLength,
+      formatHint: scheme.formatHint,
+      example: scheme.example,
     };
   return scheme.code === RUC_SCHEME_CODE && !isValidRuc(normalized) ? { kind: 'check_digit' } : null;
 }

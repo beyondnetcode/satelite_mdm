@@ -5,7 +5,9 @@ import {
   parsePartyRoleType,
   parseParty,
   parsePartyPage,
+  problemFrom,
   withResponseValidation,
+  type Establishment,
   type MdmErrorCode,
   type OpenEstablishmentRequest,
   type Party,
@@ -15,17 +17,18 @@ import {
 } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock.ts';
+import { createGeoSeed } from './geo-seed.ts';
 import { MockMdmGateway } from './mock-gateway.ts';
 import { ORG_PARTY_ID } from './seed.ts';
 import { MdmMockStore } from './store.ts';
 
 const TODAY = '2026-10-24';
 
-function gateway(options: { readonly mode?: 'normal' | 'vacio' | 'error' } = {}) {
+function gateway(options: { readonly mode?: 'normal' | 'empty' | 'error' } = {}) {
   return new MockMdmGateway({ store: new MdmMockStore(), clock: fixedClock(TODAY), actor: 'prueba', ...options });
 }
 
-const QUERY: PartyQuery = { search: null, roleTypeCode: null, status: null, type: null, identifier: null, sortBy: 'code', sortOrder: 'asc', page: 1, pageSize: 20 };
+const QUERY: PartyQuery = { search: null, roleTypeCode: null, roleTypeCodes: [], asOf: null, status: null, type: 'ORGANIZATION', identifier: null, sortBy: 'code', sortOrder: 'asc', page: 1, pageSize: 20 };
 
 /** RUC válidos por módulo 11 que la semilla no usa. */
 const FREE_RUC = '20101010105';
@@ -43,6 +46,15 @@ function registration(overrides: Partial<RegisterPartyRequest> = {}): RegisterPa
   };
 }
 
+const GEO_PLACES = createGeoSeed().places;
+
+/** Id del lugar del UBIGEO del INEI en el catálogo geográfico del mock. */
+function placeId(ubigeo: string): string {
+  const place = GEO_PLACES.find((item) => item.canonicalCode?.schemeCode === 'UBIGEO-INEI' && item.canonicalCode.value === ubigeo);
+  if (place === undefined) throw new Error(`No existe el UBIGEO ${ubigeo}`);
+  return place.id;
+}
+
 function establishmentRequest(overrides: Partial<OpenEstablishmentRequest> = {}): OpenEstablishmentRequest {
   return {
     code: 'LURIN',
@@ -50,7 +62,7 @@ function establishmentRequest(overrides: Partial<OpenEstablishmentRequest> = {})
     name: 'Sede Lurín',
     taxEstablishmentCode: '0003',
     isPrincipal: false,
-    address: { line1: 'Av. Ejemplo 1', line2: null, ubigeo: '150119', department: null, province: null, district: null, postalCode: null, countryCode: 'PE', reference: null },
+    address: { line1: 'Av. Ejemplo 1', line2: null, geoPlaceId: placeId('150119'), ubigeo: null, department: null, province: null, district: null, postalCode: null, countryCode: 'PE', reference: null },
     ...overrides,
   };
 }
@@ -65,6 +77,13 @@ async function expectProblem(promise: Promise<unknown>, status: number, code: Md
   if (error instanceof MdmProblemError) expect({ status: error.problem.status, code: error.problem.code }).toEqual({ status, code });
 }
 
+/** La Party de la semilla con un rol más, vigente desde 2020 (G-790: las relaciones exigen roles). */
+async function partyWithRole(api: MockMdmGateway, code: string, roleTypeCode: string): Promise<Party> {
+  const party = await partyByCode(api, code);
+  await api.assignRole(party.id, { roleTypeCode, validFrom: '2020-01-01', validTo: null }, party.version);
+  return partyByCode(api, code);
+}
+
 async function partyByCode(api: MockMdmGateway, code: string): Promise<Party> {
   const page = await api.listParties({ ...QUERY, search: code, status: null, identifier: null });
   const summary = page.items.find((item) => item.code === code) ?? (await api.listParties({ ...QUERY, search: code, status: 'Archived' })).items[0];
@@ -73,11 +92,12 @@ async function partyByCode(api: MockMdmGateway, code: string): Promise<Party> {
 }
 
 describe('semilla y lecturas', () => {
-  it('ORG S.A. es empresa del grupo con RUC 20100412447 y sedes CALLAO (principal) y PIURA', async () => {
+  it('ORG S.A. es empresa del grupo (y agente marítimo de ejemplo) con RUC 20100412447 y sedes CALLAO (principal) y PIURA', async () => {
     const organizacion = await gateway().getParty(ORG_PARTY_ID);
     expect(organizacion).toMatchObject({ code: 'ORG', legalName: 'ORG S.A.', status: 'Active' });
     expect(organizacion.identifiers[0]).toMatchObject({ schemeCode: 'PE-RUC', value: '20100412447', isPrimary: true, isCurrent: true });
-    expect(organizacion.roles.map((role) => role.roleTypeCode)).toEqual(['INTERNAL_COMPANY']);
+    // SHIPPING_AGENT: AGENT_OF exige un rol de agente en el origen (G-790), y ORG es agente de NAVIERA-PACIFICO.
+    expect(organizacion.roles.map((role) => role.roleTypeCode)).toEqual(['INTERNAL_COMPANY', 'SHIPPING_AGENT']);
     expect(organizacion.establishments.map((e) => [e.code, e.isPrincipal])).toEqual([
       ['CALLAO', true],
       ['PIURA', false],
@@ -95,8 +115,10 @@ describe('semilla y lecturas', () => {
   it('P-01 pagina de 20 en 20 por código y excluye por defecto las archivadas y fusionadas', async () => {
     const page = await gateway().listParties(QUERY);
     expect(page.items).toHaveLength(20);
-    expect(page.totalCount).toBe(23);
-    expect(page.totalPages).toBe(2);
+    // 57 de la semilla general, las cinco instituciones portuarias de PROP-MDM-008 §7, las cuatro del exterior y las dos públicas
+    // de D-985, y NAVIERA-AUSTRAL de PROP-MDM-009 §10.
+    expect(page.totalCount).toBe(69);
+    expect(page.totalPages).toBe(4);
     const codes = page.items.map((item) => item.code);
     expect(codes).toEqual(codes.toSorted((a, b) => a.localeCompare(b, 'es')));
     expect(page.items.some((item) => item.status === 'Archived' || item.status === 'Merged')).toBe(false);
@@ -124,7 +146,7 @@ describe('semilla y lecturas', () => {
   it('una Party inexistente es 404 y la simulación de error responde 500', async () => {
     await expectProblem(gateway().getParty('00000000-0000-4000-8000-000000000000'), 404, 'common.not_found');
     await expectProblem(gateway({ mode: 'error' }).listParties(QUERY), 500, 'server.unexpected_error');
-    await expect(gateway({ mode: 'vacio' }).listParties(QUERY)).resolves.toMatchObject({ items: [], totalCount: 0 });
+    await expect(gateway({ mode: 'empty' }).listParties(QUERY)).resolves.toMatchObject({ items: [], totalCount: 0 });
   });
 });
 
@@ -204,9 +226,13 @@ describe('concurrencia optimista (412) y Party terminal (INV-PTY-11)', () => {
     const archived = await partyByCode(api, 'IMPORTADORA-ORIENTE');
     await expectProblem(api.renameParty(archived.id, { legalName: 'X', tradeName: null }, archived.version), 409, 'party.archived');
     await expectProblem(api.activateParty(archived.id, { reason: null }, archived.version), 409, 'party.archived');
-    const merged = (await api.listParties({ ...QUERY, status: 'Merged' })).items[0];
-    if (merged === undefined) throw new Error('La semilla tiene una fusionada');
-    await expectProblem(api.suspendParty(merged.id, { reason: null }, merged.version), 409, 'party.merged');
+    // La semilla no trae fusionadas (mdm-api no produce `Merged` todavía, G-537): se fusiona una a mano para la regla.
+    const store = new MdmMockStore();
+    const merged = [...store.parties.values()].find((party) => party.code === 'IMPORTADORA-ORIENTE-2');
+    if (merged === undefined) throw new Error('No existe IMPORTADORA-ORIENTE-2 en la semilla');
+    merged.status = 'Merged';
+    const withMerged = new MockMdmGateway({ store, clock: fixedClock(TODAY), actor: 'prueba' });
+    await expectProblem(withMerged.suspendParty(merged.id, { reason: null }, merged.version), 409, 'party.merged');
   });
 
   it('ciclo de vida: suspender dos veces o activar una activa es 409; archivar es terminal', async () => {
@@ -223,10 +249,10 @@ describe('concurrencia optimista (412) y Party terminal (INV-PTY-11)', () => {
     const store = new MdmMockStore();
     const api = new MockMdmGateway({ store, clock: fixedClock(TODAY) });
     const loaded = await api.getParty(ORG_PARTY_ID);
-    expect(store.simulateConcurrentEdit(ORG_PARTY_ID, { tradeName: 'Organización' })).toBe(loaded.version + 1);
+    expect(store.simulateConcurrentEdit(ORG_PARTY_ID, { tradeName: 'Organización Perú' })).toBe(loaded.version + 1);
     await expectProblem(api.renameParty(ORG_PARTY_ID, { legalName: 'ORG S.A.', tradeName: 'Mío' }, loaded.version), 412, 'precondition.failed');
     const reloaded = await api.getParty(ORG_PARTY_ID);
-    expect(reloaded).toMatchObject({ tradeName: 'Organización', updatedBy: 'otra.persona' });
+    expect(reloaded).toMatchObject({ tradeName: 'Organización Perú', updatedBy: 'otra.persona' });
     expect(parseOrNull(parseParty, reloaded)).not.toBeNull();
     expect(store.simulateConcurrentEdit('no-existe')).toBeNull();
   });
@@ -346,6 +372,124 @@ describe('establecimientos (P-18 a P-22)', () => {
     await expectProblem(api.openEstablishment(ORG_PARTY_ID, establishmentRequest({ isPrincipal: true }), 7), 409, 'establishment.principal_exists');
   });
 
+  it('G-759: un país que Geografía no conoce es 422 address.country_unknown, con o sin lugar; uno que sí conoce, sin escalera, se acepta', async () => {
+    const api = gateway();
+    const address = establishmentRequest().address;
+    await expectProblem(api.openEstablishment(ORG_PARTY_ID, establishmentRequest({ address: { ...address, geoPlaceId: null, countryCode: 'ZZ' } }), 7), 422, 'address.country_unknown');
+    await expectProblem(api.openEstablishment(ORG_PARTY_ID, establishmentRequest({ address: { ...address, countryCode: 'ZZ' } }), 7), 422, 'address.country_unknown');
+    const chile = establishmentRequest({ code: 'SCL', address: { ...address, geoPlaceId: null, countryCode: 'CL' } });
+    await expect(api.openEstablishment(ORG_PARTY_ID, chile, 7)).resolves.toMatchObject({ version: 8 });
+  });
+
+  it('G-758: P-16 sin filtro devuelve las sedes en los tres estados; cada filtro, las suyas', async () => {
+    const api = gateway();
+    const pacifico = await partyByCode(api, 'CORPORACION-PACIFICO-SUR');
+    const state = (item: Establishment) => (item.isClosed ? 'closed' : item.isActive ? 'active' : 'inactive');
+    const all = await api.listEstablishments(pacifico.id, null);
+    expect(new Set(all.map(state))).toEqual(new Set(['active', 'inactive', 'closed']));
+    for (const status of ['active', 'inactive', 'closed'] as const) {
+      const only = await api.listEstablishments(pacifico.id, status);
+      expect(only.length).toBeGreaterThan(0);
+      expect(only.every((item) => state(item) === status)).toBe(true);
+    }
+    expect(all).toHaveLength(5);
+  });
+
+  it('D-054: un ubigeo en una dirección fuera del Perú es 400 en address.ubigeo', async () => {
+    const api = gateway();
+    const chile = establishmentRequest({ address: { ...establishmentRequest().address, geoPlaceId: null, ubigeo: '150119', countryCode: 'CL' } });
+    const error: unknown = await api.openEstablishment(ORG_PARTY_ID, chile, 7).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(MdmProblemError);
+    if (error instanceof MdmProblemError) expect(error.problem.errors).toEqual({ 'address.ubigeo': ['validation.ubigeo_requires_pe'] });
+    const withoutUbigeo = establishmentRequest({ address: { ...chile.address, ubigeo: null } });
+    await expect(api.openEstablishment(ORG_PARTY_ID, withoutUbigeo, 7)).resolves.toMatchObject({ version: 8 });
+  });
+
+  describe('D-074: la sede enlaza con un lugar de geografía (API-MDM-002 0.5.0 §5.5)', () => {
+    const inputOf = (e: Establishment, address: object) => ({ kindCode: e.kindCode, name: e.name, taxEstablishmentCode: e.taxEstablishmentCode, isPrincipal: e.isPrincipal, address: { ...e.address, ...address } });
+    const peruAddress = (overrides: object) => ({ ...establishmentRequest().address, ...overrides });
+    const open = (api: MockMdmGateway, address: object, code = 'NUEVA') => api.openEstablishment(ORG_PARTY_ID, establishmentRequest({ code, address: peruAddress(address) }), 7);
+
+    it('con geoPlaceId deriva ubigeo, departamento, provincia y distrito y devuelve geoPlace', async () => {
+      const api = gateway();
+      const created = await open(api, { ubigeo: '150119', district: 'Lurin' });
+      const lurin = (await api.getParty(ORG_PARTY_ID)).establishments.find((item) => item.id === created.id);
+      expect(lurin?.address).toMatchObject({
+        geoPlaceId: placeId('150119'),
+        geoPlace: { id: placeId('150119'), officialName: 'Lurin', canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '150119' } },
+        ubigeo: '150119',
+        department: 'Lima',
+        province: 'Lima',
+        district: 'Lurin',
+      });
+    });
+
+    it('rechaza un texto que contradice al lugar y acepta el reenvío de lo leído', async () => {
+      const api = gateway();
+      await expectProblem(open(api, { district: 'Barranco' }), 422, 'address.geo_place.text_mismatch');
+      await expectProblem(open(api, { ubigeo: '150101' }), 422, 'address.geo_place.text_mismatch');
+      const party = await api.getParty(ORG_PARTY_ID);
+      const read = party.establishments[0]?.address;
+      if (read === undefined) throw new Error('ORG tiene sedes');
+      await expect(open(api, read)).resolves.toMatchObject({ version: 8 });
+    });
+
+    it('valida el lugar: no existe, no es del nivel de dirección o es de otro país', async () => {
+      const api = gateway();
+      await expectProblem(open(api, { geoPlaceId: '99999999-0000-4000-8000-000000000001' }), 422, 'address.geo_place.not_found');
+      await expectProblem(open(api, { geoPlaceId: placeId('15') }), 422, 'address.geo_place.not_address_level');
+      await expectProblem(open(api, { geoPlaceId: placeId('1501') }), 422, 'address.geo_place.not_address_level');
+      await expectProblem(open(api, { countryCode: 'CL' }), 422, 'address.geo_place.country_mismatch');
+      await expectProblem(open(api, { geoPlaceId: 'no-es-uuid' }), 400, 'validation.failed');
+    });
+
+    it('un lugar inactivo no se admite', async () => {
+      const store = new MdmMockStore();
+      const place = store.geoPlaces.get(placeId('150119'));
+      if (place === undefined) throw new Error('Lurín existe');
+      place.status = 'Inactive';
+      const api = new MockMdmGateway({ store, clock: fixedClock(TODAY), actor: 'prueba' });
+      await expectProblem(open(api, {}), 422, 'address.geo_place.not_active');
+    });
+
+    it('Perú exige lugar en el alta; otro país no', async () => {
+      const api = gateway();
+      await expectProblem(open(api, { geoPlaceId: null, ubigeo: '150119' }), 422, 'address.geo_place.required');
+      await expectProblem(open(api, { geoPlaceId: undefined }), 422, 'address.geo_place.required');
+      const chile = await open(api, { geoPlaceId: null, ubigeo: null, countryCode: 'CL', department: 'Región Metropolitana' });
+      const party = await api.getParty(ORG_PARTY_ID);
+      expect(party.establishments.find((item) => item.id === chile.id)?.address).toMatchObject({ geoPlaceId: null, geoPlace: null, department: 'Región Metropolitana' });
+    });
+
+    it('P-19: una sede antigua sin lugar acepta texto; con lugar no se puede volver al texto', async () => {
+      const api = gateway();
+      const party = await partyByCode(api, 'CORPORACION-PACIFICO-SUR');
+      const legacy = party.establishments.find((item) => item.code === 'TRUJILLO');
+      const linked = party.establishments.find((item) => item.code === 'AREQUIPA');
+      if (legacy === undefined || linked === undefined) throw new Error('La semilla de Pacífico Sur trae TRUJILLO (antigua) y AREQUIPA (con lugar)');
+      expect(legacy.address).toMatchObject({ geoPlaceId: null, geoPlace: null, ubigeo: '130101' });
+      expect(linked.address).toMatchObject({ geoPlaceId: placeId('040104'), department: 'Arequipa', district: 'Cerro Colorado' });
+      const edited = await api.changeEstablishment(party.id, legacy.id, inputOf(legacy, { line1: 'Av. Nueva 1' }), party.version);
+      await expectProblem(
+        api.changeEstablishment(party.id, linked.id, inputOf(linked, { geoPlaceId: null }), edited.version),
+        422,
+        'address.geo_place.required',
+      );
+      const moved = await api.changeEstablishment(party.id, legacy.id, inputOf(legacy, { geoPlaceId: placeId('150119'), ubigeo: null, department: null, province: null, district: null }), edited.version);
+      const after = (await api.getParty(party.id)).establishments.find((item) => item.id === legacy.id);
+      expect(after?.address).toMatchObject({ geoPlaceId: placeId('150119'), district: 'Lurin' });
+      expect(moved.version).toBe(edited.version + 1);
+    });
+
+    it('las respuestas de Party con sedes enlazadas y antiguas pasan los validadores del contrato', async () => {
+      const api = withResponseValidation(gateway());
+      await expect(api.getParty(ORG_PARTY_ID)).resolves.toBeDefined();
+    });
+  });
+
   it('INV-PTY-08 e INV-PTY-10: el cierre es terminal y el código no se reutiliza, ni tras cerrar', async () => {
     const api = gateway();
     const piura = (await api.getParty(ORG_PARTY_ID)).establishments.find((e) => e.code === 'PIURA');
@@ -379,7 +523,8 @@ describe('establecimientos (P-18 a P-22)', () => {
 describe('relaciones (INV-PTY-12) y referencias externas (INV-PTY-13)', () => {
   it('sin autorreferencia, sin solape del mismo tipo y sentido, y con versión propia', async () => {
     const api = gateway();
-    const acme = await partyByCode(api, 'ACME');
+    // G-790: PARENT_OF exige INTERNAL_COMPANY vigente en ambos extremos.
+    const acme = await partyWithRole(api, 'ACME', 'INTERNAL_COMPANY');
     const request = { fromPartyId: ORG_PARTY_ID, toPartyId: acme.id, kindCode: 'PARENT_OF', validFrom: '2026-01-01', validTo: null };
     await expectProblem(api.startRelationship({ ...request, toPartyId: ORG_PARTY_ID }), 422, 'party_relationship.self_reference');
     const created = await api.startRelationship(request);
@@ -394,6 +539,91 @@ describe('relaciones (INV-PTY-12) y referencias externas (INV-PTY-13)', () => {
     await expectProblem(api.startRelationship({ ...request, toPartyId: '00000000-0000-4000-8000-000000000000' }), 422, 'party_relationship.party_not_found');
   });
 
+  it('una relación jerárquica que cerraría un ciclo es 422 party_relationship.cycle; las de agencia no se revisan', async () => {
+    const api = gateway();
+    const acme = await partyWithRole(api, 'ACME', 'INTERNAL_COMPANY');
+    const importer = await partyWithRole(api, 'AGROEXPORT-NORTE', 'INTERNAL_COMPANY');
+    const span = { validFrom: '2026-01-01', validTo: null };
+    await api.startRelationship({ fromPartyId: ORG_PARTY_ID, toPartyId: acme.id, kindCode: 'PARENT_OF', ...span });
+    await api.startRelationship({ fromPartyId: acme.id, toPartyId: importer.id, kindCode: 'PARENT_OF', ...span });
+    // ORG → ACME → AGROEXPORT-NORTE: cerrar el círculo, directo o por un tercero, es un ciclo.
+    await expectProblem(api.startRelationship({ fromPartyId: acme.id, toPartyId: ORG_PARTY_ID, kindCode: 'PARENT_OF', ...span }), 422, 'party_relationship.cycle');
+    await expectProblem(api.startRelationship({ fromPartyId: importer.id, toPartyId: ORG_PARTY_ID, kindCode: 'PARENT_OF', ...span }), 422, 'party_relationship.cycle');
+    // AGENT_OF no es jerárquico y exige un agente en el origen: se le asigna uno.
+    await partyWithRole(api, 'AGROEXPORT-NORTE', 'SHIPPING_AGENT');
+    await expect(api.startRelationship({ fromPartyId: importer.id, toPartyId: ORG_PARTY_ID, kindCode: 'AGENT_OF', ...span })).resolves.toMatchObject({ version: 1 });
+  });
+
+  describe('roles de los extremos (G-790; mismos códigos y casos que mdm-api)', () => {
+    const span = { validFrom: '2026-01-01', validTo: null };
+
+    it('C-04 publica los roles que admite cada extremo; vacío = cualquiera', async () => {
+      const kinds = (await gateway().listRelationshipKinds()).items;
+      const rolesOf = (code: string) => kinds.find((kind) => kind.code === code);
+      expect(rolesOf('AGENT_OF')).toMatchObject({ fromRoleTypeCodes: ['CUSTOMS_BROKER', 'FREIGHT_FORWARDER', 'SHIPPING_AGENT'], toRoleTypeCodes: [] });
+      expect(rolesOf('PARENT_OF')).toMatchObject({ fromRoleTypeCodes: ['INTERNAL_COMPANY'], toRoleTypeCodes: ['INTERNAL_COMPANY'] });
+      expect(rolesOf('GROUP_MEMBER_OF')).toMatchObject({ fromRoleTypeCodes: ['INTERNAL_COMPANY'], toRoleTypeCodes: ['INTERNAL_COMPANY'] });
+    });
+
+    it('422 role_required con el extremo, la organización y los roles; asignado el rol, se registra', async () => {
+      const api = gateway();
+      const acme = await partyByCode(api, 'ACME');
+      const request = { fromPartyId: acme.id, toPartyId: ORG_PARTY_ID, kindCode: 'AGENT_OF', ...span };
+      const error = await api.startRelationship(request).catch((caught: unknown) => caught);
+      expect(problemFrom(error)).toMatchObject({
+        status: 422,
+        code: 'party_relationship.role_required',
+        roleRule: { end: 'from', partyId: acme.id, kindCode: 'AGENT_OF', requiredRoleTypeCodes: ['CUSTOMS_BROKER', 'FREIGHT_FORWARDER', 'SHIPPING_AGENT'] },
+      });
+      await api.assignRole(acme.id, { roleTypeCode: 'CUSTOMS_BROKER', validFrom: '2020-01-01', validTo: null }, acme.version);
+      await expect(api.startRelationship(request)).resolves.toMatchObject({ version: 1 });
+    });
+
+    it('422 role_not_current si el rol está suspendido o aún no empieza en validFrom', async () => {
+      const api = gateway();
+      const acme = await partyByCode(api, 'ACME');
+      await api.assignRole(acme.id, { roleTypeCode: 'SHIPPING_AGENT', validFrom: '2026-06-01', validTo: null }, acme.version);
+      const request = { fromPartyId: acme.id, toPartyId: ORG_PARTY_ID, kindCode: 'AGENT_OF', ...span };
+      await expectProblem(api.startRelationship(request), 422, 'party_relationship.role_not_current');
+      // El rol se evalúa el día de inicio, no hoy: con «desde» posterior a su comienzo, sirve.
+      await expect(api.startRelationship({ ...request, validFrom: '2026-07-01' })).resolves.toMatchObject({ version: 1 });
+    });
+
+    it('el destino de una relación de grupo también exige el rol, y el origen se evalúa primero', async () => {
+      const api = gateway();
+      const acme = await partyByCode(api, 'ACME');
+      const outsider = await api.startRelationship({ fromPartyId: ORG_PARTY_ID, toPartyId: acme.id, kindCode: 'PARENT_OF', ...span }).catch((caught: unknown) => caught);
+      expect(problemFrom(outsider)).toMatchObject({ code: 'party_relationship.role_required', roleRule: { end: 'to', partyId: acme.id } });
+      const both = await api.startRelationship({ fromPartyId: acme.id, toPartyId: ORG_PARTY_ID, kindCode: 'GROUP_MEMBER_OF', ...span }).catch((caught: unknown) => caught);
+      expect(problemFrom(both)).toMatchObject({ code: 'party_relationship.role_required', roleRule: { end: 'from' } });
+    });
+
+    it('P-01 con roleTypeCode repetible y asOf devuelve las Parties con alguno vigente ese día', async () => {
+      const api = gateway();
+      const agents = await api.listParties({ ...QUERY, roleTypeCodes: ['SHIPPING_AGENT', 'CUSTOMS_BROKER'], pageSize: 100 });
+      const codes = agents.items.map((item) => item.code);
+      expect(codes).toEqual(expect.arrayContaining(['AGENCIA-MARITIMA', 'ADUANAS-CALLAO', 'ORG']));
+      expect(codes).not.toContain('ACME');
+      const distant = await api.listParties({ ...QUERY, roleTypeCodes: ['INTERNAL_COMPANY'], asOf: '1970-01-01', pageSize: 100 });
+      expect(distant.items).toEqual([]);
+    });
+
+    it('P-01 con include=roles trae todos los roles con su vigencia en asOf; sin include no los trae (0.3.0)', async () => {
+      const api = gateway();
+      const plain = await api.listParties({ ...QUERY, search: 'ORG', pageSize: 100 });
+      expect(plain.items.every((item) => item.roles === undefined)).toBe(true);
+      const withRoles = await api.listParties({ ...QUERY, search: 'ORG', include: ['roles'], pageSize: 100 });
+      const organizacion = withRoles.items.find((item) => item.code === 'ORG');
+      expect(organizacion?.roles?.map((role) => role.roleTypeCode)).toContain('INTERNAL_COMPANY');
+      expect(organizacion?.roles?.every((role) => role.isCurrent === organizacion.currentRoleTypeCodes.includes(role.roleTypeCode))).toBe(true);
+      // `asOf` evalúa también lo que devuelve: en 1970 ningún rol estaba vigente.
+      const past = await api.listParties({ ...QUERY, search: 'ORG', include: ['roles'], asOf: '1970-01-01', pageSize: 100 });
+      const organizacionThen = past.items.find((item) => item.code === 'ORG');
+      expect(organizacionThen?.currentRoleTypeCodes).toEqual([]);
+      expect(organizacionThen?.roles?.some((role) => role.isCurrent)).toBe(false);
+    });
+  });
+
   it('la clave externa apunta a un solo objeto, aunque esté desvinculada', async () => {
     const api = gateway();
     const existing = (await api.listExternalReferences({ partyId: ORG_PARTY_ID, mdmObject: null, externalKey: null, syncStatus: null, page: 1, pageSize: 20 })).items[0];
@@ -401,10 +631,10 @@ describe('relaciones (INV-PTY-12) y referencias externas (INV-PTY-13)', () => {
     const unlinked = await api.unlinkExternalReference(existing.id, existing.version);
     await expectProblem(api.unlinkExternalReference(existing.id, unlinked.version), 409, 'external_reference.already_unlinked');
     const acme = await partyByCode(api, 'ACME');
-    const request = { systemCode: 'ERP', systemInstance: 'PRD-100', externalObjectType: 'COMPANY', externalKey: '1000', mdmObjectType: 'PARTY' as const, mdmObjectId: acme.id };
+    const request = { systemCode: 'ERP', systemInstance: 'PROD', externalObjectType: 'COMPANY', externalKey: '1000', mdmObjectType: 'PARTY' as const, mdmObjectId: acme.id };
     await expectProblem(api.linkExternalReference(request), 409, 'external_reference.key_duplicate');
     // «Ver a qué está vinculada»: X-01 por la clave completa encuentra la dueña, aunque esté desvinculada.
-    const key = { systemCode: 'ERP', systemInstance: 'PRD-100', externalObjectType: 'COMPANY', externalKey: '1000' };
+    const key = { systemCode: 'ERP', systemInstance: 'PROD', externalObjectType: 'COMPANY', externalKey: '1000' };
     const owner = await api.listExternalReferences({ partyId: null, mdmObject: null, externalKey: key, syncStatus: null, page: 1, pageSize: 20 });
     expect(owner.items.map((item) => [item.partyId, item.syncStatus])).toEqual([[ORG_PARTY_ID, 'Unlinked']]);
     await expect(api.linkExternalReference({ ...request, externalKey: '2000' })).resolves.toMatchObject({ version: 1 });
@@ -439,7 +669,11 @@ describe('catálogo de tipos de rol (C-02, C-05 a C-08, D-046)', () => {
       FREIGHT_FORWARDER: ['Agente de carga internacional', 'FW', true, 1],
       CUSTOMER: ['Cliente', 'BY', true, 1],
       INTERNAL_COMPANY: ['Empresa del grupo', null, true, 1],
+      SHIPPING_LINE: ['Línea naviera', null, true, 1],
     });
+    // G-786: las dos navieras de ejemplo usan el mismo criterio (rol propio), no Agente marítimo ni Transportista.
+    const lines = await api.listParties({ ...QUERY, roleTypeCode: 'SHIPPING_LINE', pageSize: 100 });
+    expect(lines.items.map((party) => party.code).sort()).toEqual(['LINEA-MARITIMA-ANDINA', 'NAVIERA-PACIFICO']);
     // Algunas organizaciones de la semilla ya tienen esos papeles.
     expect((await api.listParties({ ...QUERY, roleTypeCode: 'IMPORTER' })).totalCount).toBeGreaterThan(0);
   });

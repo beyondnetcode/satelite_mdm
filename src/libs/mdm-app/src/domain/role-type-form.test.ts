@@ -48,6 +48,7 @@ describe('formulario de tipo de rol (US-MDM-014, D-046)', () => {
       unEdifact3035Code: 'CN',
       allowedPartyTypes: ['ORGANIZATION', 'PERSON'] as const,
       requiresFiscalIdentifier: false,
+      allowsBusinessUnits: false,
       isActive: true,
       version: 1,
       createdAt: '2024-03-01T14:00:00.000+00:00',

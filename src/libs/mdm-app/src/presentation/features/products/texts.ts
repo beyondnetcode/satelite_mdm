@@ -1,0 +1,152 @@
+import type { ProductField, ProductIssue } from '../../../domain/vessel-product-form.ts';
+
+/**
+ * Microcopy de «Productos» (API-MDM-005 0.8.0 §3.13, PROP-MDM-009 §9.1): la lista que abre vacía y filtra (ADR-0283), la ficha,
+ * el alta, la edición y el estado. Propuesta sin validar con usuarios (SU-MDM-15).
+ */
+export const PRODUCT_TEXTS = {
+  title: 'Productos',
+  newProduct: 'Nuevo producto',
+  text: 'Buscar por código, subpartida o nombre',
+  textTooShort: 'Escribe al menos 3 caracteres.',
+  productType: 'Tipo de producto',
+  productTypeAny: 'Cualquier tipo',
+  division: 'IMO',
+  divisionAny: 'Cualquier IMO',
+  withoutTypes: 'Sin tipo de producto',
+  status: 'Estado',
+  statusAny: 'Todos',
+  statusActive: 'Activos',
+  statusInactive: 'Inactivos',
+  clear: 'Quitar filtros',
+  searchOptions: 'Opciones de búsqueda',
+  searchOptionsApplied: (applied: number) => (applied === 0 ? 'Opciones de búsqueda' : `Opciones de búsqueda, ${String(applied)} ${applied === 1 ? 'aplicado' : 'aplicados'}`),
+  searchSubmit: 'Buscar',
+  reset: 'Restablecer',
+  textField: 'Código, subpartida o nombre',
+  textFieldHelp: 'El código o la subpartida empiezan por lo escrito, o el nombre lo contiene. Al menos 3 caracteres.',
+  withoutTypesField: 'Solo productos sin tipo de producto',
+  withoutTypesHelp: 'Productos que no tienen ningún tipo de producto activo.',
+  productTypeChip: (type: string) => `Tipo: ${type}`,
+  removeProductType: (type: string) => `Quitar el filtro de tipo ${type}`,
+  divisionChip: (division: string) => `IMO ${division}`,
+  removeDivision: (division: string) => `Quitar el filtro de IMO ${division}`,
+  idle: 'Escribe al menos 3 caracteres del código, la subpartida o el nombre, o elige un tipo de producto, un IMO o «Sin tipo de producto» para ver productos.',
+  serverFilterRequired: 'Falta un filtro que acote la búsqueda: escribe al menos 3 caracteres o elige un tipo de producto, un IMO o «Sin tipo de producto».',
+  none: 'Ningún producto coincide con estos filtros',
+  loadMore: 'Cargar más',
+  loading: 'Cargando…',
+  loadingSubject: 'Cargando productos',
+  loadSubject: 'los productos',
+  caption: 'Productos encontrados',
+  shown: (count: number, more: boolean) => `${String(count)} ${count === 1 ? 'producto' : 'productos'}${more ? ' (hay más)' : ''}`,
+  active: 'Activo',
+  inactive: 'Desactivado',
+  dangerous: (division: string) => `IMO ${division}`,
+  noTypes: 'Sin tipo',
+  rowActions: 'Acciones',
+  moreActions: (code: string) => `Más acciones del producto ${code}`,
+  view: 'Ver ficha',
+  edit: 'Editar',
+  deactivate: 'Desactivar',
+  activate: 'Reactivar',
+} as const;
+
+export const PRODUCT_COLUMNS = {
+  code: 'Código',
+  name: 'Nombre',
+  hsCode: 'Subpartida',
+  types: 'Tipos de producto',
+  unit: 'Unidad de medida',
+  temperature: 'Temperatura de almacenamiento',
+  division: 'IMO',
+  unNumber: 'Número ONU',
+  weight: 'Peso medio',
+  volume: 'Volumen medio',
+  description: 'Descripción técnica',
+  status: 'Estado',
+} as const;
+
+/** Textos de las hojas «Nuevo producto», «Editar» y la ficha. */
+export const PRODUCT_FORM_TEXTS = {
+  newTitle: 'Nuevo producto',
+  editTitle: (code: string) => `Editar el producto ${code}`,
+  viewTitle: (code: string) => `Producto ${code}`,
+  create: 'Crear producto',
+  save: 'Guardar',
+  code: 'Código',
+  codeHelp: 'Letras sin tilde, números, guion y guion bajo, hasta 30. No se podrá cambiar después.',
+  codeFixed: 'El código no se puede cambiar.',
+  name: 'Nombre',
+  description: 'Descripción técnica (opcional)',
+  hsCode: 'Subpartida arancelaria (opcional)',
+  hsCodeHelp: '10 dígitos; puedes escribirla con puntos (0806.10.00.00).',
+  types: 'Tipos de producto (opcional)',
+  typesHelp: 'Marca los que correspondan, hasta 20. Solo se ofrecen los activos.',
+  typesInactive: 'inactivo',
+  unit: 'Unidad de medida (opcional)',
+  unitNone: 'Sin unidad',
+  temperatureMin: 'Temperatura mínima, °C (opcional)',
+  temperatureMax: 'Temperatura máxima, °C (opcional)',
+  temperatureHelp: 'De -60 a 60 °C, con un decimal. La mínima no supera a la máxima.',
+  division: 'IMO de carga peligrosa (opcional)',
+  divisionNone: 'No es carga peligrosa',
+  unNumber: 'Número ONU (opcional)',
+  unNumberHelp: '4 dígitos.',
+  weight: 'Peso medio, kg (opcional)',
+  weightHelp: 'Mayor que 0 y hasta 100 000, con tres decimales como mucho.',
+  volume: 'Volumen medio, m³ (opcional)',
+  volumeHelp: 'Mayor que 0 y hasta 1000, con tres decimales como mucho.',
+  created: (code: string) => `Producto ${code} creado.`,
+  saved: (code: string) => `Producto ${code} guardado.`,
+  conflict: 'Otra persona cambió este producto mientras editabas. Tus cambios siguen aquí.',
+  catalogsSubject: 'los catálogos del formulario',
+  createdAt: 'Creado',
+  updatedAt: 'Última modificación',
+  none: 'Sin dato',
+  loadSubject: 'el producto',
+} as const;
+
+const PRODUCT_REQUIRED: Readonly<Record<ProductField, string>> = {
+  code: 'Escribe el código.',
+  name: 'Escribe el nombre del producto.',
+  technicalDescription: 'Escribe la descripción técnica.',
+  hsCode: 'Escribe la subpartida.',
+  productTypeCodes: 'Elige al menos un tipo de producto.',
+  unitOfMeasureCode: 'Elige la unidad de medida.',
+  temperature: 'Escribe la temperatura.',
+  dangerousGoodsDivisionCode: 'Elige el IMO.',
+  unNumber: 'Escribe el número ONU.',
+  averageWeightKg: 'Escribe el peso medio.',
+  averageVolumeM3: 'Escribe el volumen medio.',
+};
+
+const PRODUCT_ISSUE: Readonly<Record<Exclude<ProductIssue, 'required'>, string>> = {
+  tooLong: 'Es demasiado largo: el nombre admite hasta 200 caracteres y la descripción, hasta 1000.',
+  codeInvalid: 'El código lleva letras sin tilde, números, guion y guion bajo, hasta 30, y empieza por letra o número.',
+  hsInvalid: 'La subpartida arancelaria tiene 10 dígitos.',
+  typesTooMany: 'Marca como mucho 20 tipos de producto.',
+  temperatureInvalid: 'La temperatura va de -60 a 60 °C, con un decimal, y la mínima no supera a la máxima.',
+  unInvalid: 'El número ONU tiene 4 dígitos.',
+  numberInvalid: 'Escribe un número.',
+  weightInvalid: 'El peso medio es mayor que 0 y hasta 100 000 kg, con tres decimales como mucho.',
+  volumeInvalid: 'El volumen medio es mayor que 0 y hasta 1000 m³, con tres decimales como mucho.',
+};
+
+/** Mensaje de cada problema de campo del producto. */
+export function productIssueText(field: ProductField, issue: ProductIssue): string {
+  return issue === 'required' ? PRODUCT_REQUIRED[field] : PRODUCT_ISSUE[issue];
+}
+
+/** Textos de la confirmación de desactivar o reactivar. */
+export const PRODUCT_TOGGLE_TEXTS = {
+  deactivateTitle: (code: string) => `¿Desactivar el producto ${code}?`,
+  deactivateBody: 'Dejará de ofrecerse para elegir. No se borra: queda en la lista como desactivado y podrás reactivarlo.',
+  deactivateConfirm: 'Desactivar',
+  deactivated: (code: string) => `Producto ${code} desactivado.`,
+  activateTitle: (code: string) => `¿Reactivar el producto ${code}?`,
+  activateBody: 'Se ofrecerá de nuevo para elegir. Sus tipos de producto, su unidad y su IMO deben seguir activos.',
+  activateConfirm: 'Reactivar',
+  activated: (code: string) => `Producto ${code} reactivado.`,
+  conflict: 'Otra persona cambió este producto hace un momento. Recarga para ver su estado.',
+} as const;

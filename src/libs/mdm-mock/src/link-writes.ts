@@ -1,14 +1,54 @@
 import { isTerminalPartyStatus, type CreatedResponse, type EndValidityRequest, type LinkExternalReferenceRequest, type StartRelationshipRequest, type WriteResult } from '@mdm/contracts';
-import { RELATIONSHIP_KINDS } from './catalogs.ts';
 import { overlaps } from './clock.ts';
 import { checkReason, found, optionalDate, requireDate, requireOrderedValidity, requireText, type MockContext } from './context.ts';
-import { conflict, preconditionFailed, unprocessable } from './errors.ts';
+import { checkExternalReferenceKey } from './external-system-writes.ts';
+import { conflict, preconditionFailed, roleRuleBroken, unprocessable } from './errors.ts';
+import { isRoleCurrent } from './views.ts';
 import type { ExternalReferenceRecord, PartyRecord, RelationshipRecord } from './store.ts';
 
 /*
  * Relaciones y referencias externas: cada una es su propio agregado, con su versión. Crearlas o terminarlas no
  * sube la versión de ninguna Party (API-MDM-002 §2.1).
  */
+
+/** Tipos jerárquicos: una organización no puede quedar por encima de sí misma (`party_relationship.cycle`). */
+const HIERARCHICAL_KINDS: ReadonlySet<string> = new Set(['PARENT_OF', 'GROUP_MEMBER_OF']);
+
+/** ¿Se llega de `start` a `target` siguiendo relaciones vigentes del tipo, de origen a destino? */
+function reaches(context: MockContext, kindCode: string, start: string, target: string): boolean {
+  const edges = [...context.store.relationships.values()].filter((item) => item.status === 'Active' && item.kindCode === kindCode);
+  const seen = new Set<string>();
+  const pending = [start];
+  for (let current = pending.pop(); current !== undefined; current = pending.pop()) {
+    if (current === target) return true;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    for (const edge of edges) if (edge.fromPartyId === current) pending.push(edge.toPartyId);
+  }
+  return false;
+}
+
+/**
+ * G-790: cada extremo con regla debe tener alguno de los roles del tipo, vigente en `validFrom`. Sin ninguno (en
+ * cualquier estado o fecha) es `role_required`; con alguno pero no vigente, `role_not_current`. El origen va antes.
+ * Mismo criterio y mismo orden que `PartyRelationship.CheckStart` de mdm-api.
+ */
+function checkRoles(context: MockContext, request: StartRelationshipRequest, ends: ReadonlyArray<PartyRecord | undefined>): void {
+  const validFrom = requireDate('validFrom', request.validFrom, context.clock.today());
+  // La regla es la vigente en el almacén: C-24 la cambia (0.21.0).
+  const kind = context.store.relationshipKinds.get(request.kindCode);
+  const sides = [
+    { end: 'from', party: ends[0], required: kind?.fromRoleTypeCodes ?? [] },
+    { end: 'to', party: ends[1], required: kind?.toRoleTypeCodes ?? [] },
+  ] as const;
+  for (const { end, party, required } of sides) {
+    if (party === undefined || required.length === 0) continue;
+    const admitted = party.roles.filter((role) => required.includes(role.roleTypeCode));
+    if (admitted.some((role) => isRoleCurrent(role, validFrom))) continue;
+    const roleRule = { end, partyId: party.id, kindCode: request.kindCode, requiredRoleTypeCodes: required };
+    roleRuleBroken(admitted.length === 0 ? 'party_relationship.role_required' : 'party_relationship.role_not_current', roleRule);
+  }
+}
 
 /** R-02: `INV-PTY-12` (sin autorreferencia ni solape del mismo tipo y sentido) e `INV-PTY-11`. */
 export function startRelationship(context: MockContext, request: StartRelationshipRequest): CreatedResponse {
@@ -17,10 +57,12 @@ export function startRelationship(context: MockContext, request: StartRelationsh
   const validTo = optionalDate('validTo', request.validTo);
   requireOrderedValidity(validFrom, validTo);
   if (request.fromPartyId === request.toPartyId) unprocessable('party_relationship.self_reference');
-  if (!RELATIONSHIP_KINDS.some((kind) => kind.code === request.kindCode && kind.isActive)) unprocessable('party_relationship.kind_unknown');
+  if (context.store.relationshipKinds.get(request.kindCode)?.isActive !== true) unprocessable('party_relationship.kind_unknown');
   const ends = [context.store.parties.get(request.fromPartyId), context.store.parties.get(request.toPartyId)];
   if (ends.some((party) => party === undefined)) unprocessable('party_relationship.party_not_found');
+  if (HIERARCHICAL_KINDS.has(request.kindCode) && reaches(context, request.kindCode, request.toPartyId, request.fromPartyId)) unprocessable('party_relationship.cycle');
   if (ends.some((party) => party !== undefined && isTerminalPartyStatus(party.status))) conflict('party_relationship.party_not_active');
+  checkRoles(context, request, ends);
   const clash = [...context.store.relationships.values()].some(
     (existing) =>
       existing.status === 'Active' &&
@@ -81,9 +123,11 @@ function targetOf(context: MockContext, request: LinkExternalReferenceRequest): 
 /** X-02: `INV-PTY-13` (la clave externa apunta a un solo objeto, aunque esté desvinculada). */
 export function linkExternalReference(context: MockContext, request: LinkExternalReferenceRequest): CreatedResponse {
   const systemCode = requireText('systemCode', request.systemCode, 50, 'system_code');
-  const systemInstance = requireText('systemInstance', request.systemInstance, 50, 'system_instance');
+  const rawInstance = request.systemInstance === null || request.systemInstance.trim() === '' ? null : requireText('systemInstance', request.systemInstance, 50, 'system_instance');
   const externalObjectType = requireText('externalObjectType', request.externalObjectType, 50, 'external_object_type');
   const externalKey = requireText('externalKey', request.externalKey, 100, 'external_key');
+  // 0.6.0 (G-564): sistema, instancia y tipo contra el catálogo, antes de buscar el objeto (§3.7, orden de X-02).
+  const systemInstance = checkExternalReferenceKey(context, { systemCode, systemInstance: rawInstance }, { code: externalObjectType, target: request.mdmObjectType });
   const target = targetOf(context, request);
   if (isTerminalPartyStatus(target.party.status) || target.closed) conflict('external_reference.target_not_active');
   const duplicate = [...context.store.externalReferences.values()].some(

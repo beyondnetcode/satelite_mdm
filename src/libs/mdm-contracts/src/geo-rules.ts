@@ -18,6 +18,42 @@ export function normalizePlaceName(value: string): string {
   return value.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toUpperCase();
 }
 
+/** Largo máximo del segmento de ruta de una localidad, con su sufijo (API-MDM-003 0.14.0, D-1044). */
+export const LOCALITY_SEGMENT_MAX = 35;
+
+/** Segmento de una localidad cuyo nombre no deja letras ni dígitos. */
+export const LOCALITY_SEGMENT_FALLBACK = 'LOCALIDAD';
+
+function fitSegment(segment: string, length: number): string {
+  return segment.slice(0, length).replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Segmento de ruta de una localidad, que no lleva código canónico (API-MDM-003 0.14.0, D-1044): el nombre sin tildes, en
+ * mayúsculas y con un guion entre palabras («San José de Ñaña» → `SAN-JOSE-DE-NANA`), hasta 35 caracteres. Es la misma regla
+ * que `PlacePathSegment.ForLocality` de `mdm-api`.
+ */
+export function localitySegment(name: string): string {
+  const slug = name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '-')
+    .replace(/^-+/, '');
+  const fitted = fitSegment(slug, LOCALITY_SEGMENT_MAX);
+  return fitted.length === 0 ? LOCALITY_SEGMENT_FALLBACK : fitted;
+}
+
+/** El primer segmento libre entre los de los hermanos: el propio o con sufijo `-2`, `-3`…, sin pasar de 35 caracteres. */
+export function freeLocalitySegment(segment: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(segment)) return segment;
+  for (let number = 2; ; number += 1) {
+    const suffix = `-${number}`;
+    const candidate = fitSegment(segment, LOCALITY_SEGMENT_MAX - suffix.length) + suffix;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
 /** Longitudes del contrato. */
 export const PLACE_NAME_MAX = 200;
 export const GEO_REASON_MAX = 500;

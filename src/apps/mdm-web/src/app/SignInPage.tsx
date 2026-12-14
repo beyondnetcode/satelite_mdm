@@ -1,4 +1,4 @@
-import { Button, InlineNotice, TextField, useDocumentTitle } from '@sil/ui';
+import { Button, InlineNotice, TextField, useDocumentTitle } from '@suite/ui';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { MDM_TEST_USERS, describeTestUser, findTestUser } from '../session/mdm-session.ts';

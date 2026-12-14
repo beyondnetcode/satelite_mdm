@@ -1,13 +1,24 @@
 import type { PartyRole } from '@mdm/contracts';
-import { ActionMenu, Switch, formatCivilDate, joinClasses, useWindowSizeClass } from '@sil/ui';
+import {
+  ActionMenu,
+  CollectionView,
+  DetailsSheet,
+  Switch,
+  formatCivilDate,
+  useCollectionViewPreference,
+  useWindowSizeClass,
+  viewPreferenceKey,
+  type CollectionColumn,
+} from '@suite/ui';
 import { useState } from 'react';
 import { compareRoles, isHistoricalRole, roleRowCommands, type RoleRowCommand } from '../../../domain/role-state.ts';
 import type { RoleNames } from '../../common/field-messages.ts';
+import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
-import { SECTION_TABLE } from '../../common/table-styles.ts';
 import { RoleStatusTag } from './RoleStatusTag.tsx';
 import { hasEnabledItem, rowMenuItems, type Availability } from './row-menu.ts';
 import { ROLE_TEXTS as T } from './texts.ts';
+import { useMdmSession } from '../../../application/session-context.ts';
 
 interface Props {
   readonly code: string;
@@ -27,9 +38,9 @@ export function roleMenuSelector(roleId: string): string {
 
 const LABELS: Readonly<Record<RoleRowCommand, string>> = { suspendRole: T.suspend, activateRole: T.activate, terminateRole: T.terminate };
 
-/** «Cliente (CUSTOMER)»: nombre del catálogo y código; sin catálogo, el código. */
+/** «Cliente»: nombre del catálogo; sin catálogo, el código. */
 export function roleTypeLabel(role: Pick<PartyRole, 'roleTypeCode'>, roleNames: RoleNames): string {
-  return T.typeName(roleNames[role.roleTypeCode] ?? role.roleTypeCode, role.roleTypeCode);
+  return T.typeName(roleNames[role.roleTypeCode] ?? role.roleTypeCode);
 }
 
 function RowMenu({ role, roleNames, availability, onCommand }: { readonly role: PartyRole } & Pick<Props, 'roleNames' | 'availability' | 'onCommand'>) {
@@ -38,8 +49,22 @@ function RowMenu({ role, roleNames, availability, onCommand }: { readonly role: 
   if (!hasEnabledItem(items)) return null;
   return (
     <div data-role-menu={role.roleId}>
-      <ActionMenu label={T.moreActions(roleNames[role.roleTypeCode] ?? role.roleTypeCode)} items={items} />
+      <ActionMenu scrollable label={T.moreActions(roleNames[role.roleTypeCode] ?? role.roleTypeCode)} items={items} />
     </div>
+  );
+}
+
+/** Atributo del tipo del rol: el foco vuelve a él al cerrar su hoja. */
+const CODE_ATTRIBUTE = 'role-code';
+
+/** El tipo del rol abre su hoja de detalles: un rol no se edita (se suspende, reactiva o termina). */
+type OpenRole = (role: PartyRole) => void;
+
+function TypeButton({ role, roleNames, onOpen }: { readonly role: PartyRole; readonly roleNames: RoleNames; readonly onOpen: OpenRole }) {
+  return (
+    <RowCodeButton attribute={CODE_ATTRIBUTE} id={role.roleId} onOpen={() => onOpen(role)}>
+      {roleTypeLabel(role, roleNames)}
+    </RowCodeButton>
   );
 }
 
@@ -47,47 +72,29 @@ function validity(role: PartyRole): { readonly from: string; readonly to: string
   return { from: formatCivilDate(role.validFrom), to: role.validTo === null ? T.open : formatCivilDate(role.validTo) };
 }
 
-function RolesTable({ code, items, ...row }: { readonly items: readonly PartyRole[] } & Pick<Props, 'code' | 'roleNames' | 'today' | 'availability' | 'onCommand'>) {
+/** Roles de la ficha sobre `CollectionView` (G-1578): tabla, galería o compacta y columnas elegibles por usuario. */
+function RolesTable({ code, items, onOpen, ...row }: { readonly items: readonly PartyRole[]; readonly onOpen: OpenRole } & Pick<Props, 'code' | 'roleNames' | 'today' | 'availability' | 'onCommand'>) {
+  const session = useMdmSession();
+  const columns: ReadonlyArray<CollectionColumn<PartyRole>> = [
+    { id: 'type', label: T.type, required: true, render: (role) => <TypeButton role={role} roleNames={row.roleNames} onOpen={onOpen} /> },
+    { id: 'status', label: T.status, primary: true, render: (role) => <RoleStatusTag role={role} today={row.today} /> },
+    { id: 'from', label: T.from, primary: true, cellClassName: 'tabular-nums', render: (role) => validity(role).from },
+    { id: 'to', label: T.to, primary: true, cellClassName: 'tabular-nums', render: (role) => validity(role).to },
+  ];
+  const preference = useCollectionViewPreference({ storageKey: viewPreferenceKey('mdm.ficha.roles', session.userId), columns });
   return (
-    <div className={SECTION_TABLE.frame}>
-      <table className={SECTION_TABLE.table}>
-        <caption className="sr-only">{`Roles de ${code}`}</caption>
-        <thead>
-          <tr>
-            {[T.type, T.status, T.from, T.to].map((heading) => (
-              <th key={heading} scope="col" className={SECTION_TABLE.headerCell}>
-                {heading}
-              </th>
-            ))}
-            <th scope="col" className={SECTION_TABLE.headerCell}>
-              <span className="sr-only">{T.rowActions}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((role) => {
-            const dates = validity(role);
-            return (
-              <tr key={role.roleId} className={SECTION_TABLE.row}>
-                <td className={SECTION_TABLE.cell}>{roleTypeLabel(role, row.roleNames)}</td>
-                <td className={SECTION_TABLE.cell}>
-                  <RoleStatusTag role={role} today={row.today} />
-                </td>
-                <td className={joinClasses(SECTION_TABLE.cell, 'tabular-nums')}>{dates.from}</td>
-                <td className={joinClasses(SECTION_TABLE.cell, 'tabular-nums')}>{dates.to}</td>
-                <td className={SECTION_TABLE.actionsCell}>
-                  <RowMenu role={role} roleNames={row.roleNames} availability={row.availability} onCommand={row.onCommand} />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <CollectionView
+      label={`Roles de ${code}`}
+      rows={items}
+      rowKey={(role) => role.roleId}
+      columns={columns}
+      preference={preference}
+      rowActions={{ label: T.rowActions, render: (role) => <RowMenu role={role} roleNames={row.roleNames} availability={row.availability} onCommand={row.onCommand} /> }}
+    />
   );
 }
 
-function RoleCards({ items, ...row }: { readonly items: readonly PartyRole[] } & Pick<Props, 'roleNames' | 'today' | 'availability' | 'onCommand'>) {
+function RoleCards({ items, onOpen, ...row }: { readonly items: readonly PartyRole[]; readonly onOpen: OpenRole } & Pick<Props, 'roleNames' | 'today' | 'availability' | 'onCommand'>) {
   return (
     <ul className="flex flex-col gap-2">
       {items.map((role) => {
@@ -95,7 +102,9 @@ function RoleCards({ items, ...row }: { readonly items: readonly PartyRole[] } &
         return (
           <li key={role.roleId} className="flex items-start gap-2 rounded-md border border-outline-variant p-4">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-title-medium">{roleTypeLabel(role, row.roleNames)}</span>
+              <span className="text-title-medium">
+                <TypeButton role={role} roleNames={row.roleNames} onOpen={onOpen} />
+              </span>
               <RoleStatusTag role={role} today={row.today} />
               <span className="text-body-medium text-on-surface-variant tabular-nums">{`${T.from} ${dates.from} – ${dates.to}`}</span>
             </div>
@@ -105,6 +114,18 @@ function RoleCards({ items, ...row }: { readonly items: readonly PartyRole[] } &
       })}
     </ul>
   );
+}
+
+/** Los datos del rol en una hoja de detalles de solo lectura, con los formatos de la fila. */
+function RoleDetails({ role, roleNames, today, onClose }: { readonly role: PartyRole; readonly roleNames: RoleNames; readonly today: string; readonly onClose: () => void }) {
+  const dates = validity(role);
+  const items = [
+    { label: T.type, value: roleTypeLabel(role, roleNames) },
+    { label: T.status, value: <RoleStatusTag role={role} today={today} /> },
+    { label: T.from, value: dates.from },
+    { label: T.to, value: dates.to },
+  ];
+  return <DetailsSheet title={T.viewTitle(roleTypeLabel(role, roleNames))} items={items} onClose={onClose} />;
 }
 
 /**
@@ -117,7 +138,10 @@ export function RolesPanel({ code, roles, roleNames, today, assign, availability
   const [showHistorical, setShowHistorical] = useState(false);
   const items = roles.filter((role) => showHistorical || !isHistoricalRole(role, today)).toSorted(compareRoles(today));
   const hasHistorical = roles.some((role) => isHistoricalRole(role, today));
-  const row = { roleNames, today, availability, onCommand };
+  const details = useRowDetails<PartyRole>();
+  // El tipo abre la hoja de detalles del rol (ninguno se edita); al cerrar, el foco vuelve al tipo.
+  const onOpen: OpenRole = (role) => details.open(role, rowCodeTarget(CODE_ATTRIBUTE, role.roleId));
+  const row = { roleNames, today, availability, onCommand, onOpen };
   return (
     <div className="flex flex-col gap-4">
       <SectionToolbar
@@ -132,6 +156,7 @@ export function RolesPanel({ code, roles, roleNames, today, assign, availability
           {T.noHistorical}
         </p>
       )}
+      {details.dialog !== null && <RoleDetails role={details.dialog} roleNames={roleNames} today={today} onClose={details.close} />}
     </div>
   );
 }

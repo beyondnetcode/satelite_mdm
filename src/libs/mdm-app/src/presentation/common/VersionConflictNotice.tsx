@@ -1,4 +1,4 @@
-import { Button, InlineNotice } from '@sil/ui';
+import { Button, InlineNotice } from '@suite/ui';
 
 interface Props {
   readonly onReload: () => void;

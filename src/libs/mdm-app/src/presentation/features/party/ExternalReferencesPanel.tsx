@@ -1,15 +1,30 @@
 import type { Establishment, ExternalReference } from '@mdm/contracts';
-import { ActionMenu, LoadError, LoadingBar, Skeleton, joinClasses, useWindowSizeClass } from '@sil/ui';
+import {
+  ActionMenu,
+  CollectionView,
+  DetailsSheet,
+  EmptyState,
+  InlineNotice,
+  LoadError,
+  LoadingBar,
+  Skeleton,
+  Switch,
+  joinClasses,
+  useCollectionViewPreference,
+  useWindowSizeClass,
+  viewPreferenceKey,
+  type CollectionColumn,
+} from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { canUnlink } from '../../../domain/reference-form.ts';
-import { EmptyState } from '../../common/EmptyState.tsx';
+import { canUnlink, needsReconciling, unreconciledCount } from '../../../domain/reference-form.ts';
+import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
+import { StatusTag } from '../../common/StatusTag.tsx';
 import { SyncStatusTag } from '../../common/SyncStatusTag.tsx';
-import { TableFrame } from '../../common/TableFrame.tsx';
-import { SECTION_TABLE } from '../../common/table-styles.ts';
 import { REFERENCE_TEXTS as T } from './texts.ts';
 
 /** «Organización ORG» o «Establecimiento CALLAO»: el objeto vinculado, por su código (UX-MDM-001 §5.4). */
@@ -43,71 +58,97 @@ interface Props {
   readonly onUnlink: (reference: ExternalReference) => void;
 }
 
-type RowProps = Pick<Props, 'code' | 'establishments' | 'canUnlink' | 'onUnlink'>;
+/** Atributo de la clave de la referencia: el foco vuelve a ella al cerrar su hoja. */
+const CODE_ATTRIBUTE = 'reference-code';
+
+/** La clave abre la hoja de detalles de la referencia: no se edita (se desvincula y se vuelve a vincular, US-MDM-012). */
+type OpenReference = (reference: ExternalReference) => void;
+
+type RowProps = Pick<Props, 'code' | 'establishments' | 'canUnlink' | 'onUnlink'> & { readonly onOpen: OpenReference };
+
+function KeyButton({ reference, onOpen, children }: { readonly reference: ExternalReference; readonly onOpen: OpenReference; readonly children?: string }) {
+  return (
+    <RowCodeButton attribute={CODE_ATTRIBUTE} id={reference.id} onOpen={() => onOpen(reference)}>
+      {children ?? reference.externalKey}
+    </RowCodeButton>
+  );
+}
 
 function RowMenu({ reference, canUnlink: allowed, onUnlink }: { readonly reference: ExternalReference } & Pick<Props, 'canUnlink' | 'onUnlink'>) {
   // Desvinculada: sin menú (terminal, US-MDM-012).
   if (!allowed || !canUnlink(reference)) return null;
   return (
     <div data-reference-menu={reference.id}>
-      <ActionMenu label={T.moreActions(reference.externalKey)} items={[{ id: 'unlink', label: T.unlink, onSelect: () => onUnlink(reference) }]} />
+      <ActionMenu scrollable label={T.moreActions(reference.externalKey)} items={[{ id: 'unlink', label: T.unlink, onSelect: () => onUnlink(reference) }]} />
     </div>
   );
+}
+
+/** «Sin conciliar» (G-564): la clave no casa con el catálogo. Va junto al estado; la explicación, en el aviso de la sección. */
+function Reconciliation({ reference }: { readonly reference: ExternalReference }) {
+  if (!needsReconciling(reference)) return null;
+  return <StatusTag tone="attention" icon="warning" text={T.unreconciled} />;
+}
+
+function instanceText(reference: ExternalReference): string {
+  return reference.systemInstance ?? T.noInstance;
 }
 
 function lastSynced(reference: ExternalReference): string {
   return reference.lastSyncedVersion === null ? T.notSynced : String(reference.lastSyncedVersion);
 }
 
-function ReferencesTable({ items, code, establishments, ...menu }: { readonly items: readonly ExternalReference[] } & RowProps) {
+/** Referencias externas de la ficha sobre `CollectionView` (G-1578): la clave identifica la fila y no se oculta. */
+function ReferencesTable({ items, code, establishments, onOpen, ...menu }: { readonly items: readonly ExternalReference[] } & RowProps) {
+  const session = useMdmSession();
+  const columns: ReadonlyArray<CollectionColumn<ExternalReference>> = [
+    { id: 'object', label: T.object, primary: true, render: (reference) => referenceObject(reference, code, establishments) },
+    { id: 'system', label: T.system, primary: true, render: (reference) => reference.systemCode },
+    { id: 'instance', label: T.instance, render: (reference) => <span className={joinClasses(reference.systemInstance === null && 'text-on-surface-variant')}>{instanceText(reference)}</span> },
+    { id: 'objectType', label: T.objectType, render: (reference) => reference.externalObjectType },
+    { id: 'key', label: T.key, required: true, cellClassName: 'tabular-nums', render: (reference) => <KeyButton reference={reference} onOpen={onOpen} /> },
+    {
+      id: 'syncStatus',
+      label: T.syncStatus,
+      primary: true,
+      render: (reference) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <SyncStatusTag syncStatus={reference.syncStatus} />
+          <Reconciliation reference={reference} />
+        </div>
+      ),
+    },
+    { id: 'lastSynced', label: T.lastSynced, cellClassName: 'tabular-nums', render: lastSynced },
+  ];
+  const preference = useCollectionViewPreference({ storageKey: viewPreferenceKey('mdm.ficha.referencias', session.userId), columns });
   return (
-    <TableFrame label={T.table(code)}>
-      <table className={SECTION_TABLE.table}>
-        <caption className="sr-only">{T.table(code)}</caption>
-        <thead>
-          <tr>
-            {[T.object, T.system, T.instance, T.objectType, T.key, T.syncStatus, T.lastSynced].map((heading) => (
-              <th key={heading} scope="col" className={SECTION_TABLE.headerCell}>
-                {heading}
-              </th>
-            ))}
-            <th scope="col" className={SECTION_TABLE.headerCell}>
-              <span className="sr-only">{T.rowActions}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((reference) => (
-            <tr key={reference.id} className={SECTION_TABLE.row}>
-              <td className={SECTION_TABLE.cell}>{referenceObject(reference, code, establishments)}</td>
-              <td className={SECTION_TABLE.cell}>{reference.systemCode}</td>
-              <td className={SECTION_TABLE.cell}>{reference.systemInstance}</td>
-              <td className={SECTION_TABLE.cell}>{reference.externalObjectType}</td>
-              <td className={joinClasses(SECTION_TABLE.cell, 'tabular-nums')}>{reference.externalKey}</td>
-              <td className={SECTION_TABLE.cell}>
-                <SyncStatusTag syncStatus={reference.syncStatus} />
-              </td>
-              <td className={joinClasses(SECTION_TABLE.cell, 'tabular-nums')}>{lastSynced(reference)}</td>
-              <td className={SECTION_TABLE.actionsCell}>
-                <RowMenu reference={reference} {...menu} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </TableFrame>
+    <CollectionView
+      label={T.table(code)}
+      rows={items}
+      rowKey={(reference) => reference.id}
+      columns={columns}
+      preference={preference}
+      rowActions={{ label: T.rowActions, render: (reference) => <RowMenu reference={reference} {...menu} /> }}
+    />
   );
 }
 
-function ReferenceCards({ items, code, establishments, ...menu }: { readonly items: readonly ExternalReference[] } & RowProps) {
+function ReferenceCards({ items, code, establishments, onOpen, ...menu }: { readonly items: readonly ExternalReference[] } & RowProps) {
   return (
     <ul className="flex flex-col gap-2">
       {items.map((reference) => (
         <li key={reference.id} className="flex items-start gap-2 rounded-md border border-outline-variant p-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-title-medium break-words">{T.line(reference.systemCode, reference.systemInstance, reference.externalObjectType, reference.externalKey)}</span>
+            <span className="text-title-medium break-words">
+              <KeyButton reference={reference} onOpen={onOpen}>
+                {T.line(reference.systemCode, reference.systemInstance, reference.externalObjectType, reference.externalKey)}
+              </KeyButton>
+            </span>
             <span className="text-body-medium text-on-surface-variant">{referenceObject(reference, code, establishments)}</span>
-            <SyncStatusTag syncStatus={reference.syncStatus} />
+            <div className="flex flex-wrap items-center gap-1">
+              <SyncStatusTag syncStatus={reference.syncStatus} />
+              <Reconciliation reference={reference} />
+            </div>
             <span className="text-body-medium text-on-surface-variant tabular-nums">{`${T.lastSynced}: ${lastSynced(reference)}`}</span>
           </div>
           <RowMenu reference={reference} {...menu} />
@@ -115,6 +156,29 @@ function ReferenceCards({ items, code, establishments, ...menu }: { readonly ite
       ))}
     </ul>
   );
+}
+
+/** Los datos de la referencia en una hoja de detalles de solo lectura, con los formatos de la fila; sin referencia, nada. */
+function ReferenceDetails({ reference, code, establishments, onClose }: { readonly reference: ExternalReference | null } & Pick<Props, 'code' | 'establishments'> & { readonly onClose: () => void }) {
+  if (reference === null) return null;
+  const items = [
+    { label: T.object, value: referenceObject(reference, code, establishments) },
+    { label: T.system, value: reference.systemCode },
+    { label: T.instance, value: instanceText(reference) },
+    { label: T.objectType, value: reference.externalObjectType },
+    { label: T.key, value: reference.externalKey },
+    {
+      label: T.syncStatus,
+      value: (
+        <span className="flex flex-wrap items-center gap-1">
+          <SyncStatusTag syncStatus={reference.syncStatus} />
+          <Reconciliation reference={reference} />
+        </span>
+      ),
+    },
+    { label: T.lastSynced, value: lastSynced(reference) },
+  ];
+  return <DetailsSheet title={T.viewTitle(reference.externalKey)} items={items} onClose={onClose} />;
 }
 
 /**
@@ -128,12 +192,23 @@ export function ExternalReferencesPanel({ partyId, code, establishments, link, c
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const compact = useWindowSizeClass() === 'compact';
-  const list = useQuery(mdmQueries.partyReferences(gateway, role, partyId));
+  const [onlyUnreconciled, setOnlyUnreconciled] = useState(false);
+  const list = useQuery(mdmQueries.partyReferences(gateway, role, partyId, onlyUnreconciled));
   const page = list.data;
-  const row = { code, establishments, canUnlink: allowed, onUnlink };
+  const details = useRowDetails<ExternalReference>();
+  // La clave abre la hoja de detalles de la referencia (ninguna se edita); al cerrar, el foco vuelve a la clave.
+  const onOpen: OpenReference = (reference) => details.open(reference, rowCodeTarget(CODE_ATTRIBUTE, reference.id));
+  const row = { code, establishments, canUnlink: allowed, onUnlink, onOpen };
+  const toReconcile = page === undefined ? 0 : unreconciledCount(page.items);
   return (
     <div className="flex flex-col gap-4">
-      <SectionToolbar action={link} />
+      <SectionToolbar
+        action={link}
+        {...(toReconcile > 0 || onlyUnreconciled
+          ? { filter: <Switch label={T.onlyUnreconciled} description={T.onlyUnreconciledHelp} active={onlyUnreconciled} onChange={setOnlyUnreconciled} /> }
+          : {})}
+      />
+      {toReconcile > 0 && <InlineNotice severity="warning" title={T.unreconciledTitle(toReconcile)}>{T.unreconciledBody}</InlineNotice>}
       {list.isError && <LoadError subject={T.loadingSubject} error={list.error} onRetry={() => void list.refetch()} />}
       {list.isPending && (
         <>
@@ -141,9 +216,10 @@ export function ExternalReferencesPanel({ partyId, code, establishments, link, c
           <Skeleton className="h-12 w-full" />
         </>
       )}
-      {page?.items.length === 0 && <EmptyState icon="storage" title={T.none} />}
+      {page?.items.length === 0 && <EmptyState placement="sheet" icon="storage" title={onlyUnreconciled ? T.noneUnreconciled : T.none} />}
       {page !== undefined && page.items.length > 0 && (compact ? <ReferenceCards items={page.items} {...row} /> : <ReferencesTable items={page.items} {...row} />)}
       {page !== undefined && page.totalCount > page.items.length && <p className="text-body-medium text-on-surface-variant">{T.truncated(page.items.length, page.totalCount)}</p>}
+      <ReferenceDetails reference={details.dialog} code={code} establishments={establishments} onClose={details.close} />
     </div>
   );
 }

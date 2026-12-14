@@ -1,9 +1,14 @@
 import type { MdmGateway } from '@mdm/contracts';
-import { mockUuid } from '@mdm/mock';
-import { WIDTHS } from '@sil/ui/testing';
+import { MdmMockStore, mockUuid } from '@mdm/mock';
+import { WIDTHS } from '@suite/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { chooseOption } from '../../../testing/choose-option.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
+
+/** Estado inicial de la regla «listados vacíos por defecto»: sin filtros no se consulta. */
+const IDLE = 'Busca una organización para ver resultados.';
+const EMPTY_FILTERS = 'Ninguna organización coincide con estos filtros.';
 
 /** Códigos de la tabla de resultados, en orden. */
 async function resultCodes(): Promise<string[]> {
@@ -19,11 +24,23 @@ function rowOf(code: string): HTMLElement {
   return row;
 }
 
+/** Registra cada consulta de P-01 sin perder el resto del gateway (sus métodos viven en el prototipo). */
+function spyListParties(calls: (query: unknown) => void): (base: MdmGateway) => MdmGateway {
+  return (base) =>
+    Object.assign(Object.create(base) as MdmGateway, {
+      listParties: (...args: Parameters<MdmGateway['listParties']>) => {
+        calls(args[0]);
+        return base.listParties(...args);
+      },
+    });
+}
+
 describe('P-MDM-01 Organizaciones', () => {
   it('lista las organizaciones por código, de 20 en 20, con su estado en texto y el código como enlace a la ficha', async () => {
-    renderMdm();
+    // 53 de la semilla general más las cinco instituciones portuarias de PROP-MDM-008 §7, todas activas.
+    renderMdm({ path: '/mdm/organizaciones?estado=activa' });
     expect(screen.getByRole('heading', { level: 1, name: 'Organizaciones' })).toBeInTheDocument();
-    expect(await screen.findByText('23 organizaciones')).toBeInTheDocument();
+    expect(await screen.findByText('65 organizaciones')).toBeInTheDocument();
     const codes = await resultCodes();
     expect(codes).toHaveLength(20);
     expect(codes[0]).toBe('ACME');
@@ -34,10 +51,30 @@ describe('P-MDM-01 Organizaciones', () => {
     expect(document.title).toBe('Organizaciones · MDM · Suite');
   });
 
+  it('al abrir no consulta: muestra el estado inicial que invita a filtrar y no llama a listParties', async () => {
+    const calls = vi.fn();
+    renderMdm({ decorateGateway: spyListParties(calls) });
+    expect(await screen.findByText(IDLE)).toBeInTheDocument();
+    expect(screen.getByText('Escribe un nombre, un código o un identificador, o elige un rol o un estado.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('al aplicar un filtro sí consulta', async () => {
+    const calls = vi.fn();
+    const { user } = renderMdm({ decorateGateway: spyListParties(calls) });
+    await screen.findByText(IDLE);
+    await user.click(screen.getByRole('button', { name: 'Estado' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Archivada' }));
+    expect(await screen.findByText('5 organizaciones')).toBeInTheDocument();
+    expect(calls).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'Archived' }));
+  });
+
   it('busca por texto al pulsar Intro y muestra la suspendida con su etiqueta', async () => {
     const { user } = renderMdm();
-    await screen.findByText('23 organizaciones');
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar por código, razón social o nombre comercial' }), 'translima{Enter}');
+    await screen.findByText(IDLE);
+    await user.type(screen.getByRole('combobox', { name: 'Buscar por código, razón social, nombre o identificador' }), 'translima{Enter}');
     expect(await screen.findByText('1 organización')).toBeInTheDocument();
     expect(await resultCodes()).toEqual(['TRANSLIM']);
     expect(within(rowOf('TRANSLIM')).getByText('Suspendida')).toBeInTheDocument();
@@ -45,51 +82,159 @@ describe('P-MDM-01 Organizaciones', () => {
 
   it('filtra por rol vigente: un rol vencido no cuenta', async () => {
     const { user } = renderMdm();
-    await screen.findByText('23 organizaciones');
-    const roleFilter = screen.getByLabelText('Rol vigente');
-    await within(roleFilter).findByRole('option', { name: 'Transportista' });
-    await user.selectOptions(roleFilter, 'Transportista');
-    expect(await screen.findByText('4 organizaciones')).toBeInTheDocument();
-    expect(await resultCodes()).toEqual(['CARGA-SUR', 'COURIER-RAPIDO', 'TRANSLIM', 'TRANSPORTES-ANDINOS']);
+    await screen.findByText(IDLE);
+    await user.click(screen.getByRole('button', { name: 'Rol: Todos los roles' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Transportista' }));
+    expect(await screen.findByRole('button', { name: 'Rol: Transportista' })).toBeInTheDocument();
+    // 9: LINEA-MARITIMA-ANDINA pasó a ser Línea naviera (G-786) y ya no cuenta como Transportista.
+    expect(await screen.findByText('9 organizaciones')).toBeInTheDocument();
+    const carriers = await resultCodes();
+    expect(carriers).toContain('COURIER-ANDINO-EXPRESS');
+    expect(carriers).not.toContain('CISTERNAS-DEL-SUR');
+    expect(carriers).not.toContain('AGROEXPORT-NORTE');
     expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument();
+  });
+
+  it('filtra por VARIOS roles (alguno de ellos, O25): se leen de la URL, se envían repetidos y se quitan con el teclado', async () => {
+    const calls = vi.fn();
+    const { user } = renderMdm({ path: '/mdm/organizaciones?rol=CUSTOMER&rol=CARRIER&rol=%3Cscript%3E', decorateGateway: spyListParties(calls) });
+    // La URL es entrada no confiable: lo que no es un código se descarta; los roles quedan ordenados.
+    expect(await screen.findByRole('button', { name: 'Rol: Transportista y Cliente' })).toBeInTheDocument();
+    await waitFor(() => expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ roleTypeCode: null, roleTypeCodes: ['CARRIER', 'CUSTOMER'] })));
+    const both = await screen.findByText(/^\d+ organizaciones$/);
+    const bothCount = Number(both.textContent.split(' ')[0]);
+
+    await user.click(screen.getByRole('button', { name: 'Rol: Transportista y Cliente' }));
+    const group = screen.getByRole('group', { name: 'Rol' });
+    expect(within(group).getByRole('checkbox', { name: 'Transportista' })).toBeChecked();
+    expect(within(group).getByRole('checkbox', { name: 'Cliente' })).toBeChecked();
+    await user.click(within(group).getByRole('checkbox', { name: 'Cliente' }));
+    expect(await screen.findByRole('button', { name: 'Rol: Transportista' })).toBeInTheDocument();
+    await waitFor(() => expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ roleTypeCodes: ['CARRIER'] })));
+    // «Alguno de ellos»: con un rol menos no hay más organizaciones que con los dos.
+    const one = await screen.findByText(/^\d+ organizaci/);
+    expect(Number(one.textContent.split(' ')[0])).toBeLessThanOrEqual(bothCount);
+    // Escape cierra el menú y devuelve el foco al chip.
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('button', { name: 'Rol: Transportista' })).toHaveFocus();
+  });
+
+  it('opciones de búsqueda: el rol admite varios, con ayuda, y se aplican juntos', async () => {
+    const calls = vi.fn();
+    const { user } = renderMdm({ decorateGateway: spyListParties(calls) });
+    await screen.findByText(IDLE);
+    await user.click(screen.getByRole('button', { name: 'Opciones de búsqueda' }));
+    const dialog = screen.getByRole('dialog', { name: 'Opciones de búsqueda' });
+    const field = within(dialog).getByRole('button', { name: /Roles vigentes/ });
+    expect(field).toHaveAccessibleName(/Todos los roles/);
+    expect(within(dialog).getByText('Organizaciones que tengan alguno de los roles elegidos. Hasta 10.')).toBeInTheDocument();
+    await user.click(field);
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Transportista' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Cliente' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ roleTypeCodes: ['CARRIER', 'CUSTOMER'] })));
+    expect(await screen.findByRole('button', { name: 'Rol: Transportista y Cliente' })).toBeInTheDocument();
+  });
+
+  it('opciones de búsqueda: el país de la organización (0.13.0, G-764) se aplica con su chip y se quita', async () => {
+    const calls = vi.fn();
+    const { user } = renderMdm({ decorateGateway: spyListParties(calls) });
+    await screen.findByText(IDLE);
+    await user.click(screen.getByRole('button', { name: 'Opciones de búsqueda' }));
+    const dialog = screen.getByRole('dialog', { name: 'Opciones de búsqueda' });
+    expect(within(dialog).getByText(/Organizaciones cuyo identificador principal es de ese país/)).toBeInTheDocument();
+    const country = within(dialog).getByRole('combobox', { name: 'País de la organización' });
+    await waitFor(() => expect(country).toBeEnabled());
+    await chooseOption(user, country, 'Perú');
+    await user.click(within(dialog).getByRole('button', { name: 'Buscar' }));
+
+    await waitFor(() => expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ countryCode: 'PE', identifier: null })));
+    expect(await screen.findByRole('button', { name: 'Quitar el filtro de país PE' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Opciones de búsqueda, 1 aplicado' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Quitar el filtro de país PE' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Quitar el filtro de país PE' })).not.toBeInTheDocument());
+    expect(await screen.findByText(IDLE)).toBeInTheDocument();
+  });
+
+  it('opciones de búsqueda: la unidad de negocio (PROP-MDM-006 §9.3) lista las empresas del grupo que la operan hoy', async () => {
+    const calls = vi.fn();
+    const { user } = renderMdm({ decorateGateway: spyListParties(calls) });
+    await screen.findByText(IDLE);
+    await user.click(screen.getByRole('button', { name: 'Opciones de búsqueda' }));
+    const dialog = screen.getByRole('dialog', { name: 'Opciones de búsqueda' });
+    await user.click(within(dialog).getByRole('button', { name: /Unidad de negocio/ }));
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Depósito (propuesta)' }));
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('button', { name: 'Buscar' }));
+    await waitFor(() => expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ businessUnitCodes: ['DEPOT'] })));
+    expect(await resultCodes()).toEqual(['ORG']);
   });
 
   it('filtra por estado: las archivadas solo aparecen si se piden', async () => {
     const { user } = renderMdm();
-    await screen.findByText('23 organizaciones');
-    await user.selectOptions(screen.getByLabelText('Estado'), 'Archivada');
-    expect(await screen.findByText('1 organización')).toBeInTheDocument();
-    expect(await resultCodes()).toEqual(['IMPORTADORA-ORIENTE']);
+    await screen.findByText(IDLE);
+    await user.click(screen.getByRole('button', { name: 'Estado' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Archivada' }));
+    // Las dos que el simulador tenía fusionadas son archivadas: mdm-api no produce `Merged` todavía (G-537, D-962).
+    expect(await screen.findByText('5 organizaciones')).toBeInTheDocument();
+    expect(await resultCodes()).toEqual(['CONFECCIONES-LA-VICTORIA', 'IMPORTADORA-FRONTERA-SUR', 'IMPORTADORA-ORIENTE', 'IMPORTADORA-ORIENTE-2', 'REFRIGERADOS-PAITA']);
     expect(within(rowOf('IMPORTADORA-ORIENTE')).getByText('Archivada')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
-    expect(await screen.findByText('23 organizaciones')).toBeInTheDocument();
+    expect(await screen.findByText(IDLE)).toBeInTheDocument();
   });
 
-  it('la búsqueda por identificador incompleta no se envía y dice qué falta; completa encuentra también la archivada', async () => {
+  it('un RUC escrito en la barra se sugiere como búsqueda exacta: Intro la aplica como chip y encuentra también la archivada', async () => {
     const calls = vi.fn();
-    const decorateGateway = (base: MdmGateway): MdmGateway => ({
-      ...base,
-      listParties: (query, options) => {
-        calls(query);
-        return base.listParties(query, options);
-      },
-    });
+    const decorateGateway = spyListParties(calls);
     const { user } = renderMdm({ decorateGateway });
-    await screen.findByText('23 organizaciones');
-    const toggle = screen.getByRole('button', { name: 'Buscar por identificador' });
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await screen.findByText(IDLE);
+    const bar = screen.getByRole('combobox', { name: 'Buscar por código, razón social, nombre o identificador' });
     const before = calls.mock.calls.length;
-    await user.click(screen.getByRole('button', { name: 'Buscar' }));
-    const value = screen.getByRole('textbox', { name: 'Valor' });
-    expect(value).toHaveAttribute('aria-invalid', 'true');
-    expect(value).toHaveAccessibleDescription('Indica también el valor para buscar por identificador.');
-    expect(value).toHaveFocus();
+    await user.type(bar, '20471471471');
+    // Teclear no busca (WCAG 3.2.2): solo sugiere.
     expect(calls.mock.calls.length).toBe(before);
-    await user.type(value, '20471471471');
-    await user.click(screen.getByRole('button', { name: 'Buscar' }));
+    await screen.findByRole('option', { name: 'Buscar PE-RUC 20471471471' });
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Buscar PE-RUC 20471471471',
+      'Buscar «20471471471» en código, razón social y nombre',
+    ]);
+    expect(within(listbox).getByRole('option', { name: 'Buscar PE-RUC 20471471471' })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Enter}');
+    expect(await resultCodes()).toEqual(['IMPORTADORA-ORIENTE']);
+    expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ identifier: { countryCode: 'PE', schemeCode: 'PE-RUC', value: '20471471471' }, search: null }));
+    expect(bar).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Opciones de búsqueda, 1 aplicado' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Quitar PE-RUC 20471471471' }));
+    expect(await screen.findByText(IDLE)).toBeInTheDocument();
+  });
+
+  it('opciones de búsqueda: el identificador incompleto no se envía y dice qué falta; completo se aplica', async () => {
+    const calls = vi.fn();
+    const decorateGateway = spyListParties(calls);
+    const { user } = renderMdm({ decorateGateway });
+    await screen.findByText(IDLE);
+    const options = screen.getByRole('button', { name: 'Opciones de búsqueda' });
+    await user.click(options);
+    const dialog = screen.getByRole('dialog', { name: 'Opciones de búsqueda' });
+    expect(within(dialog).getByRole('textbox', { name: 'Contiene' })).toHaveFocus();
+    await within(within(dialog).getByRole('combobox', { name: 'País' })).findByRole('option', { name: 'Chile' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Valor' }), '20471471471');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'País' }), 'Chile');
+    const before = calls.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Buscar' }));
+    const scheme = within(dialog).getByRole('combobox', { name: 'Esquema' });
+    expect(scheme).toHaveAttribute('aria-invalid', 'true');
+    expect(scheme).toHaveAccessibleDescription('Indica también el esquema para buscar por identificador.');
+    expect(scheme).toHaveFocus();
+    expect(calls.mock.calls.length).toBe(before);
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'País' }), 'Perú');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Esquema' }), 'Registro Único de Contribuyentes');
+    await user.click(within(dialog).getByRole('button', { name: 'Buscar' }));
     expect(await resultCodes()).toEqual(['IMPORTADORA-ORIENTE']);
     expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ identifier: { countryCode: 'PE', schemeCode: 'PE-RUC', value: '20471471471' } }));
+    expect(screen.getByRole('button', { name: 'Quitar PE-RUC 20471471471' })).toBeInTheDocument();
   });
 
   it('vacío por texto: lo dice con el texto buscado y ofrece buscar por identificador', async () => {
@@ -97,11 +242,10 @@ describe('P-MDM-01 Organizaciones', () => {
     expect(await screen.findByText('Ninguna organización coincide con «zzz».')).toBeInTheDocument();
     expect(screen.getByText('Prueba con el identificador: es la búsqueda más segura.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const [toggle, emptyAction] = screen.getAllByRole('button', { name: 'Buscar por identificador' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    if (emptyAction === undefined) throw new Error('El vacío ofrece buscar por identificador');
-    await user.click(emptyAction);
-    expect(screen.getByRole('textbox', { name: 'Valor' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Buscar por identificador' }));
+    const value = within(screen.getByRole('dialog', { name: 'Opciones de búsqueda' })).getByRole('textbox', { name: 'Valor' });
+    expect(value).toHaveValue('zzz');
+    expect(value).toHaveFocus();
   });
 
   it('vacío por identificador: lleva el identificador al alta (WCAG 3.3.7)', async () => {
@@ -112,13 +256,15 @@ describe('P-MDM-01 Organizaciones', () => {
   });
 
   it('vacío inicial: el maestro sin organizaciones', async () => {
-    renderMdm({ settings: { mode: 'vacio' } });
-    expect(await screen.findByText('Aún no hay organizaciones registradas.')).toBeInTheDocument();
-    expect(screen.getByText('0 organizaciones')).toBeInTheDocument();
+    renderMdm({ path: '/mdm/organizaciones?estado=activa', settings: { mode: 'empty' } });
+    // Con el maestro vacío, tras filtrar, el aviso es el de filtros sin resultados («Aún no hay…» ya no es alcanzable).
+    expect(await screen.findByText(EMPTY_FILTERS)).toBeInTheDocument();
+    // El contador va en la barra de resultados (UI-SUITE-001 §4.2): sin resultados no se pinta «0 organizaciones».
+    expect(screen.queryByText(/\d+ organizaci(ón|ones)/)).not.toBeInTheDocument();
   });
 
   it('error: aviso con «Reintentar» y nunca una lista parcial', async () => {
-    renderMdm({ settings: { mode: 'error' } });
+    renderMdm({ path: '/mdm/organizaciones?estado=activa', settings: { mode: 'error' } });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('No pudimos cargar las organizaciones.');
     expect(within(alert).getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
@@ -134,44 +280,53 @@ describe('P-MDM-01 Organizaciones', () => {
         return { ...page, items: [{ ...page.items[0], status: 'Borrada' }] } as unknown as typeof page;
       },
     });
-    renderMdm({ decorateGateway });
+    renderMdm({ path: '/mdm/organizaciones?estado=activa', decorateGateway });
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar las organizaciones.');
     expect(screen.queryByRole('link', { name: 'ACME' })).not.toBeInTheDocument();
   });
 
   it('ordena por código descendente y pagina', async () => {
-    const { user } = renderMdm();
-    await screen.findByText('23 organizaciones');
+    const { user } = renderMdm({ path: '/mdm/organizaciones?estado=activa' });
+    await screen.findByText('65 organizaciones');
     await user.click(screen.getByRole('button', { name: /^Código/ }));
     await waitFor(() => expect(screen.getByRole('columnheader', { name: /Código/ })).toHaveAttribute('aria-sort', 'descending'));
-    expect((await resultCodes())[0]).toBe('TRANSPORTES-ANDINOS');
+    expect((await resultCodes())[0]).toBe('UNILOG');
     await user.click(screen.getByRole('button', { name: /^Código/ }));
     await user.click(screen.getByRole('button', { name: 'Página siguiente' }));
-    await waitFor(async () => expect(await resultCodes()).toEqual(['TEXTILES-INCA', 'TRANSLIM', 'TRANSPORTES-ANDINOS']));
-    expect(screen.getByText('21–23 de 23')).toBeInTheDocument();
+    expect(await screen.findByText('21–40 de 65')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    expect(await screen.findByText('41–60 de 65')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    await waitFor(async () => expect((await resultCodes()).at(-1)).toBe('UNILOG'));
+    expect(await resultCodes()).toHaveLength(5);
+    expect(screen.getByText('61–65 de 65')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeDisabled();
   });
 
   it('compact: lista de tarjetas con «Cargar más», sin tabla', async () => {
-    const { user } = renderMdm({ width: WIDTHS.compact });
-    expect(await screen.findByText('23 organizaciones')).toBeInTheDocument();
+    const { user } = renderMdm({ path: '/mdm/organizaciones?estado=activa', width: WIDTHS.compact });
+    expect(await screen.findByText('65 organizaciones')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const list = screen.getAllByRole('list').find((element) => within(element).queryByRole('link', { name: 'ACME' }) !== null);
-    if (list === undefined) throw new Error('Sin lista de organizaciones');
+    const list = screen.getByRole('list', { name: /^Organizaciones, \d+ resultados?$/ });
+    expect(within(list).getByRole('link', { name: 'ACME' })).toBeInTheDocument();
     expect(within(list).getAllByRole('listitem')).toHaveLength(20);
     await user.click(screen.getByRole('button', { name: 'Cargar más' }));
-    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(23));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(40));
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(60));
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(65));
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument();
   });
 
   it('la acción «Nueva organización» solo se ofrece a quien puede registrar (supuesto SU-MDM-02)', async () => {
-    renderMdm({ role: 'CONSULTOR' });
-    await screen.findByText('23 organizaciones');
+    renderMdm({ path: '/mdm/organizaciones?estado=activa', role: 'CONSULTOR' });
+    await screen.findByText('65 organizaciones');
     expect(screen.queryByRole('link', { name: 'Nueva organización' })).not.toBeInTheDocument();
   });
 
   it('abre la ficha desde el código y vuelve a la lista', async () => {
-    const { user } = renderMdm({ path: '/mdm/organizaciones?q=ORG' });
+    const { user } = renderMdm({ path: '/mdm/organizaciones?q=organizacion' });
     await user.click(await screen.findByRole('link', { name: 'ORG' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'ORG' })).toBeInTheDocument();
     expect(screen.getAllByText('ORG S.A.').length).toBeGreaterThan(0);
@@ -193,7 +348,7 @@ describe('P-MDM-02 y rutas de MDM', () => {
     // IMPORTADORA-ORIENTE: la archivada de los datos de ejemplo.
     renderMdm({ path: `/mdm/organizaciones/${mockUuid('b0000000', 24)}` });
     expect(await screen.findByRole('heading', { level: 1, name: 'IMPORTADORA-ORIENTE' })).toBeInTheDocument();
-    expect(screen.getByText(/^Organización archivada el \d{2}\/\d{2}\/\d{4}\. Se muestra en solo lectura\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Organización archivada el .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)?\. Se muestra en solo lectura\.$/)).toBeInTheDocument();
   });
 
   it('/mdm lleva a Organizaciones y una dirección desconocida es el 404 de MDM', async () => {
@@ -201,6 +356,17 @@ describe('P-MDM-02 y rutas de MDM', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Organizaciones' })).toBeInTheDocument();
     first.unmount();
     renderMdm({ path: '/mdm/otra-cosa' });
+    expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
+  });
+
+  it('U18: /organizaciones/{id}/roles lleva a la sección de la ficha; una sección que no existe es el 404 de MDM', async () => {
+    const store = new MdmMockStore();
+    const partyId = [...store.parties.values()].find((item) => item.code === 'ACME')?.id ?? '';
+    const first = renderMdm({ path: `/mdm/organizaciones/${partyId}/roles`, store });
+    expect(await screen.findByRole('heading', { level: 1, name: 'ACME' })).toBeInTheDocument();
+    expect(await screen.findByRole('tab', { name: /^Roles/ })).toHaveAttribute('aria-selected', 'true');
+    first.unmount();
+    renderMdm({ path: `/mdm/organizaciones/${partyId}/inventada`, store });
     expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
   });
 });

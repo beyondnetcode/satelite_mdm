@@ -1,6 +1,6 @@
 import { MdmProblemError, type MdmGateway, type MdmProblem } from '@mdm/contracts';
 import { MdmMockStore, ORG_PARTY_ID } from '@mdm/mock';
-import { WIDTHS } from '@sil/ui/testing';
+import { WIDTHS } from '@suite/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
@@ -50,10 +50,11 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Datos generales',
       'Identificadores (1)',
-      'Roles (2)',
-      'Establecimientos (0)',
+      // U16: la pestaña cuenta solo los roles vigentes, como la cabecera (ACME tiene además uno futuro).
+      'Roles (1)',
+      'Establecimientos (2)',
       'Relaciones',
-      'Referencias externas',
+      // G-1799: «Referencias externas» ya no figura; el mapeo de códigos con terceros es de XMS.
       'Historial',
     ]);
     const panel = screen.getByRole('tabpanel', { name: 'Datos generales' });
@@ -71,6 +72,11 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
     const row = within(table).getAllByRole('row')[1];
     if (row === undefined) throw new Error('Sin filas');
     expect(within(row).getByText('20100412447')).toBeInTheDocument();
+    // U5/U6: el país y el esquema se ven por su nombre (el país, el de Geografía), no por su código técnico.
+    expect(await within(row).findByText('Perú')).toBeInTheDocument();
+    expect(within(row).getByText('Registro Único de Contribuyentes')).toBeInTheDocument();
+    expect(within(row).queryByText('PE')).not.toBeInTheDocument();
+    expect(within(row).queryByText('PE-RUC')).not.toBeInTheDocument();
     expect(within(row).getByText('Vigente')).toBeInTheDocument();
     expect(within(row).getByText('Primario')).toBeInTheDocument();
     await user.click(within(row).getByRole('button', { name: 'Más acciones del identificador PE-RUC 20100412447' }));
@@ -79,7 +85,7 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
 
   it('archivada: solo lectura total, con su aviso y sin acciones (INV-PTY-11)', async () => {
     const { user } = await openParty('IMPORTADORA-ORIENTE', { role: 'RESPONSABLE_MDM' });
-    expect(screen.getByText(/^Organización archivada el \d{2}\/\d{2}\/\d{4}\. Se muestra en solo lectura\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Organización archivada el .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)?\. Se muestra en solo lectura\.$/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Identificadores/ }));
     expect(screen.queryByRole('button', { name: 'Agregar identificador' })).not.toBeInTheDocument();
@@ -255,7 +261,7 @@ describe('D-MDM-13 Suspender y D-MDM-08 Archivar (US-MDM-005)', () => {
     const dialog = screen.getByRole('dialog', { name: '¿Archivar ORG?' });
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
     expect(dialog).toHaveTextContent(
-      'La organización quedará en solo lectura y no se podrá reactivar. Sus 1 roles vigentes y 2 establecimientos activos no se terminan ni se cierran.',
+      'La organización quedará en solo lectura y no se podrá reactivar. Sus 2 roles vigentes y 2 establecimientos activos no se terminan ni se cierran.',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Archivar' }));
     expect(await screen.findByText('ORG archivada.')).toBeInTheDocument();
@@ -271,12 +277,15 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
     return rendered;
   }
 
-  it('agrega un identificador no primario: foco en el primer campo y snackbar', async () => {
+  it('agrega un identificador no primario: país de la organización preseleccionado, foco en «Esquema» y snackbar', async () => {
     const { user } = await openIdentifiers('ACME');
     await user.click(screen.getByRole('button', { name: 'Agregar identificador' }));
     const dialog = screen.getByRole('dialog', { name: 'Agregar identificador' });
-    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'País (obligatorio)' })).toHaveFocus());
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Esquema (obligatorio)' }), 'Partida registral (SUNARP) (PE-PARTIDA)');
+    // D-1056: el país viene del identificador primario vigente y sigue siendo editable.
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Esquema (obligatorio)' })).toHaveFocus());
+    expect(within(dialog).getByRole('combobox', { name: 'País (obligatorio)' })).toHaveDisplayValue('Perú');
+    expect(within(dialog).getByRole('combobox', { name: 'País (obligatorio)' })).toBeEnabled();
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Esquema (obligatorio)' }), 'Partida registral (SUNARP)');
     await user.type(within(dialog).getByRole('textbox', { name: 'Valor (obligatorio)' }), '12345678');
     await user.click(within(dialog).getByRole('button', { name: 'Agregar' }));
     expect(await screen.findByText('Identificador agregado.')).toBeInTheDocument();
@@ -292,6 +301,8 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
     await user.type(value, '20601234568');
     await user.click(within(dialog).getByRole('button', { name: 'Agregar' }));
     await waitFor(() => expect(value).toHaveAccessibleDescription('El RUC no es válido: revisa el último dígito.'));
+    // El campo es de solo lectura mientras el envío está pendiente: se corrige cuando vuelve a ser editable (G-1217).
+    await waitFor(() => expect(value).not.toHaveAttribute('readonly'));
     await user.clear(value);
     await user.type(value, '20512345671');
     await user.click(within(dialog).getByRole('button', { name: 'Agregar' }));
@@ -368,7 +379,7 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
     const { user, store, partyId } = await openIdentifiers('ACME');
     await user.click(screen.getByRole('button', { name: 'Agregar identificador' }));
     const dialog = screen.getByRole('dialog', { name: 'Agregar identificador' });
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Esquema (obligatorio)' }), 'Partida registral (SUNARP) (PE-PARTIDA)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Esquema (obligatorio)' }), 'Partida registral (SUNARP)');
     await user.type(within(dialog).getByRole('textbox', { name: 'Valor (obligatorio)' }), '87654321');
     store.simulateConcurrentEdit(partyId);
     await user.click(within(dialog).getByRole('button', { name: 'Agregar' }));
@@ -384,10 +395,47 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
   it('en compact, tarjetas y formulario a pantalla completa con «Cerrar»', async () => {
     const { user } = await openIdentifiers('ACME', { width: WIDTHS.compact });
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.getByText('PE-RUC 20601234565', { selector: 'span.text-title-medium' })).toBeInTheDocument();
+    expect(await screen.findByText('Registro Único de Contribuyentes 20601234565', { selector: 'span.text-title-medium button' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Agregar identificador' }));
     const dialog = screen.getByRole('dialog', { name: 'Agregar identificador' });
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Agregar identificador' })).not.toBeInTheDocument());
+  });
+});
+
+describe('El valor del identificador abre su hoja (patrón de la suite)', () => {
+  async function openIdentifiers(code: string, options: Omit<MdmRenderOptions, 'path' | 'store'> = {}) {
+    const rendered = await openParty(code, options);
+    await rendered.user.click(screen.getByRole('tab', { name: /Identificadores/ }));
+    return rendered;
+  }
+
+  it('un identificador no se edita: quien lo vence y quien solo consulta abren la hoja de detalles, sin campos editables', async () => {
+    const owner = await openIdentifiers('ORG', { role: 'RESPONSABLE_MDM' });
+    const value = screen.getByRole('button', { name: '20100412447' });
+    expect(value).toHaveAttribute('aria-haspopup', 'dialog');
+    await owner.user.click(value);
+    const own = await screen.findByRole('dialog', { name: 'Identificador Registro Único de Contribuyentes 20100412447' });
+    expect(within(own).getByText('Perú')).toBeInTheDocument();
+    // La etiqueta del par y la marca «Primario», como en la fila.
+    expect(within(own).getAllByText('Primario')).toHaveLength(2);
+    expect(within(own).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(own).queryByRole('button', { name: 'Vencer' })).not.toBeInTheDocument();
+    owner.unmount();
+
+    const consultant = await openIdentifiers('ORG', { role: 'CONSULTOR' });
+    await consultant.user.click(screen.getByRole('button', { name: '20100412447' }));
+    const details = await screen.findByRole('dialog', { name: 'Identificador Registro Único de Contribuyentes 20100412447' });
+    expect(within(details).getByText('Vigente')).toBeInTheDocument();
+    expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
+    await consultant.user.click(within(details).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '20100412447' })).toHaveFocus());
+  });
+
+  it('compact: el identificador de la tarjeta abre la hoja de detalles', async () => {
+    const { user } = await openIdentifiers('ACME', { role: 'CONSULTOR', width: WIDTHS.compact });
+    await user.click(await screen.findByRole('button', { name: 'Registro Único de Contribuyentes 20601234565' }));
+    const details = await screen.findByRole('dialog', { name: 'Identificador Registro Único de Contribuyentes 20601234565' });
+    expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

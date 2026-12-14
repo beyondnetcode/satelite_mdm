@@ -1,0 +1,11 @@
+{
+  "name": "@suite/zip",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ZIP mínimo de plataforma, sin React ni dependencias: escribir sin compresión (el .xlsx de las exportaciones y de las plantillas) y leer lo que guarda Excel. Paquete del espacio de trabajo: se consume por su nombre y versión, no por alias. No es un compartido de la federación: no tiene estado y cada build lleva su copia.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false
+}

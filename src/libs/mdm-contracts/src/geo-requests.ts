@@ -1,4 +1,4 @@
-import type { CodeRef, CorrespondenceKind, GeoPrecision, PlaceStatus, PlaceType, SiteKind, TerritorialSchemaInput, TradeFunction, UneceStatus } from './geography.ts';
+import type { CodeRef, CorrespondenceKind, GeoPrecision, PlaceStatus, PlaceType, PrefixRule, Redistribution, SiteKind, TerritorialSchemaInput, TradeFunction, TradeLocationOrigin, UneceStatus } from './geography.ts';
 import type { SortOrder } from './vocabulary.ts';
 
 /**
@@ -55,6 +55,35 @@ export const EMPTY_PLACE_QUERY: PlaceQuery = {
   pageSize: 20,
 };
 
+/**
+ * PL-01 por cursor (§4.4, ADR-0261): los mismos filtros que `PlaceQuery`, sin `page` ni `pageSize`. `limit` de 1 a 200 y el
+ * `cursor` opaco que devolvió la página anterior (`null` en la primera). Un cursor no se reutiliza con otros filtros.
+ */
+export interface PlaceCursorQuery extends Omit<PlaceQuery, 'page' | 'pageSize'> {
+  readonly limit: number;
+  readonly cursor: string | null;
+}
+
+/** Consulta por cursor vacía: cada pantalla cambia solo lo que filtra. */
+export const EMPTY_PLACE_CURSOR_QUERY: PlaceCursorQuery = {
+  name: null,
+  nameMatch: 'prefix',
+  scheme: null,
+  code: null,
+  pathPrefix: null,
+  parentId: null,
+  countryCode: null,
+  type: null,
+  level: null,
+  statuses: null,
+  usableForAddresses: false,
+  asOf: null,
+  sortBy: 'name',
+  sortOrder: 'asc',
+  limit: 25,
+  cursor: null,
+};
+
 /** PL-02 (§4.2). */
 export interface ResolveQuery {
   readonly scheme: string | null;
@@ -102,6 +131,12 @@ export interface CorrectOfficialNameRequest {
   readonly reason: string;
 }
 
+/** PL-12 (§3.2): corrige un padre mal cargado; el motivo es obligatorio. Solo lugares sin hijos y del mismo país. */
+export interface MovePlaceRequest {
+  readonly newParentId: string;
+  readonly reason: string;
+}
+
 /** CD-02 (§5.4). */
 export interface AddCodeRequest {
   readonly schemeCode: string;
@@ -132,7 +167,10 @@ export interface RegisterCorrespondenceRequest {
   readonly sourceCode: string;
 }
 
-/** TL-01. */
+/**
+ * TL-01. Filtro obligatorio (0.6.0, ADR-0283 D2): `countryCode`, o `unLocode` o `name` de 3 caracteres o más; los demás
+ * filtros solos no acotan y el servidor responde `422` `validation.filter_required`.
+ */
 export interface TradeLocationQuery {
   readonly countryCode: string | null;
   /** Prefijo del UN/LOCODE. */
@@ -142,10 +180,47 @@ export interface TradeLocationQuery {
   readonly functions: readonly TradeFunction[];
   readonly uneceStatus: UneceStatus | null;
   readonly usableInTradeDocuments: boolean | null;
+  /** 0.6.1 (_propuesta_ RN-CEX-15): no acota por sí solo. */
+  readonly origin: TradeLocationOrigin | null;
   readonly includeSites: boolean;
   readonly asOf: string | null;
-  readonly page: number;
-  readonly pageSize: number;
+  /** Solo cursor (0.6.2, ADR-0261): `limit` de 1 a 200 y el `cursor` opaco de la página anterior (`null` en la primera). */
+  readonly limit: number;
+  readonly cursor: string | null;
+}
+
+/** Longitud mínima de `unLocode` o `name` en TL-01 para que acoten (0.6.0). */
+export const TRADE_LOCATION_SEARCH_MIN = 3;
+
+/**
+ * TL-02 (§5.5; 0.6.0 y 0.6.1): alta **puntual** de un lugar UN/LOCODE con `geo.approve` y motivo; la carga normal es la
+ * importación. El padre es una división o el país del mismo país que el UN/LOCODE. Nace con `origin: Manual`.
+ */
+export interface RegisterTradeLocationRequest {
+  readonly unLocode: string;
+  readonly officialName: string;
+  readonly nameWithoutDiacritics: string | null;
+  readonly parentId: string;
+  /** Al menos una; `BORDER_CROSSING` no se asigna a mano (`geo.trade_location.function_deprecated`). */
+  readonly functions: readonly TradeFunction[];
+  readonly uneceStatus: UneceStatus;
+  /** Exigida por 0.6.1 para el alta manual. */
+  readonly uneceStatusDate: string;
+  readonly iataCode: string | null;
+  readonly geoReference: GeoReferenceInput | null;
+  readonly sourceCode: string;
+  readonly sourceVersion: string | null;
+  /** Obligatorio (0.6.0): por qué se da de alta fuera de la importación. */
+  readonly reason: string;
+}
+
+/** TL-04 (0.6.0): corrección puntual de funciones, estado UNECE, su fecha e IATA, con `geo.approve` y motivo. */
+export interface UpdateTradeAttributesRequest {
+  readonly functions: readonly TradeFunction[];
+  readonly uneceStatus: UneceStatus;
+  readonly uneceStatusDate: string | null;
+  readonly iataCode: string | null;
+  readonly reason: string;
 }
 
 export interface GeoReferenceInput {
@@ -169,6 +244,55 @@ export interface CodeSchemeFilter {
   readonly countryCode: string | null;
   readonly appliesTo: PlaceType | null;
   readonly includeInactive: boolean;
+}
+
+/** CO-04 (§3.1): el nombre oficial y el nombre en inglés del país; `englishName: null` lo quita. Con la versión del lugar país. */
+export interface UpdateCountryRequest {
+  readonly officialName: string;
+  readonly englishName: string | null;
+}
+
+/**
+ * `CodeSchemeInput` de SC-04 (§3.9): lo editable de un esquema. El `description` del contrato no viaja: la API construida
+ * no lo declara y su cuerpo estricto lo rechazaría (G-1032). El patrón y la regla de prefijo solo cambian si el esquema no
+ * tiene códigos, y la longitud máxima solo crece (`409` `geo.scheme.in_use`).
+ */
+export interface CodeSchemeInput {
+  readonly name: string;
+  readonly authority: string;
+  /** `null`: esquema global. Con valor, un país registrado (`422` `geo.scheme.country_unknown`). */
+  readonly countryCode: string | null;
+  readonly appliesTo: readonly PlaceType[];
+  readonly valuePattern: string;
+  readonly maxLength: number;
+  readonly prefixRule: PrefixRule;
+  readonly isCanonical: boolean;
+  readonly defaultSourceCode: string;
+}
+
+/** SC-02 (§3.9): alta de un esquema; el código es inmutable. */
+export interface RegisterCodeSchemeRequest extends CodeSchemeInput {
+  readonly code: string;
+}
+
+/** SL-02 (§3.9): la fuente nace `InternalOnly`. */
+export interface RegisterSourceRequest {
+  readonly code: string;
+  readonly authority: string;
+  readonly licenseName: string;
+  readonly licenseUrl: string | null;
+  readonly attributionText: string | null;
+}
+
+/** SL-04 (§3.9): pasar a redistribuible exige `confirmedOn` y `evidenceRef` (`422` `geo.source.evidence_required`). */
+export interface UpdateLicenseRequest {
+  readonly licenseName: string;
+  readonly licenseUrl: string | null;
+  readonly redistribution: Redistribution;
+  readonly attributionText: string | null;
+  /** Fecha civil `AAAA-MM-DD`. */
+  readonly confirmedOn: string | null;
+  readonly evidenceRef: string | null;
 }
 
 export type { TerritorialSchemaInput };

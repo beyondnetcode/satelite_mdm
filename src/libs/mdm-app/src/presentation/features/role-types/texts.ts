@@ -7,8 +7,6 @@ import type { RoleTypeField, RoleTypeIssue } from '../../../domain/role-type-for
  */
 export const ROLE_TYPE_TEXTS = {
   title: 'Tipos de rol',
-  intro:
-    'Los papeles que una organización puede tener (cliente, transportista, consignatario…). Un tipo desactivado ya no se asigna a roles nuevos; los roles que ya lo usan se conservan.',
   showInactive: 'Mostrar inactivos',
   showInactiveHelp: 'Incluye los tipos desactivados.',
   newRoleType: 'Nuevo tipo de rol',
@@ -18,6 +16,9 @@ export const ROLE_TYPE_TEXTS = {
   none: 'No hay tipos de rol activos.',
   noneAtAll: 'Aún no hay tipos de rol.',
   moreActions: (name: string) => `Más acciones del tipo de rol ${name}`,
+  /** Título de la hoja de detalles de solo lectura (el «ver» de quien no edita). */
+  viewTitle: (name: string) => `Tipo de rol ${name}`,
+  noDescription: 'Sin descripción',
   rowActions: 'Acciones',
   active: 'Activo',
   inactive: 'Inactivo',
@@ -32,6 +33,8 @@ export const ROLE_TYPE_TEXTS = {
 export const ROLE_TYPE_COLUMNS = {
   code: 'Código',
   name: 'Nombre',
+  /** Solo en la hoja de detalles: en la tabla va bajo el nombre. */
+  description: 'Descripción',
   edifact: 'UN/EDIFACT 3035',
   partyTypes: 'Tipos de parte',
   fiscal: 'Exige identificador fiscal',
@@ -69,6 +72,18 @@ export const ROLE_TYPE_DIALOG_TEXTS = {
   created: (code: string) => `Tipo de rol ${code} creado.`,
   saved: 'Cambios guardados.',
   conflict: 'Otra persona cambió este tipo de rol mientras editabas. Tus cambios siguen aquí.',
+  /** 0.13.0 (G-604): organizaciones que ya tienen el rol y dejarían de cumplir la regla nueva. */
+  impactTitle: (affected: number, total: number) =>
+    affected === 1
+      ? `1 de ${total} ${total === 1 ? 'organización con este rol dejaría' : 'organizaciones con este rol dejaría'} de cumplir la regla nueva.`
+      : `${affected} de ${total} organizaciones con este rol dejarían de cumplir la regla nueva.`,
+  impactBody:
+    'El cambio no las bloquea ni les quita el rol: quedan para que las revises. Descarga la lista, corrige lo que falte y, si estás de acuerdo, guarda de todos modos.',
+  impactDownload: 'Descargar lista (CSV)',
+  impactDownloading: 'Preparando la lista…',
+  impactDownloadFailed: 'No se pudo preparar la lista. Inténtalo de nuevo.',
+  saveAnyway: 'Guardar de todos modos',
+  impactFile: (code: string) => `organizaciones-afectadas-${code.toLowerCase()}.csv`,
   deactivateTitle: (name: string) => `¿Desactivar el tipo de rol ${name}?`,
   deactivateBody:
     'Ya no se podrá asignar a roles nuevos ni elegir en el alta de organizaciones. Los roles que ya lo usan se conservan con su vigencia. Podrás reactivarlo.',
