@@ -1,4 +1,4 @@
-import { Button, InlineNotice, useSnackbar } from '@sil/ui';
+import { Button, InlineNotice, useSnackbar } from '@suite/ui';
 import { useCallback, useState, useTransition } from 'react';
 import { attemptWrite, type PartyCache } from '../../../application/party-writes.ts';
 import { logProblem, problemText, type ProblemContext } from '../../common/problem-text.ts';

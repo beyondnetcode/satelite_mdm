@@ -1,0 +1,121 @@
+import { MdmProblemError, withResponseValidation, type CreateDetractionCodeInput, type CreateTaxAffectationTypeInput, type MdmErrorCode, type MdmGateway, type MdmRole } from '@mdm/contracts';
+import { describe, expect, it } from 'vitest';
+import { fixedClock } from './clock.ts';
+import { MockMdmGateway } from './mock-gateway.ts';
+import { MdmMockStore } from './store.ts';
+
+/** Catálogos tributarios por país en el mock (API-MDM-004 0.10.0 §3.10, SC-16 a SC-25). */
+
+const TODAY = '2026-11-04';
+
+function gateway({ store = new MdmMockStore(), role = null, today = TODAY }: { store?: MdmMockStore; role?: MdmRole | null; today?: string } = {}): MdmGateway {
+  return withResponseValidation(new MockMdmGateway({ store, clock: fixedClock(today), actor: 'prueba', role }));
+}
+
+async function failure(promise: Promise<unknown>): Promise<{ readonly status: number; readonly code: MdmErrorCode; readonly errors: Readonly<Record<string, readonly string[]>> }> {
+  try {
+    await promise;
+  } catch (error: unknown) {
+    if (error instanceof MdmProblemError) return { status: error.problem.status, code: error.problem.code, errors: error.problem.errors };
+    throw error;
+  }
+  throw new Error('Se esperaba un error del contrato');
+}
+
+const AFFECTATION: CreateTaxAffectationTypeInput = { code: ' pe-99 ', countryCode: 'PE', officialCode: ' 99 ', name: 'Afectación de prueba' };
+const DETRACTION: CreateDetractionCodeInput = {
+  code: 'PE-999',
+  countryCode: 'PE',
+  officialCode: '999',
+  name: 'Detracción de prueba',
+  rates: [{ ratePercent: 10, validFrom: '2018-04-01', validTo: '2026-11-30' }, { ratePercent: 4, validFrom: '2026-12-01', validTo: null }],
+};
+const PE99 = { countryCode: 'PE', code: 'PE-99' };
+const PE999 = { countryCode: 'PE', code: 'PE-999' };
+
+describe('MockMdmGateway — catálogos tributarios (SC-16 a SC-25)', () => {
+  it('SC-16 y SC-17: normaliza, nace Inactive con versión 1 y la ficha es por (país, código) exacto', async () => {
+    const api = gateway();
+    await expect(api.createTaxAffectationType(AFFECTATION)).resolves.toEqual({ countryCode: 'PE', code: 'PE-99', version: 1 });
+    expect(await api.getTaxAffectationType(PE99)).toMatchObject({ isActive: false, officialCode: '99', seeded: false, firstActivatedAt: null, version: 1 });
+    expect(await failure(api.getTaxAffectationType({ countryCode: 'CL', code: 'PE-99' }))).toMatchObject({ status: 404 });
+    expect(await failure(api.getTaxAffectationType({ countryCode: 'PE', code: 'pe-99' }))).toMatchObject({ status: 404 });
+    expect((await api.listTaxAffectationTypes({ countryCode: 'PE', includeInactive: false })).items.some((item) => item.code === 'PE-99')).toBe(false);
+  });
+
+  it('SC-16: el código repetido es 409, sin el país o fuera de patrón 422, el oficial inválido 422 y la forma 400', async () => {
+    const api = gateway();
+    expect(await failure(api.createTaxAffectationType({ ...AFFECTATION, code: 'PE-10' }))).toMatchObject({ status: 409, code: 'tax_affectation_type.code_not_unique' });
+    expect(await failure(api.createTaxAffectationType({ ...AFFECTATION, code: 'CL-99' }))).toMatchObject({ status: 422, code: 'tax_affectation_type.code_invalid' });
+    expect(await failure(api.createTaxAffectationType({ ...AFFECTATION, officialCode: '1-0' }))).toMatchObject({ status: 422, code: 'tax_affectation_type.official_code_invalid' });
+    expect(await failure(api.createTaxAffectationType({ ...AFFECTATION, countryCode: 'pe' }))).toMatchObject({ status: 400, errors: { countryCode: ['validation.country_code_invalid'] } });
+    expect(await failure(api.createTaxAffectationType({ ...AFFECTATION, name: ' ' }))).toMatchObject({ status: 400, errors: { name: ['validation.name_required'] } });
+    const extra = { ...AFFECTATION, isActive: true } as CreateTaxAffectationTypeInput;
+    expect(await failure(api.createTaxAffectationType(extra))).toMatchObject({ status: 400, errors: { isActive: ['validation.field_not_allowed'] } });
+  });
+
+  it('SC-18 a SC-20: If-Match, 422 code_immutable, 409 already_* y la primera activación anotada', async () => {
+    const api = gateway();
+    await api.createTaxAffectationType(AFFECTATION);
+    expect(await failure(api.changeTaxAffectationType(PE99, { code: 'PE-99', name: 'Nuevo' }, 7))).toMatchObject({ status: 412 });
+    expect(await failure(api.changeTaxAffectationType(PE99, { code: 'PE-98', name: 'Nuevo' }, 1))).toMatchObject({ status: 422, code: 'tax_affectation_type.code_immutable' });
+    const extra = { code: 'PE-99', name: 'Nuevo', officialCode: '11' } as { code: string; name: string };
+    expect(await failure(api.changeTaxAffectationType(PE99, extra, 1))).toMatchObject({ status: 400, errors: { officialCode: ['validation.field_not_allowed'] } });
+    await expect(api.changeTaxAffectationType(PE99, { code: 'pe-99', name: 'Nombre corregido' }, 1)).resolves.toEqual({ version: 2 });
+    expect(await failure(api.deactivateTaxAffectationType(PE99, 2))).toMatchObject({ status: 409, code: 'tax_affectation_type.already_inactive' });
+    await expect(api.activateTaxAffectationType(PE99, 2)).resolves.toEqual({ version: 3 });
+    expect(await failure(api.activateTaxAffectationType(PE99, 3))).toMatchObject({ status: 409, code: 'tax_affectation_type.already_active' });
+    expect(await api.getTaxAffectationType(PE99)).toMatchObject({ name: 'Nombre corregido', isActive: true, firstActivatedBy: 'prueba', version: 3 });
+  });
+
+  it('SC-21 a SC-23: tramos ordenados, la tasa de hoy, y 422 por solape o tasa inválida', async () => {
+    const store = new MdmMockStore();
+    await gateway({ store }).createDetractionCode(DETRACTION);
+    expect(await gateway({ store }).getDetractionCode(PE999)).toMatchObject({ ratePercent: 10, rates: [{ validFrom: '2018-04-01' }, { validFrom: '2026-12-01' }] });
+    expect((await gateway({ store, today: '2026-12-01' }).getDetractionCode(PE999)).ratePercent).toBe(4);
+    const list = await gateway({ store, today: '2017-01-01' }).listDetractionCodes({ countryCode: 'PE', includeInactive: true });
+    expect(list.items.find((item) => item.code === 'PE-999')?.ratePercent).toBeNull();
+    const api = gateway({ store });
+    const overlap = { code: 'PE-999', name: 'X', rates: [{ ratePercent: 10, validFrom: '2018-04-01', validTo: null }, { ratePercent: 4, validFrom: '2026-12-01', validTo: null }] };
+    expect(await failure(api.changeDetractionCode(PE999, overlap, 1))).toMatchObject({ status: 422, code: 'detraction_code.rates_overlap' });
+    expect(await failure(api.changeDetractionCode(PE999, { code: 'PE-999', name: 'X', rates: [{ ratePercent: 12.345, validFrom: '2018-04-01', validTo: null }] }, 1))).toMatchObject({
+      status: 422,
+      code: 'detraction_code.rate_invalid',
+    });
+    const nested = { code: 'PE-999', name: 'X', rates: [{ ratePercent: 1, validFrom: '2018-04-01', validTo: null, tasa: 1 }] };
+    expect(await failure(api.changeDetractionCode(PE999, nested, 1))).toMatchObject({ status: 400, errors: { 'rates[0].tasa': ['validation.field_not_allowed'] } });
+    expect(await failure(api.changeDetractionCode(PE999, { code: 'PE-999', name: 'X' } as typeof overlap, 1))).toMatchObject({ status: 400, errors: { rates: ['validation.required'] } });
+    await expect(api.changeDetractionCode(PE999, { code: 'PE-999', name: 'X', rates: [] }, 1)).resolves.toEqual({ version: 2 });
+    expect(await api.getDetractionCode(PE999)).toMatchObject({ rates: [], ratePercent: null });
+  });
+
+  it('la carga inicial: activa, sembrada y sin primera activación; el 027 sin tramo y el 037 al 12 % desde 2018-04-01', async () => {
+    const api = gateway();
+    expect(await api.getTaxAffectationType({ countryCode: 'PE', code: 'PE-10' })).toMatchObject({ isActive: true, seeded: true, firstActivatedAt: null });
+    expect(await api.getDetractionCode({ countryCode: 'PE', code: 'PE-027' })).toMatchObject({ ratePercent: null, rates: [] });
+    expect(await api.getDetractionCode({ countryCode: 'PE', code: 'PE-037' })).toMatchObject({ ratePercent: 12, rates: [{ ratePercent: 12, validFrom: '2018-04-01', validTo: null }] });
+  });
+
+  it('desactivar no toca los servicios: un tratamiento nuevo con el código desactivado es 409', async () => {
+    const store = new MdmMockStore();
+    const api = gateway({ store });
+    const pe10 = await api.getTaxAffectationType({ countryCode: 'PE', code: 'PE-10' });
+    await api.deactivateTaxAffectationType({ countryCode: 'PE', code: 'PE-10' }, pe10.version);
+    const services = [...store.services.values()].filter((service) => service.usages.some((usage) => usage.taxTreatments.some((t) => t.taxAffectationTypeCode === 'PE-10')));
+    expect(services.length).toBeGreaterThan(0);
+    const draft = services.find((service) => service.status === 'Draft');
+    if (draft === undefined) throw new Error('Falta un borrador sembrado con PE-10');
+    const usage = draft.usages[0];
+    if (usage === undefined) throw new Error('Sin uso');
+    const treatment = { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null, validFrom: '2030-01-01', validTo: null };
+    expect(await failure(api.addServiceTaxTreatment(draft.id, usage.kind, treatment, draft.version))).toMatchObject({ status: 409, code: 'service.tax_treatment.affectation_inactive' });
+  });
+
+  it('escribir exige service.approve: la analista recibe 403', async () => {
+    const analyst = gateway({ role: 'ANALISTA_DATOS_MAESTROS' });
+    expect(await failure(analyst.createDetractionCode(DETRACTION))).toMatchObject({ status: 403, code: 'auth.forbidden' });
+    expect(await failure(analyst.deactivateTaxAffectationType({ countryCode: 'PE', code: 'PE-10' }, 1))).toMatchObject({ status: 403 });
+    await expect(analyst.getTaxAffectationType({ countryCode: 'PE', code: 'PE-10' })).resolves.toMatchObject({ code: 'PE-10' });
+    await expect(gateway({ role: 'RESPONSABLE_MDM' }).createDetractionCode(DETRACTION)).resolves.toMatchObject({ code: 'PE-999' });
+  });
+});

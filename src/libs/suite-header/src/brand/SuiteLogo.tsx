@@ -1,4 +1,4 @@
-import { Logo, type LogoShape, type LogoSize } from '@sil/ui';
+import { Logo, type LogoShape, type LogoSize } from '@suite/ui';
 import { use } from 'react';
 import { HeaderThemeContext } from '../HeaderThemeContext.tsx';
 
@@ -12,8 +12,8 @@ interface Props {
 }
 
 /**
- * Logotipo según el fondo donde va: sobre `brand` y en el tema oscuro, la versión negativa;
- * sobre `surface` claro, la de color. El tema efectivo (también con «Seguir al sistema») lo da el
+ * Logotipo según el fondo donde va (anexo A1 §11.3): sobre `brand` y en el tema oscuro, la versión negativa
+ * blanca; sobre `surface` claro, la de color. El tema efectivo (también con «Seguir al sistema») lo da el
  * anfitrión; sin él (sobre `brand`), no hace falta.
  */
 export function SuiteLogo({ shape, size, surface, informative = false, className }: Props) {

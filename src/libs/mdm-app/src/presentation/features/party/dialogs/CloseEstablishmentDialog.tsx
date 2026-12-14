@@ -1,5 +1,5 @@
 import type { Establishment } from '@mdm/contracts';
-import { InlineNotice, useSnackbar } from '@sil/ui';
+import { InlineNotice, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';

@@ -1,13 +1,17 @@
 import type { Establishment } from '@mdm/contracts';
-import { ActionMenu, LoadError, LoadingBar, Skeleton, joinClasses, useWindowSizeClass } from '@sil/ui';
+import { EmptyState, ActionMenu, DetailsSheet, Icon, LoadError, LoadingBar, Skeleton, joinClasses, useWindowSizeClass } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
-import { useMdmSession } from '../../../application/session-context.ts';
+import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
 import { establishmentRowCommands, type EstablishmentFilter, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
+import { FILLING_SITE_TEXTS as F } from './filling-site-texts.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
-import { EmptyState } from '../../common/EmptyState.tsx';
+import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
+import { placePath } from '../../mdm-roots.ts';
 import { SyncStatusTag } from '../../common/SyncStatusTag.tsx';
 import { SecondaryTabs, secondaryTabId } from '../../common/SecondaryTabs.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
@@ -38,13 +42,32 @@ interface Props {
   /** «Abrir establecimiento»: `null` si no se ofrece (sin permiso o solo lectura). */
   readonly open: SectionAction | null;
   readonly availability: Availability;
-  readonly onCommand: (command: EstablishmentRowCommand, establishment: Establishment) => void;
+  /** `returnFocusTo`: adónde vuelve el foco al cerrar el diálogo si no lo abrió el menú de la fila (el código, en las tarjetas). */
+  readonly onCommand: (command: EstablishmentRowCommand, establishment: Establishment, returnFocusTo?: FocusTarget) => void;
   /** Adónde va el foco si, tras una acción de un clic, el elemento deja de verse con el filtro (el `h2` de la sección). */
   readonly focusFallback: FocusTarget;
+  /**
+   * Pestaña «Lugares de llenado» del establecimiento (PROP-MDM-005 §7): la pinta la ficha, que tiene la organización y la
+   * caché. `level` es el nivel de su encabezado. Sin ella, el detalle no tiene pestañas.
+   */
+  readonly fillingSites?: (establishment: Establishment, level: 3 | 4) => ReactNode;
 }
+
+type DetailTab = 'datos' | 'lugares';
+
+const DETAIL_TABS: ReadonlyArray<{ readonly id: DetailTab; readonly label: string }> = [
+  { id: 'datos', label: F.dataTab },
+  { id: 'lugares', label: F.sitesTab },
+];
 
 /** Órdenes de un clic: sin diálogo que devuelva el foco (UX-MDM-001 §5.1). */
 const QUICK_COMMANDS: ReadonlySet<EstablishmentRowCommand> = new Set(['deactivateEstablishment', 'reactivateEstablishment']);
+
+/** Atributo del código del establecimiento en las tarjetas: el foco vuelve a él al cerrar su hoja. */
+const CODE_ATTRIBUTE = 'establishment-code';
+
+/** El código de la tarjeta abre su hoja: la de edición para quien puede editarlo; la de detalles para quien no. */
+type OpenEstablishment = (establishment: Establishment) => void;
 
 /** Selector del botón del menú de un establecimiento: el foco vuelve a él al cerrar un diálogo. */
 export function establishmentMenuSelector(establishmentId: string): string {
@@ -57,10 +80,34 @@ function kindName(establishment: Establishment, kinds: KindNames): string {
   return kinds[establishment.kindCode] ?? establishment.kindCode;
 }
 
-/** «Av. Néstor Gambetta 0000, Callao, Callao, Callao, PE»: lo que tenga, en orden. */
-function addressLine(establishment: Establishment): string {
-  const { line1, line2, district, province, department, countryCode } = establishment.address;
-  return [line1, line2, district, province, department, countryCode].filter((part): part is string => part !== null && part !== '').join(', ');
+function present(parts: ReadonlyArray<string | null>): string[] {
+  return parts.filter((part): part is string => part !== null && part !== '');
+}
+
+/** «Callao › Callao › Callao»: de arriba abajo, lo que tenga (U7: una sola línea en vez de tres campos repetidos). */
+export function placeLine(address: Establishment['address']): string {
+  return present([address.department, address.province, address.district]).join(' › ');
+}
+
+/** «Av. Néstor Gambetta 0000, Callao › Callao › Callao, Perú»: lo que tenga, en orden, con el país por su nombre. */
+function addressLine(establishment: Establishment, countryNameOf: (code: string) => string): string {
+  const { line1, line2, countryCode } = establishment.address;
+  return present([line1, line2, placeLine(establishment.address), countryNameOf(countryCode)]).join(', ');
+}
+
+/** Ubicación de la sede: enlace al lugar de Geografía con la ruta «Dep › Prov › Dist»; sin lugar, el texto anterior o el motivo. */
+function Location({ address }: { readonly address: Establishment['address'] }) {
+  const line = placeLine(address);
+  if (address.geoPlace !== null) {
+    return (
+      <Link to={placePath(address.geoPlace.id)} className="text-primary underline">
+        {line === '' ? address.geoPlace.officialName : line}
+      </Link>
+    );
+  }
+  // Sin lugar: con ubigeo guardado es una sede anterior a D-074 (por enlazar); si no, ciudad y región en texto libre sin catálogo.
+  if (address.ubigeo !== null) return <>{line === '' ? T.placeUnlinked : T.placeUnlinkedWith(line)}</>;
+  return <>{line === '' ? T.noPlace : T.noCatalogText(line)}</>;
 }
 
 /** «Sede · 0001 · Principal»: segunda línea de la lista (UI-MDM-001 §3.3). */
@@ -74,7 +121,7 @@ function RowMenu({ establishment, availability, onCommand }: { readonly establis
   if (!hasEnabledItem(items)) return null;
   return (
     <div data-establishment-menu={establishment.id}>
-      <ActionMenu label={T.moreActions(establishment.code)} items={items} />
+      <ActionMenu scrollable label={T.moreActions(establishment.code)} items={items} />
     </div>
   );
 }
@@ -104,23 +151,60 @@ function EstablishmentReferences({ partyId, establishmentId }: { readonly partyI
   );
 }
 
+/** Datos del establecimiento: los pinta el detalle de la lista-detalle y la hoja de detalles de las tarjetas. */
+/** Cómo se nombra lo que la ficha muestra por código: el país y quien cerró el establecimiento (su nombre legible, no su id). */
+interface PairNames {
+  readonly countryNameOf: (code: string) => string;
+  readonly actorName: (actor: string | null | undefined) => string;
+}
+
+function establishmentPairs(establishment: Establishment, kinds: KindNames, { countryNameOf, actorName }: PairNames): ReadonlyArray<readonly [string, ReactNode]> {
+  const { address } = establishment;
+  return [
+    [T.code, establishment.code],
+    [T.kind, kindName(establishment, kinds)],
+    [T.taxCode, establishment.taxEstablishmentCode ?? T.noTaxCode],
+    [T.address, present([address.line1, address.line2]).join(', ')],
+    [T.country, countryNameOf(address.countryCode)],
+    [T.place, <Location key="place" address={address} />],
+    ...(address.postalCode === null ? [] : [[T.postalCode, address.postalCode] as const]),
+    ...(address.reference === null ? [] : [[T.reference, address.reference] as const]),
+    ...(establishment.closedBy === null ? [] : [[T.closedBy, actorName(establishment.closedBy)] as const]),
+  ];
+}
+
+/** «Ver» de quien no edita el establecimiento: sus datos en una hoja de detalles de solo lectura, con sus formatos. */
+function EstablishmentDetails({ establishment, kinds, onClose }: { readonly establishment: Establishment; readonly kinds: KindNames; readonly onClose: () => void }) {
+  const countryNameOf = useCountryName();
+  const actorName = useActorLabel();
+  const items = [
+    { label: T.name, value: establishment.name },
+    ...establishmentPairs(establishment, kinds, { countryNameOf, actorName }).map(([label, value]) => ({ label, value })),
+    { label: T.status, value: <EstablishmentStatusTags establishment={establishment} /> },
+  ];
+  return <DetailsSheet title={T.detail(establishment.code)} items={items} onClose={onClose} />;
+}
+
 function Detail({
   partyId,
   establishment,
   kinds,
+  tab,
+  onTab,
+  fillingSites,
   ...menu
-}: { readonly partyId: string; readonly establishment: Establishment; readonly kinds: KindNames } & Pick<Props, 'availability' | 'onCommand'>) {
-  const { address } = establishment;
-  const pairs: ReadonlyArray<readonly [string, string]> = [
-    [T.code, establishment.code],
-    [T.kind, kindName(establishment, kinds)],
-    [T.taxCode, establishment.taxEstablishmentCode ?? T.noTaxCode],
-    [T.address, addressLine(establishment)],
-    ...(address.ubigeo === null ? [] : [[T.ubigeo, address.ubigeo] as const]),
-    ...(address.postalCode === null ? [] : [[T.postalCode, address.postalCode] as const]),
-    ...(address.reference === null ? [] : [[T.reference, address.reference] as const]),
-    ...(establishment.closedBy === null ? [] : [[T.closedBy, establishment.closedBy] as const]),
-  ];
+}: {
+  readonly partyId: string;
+  readonly establishment: Establishment;
+  readonly kinds: KindNames;
+  readonly tab: DetailTab;
+  readonly onTab: (tab: DetailTab) => void;
+} & Pick<Props, 'availability' | 'onCommand' | 'fillingSites'>) {
+  const countryNameOf = useCountryName();
+  const actorName = useActorLabel();
+  const pairs = establishmentPairs(establishment, kinds, { countryNameOf, actorName });
+  const detailBaseId = `mdm-establecimiento-${establishment.id}`;
+  const detailPanelId = `${detailBaseId}-panel`;
   return (
     <section aria-label={T.detail(establishment.code)} className="flex min-w-0 flex-1 flex-col gap-4 rounded-md border border-outline-variant p-4">
       <div className="flex items-start gap-2">
@@ -130,6 +214,23 @@ function Detail({
         </div>
         <RowMenu establishment={establishment} {...menu} />
       </div>
+      {fillingSites === undefined ? (
+        <DataList partyId={partyId} establishment={establishment} pairs={pairs} />
+      ) : (
+        <>
+          <SecondaryTabs label={F.detailTabs(establishment.code)} baseId={detailBaseId} panelId={detailPanelId} items={DETAIL_TABS} value={tab} onChange={onTab} />
+          <div role="tabpanel" id={detailPanelId} aria-labelledby={secondaryTabId(detailBaseId, tab)}>
+            {tab === 'datos' ? <DataList partyId={partyId} establishment={establishment} pairs={pairs} /> : fillingSites(establishment, 4)}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Datos del establecimiento y sus referencias externas. */
+function DataList({ partyId, establishment, pairs }: { readonly partyId: string; readonly establishment: Establishment; readonly pairs: ReadonlyArray<readonly [string, ReactNode]> }) {
+  return (
       <dl className="grid gap-x-6 gap-y-3 large:grid-cols-2">
         {pairs.map(([term, value]) => (
           <div key={term} className="flex flex-col gap-1">
@@ -144,7 +245,6 @@ function Detail({
           </dd>
         </div>
       </dl>
-    </section>
   );
 }
 
@@ -158,9 +258,12 @@ function ListDetail({
   code,
   items,
   kinds,
+  fillingSites,
   ...menu
-}: { readonly partyId: string; readonly code: string; readonly items: readonly Establishment[]; readonly kinds: KindNames } & Pick<Props, 'availability' | 'onCommand'>) {
+}: { readonly partyId: string; readonly code: string; readonly items: readonly Establishment[]; readonly kinds: KindNames } & Pick<Props, 'availability' | 'onCommand' | 'fillingSites'>) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // La pestaña elegida se conserva al pasar de un establecimiento a otro.
+  const [tab, setTab] = useState<DetailTab>('datos');
   const selected = items.find((item) => item.id === selectedId) ?? items[0];
   if (selected === undefined) return null;
   return (
@@ -189,7 +292,16 @@ function ListDetail({
           );
         })}
       </ul>
-      <Detail key={selected.id} partyId={partyId} establishment={selected} kinds={kinds} {...menu} />
+      <Detail
+        key={selected.id}
+        partyId={partyId}
+        establishment={selected}
+        kinds={kinds}
+        tab={tab}
+        onTab={setTab}
+        {...(fillingSites === undefined ? {} : { fillingSites })}
+        {...menu}
+      />
     </div>
   );
 }
@@ -199,18 +311,42 @@ function Cards({
   partyId,
   items,
   kinds,
+  fillingSites,
+  onOpen,
   ...menu
-}: { readonly partyId: string; readonly items: readonly Establishment[]; readonly kinds: KindNames } & Pick<Props, 'availability' | 'onCommand'>) {
+}: { readonly partyId: string; readonly items: readonly Establishment[]; readonly kinds: KindNames; readonly onOpen: OpenEstablishment } & Pick<Props, 'availability' | 'onCommand' | 'fillingSites'>) {
+  const countryNameOf = useCountryName();
+  const [shown, setShown] = useState<string | null>(null);
   return (
     <ul className="flex flex-col gap-2">
       {items.map((establishment) => (
         <li key={establishment.id} className="flex items-start gap-2 rounded-md border border-outline-variant p-4">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="text-title-medium break-words">{`${establishment.code} · ${establishment.name}`}</span>
+            <span className="text-title-medium break-words">
+              <RowCodeButton attribute={CODE_ATTRIBUTE} id={establishment.id} onOpen={() => onOpen(establishment)}>
+                {establishment.code}
+              </RowCodeButton>
+              {` · ${establishment.name}`}
+            </span>
             <span className="text-body-medium text-on-surface-variant tabular-nums">{summaryLine(establishment, kinds)}</span>
             <EstablishmentStatusTags establishment={establishment} />
-            <span className="text-body-medium text-on-surface-variant break-words">{addressLine(establishment)}</span>
+            <span className="text-body-medium text-on-surface-variant break-words">{addressLine(establishment, countryNameOf)}</span>
             <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />
+            {fillingSites !== undefined && (
+              <>
+                <button
+                  type="button"
+                  aria-expanded={shown === establishment.id}
+                  aria-controls={`mdm-lugares-tarjeta-${establishment.id}`}
+                  onClick={() => setShown((current) => (current === establishment.id ? null : establishment.id))}
+                  className="state-layer inline-flex min-h-12 cursor-pointer items-center gap-1 self-start rounded-full px-3 text-label-large text-primary"
+                >
+                  <Icon name={shown === establishment.id ? 'expand_less' : 'expand_more'} />
+                  {F.toggleSites(establishment.code)}
+                </button>
+                {shown === establishment.id && <div id={`mdm-lugares-tarjeta-${establishment.id}`}>{fillingSites(establishment, 3)}</div>}
+              </>
+            )}
           </div>
           <RowMenu establishment={establishment} {...menu} />
         </li>
@@ -219,8 +355,9 @@ function Cards({
   );
 }
 
-interface BodyProps extends Pick<Props, 'availability' | 'onCommand'> {
+interface BodyProps extends Pick<Props, 'availability' | 'onCommand' | 'fillingSites'> {
   readonly partyId: string;
+  readonly onOpen: OpenEstablishment;
   readonly code: string;
   readonly list: readonly Establishment[] | undefined;
   readonly error: unknown;
@@ -229,11 +366,16 @@ interface BodyProps extends Pick<Props, 'availability' | 'onCommand'> {
 }
 
 /** Cargando, error (solo en esta sección), vacío por filtro o la lista: lista-detalle desde `expanded`, tarjetas por debajo. */
-function ListBody({ partyId, code, list, error, onRetry, empty, ...menu }: BodyProps) {
+/** Nombres del catálogo de tipos de establecimiento por código. */
+function useKindNames(): KindNames {
   const gateway = useMdmGateway();
-  const sizeClass = useWindowSizeClass();
   const kindsQuery = useQuery(mdmQueries.establishmentKinds(gateway));
-  const kinds: KindNames = Object.fromEntries((kindsQuery.data?.items ?? []).map((kind) => [kind.code, kind.name]));
+  return Object.fromEntries((kindsQuery.data?.items ?? []).map((kind) => [kind.code, kind.name]));
+}
+
+function ListBody({ partyId, code, list, error, onRetry, empty, onOpen, ...menu }: BodyProps) {
+  const sizeClass = useWindowSizeClass();
+  const kinds = useKindNames();
   if (error !== null) return <LoadError subject={T.loadingSubject} error={error} onRetry={onRetry} />;
   if (list === undefined) {
     return (
@@ -244,9 +386,10 @@ function ListBody({ partyId, code, list, error, onRetry, empty, ...menu }: BodyP
       </>
     );
   }
-  if (list.length === 0) return <EmptyState icon="storage" title={empty} announce />;
+  if (list.length === 0) return <EmptyState placement="sheet" icon="storage" title={empty} announce />;
   const listDetail = sizeClass !== 'compact' && sizeClass !== 'medium';
-  return listDetail ? <ListDetail partyId={partyId} code={code} items={list} kinds={kinds} {...menu} /> : <Cards partyId={partyId} items={list} kinds={kinds} {...menu} />;
+  // En la lista-detalle el elemento ya abre su detalle; en las tarjetas, el código abre su hoja.
+  return listDetail ? <ListDetail partyId={partyId} code={code} items={list} kinds={kinds} {...menu} /> : <Cards partyId={partyId} items={list} kinds={kinds} onOpen={onOpen} {...menu} />;
 }
 
 /**
@@ -255,16 +398,27 @@ function ListBody({ partyId, code, list, error, onRetry, empty, ...menu }: BodyP
  * debajo. «Abrir establecimiento» (D-MDM-05) y, por elemento, editar, desactivar, reactivar y «Cerrar» (D-MDM-09).
  * Un error al leer se queda en esta sección; el resto de la ficha sigue.
  */
-export function EstablishmentsPanel({ partyId, code, open, availability, onCommand, focusFallback }: Props) {
+export function EstablishmentsPanel({ partyId, code, open, availability, onCommand, focusFallback, fillingSites }: Props) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const [filterId, setFilterId] = useState<FilterId>('active');
   const filter = FILTERS.find((item) => item.id === filterId) ?? FILTERS[0];
-  const status = filter?.status ?? 'active';
+  // `null` es «Todos»: no debe confundirse con «sin filtro elegido» (G-758).
+  const status = filter === undefined ? 'active' : filter.status;
   const list = useQuery(mdmQueries.establishments(gateway, role, partyId, status));
   const rescueFocus = useFocusRescue(focusFallback, list.dataUpdatedAt);
   const baseId = `mdm-establecimientos-${partyId}`;
   const panelId = `${baseId}-panel`;
+  const kinds = useKindNames();
+  const details = useRowDetails<Establishment>();
+  // El código de la tarjeta abre la hoja del establecimiento: la de edición si su menú ofrece «Editar»; si no, la de
+  // detalles. Al cerrar, el foco vuelve al código.
+  const onOpen: OpenEstablishment = (establishment) => {
+    const back = rowCodeTarget(CODE_ATTRIBUTE, establishment.id);
+    const editable = establishmentRowCommands(establishment).includes('editEstablishment') && availability('editEstablishment').kind === 'available';
+    if (editable) onCommand('editEstablishment', establishment, back);
+    else details.open(establishment, back);
+  };
   const menu = {
     availability,
     onCommand: (command: EstablishmentRowCommand, establishment: Establishment) => {
@@ -287,8 +441,19 @@ export function EstablishmentsPanel({ partyId, code, open, availability, onComma
         }
       />
       <div role="tabpanel" id={panelId} aria-labelledby={secondaryTabId(baseId, filterId)} className="flex flex-col gap-4">
-        <ListBody partyId={partyId} code={code} list={list.data} error={list.isError ? list.error : null} onRetry={() => void list.refetch()} empty={filter?.empty ?? T.noneAll} {...menu} />
+        <ListBody
+          partyId={partyId}
+          code={code}
+          list={list.data}
+          error={list.isError ? list.error : null}
+          onRetry={() => void list.refetch()}
+          empty={filter?.empty ?? T.noneAll}
+          onOpen={onOpen}
+          {...(fillingSites === undefined ? {} : { fillingSites })}
+          {...menu}
+        />
       </div>
+      {details.dialog !== null && <EstablishmentDetails establishment={details.dialog} kinds={kinds} onClose={details.close} />}
     </div>
   );
 }

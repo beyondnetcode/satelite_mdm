@@ -1,10 +1,12 @@
 import type { IdentifierScheme, PartySummary } from '@mdm/contracts';
-import { Button, DateField, Icon, IconButton, InlineNotice, SelectField, TextField, buttonStyles, type SelectOption } from '@sil/ui';
+import { Button, DateField, Icon, IconButton, InlineNotice, SelectField, TextField, buttonStyles, type SelectOption } from '@suite/ui';
 import { Link } from 'react-router';
-import { CODE_MAX, NAME_MAX, roleField, type OrganizationDraft, type OrganizationField, type RoleDraft } from '../../../domain/organization-form.ts';
-import type { RoleNames } from '../../common/field-messages.ts';
+import { CODE_MAX, NAME_MAX, roleField, suggestCode, type OrganizationDraft, type OrganizationField, type RoleDraft } from '../../../domain/organization-form.ts';
+import { schemeFormatText, type RoleNames } from '../../common/field-messages.ts';
+import { useCountryName } from '../../../application/countries.ts';
+import { useMdmSession } from '../../../application/session-context.ts';
 import { countryOptions, duplicateText, schemeOptions } from '../../common/identifier-display.ts';
-import { organizationPath } from '../../mdm-roots.ts';
+import { IDENTIFIER_SCHEMES_PATH, organizationPath } from '../../mdm-roots.ts';
 import type { OrganizationErrors } from './organization-errors.ts';
 import { REGISTRATION_TEXTS as T } from './texts.ts';
 
@@ -24,6 +26,7 @@ const LEGEND = 'mb-4 text-title-medium';
 
 /** Grupo «Datos»: código, razón social y nombre comercial. */
 export function DataFields({ draft, errors, idOf, onChange, onBlur, readOnly }: FieldsProps) {
+  const suggestion = suggestCode(draft.legalName);
   return (
     <fieldset className="flex flex-col gap-4">
       <legend className={LEGEND}>{T.dataGroup}</legend>
@@ -40,6 +43,11 @@ export function DataFields({ draft, errors, idOf, onChange, onBlur, readOnly }: 
         onChange={(event) => onChange({ code: event.target.value }, 'code')}
         onBlur={() => onBlur('code')}
       />
+      {suggestion !== '' && draft.code.trim() === '' && (
+        <Button variant="text-inherit" onClick={() => onChange({ code: suggestion }, 'code')} className="self-start">
+          {T.suggestedCodeAction(suggestion)}
+        </Button>
+      )}
       <TextField
         fieldId={idOf('legalName')}
         label={T.legalName}
@@ -107,6 +115,13 @@ export function IdentifierFields({
   readOnly,
   schemes,
 }: FieldsProps & { readonly schemes: readonly IdentifierScheme[] }) {
+  const countryNameOf = useCountryName();
+  const session = useMdmSession();
+  const scheme = schemes.find((item) => item.code === draft.schemeCode && item.countryCode === draft.countryCode);
+  const countries = countryOptions(schemes, countryNameOf);
+  const countrySchemes = schemeOptions(schemes, draft.countryCode);
+  // El catálogo es administrable (0.7.0): sin documentos activos no hay alta posible; quien administra va a arreglarlo.
+  const missing = countries.length === 0 || (draft.countryCode !== '' && countrySchemes.length === 0);
   return (
     <fieldset className="flex flex-col gap-4">
       <legend className={LEGEND}>{T.identifierGroup}</legend>
@@ -114,7 +129,8 @@ export function IdentifierFields({
         fieldId={idOf('countryCode')}
         label={T.country}
         required
-        options={countryOptions(schemes)}
+        options={countries}
+        emptyText={countries.length === 0 ? T.noCountries : 'Seleccionar'}
         value={draft.countryCode}
         error={errors.countryCode}
         onChange={(event) => onChange({ countryCode: event.target.value, schemeCode: '' }, 'countryCode')}
@@ -123,15 +139,27 @@ export function IdentifierFields({
         fieldId={idOf('schemeCode')}
         label={T.scheme}
         required
-        options={schemeOptions(schemes, draft.countryCode)}
+        options={countrySchemes}
+        emptyText={draft.countryCode !== '' && countrySchemes.length === 0 ? T.noSchemes : 'Seleccionar'}
         value={draft.schemeCode}
         error={errors.schemeCode}
         onChange={(event) => onChange({ schemeCode: event.target.value }, 'schemeCode')}
       />
+      {missing && (
+        <p className="text-body-medium text-on-surface-variant">
+          {T.noSchemesHelp}{' '}
+          {session.can('identifierScheme.maintain') && (
+            <Link to={IDENTIFIER_SCHEMES_PATH} className="text-primary underline">
+              {T.manageSchemes}
+            </Link>
+          )}
+        </p>
+      )}
       <TextField
         fieldId={idOf('value')}
         label={T.value}
         required
+        help={scheme === undefined ? undefined : schemeFormatText(scheme)}
         value={draft.value}
         maxLength={50}
         autoComplete="off"

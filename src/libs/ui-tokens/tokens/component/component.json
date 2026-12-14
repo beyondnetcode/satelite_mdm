@@ -82,6 +82,30 @@
         "index-width": {
           "$value": "15rem"
         }
+      },
+      "navigation-drawer": {
+        "$description": "Menú lateral permanente al modo de Google Drive (D-994): 256 dp con destinos en píldora de 32 dp e icono de 20 dp.",
+        "width": {
+          "$value": "16rem"
+        },
+        "item-height": {
+          "$value": "2rem"
+        },
+        "icon-size": {
+          "$value": "1.25rem"
+        }
+      },
+      "search-bar": {
+        "$description": "Barra de búsqueda en píldora de la suite (D-994 §3, D-050): 48 dp de alto, al modo de Google Drive.",
+        "height": {
+          "$value": "3rem"
+        }
+      },
+      "filter-chip": {
+        "$description": "Chip y filtro de las barras de filtros (D-994, D-037): contenedor de 32 dp; el objetivo táctil sigue en 48 dp por `target-48`.",
+        "height": {
+          "$value": "2rem"
+        }
       }
     }
   }

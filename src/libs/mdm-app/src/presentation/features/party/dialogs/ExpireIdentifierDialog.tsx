@@ -1,5 +1,5 @@
 import type { PartyIdentifier } from '@mdm/contracts';
-import { DateField, TextAreaField, formatCivilDate, useSnackbar } from '@sil/ui';
+import { DateField, TextAreaField, formatCivilDate, useSnackbar } from '@suite/ui';
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';

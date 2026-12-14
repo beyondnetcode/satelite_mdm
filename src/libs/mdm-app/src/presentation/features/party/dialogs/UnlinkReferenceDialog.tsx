@@ -1,5 +1,5 @@
 import type { ExternalReference } from '@mdm/contracts';
-import { useSnackbar } from '@sil/ui';
+import { useSnackbar } from '@suite/ui';
 import { useCallback, useRef } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { useLinkCache, useLinkVersion } from '../../../../application/link-writes.ts';

@@ -1,8 +1,21 @@
-import { formatCivilDate, formatDate } from '@sil/ui';
+import { formatCivilDate, formatInstant } from '@suite/ui';
+import { roleListText } from '../../common/problem-text.ts';
+
+/** «con el rol A» o «con alguno de los roles A, B o C». */
+function withRoles(roleNames: readonly string[]): string {
+  return roleNames.length === 1 ? `con el rol ${roleListText(roleNames)}` : `con alguno de los roles ${roleListText(roleNames)}`;
+}
+
+/** «necesita el rol A» o «necesita alguno de los roles A, B o C». */
+function needsRoles(roleNames: readonly string[]): string {
+  return roleNames.length === 1 ? `el rol ${roleListText(roleNames)}` : `alguno de los roles ${roleListText(roleNames)}`;
+}
 
 /** Microcopy de P-MDM-02 y sus diálogos (UX-MDM-001 §5.4, §5.6, §6.2 y §6.4). Propuesta sin validar (SU-MDM-15). */
 export const PARTY_TEXTS = {
   loadingSubject: 'la organización',
+  /** PROP-MDM-006 §9.1: un enlace a la pestaña de una organización que no la tiene. */
+  businessUnitsUnavailable: 'Esta organización no tiene unidades de negocio: solo las tienen las empresas del grupo. Se muestran sus datos generales.',
   /** `common.not_found` (UX-MDM-001 §6.1). */
   notFound: 'No encontramos la organización. Puede que el enlace esté mal.',
   back: 'Organizaciones',
@@ -14,7 +27,7 @@ export const PARTY_TEXTS = {
   // Avisos de estado (§5.4).
   suspendedTitle: 'Organización suspendida.',
   suspendedBody: 'No se pueden asignar ni reactivar roles, ni abrir ni reactivar establecimientos.',
-  archived: (instant: string) => `Organización archivada el ${formatDate(instant)}. Se muestra en solo lectura.`,
+  archived: (instant: string) => `Organización archivada el ${formatInstant(instant)}. Se muestra en solo lectura.`,
   merged: 'Organización fusionada. Se muestra en solo lectura.',
   activate: 'Activar',
   activated: (code: string) => `${code} activada.`,
@@ -31,8 +44,12 @@ export const SECTION_TEXTS = {
   identifiersHeading: (code: string) => `Identificadores de ${code}`,
   roles: 'Roles',
   rolesHeading: (code: string) => `Roles de ${code}`,
+  businessUnits: 'Unidades de negocio',
+  businessUnitsHeading: (code: string) => `Unidades de negocio de ${code}`,
   establishments: 'Establecimientos',
   establishmentsHeading: (code: string) => `Establecimientos de ${code}`,
+  contacts: 'Contactos',
+  contactsHeading: (code: string) => `Contactos de ${code}`,
   relationships: 'Relaciones',
   relationshipsHeading: (code: string) => `Relaciones de ${code}`,
   references: 'Referencias externas',
@@ -66,7 +83,8 @@ export const ROLE_TEXTS = {
   to: 'Hasta',
   rowActions: 'Acciones',
   open: 'Indefinido',
-  typeName: (name: string, code: string) => (name === code ? code : `${name} (${code})`),
+  /** Solo el nombre en español: el código técnico se ve en el catálogo de tipos de rol, no en la ficha (G-761, U5). */
+  typeName: (name: string) => name,
   // Estado derivado (UI-MDM-001 §2.2).
   current: 'Vigente',
   future: (date: string) => `Fuera de vigencia · empieza el ${formatCivilDate(date)}`,
@@ -74,6 +92,8 @@ export const ROLE_TEXTS = {
   suspended: 'Suspendido',
   terminated: 'Terminado',
   moreActions: (name: string) => `Más acciones del rol ${name}`,
+  /** Título de la hoja de detalles de solo lectura del rol (el tipo de la fila la abre). */
+  viewTitle: (name: string) => `Rol ${name}`,
   suspend: 'Suspender',
   activate: 'Reactivar',
   terminate: 'Terminar',
@@ -102,7 +122,14 @@ export const ESTABLISHMENT_TEXTS = {
   taxCode: 'Anexo SUNAT',
   noTaxCode: 'Sin anexo',
   address: 'Dirección',
-  ubigeo: 'Ubigeo',
+  country: 'País',
+  /** D-074: lugar de Geografía al que enlaza la dirección, en una línea «Dep › Prov › Dist». */
+  place: 'Ubicación',
+  noPlace: 'Sin lugar (país sin niveles territoriales)',
+  noCatalogText: (text: string) => `${text} (sin catálogo)`,
+  placeUnlinked: 'Sin enlazar (dirección anterior, solo texto)',
+  placeUnlinkedWith: (text: string) => `${text} (sin enlazar: dirección anterior, solo texto)`,
+  derivedHelp: 'Se completan con el lugar de geografía.',
   postalCode: 'Código postal',
   reference: 'Referencia',
   status: 'Estado',
@@ -110,7 +137,7 @@ export const ESTABLISHMENT_TEXTS = {
   // Estado (UI-MDM-001 §2.3).
   active: 'Activo',
   inactive: 'Inactivo',
-  closedOn: (instant: string | null) => (instant === null ? 'Cerrado' : `Cerrado el ${formatDate(instant)}`),
+  closedOn: (instant: string | null) => (instant === null ? 'Cerrado' : `Cerrado el ${formatInstant(instant)}`),
   principal: 'Principal',
   moreActions: (code: string) => `Más acciones del establecimiento ${code}`,
   edit: 'Editar',
@@ -131,7 +158,55 @@ export const GENERAL_TEXTS = {
   status: 'Estado',
   created: 'Registrada',
   updated: 'Última actualización',
-  audit: (when: string, who: string) => `${when} · ${who}`,
+  // D-1056: país derivado del identificador primario vigente (P-01, D-973) y resumen de la sede principal.
+  country: 'País de la organización',
+  countryName: (name: string, code: string) => `${name} (${code})`,
+  countryHint: 'Se toma del identificador primario vigente.',
+  // D-1057: con ubicación propia, el país sale de ella.
+  countryFromLocationHint: 'Se toma de la ubicación de la organización.',
+  noCountry: 'Sin país',
+  noCountryHint: 'Se toma de la ubicación de la organización o, sin ella, del identificador primario vigente, y esta organización no tiene ninguno. Agrega la ubicación o un identificador.',
+  principalSite: 'Domicilio principal',
+  principalSiteName: (name: string, code: string) => `${name} (${code})`,
+  noPrincipalSite: 'Sin establecimiento principal',
+  noPrincipalSiteHint: 'Marca uno como principal en «Establecimientos».',
+  viewSite: 'Ver sede',
+} as const;
+
+/** Ubicación propia de la organización (D-1057): país y lugar territorial, sin líneas de dirección. */
+export const LOCATION_TEXTS = {
+  heading: 'Ubicación de la organización',
+  help: 'País y lugar de la organización, sin calle ni número: las direcciones van en cada establecimiento.',
+  edit: 'Editar ubicación',
+  /** «Perú · Lima › Lima › Miraflores»; sin lugar, solo el país. */
+  value: (country: string, path: string) => (path === '' ? country : `${country} · ${path}`),
+  none: 'Sin ubicación',
+  noneHint: 'Agrégala con «Editar ubicación»: las sedes nuevas nacerán en ella.',
+  countryOnlyHint: 'Este país aún no tiene niveles territoriales en Geografía: basta el país.',
+  dialogTitle: 'Editar ubicación',
+  dialogHelp: 'Elige el país y, de arriba abajo, sus niveles territoriales. No lleva calle ni número.',
+  country: 'País',
+  countryHelp: 'Déjalo sin elegir para quitar la ubicación.',
+  clear: 'Quitar ubicación',
+  freeCountry: 'Este país aún no tiene niveles territoriales cargados en Geografía: basta el país.',
+  saved: 'Ubicación actualizada.',
+  removed: 'Ubicación quitada.',
+  /** Grupo del alta (P-MDM-03): opcional. */
+  registrationGroup: 'Ubicación de la organización (opcional)',
+  registrationHelp: 'País y lugar de la organización, sin calle ni número. Puedes agregarla después.',
+} as const;
+
+/**
+ * `422` de la ubicación (D-1057) con un texto propio: los genéricos hablan de «la dirección» de una sede. `country`
+ * va en el país; `place`, en la cascada.
+ */
+export const LOCATION_PROBLEM_TEXTS = {
+  'address.country_unknown': { field: 'country', text: 'Geografía no tiene ese país o ya no está activo. Elige otro país de la lista.' },
+  'address.geo_place.country_mismatch': { field: 'country', text: 'El lugar elegido no es de ese país. Vuelve a elegir el país o el lugar.' },
+  'address.geo_place.required': { field: 'place', text: 'En este país la ubicación llega hasta el último nivel de la lista. Complétalo para guardar.' },
+  'address.geo_place.not_found': { field: 'place', text: 'No encontramos el lugar elegido. Vuelve a elegirlo de la lista.' },
+  'address.geo_place.not_active': { field: 'place', text: 'El lugar elegido ya no está vigente. Elige otro de la lista.' },
+  'address.geo_place.not_address_level': { field: 'place', text: 'Elige el último nivel de la lista (en Perú, el distrito).' },
 } as const;
 
 export const IDENTIFIER_TEXTS = {
@@ -152,6 +227,9 @@ export const IDENTIFIER_TEXTS = {
   expiredOn: (date: string) => `Vencido el ${formatCivilDate(date)}`,
   startsOn: (date: string) => `Vigente desde ${formatCivilDate(date)}`,
   moreActions: (scheme: string, value: string) => `Más acciones del identificador ${scheme} ${value}`,
+  /** Título de la hoja de detalles de solo lectura del identificador (el valor de la fila la abre). */
+  viewTitle: (scheme: string, value: string) => `Identificador ${scheme} ${value}`,
+  notPrimary: 'No',
   expire: 'Vencer',
   open: 'Indefinido',
 } as const;
@@ -195,12 +273,20 @@ export const DIALOG_TEXTS = {
   roleToHelp: 'Vacío, sin fecha de fin. La fecha es inclusiva.',
   roleAssigned: 'Rol asignado.',
   // Aviso de solape en vivo (UI-MDM-001 §3.5): propuesta; el texto de campo es el de UX-MDM-001 §6.3.
+  /** «Transportista · ya asignado · exige identificador fiscal». */
+  roleOption: (name: string, marks: readonly string[]) => (marks.length === 0 ? name : `${name} · ${marks.join(' · ')}`),
+  roleAlreadyAssigned: 'ya asignado',
+  roleNeedsFiscal: 'exige identificador fiscal',
+  fiscalRequired: 'Este tipo de rol exige un identificador fiscal vigente (como el RUC) y la organización no lo tiene. Agrégalo antes de asignar el rol.',
   overlapWarning: 'Las fechas se cruzan con un rol que ya tiene.',
   overlapDetail: (label: string, from: string, to: string | null) =>
     `${label}: del ${formatCivilDate(from)} ${to === null ? 'sin fecha de fin' : `al ${formatCivilDate(to)}`}. Cambia las fechas o termina ese rol antes.`,
   // D-MDM-10 (§6.2).
   terminateTitle: (name: string) => `¿Terminar el rol ${name}?`,
   terminateBody: 'El rol dejará de estar vigente desde el día siguiente a la fecha de término y no se podrá reactivar. Para volver a tenerlo habrá que asignarlo de nuevo.',
+  /** D-MDM-10 con un rol habilitante (PROP-MDM-006 §9.2, BU-UC-09). */
+  terminateBusinessUnits: (units: readonly string[]) =>
+    `Se terminarán también sus ${String(units.length)} ${units.length === 1 ? 'unidad' : 'unidades'} de negocio: ${units.join(', ')}.`,
   currentValidity: (from: string, to: string | null) => `Vigencia actual: del ${formatCivilDate(from)} ${to === null ? 'sin fecha de fin' : `al ${formatCivilDate(to)}`}`,
   terminateDate: 'Termina el',
   terminateConfirm: 'Terminar rol',
@@ -213,25 +299,52 @@ export const DIALOG_TEXTS = {
   establishmentCode: 'Código',
   establishmentKind: 'Tipo',
   establishmentName: 'Nombre',
-  addressGroup: 'Dirección',
+  // D-1056: el país decide la escalera territorial, así que va primero en «Ubicación».
+  addressGroup: 'Ubicación',
   codeHelp: 'No se podrá cambiar ni reutilizar, aunque el establecimiento se cierre.',
   immutableCode: (code: string) => `Código ${code} (no se puede cambiar)`,
   taxCode: 'Anexo SUNAT (opcional)',
   taxCodeHelp: 'Código de establecimiento anexo: 4 dígitos.',
-  isPrincipal: 'Principal',
-  principalHelp: 'Solo puede haber un establecimiento principal activo.',
+  isPrincipal: 'Principal de la organización',
+  // U12: el tipo describe el local; la marca dice cuál es el principal. Son cosas distintas y se aclara en el propio campo.
+  principalHelp: 'Marca el establecimiento principal de la organización; solo puede haber uno activo. Es independiente del tipo: una sede puede ser principal y además planta o almacén.',
+  retiredKind: 'Este tipo («Sede principal») ya no se asigna a sedes nuevas: «Principal» se marca aparte. Puedes dejarlo como está o cambiarlo por el tipo del local.',
   /** §6.3: aviso, no error. */
   principalWarning: (code: string) => `El principal actual es ${code}. Si guardas, el servidor lo rechazará; quita antes su marca.`,
   line1: 'Dirección',
   line2: 'Dirección, línea 2',
-  ubigeo: 'Ubigeo',
-  ubigeoHelp: 'Solo en Perú: 6 dígitos.',
-  department: 'Departamento',
-  province: 'Provincia',
-  district: 'Distrito',
+  // D-074: lugar en cascada (la escalera territorial del país da los niveles).
+  placeGroupHelp: 'Elige de arriba abajo: cada lista depende de la anterior.',
+  placeLevelPlaceholder: (label: string) => `Elige ${label.toLowerCase()}`,
+  placeNeedsParent: (parentLabel: string) => `Elige antes ${parentLabel.toLowerCase()}.`,
+  placeLoading: (label: string) => `Cargando ${label.toLowerCase()}…`,
+  placeEmpty: (label: string) => `No hay lugares activos de nivel ${label.toLowerCase()} aquí.`,
+  placeTruncated: (shown: number, total: number, label: string) => `Hay más resultados: se muestran los primeros ${shown} de ${total} lugares de nivel ${label.toLowerCase()}. Escribe para filtrar o elige antes el nivel superior.`,
+  placeNoMatch: (label: string) => `Ningún lugar de nivel ${label.toLowerCase()} coincide con lo escrito.`,
+  placeSearch: (label: string) => `Buscar ${label.toLowerCase()}`,
+  placeSearchHelp: 'Escribe al menos 2 letras del nombre para acortar la lista.',
+  placeLoadError: (label: string) => `No pudimos cargar ${label.toLowerCase()}.`,
+  placeRetry: 'Reintentar',
+  placeCountryHelp: 'Elige el país para elegir el lugar.',
+  placeFreeCountry: 'Este país aún no tiene niveles territoriales cargados en Geografía: escribe la ciudad y la región como texto libre. Quedan sin catálogo hasta que el país declare su escalera.',
+  city: 'Ciudad (sin catálogo)',
+  region: 'Región (sin catálogo)',
+  noCatalogText: (text: string) => `${text} (sin catálogo)`,
+  placeSchemaLoading: 'Cargando los niveles territoriales del país…',
+  placeSchemaError: 'No pudimos cargar los niveles territoriales del país.',
+  placeSuggested: (ubigeo: string) => `Preseleccionamos el lugar a partir del ubigeo ${ubigeo} que tenía la sede. Revísalo antes de guardar.`,
+  placePreviousText: (text: string) => `Dirección anterior (solo texto): ${text}. Elige un lugar para enlazarla.`,
+  placeLoadingSubject: 'el lugar de la dirección',
   postalCode: 'Código postal',
   country: 'País',
-  countryHelp: 'Código de 2 letras: PE para Perú.',
+  countryHelp: 'Lista de países de Geografía.',
+  // D-1056: el país viene por defecto y se cambia de forma explícita.
+  countryOfOrganization: (name: string, code: string) => `${name} (${code}) · de la organización`,
+  countryByDefault: (name: string, code: string) => `${name} (${code}) · por omisión`,
+  countryOfSite: (name: string, code: string) => `${name} (${code})`,
+  changeCountry: 'Cambiar país',
+  changeCountryHelp: 'Al elegir otro país se vacía el lugar elegido: cada país tiene su propia escalera territorial.',
+  countryAbroad: (organizationCountry: string) => `Esta sede está fuera de ${organizationCountry}. Revisa el país antes de guardar.`,
   reference: 'Referencia',
   establishmentOpened: 'Establecimiento abierto.',
   establishmentSaved: 'Cambios guardados.',
@@ -257,9 +370,9 @@ export const RELATIONSHIP_TEXTS = {
   /** Más de una página (el contrato pagina de 100 en 100): no se presenta como completa. */
   truncated: (shown: number, total: number) => `Se muestran las primeras ${shown} de ${total} relaciones.`,
   table: (code: string) => `Relaciones de ${code}`,
-  direction: 'Sentido',
-  other: 'Otra organización',
+  /** Una sola columna: el tipo con su sentido («Matriz de», «Filial de»; O12, G-565). */
   kind: 'Tipo',
+  other: 'Otra organización',
   from: 'Desde',
   to: 'Hasta',
   status: 'Estado',
@@ -267,12 +380,12 @@ export const RELATIONSHIP_TEXTS = {
   open: 'Indefinido',
   /** «Es matriz de», «Es filial de»: el papel de la organización de la ficha (C-04). */
   sentence: (label: string) => `Es ${label.toLocaleLowerCase('es')} de`,
+  kindName: (name: string) => name,
   /** Sin catálogo: el código y el extremo. */
+  /** «Matriz de», «Filial de»: el tipo con su sentido, en la columna «Tipo». */
+  typeWithSense: (label: string) => `${label.charAt(0).toLocaleUpperCase('es')}${label.slice(1).toLocaleLowerCase('es')} de`,
   sentenceFallback: (code: string, side: 'from' | 'to') => (side === 'from' ? `${code} (origen)` : `${code} (destino)`),
-  kindName: (name: string, code: string) => (name === code ? code : `${name} (${code})`),
   /** Mientras se resuelve el nombre de la otra organización (P-03 por id, G-566). */
-  resolving: 'Cargando nombre…',
-  unresolved: 'Organización sin nombre disponible',
   current: 'Vigente',
   future: (date: string) => `Fuera de vigencia · empieza el ${formatCivilDate(date)}`,
   expired: (date: string | null) => (date === null ? 'Fuera de vigencia' : `Fuera de vigencia · venció el ${formatCivilDate(date)}`),
@@ -291,6 +404,15 @@ export const RELATIONSHIP_TEXTS = {
   sentencePreview: (code: string, label: string, other: string | null) => `${code} es ${label.toLocaleLowerCase('es')} de ${other ?? '…'}`,
   otherParty: 'Otra organización',
   otherPartyHelp: 'Busca por código, razón social, nombre comercial o RUC (11 dígitos).',
+  /** Con el tipo elegido, el servidor exige un rol vigente en la otra organización (G-790): se filtra y se explica. */
+  otherPartyRoleHelp: (roleNames: readonly string[]) => `Solo se muestran organizaciones ${withRoles(roleNames)} vigente en la fecha de inicio. Busca por código, razón social, nombre comercial o RUC.`,
+  noMatchesWithRole: (roleNames: readonly string[]) =>
+    `No encontramos organizaciones ${withRoles(roleNames)} vigente. Asigna el rol a la organización que buscas, en su ficha.`,
+  /** Aviso previo sobre la organización de la ficha; el servidor decide al enviar, porque los roles pueden haber cambiado. */
+  roleNoticeMissing: (roleNames: readonly string[], label: string) =>
+    `Esta organización necesita ${needsRoles(roleNames)} para ser ${label.toLocaleLowerCase('es')} en esta relación. Asígnaselo en la pestaña Roles.`,
+  roleNoticeNotCurrent: (roleName: string, lapse: 'suspended' | 'terminated' | 'expired' | 'future') =>
+    `Esta organización tiene el rol ${roleName}, pero no estará vigente en la fecha de inicio (${{ suspended: 'está suspendido', terminated: 'está terminado', expired: 'está vencido', future: 'aún no empieza' }[lapse]}). Revisa la pestaña Roles o cambia la fecha “Desde”.`,
   /** §6.4. */
   noMatches: 'Ninguna organización coincide. Solo se pueden elegir organizaciones activas o suspendidas.',
   matches: (count: number) => (count === 1 ? '1 organización encontrada.' : `${count} organizaciones encontradas.`),
@@ -319,7 +441,7 @@ export const RELATIONSHIP_TEXTS = {
 export const REFERENCE_TEXTS = {
   link: 'Vincular',
   /** §6.4. */
-  none: 'Esta organización aún no tiene claves del ERP.',
+  none: 'Esta organización aún no tiene claves de sistemas externos.',
   loadingSubject: 'las referencias externas',
   truncated: (shown: number, total: number) => `Se muestran las primeras ${shown} de ${total} referencias.`,
   table: (code: string) => `Referencias externas de ${code}`,
@@ -340,11 +462,13 @@ export const REFERENCE_TEXTS = {
   establishmentInSentence: (code: string) => `el establecimiento ${code}`,
   unknownEstablishmentInSentence: 'un establecimiento que ya no figura en la ficha',
   moreActions: (key: string) => `Más acciones de la clave ${key}`,
+  /** Título de la hoja de detalles de solo lectura de una referencia (la clave la abre). */
+  viewTitle: (key: string) => `Clave externa ${key}`,
   unlink: 'Desvincular',
   /** Línea de una referencia en el detalle de un establecimiento (wireframe de §5.4). */
-  line: (system: string, instance: string, type: string, key: string) => `${system} / ${instance} / ${type} / ${key}`,
+  line: (system: string, instance: string | null, type: string, key: string) => (instance === null ? `${system} / ${type} / ${key}` : `${system} / ${instance} / ${type} / ${key}`),
   establishmentReferences: 'Referencias externas',
-  establishmentNone: 'Sin claves del ERP.',
+  establishmentNone: 'Sin claves de sistemas externos.',
   establishmentLoadError: 'No pudimos cargar sus referencias externas.',
   // D-MDM-07.
   linkTitle: 'Vincular referencia externa',
@@ -353,13 +477,19 @@ export const REFERENCE_TEXTS = {
   targetHelp: 'La organización o uno de sus establecimientos no cerrados.',
   targetParty: (code: string) => `La organización (${code})`,
   targetEstablishment: (code: string, name: string) => `Establecimiento ${code} · ${name}`,
-  systemCode: 'Sistema',
-  systemCodeHelp: 'Por ejemplo, ERP. Texto libre: escríbelo siempre igual.',
-  systemInstance: 'Instancia',
-  systemInstanceHelp: 'Por ejemplo, PRD-100.',
-  externalObjectType: 'Tipo de objeto',
-  externalObjectTypeHelp: 'Por ejemplo, COMPANY o BRANCH.',
   externalKey: 'Clave',
+  externalKeyHelp: 'Cómo se llama el objeto en el sistema elegido, tal como está allí.',
+  noInstance: 'Sin instancia',
+  /** G-564: referencias anteriores al catálogo de sistemas externos, cuya clave no casa con él. */
+  unreconciled: 'Sin conciliar',
+  unreconciledTitle: (count: number) =>
+    count === 1 ? 'Una referencia está sin conciliar con el catálogo de sistemas externos.' : `${count} referencias están sin conciliar con el catálogo de sistemas externos.`,
+  unreconciledBody:
+    'Su sistema, su instancia o su tipo de objeto no figuran en el catálogo. Siguen siendo válidas y no se pierde nada, pero no se pueden corregir en el lugar: desvincula la referencia y vuélvela a vincular eligiendo los valores del catálogo. Si falta el sistema, pide a quien administra el catálogo que lo dé de alta y la referencia se conciliará sola.',
+  /** G-763: filtro de la pestaña para ver solo las sin conciliar (lo calcula el servidor). */
+  onlyUnreconciled: 'Ver solo las sin conciliar',
+  onlyUnreconciledHelp: 'Muestra solo las referencias que no casan con el catálogo, para corregirlas una a una.',
+  noneUnreconciled: 'Ninguna referencia está sin conciliar. Todas casan con el catálogo de sistemas externos.',
   linked: 'Referencia vinculada.',
   /** `key_duplicate`: dónde está la clave (X-01 por la clave completa). */
   ownerParty: (code: string) => `Está vinculada a la organización ${code}.`,
@@ -368,8 +498,8 @@ export const REFERENCE_TEXTS = {
   seeOwner: 'Ver a qué está vinculada',
   // D-MDM-12 (§6.2).
   unlinkTitle: (key: string) => `¿Desvincular la clave ${key}?`,
-  unlinkBody: (system: string, instance: string, object: string) =>
-    `${system} ${instance} dejará de corresponder a ${object}. La clave no podrá vincularse a otro objeto.`,
+  unlinkBody: (system: string, instance: string | null, object: string) =>
+    `${instance === null ? system : `${system} ${instance}`} dejará de corresponder a ${object}. La clave no podrá vincularse a otro objeto.`,
   unlinkConfirm: 'Desvincular',
   unlinked: 'Referencia desvinculada.',
   conflict: 'Otra persona cambió esta referencia mientras la revisabas.',
@@ -380,10 +510,13 @@ export const HISTORY_TEXTS = {
   list: (code: string) => `Historial de ${code}`,
   partialTitle: 'El historial completo no está disponible.',
   partialBody:
-    'Solo se muestran el alta, la última actualización y la fecha en que terminó cada elemento. No constan los cambios de nombre, las suspensiones ni las reactivaciones.',
+    'Solo se muestran el alta, la última actualización y la fecha en que terminó cada elemento. No constan los cambios de nombre, las suspensiones ni las reactivaciones. Si el cambio lo hiciste tú, aparece tu nombre; el de otras personas se mostrará cuando el directorio de usuarios esté disponible.',
   loadingSubject: 'el historial',
   /** §6.4. */
-  onlyCreated: (date: string, user: string) => `Solo consta el alta del ${formatDate(date)} por ${user}.`,
+  onlyCreated: 'Solo consta el alta del ',
+  /** Va tras la fecha del alta; sin actor conocido, la frase acaba en la fecha (D-1072). */
+  onlyCreatedBy: (user: string) => ` por ${user}.`,
+  /** `user` ya viene legible (`actorLabel`): nunca un GUID; su nombre no se copia a MDM (O12, G-565). */
   by: (user: string) => `por ${user}`,
   created: 'Alta de la organización',
   updated: 'Última actualización de la organización (sin detalle de qué cambió)',

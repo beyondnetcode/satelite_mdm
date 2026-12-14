@@ -1,4 +1,4 @@
-import { isTerminalPartyStatus, type PartyIdentifier, type PartyStatus } from '@mdm/contracts';
+import { isTerminalPartyStatus, type Party, type PartyIdentifier, type PartyStatus } from '@mdm/contracts';
 import type { MdmAction } from './permissions.ts';
 
 /**
@@ -21,10 +21,16 @@ export const PARTY_COMMANDS = [
   'deactivateEstablishment',
   'reactivateEstablishment',
   'closeEstablishment',
+  'addContact',
+  'editContact',
+  'deactivateContact',
   'startRelationship',
   'endRelationship',
   'linkReference',
   'unlinkReference',
+  'assignBusinessUnit',
+  'editBusinessUnit',
+  'endBusinessUnit',
 ] as const;
 export type PartyCommand = (typeof PARTY_COMMANDS)[number];
 
@@ -46,11 +52,19 @@ const PERMISSION: Readonly<Record<PartyCommand, MdmAction>> = {
   deactivateEstablishment: 'establishment.maintain',
   reactivateEstablishment: 'establishment.maintain',
   closeEstablishment: 'establishment.close',
+  // Contactos (P-27 a P-29, `party.maintain_contact`): alta, cambio y desactivación van juntos.
+  addContact: 'contact.maintain',
+  editContact: 'contact.maintain',
+  deactivateContact: 'contact.maintain',
   // Iniciar y terminar relación van juntos (R-02, R-04); vincular y desvincular, solo el integrador (X-02, X-04).
   startRelationship: 'relationship.maintain',
   endRelationship: 'relationship.maintain',
   linkReference: 'externalReference.maintain',
   unlinkReference: 'externalReference.maintain',
+  // Unidades de negocio (BU-03 a BU-05, PROP-MDM-006 DA-10): `party.maintain`, también para terminar.
+  assignBusinessUnit: 'businessUnit.assign',
+  editBusinessUnit: 'businessUnit.assign',
+  endBusinessUnit: 'businessUnit.assign',
 };
 
 /** Estado en el que cada orden tiene sentido; `null`, en cualquiera que no sea terminal. */
@@ -70,20 +84,26 @@ const REQUIRED_STATUS: Readonly<Record<PartyCommand, PartyStatus | null>> = {
   deactivateEstablishment: null,
   reactivateEstablishment: null,
   closeEstablishment: null,
+  addContact: null,
+  editContact: null,
+  deactivateContact: null,
   // Relaciones y referencias no dependen de que la organización esté activa: el contrato (§6.2) solo las rechaza
   // con la organización archivada o fusionada (`party_relationship.party_not_active`, `external_reference.target_not_active`).
   startRelationship: null,
   endRelationship: null,
   linkReference: null,
   unlinkReference: null,
+  assignBusinessUnit: null,
+  editBusinessUnit: null,
+  endBusinessUnit: null,
 };
 
 /**
  * Política de estado de la Party sobre sus partes (API-MDM-002 §6.2): con la organización `Suspended` no se asignan
- * ni reactivan roles, ni se abren ni reactivan establecimientos (`409` `party.not_active`). En la UI esas órdenes
+ * ni reactivan roles, ni se abren ni reactivan establecimientos, ni se dan de alta contactos (`409` `party.not_active`). En la UI esas órdenes
  * quedan deshabilitadas con su explicación visible, no ocultas (UX-MDM-001 §5.4).
  */
-const REQUIRES_ACTIVE_PARTY: ReadonlySet<PartyCommand> = new Set(['assignRole', 'activateRole', 'openEstablishment', 'reactivateEstablishment']);
+const REQUIRES_ACTIVE_PARTY: ReadonlySet<PartyCommand> = new Set(['assignRole', 'activateRole', 'openEstablishment', 'reactivateEstablishment', 'addContact', 'assignBusinessUnit']);
 
 /** Disponibilidad de una orden, como unión discriminada: se ofrece, no se ofrece o se ofrece deshabilitada. */
 export type CommandAvailability = { readonly kind: 'available' } | { readonly kind: 'hidden' } | { readonly kind: 'blocked'; readonly reason: 'party_suspended' };
@@ -110,4 +130,27 @@ export function isExpired(identifier: Pick<PartyIdentifier, 'validTo'>, today: s
 /** Primario vigente, si lo hay (`INV-PTY-03`). */
 export function currentPrimary(identifiers: readonly PartyIdentifier[]): PartyIdentifier | undefined {
   return identifiers.find((identifier) => identifier.isPrimary && identifier.isCurrent);
+}
+
+/** De dónde sale el país de la organización: su ubicación propia (D-1057) o su identificador primario vigente (D-1056). */
+export type OrganizationCountryOrigin = 'location' | 'identifier';
+
+export interface OrganizationCountry {
+  readonly code: string;
+  readonly origin: OrganizationCountryOrigin;
+}
+
+/**
+ * País de la organización: el de su ubicación propia (D-1057) y, si no la tiene, el derivado de su identificador
+ * primario vigente (D-1056, el criterio de P-01 y D-973); `null` si no hay ninguno de los dos.
+ */
+export function organizationCountryOf(party: Pick<Party, 'identifiers' | 'location'>): OrganizationCountry | null {
+  if (party.location !== null) return { code: party.location.countryCode, origin: 'location' };
+  const derived = currentPrimary(party.identifiers)?.countryCode;
+  return derived === undefined ? null : { code: derived, origin: 'identifier' };
+}
+
+/** Solo el código del país de la organización (ver `organizationCountryOf`), o `null`. */
+export function organizationCountry(party: Pick<Party, 'identifiers' | 'location'>): string | null {
+  return organizationCountryOf(party)?.code ?? null;
 }

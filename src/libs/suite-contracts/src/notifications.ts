@@ -13,6 +13,24 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
+/**
+ * Cómo viaja cada tipo en la dirección de «Notificaciones» (`?type=`), en inglés (ADR-0248 D2). Es solo la capa de la dirección:
+ * el código del tipo (`CREDITO_ROJO`) no cambia. Los códigos que traía `?tipo=` los traduce `host-legacy-routes.ts`.
+ */
+export const NOTIFICATION_TYPE_SLUG: Readonly<Record<NotificationType, string>> = {
+  OBSERVACION_REGISTRADA: 'observation-registered',
+  CREDITO_ROJO: 'credit-red',
+  CREDITO_VERDE: 'credit-green',
+  ORDEN_VERSION_NUEVA: 'order-new-version',
+  ORDEN_EMITIDA: 'order-issued',
+  ENTREGA_FALLIDA: 'delivery-failed',
+};
+
+/** El tipo de una dirección, o `null` si no es ninguno (frontera: entrada no confiable). */
+export function notificationTypeOfSlug(slug: string): NotificationType | null {
+  return NOTIFICATION_TYPES.find((type) => NOTIFICATION_TYPE_SLUG[type] === slug) ?? null;
+}
+
 export function isNotificationType(value: unknown): value is NotificationType {
   return typeof value === 'string' && (NOTIFICATION_TYPES as readonly string[]).includes(value);
 }
@@ -122,6 +140,8 @@ const TYPES_BY_ROLE: Readonly<Record<string, readonly NotificationType[]>> = {
   ASISTENTE_TRANSPORTE: ['CREDITO_ROJO', 'CREDITO_VERDE', 'ORDEN_VERSION_NUEVA', 'ORDEN_EMITIDA', 'ENTREGA_FALLIDA'],
   COORDINADOR_TRANSPORTE: ['CREDITO_ROJO', 'CREDITO_VERDE', 'ORDEN_VERSION_NUEVA', 'ORDEN_EMITIDA'],
   JEFATURA: ['OBSERVACION_REGISTRADA', 'CREDITO_ROJO'],
+  /** Todos los accesos de SIL (D-1077): ve todo lo que ve Customer Service. */
+  ADMINISTRADOR: NOTIFICATION_TYPES,
 };
 
 /** Un rol desconocido no ve nada: falla cerrado. Ocultar no es controlar: el servidor real vuelve a filtrar. */
@@ -198,9 +218,12 @@ export function readStateKey(userId: string): string {
   return `organizacion.notificaciones.${userId}`;
 }
 
-/** Ruta de SIL de un destino, o `null` si el identificador no tiene la forma de una operación (sin redirector abierto). */
+/**
+ * Ruta de SIL de un destino, o `null` si el identificador no tiene la forma de una operación (sin redirector abierto). En inglés
+ * (ADR-0248 D2): la ficha del expediente en `/service-requests/:id/{validation|order}`.
+ */
 export function destinationPath(destination: NotificationDestination): string | null {
   if (!/^OP-[A-Z]{3}-\d{2}-\d{6}$/.test(destination.operationId)) return null;
   const id = encodeURIComponent(destination.operationId);
-  return destination.screen === 'P-04' ? `/solicitudes/${id}/validacion` : `/solicitudes/${id}/orden`;
+  return destination.screen === 'P-04' ? `/service-requests/${id}/validation` : `/service-requests/${id}/order`;
 }

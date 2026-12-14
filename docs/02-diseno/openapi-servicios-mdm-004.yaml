@@ -1,0 +1,2948 @@
+openapi: 3.1.0
+info:
+  title: MDM — maestro de servicios de venta y de compra
+  version: 0.15.1
+  summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
+  description: |
+    Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
+    regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
+    en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
+    Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.15.1 (contrato 0.16.0): nombres de topic en inglés en un solo corte (D-1043, ADR-0249 v1.2.0 D16 §2), en las descripciones y en la clave de webhooks; sin cambio HTTP ni de cuerpo.
+
+    0.15.0 (contrato 0.15.0; ADR-0283 v1.1.0 D4 y D6.2, D-1041, G-1485): los type de los errores de consulta pasan a inglés,
+    corte único sin alias: /problems/filtro-obligatorio → /problems/filter-required, /problems/rango-excedido →
+    /problems/range-exceeded y /problems/limite-fuera-de-rango → /problems/limit-out-of-range. Estado 422, code y
+    extensiones (requiredFilters, maxDays, maxLimit) no cambian.
+    0.14.0 (aditiva; ADR-0172 §2.5, decisiones del propietario del 2026-11-24, G-1465 y G-1466): todo Problem Details añade errorCode
+    (el Error.Code exacto; code no cambia y sigue siendo genérico en common.not_found, validation.failed y precondition.failed) y,
+    si hay reglas rotas, brokenRules [{ property, code, message }] (errors se conserva). detail es siempre un texto para la
+    persona, en español y sin términos técnicos (catálogo único de mdm-api).
+
+    0.13.0 (D-996, decisión del propietario del 2026-11-14): crear, editar, activar y desactivar categorías (SC-07 a SC-10) y
+    unidades de medida (SC-12 a SC-15) exige service.catalog_admin (C; analista de datos maestros, responsable de MDM y
+    responsable de servicios) en lugar de service.approve. Sin cambio de forma.
+
+    0.12.0 (aditiva, expand; organizacion_arch#ADR-0296 Aceptado el 2026-11-06, D1): asociación de cada uso del servicio con una
+    empresa del grupo (Party INTERNAL_COMPANY) y una de sus unidades de negocio. S-25 lista las del uso (ficha acotada, sin
+    filtro mínimo), S-26 asocia y S-27 termina (terminal, sin borrado físico), ambas con If-Match de la versión del servicio
+    (412) y permiso service.approve (decisión del propietario del 2026-11-06); S-28 /service-usage-assignments es la consulta
+    transversal por empresa y unidad (exige partyId o businessUnitCode, cursor). La unidad debe estar asignada a la empresa y
+    vigente en validFrom: 422 service.usage_assignment.party_unknown, business_unit_unknown y business_unit_not_assigned, con
+    type estable /problems/<code en kebab>; 409 service.usage_assignment.business_unit_inactive, overlap y already_ended. La
+    asociación viaja en mdm.service.state como usages[].assignments[] (también las terminadas, sin nombres; schemaVersion
+    sigue en 2), documentado en webhooks y en asyncapi-servicios-mdm-001.yaml. isIntegratedLogisticsService no cambia: SIL
+    admite servicios integrales de otras unidades de la misma empresa (decisión del propietario del 2026-11-06, D7.5) con el
+    dato que ya publica. S-25 a S-28 y assignments[] están construidos en mdm-api.
+
+    0.11.0 (INCOMPATIBLE; decisión del propietario del 2026-11-04, D-960, organizacion_arch#ADR-0267 D8 enmienda 1.2.0 en curso):
+    el paquete de servicio se sustituye por un booleano. El servicio gana isIntegratedLogisticsService (boolean): opcional en
+    S-02 (ausente, false), obligatorio en S-04 (ausente o null, 400 validation.failed con
+    errors.isIntegratedLogisticsService: validation.required), siempre presente en S-03 y en cada fila de S-01, y filtro
+    isIntegratedLogisticsService=true|false en S-01, que cuenta como filtro mínimo. Se retiran packageCode (cuerpos, ficha,
+    resumen y filtro: enviarlo es 400 validation.field_not_allowed), el catálogo SP-01 a SP-06 (/catalogs/service-packages
+    responde 404), include=serviceCount, el evento de bitácora ServicePackageChanged y los códigos service.package_* y
+    service_package.*. Cambiar la marca de un servicio ya activado exige service.approve (403 auth.forbidden; la regla del
+    paquete pasa a la marca, propuesta). ServiceEvent sube schemaVersion a 2: packageCode sale e
+    isIntegratedLogisticsService entra. Se acepta romper sin periodo de deprecación porque el contrato está en Borrador y no
+    hay consumidores externos (D-960).
+
+    0.10.0 (aditiva; encargo del propietario del 2026-11-04, G-682): mantenimiento de los dos catálogos tributarios por país
+    con el patrón del catálogo de paquetes. SC-16 a SC-20 bajo /catalogs/tax-affectation-types y SC-21 a SC-25 bajo
+    /catalogs/detraction-codes: alta en Inactive (POST, sin If-Match), ficha, edición del nombre (PUT), activar y desactivar,
+    con clave (país, código) en la ruta /{countryCode}/{code}, escritura con service.approve (propuesta SU-API-SRV-12), ETag
+    por registro e If-Match en PUT, activate y deactivate. Código con el país como prefijo (PE-10), inmutable y no reutilizable
+    (409 *.code_not_unique; 422 *.code_invalid, *.official_code_invalid y *.code_immutable); país y officialCode fijos desde el
+    alta; desactivar no toca los tratamientos de los servicios (INV-SRV-05 solo impide elegirlo en uno nuevo). La tasa de
+    detracción pasa a tramos con vigencia (rates: ratePercent, validFrom, validTo; sin solape, 422
+    detraction_code.rates_overlap; 0 a 100 con dos decimales, 422 detraction_code.rate_invalid); ratePercent sigue y es la
+    tasa que rige hoy (America/Lima). SC-03 y SC-04 añaden seeded, firstActivatedAt, firstActivatedBy, la auditoría y, en
+    la detracción, rates (aditivo). Los ids SC-06 a SC-15 son de la 0.9.0 (categorías y unidades).
+
+    0.9.0 (aditiva; encargo del propietario del 2026-11-04, G-422 y G-682): categorías y unidades de medida dejan de ser de
+    solo lectura. SC-06 a SC-15 bajo /catalogs/service-categories y /catalogs/units-of-measure, con el patrón del catálogo de
+    paquetes: ficha con ETag y 304, alta en Inactive sin If-Match (201 con Location, ETag y { code, version }), PUT con
+    If-Match (code opcional e igual al de la ruta), activate y deactivate con If-Match; escritura con service.approve. Código
+    inmutable y no reutilizable con el patrón del tipo de rol (recorte, mayúsculas, espacios y guiones por _;
+    ^[A-Z][A-Z0-9_]{1,49}$): 422 service_category.code_invalid / unit_of_measure.code_invalid, 409 …code_not_unique, 422
+    …code_immutable, 409 …already_active y …already_inactive. unEce20Code y sunatCode de la unidad: opcionales, recortados y en
+    mayúsculas, ^[A-Z0-9]{2,3}$ (400 validation.pattern_mismatch; propuesta, sin contrastar con la lista oficial, G-682).
+    Desactivar no cambia los servicios que la usan: lo conservan al editar, pero ninguna alta ni edición nueva puede elegirla
+    (409 service.category_inactive / service.unit_of_measure_inactive) y la activación lo exige activo (INV-SRV-03). SC-01 y
+    SC-02 traen además createdAt, createdBy, updatedAt y updatedBy (nulos en lo sembrado antes de esta versión). Los
+    catálogos no publican eventos. Afectación, detracción y perfiles siguen de solo lectura (hasta la 0.10.0).
+
+    0.8.1 (aditiva; decisión del propietario del 2026-11-03, G-1021): SP-01 admite include=serviceCount; cada fila trae
+    serviceCount (servicios no descartados con ese paquete) y esa respuesta no lleva ETag ni admite 304 (Cache-Control: no-store).
+
+    0.8.0 (ADR-0267 v1.1.0 D8, enmienda aceptada en su rama de organizacion-arch y pendiente de fusión, G-1017): paquete de servicio.
+    El servicio gana packageCode opcional en S-02, S-03 y S-01 (filtro mínimo); S-04 pasa a ocho campos y un cliente que no
+    envía packageCode recibe 400 validation.failed (errors.packageCode: validation.required). Cambiar el paquete de un servicio
+    ya activado exige service.approve (403 auth.forbidden; el segundo usuario sigue sin decidir, G-681) y anota
+    ServicePackageChanged (propuesta). Errores 422 service.package_unknown y 409 service.package_inactive. Catálogo de paquetes
+    SP-01 a SP-06 bajo /catalogs/service-packages: exento del filtro mínimo (D-090), escritura con service.approve
+    (SU-API-SRV-11), alta en Inactive, código inmutable y no reutilizable (409 service_package.code_not_unique; 422
+    service_package.code_invalid y service_package.code_immutable), ETag por paquete. Se siembra SIL inactivo y pendiente de
+    validar (seeded, firstActivatedAt y firstActivatedBy, como API-MDM-005 0.2.0). ServiceEvent gana packageCode opcional
+    (ADR-0249 D6, compatible: no cambian topic, ce_type ni schemaVersion).
+
+    0.7.0 (G-228; sin cambio de forma): S-01 rechaza con 422 validation.range_exceeded (type /problems/rango-excedido,
+    maxDays 31, errors.updatedSince) un updatedSince más de 31 días anterior al instante actual (D-090, ADR-0283 D2). El paso
+    de 400 a 422 de 0.6.0 no es una deprecación de endpoint y no lleva Deprecation/Sunset: se migra por code (ver contrato §4).
+
+    0.5.0 (aditiva, expand; G-763, observaciones 10 y 13 del inventario, tanda de API-MDM-002 0.13.0): S-22 añade
+    reconciled (boolean) a cada referencia —false si el sistema, la instancia o el tipo de objeto no casan con el
+    catálogo de sistemas externos— y S-23 rechaza con 422 external_reference.object_type_not_applicable un tipo de
+    objeto que el catálogo no aplica a SERVICE.
+
+    0.4.0 (B-06 de CONF-MDM-001, ADR-0259 D2): el type de todo Problem Details es /problems/<code en kebab>
+    (precondition-required, precondition-failed, invalid-if-match, invalid-cursor, page-too-deep,
+    pagination-mode-conflict, …) y no el enlace genérico al estado de RFC 9110; code y estado no cambian.
+    El ETag sigue siendo el entero entre comillas (divergencia de ADR-0259 D1, G-850).
+
+    Un servicio es un solo agregado con uno o dos usos (SALE, PURCHASE), cada uno con su estado y su
+    tratamiento tributario por país. Sin precio, moneda ni cuenta contable (ADR-0267 D3, D4).
+
+    Concurrencia: toda escritura sobre un recurso existente exige If-Match con la versión del agregado
+    dueño. Usos y tratamientos comparten la versión del servicio; la referencia externa tiene versión propia.
+
+    Activación con aprobación de un segundo usuario (ADR-0267 D7): S-06 solicita, S-08 aprueba y S-09
+    rechaza. Aprobar o rechazar siendo quien dio de alta el servicio o quien solicitó la activación es
+    403 service.activation.self_approval.
+
+    Permisos supuestos (G-680): service.read (L), service.maintain (M), service.approve (A) y service.catalog_admin
+    (C, categorías y unidades de medida; incluye L, D-996). Cada
+    operación declara el suyo en x-permission; M/A = M en Draft y A desde la primera activación.
+    Todo cuerpo de petición rechaza campos no declarados (400 validation.field_not_allowed, D-053).
+  contact:
+    name: Organización S.A.
+  license:
+    name: Propietaria — © Organización S.A.
+    identifier: LicenseRef-Organización-Proprietary
+servers:
+  - url: /api/v1
+    description: Prefijo común de mdm-api
+security:
+  - umsBearer: []
+tags:
+  - name: Services
+    description: Agregado Service
+  - name: ServiceActivation
+    description: Solicitud de activación y aprobación por un segundo usuario (versión del servicio)
+  - name: ServiceLifecycle
+    description: Bloquear, desbloquear y descontinuar (versión del servicio)
+  - name: ServiceUsages
+    description: Usos SALE y PURCHASE (versión del servicio)
+  - name: ServiceTaxTreatments
+    description: Tratamiento tributario por uso y país (versión del servicio)
+  - name: ServiceUsageAssignments
+    description: 0.12.0. Asociación del uso con una empresa del grupo y una unidad de negocio (organizacion_arch#ADR-0296 D1; versión del servicio)
+  - name: ServiceEvents
+    description: 0.12.0. Mensaje de estado del servicio en mdm.service.state (declarado en webhooks; no es un webhook HTTP)
+  - name: ServiceHistory
+    description: Bitácora del servicio, paginada por cursor (ADR-0261)
+  - name: ServiceExternalReferences
+    description: Agregado ExternalReference con mdmObjectType SERVICE (versión propia)
+  - name: ServiceCatalogs
+    description: |
+      Catálogos de servicio. Categorías y unidades, administrables desde la 0.9.0 (versión propia por fila); tipos de
+      afectación y códigos de detracción, desde la 0.10.0 (SC-16 a SC-25, clave país y código); perfiles, de solo lectura (G-682)
+
+paths:
+  /services:
+    get:
+      tags: [Services]
+      operationId: listServices
+      summary: S-01 Lista y búsqueda de servicios
+      description: "ADR-0283 D2 (0.6.0, G-219): exige al menos un filtro (search, usageKind, status, activationPending, categoryCode, unitOfMeasureCode, isIntegratedLogisticsService o updatedSince); sin ninguno, 422 validation.filter_required con requiredFilters."
+      x-permission: service.read
+      parameters:
+        - name: search
+          in: query
+          description: Texto contenido en code o name. No se registra en logs.
+          schema: { type: string, maxLength: 200 }
+        - name: usageKind
+          in: query
+          description: Servicios que tienen ese uso, en cualquier estado del uso.
+          schema: { $ref: '#/components/schemas/UsageKind' }
+        - name: usableOnly
+          in: query
+          description: |
+            Solo servicios utilizables en una línea nueva en asOf: Active, vigentes y con el uso pedido
+            (o alguno, sin usageKind) Open. No se combina con updatedSince (400 validation.filter_combination_invalid).
+          schema: { type: boolean, default: false }
+        - name: status
+          in: query
+          description: Ausente, todos menos Discarded.
+          schema: { $ref: '#/components/schemas/ServiceStatus' }
+        - name: activationPending
+          in: query
+          description: true, borradores con solicitud de activación pendiente (bandeja del aprobador).
+          schema: { type: boolean }
+        - name: categoryCode
+          in: query
+          schema: { $ref: '#/components/schemas/CatalogCode' }
+        - name: unitOfMeasureCode
+          in: query
+          description: Opcional. Solo los servicios definidos con esa unidad de medida. Cuenta como filtro mínimo.
+          schema: { $ref: '#/components/schemas/CatalogCode' }
+        - name: isIntegratedLogisticsService
+          in: query
+          description: |
+            0.11.0 (D-960). true, solo los servicios que pueden usarse como servicio integral logístico; false, solo los que no.
+            Cuenta como filtro mínimo; otro valor es 400 validation.boolean_invalid.
+          schema: { type: boolean }
+        - name: asOf
+          in: query
+          description: Fecha a la que se evalúa la vigencia. Por defecto, hoy en America/Lima (G-575).
+          schema: { type: string, format: date }
+        - name: updatedSince
+          in: query
+          description: |
+            Cota de sincronización: no puede ser más de 31 días anterior a ahora (0.7.0, G-228): 422 validation.range_exceeded con maxDays=31.
+            Sincronización de consumidores: servicios cuyo último cambio (updatedAt, o createdAt) es igual o
+            posterior. Solo servicios activados alguna vez (nunca borradores); sin status incluye Blocked y
+            Discontinued. Fuerza sortBy=updatedAt y sortOrder=asc con desempate por id. El paso del tiempo no
+            es un cambio (G-1264): el consumidor evalúa la vigencia con las fechas.
+          schema: { type: string, format: date-time }
+        - name: include
+          in: query
+          description: Con taxTreatments, cada uso del resumen trae sus tratamientos.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: { type: string, enum: [taxTreatments] }
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [code, name, createdAt, updatedAt]
+            default: code
+        - $ref: '#/components/parameters/SortOrder'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Página de servicios. Con `limit` o `cursor`, `{ items, nextCursor, hasMore }`; con `page`/`pageSize` (obsoleto) o sin parámetros, la forma por desplazamiento y la cabecera `Deprecation`.
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServicePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Services]
+      operationId: createService
+      summary: S-02 Alta de un servicio en Draft
+      description: Sin If-Match (crea el agregado). Eventos ServiceDrafted, ServiceUsageEnabled y ServiceTaxTreatmentSet.
+      x-permission: service.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateServiceRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    get:
+      tags: [Services]
+      operationId: getService
+      summary: S-03 Ficha del servicio
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha completa.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Service' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Services]
+      operationId: updateService
+      summary: S-04 Cambia los datos del servicio
+      description: |
+        Se envían siempre los ocho campos (isIntegratedLogisticsService desde la 0.11.0; ausente o null, 400
+        validation.failed). Tras la primera activación, unitOfMeasureCode y validFrom deben repetir su valor
+        (409 service.unit_of_measure_locked, service.valid_from_locked) y cambiar isIntegratedLogisticsService exige
+        service.approve (403 auth.forbidden, propuesta). Con solicitud de activación pendiente, 409
+        service.activation.pending. Eventos ServiceRenamed o ServiceChanged.
+      x-permission: service.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateServiceRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Services]
+      operationId: discardService
+      summary: S-05 Descarta un borrador (Discarded, terminal)
+      description: Solo en Draft sin solicitud pendiente. El código no se reutiliza. Evento ServiceDiscarded.
+      x-permission: service.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/activation-request:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    post:
+      tags: [ServiceActivation]
+      operationId: requestServiceActivation
+      summary: S-06 Solicita la activación de un borrador
+      description: |
+        Comprueba INV-SRV-03 (409 service.activation.requirements_unmet con unmetRequirements) y congela el
+        borrador hasta que se apruebe, rechace o retire. Evento ServiceActivationRequested (propuesta).
+      x-permission: service.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalComment'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ActivationConflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [ServiceActivation]
+      operationId: withdrawServiceActivationRequest
+      summary: S-07 Retira la solicitud de activación
+      description: El borrador vuelve a ser editable. Evento ServiceActivationRequestWithdrawn (propuesta).
+      x-permission: service.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/activation-request/approve:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    post:
+      tags: [ServiceActivation]
+      operationId: approveServiceActivation
+      summary: S-08 Aprueba la activación (segundo usuario)
+      description: |
+        El sub del portador no puede ser createdBy ni activationRequest.requestedBy
+        (403 service.activation.self_approval, evaluado tras el 404 y antes del 412). Vuelve a comprobar
+        INV-SRV-03; si falla, 409 service.activation.requirements_unmet y la solicitud sigue pendiente.
+        Efecto: status Active, firstActivatedAt, activatedBy. Evento ServiceActivated.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalComment'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ActivationForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ActivationConflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/activation-request/reject:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    post:
+      tags: [ServiceActivation]
+      operationId: rejectServiceActivation
+      summary: S-09 Rechaza la activación (segundo usuario, motivo obligatorio)
+      description: |
+        Misma regla del segundo usuario que S-08. El servicio sigue en Draft y vuelve a ser editable.
+        Evento ServiceActivationRejected (propuesta).
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/RequiredReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ActivationForbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/block:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    post:
+      tags: [ServiceLifecycle]
+      operationId: blockService
+      summary: S-10 Bloquea un servicio activo
+      description: Evento ServiceBlocked.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/unblock:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    post:
+      tags: [ServiceLifecycle]
+      operationId: unblockService
+      summary: S-11 Desbloquea un servicio bloqueado
+      description: Evento ServiceUnblocked.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/discontinue:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    post:
+      tags: [ServiceLifecycle]
+      operationId: discontinueService
+      summary: S-12 Descontinúa un servicio (terminal, motivo obligatorio)
+      description: Desde Active o Blocked. Fija validTo a hoy si estaba abierto o era posterior. Evento ServiceDiscontinued.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/RequiredReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    post:
+      tags: [ServiceUsages]
+      operationId: addServiceUsage
+      summary: S-13 Añade el uso que falta
+      description: |
+        Nace Open. En un servicio activo exige service.approve y al menos un tratamiento vigente de PE en el
+        mismo cuerpo (409 service.activation.requirements_unmet). Evento ServiceUsageEnabled.
+      x-permission: service.maintain | service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UsageInput' }
+      responses:
+        '201': { $ref: '#/components/responses/UsageCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ActivationConflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+    put:
+      tags: [ServiceUsages]
+      operationId: updateServiceUsage
+      summary: S-14 Cambia el tipo de rol exigido al proveedor (solo PURCHASE)
+      description: Evento ServiceUsageChanged (propuesta).
+      x-permission: service.maintain | service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUsageRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [ServiceUsages]
+      operationId: removeServiceUsage
+      summary: S-15 Retira un uso que nunca estuvo activo
+      description: |
+        Uno que ya estuvo activo se bloquea (409 service.usage.was_activated); el último uso no se retira
+        (409 service.usage.last_one). Evento ServiceUsageRemoved (propuesta).
+      x-permission: service.maintain | service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}/block:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+    post:
+      tags: [ServiceUsages]
+      operationId: blockServiceUsage
+      summary: S-16 Bloquea un uso sin tocar el otro
+      description: Evento ServiceUsageBlocked.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}/unblock:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+    post:
+      tags: [ServiceUsages]
+      operationId: unblockServiceUsage
+      summary: S-17 Desbloquea un uso
+      description: Evento ServiceUsageUnblocked.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}/tax-treatments:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+    post:
+      tags: [ServiceTaxTreatments]
+      operationId: addServiceTaxTreatment
+      summary: S-18 Añade un tratamiento tributario con vigencia
+      description: Sin solape por país en el mismo uso (INV-SRV-04). Evento ServiceTaxTreatmentSet.
+      x-permission: service.maintain | service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaxTreatmentInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}/tax-treatments/{taxTreatmentId}/end:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+      - $ref: '#/components/parameters/TaxTreatmentId'
+    post:
+      tags: [ServiceTaxTreatments]
+      operationId: endServiceTaxTreatment
+      summary: S-19 Vence un tratamiento tributario
+      description: |
+        validTo por defecto hoy. En un servicio activo, vencer el último vigente de PE de un uso Open es
+        409 service.tax_treatment.last_current. Evento ServiceTaxTreatmentEnded (propuesta).
+      x-permission: service.maintain | service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalEndValidity'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}/tax-treatments/{taxTreatmentId}:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+      - $ref: '#/components/parameters/TaxTreatmentId'
+    delete:
+      tags: [ServiceTaxTreatments]
+      operationId: removeServiceTaxTreatment
+      summary: S-20 Borra un tratamiento (solo en Draft)
+      description: Fuera de Draft, 409 service.not_draft. Evento ServiceTaxTreatmentRemoved (propuesta).
+      x-permission: service.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}/assignments:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+    get:
+      tags: [ServiceUsageAssignments]
+      operationId: listServiceUsageAssignments
+      summary: S-25 Asociaciones del uso con empresa y unidad de negocio (0.12.0)
+      description: |
+        organizacion_arch#ADR-0296 D1. Ficha acotada de un uso: todas sus asociaciones, también las terminadas, sin filtro mínimo (excepción
+        de fichas, G-167) y sin paginar. Orden (partyCode, businessUnitCode, validFrom, id). isCurrent se calcula contra asOf y nunca se
+        guarda; status filtra por estado derivado (current, scheduled, expired, ended, history, all; ausente, all). Sin ETag
+        propio: la versión que protege la escritura es la del servicio (ETag de S-03).
+      x-permission: service.read
+      parameters:
+        - name: status
+          in: query
+          description: Por estado derivado; history son vencidas y terminadas. Ausente, all. Otro valor, 400 validation.failed.
+          schema: { $ref: '#/components/schemas/AssignmentStatusFilter' }
+        - name: asOf
+          in: query
+          description: Fecha a la que se evalúa la vigencia. Por omisión, hoy en America/Lima (G-575).
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Asociaciones del uso.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceUsageAssignmentList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ServiceUsageAssignments]
+      operationId: addServiceUsageAssignment
+      summary: S-26 Asocia el uso a una empresa del grupo y una de sus unidades de negocio (0.12.0)
+      description: |
+        organizacion_arch#ADR-0296 D1.1 y D1.2. If-Match con la versión del servicio: la asociación es hija del uso y sube la versión del
+        servicio (412 si otro usuario lo cambió). Permiso service.approve en todo estado del servicio (decisión del propietario del
+        2026-11-06). Orden: 428 → 400 (forma; validTo anterior a validFrom, validation.valid_to_before_valid_from) → 404 (servicio o
+        uso) → 412 → 422 (party_unknown, business_unit_unknown, business_unit_not_assigned) → 409 (servicio terminal, solicitud de
+        activación pendiente, unidad desactivada en el catálogo, solape). La unidad debe estar asignada a la empresa y vigente en
+        validFrom (asignación BU-03 de API-MDM-002, con su rol INTERNAL_COMPANY habilitante); se lee en la misma transacción, sin
+        reacción entre contextos (ADR-0098). Evento ServiceUsageAssigned; ServiceEvent sale con la asociación en usages[].assignments[].
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddServiceUsageAssignmentRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/AssignmentUnprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/usages/{usageKind}/assignments/{assignmentId}/end:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/UsageKindPath'
+      - $ref: '#/components/parameters/AssignmentId'
+    post:
+      tags: [ServiceUsageAssignments]
+      operationId: endServiceUsageAssignment
+      summary: S-27 Termina una asociación (terminal, sin borrado físico) (0.12.0)
+      description: |
+        organizacion_arch#ADR-0296 D1.1. validTo omitido es el menor entre hoy y su «hasta», sin bajar de validFrom − 1 (una programada queda
+        anulada). Fuera de [validFrom − 1, «hasta» actual], 400 validation.valid_to_before_valid_from o
+        validation.valid_to_after_current_valid_to. Ya terminada, 409 service.usage_assignment.already_ended. Se admite con el uso
+        bloqueado o el servicio Blocked; no con el servicio Discontinued o Discarded (409). If-Match con la versión del servicio.
+        Evento ServiceUsageAssignmentEnded; la asociación sigue en ServiceEvent con status Ended.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EndServiceUsageAssignmentRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /service-usage-assignments:
+    get:
+      tags: [ServiceUsageAssignments]
+      operationId: searchServiceUsageAssignments
+      summary: S-28 Consulta transversal de asociaciones por empresa y unidad (0.12.0)
+      description: |
+        organizacion_arch#ADR-0296 D1.3: la misma asociación vista desde la pestaña de unidades de la organización. ADR-0283 D2: exige
+        partyId o businessUnitCode; sin ninguno, 422 validation.filter_required con requiredFilters. Por cursor, ordenada por
+        (serviceCode, usageKind, id), limit de 1 a 200 (50 por omisión), sin total (ADR-0261). asOf es un día, no un rango.
+      x-permission: service.read
+      parameters:
+        - name: partyId
+          in: query
+          description: Empresa del grupo (Party con rol INTERNAL_COMPANY).
+          schema: { type: string, format: uuid }
+        - name: businessUnitCode
+          in: query
+          schema: { $ref: '#/components/schemas/CatalogCode' }
+        - name: usageKind
+          in: query
+          schema: { $ref: '#/components/schemas/UsageKind' }
+        - name: status
+          in: query
+          description: Por estado derivado; ausente, all.
+          schema: { $ref: '#/components/schemas/AssignmentStatusFilter' }
+        - name: asOf
+          in: query
+          description: Por omisión, hoy en America/Lima (G-575).
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de asociaciones (`{ items, nextCursor, hasMore }`).
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CursorInfo'
+                  - $ref: '#/components/schemas/ServiceUsageAssignmentPageItems'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/history:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    get:
+      tags: [ServiceHistory]
+      operationId: listServiceHistory
+      summary: S-21 Historial del servicio (cursor)
+      description: Orden total version DESC; sin total (ADR-0261 D5). Cursor en el formato común desde 0.3.0, y los del formato anterior dan 400 validation.cursor_invalid. Propuesta (G-684).
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página del historial.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceHistoryPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/external-references:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+    get:
+      tags: [ServiceExternalReferences]
+      operationId: listServiceExternalReferences
+      summary: S-22 Referencias externas del servicio
+      x-permission: service.read
+      responses:
+        '200':
+          description: Referencias en cualquier syncStatus.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceExternalReferenceList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ServiceExternalReferences]
+      operationId: linkServiceExternalReference
+      summary: S-23 Vincula el servicio con un objeto del ERP
+      description: |
+        Sin If-Match (crea el agregado ExternalReference con mdmObjectType SERVICE). Servicio descartado o
+        descontinuado: 409 external_reference.target_not_active. Clave repetida: 409 external_reference.key_duplicate.
+        Desde 0.2.0 valida la referencia contra el catálogo de sistemas externos de API-MDM-002 §3.7 (C-09 a C-13) con
+        una regla única; todo fallo es 422: external_reference.system_unknown, system_inactive, instance_required,
+        instance_unknown, instance_inactive, object_type_unknown, object_type_inactive u (0.5.0) object_type_not_applicable
+        —el tipo de objeto del catálogo no se aplica a SERVICE—. systemInstance es opcional y
+        solo es obligatoria si el sistema declara instancias; si no las declara, la lectura la devuelve null.
+      x-permission: service.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkServiceExternalReferenceRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /services/{serviceId}/external-references/{externalReferenceId}:
+    parameters:
+      - $ref: '#/components/parameters/ServiceId'
+      - $ref: '#/components/parameters/ExternalReferenceId'
+    delete:
+      tags: [ServiceExternalReferences]
+      operationId: unlinkServiceExternalReference
+      summary: S-24 Desvincula (Unlinked, terminal)
+      description: If-Match con la versión de la referencia. Una referencia de otro servicio responde 404.
+      x-permission: service.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/service-categories:
+    get:
+      tags: [ServiceCatalogs]
+      operationId: listServiceCategories
+      summary: SC-01 Categorías de servicio
+      description: Lista completa, sin paginar y exenta del filtro mínimo (D-090). Cada fila trae su auditoría (0.9.0).
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceCategoryList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ServiceCatalogs]
+      operationId: createServiceCategory
+      summary: SC-07 Alta en Inactive
+      description: Sin If-Match (crea el agregado). Código inmutable y no reutilizable, con el patrón del tipo de rol.
+      x-permission: service.catalog_admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateServiceCategoryRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/ServiceCatalogItemCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/service-categories/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CatalogCodePath'
+    get:
+      tags: [ServiceCatalogs]
+      operationId: getServiceCategory
+      summary: SC-06 Ficha
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha con la versión de la fila como ETag.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ServiceCategory' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ServiceCatalogs]
+      operationId: updateServiceCategory
+      summary: SC-08 Cambia el nombre
+      description: Se admite también desactivada. Un code en el cuerpo distinto del de la ruta es 422 …code_immutable.
+      x-permission: service.catalog_admin
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateServiceCategoryRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/service-categories/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: activateServiceCategory
+      summary: SC-09 Activa
+      description: Sin cuerpo. Ya activa, 409 …already_active.
+      x-permission: service.catalog_admin
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/service-categories/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: deactivateServiceCategory
+      summary: SC-10 Desactiva
+      description: |
+        Sin cuerpo. Los servicios que la usan la conservan; ninguna alta ni edición nueva puede elegirla y la activación de un
+        servicio la exige activa (INV-SRV-03). Ya inactiva, 409 …already_inactive.
+      x-permission: service.catalog_admin
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/units-of-measure:
+    get:
+      tags: [ServiceCatalogs]
+      operationId: listUnitsOfMeasure
+      summary: SC-02 Unidades de medida (UN/ECE Rec. 20 y SUNAT catálogo 03)
+      description: Lista completa, sin paginar. Cada fila trae su auditoría (0.9.0).
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnitOfMeasureList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ServiceCatalogs]
+      operationId: createUnitOfMeasure
+      summary: SC-12 Alta en Inactive
+      description: Sin If-Match (crea el agregado). Código inmutable y no reutilizable, con el patrón del tipo de rol.
+      x-permission: service.catalog_admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUnitOfMeasureRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/ServiceCatalogItemCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/units-of-measure/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CatalogCodePath'
+    get:
+      tags: [ServiceCatalogs]
+      operationId: getUnitOfMeasure
+      summary: SC-11 Ficha
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha con la versión de la fila como ETag.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UnitOfMeasure' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ServiceCatalogs]
+      operationId: updateUnitOfMeasure
+      summary: SC-13 Cambia el nombre y los códigos externos
+      description: Se admite también desactivada. Un code en el cuerpo distinto del de la ruta es 422 …code_immutable.
+      x-permission: service.catalog_admin
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUnitOfMeasureRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/units-of-measure/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: activateUnitOfMeasure
+      summary: SC-14 Activa
+      description: Sin cuerpo. Ya activa, 409 …already_active.
+      x-permission: service.catalog_admin
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/units-of-measure/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: deactivateUnitOfMeasure
+      summary: SC-15 Desactiva
+      description: |
+        Sin cuerpo. Los servicios que la usan la conservan; ninguna alta ni edición nueva puede elegirla y la activación de un
+        servicio la exige activa (INV-SRV-03). Ya inactiva, 409 …already_inactive.
+      x-permission: service.catalog_admin
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/tax-affectation-types:
+    get:
+      tags: [ServiceCatalogs]
+      operationId: listTaxAffectationTypes
+      summary: SC-03 Tipos de afectación por país (Perú, SUNAT catálogo 07)
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/CountryCodeQuery'
+        - $ref: '#/components/parameters/IncludeInactive'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Catálogo completo (o del país pedido).
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxAffectationTypeList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ServiceCatalogs]
+      operationId: createTaxAffectationType
+      summary: SC-16 Alta de un tipo de afectación en Inactive
+      description: Sin If-Match (crea el agregado). Código con el país como prefijo, inmutable y no reutilizable (409 tax_affectation_type.code_not_unique).
+      x-permission: service.approve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTaxAffectationTypeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/TaxCatalogCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/tax-affectation-types/{countryCode}/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    get:
+      tags: [ServiceCatalogs]
+      operationId: getTaxAffectationType
+      summary: SC-17 Ficha del tipo de afectación
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha del registro; ETag es su versión.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TaxAffectationType' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ServiceCatalogs]
+      operationId: updateTaxAffectationType
+      summary: SC-18 Cambia el nombre
+      description: Se admite también desactivado. Un code en el cuerpo distinto del de la ruta es 422 tax_affectation_type.code_immutable; país y officialCode no se editan (400 validation.field_not_allowed).
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTaxAffectationTypeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/tax-affectation-types/{countryCode}/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: activateTaxAffectationType
+      summary: SC-19 Activa el tipo de afectación
+      description: Sin cuerpo. La primera activación queda anotada (firstActivatedAt). Ya activo, 409 tax_affectation_type.already_active.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/tax-affectation-types/{countryCode}/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: deactivateTaxAffectationType
+      summary: SC-20 Desactiva el tipo de afectación
+      description: Sin cuerpo. Los tratamientos de los servicios que lo usan no cambian; ningún tratamiento nuevo puede elegirlo (INV-SRV-05). Ya inactivo, 409 tax_affectation_type.already_inactive.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /catalogs/detraction-codes:
+    get:
+      tags: [ServiceCatalogs]
+      operationId: listDetractionCodes
+      summary: SC-04 Códigos de detracción por país (Perú, SUNAT catálogo 54)
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/CountryCodeQuery'
+        - $ref: '#/components/parameters/IncludeInactive'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Catálogo completo (o del país pedido).
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetractionCodeList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ServiceCatalogs]
+      operationId: createDetractionCode
+      summary: SC-21 Alta de un código de detracción en Inactive
+      description: Sin If-Match (crea el agregado). Código con el país como prefijo, inmutable y no reutilizable (409 detraction_code.code_not_unique).
+      x-permission: service.approve
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDetractionCodeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/TaxCatalogCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/detraction-codes/{countryCode}/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    get:
+      tags: [ServiceCatalogs]
+      operationId: getDetractionCode
+      summary: SC-22 Ficha del código de detracción
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha del registro; ETag es su versión.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DetractionCode' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ServiceCatalogs]
+      operationId: updateDetractionCode
+      summary: SC-23 Cambia el nombre y reemplaza los tramos de la tasa
+      description: Se admite también desactivado. Un code en el cuerpo distinto del de la ruta es 422 detraction_code.code_immutable; país y officialCode no se editan (400 validation.field_not_allowed).
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDetractionCodeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/detraction-codes/{countryCode}/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: activateDetractionCode
+      summary: SC-24 Activa el código de detracción
+      description: Sin cuerpo. La primera activación queda anotada (firstActivatedAt). Ya activo, 409 detraction_code.already_active.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/detraction-codes/{countryCode}/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: deactivateDetractionCode
+      summary: SC-25 Desactiva el código de detracción
+      description: Sin cuerpo. Los tratamientos de los servicios que lo usan no cambian; ningún tratamiento nuevo puede elegirlo (INV-SRV-05). Ya inactivo, 409 detraction_code.already_inactive.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+  /catalogs/additional-data-profiles:
+    get:
+      tags: [ServiceCatalogs]
+      operationId: listAdditionalDataProfiles
+      summary: SC-05 Perfiles de datos adicionales
+      x-permission: service.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdditionalDataProfileList' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    umsBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Portador JWT RS256 emitido por UMS y validado contra su JWKS (ADR-0157). Permisos service.* supuestos (G-680).
+
+  headers:
+    ETag:
+      description: Versión entera fuerte del agregado dueño, entre comillas.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"4"'
+    Location:
+      description: URL del recurso creado.
+      schema: { type: string, format: uri-reference }
+    Deprecation:
+      description: "`true` en la paginación por desplazamiento (page/pageSize) de S-01, obsoleta desde 0.3.0 (ADR-0261 D6)."
+      schema: { type: string, enum: ['true'] }
+
+  parameters:
+    ServiceId:
+      name: serviceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    UsageKindPath:
+      name: usageKind
+      in: path
+      required: true
+      description: SALE o PURCHASE en mayúsculas; otro valor responde 404.
+      schema: { $ref: '#/components/schemas/UsageKind' }
+    TaxTreatmentId:
+      name: taxTreatmentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AssignmentId:
+      name: assignmentId
+      in: path
+      required: true
+      description: 0.12.0. Id de la asociación; una que no es de ese servicio y uso responde 404.
+      schema: { type: string, format: uuid }
+    ExternalReferenceId:
+      name: externalReferenceId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    CatalogCodePath:
+      name: code
+      in: path
+      required: true
+      description: 0.9.0. Código exacto de la categoría o la unidad (sin normalizar); otro, 404.
+      schema: { $ref: '#/components/schemas/CatalogCode' }
+    CountryCodePath:
+      name: countryCode
+      in: path
+      required: true
+      description: 0.10.0. País del registro tributario (ISO 3166-1 alfa-2, exacto); un registro de otro país responde 404.
+      schema: { $ref: '#/components/schemas/CountryCode' }
+    TaxCatalogCodePath:
+      name: code
+      in: path
+      required: true
+      description: 0.10.0. Código exacto del registro tributario (sin normalizar, con el país como prefijo); otro, 404.
+      schema: { $ref: '#/components/schemas/CatalogCode' }
+    CountryCodeQuery:
+      name: countryCode
+      in: query
+      schema: { $ref: '#/components/schemas/CountryCode' }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag vigente del agregado dueño. Ausente, vacío o * → 428; mal formado → 400; distinto → 412.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"4"'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Si coincide con el ETag (comparación débil) o es *, responde 304.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      description: |
+        Paginación por cursor (ADR-0261). De 1 a 200, defecto 50; fuera de rango, 422 con code validation.limit_out_of_range y la extensión maxLimit
+        (ADR-0283 D4); ilegible, 400 validation.failed. En S-01, su presencia, o la de cursor,
+        elige el modo cursor; no se combina con page ni pageSize (400 validation.pagination_mode_conflict).
+      schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
+    Cursor:
+      name: cursor
+      in: query
+      description: |
+        Cursor opaco que devolvió nextCursor (base64url sobre {v,k,f}). Ilegible, de otra versión, de otros
+        filtros o de otro servicio: 400 validation.failed con code validation.cursor_invalid en el campo cursor.
+      schema: { type: string, maxLength: 500 }
+    Page:
+      name: page
+      in: query
+      deprecated: true
+      description: Obsoleto en S-01 (ADR-0261 D6, compatibilidad temporal). page × pageSize ≤ 10000; más allá, 400 validation.page_too_deep.
+      schema: { type: integer, format: int32, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      deprecated: true
+      schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 20 }
+    SortOrder:
+      name: sortOrder
+      in: query
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: asc
+    IncludeInactive:
+      name: includeInactive
+      in: query
+      schema: { type: boolean, default: false }
+
+  requestBodies:
+    OptionalReason:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ReasonRequest' }
+    RequiredReason:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/RequiredReasonRequest' }
+    OptionalComment:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CommentRequest' }
+    OptionalEndValidity:
+      required: false
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/EndValidityRequest' }
+
+  responses:
+    Created:
+      description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/CreatedResponse' }
+    ServiceCatalogItemCreated:
+      description: 0.9.0. Categoría o unidad creada en Inactive. Location apunta a su ficha; ETag es la versión de la fila.
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ServiceCatalogItemCreatedResponse' }
+    TaxCatalogCreated:
+      description: 0.10.0. Registro tributario creado en Inactive. Location apunta a /catalogs/{catálogo}/{countryCode}/{code}; ETag es su versión.
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/TaxCatalogCreatedResponse' }
+    UsageCreated:
+      description: Uso añadido. Location apunta a /services/{serviceId}/usages/{usageKind}; ETag es la versión del servicio.
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/UsageCreatedResponse' }
+    NoContent:
+      description: Escritura correcta; devuelve el ETag nuevo.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    NotModified:
+      description: If-None-Match coincide; sin cuerpo.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    BadRequest:
+      description: validation.failed (con errors), request.malformed o un 400 de §6.1 del contrato.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example:
+            type: /problems/validation-failed
+            title: La petición no es válida
+            status: 400
+            detail: Revisa el campo indicado.
+            instance: /api/v1/services
+            code: validation.failed
+            errors:
+              usages[0].price: [validation.field_not_allowed]
+    Unauthorized:
+      description: auth.unauthenticated o auth.user_required.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Forbidden:
+      description: auth.forbidden; sin el permiso de la operación (supuesto, G-680).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ActivationForbidden:
+      description: auth.forbidden, o service.activation.self_approval si aprueba o rechaza quien dio de alta o solicitó.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code:
+                    type: string
+                    enum: [auth.forbidden, service.activation.self_approval]
+          example:
+            type: /problems/service-activation-self-approval
+            title: La activación la aprueba otra persona
+            status: 403
+            detail: Quien dio de alta el servicio o solicitó su activación no puede aprobarla ni rechazarla.
+            instance: /api/v1/services/4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34/activation-request/approve
+            code: service.activation.self_approval
+    NotFound:
+      description: common.not_found; el recurso de la ruta no existe.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: Conflicto con el estado o con la unicidad.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/ConflictCode' }
+          example:
+            type: /problems/service-activation-pending
+            title: El servicio tiene una solicitud de activación pendiente
+            status: 409
+            detail: Retira la solicitud para editar el borrador.
+            instance: /api/v1/services/4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34
+            code: service.activation.pending
+    ActivationConflict:
+      description: Conflicto con el estado; con service.activation.requirements_unmet añade unmetRequirements.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/ConflictCode' }
+                  unmetRequirements:
+                    type: array
+                    items: { $ref: '#/components/schemas/ActivationRequirement' }
+                  usageKinds:
+                    type: array
+                    items: { $ref: '#/components/schemas/UsageKind' }
+          example:
+            type: /problems/service-activation-requirements-unmet
+            title: El servicio no cumple los requisitos de activación
+            status: 409
+            detail: Revisa los requisitos indicados.
+            instance: /api/v1/services/4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34/activation-request
+            code: service.activation.requirements_unmet
+            unmetRequirements: [valid_from_missing, usage_tax_treatment_missing]
+            usageKinds: [PURCHASE]
+    UnprocessableContent:
+      description: Valor que el catálogo o una regla sin estado no admite.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/UnprocessableCode' }
+          example:
+            type: /problems/service-tax-treatment-affectation-unknown
+            title: Tipo de afectación desconocido
+            status: 422
+            detail: El tipo de afectación no existe para ese país.
+            instance: /api/v1/services
+            code: service.tax_treatment.affectation_unknown
+    AssignmentUnprocessable:
+      description: |
+        0.12.0 (organizacion_arch#ADR-0296 D1.2). La empresa o la unidad no admiten la asociación: el type es estable
+        (/problems/<code en kebab>) y el cliente ramifica por él o por code, nunca por el texto.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/UnprocessableCode' }
+          example:
+            type: /problems/service-usage-assignment-business-unit-not-assigned
+            title: La unidad de negocio no está asignada a la empresa
+            status: 422
+            detail: La unidad DEPOT no está asignada a la empresa, o no está vigente el 2026-12-01.
+            instance: /api/v1/services/4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34/usages/SALE/assignments
+            code: service.usage_assignment.business_unit_not_assigned
+    PreconditionFailed:
+      description: precondition.failed; la versión cambió.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    PreconditionRequired:
+      description: precondition.required; falta If-Match.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    UnsupportedMediaType:
+      description: request.unsupported_media_type.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    InternalError:
+      description: server.unexpected_error.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    ServiceCode:
+      type: string
+      description: |
+        Se normaliza (recorte, mayúsculas invariantes, espacios por -) y debe cumplir el patrón (422
+        service.code_invalid). Único, inmutable y no reutilizable (INV-SRV-01, SU-SRV-03).
+      minLength: 1
+      maxLength: 20
+    CatalogCode:
+      type: string
+      minLength: 1
+      maxLength: 50
+      pattern: '^[A-Z0-9_-]+$'
+    ServiceCatalogItemCode:
+      type: string
+      description: |
+        0.9.0. Código de una categoría o una unidad: se normaliza (recorte, mayúsculas invariantes, espacios y guiones por _) y
+        debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 service_category.code_invalid o unit_of_measure.code_invalid), el patrón del
+        tipo de rol (D-046). Inmutable y no reutilizable.
+      minLength: 1
+      maxLength: 50
+    UnitStandardCode:
+      type: [string, 'null']
+      description: |
+        0.9.0. Código de una norma de unidades (UN/ECE Rec. 20 o SUNAT catálogo 03): en blanco es null; si no, recortado y en
+        mayúsculas debe cumplir ^[A-Z0-9]{2,3}$ (400 validation.pattern_mismatch). Propuesta; no se contrasta con la lista
+        oficial (G-682).
+      maxLength: 3
+    CountryCode:
+      type: string
+      description: ISO 3166-1 alfa-2.
+      pattern: '^[A-Z]{2}$'
+      minLength: 2
+      maxLength: 2
+    ServiceName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    Reason:
+      type: string
+      maxLength: 500
+    Actor:
+      type: string
+      description: Claim sub del portador.
+      maxLength: 200
+    Version:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Versión del agregado; igual al ETag sin comillas.
+    ServiceStatus:
+      type: string
+      enum: [Draft, Active, Blocked, Discontinued, Discarded]
+    UsageKind:
+      type: string
+      description: Enumeración cerrada (DOM-MDM-003 §3.2).
+      enum: [SALE, PURCHASE]
+    UsageStatus:
+      type: string
+      enum: [Open, Blocked]
+    SyncStatus:
+      type: string
+      enum: [Linked, PendingSync, SyncFailed, Unlinked]
+    ActivationRequirement:
+      type: string
+      enum:
+        - valid_from_missing
+        - category_inactive
+        - unit_of_measure_inactive
+        - no_open_usage
+        - usage_tax_treatment_missing
+        - tax_code_inactive
+    ServiceEventType:
+      type: string
+      description: Eventos de DOM-MDM-003 §7 y los propuestos por API-MDM-004 §9 (G-684). Enumeración abierta.
+      examples:
+        - ServiceDrafted
+        - ServiceActivationRequested
+        - ServiceActivationRequestWithdrawn
+        - ServiceActivationRejected
+        - ServiceActivated
+        - ServiceTaxTreatmentSet
+
+    ProblemDetails:
+      type: object
+      description: RFC 9457 con las extensiones code y errorCode; detail es siempre un texto para la persona, en español.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference, description: 'Caso del error: /problems/<code en kebab>.', examples: [/problems/precondition-required] }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        transactionId:
+          type: string
+          pattern: '^TX-[0-9]{4}-[0-9A-Z]{8}$'
+          description: Localizador legible de la transacción (ADR-0096 §2.2); el mismo viaja en la cabecera X-Transaction-Id. Se cita en el ticket de soporte.
+          examples: [TX-2026-7K3M9Q2X]
+        code:
+          type: string
+          description: Código estable de negocio o transversal.
+          examples: [validation.failed, precondition.required, service.activation.self_approval]
+        errorCode:
+          type: string
+          description: El código exacto del fallo (Error.Code, ADR-0172 §2.5, G-1465). Coincide con code salvo donde code es genérico (common.not_found, validation.failed, precondition.failed). Para el cliente y soporte; no se muestra a la persona. En un 500 vale server.unexpected_error, y el código interno no se publica y queda en la traza del servidor.
+          examples: [service.not_found, service.code_not_unique]
+        brokenRules:
+          type: array
+          description: Las reglas rotas que explican el fallo (ADR-0172 §2.5, G-1466), una por regla. Cuando el cuerpo trae errors, repite sus campos y códigos con el texto para la persona; una regla de datos lleva el código del fallo. Ausente si no hay reglas rotas.
+          items:
+            type: object
+            required: [property, code, message]
+            properties:
+              property: { type: string, description: 'Campo de la petición o dato al que se refiere la regla.' }
+              code: { type: string, description: 'Código de la regla o, en una regla de datos, el del fallo.' }
+              message: { type: string, description: 'Texto para la persona, en español; del mismo catálogo que detail.' }
+        errors:
+          type: object
+          description: En validation.failed y en los 422 de consulta; un único campo con la lista de códigos validation.*.
+          additionalProperties:
+            type: array
+            items: { type: string }
+        requiredFilters:
+          type: array
+          description: Solo en validation.filter_required (ADR-0283 D4); los filtros de los que debe llegar al menos uno.
+          items: { type: string }
+        maxDays:
+          type: integer
+          format: int32
+          description: Solo en validation.range_exceeded (ADR-0283 D4); el rango máximo de fechas permitido, en días (31 por defecto).
+        maxLimit:
+          type: integer
+          format: int32
+          description: Solo en validation.limit_out_of_range (ADR-0283 D4); el limit máximo permitido (200).
+    ConflictCode:
+      type: string
+      enum:
+        - service.code_not_unique
+        - service.category_inactive
+        - service.unit_of_measure_inactive
+        - service.additional_data_profile_inactive
+        - service_category.code_not_unique
+        - service_category.already_active
+        - service_category.already_inactive
+        - unit_of_measure.code_not_unique
+        - unit_of_measure.already_active
+        - unit_of_measure.already_inactive
+        - tax_affectation_type.code_not_unique
+        - tax_affectation_type.already_active
+        - tax_affectation_type.already_inactive
+        - detraction_code.code_not_unique
+        - detraction_code.already_active
+        - detraction_code.already_inactive
+        - service.unit_of_measure_locked
+        - service.valid_from_locked
+        - service.not_draft
+        - service.not_active
+        - service.not_blocked
+        - service.discontinued
+        - service.discarded
+        - service.activation.pending
+        - service.activation.not_requested
+        - service.activation.requirements_unmet
+        - service.usage.duplicate
+        - service.usage.last_one
+        - service.usage.was_activated
+        - service.usage.already_blocked
+        - service.usage.not_blocked
+        - service.usage.supplier_role_type_inactive
+        - service.tax_treatment.affectation_inactive
+        - service.tax_treatment.detraction_inactive
+        - service.tax_treatment.overlap
+        - service.tax_treatment.already_ended
+        - service.tax_treatment.last_current
+        - external_reference.target_not_active
+        - external_reference.key_duplicate
+        - external_reference.already_unlinked
+        - service.usage_assignment.business_unit_inactive
+        - service.usage_assignment.overlap
+        - service.usage_assignment.already_ended
+    UnprocessableCode:
+      type: string
+      enum:
+        # ADR-0283 D4 v1.1.0 (G-219, G-1485): errores semánticos de una consulta; el type es /problems/filter-required, /problems/range-exceeded y /problems/limit-out-of-range.
+        - validation.filter_required
+        - validation.range_exceeded
+        - validation.limit_out_of_range
+        - service.code_invalid
+        - service.category_unknown
+        - service.unit_of_measure_unknown
+        - service.additional_data_profile_unknown
+        - service_category.code_invalid
+        - service_category.code_immutable
+        - unit_of_measure.code_invalid
+        - unit_of_measure.code_immutable
+        - tax_affectation_type.code_invalid
+        - tax_affectation_type.official_code_invalid
+        - tax_affectation_type.code_immutable
+        - detraction_code.code_invalid
+        - detraction_code.official_code_invalid
+        - detraction_code.code_immutable
+        - detraction_code.rate_invalid
+        - detraction_code.rates_overlap
+        - service.usage.supplier_role_only_purchase
+        - service.usage.supplier_role_type_unknown
+        - service.tax_treatment.country_unsupported
+        - service.tax_treatment.affectation_unknown
+        - service.tax_treatment.detraction_unknown
+        - external_reference.system_unknown
+        - external_reference.system_inactive
+        - external_reference.instance_required
+        - external_reference.instance_unknown
+        - external_reference.instance_inactive
+        - external_reference.object_type_unknown
+        - external_reference.object_type_not_applicable
+        - external_reference.object_type_inactive
+        - service.usage_assignment.party_unknown
+        - service.usage_assignment.business_unit_unknown
+        - service.usage_assignment.business_unit_not_assigned
+
+    CreatedResponse:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: '#/components/schemas/Version' }
+    UsageCreatedResponse:
+      type: object
+      required: [kind, version]
+      properties:
+        kind: { $ref: '#/components/schemas/UsageKind' }
+        version: { $ref: '#/components/schemas/Version' }
+    ReasonRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { $ref: '#/components/schemas/Reason' }
+    RequiredReasonRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Vacío tras recortar, 400 validation.reason_required.
+    CommentRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        comment: { type: [string, 'null'], maxLength: 500 }
+    EndValidityRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        validTo:
+          type: string
+          format: date
+          description: Por defecto, hoy (America/Lima, supuesto G-575).
+        reason: { $ref: '#/components/schemas/Reason' }
+
+    TaxTreatmentInput:
+      type: object
+      required: [countryCode, taxAffectationTypeCode]
+      additionalProperties: false
+      properties:
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        taxAffectationTypeCode:
+          $ref: '#/components/schemas/CatalogCode'
+        detractionCode:
+          type: [string, 'null']
+          maxLength: 50
+          pattern: '^[A-Z0-9_-]+$'
+        validFrom:
+          type: string
+          format: date
+          description: Por defecto, hoy.
+        validTo: { type: [string, 'null'], format: date }
+      example: { countryCode: PE, taxAffectationTypeCode: PE-10, detractionCode: PE-027, validFrom: '2026-11-01', validTo: null }
+    UsageInput:
+      type: object
+      required: [kind]
+      additionalProperties: false
+      properties:
+        kind: { $ref: '#/components/schemas/UsageKind' }
+        requiredSupplierRoleTypeCode:
+          type: [string, 'null']
+          maxLength: 50
+          pattern: '^[A-Z0-9_-]+$'
+          description: Solo PURCHASE (422 service.usage.supplier_role_only_purchase); código de PartyRoleType activo.
+        taxTreatments:
+          type: array
+          maxItems: 10
+          items: { $ref: '#/components/schemas/TaxTreatmentInput' }
+    UpdateUsageRequest:
+      type: object
+      required: [requiredSupplierRoleTypeCode]
+      additionalProperties: false
+      properties:
+        requiredSupplierRoleTypeCode:
+          type: [string, 'null']
+          maxLength: 50
+          pattern: '^[A-Z0-9_-]+$'
+    CreateServiceRequest:
+      type: object
+      required: [code, name, categoryCode, unitOfMeasureCode, usages]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/ServiceCode' }
+        name: { $ref: '#/components/schemas/ServiceName' }
+        invoiceDescription: { type: [string, 'null'], maxLength: 250 }
+        categoryCode: { $ref: '#/components/schemas/CatalogCode' }
+        unitOfMeasureCode: { $ref: '#/components/schemas/CatalogCode' }
+        additionalDataProfileCode:
+          type: [string, 'null']
+          maxLength: 50
+          pattern: '^[A-Z0-9_-]+$'
+        isIntegratedLogisticsService:
+          type: boolean
+          default: false
+          description: 0.11.0 (D-960). ¿Puede usarse como servicio integral logístico (SIL)? Ausente, false.
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        usages:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: { $ref: '#/components/schemas/UsageInput' }
+      example:
+        code: DIST-Z5-CNT
+        name: Distribución Zona 5 por contenedor
+        invoiceDescription: Servicio de distribución Zona 5
+        categoryCode: TRANSPORT
+        unitOfMeasureCode: CONTAINER
+        additionalDataProfileCode: TRANSPORT
+        isIntegratedLogisticsService: true
+        validFrom: '2026-11-01'
+        validTo: null
+        usages:
+          - kind: SALE
+            taxTreatments:
+              - { countryCode: PE, taxAffectationTypeCode: PE-10, detractionCode: PE-027, validFrom: '2026-11-01', validTo: null }
+          - kind: PURCHASE
+            requiredSupplierRoleTypeCode: CARRIER
+            taxTreatments:
+              - { countryCode: PE, taxAffectationTypeCode: PE-10, detractionCode: PE-027, validFrom: '2026-11-01', validTo: null }
+    UpdateServiceRequest:
+      type: object
+      required: [name, invoiceDescription, categoryCode, unitOfMeasureCode, additionalDataProfileCode, isIntegratedLogisticsService, validFrom, validTo]
+      additionalProperties: false
+      properties:
+        name: { $ref: '#/components/schemas/ServiceName' }
+        invoiceDescription: { type: [string, 'null'], maxLength: 250 }
+        categoryCode: { $ref: '#/components/schemas/CatalogCode' }
+        unitOfMeasureCode: { $ref: '#/components/schemas/CatalogCode' }
+        additionalDataProfileCode:
+          type: [string, 'null']
+          maxLength: 50
+          pattern: '^[A-Z0-9_-]+$'
+        isIntegratedLogisticsService:
+          type: boolean
+          description: 0.11.0 (D-960). Obligatorio en el cuerpo. Cambiarlo tras la primera activación exige service.approve (propuesta).
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+
+    TaxTreatment:
+      type: object
+      required: [id, countryCode, taxAffectationTypeCode, detractionCode, validFrom, validTo, isCurrent]
+      properties:
+        id: { type: string, format: uuid }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        taxAffectationTypeCode: { $ref: '#/components/schemas/CatalogCode' }
+        detractionCode: { type: [string, 'null'], maxLength: 50 }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isCurrent: { type: boolean, description: Vigente en asOf (por defecto hoy). }
+    ServiceUsage:
+      type: object
+      required: [kind, status, requiredSupplierRoleTypeCode, everActivated, taxTreatments]
+      properties:
+        kind: { $ref: '#/components/schemas/UsageKind' }
+        status: { $ref: '#/components/schemas/UsageStatus' }
+        requiredSupplierRoleTypeCode: { type: [string, 'null'], maxLength: 50 }
+        everActivated:
+          type: boolean
+          description: Estuvo Open en un servicio activo; decide si S-15 lo borra o exige bloquearlo.
+        taxTreatments:
+          type: array
+          items: { $ref: '#/components/schemas/TaxTreatment' }
+    ServiceUsageSummary:
+      type: object
+      required: [kind, status, requiredSupplierRoleTypeCode]
+      properties:
+        kind: { $ref: '#/components/schemas/UsageKind' }
+        status: { $ref: '#/components/schemas/UsageStatus' }
+        requiredSupplierRoleTypeCode: { type: [string, 'null'], maxLength: 50 }
+        taxTreatments:
+          type: array
+          description: Solo con include=taxTreatments.
+          items: { $ref: '#/components/schemas/TaxTreatment' }
+    ActivationRequest:
+      type: object
+      required: [requestedBy, requestedAt, comment]
+      properties:
+        requestedBy: { $ref: '#/components/schemas/Actor' }
+        requestedAt: { type: string, format: date-time }
+        comment: { type: [string, 'null'], maxLength: 500 }
+    Audit:
+      type: object
+      required: [createdAt, createdBy, updatedAt, updatedBy]
+      properties:
+        createdAt: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/Actor' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'], maxLength: 200 }
+    ServiceSummary:
+      type: object
+      required: [id, code, name, status, categoryCode, unitOfMeasureCode, additionalDataProfileCode, isIntegratedLogisticsService, validFrom, validTo, isCurrent, usages, activationPending, firstActivatedAt, version, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { $ref: '#/components/schemas/ServiceCode' }
+        name: { $ref: '#/components/schemas/ServiceName' }
+        status: { $ref: '#/components/schemas/ServiceStatus' }
+        categoryCode: { $ref: '#/components/schemas/CatalogCode' }
+        unitOfMeasureCode: { $ref: '#/components/schemas/CatalogCode' }
+        additionalDataProfileCode: { type: [string, 'null'], maxLength: 50 }
+        isIntegratedLogisticsService: { type: boolean, description: '0.11.0 (D-960). ¿Puede usarse como servicio integral logístico?' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isCurrent: { type: boolean, description: Active y dentro de su vigencia en asOf. }
+        usages:
+          type: array
+          minItems: 1
+          maxItems: 2
+          items: { $ref: '#/components/schemas/ServiceUsageSummary' }
+        activationPending: { type: boolean }
+        firstActivatedAt: { type: [string, 'null'], format: date-time }
+        version: { $ref: '#/components/schemas/Version' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    Service:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - type: object
+          required: [id, code, name, invoiceDescription, categoryCode, unitOfMeasureCode, additionalDataProfileCode, isIntegratedLogisticsService, validFrom, validTo, isCurrent, status, version, usages, activationRequest, firstActivatedAt, activatedBy, activationRequestedBy]
+          properties:
+            id: { type: string, format: uuid }
+            code: { $ref: '#/components/schemas/ServiceCode' }
+            name: { $ref: '#/components/schemas/ServiceName' }
+            invoiceDescription: { type: [string, 'null'], maxLength: 250 }
+            categoryCode: { $ref: '#/components/schemas/CatalogCode' }
+            unitOfMeasureCode: { $ref: '#/components/schemas/CatalogCode' }
+            additionalDataProfileCode: { type: [string, 'null'], maxLength: 50 }
+            isIntegratedLogisticsService: { type: boolean, description: '0.11.0 (D-960). ¿Puede usarse como servicio integral logístico (SIL)?' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            isCurrent: { type: boolean }
+            status: { $ref: '#/components/schemas/ServiceStatus' }
+            version: { $ref: '#/components/schemas/Version' }
+            usages:
+              type: array
+              minItems: 1
+              maxItems: 2
+              items: { $ref: '#/components/schemas/ServiceUsage' }
+            activationRequest:
+              oneOf:
+                - $ref: '#/components/schemas/ActivationRequest'
+                - type: 'null'
+            firstActivatedAt: { type: [string, 'null'], format: date-time }
+            activatedBy: { type: [string, 'null'], maxLength: 200, description: Quien aprobó la activación. }
+            activationRequestedBy: { type: [string, 'null'], maxLength: 200, description: Quien solicitó la activación aprobada. }
+    CursorInfo:
+      type: object
+      description: Envoltorio de la paginación por cursor (ADR-0261 D5). Sin total.
+      required: [nextCursor, hasMore]
+      properties:
+        nextCursor: { type: [string, 'null'], maxLength: 500, description: Cursor de la página siguiente; null si no hay más. }
+        hasMore: { type: boolean }
+    PageInfo:
+      type: object
+      deprecated: true
+      description: Envoltorio por desplazamiento, obsoleto (ADR-0261 D6).
+      required: [page, pageSize, totalCount, totalPages]
+      properties:
+        page: { type: integer, format: int32, minimum: 1 }
+        pageSize: { type: integer, format: int32, minimum: 1, maximum: 100 }
+        totalCount: { type: integer, format: int64, minimum: 0 }
+        totalPages: { type: integer, format: int32, minimum: 0 }
+    ServicePage:
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/PageInfo'
+            - $ref: '#/components/schemas/ServicePageItems'
+        - allOf:
+            - $ref: '#/components/schemas/CursorInfo'
+            - $ref: '#/components/schemas/ServicePageItems'
+    ServicePageItems:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceSummary' }
+
+    ServiceHistoryEntry:
+      type: object
+      required: [eventType, version, occurredAt, actor, reason]
+      properties:
+        eventType: { $ref: '#/components/schemas/ServiceEventType' }
+        version: { $ref: '#/components/schemas/Version' }
+        occurredAt: { type: string, format: date-time }
+        actor: { $ref: '#/components/schemas/Actor' }
+        reason: { type: [string, 'null'], maxLength: 500 }
+        comment: { type: [string, 'null'], maxLength: 500 }
+        usageKind:
+          oneOf:
+            - $ref: '#/components/schemas/UsageKind'
+            - type: 'null'
+        taxTreatmentId: { type: [string, 'null'], format: uuid }
+    ServiceHistoryPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceHistoryEntry' }
+        nextCursor: { type: [string, 'null'], maxLength: 500 }
+        hasMore: { type: boolean }
+
+    LinkServiceExternalReferenceRequest:
+      type: object
+      required: [systemCode, externalObjectType, externalKey]
+      additionalProperties: false
+      properties:
+        systemCode: { type: string, minLength: 1, maxLength: 50 }
+        systemInstance: { type: [string, 'null'], maxLength: 50 }
+        externalObjectType: { type: string, minLength: 1, maxLength: 50 }
+        externalKey: { type: string, minLength: 1, maxLength: 100 }
+      example: { systemCode: ERP, systemInstance: PROD, externalObjectType: SALES_SERVICE, externalKey: '000000000000400120' }
+    ServiceExternalReference:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - type: object
+          required: [id, systemCode, systemInstance, externalObjectType, externalKey, mdmObjectType, mdmObjectId, syncStatus, lastSyncedVersion, reconciled, version]
+          properties:
+            id: { type: string, format: uuid }
+            systemCode: { type: string, maxLength: 50 }
+            systemInstance: { type: [string, 'null'], maxLength: 50 }
+            externalObjectType: { type: string, maxLength: 50 }
+            externalKey: { type: string, maxLength: 100 }
+            mdmObjectType: { type: string, const: SERVICE }
+            mdmObjectId: { type: string, format: uuid }
+            syncStatus: { $ref: '#/components/schemas/SyncStatus' }
+            lastSyncedVersion: { type: [integer, 'null'], format: int64 }
+            reconciled:
+              type: boolean
+              description: 0.5.0. false si el sistema, la instancia o el tipo de objeto no casan con el catálogo de sistemas externos (referencia anterior al catálogo; no se borra).
+            version: { $ref: '#/components/schemas/Version' }
+    ServiceExternalReferenceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceExternalReference' }
+
+    CatalogEntry:
+      type: object
+      required: [code, name, isActive, version]
+      properties:
+        code: { $ref: '#/components/schemas/CatalogCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 500 }
+        isActive: { type: boolean }
+        version: { $ref: '#/components/schemas/Version' }
+    CatalogAudit:
+      type: object
+      description: 0.9.0. Auditoría de una fila administrable; null en lo sembrado antes de esta versión (no se inventa).
+      required: [createdAt, createdBy, updatedAt, updatedBy]
+      properties:
+        createdAt: { type: [string, 'null'], format: date-time }
+        createdBy: { type: [string, 'null'], maxLength: 200 }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'], maxLength: 200 }
+    ServiceCategory:
+      allOf:
+        - $ref: '#/components/schemas/CatalogEntry'
+        - $ref: '#/components/schemas/CatalogAudit'
+    ServiceCategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceCategory' }
+    UnitOfMeasure:
+      allOf:
+        - $ref: '#/components/schemas/CatalogEntry'
+        - $ref: '#/components/schemas/CatalogAudit'
+        - type: object
+          required: [unEce20Code, sunatCode]
+          properties:
+            unEce20Code: { type: [string, 'null'], maxLength: 3, description: UN/ECE Recomendación 20 (SU-SRV-05). }
+            sunatCode: { type: [string, 'null'], maxLength: 3, description: SUNAT catálogo 03 (SU-SRV-05). }
+    UnitOfMeasureList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/UnitOfMeasure' }
+    TaxCatalogRecord:
+      description: 0.10.0. Ficha común de un registro tributario, como la del paquete (§3.9).
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - type: object
+          required: [seeded, firstActivatedAt, firstActivatedBy]
+          properties:
+            seeded:
+              type: boolean
+              description: De la carga inicial, sin verificar contra la fuente oficial (G-682).
+            firstActivatedAt: { type: [string, 'null'], format: date-time }
+            firstActivatedBy: { type: [string, 'null'], maxLength: 200 }
+    TaxAffectationType:
+      allOf:
+        - $ref: '#/components/schemas/CatalogEntry'
+        - $ref: '#/components/schemas/TaxCatalogRecord'
+        - type: object
+          required: [countryCode, officialCode]
+          properties:
+            countryCode: { $ref: '#/components/schemas/CountryCode' }
+            officialCode: { type: string, maxLength: 10, description: Valor de la fuente oficial (SUNAT catálogo 07 en PE). }
+    TaxAffectationTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/TaxAffectationType' }
+    DetractionRate:
+      type: object
+      description: 0.10.0. Tramo de la tasa de detracción; rige en [validFrom, validTo] (validTo null es indefinido).
+      required: [ratePercent, validFrom, validTo]
+      properties:
+        ratePercent: { type: number, minimum: 0, maximum: 100, multipleOf: 0.01 }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+    DetractionCode:
+      allOf:
+        - $ref: '#/components/schemas/CatalogEntry'
+        - $ref: '#/components/schemas/TaxCatalogRecord'
+        - type: object
+          required: [countryCode, officialCode, ratePercent, rates]
+          properties:
+            countryCode: { $ref: '#/components/schemas/CountryCode' }
+            officialCode: { type: string, maxLength: 10, description: Valor de la fuente oficial (SUNAT catálogo 54 en PE). }
+            ratePercent:
+              type: [number, 'null']
+              minimum: 0
+              maximum: 100
+              description: |
+                Tasa que rige hoy (America/Lima) según rates, o null si ningún tramo cubre hoy (0.10.0; antes, dato sin
+                vigencia). No se guarda en el servicio. El ETag de SC-04 la incluye; el de SC-22 es la versión del registro.
+            rates:
+              type: array
+              maxItems: 50
+              description: 0.10.0. Tramos de la tasa ordenados por validFrom, sin solape.
+              items: { $ref: '#/components/schemas/DetractionRate' }
+    DetractionCodeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DetractionCode' }
+    TaxCatalogCode:
+      type: string
+      description: |
+        0.10.0. Se normaliza (recorte y mayúsculas invariantes) y debe cumplir ^[A-Z]{2}-[A-Z0-9][A-Z0-9-]{0,46}$ con el
+        countryCode como prefijo (PE-10); si no, 422 *.code_invalid. Inmutable y no reutilizable en ningún país.
+      minLength: 1
+      maxLength: 50
+    OfficialTaxCode:
+      type: string
+      description: 0.10.0. Valor de la fuente oficial; se normaliza (recorte y mayúsculas) y debe cumplir ^[A-Z0-9]{1,10}$ (422 *.official_code_invalid).
+      minLength: 1
+      maxLength: 10
+    CreateTaxAffectationTypeRequest:
+      type: object
+      required: [code, countryCode, officialCode, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/TaxCatalogCode' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        officialCode: { $ref: '#/components/schemas/OfficialTaxCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        active: { type: [boolean, 'null'], description: 'Estado inicial pedido; se aplica en la misma transacción que el alta (regla de atomicidad del 2026-11-26, G-1673). Ausente o null: Inactive.' }
+      example: { code: PE-20, countryCode: PE, officialCode: '20', name: Exonerado – Operación onerosa }
+    UpdateTaxAffectationTypeRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          description: Opcional; normalizado debe ser el de la ruta (422 tax_affectation_type.code_immutable).
+        name: { type: string, minLength: 1, maxLength: 200 }
+        active: { type: [boolean, 'null'], description: 'Estado pedido; se aplica con los datos en la misma transacción y la misma versión (G-1673). Ausente o null: no cambia el estado.' }
+    DetractionRateInput:
+      type: object
+      required: [ratePercent, validFrom]
+      additionalProperties: false
+      properties:
+        ratePercent:
+          type: number
+          description: 0 a 100 con dos decimales como mucho (422 detraction_code.rate_invalid).
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date, description: '≥ validFrom (400 validation.valid_to_before_valid_from).' }
+    CreateDetractionCodeRequest:
+      type: object
+      required: [code, countryCode, officialCode, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/TaxCatalogCode' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        officialCode: { $ref: '#/components/schemas/OfficialTaxCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        active: { type: [boolean, 'null'], description: 'Estado inicial pedido; se aplica en la misma transacción que el alta (regla de atomicidad del 2026-11-26, G-1673). Ausente o null: Inactive.' }
+        rates:
+          type: array
+          maxItems: 50
+          description: Opcional (sin tramos, ratePercent es null). Sin solape (422 detraction_code.rates_overlap).
+          items: { $ref: '#/components/schemas/DetractionRateInput' }
+      example:
+        code: PE-019
+        countryCode: PE
+        officialCode: '019'
+        name: Arrendamiento de bienes muebles
+        rates: [{ ratePercent: 10, validFrom: '2026-12-01', validTo: null }]
+    UpdateDetractionCodeRequest:
+      type: object
+      required: [name, rates]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          description: Opcional; normalizado debe ser el de la ruta (422 detraction_code.code_immutable).
+        name: { type: string, minLength: 1, maxLength: 200 }
+        active: { type: [boolean, 'null'], description: 'Estado pedido; se aplica con los datos en la misma transacción y la misma versión (G-1673). Ausente o null: no cambia el estado.' }
+        rates:
+          type: array
+          maxItems: 50
+          description: Obligatorio; reemplaza todos los tramos (una lista vacía los borra a propósito).
+          items: { $ref: '#/components/schemas/DetractionRateInput' }
+    TaxCatalogCreatedResponse:
+      type: object
+      required: [countryCode, code, version]
+      properties:
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        code: { $ref: '#/components/schemas/CatalogCode' }
+        version: { $ref: '#/components/schemas/Version' }
+    AdditionalDataProfileList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CatalogEntry' }
+
+    UpdateServiceCategoryRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          description: Opcional; normalizado debe ser el de la ruta (422 service_category.code_immutable).
+        name: { type: string, minLength: 1, maxLength: 200 }
+        active: { type: [boolean, 'null'], description: 'Estado pedido; se aplica con los datos en la misma transacción y la misma versión (G-1673). Ausente o null: no cambia el estado.' }
+      example: { name: Aduanas }
+    CreateServiceCategoryRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/ServiceCatalogItemCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        active: { type: [boolean, 'null'], description: 'Estado inicial pedido; se aplica en la misma transacción que el alta (regla de atomicidad del 2026-11-26, G-1673). Ausente o null: Inactive.' }
+      example: { code: CUSTOMS, name: Aduanas }
+    UpdateUnitOfMeasureRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      description: PUT completo de lo editable; un unEce20Code o sunatCode ausente o null deja la unidad sin ese código.
+      properties:
+        code:
+          type: string
+          maxLength: 50
+          description: Opcional; normalizado debe ser el de la ruta (422 unit_of_measure.code_immutable).
+        name: { type: string, minLength: 1, maxLength: 200 }
+        unEce20Code: { $ref: '#/components/schemas/UnitStandardCode' }
+        sunatCode: { $ref: '#/components/schemas/UnitStandardCode' }
+        active: { type: [boolean, 'null'], description: 'Estado pedido; se aplica con los datos en la misma transacción y la misma versión (G-1673). Ausente o null: no cambia el estado.' }
+      example: { name: Día, unEce20Code: DAY, sunatCode: DAY }
+    CreateUnitOfMeasureRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/ServiceCatalogItemCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        unEce20Code: { $ref: '#/components/schemas/UnitStandardCode' }
+        sunatCode: { $ref: '#/components/schemas/UnitStandardCode' }
+        active: { type: [boolean, 'null'], description: 'Estado inicial pedido; se aplica en la misma transacción que el alta (regla de atomicidad del 2026-11-26, G-1673). Ausente o null: Inactive.' }
+      example: { code: DAY, name: Día, unEce20Code: DAY, sunatCode: DAY }
+    ServiceCatalogItemCreatedResponse:
+      type: object
+      required: [code, version]
+      properties:
+        code: { $ref: '#/components/schemas/CatalogCode' }
+        version: { $ref: '#/components/schemas/Version' }
+
+    AssignmentStatusFilter:
+      type: string
+      enum: [current, scheduled, expired, ended, history, all]
+      description: 0.12.0. Filtro por estado derivado de la asociación en asOf; history son vencidas y terminadas.
+    AssignmentStatus:
+      type: string
+      enum: [Active, Ended]
+      description: 0.12.0. Ended es terminal (S-27); el paso de la fecha no cambia el estado guardado (G-1264).
+    AddServiceUsageAssignmentRequest:
+      type: object
+      description: 0.12.0. S-26 (organizacion_arch#ADR-0296 D1.1).
+      required: [partyId, businessUnitCode]
+      additionalProperties: false
+      properties:
+        partyId:
+          type: string
+          format: uuid
+          description: Empresa del grupo (Party con rol INTERNAL_COMPANY). Inexistente, 422 service.usage_assignment.party_unknown.
+        businessUnitCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: |
+            Código exacto del catálogo C-27 de API-MDM-002 (422 service.usage_assignment.business_unit_unknown; desactivada, 409
+            service.usage_assignment.business_unit_inactive). Debe estar asignada a la empresa y vigente en validFrom (422
+            service.usage_assignment.business_unit_not_assigned).
+        validFrom:
+          type: [string, 'null']
+          format: date
+          description: Omitido o null, hoy en America/Lima (G-575).
+        validTo:
+          type: [string, 'null']
+          format: date
+          description: Null es indefinido. Anterior a validFrom, 400 validation.valid_to_before_valid_from.
+      example: { partyId: 1b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11, businessUnitCode: DEPOT, validFrom: '2026-12-01', validTo: null }
+    EndServiceUsageAssignmentRequest:
+      type: object
+      description: 0.12.0. S-27 (cuerpo opcional).
+      additionalProperties: false
+      properties:
+        validTo:
+          type: [string, 'null']
+          format: date
+          description: Último día en que cuenta. Omitido, el menor entre hoy y su «hasta», sin bajar de validFrom − 1.
+        reason: { oneOf: [{ $ref: '#/components/schemas/Reason' }, { type: 'null' }] }
+    ServiceUsageAssignment:
+      type: object
+      description: |
+        0.12.0 (organizacion_arch#ADR-0296 D1). Asociación de un uso del servicio con una empresa del grupo y una de sus unidades de negocio.
+        Hija del uso: serviceVersion es la versión del servicio (la del If-Match de la siguiente escritura). Sin nombres: la empresa y la
+        unidad se leen de API-MDM-002 por partyId y businessUnitCode.
+      required:
+        - id
+        - serviceId
+        - serviceVersion
+        - usageKind
+        - partyId
+        - partyCode
+        - businessUnitCode
+        - status
+        - displayStatus
+        - validFrom
+        - validTo
+        - asOf
+        - isCurrent
+        - isEffective
+        - endedAt
+        - endedBy
+        - endReason
+        - createdAt
+        - createdBy
+      properties:
+        id: { type: string, format: uuid }
+        serviceId: { type: string, format: uuid }
+        serviceVersion: { $ref: '#/components/schemas/Version' }
+        usageKind: { $ref: '#/components/schemas/UsageKind' }
+        partyId: { type: string, format: uuid }
+        partyCode: { type: string, minLength: 1, maxLength: 50, description: Código de la Party; se lee al consultar. }
+        businessUnitCode: { $ref: '#/components/schemas/CatalogCode' }
+        status: { $ref: '#/components/schemas/AssignmentStatus' }
+        displayStatus: { type: string, enum: [Scheduled, Current, Expired, Ended], description: Derivado contra asOf; nunca se guarda. }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        asOf: { type: string, format: date }
+        isCurrent: { type: boolean, description: 'Solo el intervalo cerrado [validFrom, validTo] de la asociación, con status Active.' }
+        isEffective:
+          type: boolean
+          description: |
+            isCurrent y, además, la asignación de la unidad a la empresa (BU-01 de API-MDM-002) cubre asOf (D1.2): cuenta mientras las
+            dos estén vigentes. Se calcula al leer; lo que vence por fecha no escribe nada ni emite evento.
+        endedAt: { type: [string, 'null'], format: date-time }
+        endedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
+        endReason: { type: [string, 'null'], maxLength: 500 }
+        createdAt: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/Actor' }
+      example:
+        id: 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f
+        serviceId: 4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34
+        serviceVersion: 9
+        usageKind: SALE
+        partyId: 1b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11
+        partyCode: UNILOG
+        businessUnitCode: DEPOT
+        status: Active
+        displayStatus: Current
+        validFrom: '2026-12-01'
+        validTo: null
+        asOf: '2026-12-15'
+        isCurrent: true
+        isEffective: true
+        endedAt: null
+        endedBy: null
+        endReason: null
+        createdAt: '2026-11-06T15:04:05.123+00:00'
+        createdBy: responsable.servicios
+    ServiceUsageAssignmentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceUsageAssignment' }
+    ServiceUsageAssignmentSearchItem:
+      description: 0.12.0. Elemento de S-28, la asociación con los datos mínimos de su servicio.
+      allOf:
+        - $ref: '#/components/schemas/ServiceUsageAssignment'
+        - type: object
+          required: [serviceCode, serviceStatus]
+          properties:
+            serviceCode: { $ref: '#/components/schemas/ServiceCode' }
+            serviceStatus: { $ref: '#/components/schemas/ServiceStatus' }
+    ServiceUsageAssignmentPageItems:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/ServiceUsageAssignmentSearchItem' }
+
+    ServiceEvent:
+      type: object
+      description: |
+        Cuerpo del mensaje de mdm.service.state (ADR-0249 1.1.0 D4): estado COMPLETO del servicio; clave = mdmReferenceId; el
+        consumidor aplica solo sequence estrictamente mayores y reemplaza su copia. schemaVersion 2 desde la 0.11.0. Nombres en
+        camelCase y nulos explícitos. Tolerant reader: el consumidor ignora los campos que no conoce. Sin actores (ADR-0249 D12).
+      required: [mdmReferenceId, sequence, code, name, status, schemaVersion, categoryCode, unitOfMeasureCode, isIntegratedLogisticsService, usages, occurredAt]
+      properties:
+        mdmReferenceId: { type: string, format: uuid }
+        sequence: { type: integer, format: int64, minimum: 1, description: Versión del servicio. }
+        code: { $ref: '#/components/schemas/ServiceCode' }
+        name: { $ref: '#/components/schemas/ServiceName' }
+        status: { $ref: '#/components/schemas/ServiceStatus' }
+        schemaVersion: { type: integer, format: int32, enum: [2] }
+        invoiceDescription: { type: [string, 'null'], maxLength: 250 }
+        categoryCode: { $ref: '#/components/schemas/CatalogCode' }
+        unitOfMeasureCode: { $ref: '#/components/schemas/CatalogCode' }
+        additionalDataProfileCode: { type: [string, 'null'], maxLength: 50 }
+        isIntegratedLogisticsService: { type: boolean }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        firstActivatedAt: { type: [string, 'null'], format: date-time }
+        usages:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceEventUsage' }
+        occurredAt: { type: string, format: date-time }
+    ServiceEventUsage:
+      type: object
+      required: [mdmReferenceId, kind, status, taxTreatments]
+      properties:
+        mdmReferenceId: { type: string, format: uuid }
+        kind: { $ref: '#/components/schemas/UsageKind' }
+        status: { $ref: '#/components/schemas/UsageStatus' }
+        requiredSupplierRoleTypeCode: { type: [string, 'null'], maxLength: 50 }
+        taxTreatments:
+          type: array
+          items: { $ref: '#/components/schemas/ServiceEventTaxTreatment' }
+        assignments:
+          type: array
+          description: |
+            0.12.0, aditivo (organizacion_arch#ADR-0296 D1.5; schemaVersion sigue en 2): TODAS las asociaciones del uso, también las
+            terminadas; la baja se lee del status, nunca de la ausencia. Sin nombres ni cálculos por fecha. Lista vacía si el uso no
+            tiene ninguna. Construido en mdm-api; un consumidor de un mensaje anterior que no lo traiga no aplica la regla de
+            visibilidad (D7.4).
+          items: { $ref: '#/components/schemas/ServiceEventUsageAssignment' }
+    ServiceEventTaxTreatment:
+      type: object
+      required: [mdmReferenceId, countryCode, taxAffectationTypeCode, validFrom]
+      properties:
+        mdmReferenceId: { type: string, format: uuid }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        taxAffectationTypeCode: { $ref: '#/components/schemas/CatalogCode' }
+        detractionCode: { type: [string, 'null'], maxLength: 50 }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+    ServiceEventUsageAssignment:
+      type: object
+      description: |
+        0.12.0 (organizacion_arch#ADR-0296 D1.5). Códigos e identificadores, sin nombres. partyMdmReferenceId es el mismo id que publica
+        TenantEvent en organization.mdmReferenceId: el sistema operativo cruza por él la asociación con el tenant del usuario (D7.2).
+        Cuenta en una fecha solo si la asociación está Active y vigente y la asignación de la unidad a la empresa también lo está
+        (D1.2); esa vigencia llega en TenantEvent.organization.businessUnits[].
+      required: [mdmReferenceId, partyMdmReferenceId, partyCode, businessUnitCode, status, validFrom, validTo]
+      properties:
+        mdmReferenceId: { type: string, format: uuid }
+        partyMdmReferenceId: { type: string, format: uuid }
+        partyCode: { type: string, minLength: 1, maxLength: 50 }
+        businessUnitCode: { $ref: '#/components/schemas/CatalogCode' }
+        status: { $ref: '#/components/schemas/AssignmentStatus' }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+
+webhooks:
+  mdm.service.state:
+    post:
+      tags: [ServiceEvents]
+      operationId: publishServiceState
+      summary: Mensaje de estado del servicio en el topic mdm.service.state (0.12.0)
+      description: |
+        No es un webhook HTTP: OpenAPI 3.1 no tiene otra forma de declarar un mensaje saliente. El contrato del topic es
+        asyncapi-servicios-mdm-001.yaml, y AsyncApiDriftTest comprueba que este cuerpo y el AsyncAPI coinciden. Documenta el cuerpo (data) del mensaje que MDM escribe en su outbox y el relay publica en el topic
+        compactado mdm.service.state, con clave = mdmReferenceId del servicio y sobre CloudEvents en modo binario (ce_type =
+        nombre del topic, ADR-0249 1.1.0 D6). La 0.12.0 añade usages[].assignments[] de forma aditiva (schemaVersion sigue en 2).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ServiceEvent' }
+            example:
+              mdmReferenceId: 4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34
+              sequence: 9
+              code: DIST-Z5-CNT
+              name: Distribución Zona 5 por contenedor
+              status: Active
+              schemaVersion: 2
+              invoiceDescription: Servicio de distribución Zona 5
+              categoryCode: TRANSPORT
+              unitOfMeasureCode: CONTAINER
+              additionalDataProfileCode: TRANSPORT
+              isIntegratedLogisticsService: true
+              validFrom: '2026-11-01'
+              validTo: null
+              firstActivatedAt: '2026-11-02T15:00:00+00:00'
+              usages:
+                - mdmReferenceId: 5f3c9e21-8b4d-4a70-9c1e-2d6f7a8b9c01
+                  kind: SALE
+                  status: Open
+                  requiredSupplierRoleTypeCode: null
+                  taxTreatments:
+                    - { mdmReferenceId: 9a0f3c52-1d6e-4b7a-8c29-5e4d3b2a1f00, countryCode: PE, taxAffectationTypeCode: PE-10, detractionCode: PE-027, validFrom: '2026-11-01', validTo: null }
+                  assignments:
+                    - { mdmReferenceId: 7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f, partyMdmReferenceId: 1b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11, partyCode: UNILOG, businessUnitCode: DEPOT, status: Active, validFrom: '2026-12-01', validTo: null }
+                    - { mdmReferenceId: 8d2e3f40-5b6c-4d7e-9f00-1b2c3d4e5f60, partyMdmReferenceId: 1b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11, partyCode: UNILOG, businessUnitCode: TRANSPORT, status: Ended, validFrom: '2026-11-01', validTo: '2026-11-30' }
+              occurredAt: '2026-12-01T14:00:00+00:00'
+      responses:
+        '200':
+          description: No aplica. El mensaje no tiene respuesta HTTP; el consumidor confirma con su offset (al menos una vez, inbox idempotente).

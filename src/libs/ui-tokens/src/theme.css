@@ -152,18 +152,53 @@
   }
 }
 
+/* Asa del interruptor de M3: halo de 40 dp centrado en el asa (de 16 o 24 dp) con la capa de estado del botón que la
+   contiene; el color es el del asa (`currentColor`: `primary` activo, `on-surface` inactivo). */
+@utility state-layer-handle {
+  position: relative;
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2.5rem;
+    height: 2.5rem;
+    translate: -50% -50%;
+    border-radius: var(--md-sys-shape-corner-full);
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+  }
+  @media (hover: hover) {
+    button:hover:not(:disabled) > &::before {
+      opacity: var(--md-sys-state-hover-state-layer-opacity);
+    }
+  }
+  button:focus-visible > &::before {
+    opacity: var(--md-sys-state-focus-state-layer-opacity);
+  }
+  button:active:not(:disabled) > &::before {
+    opacity: var(--md-sys-state-pressed-state-layer-opacity);
+  }
+}
+
 /* Fila de lista o de tabla interactiva: la capa de estado va sobre toda la fila y el anillo de foco hacia
    dentro, para que un contenedor con `overflow` no lo recorte (UI-SIL-001 §3.9). */
 @utility row-state {
   position: relative;
   isolation: isolate;
+  /* El tinte de la capa de estado va en una variable que heredan las celdas: la celda fija (`row-sticky-cell`) es
+     opaca para tapar lo que se desplaza debajo, lo pinta sobre su fondo y toda la fila queda del mismo tono. */
+  --row-tint: transparent;
+  background-color: var(--row-tint);
   @media (hover: hover) {
     &:hover {
-      background-color: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--md-sys-state-hover-state-layer-opacity) * 100%), transparent);
+      --row-tint: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--md-sys-state-hover-state-layer-opacity) * 100%), transparent);
     }
   }
   &:focus-within {
-    background-color: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--md-sys-state-focus-state-layer-opacity) * 100%), transparent);
+    --row-tint: color-mix(in srgb, var(--md-sys-color-on-surface) calc(var(--md-sys-state-focus-state-layer-opacity) * 100%), transparent);
   }
   /* El anillo de foco de M3 en `secondary` hacia dentro: ningún `overflow` lo recorta. */
   &:has(:focus-visible),
@@ -208,6 +243,46 @@
   }
 }
 
+/* Celda fija al desplazar en horizontal (primera o última columna): fondo opaco de la superficie con el tinte de
+   `row-state` encima, para que la fila no muestre dos tonos al pasar el puntero. Fuera de una fila con `row-state`
+   (encabezado) queda solo la superficie opaca. */
+@utility row-sticky-cell {
+  background: linear-gradient(var(--row-tint, transparent), var(--row-tint, transparent)), var(--md-sys-color-surface);
+}
+
+/* Campo de solo lectura: `input` o `textarea` con `readonly`. No se usa `:read-only` porque también lo cumple un
+   `select`, que nunca es de texto editable. */
+@custom-variant read-only-field (&:is(input, textarea)[readonly]);
+
+/* Anillo de foco de M3 hacia dentro, para contenedores que recortan (regiones desplazables, pestañas): mismo color y
+   grosor que el anillo global; solo cambia el desplazamiento. */
+@utility focus-ring-inset {
+  &:focus-visible {
+    outline-offset: calc(-1 * var(--md-comp-focus-ring-width));
+  }
+}
+
+/* Anillo de foco de M3 sobre un contenedor compuesto (barra de búsqueda, campo con forma de chip): se pinta cuando el
+   foco está dentro o cuando un hijo lo muestra por teclado. Mismo color, grosor y separación que el anillo global. */
+@utility focus-ring-within {
+  &:focus-within {
+    outline: var(--md-comp-focus-ring-width) solid var(--md-sys-color-secondary);
+    outline-offset: var(--md-comp-focus-ring-offset);
+  }
+}
+@utility focus-ring-has {
+  &:has(:focus-visible) {
+    outline: var(--md-comp-focus-ring-width) solid var(--md-sys-color-secondary);
+    outline-offset: var(--md-comp-focus-ring-offset);
+  }
+}
+
+/* Listas desplazables en vertical (menús largos) con una barra fina y discreta, del color del divisor. */
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+}
+
 /* Anchos de superposiciones: máximo de M3 y margen en pantallas estrechas (tokens de componente). */
 @utility dialog-width {
   width: var(--md-comp-dialog-width);
@@ -215,8 +290,53 @@
 @utility sheet-width {
   width: var(--md-comp-side-sheet-width);
 }
+/* Alto del riel permanente bajo la barra de 64 dp: se desplaza solo cuando sus destinos no caben. */
+@utility rail-viewport {
+  /* Alto completo bajo la barra: el pie del riel («Plegar menú», D-994) queda abajo aunque haya pocos destinos. */
+  height: calc(100dvh - 4rem);
+  /* Barra de desplazamiento fina: la clásica restaba unos 15 px al riel y partía en dos líneas sus destinos. */
+  scrollbar-width: thin;
+}
 @utility rail-width {
   width: var(--md-comp-navigation-rail-modal-width);
+}
+/* Menú lateral permanente expandido y sus destinos (D-994, densidad de Google Drive). */
+@utility drawer-width {
+  width: var(--md-comp-navigation-drawer-width);
+}
+@utility h-nav-item {
+  height: var(--md-comp-navigation-drawer-item-height);
+}
+@utility size-nav-icon {
+  width: var(--md-comp-navigation-drawer-icon-size);
+  height: var(--md-comp-navigation-drawer-icon-size);
+}
+/* Alto de la barra de búsqueda (D-994 §3, D-050): 48 dp en píldora. */
+@utility h-search {
+  height: var(--md-comp-search-bar-height);
+}
+/* Alto del chip de filtro (D-994, D-037): 32 dp de contenedor. */
+@utility h-chip {
+  height: var(--md-comp-filter-chip-height);
+}
+
+/* Columna de contenido de ancho acotado centrada en la VENTANA, no en el hueco que deja el riel (G-803). El marco
+   publica el ancho del riel permanente en `--frame-rail`; el centro de la ventana queda medio riel a la izquierda del
+   centro de `<main>`, y la columna se corre esa mitad. Si no cabe centrada sin meterse bajo el riel, se pega a él
+   (margen 0) y ocupa el ancho que haya: nunca lo tapa. Sin riel (`compact`, fuera del marco) equivale a `mx-auto`.
+   Así, al cambiar el ancho del riel, la columna sigue en el centro de la ventana mientras quepa.
+   Uso: `window-column-220` (pasos de la rejilla de 4 dp) o `window-column-6xl` (anchos de contenedor). Las tablas no la
+   usan: ocupan todo el ancho disponible (UI-SIL-001 §3.7). */
+@utility window-column-* {
+  --window-column: --value(--container-*);
+  --window-column: calc(var(--spacing) * --value(integer));
+  max-width: var(--window-column);
+  margin-inline: max(0px, (100% - var(--frame-rail, 0px) - var(--window-column)) / 2) auto;
+}
+
+/* Ancho máximo de un menú desplegable: 28 rem con 1 rem de margen a cada lado en pantallas estrechas. */
+@utility menu-max-width {
+  max-width: min(28rem, calc(100vw - 2rem));
 }
 
 /* El contenedor de los campos redefine el fondo de la muesca de la etiqueta (UI-09): hoja y diálogo. */
@@ -243,6 +363,12 @@
   grid-template-columns: minmax(var(--md-comp-list-detail-list-min-width), 1fr) var(--md-comp-list-detail-detail-width);
 }
 
+/* Lista con su ficha lateral abierta (envíos de OS de SIL): la lista cede todo el ancho que sobra y la ficha va de
+   352 a 448 dp. */
+@utility grid-list-panel {
+  grid-template-columns: minmax(0, 1fr) minmax(22rem, 28rem);
+}
+
 /* Cabecera de formulario de dos columnas: índice de secciones y contenido (P-02). */
 @utility grid-form-index {
   grid-template-columns: var(--md-comp-form-index-index-width) 1fr;
@@ -251,6 +377,12 @@
 /* Fecha y hora en un mismo campo compuesto: la fecha ocupa tres quintos y la hora dos (patrón DateTimeField). */
 @utility grid-date-time {
   grid-template-columns: 3fr 2fr;
+}
+
+/* Lista de pares etiqueta/valor en dos columnas: las etiquetas al ancho de la más larga y los valores alineados en el
+   resto (`<dl>` con `<dt>` y `<dd>` alternos). */
+@utility grid-label-value {
+  grid-template-columns: auto 1fr;
 }
 
 /* Superposiciones (UI-SIL-001 §3.8, UI-10): entrada de 300 ms con `emphasized-decelerate` y SALIDA de 200 ms

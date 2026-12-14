@@ -1,5 +1,5 @@
 import type { Party } from '@mdm/contracts';
-import { ActionMenu, type MenuItem } from '@sil/ui';
+import { ActionMenu, type MenuItem } from '@suite/ui';
 import { currentPrimary } from '../../../domain/party-policy.ts';
 import type { RoleNames } from '../../common/field-messages.ts';
 import { PartyStatusTag } from '../../common/PartyStatusTag.tsx';
@@ -39,7 +39,7 @@ export function PartyHeader({ party, roleNames, actions }: Props) {
       </div>
       {actions.length > 0 && (
         <div data-party-menu="">
-          <ActionMenu label={T.actions} items={actions} />
+          <ActionMenu scrollable label={T.actions} items={actions} />
         </div>
       )}
     </header>

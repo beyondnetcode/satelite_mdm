@@ -1,5 +1,5 @@
 import type { NotificationSeverity, NotificationType } from '@suite/contracts';
-import type { IconName } from '@sil/ui';
+import type { IconName } from '@suite/ui';
 
 /** Textos exactos del anexo A1 §10 (campana, hoja, pantalla completa, estados y región en vivo). */
 export const NOTIFICATION_TEXTS = {

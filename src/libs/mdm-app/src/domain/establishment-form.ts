@@ -1,4 +1,10 @@
 import { normalizeCode, type Establishment, type EstablishmentInput, type EstablishmentStatusFilter, type OpenEstablishmentRequest } from '@mdm/contracts';
+
+/**
+ * Una sede con la forma de un establecimiento, sea de una organización o propia de un Tenant (API-MDM-001 1.0.0): el
+ * formulario y sus reglas no dependen de quién la contiene.
+ */
+export type SiteRecord = Omit<Establishment, 'partyId' | 'redactedFields'>;
 import { checkText, type FieldIssue } from './field-rules.ts';
 
 /** Estado del establecimiento (UI-MDM-001 §2.3). «Principal» es un atributo aparte, no un estado. */
@@ -23,7 +29,7 @@ export function establishmentRowCommands(establishment: Pick<Establishment, 'isA
 export type EstablishmentFilter = EstablishmentStatusFilter | null;
 
 /** Principal activo de la Party (`INV-PTY-09`), sin contar `exceptId` (el que se edita). */
-export function findActivePrincipal(establishments: readonly Establishment[], exceptId: string | null): Establishment | undefined {
+export function findActivePrincipal<T extends SiteRecord>(establishments: readonly T[], exceptId: string | null): T | undefined {
   return establishments.find((item) => item.id !== exceptId && item.isPrincipal && item.isActive && !item.isClosed);
 }
 
@@ -34,11 +40,10 @@ export const ESTABLISHMENT_LIMITS = {
   name: 200,
   line1: 200,
   line2: 200,
-  department: 100,
-  province: 100,
-  district: 100,
   postalCode: 20,
   reference: 200,
+  city: 100,
+  region: 100,
 } as const satisfies Partial<Record<keyof EstablishmentDraft, number>>;
 
 /** Longitud máxima de un campo de texto del borrador, si la tiene. */
@@ -46,6 +51,19 @@ export function textLimit(field: keyof EstablishmentDraft): number | undefined {
   const limits: Readonly<Partial<Record<keyof EstablishmentDraft, number>>> = ESTABLISHMENT_LIMITS;
   return limits[field];
 }
+
+/**
+ * Textos de una sede anterior a 0.5.0 (D-074) que aún no tiene lugar: la interfaz no los edita, pero los reenvía
+ * mientras no se elija un lugar, para no borrarlos al cambiar otro dato (el servidor los admite sin `geoPlaceId`).
+ */
+export interface PreviousAddressText {
+  readonly ubigeo: string | null;
+  readonly department: string | null;
+  readonly province: string | null;
+  readonly district: string | null;
+}
+
+const NO_PREVIOUS_TEXT: PreviousAddressText = { ubigeo: null, department: null, province: null, district: null };
 
 export interface EstablishmentDraft {
   readonly code: string;
@@ -55,38 +73,60 @@ export interface EstablishmentDraft {
   readonly isPrincipal: boolean;
   readonly line1: string;
   readonly line2: string;
-  readonly ubigeo: string;
-  readonly department: string;
-  readonly province: string;
-  readonly district: string;
+  /** Lugar del nivel de dirección (distrito en Perú), `''` sin elegir. Los textos se derivan de él en el servidor. */
+  readonly geoPlaceId: string;
+  /** Lugares elegidos en los niveles superiores (departamento, provincia), de arriba abajo. */
+  readonly ancestorIds: readonly string[];
   readonly postalCode: string;
+  /** País sin escalera territorial: la ciudad y la región en texto libre sin catálogo (O8). Se envían como `district` y `department`. */
+  readonly city: string;
+  readonly region: string;
   readonly countryCode: string;
   readonly reference: string;
+  readonly previousText: PreviousAddressText;
 }
 
-export type EstablishmentDraftField = keyof EstablishmentDraft;
+export type EstablishmentDraftField = Exclude<keyof EstablishmentDraft, 'ancestorIds' | 'previousText'>;
 
-/** En el orden del formulario: el resumen de errores los lista así. */
+/**
+ * En el orden del formulario: el resumen de errores los lista así. En «Ubicación» el país va primero y después la
+ * cascada y las líneas (D-1056): el país decide la escalera territorial.
+ */
 export const ESTABLISHMENT_DRAFT_FIELDS: readonly EstablishmentDraftField[] = [
   'code',
   'kindCode',
   'name',
   'taxEstablishmentCode',
   'isPrincipal',
+  'countryCode',
+  'geoPlaceId',
+  'region',
+  'city',
   'line1',
   'line2',
-  'ubigeo',
-  'department',
-  'province',
-  'district',
   'postalCode',
-  'countryCode',
   'reference',
 ];
 
-export const PERU = 'PE';
+/**
+ * País de una sede nueva cuando quien la contiene no tiene país propio (el de Organización): hoy, las sedes del Tenant. NO
+ * decide ninguna regla: eso lo da la escalera del país (G-781).
+ */
+export const FALLBACK_COUNTRY_CODE = 'PE';
 
-export function emptyEstablishmentDraft(): EstablishmentDraft {
+/** Lugar con el que se precarga la cascada de una sede nueva: el de la ubicación de la organización (D-1057). */
+export interface DefaultPlace {
+  readonly ancestorIds: readonly string[];
+  readonly geoPlaceId: string;
+}
+
+/**
+ * Borrador de una sede nueva. `defaultCountryCode` es el país de la organización (su ubicación propia, D-1057, o el
+ * derivado de su identificador primario vigente, D-1056) o, si no lo tiene, `FALLBACK_COUNTRY_CODE`; la persona lo
+ * cambia de forma explícita. `defaultPlace` precarga la cascada con el lugar de la ubicación de la organización; la
+ * persona completa o cambia los niveles.
+ */
+export function emptyEstablishmentDraft(defaultCountryCode: string = FALLBACK_COUNTRY_CODE, defaultPlace: DefaultPlace | null = null): EstablishmentDraft {
   return {
     code: '',
     kindCode: '',
@@ -95,18 +135,34 @@ export function emptyEstablishmentDraft(): EstablishmentDraft {
     isPrincipal: false,
     line1: '',
     line2: '',
-    ubigeo: '',
-    department: '',
-    province: '',
-    district: '',
+    geoPlaceId: defaultPlace?.geoPlaceId ?? '',
+    ancestorIds: defaultPlace?.ancestorIds ?? [],
     postalCode: '',
-    countryCode: PERU,
+    city: '',
+    region: '',
+    countryCode: defaultCountryCode,
     reference: '',
+    previousText: NO_PREVIOUS_TEXT,
   };
 }
 
-/** Borrador para editar: lo nulo del contrato es texto vacío en el formulario. */
-export function draftFromEstablishment(establishment: Establishment): EstablishmentDraft {
+/** `true` si el borrador cambió respecto de `initial` (incluye la selección en cascada). */
+export function isEstablishmentDraftDirty(initial: EstablishmentDraft, draft: EstablishmentDraft): boolean {
+  return ESTABLISHMENT_DRAFT_FIELDS.some((key) => initial[key] !== draft[key]) || initial.ancestorIds.join('|') !== draft.ancestorIds.join('|');
+}
+
+/** Lugar propuesto para una sede sin lugar, resuelto desde su ubigeo guardado. */
+export interface PlaceSuggestion {
+  readonly geoPlaceId: string;
+  /** Lugares de los niveles superiores (departamento, provincia), de arriba abajo. */
+  readonly ancestorIds: readonly string[];
+}
+
+/**
+ * Borrador para editar: lo nulo del contrato es texto vacío en el formulario. `ancestorIds` son los lugares de los
+ * niveles superiores del lugar de la sede (los da la ficha del lugar); sin ellos, la cascada parte vacía.
+ */
+export function draftFromEstablishment(establishment: SiteRecord, ancestorIds: readonly string[] = [], suggestion: PlaceSuggestion | null = null): EstablishmentDraft {
   const { address } = establishment;
   return {
     code: establishment.code,
@@ -116,18 +172,34 @@ export function draftFromEstablishment(establishment: Establishment): Establishm
     isPrincipal: establishment.isPrincipal,
     line1: address.line1,
     line2: address.line2 ?? '',
-    ubigeo: address.ubigeo ?? '',
-    department: address.department ?? '',
-    province: address.province ?? '',
-    district: address.district ?? '',
+    ...placeFields(establishment, ancestorIds, suggestion),
+    ...freeTexts(address),
     postalCode: address.postalCode ?? '',
     countryCode: address.countryCode,
     reference: address.reference ?? '',
   };
 }
 
+/** Sin lugar, los textos de la sede (ciudad = distrito, región = departamento) siguen editables si el país no tiene escalera (O8). */
+function freeTexts(address: Establishment['address']): Pick<EstablishmentDraft, 'city' | 'region'> {
+  const free = address.geoPlaceId === null;
+  return { city: free ? (address.district ?? '') : '', region: free ? (address.department ?? '') : '' };
+}
+
+type PlaceFields = Pick<EstablishmentDraft, 'geoPlaceId' | 'ancestorIds' | 'previousText'>;
+
+/**
+ * Lugar del borrador: el de la sede si lo tiene; si no, el propuesto desde su ubigeo (G-761, U8: llega preseleccionado
+ * y la persona lo confirma); si tampoco, la cascada vacía y el texto anterior, que se reenvía mientras no se elija uno.
+ */
+function placeFields(establishment: SiteRecord, ancestorIds: readonly string[], suggestion: PlaceSuggestion | null): PlaceFields {
+  const { address } = establishment;
+  if (address.geoPlaceId !== null) return { geoPlaceId: address.geoPlaceId, ancestorIds, previousText: NO_PREVIOUS_TEXT };
+  if (suggestion !== null) return { geoPlaceId: suggestion.geoPlaceId, ancestorIds: suggestion.ancestorIds, previousText: NO_PREVIOUS_TEXT };
+  return { geoPlaceId: '', ancestorIds: [], previousText: { ubigeo: address.ubigeo, department: address.department, province: address.province, district: address.district } };
+}
+
 const TAX_ESTABLISHMENT_CODE = /^[0-9]{4}$/;
-const UBIGEO = /^[0-9]{6}$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
 export interface EstablishmentRules {
@@ -135,6 +207,20 @@ export interface EstablishmentRules {
   readonly creating: boolean;
   /** Códigos ya usados en la Party, aunque estén cerrados (`INV-PTY-08`). */
   readonly takenCodes: readonly string[];
+  /** Al editar: la sede ya tiene lugar (no se puede volver al texto en un país con escalera, `address.geo_place.required`). */
+  readonly hadPlace: boolean;
+  /** G-781: el país de la dirección declara una escalera territorial con nivel de dirección, y por eso el lugar es obligatorio. */
+  readonly countryHasLadder: boolean;
+}
+
+/** Reglas de la Party y de la sede que se edita (`null` al abrir una nueva). */
+export function establishmentRulesFor(establishments: readonly SiteRecord[], editing: SiteRecord | null, countryHasLadder: boolean): EstablishmentRules {
+  return {
+    countryHasLadder,
+    creating: editing === null,
+    takenCodes: establishments.map((item) => normalizeCode(item.code)),
+    hadPlace: editing !== null && editing.address.geoPlaceId !== null,
+  };
 }
 
 function optional(value: string, max: number): FieldIssue | null {
@@ -154,12 +240,27 @@ function taxCodeIssue(value: string): FieldIssue | null {
   return clean !== '' && !TAX_ESTABLISHMENT_CODE.test(clean) ? { kind: 'format' } : null;
 }
 
-/** Ubigeo: opcional, seis dígitos y solo con país `PE` (OpenAPI, `Address.ubigeo`). */
-function ubigeoIssue(value: string, country: string): FieldIssue | null {
-  const clean = value.trim();
-  if (clean === '') return null;
-  if (!UBIGEO.test(clean)) return { kind: 'format' };
-  return country === PERU ? null : { kind: 'not_applicable' };
+/**
+ * Lugar de la dirección (D-074, API-MDM-002 0.9.0 §5.5): obligatorio en el alta cuando el país declara una escalera
+ * territorial (G-781) y al editar una sede que ya lo tiene; opcional en las sedes anteriores y en los países sin escalera.
+ */
+function placeIssue(draft: EstablishmentDraft, rules: EstablishmentRules): FieldIssue | null {
+  return draft.geoPlaceId === '' && isPlaceRequired(rules) ? { kind: 'required' } : null;
+}
+
+/** El lugar es obligatorio (§5.5, reglas 2 y 3): el país declara escalera, en el alta o en el cambio de una sede que ya lo tiene. */
+export function isPlaceRequired(rules: Pick<EstablishmentRules, 'creating' | 'hadPlace' | 'countryHasLadder'>): boolean {
+  return rules.countryHasLadder && (rules.creating || rules.hadPlace);
+}
+
+/**
+ * Lo que cambia en el borrador al escribir el país: otro país es otra escalera territorial, así que lo elegido en la
+ * cascada deja de valer.
+ */
+export function countryPatch(draft: EstablishmentDraft, value: string): Partial<EstablishmentDraft> {
+  if (normalizeCountry(value) === normalizeCountry(draft.countryCode)) return { countryCode: value };
+  // Otra escalera, otros textos anteriores: el ubigeo y la provincia del país anterior no viajan al nuevo (la ciudad y la región sí, son libres).
+  return { countryCode: value, geoPlaceId: '', ancestorIds: [], previousText: NO_PREVIOUS_TEXT };
 }
 
 function countryIssue(country: string): FieldIssue | null {
@@ -177,10 +278,9 @@ export function validateEstablishmentDraft(draft: EstablishmentDraft, rules: Est
     ['taxEstablishmentCode', taxCodeIssue(draft.taxEstablishmentCode)],
     ['line1', checkText(draft.line1, { required: true, max: ESTABLISHMENT_LIMITS.line1 })],
     ['line2', optional(draft.line2, ESTABLISHMENT_LIMITS.line2)],
-    ['ubigeo', ubigeoIssue(draft.ubigeo, country)],
-    ['department', optional(draft.department, ESTABLISHMENT_LIMITS.department)],
-    ['province', optional(draft.province, ESTABLISHMENT_LIMITS.province)],
-    ['district', optional(draft.district, ESTABLISHMENT_LIMITS.district)],
+    ['geoPlaceId', placeIssue(draft, rules)],
+    ['city', optional(draft.city, ESTABLISHMENT_LIMITS.city)],
+    ['region', optional(draft.region, ESTABLISHMENT_LIMITS.region)],
     ['postalCode', optional(draft.postalCode, ESTABLISHMENT_LIMITS.postalCode)],
     ['countryCode', countryIssue(country)],
     ['reference', optional(draft.reference, ESTABLISHMENT_LIMITS.reference)],
@@ -196,6 +296,10 @@ const orNull = (value: string): string | null => (value.trim() === '' ? null : v
 
 /** Cuerpo de P-19 (y base de P-18). */
 export function toEstablishmentInput(draft: EstablishmentDraft): EstablishmentInput {
+  const country = normalizeCountry(draft.countryCode);
+  const linked = draft.geoPlaceId !== '';
+  // Con lugar, los textos los deriva el servidor; sin él, la ciudad y la región son texto libre (O8) y el ubigeo y la provincia, los de la sede anterior.
+  const texts = linked ? NO_PREVIOUS_TEXT : { ubigeo: draft.previousText.ubigeo, province: draft.previousText.province, department: orNull(draft.region), district: orNull(draft.city) };
   return {
     kindCode: draft.kindCode,
     name: draft.name.trim(),
@@ -204,12 +308,10 @@ export function toEstablishmentInput(draft: EstablishmentDraft): EstablishmentIn
     address: {
       line1: draft.line1.trim(),
       line2: orNull(draft.line2),
-      ubigeo: orNull(draft.ubigeo),
-      department: orNull(draft.department),
-      province: orNull(draft.province),
-      district: orNull(draft.district),
+      geoPlaceId: linked ? draft.geoPlaceId : null,
+      ...texts,
       postalCode: orNull(draft.postalCode),
-      countryCode: normalizeCountry(draft.countryCode),
+      countryCode: country,
       reference: orNull(draft.reference),
     },
   };

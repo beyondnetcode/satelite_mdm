@@ -1,4 +1,4 @@
-import { StatusTag } from '../../common/StatusTag.tsx';
+import { ActiveStatus } from '@suite/ui';
 import { ROLE_TYPE_TEXTS as T } from './texts.ts';
 
 /**
@@ -6,5 +6,5 @@ import { ROLE_TYPE_TEXTS as T } from './texts.ts';
  * pausa), como el establecimiento. El estado se lee por el texto; el icono es decorativo y el color no es lo único.
  */
 export function RoleTypeStatusTag({ isActive }: { readonly isActive: boolean }) {
-  return isActive ? <StatusTag tone="ready" icon="check_circle" text={T.active} /> : <StatusTag tone="quiet" icon="pause" text={T.inactive} />;
+  return <ActiveStatus active={isActive} activeText={T.active} inactiveText={T.inactive} />;
 }

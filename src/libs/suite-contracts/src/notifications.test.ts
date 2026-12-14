@@ -122,8 +122,8 @@ describe('visibilidad por rol (anexo A1 §10.4, SU-40)', () => {
 
 describe('enlace profundo: pantalla y solicitud, nunca una URL', () => {
   it('P-04 lleva a la validación y P-06 a la orden', () => {
-    expect(destinationPath({ screen: 'P-04', operationId: 'OP-CAL-26-000409' })).toBe('/solicitudes/OP-CAL-26-000409/validacion');
-    expect(destinationPath({ screen: 'P-06', operationId: 'OP-CAL-26-000360' })).toBe('/solicitudes/OP-CAL-26-000360/orden');
+    expect(destinationPath({ screen: 'P-04', operationId: 'OP-CAL-26-000409' })).toBe('/service-requests/OP-CAL-26-000409/validation');
+    expect(destinationPath({ screen: 'P-06', operationId: 'OP-CAL-26-000360' })).toBe('/service-requests/OP-CAL-26-000360/order');
   });
 
   it.each(['//evil.example', 'https://evil.example/x', '../../x', 'OP-CAL-26-1', '', 'op-cal-26-000409'])('descarta el identificador %j', (operationId) => {

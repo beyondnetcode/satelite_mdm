@@ -1,10 +1,13 @@
 import {
+  freeLocalitySegment,
+  localitySegment,
   normalizeGeoCode,
   normalizePlaceName,
   GEO_PRECISIONS,
   SITE_KINDS,
   type AddCodeRequest,
   type CorrectOfficialNameRequest,
+  type MovePlaceRequest,
   type CreatedResponse,
   type EndValidityRequest,
   type ReasonRequest,
@@ -23,7 +26,7 @@ import { addDays, isWithin } from './clock.ts';
 import { checkReason, found, optionalText, requireDate, requireOrderedValidity, requireText, type MockContext } from './context.ts';
 import { conflict, invalid, notFound, preconditionFailed, unprocessable } from './errors.ts';
 import type { GeoCodeRecord, GeoNameRecord, GeoPlaceRecord, GeoCorrespondenceRecord } from './geo-store.ts';
-import { findGeoPlace } from './geo-views.ts';
+import { findGeoPlace, toPlacePath } from './geo-views.ts';
 import { MAX_LADDER_LEVELS } from '@mdm/contracts';
 
 function now(context: MockContext): string {
@@ -39,14 +42,14 @@ function writable(place: GeoPlaceRecord): void {
   if (place.status === 'Historical') conflict('geo.place.historical');
 }
 
-function checkPlaceVersion(context: MockContext, id: string, ifMatch: number): GeoPlaceRecord {
+export function checkPlaceVersion(context: MockContext, id: string, ifMatch: number): GeoPlaceRecord {
   const place = findGeoPlace(context.store, id);
   if (place.version !== ifMatch) preconditionFailed();
   writable(place);
   return place;
 }
 
-function requireSource(context: MockContext, sourceCode: string): string {
+export function requireSource(context: MockContext, sourceCode: string): string {
   const code = requireText('sourceCode', sourceCode, 20, 'source_code').toUpperCase();
   if (!context.store.sources.has(code)) unprocessable('geo.source.unknown');
   return code;
@@ -251,7 +254,8 @@ export function changeTerritorialSchema(context: MockContext, countryCode: strin
   const checked = checkTerritorialSchema(context, countryCode, input);
   for (const level of current.levels) {
     const hasPlaces = [...context.store.geoPlaces.values()].some((place) => place.countryCode === countryCode && place.level === level.order);
-    const retainsLevel = checked.levels.some((replacement) => replacement.order === level.order && replacement.canonicalLabel === level.canonicalLabel);
+    // Quitar o recodificar (cambiar el sistema de códigos de) un nivel con lugares: `geo.country.level_in_use`, como `CountryTerritorialSchema.Change`.
+    const retainsLevel = checked.levels.some((replacement) => replacement.order === level.order && replacement.canonicalLabel === level.canonicalLabel && replacement.canonicalSchemeCode === level.canonicalSchemeCode);
     if (hasPlaces && !retainsLevel) conflict('geo.country.level_in_use');
   }
   country.schema = schemaSnapshot(context, countryCode, checked, current.version + 1);
@@ -334,18 +338,18 @@ function isCanonicalCode(context: MockContext, place: GeoPlaceRecord, schemeCode
 interface NewPlaceData {
   readonly parent: GeoPlaceRecord;
   readonly level: number | null;
-  readonly levelLabel: string;
+  readonly levelLabel: string | null;
   readonly code: { readonly scheme: { readonly code: string; readonly authority: string }; readonly value: string } | null;
+  /** Segmento de una localidad (sin código canónico). */
+  readonly pathSegment?: string;
 }
 
-function activePlaceParent(context: MockContext, parentId: string): GeoPlaceRecord {
+export function activePlaceParent(context: MockContext, parentId: string): GeoPlaceRecord {
   const parent = context.store.geoPlaces.get(parentId);
   if (parent === undefined) unprocessable('geo.place.parent_not_found');
   if (parent.status === 'Historical') conflict('geo.place.historical');
   if (parent.status === 'Inactive') conflict('geo.place.parent_inactive');
-  if (parent.type !== 'Country' && parent.type !== 'AdministrativeDivision' && parent.type !== 'Locality') {
-    unprocessable('geo.place.parent_level_invalid');
-  }
+  if (parent.type !== 'Country' && parent.type !== 'AdministrativeDivision') unprocessable('geo.place.parent_level_invalid');
   return parent;
 }
 
@@ -356,7 +360,6 @@ function prepareAdministrativeDivision(
   parent: GeoPlaceRecord,
 ): NewPlaceData {
   if (request.canonicalCode === null) unprocessable('geo.scheme.unknown');
-  if (parent.type === 'Locality') unprocessable('geo.place.parent_level_invalid');
   const schema = requireSchema(context, parent.countryCode);
   const level = (parent.level ?? 0) + 1;
   const levelDefinition = schema.levels.find((item) => item.order === level);
@@ -371,12 +374,24 @@ function prepareAdministrativeDivision(
   return { parent, level, levelLabel: levelDefinition.localLabel, code };
 }
 
-function prepareNewPlace(context: MockContext, request: RegisterPlaceRequest, sourceCode: string): NewPlaceData {
+/**
+ * Localidad (API-MDM-003 0.14.0, D-1044): sin código canónico (`422` `geo.scheme.not_applicable` si llega), bajo el país o una
+ * división, con nombre único entre los hermanos no históricos (`409` `geo.place.name_duplicate`) y el segmento de su nombre, con
+ * sufijo si un hermano ya lo usa. Como `mdm-api`, primero el `422` y después el `409`.
+ */
+function prepareLocality(context: MockContext, request: RegisterPlaceRequest, parent: GeoPlaceRecord, officialName: string): NewPlaceData {
+  if (request.canonicalCode !== null) unprocessable('geo.scheme.not_applicable');
+  const siblings = [...context.store.geoPlaces.values()].filter((item) => item.parentId === parent.id);
+  const normalized = normalizePlaceName(officialName);
+  if (siblings.some((item) => item.status !== 'Historical' && normalizePlaceName(item.officialName) === normalized)) conflict('geo.place.name_duplicate');
+  const taken = new Set(siblings.map((item) => toPlacePath(context.store, item, context.clock.today()).path.split('/').at(-1) ?? ''));
+  return { parent, level: null, levelLabel: null, code: null, pathSegment: freeLocalitySegment(localitySegment(officialName), taken) };
+}
+
+function prepareNewPlace(context: MockContext, request: RegisterPlaceRequest, sourceCode: string, officialName: string): NewPlaceData {
+  if (request.type === 'Locality' && request.canonicalCode !== null) unprocessable('geo.scheme.not_applicable');
   const parent = activePlaceParent(context, request.parentId);
-  if (request.type === 'Locality') {
-    if (request.canonicalCode !== null) unprocessable('geo.scheme.not_applicable');
-    return { parent, level: null, levelLabel: 'Localidad', code: null };
-  }
+  if (request.type === 'Locality') return prepareLocality(context, request, parent, officialName);
   return prepareAdministrativeDivision(context, request, sourceCode, parent);
 }
 
@@ -392,7 +407,7 @@ export function registerPlace(context: MockContext, request: RegisterPlaceReques
   const sourceVersion = optionalText('sourceVersion', request.sourceVersion, 50, 'source_version');
   const validFrom = requireDate('validFrom', request.validFrom, context.clock.today());
   const languageCode = requireLanguage(request.languageCode);
-  const { parent, level, levelLabel, code } = prepareNewPlace(context, request, sourceCode);
+  const { parent, level, levelLabel, code, pathSegment } = prepareNewPlace(context, request, sourceCode, officialName);
   const id = context.store.newId();
   const source = { code: sourceCode, version: sourceVersion };
   const license = { redistribution: context.store.sources.get(sourceCode)?.redistribution ?? 'InternalOnly', attributionText: context.store.sources.get(sourceCode)?.attributionText ?? null };
@@ -407,7 +422,7 @@ export function registerPlace(context: MockContext, request: RegisterPlaceReques
   const place: GeoPlaceRecord = {
     id, type: request.type, status: 'Active', statusHistory: [{ status: 'Active', validFrom, validTo: null }],
     countryCode: parent.countryCode, level, levelLabel, officialName,
-    canonicalCode: code === null ? null : { schemeCode: code.scheme.code, value: code.value }, parentId: parent.id,
+    canonicalCode: code === null ? null : { schemeCode: code.scheme.code, value: code.value }, ...(pathSegment === undefined ? {} : { pathSegment }), parentId: parent.id,
     validFrom, validTo: null, version: 1, names: [name], codes: officialCode === null ? [] : [officialCode], geoReference: null, tradeLocation: null, successions: [],
     license, createdAt: now(context), createdBy: context.actor, updatedAt: null, updatedBy: null,
   };
@@ -465,6 +480,79 @@ export function reactivatePlace(context: MockContext, placeId: string, request: 
   if (current?.validTo === null) current.validTo = addDays(today, -1);
   place.status = 'Active';
   place.statusHistory.push({ status: 'Active', validFrom: today, validTo: null });
+  place.version += 1;
+  touch(context, place);
+  return { version: place.version };
+}
+
+/** ¿Está `candidate` en el árbol de `ancestorId` (o es él)? Sube por los padres. */
+function isInside(context: MockContext, candidate: GeoPlaceRecord, ancestorId: string): boolean {
+  const seen = new Set<string>();
+  let current: GeoPlaceRecord | undefined = candidate;
+  while (current !== undefined && !seen.has(current.id)) {
+    if (current.id === ancestorId) return true;
+    seen.add(current.id);
+    current = current.parentId === null ? undefined : context.store.geoPlaces.get(current.parentId);
+  }
+  return false;
+}
+
+/** El padre es del mismo país y del nivel anterior de la escalera (el país para el nivel 1); un lugar sin nivel no se mueve. */
+function isValidMoveParent(place: GeoPlaceRecord, parent: GeoPlaceRecord): boolean {
+  if (place.level === null || parent.countryCode !== place.countryCode) return false;
+  return (parent.type === 'Country' || parent.type === 'AdministrativeDivision') && (parent.level ?? 0) === place.level - 1;
+}
+
+/** Lo que el valor no admite (`422`): ciclo, nivel de la escalera y prefijo del código principal. */
+function checkMoveValue(context: MockContext, place: GeoPlaceRecord, parent: GeoPlaceRecord): void {
+  if (isInside(context, parent, place.id)) unprocessable('geo.place.cycle');
+  if (!isValidMoveParent(place, parent)) unprocessable('geo.place.parent_level_invalid');
+  const code = place.canonicalCode;
+  const scheme = code === null ? undefined : context.store.codeSchemes.get(code.schemeCode);
+  if (code !== null && scheme !== undefined) {
+    validateParentPrefix(context, { place: { ...place, parentId: parent.id }, schemeCode: scheme.code, prefixRule: scheme.prefixRule, value: code.value });
+  }
+}
+
+/** Lo que choca con el estado (`409`): padre histórico o desactivado, y lugares que dependen del movido. */
+function checkMoveState(context: MockContext, place: GeoPlaceRecord, parent: GeoPlaceRecord): void {
+  if (parent.status === 'Historical') conflict('geo.place.historical');
+  if (parent.status === 'Inactive') conflict('geo.place.parent_inactive');
+  if ([...context.store.geoPlaces.values()].some((child) => child.parentId === place.id)) conflict('geo.place.has_children');
+}
+
+/**
+ * PL-12: primero lo que el valor no admite (`422`: ciclo, nivel, prefijo del código) y después lo que choca con el
+ * estado (`409`: histórico, padre inactivo, hijos), como el dominio .NET (`GeoPlace.Move`).
+ */
+export function movePlace(context: MockContext, placeId: string, request: MovePlaceRequest, ifMatch: number): WriteResult {
+  const place = checkPlaceVersion(context, placeId, ifMatch);
+  const parentId = requireText('newParentId', request.newParentId, 64, 'new_parent_id');
+  requireText('reason', request.reason, 500, 'reason');
+  const parent = context.store.geoPlaces.get(parentId);
+  if (parent === undefined) unprocessable('geo.place.parent_not_found');
+  checkMoveValue(context, place, parent);
+  checkMoveState(context, place, parent);
+  place.parentId = parent.id;
+  place.version += 1;
+  touch(context, place);
+  return { version: place.version };
+}
+
+/** PL-13: fija o corrige el punto de referencia con su fuente y la licencia de esa fuente. */
+export function putGeoReference(context: MockContext, placeId: string, input: GeoReferenceInput, ifMatch: number): WriteResult {
+  const place = checkPlaceVersion(context, placeId, ifMatch);
+  validateGeoCoordinates(input);
+  const sourceCode = requireSource(context, input.sourceCode);
+  validateGeoSource(context, input);
+  const source = context.store.sources.get(sourceCode);
+  place.geoReference = {
+    latitude: input.latitude,
+    longitude: input.longitude,
+    precision: input.precision,
+    source: { code: sourceCode, version: input.sourceVersion },
+    license: { redistribution: source?.redistribution ?? 'InternalOnly', attributionText: source?.attributionText ?? null },
+  };
   place.version += 1;
   touch(context, place);
   return { version: place.version };
@@ -657,7 +745,7 @@ function buildSite(input: {
       source: { ...sourceRef }, license: { ...siteLicense },
     }],
     geoReference,
-    tradeLocation: { unLocode: null, siteCode, siteKind: request.siteKind, functions: [], uneceStatus: null, uneceStatusDate: null, iataCode: null, usableInTradeDocuments: false, siteCount: 0 },
+    tradeLocation: { unLocode: null, siteCode, siteKind: request.siteKind, functions: [], uneceStatus: null, uneceStatusDate: null, iataCode: null, usableInTradeDocuments: false, siteCount: 0, origin: 'Manual' },
     successions: [], license: { ...placeLicense }, createdAt: now(context), createdBy: context.actor, updatedAt: null, updatedBy: null,
   };
 }

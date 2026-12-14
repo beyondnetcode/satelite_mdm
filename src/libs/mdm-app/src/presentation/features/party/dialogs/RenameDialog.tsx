@@ -1,11 +1,10 @@
 import type { Party } from '@mdm/contracts';
-import { TextField, useSnackbar } from '@sil/ui';
+import { ErrorSummary, TextField, useSnackbar } from '@suite/ui';
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { checkText, type FieldIssue } from '../../../../domain/field-rules.ts';
 import { NAME_MAX } from '../../../../domain/organization-form.ts';
-import { ErrorSummary } from '../../../common/ErrorSummary.tsx';
 import { fieldMessage } from '../../../common/field-messages.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction } from '../../../common/dialogs/use-submit-action.ts';

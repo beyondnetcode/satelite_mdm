@@ -1,5 +1,4 @@
-import { RUC_SCHEME_CODE, isValidRuc, normalizeIdentifierValue, type IdentifierInput, type PartyType } from '@mdm/contracts';
-import { IDENTIFIER_SCHEMES } from './catalogs.ts';
+import { RUC_SCHEME_CODE, checkSchemeValue, isValidRuc, normalizeIdentifierValue, type IdentifierInput, type PartyType } from '@mdm/contracts';
 import { requireCountry, requireDate, requireText, type MockContext } from './context.ts';
 import { conflict, unprocessable } from './errors.ts';
 import type { MdmMockStore, PartyRecord, RoleTypeRecord } from './store.ts';
@@ -21,12 +20,15 @@ export function checkIdentifierShape(input: IdentifierInput, today: string, pref
   return { countryCode, schemeCode, value, validFrom: requireDate(`${prefix}validFrom`, input.validFrom, today) };
 }
 
-/** `INV-PTY-04` (`422`): esquema del catálogo, activo, del mismo país y admitido para el tipo; patrón; dígito del RUC. */
-export function checkIdentifierValue(identifier: CheckedIdentifier, partyType: PartyType): void {
-  const scheme = IDENTIFIER_SCHEMES.find((s) => s.code === identifier.schemeCode && s.isActive && s.countryCode === identifier.countryCode);
-  if (scheme === undefined) return unprocessable('party.identifier.scheme_unknown');
+/**
+ * `INV-PTY-04` (`422`): esquema del catálogo, activo, del mismo país y admitido para el tipo; patrón (si lo hay) y
+ * longitud; dígito del RUC. El catálogo es administrable (0.7.0): se lee del almacén.
+ */
+export function checkIdentifierValue(store: MdmMockStore, identifier: CheckedIdentifier, partyType: PartyType): void {
+  const scheme = store.identifierSchemes.get(identifier.schemeCode);
+  if (scheme === undefined || !scheme.isActive || scheme.countryCode !== identifier.countryCode) return unprocessable('party.identifier.scheme_unknown');
   if (!scheme.allowedPartyTypes.includes(partyType)) return unprocessable('party.identifier.scheme_not_allowed');
-  if (!new RegExp(scheme.pattern).test(identifier.value)) return unprocessable('party.identifier.invalid_format');
+  if (checkSchemeValue(scheme, identifier.value) !== null) return unprocessable('party.identifier.invalid_format');
   if (scheme.code === RUC_SCHEME_CODE && !isValidRuc(identifier.value)) unprocessable('party.identifier.check_digit_invalid');
 }
 
@@ -40,14 +42,15 @@ export function assertIdentifierFree(context: MockContext, identifier: CheckedId
   }
 }
 
-export function isFiscalScheme(schemeCode: string): boolean {
-  return IDENTIFIER_SCHEMES.some((scheme) => scheme.code === schemeCode && scheme.isFiscal);
+/** ¿El esquema es fiscal? Cuenta también desactivado: los identificadores existentes se conservan. */
+export function isFiscalScheme(store: MdmMockStore, schemeCode: string): boolean {
+  return store.identifierSchemes.get(schemeCode)?.isFiscal === true;
 }
 
 /** ¿La Party tiene un identificador fiscal vigente hoy, sin contar `excludingId`? */
-export function hasCurrentFiscalIdentifier(party: PartyRecord, today: string, excludingId?: string): boolean {
+export function hasCurrentFiscalIdentifier(store: MdmMockStore, party: PartyRecord, today: string, excludingId?: string): boolean {
   return party.identifiers.some(
-    (identifier) => identifier.identifierId !== excludingId && isFiscalScheme(identifier.schemeCode) && isIdentifierCurrent(identifier, today),
+    (identifier) => identifier.identifierId !== excludingId && isFiscalScheme(store, identifier.schemeCode) && isIdentifierCurrent(identifier, today),
   );
 }
 

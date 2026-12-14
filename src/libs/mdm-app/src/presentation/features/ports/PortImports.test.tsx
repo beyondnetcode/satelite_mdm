@@ -1,0 +1,139 @@
+import { MdmMockStore } from '@mdm/mock';
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
+import { renderMdm } from '../../../testing/mdm-harness.tsx';
+
+let polyfill: ReturnType<typeof installDialogPolyfill>;
+beforeAll(() => {
+  polyfill = installDialogPolyfill();
+});
+afterAll(() => {
+  polyfill.uninstall();
+});
+
+const OWNER = 'RESPONSABLE_MDM';
+const ANALYST = 'ANALISTA_DATOS_MAESTROS';
+const READY = '/mdm/puertos/importaciones/9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+
+function lots(): HTMLElement {
+  return screen.getByRole('table', { name: 'Lotes de importación de UN/LOCODE' });
+}
+
+describe('P-CEX-07 Importaciones de UN/LOCODE (US-CEX-025)', () => {
+  it('lista los lotes con el pendiente de revisar primero, su estado y sus totales', async () => {
+    renderMdm({ path: '/mdm/puertos/importaciones', role: OWNER });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Importaciones de UN/LOCODE' })).toBeInTheDocument();
+    await screen.findByRole('table', { name: 'Lotes de importación de UN/LOCODE' });
+    const rows = within(lots()).getAllByRole('row').slice(1);
+    expect(within(rows[0] ?? lots()).getByRole('link', { name: 'UN/LOCODE 2025-1' })).toBeInTheDocument();
+    expect(within(rows[0] ?? lots()).getByText('Listo para revisar')).toBeInTheDocument();
+    expect(within(rows[0] ?? lots()).getByText('3 altas · 4 cambios · 1 baja')).toBeInTheDocument();
+    expect(within(rows[1] ?? lots()).getByText('Aplicado')).toBeInTheDocument();
+  });
+
+  it('el analista sube la publicación: fuente fija, licencia de uso interno, y el lote aparece «Procesando»', async () => {
+    const { user } = renderMdm({ path: '/mdm/puertos', role: ANALYST });
+    await screen.findByRole('heading', { level: 1, name: 'Puertos' });
+    await user.click(screen.getByRole('button', { name: 'Importar UN/LOCODE' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Importar UN/LOCODE' });
+    expect(within(dialog).getByText('UN/LOCODE (UNECE)')).toBeInTheDocument();
+    expect(within(dialog).getByText('Uso interno, no redistribuible')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    // El envío corre en una transición (useActionState): bajo carga el error se pinta en un render posterior; se espera.
+    expect((await within(dialog).findAllByText('Elige el archivo de la publicación.')).length).toBeGreaterThan(0);
+    await user.upload(within(dialog).getByLabelText(/^Archivo/), new File(['PE,PEPIO,Pisco'], 'loc252csv.csv', { type: 'text/csv' }));
+    await user.type(within(dialog).getByRole('textbox', { name: /^Versión de la publicación/ }), '2025-2');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Fecha de corte del dato/ }), '31/12/2025');
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Importaciones de UN/LOCODE' })).toBeInTheDocument();
+    expect(await screen.findByText('Importación recibida. Te avisaremos cuando el resumen esté listo.')).toBeInTheDocument();
+    await screen.findByRole('table', { name: 'Lotes de importación de UN/LOCODE' });
+    expect(within(lots()).getByRole('link', { name: 'UN/LOCODE 2025-2' })).toBeInTheDocument();
+    expect(within(lots()).getByText('Procesando')).toBeInTheDocument();
+  });
+
+  it('el mismo archivo otra vez es 409 en «Archivo» con «Abrir importación»', async () => {
+    const { user } = renderMdm({ path: '/mdm/puertos/importaciones', role: ANALYST });
+    await user.click(await screen.findByRole('button', { name: 'Importar UN/LOCODE' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Importar UN/LOCODE' });
+    const file = new File(['x'], 'loc251csv.zip');
+    Object.defineProperty(file, 'size', { value: 4_512_337 });
+    await user.upload(within(dialog).getByLabelText(/^Archivo/), file);
+    await user.type(within(dialog).getByRole('textbox', { name: /^Versión de la publicación/ }), '2025-1');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Fecha de corte del dato/ }), '30/06/2025');
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    expect(await within(dialog).findByRole('link', { name: 'Abrir importación' })).toBeInTheDocument();
+    expect(within(dialog).getAllByText('Este archivo de UNECE ya se importó.').length).toBeGreaterThan(0);
+  });
+});
+
+describe('P-CEX-08 Resumen y aprobación (US-CEX-026)', () => {
+  it('el responsable ve el resumen, no puede aprobar con pendientes, decide en bloque y aprueba', async () => {
+    const store = new MdmMockStore();
+    const { user } = renderMdm({ path: READY, role: OWNER, store });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Importación UN/LOCODE 2025-1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '3 altas · 4 cambios · 1 baja propuesta como desactivación' })).toBeInTheDocument();
+    expect(screen.getByText('4 requieren tu decisión')).toBeInTheDocument();
+    expect(await screen.findByText('Nombre: Paita → Paíta')).toBeInTheDocument();
+    expect(screen.getByText('Pasará a inactivo.')).toBeInTheDocument();
+    // Cada campo de la diferencia con su nombre en español y la fecha civil en dd/mm/aaaa, como el resto de la pantalla.
+    expect(screen.getAllByText('Fecha del estado UNECE: — → 30/06/2025').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('País: — → PE').length).toBeGreaterThan(0);
+
+    const approve = screen.getByRole('button', { name: 'Aprobar importación' });
+    expect(approve).toHaveAttribute('aria-disabled', 'true');
+    expect(approve).toHaveAccessibleDescription('Quedan 4 diferencias que requieren tu decisión.');
+    await user.click(approve);
+    expect(screen.getByRole('button', { name: /^Requieren decisión/ })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Seleccionar las pendientes cargadas' }));
+    await user.click(screen.getByRole('button', { name: 'Aceptar las seleccionadas' }));
+    expect(await screen.findByText('4 diferencias decididas.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Aprobar importación' })).not.toHaveAttribute('aria-disabled'));
+    await user.click(screen.getByRole('button', { name: 'Excluir PEPAI' }));
+    await screen.findByText('1 diferencia decidida.');
+
+    await user.click(screen.getByRole('button', { name: 'Aprobar importación' }));
+    const dialog = await screen.findByRole('dialog', { name: '¿Aprobar la importación de UN/LOCODE 2025-1?' });
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    expect(await within(dialog).findByText('Se aplicarán 7 diferencias y se excluirá 1. Las bajas pasan a inactivo; nada se borra. Esta acción no se deshace.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Aprobar importación' }));
+    expect(await screen.findByText('Importación aplicada: 7 cambios aplicados, 1 excluido.')).toBeInTheDocument();
+    const desaguadero = [...store.geoPlaces.values()].find((place) => place.tradeLocation?.unLocode === 'PEDES');
+    expect(desaguadero?.status).toBe('Inactive');
+  });
+
+  it('si el catálogo cambió desde el cálculo, aprobar dice que se suba de nuevo el archivo', async () => {
+    const store = new MdmMockStore();
+    const batch = store.geoImports.get('9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d');
+    for (const diff of batch?.diffs ?? []) diff.decision = 'Accept';
+    const paita = store.geoPlaces.get('90000000-0000-4000-8000-000000000801');
+    if (paita !== undefined) paita.version += 1;
+    const { user } = renderMdm({ path: READY, role: OWNER, store });
+    await user.click(await screen.findByRole('button', { name: 'Aprobar importación' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Aprobar importación' }));
+    expect(await screen.findByText('El catálogo cambió después de calcular estas diferencias. Sube de nuevo el archivo para recalcularlas.')).toBeInTheDocument();
+  });
+
+  it('rechazar exige motivo y deja el lote «Rechazado»', async () => {
+    const { user } = renderMdm({ path: READY, role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Rechazar' }));
+    const dialog = await screen.findByRole('dialog', { name: '¿Rechazar la importación?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Rechazar' }));
+    expect(within(dialog).getByRole('textbox', { name: /^Motivo/ })).toHaveAccessibleDescription('Indica por qué rechazas la importación.');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Motivo/ }), 'Archivo equivocado');
+    await user.click(within(dialog).getByRole('button', { name: 'Rechazar' }));
+    expect(await screen.findByText('Importación rechazada. Nada cambió en el catálogo.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aprobar importación' })).not.toBeInTheDocument();
+  });
+
+  it('el analista ve el resumen en solo lectura, sin aprobar, rechazar ni decidir', async () => {
+    renderMdm({ path: READY, role: ANALYST });
+    expect(await screen.findByText('Esta importación la aprueba el responsable de MDM.')).toBeInTheDocument();
+    expect(await screen.findByText('Nombre: Paita → Paíta')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aprobar importación' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Aceptar/ })).not.toBeInTheDocument();
+  });
+});

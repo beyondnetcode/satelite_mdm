@@ -1,7 +1,9 @@
 import { MdmProblemError, type IdentifierFilter, type MdmGateway, type MdmProblem } from '@mdm/contracts';
-import { WIDTHS } from '@sil/ui/testing';
+import { MdmMockStore } from '@mdm/mock';
+import { WIDTHS } from '@suite/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { chooseOption } from '../../../testing/choose-option.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
@@ -26,9 +28,10 @@ function problem(status: 403 | 422, code: 'auth.forbidden' | 'party.identifier.i
 
 async function openForm(options: Parameters<typeof renderMdm>[0] = {}) {
   const rendered = renderMdm({ path: NEW_PATH, ...options });
-  expect(screen.getByRole('heading', { level: 1, name: 'Nueva organización' })).toBeInTheDocument();
+  // La pantalla se carga de forma diferida (chunk propio): llega tras el primer render.
+  expect(await screen.findByRole('heading', { level: 1, name: 'Nueva organización' })).toBeInTheDocument();
   // Los catálogos llegan: el esquema del RUC está elegido.
-  await screen.findByRole('option', { name: 'Registro Único de Contribuyentes (PE-RUC)' });
+  await screen.findByRole('option', { name: 'Registro Único de Contribuyentes' });
   return rendered;
 }
 
@@ -39,6 +42,39 @@ async function fillRequired(user: ReturnType<typeof renderMdm>['user'], values: 
 }
 
 describe('P-MDM-03 Nueva organización (US-MDM-003)', () => {
+  it('D-1057: ofrece la ubicación opcional; con país y distrito, la organización nace en ella', async () => {
+    const store = new MdmMockStore();
+    const { user } = await openForm({ store });
+    await fillRequired(user, { code: 'ubicada', legalName: 'UBICADA S.A.C.', ruc: FREE_RUC });
+    const group = screen.getByRole('group', { name: 'Ubicación de la organización (opcional)' });
+    await chooseOption(user, within(group).getByRole('combobox', { name: 'País' }), 'Perú');
+    // Sin distrito no se envía: el lugar es obligatorio si el país tiene escalera.
+    await within(group).findByRole('combobox', { name: 'Departamento (obligatorio)' });
+    await user.click(screen.getByRole('button', { name: 'Registrar' }));
+    expect(await screen.findByRole('link', { name: 'Elige el departamento, la provincia y el distrito.' })).toBeInTheDocument();
+    await user.selectOptions(within(group).getByRole('combobox', { name: 'Departamento (obligatorio)' }), 'Lima');
+    const province = within(group).getByRole('combobox', { name: 'Provincia (obligatorio)' });
+    await waitFor(() => expect(province).toBeEnabled());
+    await user.selectOptions(province, 'Lima');
+    const district = within(group).getByRole('combobox', { name: 'Distrito (obligatorio)' });
+    await waitFor(() => expect(within(district).getByRole('option', { name: 'Miraflores' })).toBeInTheDocument());
+    await user.selectOptions(district, 'Miraflores');
+    await user.click(screen.getByRole('button', { name: 'Registrar' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'UBICADA' })).toBeInTheDocument();
+    expect(await screen.findByText('Perú · Lima › Lima › Miraflores')).toBeInTheDocument();
+    const created = [...store.parties.values()].find((party) => party.code === 'UBICADA');
+    expect(created?.location?.countryCode).toBe('PE');
+  });
+
+  it('D-1057: sin elegir país, la organización nace sin ubicación', async () => {
+    const store = new MdmMockStore();
+    const { user } = await openForm({ store });
+    await fillRequired(user, { code: 'sin ubicacion', legalName: 'SIN UBICACIÓN S.A.C.', ruc: FREE_RUC });
+    await user.click(screen.getByRole('button', { name: 'Registrar' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'SIN_UBICACION' })).toBeInTheDocument();
+    expect(screen.getByText('Sin ubicación')).toBeInTheDocument();
+  });
+
   it('registra con un rol inicial y llega a la ficha nueva con un aviso de éxito', async () => {
     const { user } = await openForm();
     expect(document.title).toBe('Nueva organización · MDM · Suite');
@@ -47,13 +83,49 @@ describe('P-MDM-03 Nueva organización (US-MDM-003)', () => {
     await user.click(screen.getByRole('button', { name: 'Agregar un rol' }));
     const row = screen.getByRole('group', { name: 'Rol 1' });
     await waitFor(() => expect(within(row).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' })).toHaveFocus());
-    await user.selectOptions(within(row).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Cliente (CUSTOMER)');
+    await user.selectOptions(within(row).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Cliente');
     await user.click(screen.getByRole('button', { name: 'Registrar' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'NUEVA_EMPRESA' })).toBeInTheDocument();
     expect(screen.getByText('Organización NUEVA_EMPRESA registrada.')).toBeInTheDocument();
     expect(screen.getByText('Roles: Cliente')).toBeInTheDocument();
     expect(screen.getByText(`PE-RUC ${FREE_RUC}`)).toBeInTheDocument();
+  });
+
+  it('mientras registra: «Registrar» sigue legible con indicador, es aria-disabled (no disabled) y no reenvía', async () => {
+    let release = (): void => undefined;
+    const register = vi.fn();
+    const decorateGateway = (base: MdmGateway): MdmGateway =>
+      overrideGateway(base, {
+        registerParty: (...args) => {
+          register();
+          return new Promise((resolve) => (release = () => void base.registerParty(...args).then(resolve)));
+        },
+      });
+    const { user } = await openForm({ decorateGateway });
+    await fillRequired(user, { code: 'nueva empresa', legalName: 'NUEVA EMPRESA S.A.C.', ruc: FREE_RUC });
+    await user.click(screen.getByRole('button', { name: 'Registrar' }));
+    const button = await screen.findByRole('button', { name: 'Registrando…' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAttribute('data-pending');
+    expect(button).not.toBeDisabled();
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    await user.click(button);
+    expect(register).toHaveBeenCalledOnce();
+    release();
+    await screen.findByRole('heading', { level: 1, name: 'NUEVA_EMPRESA' });
+  });
+
+  it('U9: el formato del identificador se ve antes de escribir y U15: el código se sugiere desde la razón social', async () => {
+    const { user } = await openForm();
+    // Generado desde el patrón del esquema del catálogo, no escrito a mano por esquema.
+    expect(screen.getByRole('textbox', { name: 'Valor (obligatorio)' })).toHaveAccessibleDescription('Formato: 11 dígitos.');
+    expect(screen.queryByRole('button', { name: /Usar el código sugerido/ })).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Razón social (obligatorio)' }), 'Agroexport Perú S.A.C.');
+    await user.click(screen.getByRole('button', { name: 'Usar el código sugerido: AGROEXPORT_PERU' }));
+    expect(screen.getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveValue('AGROEXPORT_PERU');
+    // Con un código ya escrito la sugerencia no estorba.
+    expect(screen.queryByRole('button', { name: /Usar el código sugerido/ })).not.toBeInTheDocument();
   });
 
   it('valida antes de enviar: resumen de errores enfocado con enlaces y error junto a cada campo; no envía nada', async () => {
@@ -89,7 +161,8 @@ describe('P-MDM-03 Nueva organización (US-MDM-003)', () => {
     await user.clear(value);
     await user.type(value, '2060');
     await user.tab();
-    expect(value).toHaveAccessibleDescription('El RUC tiene 11 dígitos.');
+    // U9: la pista se genera desde el patrón del esquema del catálogo, no está escrita a mano por esquema.
+    expect(value).toHaveAccessibleDescription('El formato no es válido: se esperan 11 dígitos, sin puntos ni guiones.');
   });
 
   it('409 duplicado: busca la existente por identificador exacto y ofrece abrirla o corregir el identificador (G-562)', async () => {
@@ -140,7 +213,7 @@ describe('P-MDM-03 Nueva organización (US-MDM-003)', () => {
     await user.click(screen.getByRole('button', { name: 'Registrar' }));
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: 'Valor (obligatorio)' })).toHaveAccessibleDescription(
-        'El valor no tiene el formato de Registro Único de Contribuyentes. El RUC tiene 11 dígitos. Corrige el valor.',
+        'El valor no tiene el formato de Registro Único de Contribuyentes. El formato no es válido: se esperan 11 dígitos, sin puntos ni guiones. Corrige el valor.',
       ),
     );
   });
@@ -161,7 +234,7 @@ describe('P-MDM-03 Nueva organización (US-MDM-003)', () => {
     const { user } = await openForm();
     await user.click(screen.getByRole('button', { name: 'Agregar un rol' }));
     const row = screen.getByRole('group', { name: 'Rol 1' });
-    await user.selectOptions(within(row).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Cliente (CUSTOMER)');
+    await user.selectOptions(within(row).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Cliente');
     const from = within(row).getByRole('textbox', { name: 'Desde' });
     await user.clear(from);
     await user.type(from, '10102026');
@@ -203,5 +276,69 @@ describe('P-MDM-03 Nueva organización (US-MDM-003)', () => {
     expect(screen.getByText('No tienes permiso para registrar organizaciones.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver a Organizaciones' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Registrar' })).not.toBeInTheDocument();
+  });
+
+  describe('el catálogo de tipos de documento es administrable (0.7.0)', () => {
+    function storeWithArgentina(): MdmMockStore {
+      const store = new MdmMockStore();
+      store.identifierSchemes.set('AR-CUIT', {
+        code: 'AR-CUIT',
+        countryCode: 'AR',
+        name: 'Clave Única de Identificación Tributaria',
+        issuingAuthority: null,
+        pattern: '^[0-9]{11}$',
+        minLength: 11,
+        maxLength: 11,
+        isFiscal: true,
+        iso6523Icd: null,
+        allowedPartyTypes: ['ORGANIZATION'],
+        formatHint: '11 dígitos, sin guiones',
+        example: '30123456789',
+        isActive: true,
+        version: 1,
+        createdAt: '2026-10-28T10:00:00.000+00:00',
+        createdBy: 'prueba',
+        updatedAt: null,
+        updatedBy: null,
+      });
+      return store;
+    }
+
+    it('una organización del exterior se registra con un tipo de documento creado por el administrador', async () => {
+      const store = storeWithArgentina();
+      const { user } = await openForm({ store });
+      // El nombre llega de Geografía: el código ISO no se escribe ni se muestra. La lista de la ubicación (D-1057) es otra.
+      await within(screen.getByRole('combobox', { name: 'País (obligatorio)' })).findByRole('option', { name: 'Argentina' });
+      await user.selectOptions(screen.getByRole('combobox', { name: 'País (obligatorio)' }), 'Argentina');
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Esquema (obligatorio)' }), 'Clave Única de Identificación Tributaria');
+      expect(screen.getByText('Formato: 11 dígitos, sin guiones. Ejemplo: 30123456789.')).toBeInTheDocument();
+      await fillRequired(user, { code: 'acme ar', legalName: 'ACME ARGENTINA S.A.', ruc: '3012345678' });
+      await user.click(screen.getByRole('button', { name: 'Registrar' }));
+      expect(await screen.findAllByText('El formato no es válido. 11 dígitos, sin guiones. Ejemplo: 30123456789.')).not.toHaveLength(0);
+      await user.type(screen.getByRole('textbox', { name: 'Valor (obligatorio)' }), '9');
+      await user.click(screen.getByRole('button', { name: 'Registrar' }));
+      expect(await screen.findByRole('heading', { level: 1, name: 'ACME_AR' })).toBeInTheDocument();
+      expect(screen.getByText('AR-CUIT 30123456789')).toBeInTheDocument();
+    });
+
+    it('sin Perú activo, parte del primer país que sí ofrece y no inventa el RUC', async () => {
+      const store = storeWithArgentina();
+      for (const [code, scheme] of store.identifierSchemes) if (code !== 'AR-CUIT') scheme.isActive = false;
+      renderMdm({ path: NEW_PATH, store });
+      await screen.findByRole('heading', { level: 1, name: 'Nueva organización' });
+      await screen.findByRole('option', { name: 'Clave Única de Identificación Tributaria' });
+      expect(screen.getByRole('combobox', { name: 'País (obligatorio)' })).toHaveValue('AR');
+      expect(screen.getByRole('combobox', { name: 'Esquema (obligatorio)' })).toHaveValue('AR-CUIT');
+      expect(within(screen.getByRole('combobox', { name: 'País (obligatorio)' })).queryByRole('option', { name: 'Perú' })).not.toBeInTheDocument();
+    });
+
+    it('sin ningún tipo de documento activo lo dice y lleva a administrarlos a quien puede', async () => {
+      const store = new MdmMockStore();
+      for (const scheme of store.identifierSchemes.values()) scheme.isActive = false;
+      renderMdm({ path: NEW_PATH, store });
+      expect(await screen.findByText(/Sin un tipo de documento activo no se puede registrar la organización\./)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Administrar los tipos de documento' })).toHaveAttribute('href', '/mdm/tipos-de-documento');
+      expect(screen.getByRole('option', { name: 'No hay países con tipos de documento activos.' })).toBeInTheDocument();
+    });
   });
 });

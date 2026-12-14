@@ -1,0 +1,115 @@
+import { MdmNetworkError, MdmProblemError } from '@mdm/contracts';
+import { SESSION_EXPIRED_EVENT, gatewayBaseOf } from '@suite/contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { GatewayThrottledError } from '../../application/gateway-errors.ts';
+import { MDM_BFF_BASE } from '../../presentation/mdm-roots.ts';
+import { problemText } from '../../presentation/common/problem-text.ts';
+import { createHttpTransport, newTraceparent, parseRetryAfter } from './http-transport.ts';
+
+function transport(response: Response, extra: { cookie?: string | null; onUnauthenticated?: () => void } = {}) {
+  const calls: RequestInit[] = [];
+  const fetchFn: typeof fetch = (_input, init) => {
+    calls.push(init ?? {});
+    return Promise.resolve(response);
+  };
+  const http = createHttpTransport({ baseUrl: '/api/mdm', fetchFn, readCookie: () => extra.cookie ?? null, ...(extra.onUnauthenticated === undefined ? {} : { onUnauthenticated: extra.onUnauthenticated }) });
+  return { http, calls };
+}
+
+describe('transporte hacia el gateway único', () => {
+  it('la base de MDM es la del gateway (/api/mdm) y coincide con el contrato compartido', () => {
+    expect(MDM_BFF_BASE).toBe(gatewayBaseOf('mdm'));
+  });
+
+  it('envía traceparent W3C y X-Correlation-Id, y antiforgery solo en métodos no seguros', async () => {
+    const get = transport(new Response('{}', { status: 200 }), { cookie: 'tok' });
+    await get.http.request('GET', '/parties');
+    const getHeaders = new Headers(get.calls[0]?.headers);
+    expect(getHeaders.get('traceparent')).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+    expect(getHeaders.get('X-Correlation-Id')).toMatch(/^mdm-http-/);
+    expect(getHeaders.get('X-CSRF-Token')).toBeNull();
+    expect(get.calls[0]?.credentials).toBe('same-origin');
+    const post = transport(new Response('{}', { status: 200 }), { cookie: 'tok' });
+    await post.http.request('POST', '/parties', { body: {} });
+    expect(new Headers(post.calls[0]?.headers).get('X-CSRF-Token')).toBe('tok');
+    // Modo gateway: la sesión viaja en la cookie del mismo origen; el navegador nunca lleva portador.
+    expect(new Headers(post.calls[0]?.headers).get('Authorization')).toBeNull();
+    expect(new Headers(get.calls[0]?.headers).get('Authorization')).toBeNull();
+    expect(post.calls[0]?.credentials).toBe('same-origin');
+    expect(newTraceparent()).not.toBe(newTraceparent());
+  });
+
+  describe('unión con el gateway: cookie real de document.cookie', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('una mutación devuelve en X-CSRF-Token la cookie gw-csrf que fijó el gateway, y un GET no la envía', async () => {
+      vi.stubGlobal('document', { cookie: 'sesion=x; gw-csrf=token-del-gateway' });
+      const calls: RequestInit[] = [];
+      const fetchFn: typeof fetch = (_input, init) => {
+        calls.push(init ?? {});
+        return Promise.resolve(new Response('{}', { status: 200 }));
+      };
+      const http = createHttpTransport({ baseUrl: '/api/mdm', fetchFn });
+      await http.request('PUT', '/parties/1', { body: {}, ifMatch: 3 });
+      await http.request('GET', '/parties');
+      expect(new Headers(calls[0]?.headers).get('X-CSRF-Token')).toBe('token-del-gateway');
+      expect(new Headers(calls[1]?.headers).get('X-CSRF-Token')).toBeNull();
+    });
+  });
+
+  it('un 401 reinicia la sesión sin recargar y conserva el error', async () => {
+    const onUnauthenticated = vi.fn();
+    const { http } = transport(new Response(null, { status: 401 }), { onUnauthenticated });
+    await expect(http.request('GET', '/parties')).rejects.toBeInstanceOf(MdmProblemError);
+    expect(onUnauthenticated).toHaveBeenCalledTimes(1);
+  });
+
+  it('por defecto un 401 emite el evento de sesión terminada en la ventana', async () => {
+    const listener = vi.fn();
+    globalThis.addEventListener(SESSION_EXPIRED_EVENT, listener);
+    const { http } = transport(new Response(null, { status: 401 }));
+    await expect(http.request('GET', '/parties')).rejects.toBeInstanceOf(MdmProblemError);
+    globalThis.removeEventListener(SESSION_EXPIRED_EVENT, listener);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('un 403 conserva su Problem Details y no reinicia la sesión', async () => {
+    const onUnauthenticated = vi.fn();
+    const body = { type: 'about:blank', title: 'Sin permiso', status: 403, code: 'auth.forbidden' };
+    const { http } = transport(new Response(JSON.stringify(body), { status: 403, headers: { 'Content-Type': 'application/problem+json' } }), { onUnauthenticated });
+    await expect(http.request('GET', '/parties')).rejects.toMatchObject({ problem: { status: 403, code: 'auth.forbidden' } });
+    expect(onUnauthenticated).not.toHaveBeenCalled();
+  });
+
+  it('la referencia que ve la persona es el transactionId de la API, no un contador local', async () => {
+    const body = { type: 'about:blank', title: 'Error inesperado', status: 500, code: 'server.unexpected_error', instance: '/parties' };
+    const headers = { 'Content-Type': 'application/problem+json', 'X-Transaction-Id': 'TX-2026-DHDEZ61W', 'x-correlation-id': 'gw-1' };
+    const { http } = transport(new Response(JSON.stringify(body), { status: 500, headers }));
+    await expect(http.request('GET', '/parties')).rejects.toMatchObject({ correlation: 'TX-2026-DHDEZ61W' });
+  });
+
+  it('un 429 es un error del gateway con Retry-After y un texto que no pierde nada', async () => {
+    const { http } = transport(new Response(null, { status: 429, headers: { 'Retry-After': '12' } }));
+    const error: unknown = await http.request('GET', '/parties').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(GatewayThrottledError);
+    expect((error as GatewayThrottledError).retryAfterSeconds).toBe(12);
+    expect(problemText(error)).toMatchObject({ hint: 'Espera 12 s y reintenta.', reload: false });
+    expect(parseRetryAfter('Wed, 21 Oct 2026 07:28:00 GMT')).toBeNull();
+    expect(problemText(new GatewayThrottledError('c', null)).hint).toBe('Espera unos segundos y reintentar.'.replace('reintentar', 'reintenta'));
+  });
+
+  it('gana el tiempo límite del transporte común (G-1371): sin respuesta a tiempo es un MdmNetworkError marcado, que no se reintenta', async () => {
+    const fetchFn: typeof fetch = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason instanceof Error ? init.signal.reason : new Error('abortada')));
+      });
+    const http = createHttpTransport({ baseUrl: '/api/mdm', fetchFn, readCookie: () => null, timeoutMs: 20 });
+    const error: unknown = await http.request('GET', '/parties').catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(MdmNetworkError);
+    expect(error).toMatchObject({ timedOut: true, correlation: expect.stringMatching(/^mdm-http-/) as unknown });
+    const gateway = transport(new Response(null, { status: 504 }));
+    await expect(gateway.http.request('GET', '/parties')).rejects.toMatchObject({ name: 'MdmNetworkError', timedOut: true });
+    const down = transport(new Response(null, { status: 503 }));
+    await expect(down.http.request('GET', '/parties')).rejects.toMatchObject({ name: 'MdmNetworkError', timedOut: false });
+  });
+});

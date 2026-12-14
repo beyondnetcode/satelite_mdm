@@ -1,4 +1,4 @@
-import { SnackbarProvider } from '@sil/ui';
+import { SnackbarProvider } from '@suite/ui';
 import { BrowserRouter } from 'react-router';
 import { SessionProvider } from '../session/SessionContext.tsx';
 import { AppRoutes } from './AppRoutes.tsx';

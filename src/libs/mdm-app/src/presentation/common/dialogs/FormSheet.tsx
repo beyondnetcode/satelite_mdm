@@ -1,4 +1,4 @@
-import { Button, InlineNotice, ModalDialog, useWindowSizeClass } from '@sil/ui';
+import { Button, InlineNotice, ModalDialog, useWindowSizeClass } from '@suite/ui';
 import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
 
 interface Props {
@@ -6,6 +6,8 @@ interface Props {
   readonly formId: string;
   /** Verbo de la acción: «Guardar», «Agregar». */
   readonly submitLabel: string;
+  /** Texto del botón mientras se envía; por omisión «Guardando…». */
+  readonly pendingLabel?: string;
   /** Envío del formulario: el `submit` de `useSubmitAction` (Action de React 19). */
   readonly onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
   readonly pending: boolean;
@@ -21,11 +23,11 @@ interface Props {
 
 /**
  * Formulario en diálogo (UX-MDM-001 §5.6; UI-MDM-001 §3.5): a pantalla completa en `compact` y hoja lateral modal
- * desde `medium`, con `ModalDialog` de `ui-sil` (`<dialog>` nativo: foco atrapado, `Escape`, resto inerte). El
+ * desde `medium`, con `ModalDialog` de `ui-suite` (`<dialog>` nativo: foco atrapado, `Escape`, resto inerte). El
  * foco inicial va al campo marcado con `data-autofocus`. Con cambios sin guardar, `Escape`, «Cerrar» y «Cancelar»
  * piden confirmación en lugar de cerrar (AC-09). Mientras se envía, el botón queda en progreso sin perder el foco.
  */
-export function FormSheet({ title, formId, submitLabel, onSubmit, pending, disabled = false, dirty, onClose, notices, children }: Props) {
+export function FormSheet({ title, formId, submitLabel, pendingLabel = 'Guardando…', onSubmit, pending, disabled = false, dirty, onClose, notices, children }: Props) {
   const compact = useWindowSizeClass() === 'compact';
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const keepEditing = useRef<HTMLButtonElement>(null);
@@ -52,7 +54,7 @@ export function FormSheet({ title, formId, submitLabel, onSubmit, pending, disab
         <>
           <Button onClick={requestClose}>Cancelar</Button>
           <Button type="submit" form={formId} variant="filled" aria-disabled={pending || disabled ? true : undefined} aria-busy={pending}>
-            {pending ? 'Guardando…' : submitLabel}
+            {pending ? pendingLabel : submitLabel}
           </Button>
         </>
       }

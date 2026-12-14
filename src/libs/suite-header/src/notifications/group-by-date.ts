@@ -1,4 +1,4 @@
-import { formatDate } from '@sil/ui';
+import { formatDate } from '@suite/ui';
 import type { Notification } from '@suite/contracts';
 
 /**

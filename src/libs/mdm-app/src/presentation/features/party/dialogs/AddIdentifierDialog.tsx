@@ -1,27 +1,27 @@
 import { hasProblemCode, type IdentifierScheme, type MdmGateway } from '@mdm/contracts';
-import { DateField, LoadError, LoadingBar, SelectField, TextField, useSnackbar } from '@sil/ui';
+import { Checkbox, DateField, ErrorSummary, LoadError, LoadingBar, SelectField, TextField, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
+import { useCountryName } from '../../../../application/countries.ts';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, findIdentifierOwner, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { limaToday, previousDay } from '../../../../domain/field-rules.ts';
 import {
   IDENTIFIER_DRAFT_FIELDS,
+  defaultIdentifierChoice,
   emptyIdentifierDraft,
   toAddIdentifierRequest,
   validateIdentifierDraft,
   type IdentifierDraft,
   type IdentifierDraftField,
 } from '../../../../domain/identifier-form.ts';
-import { currentPrimary } from '../../../../domain/party-policy.ts';
-import { Checkbox } from '../../../common/Checkbox.tsx';
-import { ErrorSummary } from '../../../common/ErrorSummary.tsx';
-import { fieldMessage, type FieldKind } from '../../../common/field-messages.ts';
+import { currentPrimary, organizationCountry } from '../../../../domain/party-policy.ts';
+import { fieldMessage, schemeFormatText, type FieldKind } from '../../../common/field-messages.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
-import { countryOptions, duplicateText, findScheme, identifierProblemField, identifierProblemText, schemeOptions } from '../../../common/identifier-display.ts';
+import { countryOptions, duplicateText, findScheme, identifierProblemField, identifierProblemText, schemeOptions, type CountryNameOf } from '../../../common/identifier-display.ts';
 import { logProblem, problemSentence } from '../../../common/problem-text.ts';
 import { serverFieldIssue } from '../../../common/server-fields.ts';
 import { IDENTIFIER_TEXTS as I, DIALOG_TEXTS as T } from '../texts.ts';
@@ -49,14 +49,15 @@ interface Rejection {
   readonly draft: IdentifierDraft;
   readonly schemes: readonly IdentifierScheme[];
   readonly currentPrimaryText: string | undefined;
+  readonly countryNameOf: CountryNameOf;
 }
 
 /** Error del servidor → campo y mensaje (UX-MDM-001 §6.1, «Dónde»); `null` si va en el aviso del formulario. */
-async function rejectionErrors(error: unknown, { gateway, draft, schemes, currentPrimaryText }: Rejection): Promise<Errors | null> {
+async function rejectionErrors(error: unknown, { gateway, draft, schemes, currentPrimaryText, countryNameOf }: Rejection): Promise<Errors | null> {
   const field = identifierProblemField(error);
   if (field !== null)
     return {
-      [field]: identifierProblemText(error, findScheme(schemes, draft.countryCode, draft.schemeCode), draft.countryCode),
+      [field]: identifierProblemText(error, findScheme(schemes, draft.countryCode, draft.schemeCode), draft.countryCode, countryNameOf),
     };
   if (hasProblemCode(error, 'party.identifier.duplicate')) {
     const request = toAddIdentifierRequest(draft);
@@ -79,7 +80,8 @@ interface FormProps extends PartyDialogProps {
 }
 
 /**
- * D-MDM-02 «Agregar identificador» (US-MDM-006; UX-MDM-001 §5.6). «Reemplaza al primario actual» aparece solo con
+ * D-MDM-02 «Agregar identificador» (US-MDM-006; UX-MDM-001 §5.6; D-1056: país de la organización preseleccionado y
+ * foco en «Esquema»). «Reemplaza al primario actual» aparece solo con
  * «Es primario» y un primario vigente, con su valor a la vista (o si el servidor responde que ya hay uno,
  * `primary_exists`, que propone marcarlo). Al reemplazar, el anterior vence el día previo (G-570).
  */
@@ -89,11 +91,17 @@ function AddIdentifierForm({ party, cache, onClose, schemes }: FormProps) {
   const formId = useId();
   const loaded = useLoadedVersion(party.version, cache);
   const today = limaToday();
-  const [initial] = useState(() => emptyIdentifierDraft(today));
+  // D-1056 y D-1057: el país de la organización (su ubicación o, sin ella, su primario vigente) viene preseleccionado
+  // (sigue siendo editable) y el foco cae en «Esquema».
+  const [ownCountry] = useState(() => organizationCountry(party));
+  const [initial] = useState(() => emptyIdentifierDraft(today, defaultIdentifierChoice(schemes, ownCountry)));
+  const countryPreselected = ownCountry !== null && initial.countryCode === ownCountry;
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [primaryExists, setPrimaryExists] = useState(false);
   const saved = useRef(false);
+  const countryNameOf = useCountryName();
+  const chosenScheme = findScheme(schemes, draft.countryCode, draft.schemeCode);
   const primary = currentPrimary(party.identifiers);
   const primaryText = primary === undefined ? undefined : `${primary.schemeCode} ${primary.value}`;
 
@@ -120,6 +128,7 @@ function AddIdentifierForm({ party, cache, onClose, schemes }: FormProps) {
       draft,
       schemes,
       currentPrimaryText: primaryText,
+      countryNameOf,
     });
     if (mapped !== null) {
       setErrors(mapped);
@@ -172,16 +181,17 @@ function AddIdentifierForm({ party, cache, onClose, schemes }: FormProps) {
     >
       <SelectField
         fieldId={id('countryCode')}
-        data-autofocus=""
+        {...(countryPreselected ? {} : { 'data-autofocus': '' })}
         label={I.country}
         required
-        options={countryOptions(schemes)}
+        options={countryOptions(schemes, countryNameOf)}
         value={draft.countryCode}
         error={errors.countryCode}
         onChange={(event) => change({ countryCode: event.target.value, schemeCode: '' }, 'countryCode')}
       />
       <SelectField
         fieldId={id('schemeCode')}
+        {...(countryPreselected ? { 'data-autofocus': '' } : {})}
         label={I.scheme}
         required
         options={schemeOptions(schemes, draft.countryCode)}
@@ -193,6 +203,7 @@ function AddIdentifierForm({ party, cache, onClose, schemes }: FormProps) {
         fieldId={id('value')}
         label={I.value}
         required
+        help={chosenScheme === undefined ? undefined : schemeFormatText(chosenScheme)}
         value={draft.value}
         maxLength={50}
         autoComplete="off"

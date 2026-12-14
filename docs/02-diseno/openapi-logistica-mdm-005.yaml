@@ -1,0 +1,3627 @@
+openapi: 3.1.0
+info:
+  title: MDM — catálogos de operación logística (tipo de operación, régimen, contenedor, instituciones portuarias, clases IMO, naves y productos)
+  version: 0.12.0
+  summary: Contrato API-MDM-005 de mdm-api para el tipo de operación, el régimen, los catálogos de contenedor, las asociaciones puerto ↔ institución y las clases IMO, con la superficie de lectura de consumidores.
+  description: |
+    Documento máquina del contrato `API-MDM-005` 0.7.0 (Borrador): tipo de operación (OT-01 a OT-06), régimen (RG-01 a
+    RG-06), tipo, tamaño y tecnología de contenedor (CT, CZ y CX 01 a 06), asociaciones puerto ↔ institución portuaria
+    (PI-01 a PI-07), categorías IMO (DG-01 a DG-05), IMO (DD-01 a DD-06), importación de clases IMO en Excel (DI-01 a
+    DI-03), tipo de producto (PT-01 a PT-06) y tipo de embarque (ST-01 a ST-06) y la superficie de lectura de
+    consumidores IC-01 a IC-09. La prosa y el porqué de cada regla están en `contrato-api-logistica-mdm-005.es.md`; la norma en
+    organizacion_arch#ADR-0292 y ADR-0291 (aceptados en su rama de organizacion-arch y pendientes de fusión, G-1017).
+
+    Contenedor (§3.3 a §3.5): isReefer y feet quedan fijos tras la primera activación (409
+    logistics.container_type.reefer_locked y logistics.container_size.feet_locked, propuesta SU-API-LOG-02); feet es
+    un entero de 10 a 60 (422 validation.out_of_range, con estado 422 solo en esta API); teu se calcula (1 hasta 20
+    pies, 2 por encima) y enviarlo es 400 validation.field_not_allowed. Carga inicial sin activar y pendiente de
+    validar: tipos DV, HC, RF y RH (RF y RH refrigerados), tamaños 20 y 40, tecnologías CONV, CA y MA (G-1020).
+
+    Asociaciones puerto ↔ institución portuaria (§3.6, PROP-MDM-008, D-984): PI-01 a PI-07 e IC-06. Código compuesto
+    {UN/LOCODE}-{sufijo} (^[A-Z]{2}[A-Z2-9]{3}-[A-Z0-9][A-Z0-9-]{0,13}$), puerto e institución persistidos por id sin FK
+    entre esquemas, GISIS opcional, una asociación por par. A diferencia del resto, nace Active (D-984). PI-01 exige
+    filtro (422 validation.filter_required, ADR-0283); PI-03 no responde 304; PI-07 es una carga CSV todo o nada.
+
+    Clases IMO (§3.7 a §3.9, propuesta pendiente de organizacion_arch#ADR-0297 y la enmienda 1.3.0 de ADR-0291): excepción
+    al patrón de código, que solo se recorta; la categoría cumple ^[1-9]$ y el IMO ^[1-9](\.[1-6])?$ (el punto forma
+    parte del código y de la ruta: /logistics/dangerous-goods-divisions/2.1). Las nueve categorías no tienen alta a mano:
+    llegan por la siembra oficial (Reglamentación Modelo ONU, 9 categorías y 20 IMO, sin activar y pendientes de validar)
+    o por la importación. hasDivisions es fijo (enviarlo en DG-03 es 400 validation.field_not_allowed). El alta de un IMO
+    admite una categoría inactiva; activarlo la exige activa (409 logistics.dangerous_goods_class_inactive) y desactivar
+    una categoría con IMO activos es 409 logistics.dangerous_goods_class_in_use, sin cascada. Reglas del alta de un IMO,
+    en orden: 422 logistics.code_invalid, logistics.dangerous_goods_class_unknown,
+    logistics.dangerous_goods_division.class_mismatch, logistics.dangerous_goods_division.shape_mismatch y 409
+    logistics.code_not_unique. Importación en .xlsx como la carga masiva de UMS (ClosedXML 0.105.1, ADR-0242): plantilla,
+    previsualización y ejecución síncrona con la huella SHA-256 y la versión del catálogo esperadas (409
+    logistics.dangerous_goods_import.preview_stale); el libro ausente, sin firma, sin la hoja «Clases IMO» con su
+    cabecera, de más de 1 MB o de más de 500 filas es 422 logistics.dangerous_goods_import.file_invalid con detail.
+
+    Tipo de producto y tipo de embarque (§3.10 y §3.11, propuesta 0.7.0 del contrato, decisión del usuario del
+    2026-11-18 en el PR #266): trasladados desde SIL con las reglas de los catálogos de contenedor. El tipo de producto es
+    código, nombre y vigencia, sin marcas (peligroso, refrigerado, granel, perecible y sobredimensionado son de la carga
+    operativa). El tipo de embarque añade modality, una de ocho (422 logistics.shipment_type.modality_invalid), que se
+    puede cambiar. Carga inicial sin activar y pendiente de validar con los códigos que sembraba SIL: CONGELADO,
+    REFRIGERADO y SECO; FCL-FCL, LCL-LCL, FCL-LCL, BREAKBULK, RORO, CONS-AEREO y CONS-TERRESTRE.
+
+    Reglas comunes (§2): el código es la clave en la ruta, inmutable y no reutilizable; se normaliza con recorte y
+    mayúsculas invariantes y debe cumplir ^[A-Z0-9][A-Z0-9-]{0,19}$ (422 logistics.code_invalid); repetido, aunque
+    esté inactivo, 409 logistics.code_not_unique. Todo alta nace Inactive. Los valores sembrados nacen Inactive con
+    seeded true y su primera activación es su validación (firstActivatedAt y firstActivatedBy). PUT, activate y
+    deactivate exigen If-Match con el ETag del registro (428, 412, 400 si está mal formado). Los PUT llevan code en el
+    cuerpo; si difiere del de la ruta, 422 logistics.code_immutable. Cuerpos estrictos (400 validation.field_not_allowed).
+    Orden de evaluación 401, 403, 428, 400, 404, 412, 422, 409.
+
+    Superficie de consumidores (§4): IC-01 a IC-09 devuelven todas las filas, activas e inactivas, sin paginar, con
+    ETag fuerte "<catálogo>-<catalogVersion>" y 304; catalogVersion sube en la misma transacción que cualquier escritura
+    del catálogo (una escritura de régimen sube también la de IC-01, que lo lleva incrustado). Sin topic de Kafka (D-955).
+
+    Autenticación (§7): el intercambio de token de UMS no existe todavía (G-1018). Mientras tanto IC-01 a IC-09 se
+    autentican como el resto de la API, con el portador de MDM y logistics.read (supuesto configurable en
+    Logistics:Authorization, D-055 punto 1 y D-057). Permisos supuestos (§6, G-1019): logistics.read (L) y
+    logistics.maintain (M), declarados en x-required-permission.
+
+    0.7.0 (aditiva; ADR-0172 §2.5, decisiones del propietario del 2026-11-24, G-1465 y G-1466): todo Problem Details añade errorCode
+    (el Error.Code exacto; code no cambia y sigue siendo genérico en common.not_found, validation.failed y precondition.failed) y,
+    si hay reglas rotas, brokenRules [{ property, code, message }] (errors se conserva). detail es siempre un texto para la
+    persona, en español y sin términos técnicos (catálogo único de mdm-api).
+
+    0.8.0 (PROP-MDM-009, organizacion_arch#ADR-0301, D-1045): naves (VS-01 a VS-07, §3.12) y productos (PD-01 a PD-06, §3.13) como
+    agregados de MDM. La ruta lleva el Guid (vesselId, productId), no un código; nacen Active; VS-01 y PD-01 exigen filtro
+    (422 validation.filter_required, ADR-0283) y paginan por cursor en orden de nombre e Id. Permisos propios por mínimo
+    privilegio (DA-7): vessel.read, vessel.maintain, vessel.correct_identifier (VS-07), product.read y product.maintain. Cada
+    escritura de nave, producto, tipo de producto y tipo de embarque publica su estado por el outbox en mdm.vessel.state,
+    mdm.product.state, mdm.product-type.state y mdm.shipment-type.state (§4.1). IC-08 e IC-09 añaden mdmReferenceId, el Guid
+    determinista (UUID v5 del código) de cada tipo (aditivo).
+
+    0.11.0 (organizacion_arch#ADR-0291 1.5.0 D11, D-1048; aditiva): la asociación puerto ↔ institución portuaria deja de distribuirse
+    solo por API. Cada escritura de PI-02 a PI-07 publica su estado por el outbox en mdm.port-institution.state (§4.1), con un
+    Guid estable como clave: el UUID v5 del código (D-1052, decisión del propietario sobre lo que D11.3 deja al satélite; la regla
+    de ADR-0301 D5.4).
+    Cada fila de IC-06 añade ese Guid (mdmReferenceId) y la versión del registro (version), que es la sequence de su estado en el
+    topic, para la carga sin bróker del consumidor (D11.6). Sin operaciones nuevas.
+  contact:
+    name: Organización S.A.
+  license:
+    name: Propietaria — © Organización S.A.
+    identifier: LicenseRef-Organización-Proprietary
+servers:
+  - url: /api/v1
+    description: Prefijo común de mdm-api
+security:
+  - umsBearer: []
+tags:
+  - name: OperationTypes
+    description: Tipo de operación (0292-D1.1), versión propia por registro
+  - name: OperationRegimes
+    description: Régimen por país con su eje (0292-D3), versión propia por registro
+  - name: ContainerTypes
+    description: Tipo de contenedor con isReefer (0292-D1.2), versión propia por registro
+  - name: ContainerSizes
+    description: Tamaño de contenedor con pies y TEU calculado (0292-D1.3), versión propia por registro
+  - name: ContainerTechnologies
+    description: Tecnología de contenedor (0292-D1.4), versión propia por registro
+  - name: ProductTypes
+    description: Tipo de producto trasladado desde SIL (§3.10, propuesta 0.6.0), versión propia por registro
+  - name: ShipmentTypes
+    description: Tipo de embarque con su modalidad, trasladado desde SIL (§3.11, propuesta 0.6.0), versión propia por registro
+  - name: DangerousGoodsClasses
+    description: Categoría IMO (clase de peligro ONU 1 a 9), sin alta a mano; versión propia por registro
+  - name: DangerousGoodsDivisions
+    description: IMO (división n.m o la propia clase sin divisiones), versión propia por registro
+  - name: DangerousGoodsImports
+    description: Importación de clases IMO en Excel, con plantilla, previsualización y ejecución
+  - name: PortInstitutions
+    description: Asociación puerto ↔ institución portuaria (§3.6, PROP-MDM-008), versión propia por registro
+  - name: Vessels
+    description: Nave con su naviera (§3.12, organizacion_arch#ADR-0301 D2 y D3), identificada por su Guid; publica mdm.vessel.state
+  - name: Products
+    description: Producto con sus tipos (§3.13, ADR-0301 D4), identificado por su Guid; publica mdm.product.state
+  - name: InternalCatalogs
+    description: Lectura de sistema a sistema (0291-D2); no expuesta al navegador por el gateway (SU-API-LOG-04)
+
+paths:
+  /logistics/operation-types:
+    get:
+      tags: [OperationTypes]
+      operationId: listOperationTypes
+      summary: OT-01 Lista completa de tipos de operación
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión; asOf deja solo los vigentes ese día.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+        - name: asOf
+          in: query
+          description: Fecha civil (yyyy-MM-dd); mal formada, 400 validation.date_invalid.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Tipos de operación ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationTypeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [OperationTypes]
+      operationId: createOperationType
+      summary: OT-02 Alta en Inactive
+      description: |
+        Sin If-Match. regimeCode obligatorio y del catálogo (422 logistics.regime_unknown). Un régimen inactivo se puede asignar
+        (D-1062): el tipo nace Inactive y solo activarlo exige el régimen activo. validFrom nulo es vigente desde siempre. Con
+        active true nace activo en la misma escritura (atómico): con el régimen inactivo, 409 logistics.regime_inactive y no se crea.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOperationTypeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/operation-types/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [OperationTypes]
+      operationId: getOperationType
+      summary: OT-03 Ficha del tipo de operación
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationType' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [OperationTypes]
+      operationId: updateOperationType
+      summary: OT-04 Cambia name, regimeCode, sunatCode, validFrom y validTo
+      description: |
+        Se admite también desactivado. A un tipo inactivo se le asigna cualquier régimen del catálogo, también uno inactivo
+        (D-1062). Un tipo activo conserva su régimen aunque se haya desactivado (conservarlo no es elegirlo), pero elegirle otro
+        régimen inactivo es 409 logistics.regime_inactive: un tipo activo nunca queda con su régimen inactivo. Con active, el
+        estado cambia en la misma escritura (un ETag); activar un sembrado pendiente es validarlo y exige logistics.approve
+        (403 auth.forbidden). Si una regla falla no se guarda nada.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateOperationTypeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/operation-types/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [OperationTypes]
+      operationId: activateOperationType
+      summary: OT-05 Activa; exige régimen activo
+      description: |
+        Sin cuerpo. Sin régimen activo (también con el régimen por decidir de un sembrado) 409 logistics.regime_inactive;
+        ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación y exige
+        logistics.approve (403 auth.forbidden, D-1062).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/operation-types/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [OperationTypes]
+      operationId: deactivateOperationType
+      summary: OT-06 Desactiva; con motivo opcional
+      description: Ya inactivo, 409 logistics.already_inactive. El motivo se devuelve en deactivationReason mientras siga desactivado.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/operation-regimes:
+    get:
+      tags: [OperationRegimes]
+      operationId: listOperationRegimes
+      summary: RG-01 Regímenes por país
+      description: Sin paginar y exenta del filtro mínimo (D-090). Sin countryCode, los de todos los países; includeInactive vale true por omisión.
+      x-required-permission: logistics.read
+      parameters:
+        - name: countryCode
+          in: query
+          description: ISO 3166-1 alfa-2; mal formado, 400 validation.pattern_mismatch.
+          schema: { $ref: '#/components/schemas/CountryCode' }
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Regímenes ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationRegimeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [OperationRegimes]
+      operationId: createOperationRegime
+      summary: RG-02 Alta en Inactive
+      description: Sin If-Match. countryCode registrado y activo en Geografía (422 logistics.country_unknown) y fijo desde el alta.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateOperationRegimeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/operation-regimes/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [OperationRegimes]
+      operationId: getOperationRegime
+      summary: RG-03 Ficha del régimen
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationRegime' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [OperationRegimes]
+      operationId: updateOperationRegime
+      summary: RG-04 Cambia name, axis, validFrom y validTo
+      description: Se admite también desactivado. El país no se cambia (countryCode no se declara en este cuerpo).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateOperationRegimeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/operation-regimes/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [OperationRegimes]
+      operationId: activateOperationRegime
+      summary: RG-05 Activa el régimen
+      description: Sin cuerpo. Ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/operation-regimes/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [OperationRegimes]
+      operationId: deactivateOperationRegime
+      summary: RG-06 Desactiva el régimen
+      description: |
+        Sin cuerpo. Con tipos de operación activos que lo usan, 409 logistics.regime_has_active_types (D-1062; sustituye a
+        logistics.regime_in_use) con la extensión activeTypes, los códigos de esos tipos, para desactivarlos antes. La regla se
+        vuelve a comprobar dentro de la transacción; si salta ahí, activeTypes va vacío. Ya inactivo, 409 logistics.already_inactive.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/operation-types:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getOperationTypeCatalog
+      summary: IC-01 Tipos de operación con su régimen incrustado
+      description: Todas las filas, activas e inactivas, sin paginar ni filtrar (0291-D2.3). 304 sin leer las filas si If-None-Match coincide.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationTypeCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/operation-regimes:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getOperationRegimeCatalog
+      summary: IC-02 Regímenes de todos los países
+      description: Todas las filas, activas e inactivas, sin paginar ni filtrar. 304 sin leer las filas si If-None-Match coincide.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OperationRegimeCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-types:
+    get:
+      tags: [ContainerTypes]
+      operationId: listContainerTypes
+      summary: CT-01 Lista completa de tipos de contenedor
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerTypeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ContainerTypes]
+      operationId: createContainerType
+      summary: CT-02 Alta en Inactive
+      description: Sin If-Match. isReefer obligatorio; cambiarlo tras la primera activación, 409 logistics.container_type.reefer_locked.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateContainerTypeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-types/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [ContainerTypes]
+      operationId: getContainerType
+      summary: CT-03 Ficha
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerType' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ContainerTypes]
+      operationId: updateContainerType
+      summary: CT-04 Edición
+      description: Se admite también desactivado. isReefer obligatorio; cambiarlo tras la primera activación, 409 logistics.container_type.reefer_locked.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateContainerTypeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-types/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ContainerTypes]
+      operationId: activateContainerType
+      summary: CT-05 Activa
+      description: Sin cuerpo. Ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-types/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ContainerTypes]
+      operationId: deactivateContainerType
+      summary: CT-06 Desactiva
+      description: Sin cuerpo. Ya inactivo, 409 logistics.already_inactive. La fila sigue en IC con status Inactive (0291-D5).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-sizes:
+    get:
+      tags: [ContainerSizes]
+      operationId: listContainerSizes
+      summary: CZ-01 Lista completa de tamaños de contenedor
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerSizeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ContainerSizes]
+      operationId: createContainerSize
+      summary: CZ-02 Alta en Inactive
+      description: Sin If-Match. feet entero obligatorio de 10 a 60 (422 validation.out_of_range); cambiarlo tras la primera activación, 409 logistics.container_size.feet_locked. teu es calculado y enviarlo es 400 validation.field_not_allowed.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateContainerSizeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-sizes/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [ContainerSizes]
+      operationId: getContainerSize
+      summary: CZ-03 Ficha
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerSize' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ContainerSizes]
+      operationId: updateContainerSize
+      summary: CZ-04 Edición
+      description: Se admite también desactivado. feet entero obligatorio de 10 a 60 (422 validation.out_of_range); cambiarlo tras la primera activación, 409 logistics.container_size.feet_locked. teu es calculado y enviarlo es 400 validation.field_not_allowed.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateContainerSizeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-sizes/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ContainerSizes]
+      operationId: activateContainerSize
+      summary: CZ-05 Activa
+      description: Sin cuerpo. Ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-sizes/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ContainerSizes]
+      operationId: deactivateContainerSize
+      summary: CZ-06 Desactiva
+      description: Sin cuerpo. Ya inactivo, 409 logistics.already_inactive. La fila sigue en IC con status Inactive (0291-D5).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-technologies:
+    get:
+      tags: [ContainerTechnologies]
+      operationId: listContainerTechnologies
+      summary: CX-01 Lista completa de tecnologías de contenedor
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerTechnologyList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ContainerTechnologies]
+      operationId: createContainerTechnology
+      summary: CX-02 Alta en Inactive
+      description: Sin If-Match.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateContainerTechnologyRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-technologies/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [ContainerTechnologies]
+      operationId: getContainerTechnology
+      summary: CX-03 Ficha
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerTechnology' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ContainerTechnologies]
+      operationId: updateContainerTechnology
+      summary: CX-04 Edición
+      description: Se admite también desactivado.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateContainerTechnologyRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-technologies/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ContainerTechnologies]
+      operationId: activateContainerTechnology
+      summary: CX-05 Activa
+      description: Sin cuerpo. Ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/container-technologies/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ContainerTechnologies]
+      operationId: deactivateContainerTechnology
+      summary: CX-06 Desactiva
+      description: Sin cuerpo. Ya inactivo, 409 logistics.already_inactive. La fila sigue en IC con status Inactive (0291-D5).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/product-types:
+    get:
+      tags: [ProductTypes]
+      operationId: listProductTypes
+      summary: PT-01 Lista completa de tipos de producto (propuesta, 0.6.0)
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductTypeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ProductTypes]
+      operationId: createProductType
+      summary: PT-02 Alta en Inactive
+      description: Sin If-Match.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProductTypeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/product-types/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [ProductTypes]
+      operationId: getProductType
+      summary: PT-03 Ficha
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductType' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ProductTypes]
+      operationId: updateProductType
+      summary: PT-04 Edición
+      description: Se admite también desactivado.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProductTypeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/product-types/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ProductTypes]
+      operationId: activateProductType
+      summary: PT-05 Activa
+      description: Sin cuerpo. Ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/product-types/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ProductTypes]
+      operationId: deactivateProductType
+      summary: PT-06 Desactiva
+      description: Sin cuerpo. Ya inactivo, 409 logistics.already_inactive. La fila sigue en IC con status Inactive (0291-D5).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/shipment-types:
+    get:
+      tags: [ShipmentTypes]
+      operationId: listShipmentTypes
+      summary: ST-01 Lista completa de tipos de embarque (propuesta, 0.6.0)
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShipmentTypeList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [ShipmentTypes]
+      operationId: createShipmentType
+      summary: ST-02 Alta en Inactive
+      description: Sin If-Match.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateShipmentTypeRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/shipment-types/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [ShipmentTypes]
+      operationId: getShipmentType
+      summary: ST-03 Ficha
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShipmentType' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [ShipmentTypes]
+      operationId: updateShipmentType
+      summary: ST-04 Edición
+      description: Se admite también desactivado.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateShipmentTypeRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/shipment-types/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ShipmentTypes]
+      operationId: activateShipmentType
+      summary: ST-05 Activa
+      description: Sin cuerpo. Ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/shipment-types/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [ShipmentTypes]
+      operationId: deactivateShipmentType
+      summary: ST-06 Desactiva
+      description: Sin cuerpo. Ya inactivo, 409 logistics.already_inactive. La fila sigue en IC con status Inactive (0291-D5).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/container-types:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getContainerTypeCatalog
+      summary: IC-03 Tipos de contenedor
+      description: Todas las filas, activas e inactivas, sin paginar ni filtrar. 304 sin leer las filas si If-None-Match coincide.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerTypeCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/container-sizes:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getContainerSizeCatalog
+      summary: IC-04 Tamaños de contenedor, con su TEU calculado
+      description: Todas las filas, activas e inactivas, sin paginar ni filtrar. 304 sin leer las filas si If-None-Match coincide.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerSizeCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/container-technologies:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getContainerTechnologyCatalog
+      summary: IC-05 Tecnologías de contenedor
+      description: Todas las filas, activas e inactivas, sin paginar ni filtrar. 304 sin leer las filas si If-None-Match coincide.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContainerTechnologyCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/product-types:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getProductTypeCatalog
+      summary: IC-08 Tipos de producto (propuesta, 0.6.0)
+      description: Todas las filas, activas e inactivas, sin paginar ni filtrar. 304 sin leer las filas si If-None-Match coincide.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductTypeCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/shipment-types:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getShipmentTypeCatalog
+      summary: IC-09 Tipos de embarque, con su modalidad (propuesta, 0.6.0)
+      description: Todas las filas, activas e inactivas, sin paginar ni filtrar. 304 sin leer las filas si If-None-Match coincide.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShipmentTypeCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/port-institutions:
+    get:
+      tags: [PortInstitutions]
+      operationId: searchPortInstitutions
+      summary: PI-01 Consulta con filtro mínimo
+      description: |
+        ADR-0283: sin search, unLocode, institutionPartyId ni status responde 422 validation.filter_required. search (3 a 100)
+        coincide si el código empieza por el texto o si la descripción, el UN/LOCODE de la foto o el código de la institución
+        lo contienen, sin distinguir mayúsculas ni tildes. Por cursor, orden por código, sin total.
+      x-required-permission: logistics.read
+      parameters:
+        - { name: search, in: query, schema: { type: string, minLength: 3, maxLength: 100 } }
+        - { name: unLocode, in: query, schema: { type: string, pattern: '^[A-Z]{2}[A-Z2-9]{3}$' } }
+        - { name: institutionPartyId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, description: 'El nextCursor de la página anterior; opaco.', schema: { type: string } }
+      responses:
+        '200':
+          description: Página ordenada por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortInstitutionPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [PortInstitutions]
+      operationId: createPortInstitution
+      summary: PI-02 Alta (nace Active)
+      description: |
+        Sin If-Match. Sin code, el servidor lo arma con el UN/LOCODE vigente y el sufijo derivado de Party.Code; sin
+        description, «{puerto} – {institución}». 409 logistics.port_institution.duplicate si el par ya existe (también
+        inactivo), logistics.code_not_unique, logistics.port_institution.gisis_not_unique, port_inactive o
+        institution_not_eligible; 422 port_unknown, institution_unknown, code_invalid, code_port_mismatch, gisis_invalid
+        o gisis_port_mismatch.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreatePortInstitutionRequest' }
+      responses:
+        '201':
+          description: Asociación creada en Active.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogisticsCreatedResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/port-institutions/imports:
+    post:
+      tags: [PortInstitutions]
+      operationId: importPortInstitutions
+      summary: PI-07 Carga masiva desde CSV, todo o nada
+      description: |
+        Cuerpo text/csv UTF-8 (BOM opcional), máximo 1 MiB (413) y 1000 filas (400 validation.too_many_rows). Cabecera
+        exacta unLocode,institutionCode,code,description,gisisNumber. Texto no confiable: una celda de texto libre que
+        empiece por =, +, -, @, tabulador o retorno de carro se rechaza (validation.formula_not_allowed). Con dryRun o con
+        algún error no se escribe nada; sin errores, todas las filas se crean activas en una transacción. Con errores y
+        dryRun=false, 422 logistics.port_institution.import_invalid con el mismo informe.
+      x-required-permission: logistics.maintain
+      parameters:
+        - { name: dryRun, in: query, schema: { type: boolean, default: false } }
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema: { type: string, maxLength: 1048576 }
+      responses:
+        '200':
+          description: Informe de la validación o de la carga.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortInstitutionImportReport' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422':
+          description: logistics.port_institution.import_invalid; Problem Details con el informe en report.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ProblemDetails'
+                  - type: object
+                    properties:
+                      report:
+                        $ref: '#/components/schemas/PortInstitutionImportReport'
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/port-institutions/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    get:
+      tags: [PortInstitutions]
+      operationId: getPortInstitution
+      summary: PI-03 Ficha
+      description: El ETag es la versión del registro y sirve para If-Match. Sin 304, porque la ficha incluye nombres y estados de otros esquemas.
+      x-required-permission: logistics.read
+      responses:
+        '200':
+          description: Ficha con auditoría.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortInstitutionDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [PortInstitutions]
+      operationId: updatePortInstitution
+      summary: PI-04 Cambia la descripción y el GISIS
+      description: portPlaceId e institutionPartyId no se editan (400 validation.field_not_allowed); code distinto del de la ruta, 422 logistics.code_immutable.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdatePortInstitutionRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/port-institutions/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [PortInstitutions]
+      operationId: activatePortInstitution
+      summary: PI-05 Reactiva
+      description: Sin cuerpo. Exige puerto activo, institución elegible y GISIS libre entre activas (409). Ya activa, 409 logistics.already_active.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/port-institutions/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CodePath'
+    post:
+      tags: [PortInstitutions]
+      operationId: deactivatePortInstitution
+      summary: PI-06 Desactiva
+      description: Sin cuerpo. Ya inactiva, 409 logistics.already_inactive. Sigue en IC-06 con status Inactive.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/port-institutions:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getPortInstitutionCatalog
+      summary: IC-06 Asociaciones puerto ↔ institución portuaria
+      description: |
+        Todas las filas, activas e inactivas, sin paginar ni filtrar; 304 sin leer las filas si If-None-Match coincide. status
+        es solo el de la asociación: el consumidor valida la elegibilidad de la institución y el estado del puerto con sus
+        fuentes. Solo para la suite (UN/LOCODE InternalOnly, D-055). Desde la 0.11.0 la asociación también se publica en
+        mdm.port-institution.state (organizacion_arch#ADR-0291 1.5.0 D11): IC-06 queda para la consulta puntual y la carga sin bróker.
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PortInstitutionCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-classes:
+    get:
+      tags: [DangerousGoodsClasses]
+      operationId: listDangerousGoodsClasses
+      summary: DG-01 Lista completa de categorías IMO
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión. No hay alta a mano (§3.7).
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Ordenadas por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DangerousGoodsClassList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-classes/{code}:
+    parameters:
+      - $ref: '#/components/parameters/DangerousGoodsCodePath'
+    get:
+      tags: [DangerousGoodsClasses]
+      operationId: getDangerousGoodsClass
+      summary: DG-02 Ficha
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha con sus contadores de IMO; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DangerousGoodsClass' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [DangerousGoodsClasses]
+      operationId: updateDangerousGoodsClass
+      summary: DG-03 Edición de nombre, descripción y vigencia
+      description: Se admite también desactivada. code obligatorio e igual al de la ruta (422 logistics.code_immutable). hasDivisions no se declara (400 validation.field_not_allowed).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDangerousGoodsClassRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-classes/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/DangerousGoodsCodePath'
+    post:
+      tags: [DangerousGoodsClasses]
+      operationId: activateDangerousGoodsClass
+      summary: DG-04 Activa
+      description: Sin cuerpo. Ya activa, 409 logistics.already_active. La primera activación de un sembrado es su validación. No activa sus IMO.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-classes/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/DangerousGoodsCodePath'
+    post:
+      tags: [DangerousGoodsClasses]
+      operationId: deactivateDangerousGoodsClass
+      summary: DG-05 Desactiva; con motivo opcional
+      description: Con IMO activos, 409 logistics.dangerous_goods_class_in_use (sin cascada); ya inactiva, 409 logistics.already_inactive. El motivo se devuelve en deactivationReason.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-divisions:
+    get:
+      tags: [DangerousGoodsDivisions]
+      operationId: listDangerousGoodsDivisions
+      summary: DD-01 Lista completa de IMO, o de una categoría
+      description: Sin paginar y exenta del filtro mínimo (D-090). includeInactive vale true por omisión; classCode filtra por la categoría exacta.
+      x-required-permission: logistics.read
+      parameters:
+        - name: classCode
+          in: query
+          required: false
+          description: Categoría exacta, ^[1-9]$; otro valor, 400 validation.pattern_mismatch.
+          schema: { type: string, pattern: '^[1-9]$' }
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Ordenados por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DangerousGoodsDivisionList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [DangerousGoodsDivisions]
+      operationId: createDangerousGoodsDivision
+      summary: DD-02 Alta en Inactive
+      description: |
+        Sin If-Match. Admite una categoría inactiva. Reglas en orden: código fuera de ^[1-9](\.[1-6])?$, 422
+        logistics.code_invalid; classCode vacío o desconocido, 422 logistics.dangerous_goods_class_unknown; código que no
+        empieza por classCode, 422 logistics.dangerous_goods_division.class_mismatch; forma que no casa con hasDivisions,
+        422 logistics.dangerous_goods_division.shape_mismatch; ya existe, 409 logistics.code_not_unique.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateDangerousGoodsDivisionRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/LogisticsCreated' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-divisions/{code}:
+    parameters:
+      - $ref: '#/components/parameters/DangerousGoodsCodePath'
+    get:
+      tags: [DangerousGoodsDivisions]
+      operationId: getDangerousGoodsDivision
+      summary: DD-03 Ficha
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Ficha; ETag es la versión del registro.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DangerousGoodsDivision' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [DangerousGoodsDivisions]
+      operationId: updateDangerousGoodsDivision
+      summary: DD-04 Edición de nombre, descripción y vigencia
+      description: Se admite también desactivado. code obligatorio; code o classCode distintos de los registrados, 422 logistics.code_immutable.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateDangerousGoodsDivisionRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-divisions/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/DangerousGoodsCodePath'
+    post:
+      tags: [DangerousGoodsDivisions]
+      operationId: activateDangerousGoodsDivision
+      summary: DD-05 Activa; exige su categoría activa
+      description: Sin cuerpo. Categoría inactiva, 409 logistics.dangerous_goods_class_inactive; ya activo, 409 logistics.already_active. La primera activación de un sembrado es su validación.
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-divisions/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/DangerousGoodsCodePath'
+    post:
+      tags: [DangerousGoodsDivisions]
+      operationId: deactivateDangerousGoodsDivision
+      summary: DD-06 Desactiva; con motivo opcional
+      description: Ya inactivo, 409 logistics.already_inactive. La fila sigue en IC-07 con status Inactive (0291-D5).
+      x-required-permission: logistics.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-imports/template:
+    get:
+      tags: [DangerousGoodsImports]
+      operationId: getDangerousGoodsImportTemplate
+      summary: DI-01 Plantilla .xlsx con las filas actuales
+      description: Hoja «Clases IMO» con la cabecera del contrato, las categorías y sus IMO actuales, las columnas de código y fecha como texto y validación por lista en kind y hasDivisions.
+      x-required-permission: logistics.maintain
+      responses:
+        '200':
+          description: El libro.
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-imports/preview:
+    post:
+      tags: [DangerousGoodsImports]
+      operationId: previewDangerousGoodsImport
+      summary: DI-02 Previsualiza el libro sin escribir nada
+      description: |
+        Devuelve la huella SHA-256 del archivo, la versión del catálogo y el desenlace de cada fila. Libro ausente, sin
+        firma .xlsx, sin la hoja o con la cabecera distinta, de más de 1 MB o de más de 500 filas: 422
+        logistics.dangerous_goods_import.file_invalid con detail.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/DangerousGoodsImportPreviewForm' }
+      responses:
+        '200':
+          description: Informe de la previsualización (applied false).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DangerousGoodsImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/dangerous-goods-imports/execute:
+    post:
+      tags: [DangerousGoodsImports]
+      operationId: executeDangerousGoodsImport
+      summary: DI-03 Aplica el libro previsualizado (síncrona)
+      description: |
+        Exige expectedSha256 y expectedCatalogVersion de DI-02 (sin alguno, 400 validation.failed); si el archivo o el
+        catálogo cambiaron, 409 logistics.dangerous_goods_import.preview_stale y no se escribe nada. Todo o nada (D-1070):
+        con alguna fila REJECTED no se escribe nada; si no, aplica primero las categorías y luego los IMO en una sola
+        transacción, y si una fila falla al aplicarse se revierte el libro entero (esa fila REJECTED, las demás SKIPPED).
+        Si no se aplicó nada, 422 logistics.dangerous_goods_import.import_invalid con el informe por fila en report
+        (applied false), como PI-07. No activa, no desactiva ni borra. catalogVersion es la del catálogo tras aplicar.
+      x-required-permission: logistics.maintain
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/DangerousGoodsImportExecuteForm' }
+      responses:
+        '200':
+          description: Informe de la ejecución (applied true).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DangerousGoodsImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          description: |
+            logistics.dangerous_goods_import.file_invalid (el libro), o logistics.dangerous_goods_import.import_invalid
+            (D-1070): no se aplicó nada y el informe por fila va en report.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ProblemDetails'
+                  - type: object
+                    properties:
+                      report:
+                        $ref: '#/components/schemas/DangerousGoodsImportResult'
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /internal/catalogs/dangerous-goods-divisions:
+    get:
+      tags: [InternalCatalogs]
+      operationId: getDangerousGoodsDivisionCatalog
+      summary: IC-07 IMO, con su categoría incrustada
+      description: |
+        Todos los IMO, activos e inactivos, sin paginar ni filtrar. catalogVersion sube con cualquier escritura de una
+        categoría o de un IMO. El consumidor ofrece un IMO solo si él y su categoría están Active y vigentes «hoy».
+      x-required-permission: logistics.read
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatchCatalog'
+      responses:
+        '200':
+          description: Catálogo completo.
+          headers:
+            ETag: { $ref: '#/components/headers/CatalogETag' }
+            Cache-Control: { $ref: '#/components/headers/CatalogCacheControl' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DangerousGoodsCatalog' }
+        '304': { $ref: '#/components/responses/CatalogNotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/vessels:
+    get:
+      tags: [Vessels]
+      operationId: searchVessels
+      summary: VS-01 Consulta con filtro mínimo
+      description: |
+        ADR-0283: cuentan search (3 a 100: el IMO empieza o el nombre contiene, sin mayúsculas ni tildes), imoNumber,
+        shippingLinePartyId, flagCountryCode o shippingLineEligibility=ineligible (naves cuya naviera no está Active con el rol
+        SHIPPING_LINE vigente: la lista del Responsable de MDM, ADR-0301 D3.7). status solo no cuenta. Sin ninguno, 422
+        validation.filter_required. Por cursor, orden por nombre e Id, sin total. Nombres de país y naviera resueltos al leer.
+      x-required-permission: vessel.read
+      parameters:
+        - { name: search, in: query, schema: { type: string, minLength: 3, maxLength: 100 } }
+        - { name: imoNumber, in: query, schema: { type: string, pattern: '^[0-9]{7}$' } }
+        - { name: shippingLinePartyId, in: query, schema: { type: string, format: uuid } }
+        - { name: flagCountryCode, in: query, schema: { type: string, pattern: '^[A-Za-z]{2}$' } }
+        - { name: shippingLineEligibility, in: query, schema: { type: string, enum: [ineligible] } }
+        - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, description: 'El nextCursor de la página anterior; opaco.', schema: { type: string } }
+      responses:
+        '200':
+          description: Página ordenada por nombre e Id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VesselPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Vessels]
+      operationId: createVessel
+      summary: VS-02 Alta (nace Active)
+      description: |
+        Sin If-Match. Nace Active (DA-4). 422 logistics.vessel.imo_invalid (siete dígitos con dígito de control),
+        flag_unknown, shipping_line_unknown, call_sign_invalid o mmsi_invalid; 409 logistics.vessel.imo_not_unique (activa o
+        inactiva) o shipping_line_not_eligible (la naviera no está Active con SHIPPING_LINE vigente hoy en Lima). Publica
+        mdm.vessel.state en la misma transacción.
+      x-required-permission: vessel.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateVesselRequest' }
+      responses:
+        '201':
+          description: Creado en Active. Location apunta a la ficha por su Guid; ETag es la versión 1.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VesselCreatedResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/vessels/{vesselId}:
+    parameters:
+      - $ref: '#/components/parameters/VesselIdPath'
+    get:
+      tags: [Vessels]
+      operationId: getVessel
+      summary: VS-03 Ficha
+      description: El ETag es la versión del registro y sirve para If-Match. Sin 304, porque la ficha incluye nombres y estados de otros esquemas.
+      x-required-permission: vessel.read
+      responses:
+        '200':
+          description: Ficha con auditoría.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VesselDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Vessels]
+      operationId: updateVessel
+      summary: VS-04 Cambia lo editable
+      description: |
+        Cambia name, flagCountryCode, shippingLinePartyId, callSign y mmsi; se admite también desactivada. imoNumber es
+        opcional y, si llega distinto del guardado, 422 logistics.vessel.imo_immutable (se corrige con VS-07). La bandera y la
+        naviera solo se validan si cambian: conservar una naviera que perdió el rol se admite (DA-9); cambiar a una no elegible
+        es 409 shipping_line_not_eligible. Cambiar de naviera escribe la nave, nunca la Party.
+      x-required-permission: vessel.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateVesselRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/vessels/{vesselId}/activate:
+    parameters:
+      - $ref: '#/components/parameters/VesselIdPath'
+    post:
+      tags: [Vessels]
+      operationId: activateVessel
+      summary: VS-05 Reactiva
+      description: Sin cuerpo. Exige la naviera Active con SHIPPING_LINE vigente hoy (409 logistics.vessel.shipping_line_not_eligible). Ya activa, 409 logistics.already_active.
+      x-required-permission: vessel.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/vessels/{vesselId}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/VesselIdPath'
+    post:
+      tags: [Vessels]
+      operationId: deactivateVessel
+      summary: VS-06 Desactiva
+      description: Sin cuerpo. Ya inactivo, 409 logistics.already_inactive. Nunca se borra; publica su estado Inactive.
+      x-required-permission: vessel.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/vessels/{vesselId}/imo-correction:
+    parameters:
+      - $ref: '#/components/parameters/VesselIdPath'
+    post:
+      tags: [Vessels]
+      operationId: correctVesselImo
+      summary: VS-07 Corrige el IMO con un motivo
+      description: |
+        Solo el Responsable de MDM (vessel.correct_identifier, DA-5). Aplica las reglas del alta (422
+        logistics.vessel.imo_invalid, 409 imo_not_unique) y deja el IMO anterior y el motivo en la ficha. La clave del topic no
+        cambia: es el Guid (ADR-0301 D2.3). Corregir al mismo IMO no cambia nada.
+      x-required-permission: vessel.correct_identifier
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectVesselImoRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/products:
+    get:
+      tags: [Products]
+      operationId: searchProducts
+      summary: PD-01 Consulta con filtro mínimo
+      description: |
+        ADR-0283: cuentan search (3 a 100: el código o la subpartida empiezan, el nombre contiene), productTypeCode,
+        withoutProductTypes=true (sin ningún tipo activo; lo usa la carga sin bróker de SIL), hsCode o dangerousGoodsDivisionCode.
+        status solo no cuenta. Sin ninguno, 422 validation.filter_required. Por cursor, orden por nombre e Id, sin total.
+      x-required-permission: product.read
+      parameters:
+        - { name: search, in: query, schema: { type: string, minLength: 3, maxLength: 100 } }
+        - { name: productTypeCode, in: query, schema: { type: string, maxLength: 20 } }
+        - { name: withoutProductTypes, in: query, schema: { type: boolean } }
+        - { name: hsCode, in: query, description: 'Diez dígitos; admite puntos y espacios.', schema: { type: string, maxLength: 20 } }
+        - { name: dangerousGoodsDivisionCode, in: query, schema: { type: string, pattern: '^[1-9](\.[1-6])?$' } }
+        - { name: status, in: query, schema: { type: string, enum: [active, inactive] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: cursor, in: query, description: 'El nextCursor de la página anterior; opaco.', schema: { type: string } }
+      responses:
+        '200':
+          description: Página ordenada por nombre e Id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [Products]
+      operationId: createProduct
+      summary: PD-02 Alta (nace Active)
+      description: |
+        Sin If-Match. Nace Active (DA-4). Reglas en este orden: 422 logistics.code_invalid, logistics.product.hs_code_invalid,
+        product_types_invalid, product_type_unknown, product_type_inactive (solo los tipos nuevos), temperature_invalid,
+        dangerous_goods_division_unknown, dangerous_goods_division_inactive, un_number_invalid, weight_invalid,
+        volume_invalid, unit_unknown, unit_inactive; después 409 logistics.code_not_unique. Publica mdm.product.state.
+      x-required-permission: product.maintain
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateProductRequest' }
+      responses:
+        '201':
+          description: Creado en Active. Location apunta a la ficha por su Guid; ETag es la versión 1.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductCreatedResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/products/{productId}:
+    parameters:
+      - $ref: '#/components/parameters/ProductIdPath'
+    get:
+      tags: [Products]
+      operationId: getProduct
+      summary: PD-03 Ficha
+      description: El ETag es la versión del registro y sirve para If-Match. Sin 304, porque la ficha incluye nombres y estados de otros esquemas.
+      x-required-permission: product.read
+      responses:
+        '200':
+          description: Ficha con auditoría.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Products]
+      operationId: updateProduct
+      summary: PD-04 Cambia lo editable
+      description: |
+        Cambia todo salvo code (distinto del guardado: 422 logistics.code_immutable); se admite también desactivado. Un tipo
+        que el producto ya tenía se conserva aunque se haya desactivado; el que se quita queda Inactive en la relación. La
+        división y la unidad se validan solo si cambian.
+      x-required-permission: product.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateProductRequest' }
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/products/{productId}/activate:
+    parameters:
+      - $ref: '#/components/parameters/ProductIdPath'
+    post:
+      tags: [Products]
+      operationId: activateProduct
+      summary: PD-05 Reactiva
+      description: Sin cuerpo. Ya activo, 409 logistics.already_active.
+      x-required-permission: product.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /logistics/products/{productId}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/ProductIdPath'
+    post:
+      tags: [Products]
+      operationId: deactivateProduct
+      summary: PD-06 Desactiva
+      description: Sin cuerpo. Ya inactivo, 409 logistics.already_inactive. Nunca se borra; publica su estado Inactive.
+      x-required-permission: product.maintain
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    umsBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Portador JWT RS256 de MDM validado contra el JWKS de UMS (ADR-0157). Permisos logistics.* supuestos (G-1019).
+
+  headers:
+    ETag:
+      description: Versión entera fuerte del registro, entre comillas.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"4"'
+    CatalogETag:
+      description: ETag fuerte y opaco del catálogo, "<catálogo>-<catalogVersion>" (0291-D5.1).
+      schema: { type: string, pattern: '^"[a-z-]+-[1-9][0-9]*"$' }
+      example: '"operation-types-18"'
+    CatalogCacheControl:
+      description: private, max-age=0, must-revalidate.
+      schema: { type: string }
+    Location:
+      description: URL del registro creado.
+      schema: { type: string, format: uri-reference }
+
+  parameters:
+    VesselIdPath:
+      name: vesselId
+      in: path
+      required: true
+      description: Guid de la nave (MDMReferenceId); otro, 404.
+      schema: { type: string, format: uuid }
+    ProductIdPath:
+      name: productId
+      in: path
+      required: true
+      description: Guid del producto (MDMReferenceId); otro, 404.
+      schema: { type: string, format: uuid }
+    CodePath:
+      name: code
+      in: path
+      required: true
+      description: Código exacto del registro (sin normalizar); otro, 404.
+      schema: { $ref: '#/components/schemas/StoredCode' }
+    DangerousGoodsCodePath:
+      name: code
+      in: path
+      required: true
+      description: Código exacto de la categoría (1) o del IMO (2.1); otro, 404.
+      schema: { $ref: '#/components/schemas/DangerousGoodsStoredCode' }
+    IncludeInactive:
+      name: includeInactive
+      in: query
+      description: true o false; otro valor, 400 validation.boolean_invalid.
+      schema: { type: boolean, default: true }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: ETag vigente del registro. Ausente, vacío o * → 428; mal formado → 400; distinto → 412.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"4"'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Si coincide con el ETag del registro (comparación débil) o es *, responde 304.
+      schema: { type: string }
+    IfNoneMatchCatalog:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Si coincide con el ETag del catálogo o es *, responde 304 sin leer las filas.
+      schema: { type: string }
+      example: '"operation-types-17"'
+
+  responses:
+    LogisticsCreated:
+      description: Registro creado en Inactive. Location apunta a la ficha por el código normalizado; ETag es la versión del registro.
+      headers:
+        Location: { $ref: '#/components/headers/Location' }
+        ETag: { $ref: '#/components/headers/ETag' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/LogisticsCreatedResponse' }
+    NoContent:
+      description: Escritura correcta; devuelve el ETag nuevo del registro.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    NotModified:
+      description: If-None-Match coincide; sin cuerpo.
+      headers:
+        ETag: { $ref: '#/components/headers/ETag' }
+    CatalogNotModified:
+      description: If-None-Match coincide con la versión del catálogo; sin cuerpo.
+      headers:
+        ETag: { $ref: '#/components/headers/CatalogETag' }
+    BadRequest:
+      description: validation.failed (con errors) o request.malformed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example:
+            type: /problems/validation-failed
+            title: La solicitud no es válida
+            status: 400
+            detail: Corrige el campo indicado en errors y reintenta.
+            instance: /api/v1/logistics/operation-types
+            code: validation.failed
+            errors:
+              regimeCode: [validation.required]
+    Unauthorized:
+      description: auth.unauthenticated o auth.user_required.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Forbidden:
+      description: auth.forbidden; sin el permiso de la operación (supuesto, G-1019).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    NotFound:
+      description: common.not_found; el registro de la ruta no existe.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: Conflicto con el estado o con la unicidad.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/ConflictCode' }
+          example:
+            type: /problems/logistics-code-not-unique
+            title: Conflicto con el estado actual
+            status: 409
+            detail: La operación choca con el estado actual del recurso o con otro dato.
+            instance: /api/v1/logistics/operation-types
+            code: logistics.code_not_unique
+    UnprocessableContent:
+      description: Valor que el catálogo o una regla sin estado no admite.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/UnprocessableCode' }
+    PreconditionFailed:
+      description: precondition.failed; la versión cambió.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    PreconditionRequired:
+      description: precondition.required; falta If-Match.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    UnsupportedMediaType:
+      description: request.unsupported_media_type.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    PayloadTooLarge:
+      description: El cuerpo supera 1 MiB (PI-07).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    InternalError:
+      description: server.unexpected_error.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    LogisticsCode:
+      type: string
+      description: Se normaliza (recorte y mayúsculas invariantes) y debe cumplir ^[A-Z0-9][A-Z0-9-]{0,19}$ (422 logistics.code_invalid).
+      minLength: 1
+      maxLength: 20
+    StoredCode:
+      type: string
+      description: Código tal como se guarda (inmutable).
+      minLength: 1
+      maxLength: 20
+      pattern: '^[A-Z0-9][A-Z0-9_-]{0,19}$'
+    CountryCode:
+      type: string
+      description: ISO 3166-1 alfa-2.
+      pattern: '^[A-Z]{2}$'
+      minLength: 2
+      maxLength: 2
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    Axis:
+      type: string
+      description: |
+        Eje del régimen (0292-D3.1). Enumeración ABIERTA para el consumidor: ignora un eje que no conoce. La escritura
+        solo admite CUSTOMS y COMMERCIAL (400 validation.value_invalid).
+      examples: [CUSTOMS, COMMERCIAL]
+    Status:
+      type: string
+      enum: [Active, Inactive]
+    SunatCode:
+      type: [string, 'null']
+      description: Opcional y no verificado contra la tabla oficial (0292-D3.3, G-1020). Se recorta y pasa a mayúsculas; ^[A-Z0-9]{1,10}$.
+      maxLength: 10
+    Actor:
+      type: string
+      description: Claim sub del portador.
+      maxLength: 200
+    Version:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Versión del registro; igual al ETag sin comillas.
+    ProblemDetails:
+      type: object
+      description: RFC 9457 con las extensiones code y errorCode; detail es siempre un texto para la persona, en español.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference, description: 'Caso del error: /problems/<code en kebab>.' }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        transactionId:
+          type: string
+          pattern: '^TX-[0-9]{4}-[0-9A-Z]{8}$'
+          description: Localizador legible de la transacción (ADR-0096 §2.2).
+        code:
+          type: string
+          description: Código estable de negocio o transversal.
+        errorCode:
+          type: string
+          description: El código exacto del fallo (Error.Code, ADR-0172 §2.5, G-1465). Coincide con code salvo donde code es genérico (common.not_found, validation.failed, precondition.failed). Para el cliente y soporte; no se muestra a la persona. En un 500 vale server.unexpected_error, y el código interno no se publica y queda en la traza del servidor.
+          examples: [logistics.operation_type.not_found, logistics.code_not_unique]
+        brokenRules:
+          type: array
+          description: Las reglas rotas que explican el fallo (ADR-0172 §2.5, G-1466), una por regla. Cuando el cuerpo trae errors, repite sus campos y códigos con el texto para la persona; una regla de datos lleva el código del fallo. Ausente si no hay reglas rotas.
+          items:
+            type: object
+            required: [property, code, message]
+            properties:
+              property: { type: string, description: 'Campo de la petición o dato al que se refiere la regla.' }
+              code: { type: string, description: 'Código de la regla o, en una regla de datos, el del fallo.' }
+              message: { type: string, description: 'Texto para la persona, en español; del mismo catálogo que detail.' }
+        requiredFilters:
+          type: array
+          items: { type: string }
+          description: En 422 validation.filter_required (PI-01, ADR-0283 D2), los filtros que valen.
+        minLength:
+          type: integer
+          description: En 422 validation.filter_required de PI-01, longitud mínima de search para contar como filtro.
+        maxLimit:
+          type: integer
+          description: En 422 validation.limit_out_of_range, el máximo de limit (200).
+        activeTypes:
+          type: array
+          items: { type: string }
+          description: En 409 logistics.regime_has_active_types (RG-06, D-1062), los códigos de los tipos de operación activos que usan el régimen; vacío si lo detectó la guarda de la transacción.
+        errors:
+          type: object
+          description: En validation.failed; un único campo con la lista de códigos validation.*.
+          additionalProperties:
+            type: array
+            items: { type: string }
+    ConflictCode:
+      type: string
+      enum:
+        - logistics.code_not_unique
+        - logistics.regime_inactive
+        - logistics.regime_has_active_types
+        - logistics.already_active
+        - logistics.already_inactive
+        - logistics.container_type.reefer_locked
+        - logistics.container_size.feet_locked
+        - logistics.port_institution.duplicate
+        - logistics.port_institution.port_inactive
+        - logistics.port_institution.institution_not_eligible
+        - logistics.port_institution.gisis_not_unique
+        - logistics.dangerous_goods_class_inactive
+        - logistics.dangerous_goods_class_in_use
+        - logistics.dangerous_goods_import.preview_stale
+        - logistics.vessel.imo_not_unique
+        - logistics.vessel.shipping_line_not_eligible
+    UnprocessableCode:
+      type: string
+      enum:
+        - logistics.code_invalid
+        - logistics.code_immutable
+        - logistics.regime_unknown
+        - logistics.country_unknown
+        - logistics.shipment_type.modality_invalid
+        - validation.out_of_range
+        - validation.filter_required
+        - validation.limit_out_of_range
+        - logistics.port_institution.port_unknown
+        - logistics.port_institution.institution_unknown
+        - logistics.port_institution.code_port_mismatch
+        - logistics.port_institution.gisis_invalid
+        - logistics.port_institution.gisis_port_mismatch
+        - logistics.port_institution.import_invalid
+        - logistics.dangerous_goods_class_unknown
+        - logistics.dangerous_goods_division.class_mismatch
+        - logistics.dangerous_goods_division.shape_mismatch
+        - logistics.dangerous_goods_import.file_invalid
+        - logistics.dangerous_goods_import.import_invalid
+        - logistics.vessel.imo_invalid
+        - logistics.vessel.imo_immutable
+        - logistics.vessel.flag_unknown
+        - logistics.vessel.shipping_line_unknown
+        - logistics.vessel.call_sign_invalid
+        - logistics.vessel.mmsi_invalid
+        - logistics.product.hs_code_invalid
+        - logistics.product.product_types_invalid
+        - logistics.product.product_type_unknown
+        - logistics.product.product_type_inactive
+        - logistics.product.temperature_invalid
+        - logistics.product.dangerous_goods_division_unknown
+        - logistics.product.dangerous_goods_division_inactive
+        - logistics.product.un_number_invalid
+        - logistics.product.unit_unknown
+        - logistics.product.unit_inactive
+        - logistics.product.weight_invalid
+        - logistics.product.volume_invalid
+
+    Audit:
+      type: object
+      required: [createdAt, createdBy, updatedAt, updatedBy]
+      properties:
+        createdAt: { type: string, format: date-time }
+        createdBy: { $ref: '#/components/schemas/Actor' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'], maxLength: 200 }
+    Validation:
+      type: object
+      required: [seeded, firstActivatedAt, firstActivatedBy]
+      properties:
+        seeded:
+          type: boolean
+          description: De la carga inicial; pendiente de validar hasta su primera activación (§2, decisión del propietario del 2026-11-03).
+        firstActivatedAt: { type: [string, 'null'], format: date-time }
+        firstActivatedBy: { type: [string, 'null'], maxLength: 200 }
+
+    OperationType:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, mdmReferenceId, name, regimeCode, sunatCode, validFrom, validTo, status, deactivationReason, version]
+          properties:
+            code: { $ref: '#/components/schemas/StoredCode' }
+            mdmReferenceId: { type: string, format: uuid, description: 'MDMReferenceId determinista del tipo de operación (UUID v5 del código sobre 4f3c9a5e-1d2b-4b7a-9c61-6d6d0a000004, organizacion_arch#ADR-0305 D3; 0.15.0 §3.1): su única identidad en MDM. EXPO → e706ddc8-0d61-5ae4-a677-2fbd62ef4163.' }
+            name: { $ref: '#/components/schemas/Name' }
+            regimeCode:
+              type: [string, 'null']
+              maxLength: 20
+              description: null solo en un sembrado con el régimen por decidir (TRANSPORTE y DISTRIBUCION, G-1020).
+            sunatCode: { $ref: '#/components/schemas/SunatCode' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            status: { $ref: '#/components/schemas/Status' }
+            deactivationReason:
+              type: [string, 'null']
+              maxLength: 500
+              description: Motivo opcional de OT-06 mientras está desactivado (propuesta; el contrato no dice dónde se lee).
+            version: { $ref: '#/components/schemas/Version' }
+    OperationTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OperationType' }
+    UpdateOperationTypeRequest:
+      type: object
+      required: [code, name, regimeCode]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        regimeCode: { type: string, minLength: 1, maxLength: 20 }
+        sunatCode: { $ref: '#/components/schemas/SunatCode' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date, description: '≥ validFrom (400 validation.valid_to_before_valid_from).' }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos en una sola transacción, con un solo ETag; si una regla lo impide (409 logistics.regime_inactive, 409 logistics.regime_has_active_types, 403 auth.forbidden al validar un sembrado sin logistics.approve) no se guarda nada. Ausente, no cambia el estado.'
+      example: { code: EXPO, name: Exportación, regimeCode: EXPORT, sunatCode: null, validFrom: '2026-11-01', validTo: null }
+    CreateOperationTypeRequest:
+      type: object
+      required: [code, name, regimeCode]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/LogisticsCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        regimeCode: { type: string, minLength: 1, maxLength: 20 }
+        sunatCode: { $ref: '#/components/schemas/SunatCode' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos en una sola transacción, con un solo ETag; si una regla lo impide (409 logistics.regime_inactive, 409 logistics.regime_has_active_types, 403 auth.forbidden al validar un sembrado sin logistics.approve) no se guarda nada. Ausente, no cambia el estado.'
+      example: { code: EXPO, name: Exportación, regimeCode: EXPORT, sunatCode: null, validFrom: '2026-11-01', validTo: null }
+
+    OperationRegime:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, name, countryCode, axis, validFrom, validTo, status, version]
+          properties:
+            code: { $ref: '#/components/schemas/StoredCode' }
+            name: { $ref: '#/components/schemas/Name' }
+            countryCode: { $ref: '#/components/schemas/CountryCode' }
+            axis: { $ref: '#/components/schemas/Axis' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+    OperationRegimeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OperationRegime' }
+    UpdateOperationRegimeRequest:
+      type: object
+      required: [code, name, axis]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        axis: { type: string, enum: [CUSTOMS, COMMERCIAL] }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos en una sola transacción, con un solo ETag; si una regla lo impide (409 logistics.regime_inactive, 409 logistics.regime_has_active_types, 403 auth.forbidden al validar un sembrado sin logistics.approve) no se guarda nada. Ausente, no cambia el estado.'
+      example: { code: CABOTAGE, name: Cabotaje, axis: COMMERCIAL, validFrom: '2026-11-01', validTo: null }
+    CreateOperationRegimeRequest:
+      type: object
+      required: [code, name, countryCode, axis]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/LogisticsCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        axis: { type: string, enum: [CUSTOMS, COMMERCIAL] }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos en una sola transacción, con un solo ETag; si una regla lo impide (409 logistics.regime_inactive, 409 logistics.regime_has_active_types, 403 auth.forbidden al validar un sembrado sin logistics.approve) no se guarda nada. Ausente, no cambia el estado.'
+      example: { code: IMPORT, name: Importación, countryCode: PE, axis: CUSTOMS, validFrom: '2026-11-01', validTo: null }
+    ReasonRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: [string, 'null'], maxLength: 500 }
+    LogisticsCreatedResponse:
+      type: object
+      required: [code, version]
+      properties:
+        code:
+          description: El código normalizado; en un IMO (DD-02), con punto (2.1).
+          anyOf:
+            - $ref: '#/components/schemas/StoredCode'
+            - $ref: '#/components/schemas/DangerousGoodsStoredCode'
+        version: { $ref: '#/components/schemas/Version' }
+
+    RegimeRef:
+      type: object
+      required: [code, name, axis, countryCode]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        axis: { $ref: '#/components/schemas/Axis' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+    OperationTypeCatalogItem:
+      type: object
+      required: [code, mdmReferenceId, name, regime, sunatCode, status, validFrom, validTo]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        mdmReferenceId: { type: string, format: uuid, description: 'MDMReferenceId determinista del tipo de operación (UUID v5 del código sobre 4f3c9a5e-1d2b-4b7a-9c61-6d6d0a000004, organizacion_arch#ADR-0305 D3; 0.15.0 §3.1): su única identidad en MDM. EXPO → e706ddc8-0d61-5ae4-a677-2fbd62ef4163.' }
+        name: { $ref: '#/components/schemas/Name' }
+        regime:
+          description: El régimen incrustado (0292-D6); null solo en un sembrado con el régimen por decidir.
+          oneOf:
+            - { $ref: '#/components/schemas/RegimeRef' }
+            - { type: 'null' }
+        sunatCode: { $ref: '#/components/schemas/SunatCode' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    OperationTypeCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OperationTypeCatalogItem' }
+    OperationRegimeCatalogItem:
+      type: object
+      required: [code, name, countryCode, axis, status, validFrom, validTo]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        axis: { $ref: '#/components/schemas/Axis' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    OperationRegimeCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OperationRegimeCatalogItem' }
+
+    ContainerType:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, name, isReefer, validFrom, validTo, status, version]
+          properties:
+            code: { $ref: '#/components/schemas/StoredCode' }
+            name: { $ref: '#/components/schemas/Name' }
+            isReefer:
+              type: boolean
+              description: Refrigerado (0292-D4); fijo tras la primera activación (propuesta SU-API-LOG-02, G-1020).
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+    ContainerTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerType' }
+    UpdateContainerTypeRequest:
+      type: object
+      required: [code, name, isReefer]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        isReefer: { type: boolean, description: 'Distinto del vigente tras la primera activación: 409 logistics.container_type.reefer_locked.' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date, description: '≥ validFrom (400 validation.valid_to_before_valid_from).' }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Contenedor: isReefer queda fijo tras la primera activación (409 logistics.container_type.reefer_locked).'
+      example: { code: RF, name: Refrigerado, isReefer: true, validFrom: '2026-11-01', validTo: null }
+    CreateContainerTypeRequest:
+      type: object
+      required: [code, name, isReefer]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/LogisticsCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        isReefer: { type: boolean }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado.'
+      example: { code: RF, name: Refrigerado, isReefer: true, validFrom: '2026-11-01', validTo: null }
+
+    Feet:
+      type: integer
+      format: int32
+      minimum: 10
+      maximum: 60
+      description: Largo en pies; fuera de 10..60, 422 validation.out_of_range. Fijo tras la primera activación (propuesta SU-API-LOG-02).
+    Teu:
+      type: integer
+      enum: [1, 2]
+      description: Calculado y de solo lectura (§3.4, decisión del propietario del 2026-11-03); 1 hasta 20 pies, 2 por encima.
+    ContainerSize:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, name, feet, teu, validFrom, validTo, status, version]
+          properties:
+            code: { $ref: '#/components/schemas/StoredCode' }
+            name: { $ref: '#/components/schemas/Name' }
+            feet: { $ref: '#/components/schemas/Feet' }
+            teu: { $ref: '#/components/schemas/Teu' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+    ContainerSizeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerSize' }
+    UpdateContainerSizeRequest:
+      type: object
+      required: [code, name, feet]
+      additionalProperties: false
+      description: Sin teu, que se calcula (enviarlo, 400 validation.field_not_allowed).
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        feet: { type: integer, format: int32, description: 'Entero de 10 a 60 (422 validation.out_of_range); distinto del vigente tras la primera activación, 409 logistics.container_size.feet_locked.' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Contenedor: feet queda fijo tras la primera activación (409 logistics.container_size.feet_locked).'
+      example: { code: '40', name: 40 pies, feet: 40, validFrom: '2026-11-01', validTo: null }
+    CreateContainerSizeRequest:
+      type: object
+      required: [code, name, feet]
+      additionalProperties: false
+      description: Sin teu, que se calcula (enviarlo, 400 validation.field_not_allowed).
+      properties:
+        code: { $ref: '#/components/schemas/LogisticsCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        feet: { type: integer, format: int32, description: 'Entero de 10 a 60 (422 validation.out_of_range).' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado.'
+      example: { code: '45', name: 45 pies, feet: 45, validFrom: '2026-11-01', validTo: null }
+
+    ContainerTechnology:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, name, validFrom, validTo, status, version]
+          properties:
+            code: { $ref: '#/components/schemas/StoredCode' }
+            name: { $ref: '#/components/schemas/Name' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+    ContainerTechnologyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerTechnology' }
+    UpdateContainerTechnologyRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado.'
+      example: { code: CA, name: Atmósfera controlada, validFrom: '2026-11-01', validTo: null }
+    CreateContainerTechnologyRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/LogisticsCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado.'
+      example: { code: CA, name: Atmósfera controlada, validFrom: '2026-11-01', validTo: null }
+
+    ProductType:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, name, validFrom, validTo, status, version]
+          properties:
+            code: { $ref: '#/components/schemas/StoredCode' }
+            name: { $ref: '#/components/schemas/Name' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+    ProductTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ProductType' }
+    UpdateProductTypeRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Publica un solo evento en mdm.product-type.state con el estado final, en la misma transacción.'
+      example: { code: SECO, name: Seco, validFrom: '2026-11-01', validTo: null }
+    CreateProductTypeRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/LogisticsCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Publica un solo evento en mdm.product-type.state con el estado final, en la misma transacción.'
+      example: { code: SECO, name: Seco, validFrom: '2026-11-01', validTo: null }
+
+    ShipmentType:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, name, modality, validFrom, validTo, status, version]
+          properties:
+            code: { $ref: '#/components/schemas/StoredCode' }
+            name: { $ref: '#/components/schemas/Name' }
+            modality: { $ref: '#/components/schemas/ShipmentModality' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+    ShipmentTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ShipmentType' }
+    UpdateShipmentTypeRequest:
+      type: object
+      required: [code, name, modality]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        modality: { $ref: '#/components/schemas/ShipmentModality' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Publica un solo evento en mdm.shipment-type.state con el estado final, en la misma transacción.'
+      example: { code: RORO, name: Ro-Ro, modality: RORO, validFrom: '2026-11-01', validTo: null }
+    CreateShipmentTypeRequest:
+      type: object
+      required: [code, name, modality]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/LogisticsCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        modality: { $ref: '#/components/schemas/ShipmentModality' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Publica un solo evento en mdm.shipment-type.state con el estado final, en la misma transacción.'
+      example: { code: RORO, name: Ro-Ro, modality: RORO, validFrom: '2026-11-01', validTo: null }
+
+    ShipmentModality:
+      type: string
+      description: |
+        Modalidad de consolidación y transporte (§3.11). Una de las ocho; otra es 422 logistics.shipment_type.modality_invalid.
+        El modo de transporte lo deriva el consumidor: AIR_CONSOLIDATED aéreo, LAND_CONSOLIDATED terrestre, el resto marítimo.
+      enum: [FCL_FCL, LCL_LCL, FCL_LCL, LCL_FCL, BREAKBULK, RORO, AIR_CONSOLIDATED, LAND_CONSOLIDATED]
+
+    ContainerTypeCatalogItem:
+      type: object
+      required: [code, name, isReefer, status, validFrom, validTo]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        isReefer: { type: boolean }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    ContainerTypeCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerTypeCatalogItem' }
+    ContainerSizeCatalogItem:
+      type: object
+      required: [code, name, feet, teu, status, validFrom, validTo]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        feet: { $ref: '#/components/schemas/Feet' }
+        teu: { $ref: '#/components/schemas/Teu' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    ContainerSizeCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerSizeCatalogItem' }
+    ContainerTechnologyCatalogItem:
+      type: object
+      required: [code, name, status, validFrom, validTo]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    ContainerTechnologyCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ContainerTechnologyCatalogItem' }
+
+    ProductTypeCatalogItem:
+      type: object
+      description: Fila de IC-08. `version` (0.9.0, aditivo) es la versión del registro, el mismo valor que su estado lleva como `sequence` en `mdm.product-type.state`; un consumidor que carga sin bróker ordena con ella esta fila frente a lo que ya recibió por el topic.
+      required: [code, mdmReferenceId, name, status, validFrom, validTo, version]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        mdmReferenceId: { type: string, format: uuid, description: 'Guid determinista del tipo (UUID v5 del código, 0.8.0 §3.14): MDMReferenceId de las proyecciones y clave de su topic.' }
+        version: { $ref: '#/components/schemas/Version' }
+        name: { $ref: '#/components/schemas/Name' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    ProductTypeCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ProductTypeCatalogItem' }
+
+    ShipmentTypeCatalogItem:
+      type: object
+      description: Fila de IC-09. `version` (0.9.0, aditivo) es la versión del registro, la `sequence` de su estado en `mdm.shipment-type.state`.
+      required: [code, mdmReferenceId, name, modality, status, validFrom, validTo, version]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        mdmReferenceId: { type: string, format: uuid, description: 'Guid determinista del tipo (UUID v5 del código, 0.8.0 §3.14): MDMReferenceId de las proyecciones y clave de su topic.' }
+        version: { $ref: '#/components/schemas/Version' }
+        name: { $ref: '#/components/schemas/Name' }
+        modality: { $ref: '#/components/schemas/ShipmentModality' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    ShipmentTypeCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ShipmentTypeCatalogItem' }
+
+    PortInstitutionCode:
+      type: string
+      description: Código compuesto {UN/LOCODE}-{sufijo}; empieza por el UN/LOCODE vigente del puerto al asociar (422 logistics.port_institution.code_port_mismatch).
+      pattern: '^[A-Z]{2}[A-Z2-9]{3}-[A-Z0-9][A-Z0-9-]{0,13}$'
+      maxLength: 20
+    GisisNumber:
+      type: [string, 'null']
+      description: Número IMO GISIS de la instalación; empieza por el UN/LOCODE del puerto y es único entre asociaciones activas.
+      pattern: '^[A-Z]{2}[A-Z2-9]{3}-[0-9]{4}$'
+    PortRef:
+      type: object
+      required: [placeId, unLocode, name, isActive]
+      properties:
+        placeId: { type: string, format: uuid }
+        unLocode: { type: string, description: 'UN/LOCODE vigente del lugar.', pattern: '^[A-Z]{2}[A-Z2-9]{3}$' }
+        name: { type: string }
+        isActive: { type: boolean }
+    InstitutionRef:
+      type: object
+      required: [partyId, code, name, isEligible]
+      properties:
+        partyId: { type: string, format: uuid }
+        code: { type: string, maxLength: 100, description: 'Party.Code (inmutable).' }
+        name: { type: string, description: 'Nombre comercial o, si no hay, razón social.' }
+        isEligible: { type: boolean, description: 'Party Active con el rol PORT_INSTITUTION vigente hoy (Lima).' }
+    PortInstitution:
+      type: object
+      required: [code, description, port, institution, gisisNumber, status, version]
+      properties:
+        code: { $ref: '#/components/schemas/PortInstitutionCode' }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        port: { $ref: '#/components/schemas/PortRef' }
+        institution: { $ref: '#/components/schemas/InstitutionRef' }
+        gisisNumber: { $ref: '#/components/schemas/GisisNumber' }
+        status: { $ref: '#/components/schemas/Status' }
+        version: { $ref: '#/components/schemas/Version' }
+    PortInstitutionDetail:
+      allOf:
+        - $ref: '#/components/schemas/PortInstitution'
+        - $ref: '#/components/schemas/Audit'
+    PortInstitutionPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortInstitution' }
+        nextCursor: { type: [string, 'null'] }
+        hasMore: { type: boolean, description: 'ADR-0261 D5.' }
+    CreatePortInstitutionRequest:
+      type: object
+      additionalProperties: false
+      required: [portPlaceId, institutionPartyId]
+      properties:
+        portPlaceId: { type: string, format: uuid }
+        institutionPartyId: { type: string, format: uuid }
+        code: { type: [string, 'null'], maxLength: 20 }
+        description: { type: [string, 'null'], maxLength: 200 }
+        gisisNumber: { $ref: '#/components/schemas/GisisNumber' }
+        active: { type: [boolean, 'null'], description: 'Estado inicial pedido; se aplica en la misma transacción que el alta (regla de atomicidad del 2026-11-26, G-1673). Ausente o null: Active (D-984); las reglas del alta son las mismas.' }
+    UpdatePortInstitutionRequest:
+      type: object
+      additionalProperties: false
+      required: [code, description, gisisNumber]
+      properties:
+        code: { $ref: '#/components/schemas/PortInstitutionCode' }
+        description: { type: string, minLength: 1, maxLength: 200 }
+        gisisNumber: { $ref: '#/components/schemas/GisisNumber' }
+    PortInstitutionImportError:
+      type: object
+      required: [line, field, code, message]
+      properties:
+        line: { type: integer, minimum: 1, description: 'Línea del archivo (la cabecera es la 1).' }
+        field: { type: [string, 'null'] }
+        code: { type: string }
+        message: { type: string }
+    PortInstitutionImportReport:
+      type: object
+      required: [dryRun, rows, valid, created, errors]
+      properties:
+        dryRun: { type: boolean }
+        rows: { type: integer, minimum: 0 }
+        valid: { type: integer, minimum: 0 }
+        created: { type: integer, minimum: 0 }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/PortInstitutionImportError' }
+    PortInstitutionCatalogItem:
+      type: object
+      description: Fila de IC-06. `mdmReferenceId` y `version` (0.11.0, aditivos) son el Guid estable de la asociación y la versión del registro, la clave y la `sequence` de su estado en `mdm.port-institution.state`; un consumidor que carga sin bróker ordena con ella esta fila frente a lo que ya recibió por el topic.
+      required: [code, mdmReferenceId, description, port, institution, gisisNumber, status, version]
+      properties:
+        code: { $ref: '#/components/schemas/PortInstitutionCode' }
+        mdmReferenceId: { type: string, format: uuid, description: 'Guid estable de la asociación (UUID v5 del código, 0.11.0 §3.6): MDMReferenceId de las proyecciones y clave de su topic. No cambia al desactivar ni al reactivar.' }
+        description: { type: string }
+        port:
+          type: object
+          required: [placeId, unLocodeAtAssociation]
+          properties:
+            placeId: { type: string, format: uuid }
+            unLocodeAtAssociation: { type: string, pattern: '^[A-Z]{2}[A-Z2-9]{3}$' }
+        institution:
+          type: object
+          required: [partyId, code]
+          properties:
+            partyId: { type: string, format: uuid }
+            code: { type: string, maxLength: 100 }
+        gisisNumber: { $ref: '#/components/schemas/GisisNumber' }
+        status: { $ref: '#/components/schemas/Status' }
+        version: { $ref: '#/components/schemas/Version' }
+    PortInstitutionCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PortInstitutionCatalogItem' }
+
+    DangerousGoodsStoredCode:
+      type: string
+      description: Código de una categoría (^[1-9]$) o de un IMO (^[1-9](\.[1-6])?$) tal como se guarda.
+      pattern: '^[1-9](\.[1-6])?$'
+    DangerousGoodsCode:
+      type: string
+      description: Solo se recorta (sin mayúsculas); fuera de ^[1-9](\.[1-6])?$, 422 logistics.code_invalid.
+      minLength: 1
+      maxLength: 20
+    DangerousGoodsDescription:
+      type: [string, 'null']
+      maxLength: 500
+      description: Opcional; en blanco es «sin descripción».
+    DangerousGoodsClass:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, name, description, hasDivisions, status, version, divisionCount, activeDivisionCount, validFrom, validTo, deactivationReason]
+          properties:
+            code: { type: string, pattern: '^[1-9]$' }
+            name: { $ref: '#/components/schemas/Name' }
+            description: { $ref: '#/components/schemas/DangerousGoodsDescription' }
+            hasDivisions: { type: boolean, description: 'Fijo: se divide (1, 2, 4, 5 y 6) o no (3, 7, 8 y 9).' }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+            divisionCount: { type: integer, minimum: 0, description: Cuántos IMO tiene (de solo lectura). }
+            activeDivisionCount: { type: integer, minimum: 0, description: Cuántos de sus IMO están activos (de solo lectura). }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            deactivationReason: { type: [string, 'null'], maxLength: 500 }
+    DangerousGoodsClassList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DangerousGoodsClass' }
+    UpdateDangerousGoodsClassRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; recortado debe ser el de la ruta (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        description: { $ref: '#/components/schemas/DangerousGoodsDescription' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Desactivarla con IMO activos: 409 logistics.dangerous_goods_class_in_use.'
+      example: { code: '2', name: Gases, description: 'Gases comprimidos, licuados, disueltos a presión o refrigerados.', validFrom: null, validTo: null }
+    DangerousGoodsDivision:
+      allOf:
+        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/Validation'
+        - type: object
+          required: [code, classCode, name, description, status, version, validFrom, validTo, deactivationReason]
+          properties:
+            code: { $ref: '#/components/schemas/DangerousGoodsStoredCode' }
+            classCode: { type: string, pattern: '^[1-9]$' }
+            name: { $ref: '#/components/schemas/Name' }
+            description: { $ref: '#/components/schemas/DangerousGoodsDescription' }
+            status: { $ref: '#/components/schemas/Status' }
+            version: { $ref: '#/components/schemas/Version' }
+            validFrom: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date }
+            deactivationReason: { type: [string, 'null'], maxLength: 500 }
+    DangerousGoodsDivisionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DangerousGoodsDivision' }
+    UpdateDangerousGoodsDivisionRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          maxLength: 20
+          description: Obligatorio; recortado debe ser el de la ruta (422 logistics.code_immutable).
+        classCode:
+          type: [string, 'null']
+          maxLength: 20
+          description: Si llega, recortado debe ser el registrado (422 logistics.code_immutable).
+        name: { $ref: '#/components/schemas/Name' }
+        description: { $ref: '#/components/schemas/DangerousGoodsDescription' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Activarlo con su categoría inactiva: 409 logistics.dangerous_goods_class_inactive.'
+      example: { code: '2.1', classCode: '2', name: Gases inflamables, description: null, validFrom: null, validTo: null }
+    CreateDangerousGoodsDivisionRequest:
+      type: object
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/DangerousGoodsCode' }
+        classCode:
+          type: [string, 'null']
+          maxLength: 20
+          description: Vacío o fuera del catálogo, 422 logistics.dangerous_goods_class_unknown.
+        name: { $ref: '#/components/schemas/Name' }
+        description: { $ref: '#/components/schemas/DangerousGoodsDescription' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        active:
+          type: boolean
+          description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos y la regla propia del catálogo en una sola transacción y un solo ETag; si una regla lo impide no se guarda nada; activar un sembrado pendiente es validarlo (403 auth.forbidden sin logistics.approve). Ausente, no cambia el estado. Activarlo con su categoría inactiva: 409 logistics.dangerous_goods_class_inactive.'
+      example: { code: '2.1', classCode: '2', name: Gases inflamables, description: 'Gases que a 20 °C y 101,3 kPa son inflamables en mezcla con el aire.', validFrom: null, validTo: null }
+
+    DangerousGoodsImportPreviewForm:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: binary
+          description: Libro .xlsx (firma comprobada), hasta 1 MB y 500 filas, con la hoja «Clases IMO» y la cabecera kind | code | classCode | hasDivisions | name | description | validFrom | validTo.
+    DangerousGoodsImportExecuteForm:
+      type: object
+      required: [file, expectedSha256, expectedCatalogVersion]
+      properties:
+        file: { type: string, format: binary }
+        expectedSha256: { type: string, pattern: '^[0-9a-fA-F]{64}$', description: La huella que devolvió DI-02. }
+        expectedCatalogVersion: { type: integer, format: int64, minimum: 1, description: La versión del catálogo que devolvió DI-02. }
+    DangerousGoodsImportRow:
+      type: object
+      required: [line, kind, code, outcome]
+      properties:
+        line: { type: integer, minimum: 1, description: Fila del libro. }
+        kind: { type: string, description: CLASS o DIVISION tal como llegó (recortado). }
+        code: { type: string, description: El código tal como llegó (recortado). }
+        outcome: { type: string, enum: [CREATE, UPDATE, UNCHANGED, REJECTED, SKIPPED] }
+        changes:
+          type: array
+          description: En UPDATE, los campos que cambian.
+          items: { type: string, enum: [name, description, validFrom, validTo] }
+        errorCode:
+          type: string
+          description: |
+            Causa estable en REJECTED o SKIPPED: logistics.code_invalid, logistics.code_immutable,
+            logistics.dangerous_goods_class_unknown, logistics.dangerous_goods_division.class_mismatch,
+            logistics.dangerous_goods_division.shape_mismatch, logistics.dangerous_goods_import.kind_invalid,
+            logistics.dangerous_goods_import.duplicate_row, logistics.dangerous_goods_class.has_divisions_immutable, o el
+            validation.* de forma de la celda (fecha, longitud, celda obligatoria vacía como classCode en DIVISION, celda que
+            debe ir vacía); un code que Excel guardó como número o fecha es logistics.code_invalid; en SKIPPED, el código de la escritura que perdió la carrera (precondition.failed,
+            logistics.code_not_unique…).
+        field: { type: string, description: 'Columna de la causa (kind, code, classCode, hasDivisions, name, description, validFrom, validTo).' }
+        detail: { type: string }
+    DangerousGoodsImportSummary:
+      type: object
+      required: [processed, created, updated, unchanged, rejected, skipped]
+      properties:
+        processed: { type: integer, minimum: 0 }
+        created: { type: integer, minimum: 0 }
+        updated: { type: integer, minimum: 0 }
+        unchanged: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+        skipped: { type: integer, minimum: 0 }
+    DangerousGoodsImportResult:
+      type: object
+      required: [applied, sha256, catalogVersion, summary, rows]
+      properties:
+        applied: { type: boolean, description: 'DI-02 siempre false. DI-03: true en el 200; false en el report del 422 import_invalid, cuando no se aplicó nada (D-1070).' }
+        sha256: { type: string, pattern: '^[0-9a-f]{64}$' }
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        summary: { $ref: '#/components/schemas/DangerousGoodsImportSummary', description: Cuenta todas las filas de datos. }
+        rows:
+          type: array
+          description: Solo las filas que no son UNCHANGED, en el orden del libro.
+          items: { $ref: '#/components/schemas/DangerousGoodsImportRow' }
+
+    DangerousGoodsClassRef:
+      type: object
+      required: [code, name, status, validFrom, validTo]
+      properties:
+        code: { type: string, pattern: '^[1-9]$' }
+        name: { $ref: '#/components/schemas/Name' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+    DangerousGoodsCatalogItem:
+      type: object
+      required: [code, classCode, name, description, status, validFrom, validTo, class]
+      properties:
+        code: { $ref: '#/components/schemas/DangerousGoodsStoredCode' }
+        classCode: { type: string, pattern: '^[1-9]$' }
+        name: { $ref: '#/components/schemas/Name' }
+        description: { $ref: '#/components/schemas/DangerousGoodsDescription' }
+        status: { $ref: '#/components/schemas/Status' }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        class: { $ref: '#/components/schemas/DangerousGoodsClassRef' }
+    DangerousGoodsCatalog:
+      type: object
+      required: [catalogVersion, items]
+      properties:
+        catalogVersion: { type: integer, format: int64, minimum: 1 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DangerousGoodsCatalogItem' }
+
+    VesselCreatedResponse:
+      type: object
+      required: [vesselId, version]
+      properties:
+        vesselId: { type: string, format: uuid }
+        version: { $ref: '#/components/schemas/Version' }
+    ImoNumber:
+      type: string
+      description: Siete dígitos; el séptimo es la última cifra de la suma de los seis primeros por 7, 6, 5, 4, 3 y 2.
+      pattern: '^[0-9]{7}$'
+    Flag:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: '^[A-Z]{2}$' }
+        name: { type: string, description: 'Nombre oficial del país en la geografía de MDM; vacío si ya no está.' }
+    ShippingLineRef:
+      type: object
+      required: [partyId, code, name, isEligible]
+      properties:
+        partyId: { type: string, format: uuid }
+        code: { type: string, maxLength: 100, description: 'Party.Code (inmutable).' }
+        name: { type: string, description: 'Nombre comercial o, si no hay, razón social.' }
+        isEligible: { type: boolean, description: 'Party Active con el rol SHIPPING_LINE vigente hoy (Lima). false no cambia la nave (DA-9).' }
+    Vessel:
+      type: object
+      required: [vesselId, imoNumber, name, flag, shippingLine, status, version, callSign, mmsi]
+      properties:
+        vesselId: { type: string, format: uuid }
+        imoNumber: { $ref: '#/components/schemas/ImoNumber' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        flag: { $ref: '#/components/schemas/Flag' }
+        shippingLine: { $ref: '#/components/schemas/ShippingLineRef' }
+        status: { $ref: '#/components/schemas/Status' }
+        version: { $ref: '#/components/schemas/Version' }
+        callSign: { type: [string, 'null'], pattern: '^[A-Z0-9]{1,10}$' }
+        mmsi: { type: [string, 'null'], pattern: '^[0-9]{9}$' }
+    VesselDetail:
+      allOf:
+        - $ref: '#/components/schemas/Vessel'
+        - $ref: '#/components/schemas/Audit'
+        - type: object
+          required: [previousImoNumber, imoCorrectionReason, imoCorrections]
+          properties:
+            previousImoNumber: { type: [string, 'null'], description: 'IMO anterior a la última corrección (VS-07).' }
+            imoCorrectionReason: { type: [string, 'null'], description: 'Motivo de la última corrección (VS-07).' }
+            imoCorrections:
+              type: array
+              description: 'Historial de correcciones del IMO (0.10.0, aditivo), de la más reciente a la más antigua; vacío si nunca se corrigió. Son pocas por nave y van enteras, sin paginar.'
+              items: { $ref: '#/components/schemas/VesselImoCorrection' }
+    VesselImoCorrection:
+      type: object
+      description: 'Una corrección del IMO hecha con VS-07. Solo se inserta; una corrección posterior no la cambia.'
+      required: [previousImoNumber, newImoNumber, reason, correctedBy, correctedAt]
+      properties:
+        previousImoNumber: { $ref: '#/components/schemas/ImoNumber' }
+        newImoNumber: { $ref: '#/components/schemas/ImoNumber' }
+        reason: { type: string, minLength: 10, maxLength: 500 }
+        correctedBy: { $ref: '#/components/schemas/Actor' }
+        correctedAt: { type: string, format: date-time }
+    VesselPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Vessel' }
+        nextCursor: { type: [string, 'null'] }
+        hasMore: { type: boolean, description: 'ADR-0261 D5.' }
+    CreateVesselRequest:
+      type: object
+      additionalProperties: false
+      required: [imoNumber, name, flagCountryCode, shippingLinePartyId]
+      properties:
+        imoNumber: { $ref: '#/components/schemas/ImoNumber' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        flagCountryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        shippingLinePartyId: { type: string, format: uuid }
+        callSign: { type: [string, 'null'], maxLength: 10 }
+        mmsi: { type: [string, 'null'], maxLength: 9 }
+        active: { type: [boolean, 'null'], description: 'Estado inicial pedido; se aplica en la misma transacción que el alta (regla de atomicidad del 2026-11-26, G-1673). Ausente o null: Active (DA-4).' }
+    UpdateVesselRequest:
+      type: object
+      additionalProperties: false
+      required: [name, flagCountryCode, shippingLinePartyId]
+      properties:
+        imoNumber: { type: [string, 'null'], description: 'Opcional; si llega, debe ser el guardado (422 logistics.vessel.imo_immutable).' }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        flagCountryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        shippingLinePartyId: { type: string, format: uuid }
+        callSign: { type: [string, 'null'], maxLength: 10 }
+        mmsi: { type: [string, 'null'], maxLength: 9 }
+        active: { type: [boolean, 'null'], description: 'Estado pedido; se aplica con los datos en la misma transacción y la misma versión (G-1673). Ausente o null: no cambia el estado. Reactivar exige la naviera elegible hoy (INV-VS-04).' }
+    CorrectVesselImoRequest:
+      type: object
+      additionalProperties: false
+      required: [imoNumber, reason]
+      properties:
+        imoNumber: { $ref: '#/components/schemas/ImoNumber' }
+        reason: { type: string, minLength: 10, maxLength: 500 }
+    ProductCreatedResponse:
+      type: object
+      required: [productId, version]
+      properties:
+        productId: { type: string, format: uuid }
+        version: { $ref: '#/components/schemas/Version' }
+    ProductCode:
+      type: string
+      description: Recortado y en mayúsculas; inmutable y no reutilizable.
+      pattern: '^[A-Z0-9][A-Z0-9_-]{0,29}$'
+    ProductTypeRef:
+      type: object
+      required: [code, name, isActive]
+      properties:
+        code: { $ref: '#/components/schemas/StoredCode' }
+        name: { type: string }
+        isActive: { type: boolean, description: 'Estado de la relación con el producto, no del tipo.' }
+    CodeName:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    Product:
+      type: object
+      required: [productId, code, name, status, version, technicalDescription, hsCode, productTypes, unitOfMeasure, storageTemperatureMinC, storageTemperatureMaxC, dangerousGoodsDivision, unNumber, averageWeightKg, averageVolumeM3]
+      properties:
+        productId: { type: string, format: uuid }
+        code: { $ref: '#/components/schemas/ProductCode' }
+        name: { $ref: '#/components/schemas/Name' }
+        status: { $ref: '#/components/schemas/Status' }
+        version: { $ref: '#/components/schemas/Version' }
+        technicalDescription: { type: [string, 'null'], maxLength: 1000 }
+        hsCode: { type: [string, 'null'], pattern: '^[0-9]{10}$' }
+        productTypes:
+          type: array
+          items: { $ref: '#/components/schemas/ProductTypeRef' }
+        unitOfMeasure:
+          oneOf:
+            - $ref: '#/components/schemas/CodeName'
+            - type: 'null'
+        storageTemperatureMinC: { type: [number, 'null'], minimum: -60, maximum: 60 }
+        storageTemperatureMaxC: { type: [number, 'null'], minimum: -60, maximum: 60 }
+        dangerousGoodsDivision:
+          oneOf:
+            - $ref: '#/components/schemas/CodeName'
+            - type: 'null'
+        unNumber: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
+        averageWeightKg: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 100000 }
+        averageVolumeM3: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 1000 }
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/Product'
+        - $ref: '#/components/schemas/Audit'
+    ProductPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Product' }
+        nextCursor: { type: [string, 'null'] }
+        hasMore: { type: boolean, description: 'ADR-0261 D5.' }
+    ProductInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        technicalDescription: { type: [string, 'null'], maxLength: 1000 }
+        hsCode: { type: [string, 'null'], maxLength: 20, description: 'Diez dígitos; admite puntos y espacios, que se quitan.' }
+        productTypeCodes:
+          type: [array, 'null']
+          maxItems: 20
+          items: { type: string, maxLength: 20 }
+        unitOfMeasureCode: { type: [string, 'null'], maxLength: 50 }
+        storageTemperatureMinC: { type: [number, 'null'] }
+        storageTemperatureMaxC: { type: [number, 'null'] }
+        dangerousGoodsDivisionCode: { type: [string, 'null'], maxLength: 3 }
+        unNumber: { type: [string, 'null'], maxLength: 4 }
+        averageWeightKg: { type: [number, 'null'] }
+        averageVolumeM3: { type: [number, 'null'] }
+        active: { type: [boolean, 'null'], description: 'Estado pedido; se aplica con los datos en la misma transacción, una versión y un solo ProductEvent (G-1673). Ausente o null: Active en el alta (DA-4); sin cambio en la edición.' }
+    CreateProductRequest:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required: [code]
+          properties:
+            code: { type: string, maxLength: 30 }
+      unevaluatedProperties: false
+    UpdateProductRequest:
+      allOf:
+        - $ref: '#/components/schemas/ProductInput'
+        - type: object
+          required: [code]
+          properties:
+            code: { $ref: '#/components/schemas/ProductCode' }
+      unevaluatedProperties: false

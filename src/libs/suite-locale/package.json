@@ -1,0 +1,11 @@
+{
+  "name": "@suite/locale",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reglas regionales de la suite, sin React ni dependencias: la zona horaria de Lima (LIMA) y el instante de una fecha y hora de Lima con su desfase calculado, y el plegado del texto buscado en español. Paquete del espacio de trabajo: se consume por su nombre y versión, no por alias. No es un compartido de la federación: no tiene estado y cada build lleva su copia.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false
+}

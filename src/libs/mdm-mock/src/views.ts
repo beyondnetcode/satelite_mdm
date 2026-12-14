@@ -1,5 +1,8 @@
-import type { Establishment, ExternalReference, Party, PartyIdentifier, PartyRelationship, PartyRole, PartySummary } from '@mdm/contracts';
+import { isReconciled, type Establishment, type ExternalReference, type ExternalSystem, type Party, type PartyBusinessUnit, type PartyIdentifier, type PartyRelationship, type PartyRole, type PartySummary } from '@mdm/contracts';
+import { addressGeoPlace } from './address-places.ts';
 import { isWithin } from './clock.ts';
+import type { GeoCountryRecord, GeoPlaceRecord } from './geo-store.ts';
+import { toLocation } from './party-location.ts';
 import type { EstablishmentRecord, ExternalReferenceRecord, IdentifierRecord, PartyRecord, RelationshipRecord, RoleRecord } from './store.ts';
 
 /*
@@ -28,15 +31,25 @@ export function toRole(role: RoleRecord, today: string): PartyRole {
   return { ...role, isCurrent: isRoleCurrent(role, today) };
 }
 
-export function toEstablishment(establishment: EstablishmentRecord, partyId: string): Establishment {
-  return { ...establishment, partyId, address: { ...establishment.address } };
+/** `geoPlace` se deriva al leer del lugar vigente; los textos son la instantánea guardada (§5.5, regla 4). */
+export function toEstablishment(establishment: EstablishmentRecord, partyId: string, places: ReadonlyMap<string, GeoPlaceRecord>): Establishment {
+  const { address } = establishment;
+  return { ...establishment, partyId, address: { ...address, geoPlace: addressGeoPlace(places, address.geoPlaceId) } };
 }
 
 export function currentPrimary(party: PartyRecord, today: string): IdentifierRecord | undefined {
   return party.identifiers.find((identifier) => identifier.isPrimary && isIdentifierCurrent(identifier, today));
 }
 
-export function toParty(party: PartyRecord, today: string): Party {
+/** Geografía con la que se derivan al leer el lugar de cada dirección y la ubicación (D-1057). */
+export interface PartyGeography {
+  readonly places: ReadonlyMap<string, GeoPlaceRecord>;
+  readonly countries: ReadonlyMap<string, GeoCountryRecord>;
+}
+
+/** La ficha (P-03). `businessUnits` (PROP-MDM-006 §5.1) lo calcula quien tiene el almacén entero (`partyBusinessUnits`). */
+export function toParty(party: PartyRecord, today: string, geography: PartyGeography, businessUnits: readonly PartyBusinessUnit[] = []): Party {
+  const { places, countries } = geography;
   return {
     id: party.id,
     type: party.type,
@@ -47,7 +60,10 @@ export function toParty(party: PartyRecord, today: string): Party {
     version: party.version,
     identifiers: party.identifiers.map((identifier) => toIdentifier(identifier, today)),
     roles: party.roles.map((role) => toRole(role, today)),
-    establishments: party.establishments.map((establishment) => toEstablishment(establishment, party.id)),
+    establishments: party.establishments.map((establishment) => toEstablishment(establishment, party.id, places)),
+    businessUnits,
+    // D-1057: el nombre del país y la ruta se derivan al leer, de la geografía vigente.
+    location: toLocation(party.location, countries, places),
     createdAt: party.createdAt,
     createdBy: party.createdBy,
     updatedAt: party.updatedAt,
@@ -55,7 +71,8 @@ export function toParty(party: PartyRecord, today: string): Party {
   };
 }
 
-export function toSummary(party: PartyRecord, today: string): PartySummary {
+/** `today` es el día en que se evalúa la vigencia (`asOf` de P-01 o hoy); con `includeRoles`, trae todos los roles (0.3.0). */
+export function toSummary(party: PartyRecord, today: string, includeRoles = false): PartySummary {
   const primary = currentPrimary(party, today);
   const currentRoles = new Set(party.roles.filter((role) => isRoleCurrent(role, today)).map((role) => role.roleTypeCode));
   return {
@@ -69,13 +86,22 @@ export function toSummary(party: PartyRecord, today: string): PartySummary {
     currentRoleTypeCodes: [...currentRoles].toSorted(),
     version: party.version,
     updatedAt: party.updatedAt,
+    ...(includeRoles ? { roles: party.roles.map((role) => toRole(role, today)) } : {}),
   };
 }
 
-export function toRelationship(relationship: RelationshipRecord, today: string): PartyRelationship {
-  return { ...relationship, isCurrent: isRelationshipCurrent(relationship, today) };
+/** Código y razón social de cada extremo (0.13.0, G-566); una Party que ya no existe en el mock se muestra con su id. */
+export function toRelationship(relationship: RelationshipRecord, today: string, parties: ReadonlyMap<string, PartyRecord>): PartyRelationship {
+  const label = (id: string) => ({ code: parties.get(id)?.code ?? id, legalName: parties.get(id)?.legalName ?? id });
+  return {
+    ...relationship,
+    fromParty: label(relationship.fromPartyId),
+    toParty: label(relationship.toPartyId),
+    isCurrent: isRelationshipCurrent(relationship, today),
+  };
 }
 
-export function toExternalReference(reference: ExternalReferenceRecord): ExternalReference {
-  return { ...reference };
+/** `reconciled` se calcula al leer contra el catálogo (§3.7): dar de alta el sistema que faltaba concilia sin migrar. */
+export function toExternalReference(reference: ExternalReferenceRecord, systems: readonly ExternalSystem[]): ExternalReference {
+  return { ...reference, reconciled: isReconciled(systems, reference.systemCode, reference.systemInstance, reference.externalObjectType) };
 }

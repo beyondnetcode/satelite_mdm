@@ -1,0 +1,20 @@
+{
+  "name": "@suite/header",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Paquete compartido (singleton) de la composición de la suite (ADR-0246 D3): su versión es la que negocia Module Federation; sus peerDependencies ordenan la inicialización de los compartidos.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": [
+    "*.css"
+  ],
+  "peerDependencies": {
+    "react": "19.2.8",
+    "react-router": "8.5.3",
+    "@tanstack/react-query": "5.104.2",
+    "@suite/ui": "1.12.0",
+    "@suite/contracts": "2.1.0"
+  }
+}

@@ -41,7 +41,12 @@ export interface GeoPlaceRecord extends GeoAuditRecord {
   readonly levelLabel: string | null;
   officialName: string;
   readonly canonicalCode: { readonly schemeCode: string; readonly value: string } | null;
-  readonly parentId: string | null;
+  /**
+   * Segmento de ruta de un lugar SIN código canónico (una localidad, D-1044): su nombre normalizado con sufijo si choca. Ausente,
+   * el segmento es el valor del código canónico (o el alfa-2 del país).
+   */
+  readonly pathSegment?: string;
+  parentId: string | null;
   readonly validFrom: string;
   validTo: string | null;
   version: number;

@@ -1,13 +1,22 @@
-import type { Place, PlaceStatus } from '@mdm/contracts';
-import { LoadError, LoadingBar, Skeleton, useDocumentTitle } from '@sil/ui';
+import type { OfficialCode, Place, PlaceStatus } from '@mdm/contracts';
+import { EmptyState, Button, LoadError, LoadingBar, Skeleton, formatCivilDate, useDocumentTitle } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { usePlaceCache, type PlaceCache } from '../../../application/place-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { BackLink } from '../../common/BackLink.tsx';
-import { EmptyState } from '../../common/EmptyState.tsx';
 import { StatusTag } from '../../common/StatusTag.tsx';
 import { MDM_TITLE_SUFFIX, GEOGRAPHY_PATH, placePath } from '../../mdm-roots.ts';
+import { canMovePlace } from '../../../domain/place-edit-form.ts';
+import { AddPlaceCodeSheet, CorrectPlaceNameSheet } from './PlaceEditDialogs.tsx';
+import { ExpirePlaceCodeDialog, TogglePlaceDialog } from './PlaceStatusDialogs.tsx';
+import { GeoReferenceSheet, MovePlaceSheet } from './PlaceMoveGeoSheets.tsx';
+import { PlaceEstablishmentsPanel } from './PlaceEstablishmentsPanel.tsx';
+import { PLACE_TYPE_NAME, useLevelLabel, useSchemeName } from './place-display.ts';
+import { GEOGRAPHY_FICHA_TEXTS as F, GEOGRAPHY_LIST_TEXTS as L, PLACE_EDIT_TEXTS as E, PLACE_GEOREF_TEXTS as G, PLACE_MOVE_TEXTS as M } from './texts.ts';
 
 const STATUS: Readonly<Record<PlaceStatus, { readonly text: string; readonly tone: 'ready' | 'quiet' | 'outline'; readonly icon: 'check_circle' | 'pause' | 'history' }>> = {
   Active: { text: 'Vigente', tone: 'ready', icon: 'check_circle' },
@@ -15,26 +24,74 @@ const STATUS: Readonly<Record<PlaceStatus, { readonly text: string; readonly ton
   Historical: { text: 'Histórico', tone: 'outline', icon: 'history' },
 };
 
-function OfficialCodes({ place }: { readonly place: Place }) {
-  if (place.codes.length === 0) return <EmptyState icon="info" title="Este lugar no tiene códigos registrados." />;
+function OfficialCodes({ place, canMaintain, canApprove, onExpire }: { readonly place: Place; readonly canMaintain: boolean; readonly canApprove: boolean; readonly onExpire: (code: OfficialCode) => void }) {
+  const schemeName = useSchemeName();
+  if (place.codes.length === 0) return <EmptyState icon="info" title={F.noCodes} />;
   return (
     <ul className="divide-y divide-outline-variant">
-      {place.codes.map((code) => (
-        <li key={code.codeId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <span className="font-medium">{code.schemeCode}: {code.value}</span>
-          <span className="text-body-small text-on-surface-variant">{code.authority} · {code.validFrom}{code.validTo === null ? ' — vigente' : ` — ${code.validTo}`}</span>
-        </li>
-      ))}
+      {place.codes.map((code) => {
+        const canExpire = code.isCurrent && canMaintain && (!code.isCanonical || canApprove);
+        const label = `${schemeName(code.schemeCode)} ${code.value}`;
+        return (
+          <li key={code.codeId} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <span className="flex flex-col">
+              <span className="text-body-medium-emphasized">
+                {label}
+                {code.isCanonical && <span className="ms-2 text-body-small text-on-surface-variant">({F.principal})</span>}
+              </span>
+              <span className="text-body-small text-on-surface-variant">
+                {code.authority} · {formatCivilDate(code.validFrom)}
+                {code.validTo === null ? ` — ${F.currentCode}` : ` — ${formatCivilDate(code.validTo)}`}
+              </span>
+            </span>
+            {canExpire && (
+              <Button variant="text" aria-label={`${E.expireCode} ${label}`} onClick={() => onExpire(code)}>
+                {E.expireCode}
+              </Button>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
+function GeoReferencePanel({ place, canMaintain, onEdit }: { readonly place: Place; readonly canMaintain: boolean; readonly onEdit: () => void }) {
+  const point = place.geoReference;
+  return (
+    <section aria-labelledby="place-georef-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="place-georef-heading" className="text-title-large">{G.heading}</h2>
+        {canMaintain && place.status !== 'Historical' && <Button variant="outlined" onClick={onEdit}>{point === null ? G.set : G.correct}</Button>}
+      </div>
+      {point === null ? (
+        <p className="text-body-medium text-on-surface-variant">{G.none}</p>
+      ) : (
+        <dl className="grid gap-3 medium:grid-cols-3">
+          <div><dt className="text-label-medium text-on-surface-variant">Coordenadas</dt><dd className="text-body-large">{G.coordinates(point.latitude, point.longitude)}</dd></div>
+          <div><dt className="text-label-medium text-on-surface-variant">{G.precision}</dt><dd className="text-body-large">{G.precisions[point.precision]}</dd></div>
+          <div>
+            <dt className="text-label-medium text-on-surface-variant">{G.source}</dt>
+            <dd className="text-body-large">{point.source.code}{point.source.version === null ? '' : ` ${point.source.version}`}<span className="ms-2 text-body-small text-on-surface-variant">{G.license[point.license.redistribution]}</span></dd>
+          </div>
+        </dl>
+      )}
+    </section>
+  );
+}
+
 function PlaceHierarchy({ place }: { readonly place: Place }) {
-  if (place.ancestors.length === 0) return <p className="text-body-medium text-on-surface-variant">Este lugar no tiene antecesores registrados.</p>;
+  const levelLabel = useLevelLabel([place.countryCode]);
+  const schemeName = useSchemeName();
+  if (place.ancestors.length === 0) return <p className="text-body-medium text-on-surface-variant">{F.noAncestors}</p>;
   return (
     <ol className="flex flex-col gap-2">
       {place.ancestors.map((ancestor) => (
-        <li key={ancestor.id}><Link className="text-primary underline-offset-4 hover:underline" to={placePath(ancestor.id)}>{ancestor.officialName}</Link><span className="ms-2 text-body-small text-on-surface-variant">{ancestor.canonicalCode === null ? '' : `${ancestor.canonicalCode.schemeCode} ${ancestor.canonicalCode.value}`}</span></li>
+        <li key={ancestor.id}>
+          <span className="me-2 text-body-small text-on-surface-variant">{levelLabel(place.countryCode, ancestor.level)}</span>
+          <Link className="text-primary underline underline-offset-4" to={placePath(ancestor.id)}>{ancestor.officialName}</Link>
+          <span className="ms-2 text-body-small text-on-surface-variant">{ancestor.canonicalCode === null ? '' : `${schemeName(ancestor.canonicalCode.schemeCode)} ${ancestor.canonicalCode.value}`}</span>
+        </li>
       ))}
     </ol>
   );
@@ -51,8 +108,93 @@ function usePlace() {
   });
 }
 
+type Editing =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'name' }
+  | { readonly kind: 'add-code' }
+  | { readonly kind: 'move' }
+  | { readonly kind: 'geo-reference' }
+  | { readonly kind: 'toggle'; readonly action: 'deactivate' | 'reactivate' }
+  | { readonly kind: 'expire'; readonly code: OfficialCode };
+
+/** Acciones de mantenimiento del lugar: solo las que el rol puede hacer (el servidor decide; ocultar no es control). */
+function PlaceActions({ place, canMaintain, canApprove, onEdit }: { readonly place: Place; readonly canMaintain: boolean; readonly canApprove: boolean; readonly onEdit: (next: Editing) => void }) {
+  if (!canMaintain) return <p className="max-w-prose text-right text-body-small text-on-surface-variant">{E.forbiddenHint}</p>;
+  const editable = place.status !== 'Historical';
+  const movable = canMovePlace(place);
+  return (
+    <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        {editable && <Button variant="outlined" onClick={() => onEdit({ kind: 'name' })}>{E.correctName}</Button>}
+        {editable && <Button variant="outlined" onClick={() => onEdit({ kind: 'add-code' })}>{E.addCode}</Button>}
+        {movable && canApprove && place.childCount === 0 && <Button variant="outlined" onClick={() => onEdit({ kind: 'move' })}>{M.action}</Button>}
+        {place.status === 'Active' && <Button variant="text" onClick={() => onEdit({ kind: 'toggle', action: 'deactivate' })}>{E.deactivate}</Button>}
+        {place.status === 'Inactive' && <Button variant="text" onClick={() => onEdit({ kind: 'toggle', action: 'reactivate' })}>{E.reactivate}</Button>}
+      </div>
+      {movable && canApprove && place.childCount > 0 && <p className="max-w-prose text-right text-body-small text-on-surface-variant">{M.hasChildrenHint(place.officialName, place.childCount)}</p>}
+      {movable && !canApprove && <p className="max-w-prose text-right text-body-small text-on-surface-variant">{M.forbiddenHint}</p>}
+    </div>
+  );
+}
+
+function EditDialog({ editing, place, cache, onClose }: { readonly editing: Editing; readonly place: Place; readonly cache: PlaceCache; readonly onClose: () => void }) {
+  const schemeName = useSchemeName();
+  switch (editing.kind) {
+    case 'none':
+      return null;
+    case 'name':
+      return <CorrectPlaceNameSheet place={place} cache={cache} onClose={onClose} />;
+    case 'add-code':
+      return <AddPlaceCodeSheet place={place} cache={cache} onClose={onClose} />;
+    case 'move':
+      return <MovePlaceSheet place={place} cache={cache} onClose={onClose} />;
+    case 'geo-reference':
+      return <GeoReferenceSheet place={place} cache={cache} onClose={onClose} />;
+    case 'toggle':
+      return <TogglePlaceDialog place={place} action={editing.action} cache={cache} onClose={onClose} />;
+    case 'expire':
+      return <ExpirePlaceCodeDialog place={place} code={editing.code} schemeName={schemeName(editing.code.schemeCode)} cache={cache} onClose={onClose} />;
+  }
+}
+
+function PlaceData({ place }: { readonly place: Place }) {
+  const countryNameOf = useCountryName();
+  const schemeName = useSchemeName();
+  const canonical = place.canonicalCode;
+  return (
+    <dl className="grid gap-3 medium:grid-cols-2">
+      <div><dt className="text-label-medium text-on-surface-variant">Tipo</dt><dd className="text-body-large">{PLACE_TYPE_NAME[place.type]}</dd></div>
+      <div><dt className="text-label-medium text-on-surface-variant">País</dt><dd className="text-body-large">{countryNameOf(place.countryCode)}</dd></div>
+      <div><dt className="text-label-medium text-on-surface-variant">Nivel territorial</dt><dd className="text-body-large">{place.levelLabel ?? F.levelNotApplicable}</dd></div>
+      <div>
+        <dt className="text-label-medium text-on-surface-variant">{F.officialCode}</dt>
+        <dd className="text-body-large">
+          {canonical === null ? '—' : canonical.value}
+          {canonical !== null && <span className="ms-2 text-body-small text-on-surface-variant">{schemeName(canonical.schemeCode)}</span>}
+        </dd>
+      </div>
+      <div><dt className="text-label-medium text-on-surface-variant">{F.validity}</dt><dd className="text-body-large">{formatCivilDate(place.validFrom)}{place.validTo === null ? ` · ${F.noEndDate}` : ` — ${formatCivilDate(place.validTo)}`}</dd></div>
+      <div>
+        <dt className="text-label-medium text-on-surface-variant">{F.childrenCount}</dt>
+        <dd className="text-body-large">
+          {place.childCount}
+          {place.childCount > 0 && (
+            <Link className="ms-3 text-body-medium text-primary underline-offset-4 hover:underline" to={`${GEOGRAPHY_PATH}?pais=${encodeURIComponent(place.countryCode)}&padre=${encodeURIComponent(place.id)}`}>
+              {L.viewChildren(place.childCount)}
+            </Link>
+          )}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
 export function PlaceDetailPage() {
   const result = usePlace();
+  const session = useMdmSession();
+  const { placeId = '' } = useParams();
+  const cache = usePlaceCache(placeId);
+  const [editing, setEditing] = useState<Editing>({ kind: 'none' });
   useDocumentTitle(result.data?.officialName ?? 'Lugar', MDM_TITLE_SUFFIX);
 
   if (result.isError) return <LoadError subject="lugar" error={result.error} onRetry={() => void result.refetch()} />;
@@ -60,6 +202,8 @@ export function PlaceDetailPage() {
 
   const place = result.data;
   const status = STATUS[place.status];
+  const canMaintain = session.can('geography.maintain');
+  const close = (): void => setEditing({ kind: 'none' });
   return (
     <div className="flex flex-col gap-5">
       <BackLink to={GEOGRAPHY_PATH}>Volver a Geografía</BackLink>
@@ -68,30 +212,31 @@ export function PlaceDetailPage() {
           <h1 className="text-headline-small">{place.officialName}</h1>
           <p className="mt-1 text-body-medium text-on-surface-variant">{place.displayPath}</p>
         </div>
-        <StatusTag {...status} size="regular" />
+        <div className="flex flex-col items-end gap-2">
+          <StatusTag {...status} size="regular" />
+          <PlaceActions place={place} canMaintain={canMaintain} canApprove={session.can('geography.approve')} onEdit={setEditing} />
+        </div>
       </header>
 
       <section aria-labelledby="place-general-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
-        <h2 id="place-general-heading" className="text-title-large">Datos del lugar</h2>
-        <dl className="grid gap-3 medium:grid-cols-2">
-          <div><dt className="text-label-medium text-on-surface-variant">Tipo</dt><dd className="text-body-large">{place.type}</dd></div>
-          <div><dt className="text-label-medium text-on-surface-variant">País</dt><dd className="text-body-large">{place.countryCode}</dd></div>
-          <div><dt className="text-label-medium text-on-surface-variant">Nivel territorial</dt><dd className="text-body-large">{place.levelLabel ?? 'No aplica'}</dd></div>
-          <div><dt className="text-label-medium text-on-surface-variant">Código canónico</dt><dd className="text-body-large">{place.canonicalCode === null ? '—' : `${place.canonicalCode.schemeCode} ${place.canonicalCode.value}`}</dd></div>
-          <div><dt className="text-label-medium text-on-surface-variant">Vigencia</dt><dd className="text-body-large">{place.validFrom}{place.validTo === null ? ' · sin fecha de término' : ` — ${place.validTo}`}</dd></div>
-          <div><dt className="text-label-medium text-on-surface-variant">Hijos directos</dt><dd className="text-body-large">{place.childCount}</dd></div>
-        </dl>
+        <h2 id="place-general-heading" className="text-title-large">{F.placeData}</h2>
+        <PlaceData place={place} />
       </section>
 
       <section aria-labelledby="place-codes-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
-        <h2 id="place-codes-heading" className="text-title-large">Códigos oficiales</h2>
-        <OfficialCodes place={place} />
+        <h2 id="place-codes-heading" className="text-title-large">{F.officialCodes}</h2>
+        <OfficialCodes place={place} canMaintain={canMaintain} canApprove={session.can('geography.approve')} onExpire={(code) => setEditing({ kind: 'expire', code })} />
       </section>
+
+      <GeoReferencePanel place={place} canMaintain={canMaintain} onEdit={() => setEditing({ kind: 'geo-reference' })} />
+
+      <PlaceEstablishmentsPanel placeId={place.id} placeName={place.officialName} />
 
       <section aria-labelledby="place-hierarchy-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
         <h2 id="place-hierarchy-heading" className="text-title-large">Jerarquía territorial</h2>
         <PlaceHierarchy place={place} />
       </section>
+      <EditDialog editing={editing} place={place} cache={cache} onClose={close} />
     </div>
   );
 }

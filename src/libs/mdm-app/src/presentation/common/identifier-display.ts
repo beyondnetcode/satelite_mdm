@@ -1,23 +1,15 @@
 import { problemFrom, type IdentifierScheme, type PartySummary } from '@mdm/contracts';
-import type { SelectOption } from '@sil/ui';
-import { schemeHint } from './field-messages.ts';
+import type { SelectOption } from '@suite/ui';
+import { schemeFailureText } from './field-messages.ts';
 import { PARTY_STATUS_DISPLAY } from './PartyStatusTag.tsx';
 import { problemSentence } from './problem-text.ts';
 
-/** Nombre visible de los países de los esquemas del catálogo; lo desconocido se muestra con su código. */
-export const COUNTRY_NAME: Readonly<Record<string, string>> = {
-  PE: 'Perú',
-  CL: 'Chile',
-  EC: 'Ecuador',
-};
+/** Función «código de país → nombre»: la da Geografía (`useCountryName`); no se escriben nombres a mano. */
+export type CountryNameOf = (code: string) => string;
 
-export function countryName(code: string): string {
-  return COUNTRY_NAME[code] ?? code;
-}
-
-/** Países con algún esquema en el catálogo. */
-export function countryOptions(schemes: readonly IdentifierScheme[]): SelectOption[] {
-  return [...new Set(schemes.map((scheme) => scheme.countryCode))].map((code) => ({ id: code, name: countryName(code) }));
+/** Países con algún esquema en el catálogo, con su nombre de Geografía. */
+export function countryOptions(schemes: readonly IdentifierScheme[], nameOf: CountryNameOf): SelectOption[] {
+  return [...new Set(schemes.map((scheme) => scheme.countryCode))].map((code) => ({ id: code, name: nameOf(code) }));
 }
 
 /** Esquemas del país elegido (elegir país filtra sin enviar nada, WCAG 3.2.2). */
@@ -26,7 +18,7 @@ export function schemeOptions(schemes: readonly IdentifierScheme[], countryCode:
     .filter((scheme) => scheme.countryCode === countryCode)
     .map((scheme) => ({
       id: scheme.code,
-      name: `${scheme.name} (${scheme.code})`,
+      name: scheme.name,
     }));
 }
 
@@ -49,15 +41,15 @@ export function identifierProblemField(error: unknown): 'schemeCode' | 'value' |
 }
 
 /** Mensaje de un error `422` del identificador, con el país y la pista del esquema elegidos. */
-export function identifierProblemText(error: unknown, scheme: IdentifierScheme | undefined, country: string): string {
+export function identifierProblemText(error: unknown, scheme: IdentifierScheme | undefined, country: string, nameOf: CountryNameOf): string {
   return problemSentence(error, {
-    countryName: countryName(country),
+    countryName: nameOf(country),
     ...(scheme === undefined
       ? {}
       : {
           scheme: {
             name: scheme.name,
-            hint: schemeHint(scheme.code, scheme.name),
+            hint: schemeFailureText(scheme),
           },
         }),
   });

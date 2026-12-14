@@ -23,7 +23,8 @@ import {
   isFiscalScheme,
   type CheckedIdentifier,
 } from './identifier-rules.ts';
-import type { MdmMockStore, PartyRecord } from './store.ts';
+import { resolveLocation } from './party-location.ts';
+import type { LocationRecord, MdmMockStore, PartyRecord } from './store.ts';
 import { currentPrimary, isIdentifierCurrent, isRoleCurrent } from './views.ts';
 
 interface CheckedRole {
@@ -55,7 +56,7 @@ export function findOverlappingRole(roles: ReadonlyArray<CheckedRole & { readonl
  * fiscal vigente.
  */
 function assertInitialRoles(store: MdmMockStore, roles: readonly CheckedRole[], identifier: CheckedIdentifier, today: string): void {
-  const fiscalCurrent = isFiscalScheme(identifier.schemeCode) && identifier.validFrom <= today;
+  const fiscalCurrent = isFiscalScheme(store, identifier.schemeCode) && identifier.validFrom <= today;
   roles.forEach((role, index) => {
     const roleType = checkRoleType(store, role.roleTypeCode, 'ORGANIZATION');
     assertRoleTypeActive(roleType);
@@ -73,11 +74,13 @@ export function registerParty(context: MockContext, request: RegisterPartyReques
   const identifier = checkIdentifierShape(request.primaryIdentifier, today, 'primaryIdentifier.');
   const roles = request.roles.map((role, index) => checkRoleShape(role, today, `roles[${index}].`));
   if (request.type === 'PERSON') unprocessable('party.person_not_supported');
-  checkIdentifierValue(identifier, request.type);
+  checkIdentifierValue(context.store, identifier, request.type);
   for (const role of roles) checkRoleType(context.store, role.roleTypeCode, request.type);
   if ([...context.store.parties.values()].some((party) => party.code === code)) conflict('party.code_not_unique');
   assertIdentifierFree(context, identifier);
   assertInitialRoles(context.store, roles, identifier, today);
+  // D-1057: la ubicación es opcional; si llega, se valida como la del API (después de los `409`).
+  const location = request.location === undefined ? null : resolveLocation(context, request.location);
   const now = context.clock.now();
   const party: PartyRecord = {
     id: context.store.newId(),
@@ -90,6 +93,7 @@ export function registerParty(context: MockContext, request: RegisterPartyReques
     identifiers: [{ identifierId: context.store.newId(), ...identifier, isPrimary: true, validTo: null }],
     roles: roles.map((role) => ({ roleId: context.store.newId(), ...role, status: 'Active' })),
     establishments: [],
+    location,
     createdAt: now,
     createdBy: context.actor,
     updatedAt: null,
@@ -99,14 +103,20 @@ export function registerParty(context: MockContext, request: RegisterPartyReques
   return { id: party.id, version: party.version };
 }
 
-/** P-04. */
+/** P-04, el comando de datos generales. `location` (D-1057): ausente, no cambia; `null`, se quita; con valor, se valida y reemplaza. */
 export function renameParty(context: MockContext, partyId: string, request: RenamePartyRequest, ifMatch: number): WriteResult {
   const legalName = requireText('legalName', request.legalName, 200, 'legal_name');
   const tradeName = optionalText('tradeName', request.tradeName, 200, 'trade_name');
+  let location: LocationRecord | null | undefined;
   return writeParty(context, partyId, ifMatch, {
+    // Los `422` de la ubicación van después del `412` (§2.2), como en el API.
+    validate: () => {
+      location = request.location === undefined || request.location === null ? request.location : resolveLocation(context, request.location);
+    },
     apply: (party) => {
       party.legalName = legalName;
       party.tradeName = tradeName;
+      if (location !== undefined) party.location = location;
     },
   });
 }
@@ -149,12 +159,12 @@ export function addIdentifier(context: MockContext, partyId: string, request: Ad
   if (request.replacesPrimary && !request.isPrimary) invalid('replacesPrimary', 'validation.replaces_primary_requires_primary');
   const id = context.store.newId();
   const { version } = writeParty(context, partyId, ifMatch, {
-    validate: (party) => checkIdentifierValue(identifier, party.type),
+    validate: (party) => checkIdentifierValue(context.store, identifier, party.type),
     apply: (party) => {
       assertIdentifierFree(context, identifier);
       const previous = currentPrimary(party, today);
       if (request.isPrimary && previous !== undefined && !request.replacesPrimary) conflict('party.identifier.primary_exists');
-      if (request.isPrimary && previous !== undefined) assertFiscalKept(party, previous.identifierId, identifier, today);
+      if (request.isPrimary && previous !== undefined) assertFiscalKept(context.store, party, { leavingId: previous.identifierId, incoming: identifier }, today);
       // `INV-PTY-03`: el primario anterior vence el día previo al nuevo (G-570).
       if (request.isPrimary && previous !== undefined) previous.validTo = addDays(identifier.validFrom, -1);
       party.identifiers.push({ identifierId: id, ...identifier, isPrimary: request.isPrimary, validTo: null });
@@ -164,21 +174,22 @@ export function addIdentifier(context: MockContext, partyId: string, request: Ad
 }
 
 /** `INV-PTY-06`: vencer (o reemplazar) el último identificador fiscal vigente de una empresa del grupo es `409`. */
-function assertFiscalKept(party: PartyRecord, leavingId: string, incoming: CheckedIdentifier | null, today: string): void {
+function assertFiscalKept(store: MdmMockStore, party: PartyRecord, change: { readonly leavingId: string; readonly incoming: CheckedIdentifier | null }, today: string): void {
+  const { leavingId, incoming } = change;
   const leaving = party.identifiers.find((item) => item.identifierId === leavingId);
-  if (leaving === undefined || !isFiscalScheme(leaving.schemeCode)) return;
+  if (leaving === undefined || !isFiscalScheme(store, leaving.schemeCode)) return;
   const internalCompany = party.roles.some((role) => role.roleTypeCode === 'INTERNAL_COMPANY' && isRoleCurrent(role, today));
   // Un sucesor fiscal mantiene la continuidad: el anterior vence el día previo a que empiece.
-  const incomingFiscal = incoming !== null && isFiscalScheme(incoming.schemeCode);
-  if (internalCompany && !incomingFiscal && !hasCurrentFiscalIdentifier(party, today, leavingId)) conflict('party.identifier.fiscal_required');
+  const incomingFiscal = incoming !== null && isFiscalScheme(store, incoming.schemeCode);
+  if (internalCompany && !incomingFiscal && !hasCurrentFiscalIdentifier(store, party, today, leavingId)) conflict('party.identifier.fiscal_required');
 }
 
-function assertExpirable(party: PartyRecord, identifierId: string, today: string): void {
+function assertExpirable(store: MdmMockStore, party: PartyRecord, identifierId: string, today: string): void {
   const identifier = party.identifiers.find((item) => item.identifierId === identifierId);
   if (identifier === undefined) return;
   if (identifier.validTo !== null && identifier.validTo < today) conflict('party.identifier.already_expired');
   if (identifier.isPrimary && isIdentifierCurrent(identifier, today)) conflict('party.identifier.primary_required');
-  assertFiscalKept(party, identifierId, null, today);
+  assertFiscalKept(store, party, { leavingId: identifierId, incoming: null }, today);
 }
 
 /** P-10. */
@@ -193,7 +204,7 @@ export function expireIdentifier(context: MockContext, part: PartyPart, request:
       requireOrderedValidity(identifier.validFrom, validTo);
     },
     apply: (party) => {
-      assertExpirable(party, identifierId, today);
+      assertExpirable(context.store, party, identifierId, today);
       const identifier = party.identifiers.find((item) => item.identifierId === identifierId);
       if (identifier !== undefined) identifier.validTo = validTo;
     },

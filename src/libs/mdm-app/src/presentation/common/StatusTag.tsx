@@ -1,21 +1,15 @@
-import { joinClasses } from '@sil/ui';
+import { Tag, type TagSize, type TagTone as SuiteTagTone } from '@suite/ui';
 import { MdmIcon, type MdmIconName } from './MdmIcon.tsx';
 
 /**
- * Tonos de la etiqueta de estado (UI-SIL-001 §4.8, UI-MDM-001 §2). Solo `block`, `attention` y `progress` llevan
- * contenedor de color; lo nominal (`ready`, `quiet`) calla con icono y texto, y lo terminal (`outline`) va
- * delineado. `Tag` no existe aún en `ui-sil` (G-580): es una composición local con los mismos pares de roles.
+ * Tonos de la etiqueta de estado de MDM (UI-SIL-001 §4.8, UI-MDM-001 §2): los de `Tag` de `ui-suite` salvo `info`,
+ * que es solo de la bandeja de SIL (D-035). Solo `block`, `attention` y `progress` llevan contenedor de color; lo
+ * nominal (`ready`, `quiet`) calla con icono y texto, y lo terminal (`outline`) va delineado.
  */
-export type TagTone = 'block' | 'attention' | 'progress' | 'outline' | 'ready' | 'quiet';
+export type TagTone = Exclude<SuiteTagTone, 'info'>;
 
-const TONES: Readonly<Record<TagTone, { readonly container: string; readonly icon: string }>> = {
-  block: { container: 'bg-error-container text-on-error-container', icon: '' },
-  attention: { container: 'bg-warning-container text-on-warning-container', icon: '' },
-  progress: { container: 'bg-secondary-container text-on-secondary-container', icon: '' },
-  outline: { container: 'border border-outline text-on-surface', icon: 'text-on-surface-variant' },
-  ready: { container: 'text-on-surface', icon: 'text-success' },
-  quiet: { container: 'text-on-surface-variant', icon: '' },
-};
+/** Tamaños de MDM sobre los de `Tag`: `regular` es el `standard` de la cabecera. */
+const SIZE: Readonly<Record<'compact' | 'regular', TagSize>> = { compact: 'compact', regular: 'standard' };
 
 interface Props {
   readonly tone: TagTone;
@@ -30,20 +24,14 @@ interface Props {
   readonly onSelected?: boolean;
 }
 
-/** Etiqueta no interactiva: sin capa de estado ni foco. El estado se lee por el texto; el icono es decorativo. */
+/**
+ * Capa fina sobre `Tag` de `ui-suite` (G-580): el mismo estado se ve igual en SIL y en MDM. Solo aporta los iconos
+ * locales de MDM (`MdmIcon`) y la API de texto que usan sus pantallas.
+ */
 export function StatusTag({ tone, icon, text, size = 'compact', onSelected = false }: Props) {
-  const definition = TONES[tone];
-  const container = onSelected && tone === 'outline' ? 'border border-on-secondary-container text-on-secondary-container' : definition.container;
   return (
-    <span
-      className={joinClasses(
-        'inline-flex items-center gap-1 rounded-sm px-2 whitespace-nowrap',
-        size === 'compact' ? 'h-6 text-label-medium' : 'h-8 text-label-large',
-        container,
-      )}
-    >
-      <MdmIcon name={icon} className={joinClasses(size === 'compact' ? 'size-4' : 'size-4.5', definition.icon)} />
+    <Tag tone={tone} size={SIZE[size]} onSelected={onSelected} renderIcon={(className) => <MdmIcon name={icon} className={className} />}>
       {text}
-    </span>
+    </Tag>
   );
 }

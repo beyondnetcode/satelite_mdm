@@ -135,6 +135,24 @@ describe.each(['light', 'dark'] as const)('capas de estado sobre el contenido, e
   });
 });
 
+/**
+ * Foco de los campos y borde de los controles (WCAG 1.4.11, UI-SIL-001 §3.3): el borde enfocado (`primary`) y el
+ * contorno de reposo (`outline`) miden al menos 3:1 sobre la superficie y sobre el contenedor del campo, en claro y
+ * en oscuro. Es explícito aunque `PAIRS` ya los incluya: si alguien los quita de allí, esta prueba sigue fallando.
+ */
+describe.each(['light', 'dark'] as const)('foco y borde de los campos, esquema %s', (scheme) => {
+  const map = roles(scheme);
+  it.each([
+    ['primary', 'surface'],
+    ['outline', 'surface'],
+    ['primary', 'surface-container-highest'],
+    ['outline', 'surface-container-highest'],
+  ])('%s sobre %s llega a 3:1', (fg, bg) => {
+    const measured = contrast(map.get(fg) ?? '#000000', map.get(bg) ?? '#ffffff');
+    expect(measured, `${fg}/${bg}: ${measured.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('`outline-variant` es decorativo (UI-SIL-001 §3.3)', () => {
   it('no se usa como único límite de nada que deba verse: mide menos de 3:1 y ningún par lo exige', () => {
     expect(PAIRS.some(([fg, bg]) => fg === 'outline-variant' || bg === 'outline-variant')).toBe(false);

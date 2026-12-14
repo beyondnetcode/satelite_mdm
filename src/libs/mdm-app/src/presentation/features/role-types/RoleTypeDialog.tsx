@@ -1,8 +1,6 @@
 import { hasProblemCode, normalizeRoleTypeCode, type PartyRoleType } from '@mdm/contracts';
-import { TextAreaField, TextField, useSnackbar } from '@sil/ui';
-import { useId, useRef, useState } from 'react';
+import { Button, Checkbox, InlineNotice, TextField, useSnackbar } from '@suite/ui';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedRoleType, type RoleTypeCache } from '../../../application/role-type-writes.ts';
 import {
   ROLE_TYPE_FIELDS,
@@ -15,19 +13,17 @@ import {
   type RoleTypeDraft,
   type RoleTypeField,
 } from '../../../domain/role-type-form.ts';
-import { Checkbox } from '../../common/Checkbox.tsx';
-import { ErrorSummary } from '../../common/ErrorSummary.tsx';
-import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
-import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
-import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
-import { logProblem, problemSentence } from '../../common/problem-text.ts';
+import { CatalogDialogSheet } from '../../common/dialogs/CatalogDialogSheet.tsx';
+import { CatalogCodeField, CatalogDescriptionField, CatalogNameField } from '../../common/dialogs/CatalogFields.tsx';
+import { useCatalogSave } from '../../common/dialogs/use-catalog-save.ts';
+import { fieldMessages, useDraftForm } from '../../common/dialogs/use-draft-form.ts';
+import { problemSentence } from '../../common/problem-text.ts';
 import { serverFieldIssue } from '../../common/server-fields.ts';
 import { ROLE_TYPE_DIALOG_TEXTS as T, PARTY_TYPE_LABEL, roleTypeFieldMessage } from './texts.ts';
+import { useRoleTypeImpact } from './use-role-type-impact.ts';
 
 type Errors = Partial<Record<RoleTypeField, string>>;
 
-const NAME_MAX = 200;
-const DESCRIPTION_MAX = 500;
 
 /** Error del servidor → campo (UX-MDM-001 §6.1, «Dónde»); `null` si va en el aviso del formulario. */
 function rejectionErrors(error: unknown): Errors | null {
@@ -73,142 +69,66 @@ interface FormProps extends Props {
 function RoleTypeForm({ type, takenCodes, cache, onClose, version }: FormProps) {
   const gateway = useMdmGateway();
   const snackbar = useSnackbar();
-  const formId = useId();
   const creating = type === null;
-  const [initial] = useState(() => (type === null ? emptyRoleTypeDraft() : draftFromRoleType(type)));
-  const [draft, setDraft] = useState(initial);
-  const [errors, setErrors] = useState<Errors>({});
-  const saved = useRef(false);
   const rules = { creating, takenCodes };
+  const form = useDraftForm<RoleTypeDraft, RoleTypeField>({
+    initial: () => (type === null ? emptyRoleTypeDraft() : draftFromRoleType(type)),
+    validate: (source) => fieldMessages(ROLE_TYPE_FIELDS, validateRoleTypeDraft(source, rules), roleTypeFieldMessage),
+    order: ROLE_TYPE_FIELDS,
+  });
+  const { draft, errors, change, blur, id } = form;
+  // 0.13.0 (G-604): con el impacto de las reglas propuestas a la vista, guardar de nuevo confirma el cambio.
+  const impact = useRoleTypeImpact(type, draft);
+  const shownImpact = impact.shown;
 
-  function localErrors(): Errors {
-    const issues = validateRoleTypeDraft(draft, rules);
-    return Object.fromEntries(
-      ROLE_TYPE_FIELDS.flatMap((field) => {
-        const issue = issues[field];
-        return issue === undefined ? [] : [[field, roleTypeFieldMessage(field, issue)]];
-      }),
-    );
-  }
-
-  const submit = useSubmitAction(async (): Promise<SubmitResult> => {
-    if (saved.current) return { kind: 'idle' };
-    const found = localErrors();
-    setErrors(found);
-    if (Object.keys(found).length > 0) return { kind: 'invalid' };
-    const request = toCreateRoleTypeRequest(draft);
-    const outcome = await attemptWrite(() =>
-      type === null || version === null ? gateway.createRoleType(request) : gateway.changeRoleType(type.code, toRoleTypeInput(draft), version.version),
-    );
-    if (outcome.kind === 'saved') {
-      saved.current = true;
-      await cache.afterWrite();
-      snackbar.show({ text: creating ? T.created(request.code) : T.saved });
-      onClose();
-      return { kind: 'idle' };
-    }
-    if (outcome.kind === 'conflict') return { kind: 'conflict' };
-    const mapped = rejectionErrors(outcome.error);
-    if (mapped !== null) {
-      setErrors(mapped);
-      return { kind: 'invalid' };
-    }
-    logProblem(creating ? 'C-05' : 'C-06', outcome.error);
-    return { kind: 'failed', error: outcome.error };
+  const request = toCreateRoleTypeRequest(draft);
+  const submit = useCatalogSave({
+    validate: form.localErrors,
+    setErrors: form.setErrors,
+    // Antes de guardar, cuántas organizaciones con este rol dejarían de cumplir la regla nueva (no bloquea: se avisa).
+    beforeWrite: () => impact.review(),
+    write: () => (type === null || version === null ? gateway.createRoleType(request) : gateway.changeRoleType(type.code, toRoleTypeInput(draft), version.version)),
+    afterWrite: () => cache.afterWrite(),
+    successText: () => (creating ? T.created(request.code) : T.saved),
+    showSnackbar: (text) => snackbar.show({ text }),
+    onClose,
+    rejection: rejectionErrors,
+    operation: () => (creating ? 'C-05' : 'C-06'),
   });
 
-  function change(next: Partial<RoleTypeDraft>, field: RoleTypeField): void {
-    setDraft((previous) => ({ ...previous, ...next }));
-    setErrors((previous) => ({ ...previous, [field]: undefined }));
-  }
-
-  function blur(field: RoleTypeField): void {
-    const message = localErrors()[field];
-    if (message !== undefined) setErrors((previous) => ({ ...previous, [field]: message }));
-  }
-
-  async function reload(keepDraft: boolean): Promise<void> {
-    if (version === null) return;
-    const fresh = await version.reload();
-    if (fresh === null) return;
-    if (!keepDraft) setDraft(draftFromRoleType(fresh));
-    submit.dismiss();
-  }
-
-  const id = (field: RoleTypeField) => `${formId}-${field}`;
-  const summary = ROLE_TYPE_FIELDS.flatMap((field) => {
-    const message = errors[field];
-    return message === undefined ? [] : [{ fieldId: id(field), message }];
-  });
-  const normalizedCode = normalizeRoleTypeCode(draft.code);
   const partyTypesErrorId = `${id('allowedPartyTypes')}-error`;
 
   return (
-    <FormSheet
+    <CatalogDialogSheet
+      form={form}
+      submit={submit}
+      version={version}
+      fromItem={draftFromRoleType}
       title={type === null ? T.createTitle : T.editTitle(type.name)}
-      formId={formId}
-      submitLabel={creating ? T.create : T.save}
-      onSubmit={submit.submit}
-      pending={submit.pending}
-      dirty={isRoleTypeDraftDirty(initial, draft)}
+      submitLabel={creating ? T.create : shownImpact === null ? T.save : T.saveAnyway}
+      dirty={isRoleTypeDraftDirty(form.initial, draft)}
+      conflictText={T.conflict}
+      notFoundSubject="el tipo de rol"
       onClose={onClose}
-      notices={
-        <>
-          <WriteNotice
-            state={submit.state}
-            {...(version === null
-              ? {}
-              : { onReload: () => void reload(true), onDiscard: () => void reload(false), reloading: version.reloading, conflictText: T.conflict })}
-            context={{ notFoundSubject: 'el tipo de rol' }}
-          />
-          <ErrorSummary errors={submit.state.kind === 'invalid' ? summary : []} attempt={submit.state.kind === 'invalid' ? submit.state.attempt : 0} />
-        </>
+      notice={
+        shownImpact !== null && (
+          <InlineNotice
+            severity="warning"
+            title={T.impactTitle(shownImpact.affectedCount, shownImpact.partyCount)}
+            actions={
+              <Button onClick={() => void impact.download()} disabled={impact.downloading}>
+                {impact.downloading ? T.impactDownloading : T.impactDownload}
+              </Button>
+            }
+          >
+            {T.impactBody}
+          </InlineNotice>
+        )
       }
     >
-      {type === null ? (
-        <TextField
-          fieldId={id('code')}
-          data-autofocus=""
-          label={T.code}
-          required
-          autoCapitalize="characters"
-          spellCheck={false}
-          value={draft.code}
-          maxLength={50}
-          readOnly={submit.pending}
-          help={normalizedCode !== '' && normalizedCode !== draft.code ? T.codePreview(normalizedCode) : T.codeHelp}
-          error={errors.code}
-          onChange={(event) => change({ code: event.target.value }, 'code')}
-          onBlur={() => {
-            setDraft((previous) => ({ ...previous, code: normalizeRoleTypeCode(previous.code) }));
-            blur('code');
-          }}
-        />
-      ) : (
-        <p className="text-body-large text-on-surface">{T.codeFixed(type.code)}</p>
-      )}
-      <TextField
-        fieldId={id('name')}
-        {...(type === null ? {} : { 'data-autofocus': '' })}
-        label={T.name}
-        required
-        value={draft.name}
-        maxLength={NAME_MAX}
-        readOnly={submit.pending}
-        error={errors.name}
-        onChange={(event) => change({ name: event.target.value }, 'name')}
-        onBlur={() => blur('name')}
-      />
-      <TextAreaField
-        fieldId={id('description')}
-        label={T.description}
-        value={draft.description}
-        max={DESCRIPTION_MAX}
-        currentValue={draft.description}
-        readOnly={submit.pending}
-        error={errors.description}
-        onChange={(event) => change({ description: event.target.value }, 'description')}
-      />
+      <CatalogCodeField form={form} pending={submit.pending} normalize={normalizeRoleTypeCode} texts={T} fixed={type?.code ?? null} />
+      <CatalogNameField form={form} pending={submit.pending} label={T.name} editing={type !== null} />
+      <CatalogDescriptionField form={form} pending={submit.pending} label={T.description} />
       <TextField
         fieldId={id('unEdifact3035Code')}
         label={T.edifact}
@@ -243,9 +163,9 @@ function RoleTypeForm({ type, takenCodes, cache, onClose, version }: FormProps) 
         description={T.fiscalHelp}
         checked={draft.requiresFiscalIdentifier}
         readOnly={submit.pending}
-        onChange={(checked) => setDraft((previous) => ({ ...previous, requiresFiscalIdentifier: checked }))}
+        onChange={(checked) => form.setDraft((previous) => ({ ...previous, requiresFiscalIdentifier: checked }))}
       />
-    </FormSheet>
+    </CatalogDialogSheet>
   );
 }
 

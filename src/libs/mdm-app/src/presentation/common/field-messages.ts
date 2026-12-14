@@ -1,4 +1,4 @@
-import { formatCivilDate } from '@sil/ui';
+import { formatCivilDate } from '@suite/ui';
 import type { FieldIssue } from '../../domain/field-rules.ts';
 
 /**
@@ -23,11 +23,10 @@ export type FieldKind =
   | 'taxEstablishmentCode'
   | 'addressLine1'
   | 'addressLine2'
-  | 'ubigeo'
-  | 'department'
-  | 'province'
-  | 'district'
+  | 'geoPlace'
   | 'postalCode'
+  | 'addressCity'
+  | 'addressRegion'
   | 'addressCountry'
   | 'reference'
   | 'relationshipKind'
@@ -35,18 +34,125 @@ export type FieldKind =
   | 'systemCode'
   | 'systemInstance'
   | 'externalObjectType'
-  | 'externalKey';
+  | 'externalKey'
+  | 'tenantName'
+  | 'organization';
 
-/** Pista del formato de cada esquema del catálogo; lo desconocido, con el nombre del esquema. */
-const SCHEME_HINT: Readonly<Record<string, string>> = {
-  'PE-RUC': 'El RUC tiene 11 dígitos.',
-  'PE-DNI': 'El DNI tiene 8 dígitos.',
-  'PE-PARTIDA': 'La partida registral tiene 8 dígitos.',
-  'CL-RUT': 'El RUT tiene 8 o 9 caracteres, sin puntos ni guion, y termina en un dígito o en K.',
-};
+/** Un átomo del patrón del esquema: de cuántos a cuántos caracteres y de qué clase. */
+interface PatternAtom {
+  readonly min: number;
+  readonly max: number;
+  readonly digits: boolean;
+  readonly letters: boolean;
+}
 
-export function schemeHint(schemeCode: string, schemeName: string): string {
-  return SCHEME_HINT[schemeCode] ?? `Revisa el formato de ${schemeName}.`;
+const ATOM = /^(\[[^\]]+\]|\\d|[A-Z0-9])(?:\{(\d+)(?:,(\d+))?\}|(\?))?/;
+
+function classOf(source: string): { readonly digits: boolean; readonly letters: boolean } {
+  const body = source.startsWith('[') ? source.slice(1, -1) : source;
+  const digits = /\\d|[0-9]/.test(body);
+  // `\d` es una clase de dígitos: su «d» no es una letra del conjunto.
+  const letters = /[A-Za-z]/.test(body.replaceAll(/\\./g, ''));
+  return { digits, letters };
+}
+
+/** Cuántos caracteres admite un átomo: `{n}`, `{a,b}`, `?` o exactamente uno. */
+function quantifier(low: string | undefined, high: string | undefined, optional: string | undefined): { readonly min: number; readonly max: number } {
+  if (optional !== undefined) return { min: 0, max: 1 };
+  const min = Number(low ?? 1);
+  return { min, max: Number(high ?? min) };
+}
+
+/** Descompone un patrón simple (`^[0-9]{7,8}[0-9K]$`); `null` si usa algo que no se sabe describir. */
+function parsePattern(pattern: string): readonly PatternAtom[] | null {
+  if (!pattern.startsWith('^') || !pattern.endsWith('$')) return null;
+  const atoms: PatternAtom[] = [];
+  for (let rest = pattern.slice(1, -1); rest !== ''; ) {
+    const match = ATOM.exec(rest);
+    if (match === null) return null;
+    const [whole, source = '', low, high, optional] = match;
+    atoms.push({ ...quantifier(low, high, optional), ...classOf(source) });
+    rest = rest.slice(whole.length);
+  }
+  return atoms;
+}
+
+/**
+ * Formato de un esquema del catálogo, en palabras y generado desde su patrón («11 dígitos», «de 8 a 9 caracteres,
+ * con dígitos y letras»): no se escribe a mano por esquema. `null` si el patrón no es de los que se saben describir.
+ */
+export function describeSchemePattern(pattern: string): string | null {
+  const atoms = parsePattern(pattern);
+  if (atoms === null || atoms.length === 0) return null;
+  const min = atoms.reduce((sum, atom) => sum + atom.min, 0);
+  const max = atoms.reduce((sum, atom) => sum + atom.max, 0);
+  const digitsOnly = atoms.every((atom) => atom.digits && !atom.letters);
+  const length = min === max ? String(min) : `de ${min} a ${max}`;
+  return digitsOnly ? `${length} dígitos` : `${length} caracteres, con dígitos y letras`;
+}
+
+/** Ayuda bajo el campo del valor, antes de escribir. */
+export function schemeFormatHelp(pattern: string): string | undefined {
+  const description = describeSchemePattern(pattern);
+  return description === null ? undefined : `Formato: ${description}.`;
+}
+
+/** Mensaje cuando el valor no cumple el patrón del esquema; sin descripción posible, con el nombre del esquema. */
+export function schemeHint(pattern: string, schemeName: string): string {
+  const description = describeSchemePattern(pattern);
+  return description === null ? `Revisa el formato de ${schemeName}.` : `El formato no es válido: se esperan ${description}, sin puntos ni guiones.`;
+}
+
+/** Lo que de un esquema hace falta para decirle a la persona cómo escribir el valor. */
+export interface SchemeFormat {
+  readonly name: string;
+  readonly pattern: string | null;
+  readonly minLength: number;
+  readonly maxLength: number;
+  readonly formatHint: string | null;
+  readonly example: string | null;
+}
+
+function lengthText({ minLength, maxLength }: SchemeFormat): string {
+  return minLength === maxLength ? `${minLength} caracteres` : `de ${minLength} a ${maxLength} caracteres`;
+}
+
+function withExample(sentence: string, example: string | null): string {
+  return example === null ? sentence : `${sentence} Ejemplo: ${example}.`;
+}
+
+function endWithPeriod(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+/** Formato en palabras desde el patrón (si se sabe describir) o, sin patrón, desde la longitud; `null` si el patrón es complejo. */
+function describeScheme(scheme: SchemeFormat): string | null {
+  return scheme.pattern === null ? lengthText(scheme) : describeSchemePattern(scheme.pattern);
+}
+
+/** Resumen del formato para una tabla: «11 dígitos», «De 8 a 9 caracteres» o la pista del esquema, sin punto final. */
+export function schemeFormatSummary(scheme: SchemeFormat): string {
+  const text = scheme.formatHint ?? describeScheme(scheme) ?? lengthText(scheme);
+  const clean = text.replace(/[.!?]+$/, '');
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+/** Ayuda bajo el campo del valor, antes de escribir: la pista del esquema, o su formato, con el ejemplo. */
+export function schemeFormatText(scheme: SchemeFormat): string | undefined {
+  if (scheme.formatHint !== null) return withExample(`Formato: ${endWithPeriod(scheme.formatHint)}`, scheme.example);
+  const description = describeScheme(scheme);
+  // Un patrón complejo no se muestra: queda la longitud, que siempre es una pista cierta.
+  return withExample(`Formato: ${description ?? lengthText(scheme)}.`, scheme.example);
+}
+
+/** Mensaje cuando el valor no cumple el esquema (patrón o longitud). */
+export function schemeFailureText(scheme: SchemeFormat): string {
+  if (scheme.formatHint !== null) return withExample(`El formato no es válido. ${endWithPeriod(scheme.formatHint)}`, scheme.example);
+  const description = describeScheme(scheme);
+  return withExample(
+    description === null ? `Revisa el formato de ${scheme.name}.` : `El formato no es válido: se esperan ${description}, sin puntos ni guiones.`,
+    scheme.example,
+  );
 }
 
 const REQUIRED: Readonly<Record<FieldKind, string>> = {
@@ -68,13 +174,13 @@ const REQUIRED: Readonly<Record<FieldKind, string>> = {
   taxEstablishmentCode: 'El anexo tiene 4 dígitos, por ejemplo 0001.',
   addressLine1: 'Escribe la dirección.',
   addressLine2: 'Escribe la dirección.',
-  ubigeo: 'El ubigeo tiene 6 dígitos, por ejemplo 150101.',
-  department: 'Escribe el departamento.',
-  province: 'Escribe la provincia.',
-  district: 'Escribe el distrito.',
+  // D-074: en Perú el lugar es obligatorio en el alta; la lista es una cascada, no texto libre.
+  geoPlace: 'Elige el departamento, la provincia y el distrito.',
   postalCode: 'Escribe el código postal.',
+  addressCity: 'Escribe la ciudad.',
+  addressRegion: 'Escribe la región.',
   // UX pide «Elige el país.» con un selector; el contrato no publica catálogo de países: es un campo de texto con el código ISO.
-  addressCountry: 'Escribe el país con su código de 2 letras, por ejemplo PE.',
+  addressCountry: 'Elige el país.',
   reference: 'Escribe la referencia.',
   // Propuesta (UX-MDM-001 §6.3 solo da el de la otra organización y «Escribe el {…}.» de la referencia).
   relationshipKind: 'Elige el tipo de relación.',
@@ -83,6 +189,8 @@ const REQUIRED: Readonly<Record<FieldKind, string>> = {
   systemInstance: 'Escribe la instancia.',
   externalObjectType: 'Escribe el tipo de objeto.',
   externalKey: 'Escribe la clave.',
+  tenantName: 'Escribe el nombre del inquilino.',
+  organization: 'Elige la organización.',
 };
 
 const TOO_LONG: Readonly<Partial<Record<FieldKind, string>>> = {
@@ -94,22 +202,22 @@ const TOO_LONG: Readonly<Partial<Record<FieldKind, string>>> = {
   establishmentName: 'El nombre admite hasta 200 caracteres.',
   addressLine1: 'La dirección admite hasta 200 caracteres.',
   addressLine2: 'La dirección admite hasta 200 caracteres.',
-  department: 'El departamento admite hasta 100 caracteres.',
-  province: 'La provincia admite hasta 100 caracteres.',
-  district: 'El distrito admite hasta 100 caracteres.',
   postalCode: 'El código postal admite hasta 20 caracteres.',
+  addressCity: 'La ciudad admite hasta 100 caracteres.',
+  addressRegion: 'La región admite hasta 100 caracteres.',
   reference: 'La referencia admite hasta 200 caracteres.',
   systemCode: 'El sistema admite hasta 50 caracteres.',
   systemInstance: 'La instancia admite hasta 50 caracteres.',
   externalObjectType: 'El tipo de objeto admite hasta 50 caracteres.',
   externalKey: 'La clave admite hasta 100 caracteres.',
+  tenantName: 'El nombre admite hasta 200 caracteres.',
 };
 
-/** Formato fijo de cada campo que lo tiene (UX-MDM-001 §6.3; ubigeo y país, propuesta). */
+/** Formato fijo de cada campo que lo tiene (UX-MDM-001 §6.3; lugar y país, propuesta). */
 const FORMAT: Readonly<Partial<Record<FieldKind, string>>> = {
   taxEstablishmentCode: 'El anexo tiene 4 dígitos, por ejemplo 0001.',
-  ubigeo: 'El ubigeo tiene 6 dígitos, por ejemplo 150101.',
-  addressCountry: 'Escribe el país con su código de 2 letras, por ejemplo PE.',
+  geoPlace: 'El lugar elegido no es válido: vuelve a elegirlo de la lista.',
+  addressCountry: 'Elige el país.',
 };
 
 function beforeMessage(kind: FieldKind, from: string): string {
@@ -140,7 +248,7 @@ function isDated(issue: FieldIssue): issue is DatedIssue {
 function datedMessage(kind: FieldKind, issue: DatedIssue, roleNames: RoleNames): string {
   switch (issue.kind) {
     case 'pattern':
-      return schemeHint(issue.schemeCode, issue.schemeName);
+      return schemeFailureText({ ...issue, name: issue.schemeName });
     case 'before':
       return beforeMessage(kind, issue.from);
     case 'out_of_range':
@@ -166,9 +274,6 @@ function plainMessage(kind: FieldKind, issue: PlainIssue): string {
       return FORMAT[kind] ?? 'Revisa el formato.';
     case 'taken':
       return 'Ya usaste este código en esta organización.';
-    case 'not_applicable':
-      // Propuesta (no figura en UX-MDM-001 §6.3): el contrato dice «Solo con countryCode PE».
-      return 'El ubigeo solo se usa en direcciones de Perú (PE).';
   }
 }
 

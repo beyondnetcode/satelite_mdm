@@ -1,0 +1,249 @@
+import { hasProblemCode, normalizeServiceCatalogCode, type MdmErrorCode } from '@mdm/contracts';
+import { ErrorSummary, TextField, useSnackbar } from '@suite/ui';
+import { useId, useRef, useState } from 'react';
+import { attemptWrite } from '../../../application/party-writes.ts';
+import { useLoadedServiceCatalogItem, type LoadedServiceCatalogItem, type ServiceCatalogCache } from '../../../application/service-catalog-queries.ts';
+import {
+  SERVICE_CATALOG_FIELDS,
+  draftFromServiceCatalogItem,
+  emptyServiceCatalogDraft,
+  isServiceCatalogDraftDirty,
+  validateServiceCatalogDraft,
+  type ServiceCatalogDraft,
+  type ServiceCatalogField,
+  type ServiceCatalogItem,
+  type ServiceCatalogKind,
+} from '../../../domain/service-catalog-form.ts';
+import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
+import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
+import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
+import { logProblem, problemSentence } from '../../common/problem-text.ts';
+import { serverFieldIssue } from '../../common/server-fields.ts';
+import { SERVICE_CATALOG_COMMON_TEXTS as C, SERVICE_CATALOG_TEXTS, serviceCatalogIssueText } from './texts.ts';
+
+type Errors = Partial<Readonly<Record<ServiceCatalogField, string>>>;
+
+/** Los `code` que van al campo «Código» (RC-07): repetido o mal formado. */
+const CODE_PROBLEMS: Readonly<Record<ServiceCatalogKind, readonly MdmErrorCode[]>> = {
+  categories: ['service_category.code_not_unique', 'service_category.code_invalid'],
+  units: ['unit_of_measure.code_not_unique', 'unit_of_measure.code_invalid'],
+};
+
+/** Identificadores de operación para el registro de errores (PROPUESTA, SC-07/SC-08 y SC-12/SC-13). */
+const OPERATIONS: Readonly<Record<ServiceCatalogKind, { readonly create: string; readonly change: string }>> = {
+  categories: { create: 'SC-07', change: 'SC-08' },
+  units: { create: 'SC-12', change: 'SC-13' },
+};
+
+/** Error del servidor → campo: el código repetido o inválido, en «Código»; la forma (`400`), en su campo. */
+function rejectionErrors(kind: ServiceCatalogKind, error: unknown): Errors | null {
+  if (CODE_PROBLEMS[kind].some((code) => hasProblemCode(error, code))) return { code: problemSentence(error) };
+  const invalid = serverFieldIssue(error);
+  const field = SERVICE_CATALOG_FIELDS[kind].find((item) => item === invalid?.field);
+  if (invalid === null || field === undefined) return null;
+  switch (invalid.issue.kind) {
+    case 'required':
+      return { [field]: serviceCatalogIssueText(kind, field, { kind: 'required' }) };
+    case 'format':
+      return { [field]: serviceCatalogIssueText(kind, field, field === 'code' ? { kind: 'code_format' } : { kind: 'unit_code_format' }) };
+    default:
+      return { [field]: problemSentence(error) };
+  }
+}
+
+interface Props<T extends ServiceCatalogItem> {
+  /** `null`: alta; un elemento: corrección. */
+  readonly item: T | null;
+  /** Códigos del catálogo cargado (activos e inactivos): el código no se reutiliza. */
+  readonly takenCodes: readonly string[];
+  readonly cache: ServiceCatalogCache<T>;
+  /** Tras el alta, con el código creado: la pantalla ofrece «Activar ahora» (RC-11). */
+  readonly onCreated: (code: string) => void;
+  readonly onClose: () => void;
+}
+
+interface FormProps<T extends ServiceCatalogItem> extends Props<T> {
+  readonly loaded: LoadedServiceCatalogItem<T> | null;
+}
+
+function EditServiceCatalogDialog<T extends ServiceCatalogItem>({ item, ...props }: Omit<Props<T>, 'item'> & { readonly item: T }) {
+  const loaded = useLoadedServiceCatalogItem(item, props.cache);
+  return <ServiceCatalogForm {...props} item={item} loaded={loaded} />;
+}
+
+/**
+ * D-SRV-04 «Nueva o editar categoría» y D-SRV-05 «Nueva o editar unidad» (UI-MDM-003 §6): código solo en el alta (se
+ * normaliza al salir del campo y después es inmutable) y nombre; la unidad suma sus códigos UN/ECE y SUNAT. `412` con
+ * «Recargar y revisar»; `409` y `422` del código en su campo; `403` sin cerrar.
+ */
+function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, cache, onCreated, onClose, loaded }: FormProps<T>) {
+  const snackbar = useSnackbar();
+  const formId = useId();
+  const kind = cache.kind;
+  const texts = SERVICE_CATALOG_TEXTS[kind];
+  const fields = SERVICE_CATALOG_FIELDS[kind];
+  const creating = item === null;
+  const [initial] = useState<ServiceCatalogDraft>(() => (item === null ? emptyServiceCatalogDraft() : draftFromServiceCatalogItem(item)));
+  const [draft, setDraft] = useState(initial);
+  const [errors, setErrors] = useState<Errors>({});
+  const saved = useRef(false);
+
+  function localErrors(source: ServiceCatalogDraft = draft): Errors {
+    const found = validateServiceCatalogDraft(source, { kind, creating, takenCodes });
+    return Object.fromEntries(
+      fields.flatMap((field) => {
+        const issue = found[field];
+        return issue === undefined ? [] : [[field, serviceCatalogIssueText(kind, field, issue)]];
+      }),
+    );
+  }
+
+  const submit = useSubmitAction(async (): Promise<SubmitResult> => {
+    if (saved.current) return { kind: 'idle' };
+    const found = localErrors();
+    setErrors(found);
+    if (Object.keys(found).length > 0) return { kind: 'invalid' };
+    const outcome = await attemptWrite(() => (item === null || loaded === null ? cache.writes.create(draft) : cache.writes.change(item.code, draft, loaded.version)));
+    if (outcome.kind === 'saved') {
+      saved.current = true;
+      await cache.afterWrite();
+      if (creating) onCreated(normalizeServiceCatalogCode(draft.code));
+      else snackbar.show({ text: C.saved });
+      onClose();
+      return { kind: 'idle' };
+    }
+    if (outcome.kind === 'conflict') return { kind: 'conflict' };
+    const mapped = rejectionErrors(kind, outcome.error);
+    if (mapped !== null) {
+      setErrors(mapped);
+      return { kind: 'invalid' };
+    }
+    logProblem(creating ? OPERATIONS[kind].create : OPERATIONS[kind].change, outcome.error);
+    return { kind: 'failed', error: outcome.error };
+  });
+
+  function change(next: Partial<ServiceCatalogDraft>, field: ServiceCatalogField): void {
+    setDraft((previous) => ({ ...previous, ...next }));
+    setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== field)));
+  }
+
+  function blur(field: ServiceCatalogField): void {
+    const message = localErrors()[field];
+    if (message !== undefined) setErrors((previous) => ({ ...previous, [field]: message }));
+  }
+
+  async function reload(keepDraft: boolean): Promise<void> {
+    if (loaded === null) return;
+    const fresh = await loaded.reload();
+    if (fresh === null) return;
+    if (!keepDraft) setDraft(draftFromServiceCatalogItem(fresh));
+    submit.dismiss();
+  }
+
+  const id = (field: ServiceCatalogField) => `${formId}-${field}`;
+  const summary = fields.flatMap((field) => {
+    const message = errors[field];
+    return message === undefined ? [] : [{ fieldId: id(field), message }];
+  });
+  const normalizedCode = normalizeServiceCatalogCode(draft.code);
+
+  return (
+    <FormSheet
+      title={item === null ? texts.createTitle : texts.editTitle(item.name)}
+      formId={formId}
+      submitLabel={creating ? C.create : C.save}
+      onSubmit={submit.submit}
+      pending={submit.pending}
+      dirty={isServiceCatalogDraftDirty(initial, draft)}
+      onClose={onClose}
+      notices={
+        <>
+          <WriteNotice
+            state={submit.state}
+            {...(loaded === null ? {} : { onReload: () => void reload(true), onDiscard: () => void reload(false), reloading: loaded.reloading, conflictText: texts.conflict })}
+            context={{ notFoundSubject: texts.notFoundSubject }}
+          />
+          <ErrorSummary errors={submit.state.kind === 'invalid' ? summary : []} attempt={submit.state.kind === 'invalid' ? submit.state.attempt : 0} />
+        </>
+      }
+    >
+      <p className="text-body-medium text-on-surface-variant">{texts.help}</p>
+      {item === null ? (
+        <TextField
+          fieldId={id('code')}
+          data-autofocus=""
+          label={C.code}
+          required
+          autoCapitalize="characters"
+          spellCheck={false}
+          value={draft.code}
+          maxLength={50}
+          readOnly={submit.pending}
+          help={normalizedCode !== '' && normalizedCode !== draft.code ? C.codePreview(normalizedCode) : texts.codeHelp}
+          error={errors.code}
+          onChange={(event) => change({ code: event.target.value }, 'code')}
+          onBlur={() => {
+            setDraft((previous) => ({ ...previous, code: normalizeServiceCatalogCode(previous.code) }));
+            blur('code');
+          }}
+        />
+      ) : (
+        <p className="text-body-large text-on-surface">{C.codeFixed(item.code)}</p>
+      )}
+      <TextField
+        fieldId={id('name')}
+        {...(item === null ? {} : { 'data-autofocus': '' })}
+        label={C.name}
+        required
+        value={draft.name}
+        maxLength={200}
+        readOnly={submit.pending}
+        help={texts.nameHelp}
+        error={errors.name}
+        onChange={(event) => change({ name: event.target.value }, 'name')}
+        onBlur={() => blur('name')}
+      />
+      {kind === 'units' && (
+        <>
+          <TextField
+            fieldId={id('unEce20Code')}
+            label={C.unEce20Code}
+            autoCapitalize="characters"
+            spellCheck={false}
+            value={draft.unEce20Code}
+            maxLength={3}
+            readOnly={submit.pending}
+            help={C.unEce20CodeHelp}
+            error={errors.unEce20Code}
+            onChange={(event) => change({ unEce20Code: event.target.value }, 'unEce20Code')}
+            onBlur={() => {
+              setDraft((previous) => ({ ...previous, unEce20Code: previous.unEce20Code.trim().toUpperCase() }));
+              blur('unEce20Code');
+            }}
+          />
+          <TextField
+            fieldId={id('sunatCode')}
+            label={C.sunatCode}
+            autoCapitalize="characters"
+            spellCheck={false}
+            value={draft.sunatCode}
+            maxLength={3}
+            readOnly={submit.pending}
+            help={C.sunatCodeHelp}
+            error={errors.sunatCode}
+            onChange={(event) => change({ sunatCode: event.target.value }, 'sunatCode')}
+            onBlur={() => {
+              setDraft((previous) => ({ ...previous, sunatCode: previous.sunatCode.trim().toUpperCase() }));
+              blur('sunatCode');
+            }}
+          />
+        </>
+      )}
+    </FormSheet>
+  );
+}
+
+/** Alta o corrección según `item`. */
+export function ServiceCatalogDialog<T extends ServiceCatalogItem>({ item, ...props }: Props<T>) {
+  return item === null ? <ServiceCatalogForm {...props} item={null} loaded={null} /> : <EditServiceCatalogDialog {...props} item={item} />;
+}

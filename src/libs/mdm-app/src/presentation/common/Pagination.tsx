@@ -1,4 +1,4 @@
-import { Icon, IconButton, SelectionMenu } from '@sil/ui';
+import { Icon, IconButton, SelectionMenu } from '@suite/ui';
 
 interface Props<S extends number> {
   readonly page: number;
@@ -21,7 +21,7 @@ export function rangeText(page: number, pageSize: number, totalCount: number): s
 /**
  * Paginación (composición; M3 no la especifica): «Filas por página», rango y «Página anterior/siguiente». El
  * número de resultados ya se anuncia en la región de estado de la pantalla: el rango no se anuncia otra vez.
- * `Pagination` de SIL no se puede importar (frontera D-026); propuesto para `ui-sil` (G-580).
+ * `Pagination` de SIL no se puede importar (frontera D-026); propuesto para `ui-suite` (G-580).
  */
 export function Pagination<S extends number>({ page, pageSize, pageSizes, totalCount, totalPages, onPage, onPageSize }: Props<S>) {
   return (

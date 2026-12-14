@@ -7,6 +7,8 @@ import { withResponseValidation } from './validating-gateway.ts';
 const QUERY: PartyQuery = {
   search: null,
   roleTypeCode: null,
+  roleTypeCodes: [],
+  asOf: null,
   status: null,
   type: null,
   identifier: null,
@@ -75,6 +77,17 @@ describe('withResponseValidation', () => {
     const request = { code: 'x', name: 'X', description: null, unEdifact3035Code: null, allowedPartyTypes: ['ORGANIZATION'] as const, requiresFiscalIdentifier: false };
     await expect(answering({ code: 'X1', version: 1 }).createRoleType(request)).resolves.toEqual({ code: 'X1', version: 1 });
     await expect(answering({ id: '0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11', version: 1 }).createRoleType(request)).rejects.toBeInstanceOf(MdmContractError);
+  });
+
+  it('clases IMO: el alta de un IMO admite el punto (DD-02) y la plantilla debe ser un Blob (DI-01)', async () => {
+    const base = new Proxy({} as MdmGateway, { get: () => notUsed });
+    const answering = (overrides: Partial<Record<keyof MdmGateway, () => Promise<unknown>>>) =>
+      // Aserción justificada: la prueba entrega a propósito respuestas fuera de contrato que el tipo no admite.
+      withResponseValidation({ ...base, ...overrides } as unknown as MdmGateway);
+    const request = { code: '2.1', classCode: '2', name: 'Gases inflamables', description: null, validFrom: null, validTo: null };
+    await expect(answering({ createDangerousGoodsDivision: () => Promise.resolve({ code: '2.1', version: 1 }) }).createDangerousGoodsDivision(request)).resolves.toEqual({ code: '2.1', version: 1 });
+    await expect(answering({ createDangerousGoodsDivision: () => Promise.resolve({ code: '2.9', version: 1 }) }).createDangerousGoodsDivision(request)).rejects.toBeInstanceOf(MdmContractError);
+    await expect(answering({ downloadDangerousGoodsTemplate: () => Promise.resolve('no es un libro') }).downloadDangerousGoodsTemplate()).rejects.toBeInstanceOf(MdmContractError);
   });
 
   it('los errores del servidor pasan sin tocar', async () => {

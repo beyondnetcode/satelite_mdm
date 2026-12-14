@@ -1,4 +1,4 @@
-import { Button, ModalDialog } from '@sil/ui';
+import { Button, ModalDialog } from '@suite/ui';
 import { useId, type SubmitEvent, type ReactNode } from 'react';
 import { DangerButton } from '../DangerButton.tsx';
 

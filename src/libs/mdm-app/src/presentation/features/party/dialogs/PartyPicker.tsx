@@ -20,10 +20,19 @@ function useDebounced(value: string): string {
   return settled;
 }
 
-/** La organización elegida: su id viaja en R-02; el texto es lo que se ve. */
+/** La organización elegida: su id viaja en R-02; el texto es lo que se ve y `name` es su razón social para los mensajes. */
 export interface PickedParty {
   readonly id: string;
   readonly label: string;
+  readonly name: string;
+}
+
+/** Roles que el tipo de relación exige a la otra organización y la fecha en que deben estar vigentes (G-790). */
+export interface RoleFilter {
+  readonly roleTypeCodes: readonly string[];
+  /** Nombres de esos roles, para explicar el filtro. */
+  readonly roleNames: readonly string[];
+  readonly asOf: string;
 }
 
 interface Props {
@@ -34,6 +43,24 @@ interface Props {
   readonly onPick: (party: PickedParty | null) => void;
   readonly error: string | undefined;
   readonly readOnly: boolean;
+  /** Sin él (o con `roleTypeCodes` vacío), cualquier organización activa o suspendida. */
+  readonly roleFilter?: RoleFilter | undefined;
+  /** Textos de otro uso del buscador (el Tenant elige «Organización», no «Otra organización»). */
+  readonly texts?: PickerTexts;
+}
+
+interface PickerTexts {
+  readonly label: string;
+  readonly help: string;
+  readonly empty: string;
+}
+
+/** Textos por omisión: «Otra organización» de una relación (D-MDM-06). */
+const RELATIONSHIP_PICKER: PickerTexts = { label: T.otherParty, help: T.otherPartyHelp, empty: T.noMatches };
+
+/** Con filtro de roles, la ayuda y el vacío lo explican (G-790). */
+function supportTexts(texts: PickerTexts, roleNames: readonly string[] | null): PickerTexts {
+  return roleNames === null ? texts : { label: texts.label, help: T.otherPartyRoleHelp(roleNames), empty: T.noMatchesWithRole(roleNames) };
 }
 
 export function partyOptionLabel(party: Pick<PartySummary, 'code' | 'legalName' | 'status'>): string {
@@ -45,14 +72,17 @@ export function partyOptionLabel(party: Pick<PartySummary, 'code' | 'legalName' 
  * nunca escribiendo su id. Solo se ofrecen organizaciones activas o suspendidas y nunca la de la ficha. Escribir
  * después de elegir descarta la elección.
  */
-export function PartyPicker({ fieldId, excludeId, picked, onPick, error, readOnly }: Props) {
+export function PartyPicker({ fieldId, excludeId, picked, onPick, error, readOnly, roleFilter, texts = RELATIONSHIP_PICKER }: Props) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const [text, setText] = useState(picked?.label ?? '');
   const settled = useDebounced(text.trim());
   const searching = picked === null && settled.length >= MIN_CHARS;
-  const search = useQuery({ ...mdmQueries.partySearch(gateway, role, settled), enabled: searching });
+  const byRole = roleFilter !== undefined && roleFilter.roleTypeCodes.length > 0;
+  const filter = byRole ? { roleTypeCodes: roleFilter.roleTypeCodes, asOf: roleFilter.asOf } : undefined;
+  const search = useQuery({ ...mdmQueries.partySearch(gateway, role, settled, filter), enabled: searching });
   const typing = picked === null && text.trim() !== settled;
+  const shown = supportTexts(texts, byRole ? roleFilter.roleNames : null);
 
   const results: ComboboxResults = !searching
     ? { kind: typing && text.trim().length >= MIN_CHARS ? 'loading' : 'idle' }
@@ -69,10 +99,10 @@ export function PartyPicker({ fieldId, excludeId, picked, onPick, error, readOnl
 
   return (
     <AsyncCombobox
-      label={T.otherParty}
+      label={shown.label}
       fieldId={fieldId}
       required
-      help={T.otherPartyHelp}
+      help={shown.help}
       error={error}
       text={text}
       onTextChange={(next) => {
@@ -82,10 +112,10 @@ export function PartyPicker({ fieldId, excludeId, picked, onPick, error, readOnl
       results={results}
       onSelect={(option) => {
         setText(option.label);
-        onPick({ id: option.id, label: option.label });
+        onPick({ id: option.id, label: option.label, name: search.data?.items.find((party) => party.id === option.id)?.legalName ?? option.label });
       }}
       onRetry={() => void search.refetch()}
-      emptyText={T.noMatches}
+      emptyText={shown.empty}
       countText={T.matches}
       readOnly={readOnly}
     />

@@ -1,0 +1,11 @@
+{
+  "name": "@suite/http",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Transporte HTTP de la web hacia el gateway único de la suite, sin React ni dependencias: doble envío antiforgery, correlación, traceparent, aviso de sesión terminada en 401, tiempo límite, la política de reintento de lecturas y la marca de los refrescos automáticos de React Query (F-37). Paquete del espacio de trabajo: se consume por su nombre y versión, no por alias. No es un compartido de la federación: no comparte estado entre sistemas y cada build lleva su copia; la marca de los refrescos vive en esa copia, así que el cliente de React Query que marca y el transporte que la lee van en el mismo build.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": false
+}

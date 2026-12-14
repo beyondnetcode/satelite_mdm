@@ -1,4 +1,4 @@
-import { Button, InlineNotice } from '@sil/ui';
+import { Button, InlineNotice } from '@suite/ui';
 import { problemText, type ProblemContext } from '../problem-text.ts';
 import { VersionConflictNotice } from '../VersionConflictNotice.tsx';
 import type { SubmitState } from './use-submit-action.ts';

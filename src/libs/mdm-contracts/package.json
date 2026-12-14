@@ -1,0 +1,13 @@
+{
+  "name": "@mdm/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dominio y contratos de MDM. Paquete del espacio de trabajo (PLAN-MFE-001 F4, G-729): se consume por su nombre y versión, no por alias de Vite.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "sideEffects": [
+    "*.css"
+  ]
+}

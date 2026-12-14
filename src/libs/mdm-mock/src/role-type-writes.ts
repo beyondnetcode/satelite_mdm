@@ -68,6 +68,11 @@ export function listRoleTypes(context: MockContext, filter: RoleTypeFilter): rea
     .map(toRoleType);
 }
 
+/** C-32 (0.28.0): la ficha de un tipo por su código exacto, activo o no; `404` si no existe. */
+export function getRoleType(context: MockContext, code: string): PartyRoleType {
+  return toRoleType(found(context.store.roleTypes.get(code)));
+}
+
 /** C-05: alta. Sin `If-Match`: crea el agregado. */
 export function createRoleType(context: MockContext, request: CreateRoleTypeRequest): RoleTypeCreatedResponse {
   const code = normalizeRoleTypeCode(requireText('code', request.code, 100, 'code'));
@@ -79,6 +84,8 @@ export function createRoleType(context: MockContext, request: CreateRoleTypeRequ
   context.store.roleTypes.set(code, {
     code,
     ...input,
+    // PROP-MDM-006 DA-06: la bandera la fija una migración, nunca C-05 (el cuerpo estricto la rechaza).
+    allowsBusinessUnits: false,
     isActive: true,
     version: 1,
     createdAt: context.clock.now(),

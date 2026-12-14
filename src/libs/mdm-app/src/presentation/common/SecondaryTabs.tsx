@@ -1,5 +1,5 @@
-import { joinClasses } from '@sil/ui';
-import { useId, useRef, type KeyboardEvent } from 'react';
+import { joinClasses } from '@suite/ui';
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
 export interface SecondaryTab<T extends string> {
   readonly id: T;
@@ -23,13 +23,20 @@ export function secondaryTabId(baseId: string, id: string): string {
 
 /**
  * Pestañas secundarias de M3 (filtro segmentado de Establecimientos, UX-MDM-001 §5.4; UI-MDM-001 §3.3): etiqueta
- * `title-small`, indicador de 2 dp a todo el ancho, sin icono. `Tabs` de `ui-sil` solo pinta las primarias (G-586):
+ * `title-small`, indicador de 2 dp a todo el ancho, sin icono. `Tabs` de `ui-suite` solo pinta las primarias (G-586):
  * composición local hasta que se promueva. Mismo patrón de teclado del APG que `Tabs`: flechas, Inicio y Fin mueven y
  * activan; solo la activa está en el orden de tabulación.
  */
 export function SecondaryTabs<T extends string>({ label, items, value, onChange, panelId, baseId }: Props<T>) {
   const list = useRef<HTMLDivElement>(null);
   const labelId = useId();
+
+  // G-772: en pantalla angosta la lista se desplaza; la pestaña activa (p. ej. la de la URL) se trae a la vista sin mover la página.
+  useEffect(() => {
+    const active = list.current?.querySelector<HTMLElement>(`[id="${secondaryTabId(baseId, value)}"]`);
+    // jsdom no implementa scrollIntoView: se comprueba su presencia en el prototipo.
+    if (active !== undefined && active !== null && 'scrollIntoView' in active) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [baseId, value]);
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>): void {
     const current = items.findIndex((item) => item.id === value);
@@ -67,7 +74,7 @@ export function SecondaryTabs<T extends string>({ label, items, value, onChange,
               onClick={() => onChange(item.id)}
               onKeyDown={onKeyDown}
               className={joinClasses(
-                'state-layer relative flex h-12 min-w-20 shrink-0 cursor-pointer items-center justify-center px-4 text-title-small whitespace-nowrap',
+                'state-layer focus-ring-inset relative flex h-12 min-w-20 shrink-0 cursor-pointer items-center justify-center px-4 text-title-small whitespace-nowrap',
                 active ? 'text-on-surface' : 'text-on-surface-variant',
               )}
             >

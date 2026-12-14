@@ -79,6 +79,16 @@ export function nullable<T>(parser: Parser<T>): Parser<T | null> {
   return (input, path) => (input === null ? success(null) : parser(input, path));
 }
 
+/** Lector tolerante: la API omite un campo nulo; ausente se lee como `null` (en el lugar, `validTo`). */
+export function absentAsNull<T>(parser: Parser<T>): Parser<T | null> {
+  return (input, path) => (input === undefined || input === null ? success(null) : parser(input, path));
+}
+
+/** Lector tolerante: un campo que el servidor aún no emite se lee como su valor por defecto; presente, se valida. */
+export function absentAs<T>(parser: Parser<T>, fallback: T): Parser<T> {
+  return (input, path) => (input === undefined ? success(fallback) : parser(input, path));
+}
+
 export function array<T>(parser: Parser<T>, max = Number.MAX_SAFE_INTEGER): Parser<readonly T[]> {
   return (input, path) => {
     if (!Array.isArray(input)) return failure(path, 'lista');

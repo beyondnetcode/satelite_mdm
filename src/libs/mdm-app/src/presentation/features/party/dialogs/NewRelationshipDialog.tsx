@@ -1,7 +1,7 @@
 import { hasProblemCode, type RelationshipKind } from '@mdm/contracts';
-import { DateField, InlineNotice, LoadError, LoadingBar, SelectField, useSnackbar } from '@sil/ui';
+import { DateField, ErrorSummary, InlineNotice, LoadError, LoadingBar, RadioGroup, SelectField, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { useLinkCache } from '../../../../application/link-writes.ts';
 import { attemptWrite } from '../../../../application/party-writes.ts';
@@ -12,23 +12,26 @@ import {
   RELATIONSHIP_DRAFT_FIELDS,
   emptyRelationshipDraft,
   findLoadedRelationshipOverlap,
+  requiredRoles,
+  roleCheckDay,
+  roleStandingOn,
   toStartRelationshipRequest,
   validateRelationshipDraft,
   type RelationshipDraft,
   type RelationshipDraftField,
+  type RoleStanding,
 } from '../../../../domain/relationship-form.ts';
 import type { RelationshipSide } from '../../../../domain/relationship-state.ts';
-import { ErrorSummary } from '../../../common/ErrorSummary.tsx';
 import { fieldMessage, type FieldKind } from '../../../common/field-messages.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
-import { logProblem, problemSentence } from '../../../common/problem-text.ts';
-import { RadioGroup } from '../../../common/RadioGroup.tsx';
+import { logProblem, problemSentence, type ProblemContext } from '../../../common/problem-text.ts';
 import { serverFieldIssue } from '../../../common/server-fields.ts';
 import { RELATIONSHIP_TEXTS as T } from '../texts.ts';
 import type { PartyDialogProps } from './party-dialog.ts';
-import { PartyPicker, type PickedParty } from './PartyPicker.tsx';
+import { PartyPicker, type PickedParty, type RoleFilter } from './PartyPicker.tsx';
+import { roleErrorView, type RoleErrorScene } from './relationship-roles-context.ts';
 
 type Errors = Partial<Record<RelationshipDraftField, string>>;
 
@@ -43,8 +46,19 @@ const SERVER_FIELD: Readonly<Record<string, RelationshipDraftField>> = {
   validTo: 'validTo',
 };
 
-/** Error del servidor → campo y mensaje (UX-MDM-001 §6.1, «Dónde»); `null` si va en el aviso del formulario. */
-function rejectionErrors(error: unknown, kindName: string | undefined): Errors | null {
+/** Lo que hace falta de lo cargado para explicar un rechazo del servidor con nombres (nunca con códigos). */
+interface Rejection {
+  readonly kindName: string | undefined;
+  readonly roles: RoleErrorScene;
+}
+
+/**
+ * Error del servidor → campo y mensaje (UX-MDM-001 §6.1, «Dónde»); `null` si va en el aviso del formulario. Un 422 de
+ * roles de «Otra organización» va en su campo; el de la organización de la ficha va en el aviso, con su contexto.
+ */
+function rejectionErrors(error: unknown, { kindName, roles }: Rejection): Errors | null {
+  const roleError = roleErrorView(error, roles);
+  if (roleError !== null) return roleError.onOtherParty ? { otherPartyId: problemSentence(error, { relationshipRoles: roleError.context }) } : null;
   const otherParty = ['party_relationship.self_reference', 'party_relationship.party_not_found', 'party_relationship.party_not_active'] as const;
   if (otherParty.some((code) => hasProblemCode(error, code))) return { otherPartyId: problemSentence(error) };
   if (hasProblemCode(error, 'party_relationship.kind_unknown')) return { kindCode: problemSentence(error) };
@@ -54,6 +68,25 @@ function rejectionErrors(error: unknown, kindName: string | undefined): Errors |
   const invalid = serverFieldIssue(error);
   const named = invalid === null ? undefined : SERVER_FIELD[invalid.field];
   return invalid === null || named === undefined ? null : { [named]: fieldMessage(KIND[named], invalid.issue) };
+}
+
+interface RoleNoticeProps {
+  readonly standing: RoleStanding;
+  /** Nombres de los roles que el tipo exige a la organización de la ficha. */
+  readonly required: readonly string[];
+  /** Papel de la organización de la ficha («Agente»). */
+  readonly label: string | undefined;
+  readonly nameOf: (code: string) => string;
+}
+
+/** Aviso previo sobre la organización de la ficha (G-790): el servidor decide al enviar, porque los roles pueden haber cambiado. */
+function RoleNotice({ standing, required, label, nameOf }: RoleNoticeProps) {
+  return (
+    <div aria-live="polite">
+      {standing.kind === 'missing' && label !== undefined && <InlineNotice severity="warning" title={T.roleNoticeMissing(required, label)} />}
+      {standing.kind === 'not_current' && <InlineNotice severity="warning" title={T.roleNoticeNotCurrent(nameOf(standing.role.roleTypeCode), standing.lapse)} />}
+    </div>
+  );
 }
 
 interface FormProps extends PartyDialogProps {
@@ -82,12 +115,27 @@ function NewRelationshipForm({ party, onClose, kinds }: FormProps) {
   const formId = useId();
   const today = limaToday();
   const loaded = useQuery(mdmQueries.relationships(gateway, role, party.id, false));
+  const roleTypes = useQuery(mdmQueries.roleTypes(gateway));
+  const roleNames = useMemo(() => Object.fromEntries((roleTypes.data?.items ?? []).map((type) => [type.code, type.name])), [roleTypes.data]);
   const [initial] = useState(() => emptyRelationshipDraft(today));
   const [draft, setDraft] = useState(initial);
   const [picked, setPicked] = useState<PickedParty | null>(null);
   const [errors, setErrors] = useState<Errors>({});
+  const [failure, setFailure] = useState<ProblemContext>({});
   const saved = useRef(false);
   const kind = kinds.find((item) => item.code === draft.kindCode);
+  const nameOf = (code: string): string => roleNames[code] ?? code;
+  const filterFor = (next: RelationshipDraft): RoleFilter | undefined => {
+    const codes = requiredRoles(kinds.find((item) => item.code === next.kindCode), next.side).other;
+    return codes.length === 0 ? undefined : { roleTypeCodes: codes, roleNames: codes.map(nameOf), asOf: roleCheckDay(next, today) };
+  };
+  const roleFilter = filterFor(draft);
+  /** Si cambia lo que exige el otro extremo (tipo, sentido o fecha de inicio), la elección previa ya no está verificada. */
+  const filterKey = (next: RelationshipDraft): string => {
+    const filter = filterFor(next);
+    return filter === undefined ? '' : `${filter.roleTypeCodes.join(',')}@${filter.asOf}`;
+  };
+  const standing = roleStandingOn(party.roles, requiredRoles(kind, draft.side).current, roleCheckDay(draft, today));
   const clash = findLoadedRelationshipOverlap(draft, party.id, loaded.data?.items ?? [], today);
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
@@ -107,17 +155,25 @@ function NewRelationshipForm({ party, onClose, kinds }: FormProps) {
     }
     // R-02 no lleva `If-Match`: un `412` no es posible; si llegara, se trata como error sin campo.
     const error = outcome.kind === 'conflict' ? new Error('412 inesperado en R-02') : outcome.error;
-    const mapped = rejectionErrors(error, kind?.name);
+    const scene: RoleErrorScene = { party, picked, draft, roleNames, today };
+    const mapped = rejectionErrors(error, { kindName: kind?.name, roles: scene });
     if (mapped !== null) {
       setErrors(mapped);
       return { kind: 'invalid' };
     }
+    setFailure({ relationshipRoles: roleErrorView(error, scene)?.context });
     logProblem('R-02', error);
     return { kind: 'failed', error };
   });
 
   function change(next: Partial<RelationshipDraft>, field: RelationshipDraftField): void {
-    setDraft((previous) => ({ ...previous, ...next }));
+    const updated = { ...draft, ...next };
+    if (picked !== null && next.otherPartyId === undefined && filterKey(updated) !== filterKey(draft)) {
+      setPicked(null);
+      setDraft({ ...updated, otherPartyId: '' });
+    } else {
+      setDraft(updated);
+    }
     // Cambiar tipo, sentido, organización o fechas puede resolver el solape señalado en «Hasta».
     setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== field && key !== 'validTo')));
   }
@@ -141,7 +197,7 @@ function NewRelationshipForm({ party, onClose, kinds }: FormProps) {
       onClose={onClose}
       notices={
         <>
-          <WriteNotice state={submit.state} />
+          <WriteNotice state={submit.state} context={failure} />
           <ErrorSummary errors={submit.state.kind === 'invalid' ? summary : []} attempt={submit.state.kind === 'invalid' ? submit.state.attempt : 0} />
         </>
       }
@@ -151,7 +207,7 @@ function NewRelationshipForm({ party, onClose, kinds }: FormProps) {
         data-autofocus=""
         label={T.kindField}
         required
-        options={kinds.map((item) => ({ id: item.code, name: T.kindName(item.name, item.code) }))}
+        options={kinds.map((item) => ({ id: item.code, name: T.kindName(item.name) }))}
         value={draft.kindCode}
         error={errors.kindCode}
         onChange={(event) => change({ kindCode: event.target.value }, 'kindCode')}
@@ -168,8 +224,12 @@ function NewRelationshipForm({ party, onClose, kinds }: FormProps) {
           onChange={(side) => change({ side }, 'kindCode')}
         />
       )}
+      {/* Aviso previo sobre la organización de la ficha (G-790): el servidor decide al enviar. */}
+      <RoleNotice standing={standing} required={requiredRoles(kind, draft.side).current.map(nameOf)} label={label} nameOf={nameOf} />
       <PartyPicker
+        key={filterKey(draft)}
         fieldId={id('otherPartyId')}
+        roleFilter={roleFilter}
         excludeId={party.id}
         picked={picked}
         onPick={(next) => {

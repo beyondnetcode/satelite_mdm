@@ -1,0 +1,111 @@
+import { SERVICE_IDS } from '@mdm/mock';
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { installDialogPolyfill } from '../testing/dialog-polyfill.ts';
+import { renderMdm } from '../testing/mdm-harness.tsx';
+
+let polyfill: ReturnType<typeof installDialogPolyfill>;
+beforeAll(() => {
+  polyfill = installDialogPolyfill();
+});
+afterAll(() => {
+  polyfill.uninstall();
+});
+
+/**
+ * `RESPONSABLE_SERVICIOS` de `ums/mdm-suite.json`: SERVICE READ, MAINTAIN, APPROVE y CATALOG_ADMIN, más PARTY READ y GEO READ (RS-22),
+ * que necesitan sus pantallas de Servicios. La web solo le muestra Servicios por decisión de UX: es lo que fijan estas pruebas.
+ */
+const ROLE = 'RESPONSABLE_SERVICIOS';
+
+function rail(): HTMLElement {
+  return screen.getByRole('navigation', { name: 'Navegación de MDM' });
+}
+
+describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004 §8)', () => {
+  it('al entrar a MDM llega a «Servicios», con su rol en la cabecera', async () => {
+    renderMdm({ path: '/mdm', role: ROLE });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
+    expect(screen.getByText(/^Responsable de servicios · Callao/)).toBeInTheDocument();
+  });
+
+  it('la entrada de la suite (/mdm/organizaciones) lo lleva a «Servicios», no a una lista que no puede leer', async () => {
+    renderMdm({ path: '/mdm/organizaciones', role: ROLE });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Organizaciones' })).not.toBeInTheDocument();
+  });
+
+  it('el riel solo tiene el grupo «Servicios», con sus catálogos y los tributarios', async () => {
+    renderMdm({ path: '/mdm/servicios', role: ROLE });
+    await screen.findByRole('heading', { level: 1, name: 'Servicios' });
+    const services = within(rail()).getByRole('list', { name: 'Servicios' });
+    expect(within(services).getAllByRole('link').map((link) => link.textContent)).toEqual(['Servicios', 'Categorías de servicio', 'Unidades de medida', 'Afectaciones IGV', 'Detracciones']);
+    for (const group of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Configuración']) expect(within(rail()).queryByRole('list', { name: group })).not.toBeInTheDocument();
+    expect(within(rail()).getAllByRole('link')).toHaveLength(5);
+  });
+
+  it.each([
+    ['/mdm/categorias-de-servicio', 'Categorías de servicio'],
+    ['/mdm/unidades-de-medida', 'Unidades de medida'],
+    ['/mdm/afectaciones-igv', 'Afectaciones IGV'],
+    ['/mdm/detracciones', 'Detracciones'],
+  ])('abre %s', async (path, name) => {
+    renderMdm({ path, role: ROLE });
+    expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument();
+    expect(screen.queryByText('Sin acceso a esta pantalla')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    '/mdm/organizaciones/nueva',
+    '/mdm/organizaciones/00000000-0000-4000-8000-000000000000',
+    '/mdm/tipos-de-rol',
+    '/mdm/unidades-de-negocio',
+    '/mdm/geografia',
+    '/mdm/geografia/fuentes',
+    '/mdm/puertos',
+    '/mdm/puertos-instituciones',
+    '/mdm/tipos-de-operacion',
+    '/mdm/contenedores/tipos',
+    '/mdm/naves',
+    '/mdm/productos',
+    '/mdm/inquilinos',
+  ])('no abre %s: dice que no tiene acceso y ofrece volver a «Servicios»', async (path) => {
+    renderMdm({ path, role: ROLE });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sin acceso a esta pantalla' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a Servicios' })).toHaveAttribute('href', '/mdm/servicios');
+  });
+
+  it('una dirección desconocida sigue siendo el 404 de MDM, que vuelve a «Servicios»', async () => {
+    renderMdm({ path: '/mdm/paquetes', role: ROLE });
+    expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver a Servicios' })).toHaveAttribute('href', '/mdm/servicios');
+  });
+
+  it('aprueba la solicitud de activación que pidió otra persona', async () => {
+    const { user } = renderMdm({ role: ROLE, path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
+    await screen.findByText(/Solicitada por jorge.quispe/);
+    await user.click(screen.getByRole('button', { name: 'Aprobar activación' }));
+    const dialog = await screen.findByRole('dialog', { name: '¿Activar VB-DOCUMENTOS?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Aprobar activación' }));
+    expect(await screen.findByText('Servicio VB-DOCUMENTOS activado.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Pendiente de aprobación')).not.toBeInTheDocument());
+  });
+
+  it('da de alta un servicio (`service.maintain`)', async () => {
+    renderMdm({ role: ROLE, path: '/mdm/servicios/nuevo' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nuevo servicio' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled();
+  });
+});
+
+describe('Los demás roles no cambian', () => {
+  it.each(['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'CONSULTOR', 'INTEGRADOR_ERP', 'RESPONSABLE_GEOGRAFIA'] as const)('%s: /mdm sigue llevando a «Organizaciones» y abre Geografía', async (role) => {
+    const first = renderMdm({ path: '/mdm', role });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Organizaciones' })).toBeInTheDocument();
+    expect(within(rail()).getByRole('list', { name: 'Partes' })).toBeInTheDocument();
+    first.unmount();
+    renderMdm({ path: '/mdm/geografia', role });
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText('Sin acceso a esta pantalla')).not.toBeInTheDocument();
+  });
+});

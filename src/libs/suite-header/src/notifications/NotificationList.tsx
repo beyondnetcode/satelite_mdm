@@ -1,5 +1,5 @@
 import { destinationPath, type Notification } from '@suite/contracts';
-import { EmptyState, InlineNotice, LoadingBar, Button, Skeleton } from '@sil/ui';
+import { EmptyState, InlineNotice, LoadingBar, Button, Skeleton } from '@suite/ui';
 import { Fragment, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useLeaveGuard } from '../LeaveGuardContext.tsx';

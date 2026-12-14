@@ -1,4 +1,5 @@
 import type { CreatedResponse, EndValidityRequest, ReasonRequest, RoleInput, WriteResult } from '@mdm/contracts';
+import { endAssignmentsOfRole, isEnablingRole } from './business-unit-writes.ts';
 import { assertActive, checkReason, found, requireDate, requireOrderedValidity, requireText, writeParty, type MockContext, type PartyPart } from './context.ts';
 import { conflict, invalid } from './errors.ts';
 import { assertRoleTypeActive, checkRoleType, hasCurrentFiscalIdentifier } from './identifier-rules.ts';
@@ -30,7 +31,7 @@ export function assignRole(context: MockContext, partyId: string, request: RoleI
       assertActive(party);
       const type = found(roleType ?? undefined);
       assertRoleTypeActive(type);
-      if (type.requiresFiscalIdentifier && !hasCurrentFiscalIdentifier(party, today)) conflict('party.role.fiscal_identifier_required');
+      if (type.requiresFiscalIdentifier && !hasCurrentFiscalIdentifier(context.store, party, today)) conflict('party.role.fiscal_identifier_required');
       if (findOverlappingRole(party.roles, candidate)) conflict('party.role.overlap');
       party.roles.push({ roleId: id, ...candidate, status: 'Active' });
     },
@@ -67,7 +68,10 @@ export function activateRole(context: MockContext, part: PartyPart, request: Rea
   });
 }
 
-/** P-15: termina (terminal) con `validTo` entre su «desde» y su «hasta» vigente. */
+/**
+ * P-15: termina (terminal) con `validTo` entre su «desde» y su «hasta» vigente. Si el rol admite unidades de negocio, termina
+ * también sus asignaciones no terminadas en la misma escritura y versión (`INV-PTY-30`, PROP-MDM-006 DA-07).
+ */
 export function terminateRole(context: MockContext, part: PartyPart, request: EndValidityRequest, ifMatch: number): WriteResult {
   const today = context.clock.today();
   const validTo = requireDate('validTo', request.validTo, today);
@@ -83,6 +87,7 @@ export function terminateRole(context: MockContext, part: PartyPart, request: En
       if (role.status === 'Terminated') conflict('party.role.terminated');
       role.status = 'Terminated';
       role.validTo = validTo;
+      if (isEnablingRole(context.store, role)) endAssignmentsOfRole(context, party, role, validTo);
     },
   });
 }

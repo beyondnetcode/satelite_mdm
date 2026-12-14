@@ -2,25 +2,35 @@ import type { IdentifierScheme } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
 import { checkDate, checkIdentifierValue, limaToday, previousDay } from './field-rules.ts';
 import { checkExpiryDate, toAddIdentifierRequest, validateIdentifierDraft } from './identifier-form.ts';
-import { emptyDraft, isDraftTouched, prefilledIdentifier, toRegisterRequest, validateOrganization, type OrganizationDraft } from './organization-form.ts';
+import { defaultIdentifierChoice } from './identifier-form.ts';
+import { emptyDraft, isDraftTouched, prefilledIdentifier, suggestCode, toRegisterRequest, validateOrganization, type OrganizationDraft } from './organization-form.ts';
 import { availableCommands, commandAvailability, isExpired } from './party-policy.ts';
 import { can } from './permissions.ts';
 
 const TODAY = '2026-10-24';
 const RUC: IdentifierScheme = {
+  createdAt: '2026-10-26T00:00:00.000+00:00',
+  createdBy: 'carga-inicial',
+  updatedAt: null,
+  updatedBy: null,
   code: 'PE-RUC',
   countryCode: 'PE',
   name: 'Registro Único de Contribuyentes',
   issuingAuthority: 'SUNAT',
   pattern: '^[0-9]{11}$',
+  minLength: 11,
+  maxLength: 11,
   isFiscal: true,
   iso6523Icd: null,
   allowedPartyTypes: ['ORGANIZATION'],
+  formatHint: null,
+  example: null,
   isActive: true,
+  version: 1,
 };
 
 function draft(overrides: Partial<OrganizationDraft> = {}): OrganizationDraft {
-  return { ...emptyDraft(TODAY), code: 'ACME', legalName: 'ACME S.A.C.', value: '20100412447', ...overrides };
+  return { ...emptyDraft(TODAY, { countryCode: 'PE', schemeCode: 'PE-RUC' }), code: 'ACME', legalName: 'ACME S.A.C.', value: '20100412447', ...overrides };
 }
 
 describe('reglas de campo', () => {
@@ -30,6 +40,32 @@ describe('reglas de campo', () => {
     expect(checkIdentifierValue('20100412448', RUC)).toEqual({ kind: 'check_digit' });
     expect(checkIdentifierValue(' 2010-0412-447 ', RUC)).toBeNull();
     expect(checkIdentifierValue('123', undefined)).toBeNull();
+  });
+
+  it('identificador: un esquema sin patrón valida solo la longitud', () => {
+    const free: IdentifierScheme = { ...RUC, code: 'AR-CUIT', countryCode: 'AR', pattern: null, minLength: 3, maxLength: 5 };
+    expect(checkIdentifierValue('AB', free)).toMatchObject({ kind: 'pattern', schemeCode: 'AR-CUIT', pattern: null });
+    expect(checkIdentifierValue('AB-CD', free)).toBeNull();
+    expect(checkIdentifierValue('ABCDEF', free)).toMatchObject({ kind: 'pattern' });
+  });
+
+  it('la precarga del alta no asume Perú: depende de lo que el catálogo tenga activo', () => {
+    const other: IdentifierScheme = { ...RUC, code: 'AR-CUIT', countryCode: 'AR' };
+    const second: IdentifierScheme = { ...RUC, code: 'AR-DNI', countryCode: 'AR' };
+    expect(defaultIdentifierChoice([other, RUC])).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
+    expect(defaultIdentifierChoice([{ ...RUC, isActive: false }, other])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    expect(defaultIdentifierChoice([other, second])).toEqual({ countryCode: 'AR', schemeCode: '' });
+    expect(defaultIdentifierChoice([{ ...RUC, isActive: false }])).toEqual({ countryCode: '', schemeCode: '' });
+    expect(emptyDraft(TODAY)).toMatchObject({ countryCode: '', schemeCode: '' });
+  });
+
+  it('D-1056: en la ficha, el país de la organización va primero si tiene esquemas activos; si no, la precarga de siempre', () => {
+    const cuit: IdentifierScheme = { ...RUC, code: 'AR-CUIT', countryCode: 'AR' };
+    const dni: IdentifierScheme = { ...RUC, code: 'AR-DNI', countryCode: 'AR' };
+    expect(defaultIdentifierChoice([RUC, cuit], 'AR')).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    expect(defaultIdentifierChoice([RUC, cuit, dni], 'AR')).toEqual({ countryCode: 'AR', schemeCode: '' });
+    expect(defaultIdentifierChoice([RUC, cuit], 'PE')).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
+    expect(defaultIdentifierChoice([RUC, { ...cuit, isActive: false }], 'AR')).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
   });
 
   it('fechas: formato, existencia y no anterior al inicio', () => {
@@ -111,7 +147,12 @@ describe('órdenes de la ficha según estado y rol', () => {
     const party = ['rename', 'addIdentifier'];
     const roles = ['assignRole', 'suspendRole', 'activateRole'];
     const establishments = ['openEstablishment', 'editEstablishment', 'deactivateEstablishment', 'reactivateEstablishment'];
+    // Contactos (P-27 a P-29, `party.maintain_contact`, ADR-0294): analista y responsable.
+    const contacts = ['addContact', 'editContact', 'deactivateContact'];
     const relationships = ['startRelationship', 'endRelationship'];
+    const references = ['linkReference', 'unlinkReference'];
+    // Unidades de negocio (BU-03 a BU-05, PROP-MDM-006 DA-10): `party.maintain`, analista y responsable.
+    const businessUnits = ['assignBusinessUnit', 'editBusinessUnit', 'endBusinessUnit'];
     expect([...availableCommands('Active', as('RESPONSABLE_MDM'))]).toEqual([
       'rename',
       'suspend',
@@ -122,11 +163,14 @@ describe('órdenes de la ficha según estado y rol', () => {
       'terminateRole',
       ...establishments,
       'closeEstablishment',
+      ...contacts,
       ...relationships,
+      ...references,
+      ...businessUnits,
     ]);
-    expect([...availableCommands('Active', as('ANALISTA_DATOS_MAESTROS'))]).toEqual([...party, ...roles, ...establishments, ...relationships]);
+    expect([...availableCommands('Active', as('ANALISTA_DATOS_MAESTROS'))]).toEqual([...party, ...roles, ...establishments, ...contacts, ...relationships, ...references, ...businessUnits]);
     expect([...availableCommands('Active', as('CONSULTOR'))]).toEqual([]);
-    // Las referencias externas son solo del integrador (SU-MDM-02).
+    // Las referencias externas son del integrador y de quien mantiene la organización (propietario, 2026-10-27; G-536).
     expect([...availableCommands('Active', as('INTEGRADOR_ERP'))]).toEqual(['linkReference', 'unlinkReference']);
   });
 
@@ -142,11 +186,19 @@ describe('órdenes de la ficha según estado y rol', () => {
       'editEstablishment',
       'deactivateEstablishment',
       'closeEstablishment',
+      // Contactos: suspendida admite cambiar y desactivar, no dar de alta (§3.10).
+      'editContact',
+      'deactivateContact',
       // Relaciones: el contrato solo las rechaza con la organización terminal (§6.2).
       'startRelationship',
       'endRelationship',
+      'linkReference',
+      'unlinkReference',
+      // Unidades de negocio: suspendida admite editar y terminar, no asignar (PROP-MDM-006 §3.8).
+      'editBusinessUnit',
+      'endBusinessUnit',
     ]);
-    for (const command of ['assignRole', 'activateRole', 'openEstablishment', 'reactivateEstablishment'] as const) {
+    for (const command of ['assignRole', 'activateRole', 'openEstablishment', 'reactivateEstablishment', 'addContact', 'assignBusinessUnit'] as const) {
       expect(commandAvailability(command, 'Suspended', as('ANALISTA_DATOS_MAESTROS'))).toEqual({ kind: 'blocked', reason: 'party_suspended' });
       expect(commandAvailability(command, 'Suspended', as('CONSULTOR'))).toEqual({ kind: 'hidden' });
       expect(commandAvailability(command, 'Archived', as('RESPONSABLE_MDM'))).toEqual({ kind: 'hidden' });
@@ -157,5 +209,22 @@ describe('órdenes de la ficha según estado y rol', () => {
     expect(isExpired({ validTo: '2026-10-23' }, TODAY)).toBe(true);
     expect(isExpired({ validTo: TODAY }, TODAY)).toBe(false);
     expect(isExpired({ validTo: null }, TODAY)).toBe(false);
+  });
+});
+
+describe('código sugerido desde la razón social (U15)', () => {
+  it.each([
+    ['ACME PERÚ S.A.C.', 'ACME_PERU'],
+    ['Corporación Logística Pacífico Sur S.A.A.', 'CORPORACION_LOGISTICA_PACIFICO_SUR'],
+    ['  transportes   del   sur  E.I.R.L. ', 'TRANSPORTES_DEL_SUR'],
+    ['Agro-Export & Co. SRL', 'AGRO_EXPORT_CO'],
+    ['S.A.C.', 'SAC'],
+    ['', ''],
+  ])('%s → %s', (legalName, expected) => {
+    expect(suggestCode(legalName)).toBe(expected);
+  });
+
+  it('no pasa del máximo del código', () => {
+    expect(suggestCode('PALABRA '.repeat(40)).length).toBeLessThanOrEqual(100);
   });
 });

@@ -1,4 +1,4 @@
-import { Button } from '@sil/ui';
+import { Button } from '@suite/ui';
 import { useId, type ReactNode } from 'react';
 
 /** Acción primaria de la sección: disponible, o deshabilitada con su explicación visible. */

@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -24,6 +24,14 @@ function sources(folder: string): string[] {
   return found;
 }
 
+/**
+ * La ruta de un archivo relativa a `src`, siempre con `/`: las excepciones se declaran así y en Windows `relative`
+ * devuelve `\`, de modo que sin normalizar ninguna excepción coincidiría (el mismo fallo de separador que G-1070).
+ */
+function pathOf(file: string): string {
+  return relative(SRC, file).split(sep).join('/');
+}
+
 /** El código sin comentarios de línea completa ni de bloque: un comentario puede citar un valor sin usarlo. */
 function code(file: string): string {
   return readFileSync(file, 'utf8')
@@ -37,13 +45,16 @@ function code(file: string): string {
  * Excepciones declaradas a la rejilla de 4 dp (UI-SIL-001 §3.7): la geometría del interruptor de M3 (pista de
  * 52 × 32 dp con un óvalo de 16 dp en reposo y de 24 dp activo) se construye con pasos de 2 dp.
  */
-const GRID_EXCEPTIONS: ReadonlySet<string> = new Set(['libs/ui-sil/src/Switch.tsx']);
+const GRID_EXCEPTIONS: ReadonlySet<string> = new Set(['libs/ui-suite/src/Switch.tsx']);
 
 const FILES = ROOTS.flatMap((root) => sources(join(SRC, root)));
 
+/** La declaración del tono `success` de `Tag`: la excepción a UI-01 para la paleta simple (D-081, G-819). */
+const SUCCESS_TONE = /^\s*success: \{ container: 'bg-success-container text-on-success-container', boxed: true \},\r?$/m;
+
 function offenders(pattern: RegExp, only = /\.(tsx?|css)$/, skip: ReadonlySet<string> = new Set()): string[] {
-  return FILES.filter((file) => only.test(file) && !skip.has(relative(SRC, file))).flatMap((file) =>
-    [...code(file).matchAll(pattern)].map((match) => `${relative(SRC, file)}: ${match[0]}`),
+  return FILES.filter((file) => only.test(file) && !skip.has(pathOf(file))).flatMap((file) =>
+    [...code(file).matchAll(pattern)].map((match) => `${pathOf(file)}: ${match[0]}`),
   );
 }
 
@@ -71,10 +82,14 @@ describe('higiene de tokens en los componentes', () => {
     expect(offenders(/(?<![\w-])(?:bg|text|border|fill|stroke)-(?:on-)?tertiary\b/g, /\.tsx$/)).toEqual([]);
   });
 
-  it('ninguna etiqueta de estado pinta el relleno `primary` sólido ni `success-container` (UI-01)', () => {
+  it('ninguna etiqueta de estado pinta el relleno `primary` sólido ni `success-container` (UI-01), salvo el tono `success` declarado', () => {
     const label = FILES.filter((file) => /(?:StatusBadge|CreditTrafficLight|DeliveryBadge|Tag)\.tsx$/.test(file));
     expect(label.length).toBeGreaterThan(0);
-    expect(label.flatMap((file) => [...code(file).matchAll(/(?<![\w-])bg-primary(?![\w-])|bg-success-container/g)].map((m) => `${file}: ${m[0]}`))).toEqual([]);
+    const tag = label.find((file) => /ui-suite[\\/]src[\\/]Tag\.tsx$/.test(file));
+    // La única excepción: el tono `success` de `Tag`, que solo usa la paleta simple para «Enviado al TMS» (D-081, G-819).
+    expect(code(tag ?? '').match(new RegExp(SUCCESS_TONE.source, 'gm'))).toHaveLength(1);
+    const source = (file: string): string => (file === tag ? code(file).replace(SUCCESS_TONE, '') : code(file));
+    expect(label.flatMap((file) => [...source(file).matchAll(/(?<![\w-])bg-primary(?![\w-])|bg-success-container/g)].map((m) => `${file}: ${m[0]}`))).toEqual([]);
   });
 
   it('ninguna tarjeta mezcla relleno y borde a la vez (UI-06)', () => {
@@ -82,7 +97,7 @@ describe('higiene de tokens en los componentes', () => {
       [...code(file).matchAll(/(?:className=|['"`])([^'"`\n]*)['"`]/g)]
         .map((match) => match[1] ?? '')
         .filter((classes) => /(?<![\w-])border(?:-outline-variant)?(?![\w-])/.test(classes) && /(?<![\w-])bg-surface-container(?:-low|-high|-highest)?(?![\w-])/.test(classes))
-        .map((classes) => `${relative(SRC, file)}: ${classes}`),
+        .map((classes) => `${pathOf(file)}: ${classes}`),
     );
     expect(mixed).toEqual([]);
   });
@@ -99,6 +114,21 @@ describe('higiene de tokens en los componentes', () => {
 
   it('ninguna fila de tabla usa `state-layer`: su `::before` se vuelve una celda y desplaza las columnas (usa `row-state`)', () => {
     expect(offenders(/<tr\b[^>]*\bstate-layer\b/g, /\.tsx$/)).toEqual([]);
+  });
+
+  it('el anillo de foco no se reescribe a mano: color, grosor y separación salen de `theme.css` (WCAG 2.4.7, P-UX-03)', () => {
+    // Global `:focus-visible`, `focus-ring-inset`, `focus-ring-within` y `focus-ring-has`; un `outline-primary` o un grosor
+    // propio contradicen el anillo `secondary` de M3 y se desvían en cada pantalla.
+    expect(offenders(/(?<![\w-])(?:[\w-]+:)*outline-(?:primary|secondary|[1-9])(?![\w-])|(?<![\w-])(?:[\w-]+:)*outline-offset-[1-9]/g, /\.tsx$/)).toEqual([]);
+  });
+
+  it('el contenedor de tabla solo lo aplica `TableRegion`, que lo vuelve región enfocable si desborda (WCAG 2.1.1)', () => {
+    expect(offenders(/TABLE_STYLES\.wrapper/g, /\.tsx$/, new Set(['libs/ui-suite/src/patterns/TableRegion.tsx']))).toEqual([]);
+    // Tampoco una región desplazable hecha a mano (`role="region"` con `overflow-x-auto` en la misma etiqueta): la dan
+    // `TableRegion` o `DataTable`. `=>` se admite dentro de la etiqueta para no cortarla en una función flecha.
+    const handMadeRegion = /<[A-Za-z][\w.]*\b(?:=>|[^>])*?\brole="region"(?:=>|[^>])*?>/g;
+    const regions = offenders(handMadeRegion, /\.tsx$/, new Set(['libs/ui-suite/src/patterns/DataTable.tsx']));
+    expect(regions.filter((tag) => /(?<![\w-])overflow-x-auto(?![\w-])/.test(tag))).toEqual([]);
   });
 
   it('ninguna duración de movimiento escrita como literal en las utilidades de los componentes (UI-10)', () => {

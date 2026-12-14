@@ -1,5 +1,5 @@
-import { hasProblemCode, type PartyRole, type PartyRoleType } from '@mdm/contracts';
-import { DateField, InlineNotice, LoadError, LoadingBar, SelectField, useSnackbar } from '@sil/ui';
+import { hasProblemCode, type IdentifierScheme, type PartyIdentifier, type PartyRole, type PartyRoleType } from '@mdm/contracts';
+import { DateField, ErrorSummary, InlineNotice, LoadError, LoadingBar, SelectField, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
@@ -15,7 +15,6 @@ import {
   type RoleDraft,
   type RoleDraftField,
 } from '../../../../domain/role-state.ts';
-import { ErrorSummary } from '../../../common/ErrorSummary.tsx';
 import { fieldMessage, type FieldKind, type RoleNames } from '../../../common/field-messages.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
@@ -38,6 +37,18 @@ function localErrors(draft: RoleDraft, roles: readonly PartyRole[], today: strin
       return issue === undefined ? [] : [[field, fieldMessage(KIND[field], issue, roleNames)]];
     }),
   );
+}
+
+/** ¿Tiene la organización un identificador fiscal vigente? `null` si aún no se conoce el catálogo de esquemas. */
+function hasCurrentFiscalIdentifier(identifiers: readonly PartyIdentifier[], schemes: readonly IdentifierScheme[] | undefined): boolean | null {
+  if (schemes === undefined) return null;
+  return identifiers.some((identifier) => identifier.isCurrent && schemes.some((scheme) => scheme.code === identifier.schemeCode && scheme.countryCode === identifier.countryCode && scheme.isFiscal));
+}
+
+/** Marcas de una opción: «ya asignado» (rol no terminado ni vencido del mismo tipo) y «exige identificador fiscal» si la organización no lo tiene. */
+function roleMarks(type: PartyRoleType, roles: readonly PartyRole[], today: string, hasFiscal: boolean | null): readonly string[] {
+  const assigned = roles.some((role) => role.roleTypeCode === type.code && role.status !== 'Terminated' && (role.validTo === null || role.validTo >= today));
+  return [...(assigned ? [T.roleAlreadyAssigned] : []), ...(type.requiresFiscalIdentifier && hasFiscal === false ? [T.roleNeedsFiscal] : [])];
 }
 
 /** Rol cargado con el que choca, para nombrarlo en el mensaje de `party.role.overlap` (SU-MDM-16). */
@@ -91,7 +102,16 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
   const saved = useRef(false);
   const roleNames: RoleNames = Object.fromEntries(roleTypes.map((type) => [type.code, type.name]));
   // Un tipo desactivado no se ofrece (D-046): no se asigna a roles nuevos.
-  const options = assignableRoleTypes(roleTypes).map((type) => ({ id: type.code, name: roleTypeLabel({ roleTypeCode: type.code }, roleNames) }));
+  // U14: los tipos ya asignados y los que exigen identificador fiscal se marcan antes de enviar (el servidor decide igualmente).
+  // Con los desactivados: un documento fiscal de un tipo ya desactivado sigue contando como fiscal (0.7.0).
+  const schemes = useQuery(mdmQueries.identifierSchemeNames(gateway));
+  const hasFiscal = hasCurrentFiscalIdentifier(party.identifiers, schemes.data?.items);
+  const options = assignableRoleTypes(roleTypes).map((type) => ({
+    id: type.code,
+    name: T.roleOption(roleTypeLabel({ roleTypeCode: type.code }, roleNames), roleMarks(type, party.roles, today, hasFiscal)),
+  }));
+  const chosen = roleTypes.find((type) => type.code === draft.roleTypeCode);
+  const missingFiscal = chosen?.requiresFiscalIdentifier === true && hasFiscal === false;
   const clash = findLoadedOverlap(draft, party.roles, today);
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
@@ -179,6 +199,9 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
         error={errors.validTo}
         onValueChange={(value) => change({ validTo: value }, 'validTo')}
       />
+      <div aria-live="polite">
+        {missingFiscal && <InlineNotice severity="warning" title={T.fiscalRequired} />}
+      </div>
       {/* Solape calculado con los roles cargados: aparece al elegir tipo y fechas y se anuncia (WCAG 4.1.3). */}
       <div aria-live="polite">
         {clash !== null && (

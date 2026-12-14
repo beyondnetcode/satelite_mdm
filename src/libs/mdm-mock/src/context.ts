@@ -31,9 +31,16 @@ export function optionalText(field: string, value: string | null, max: number, r
   return clean === '' ? null : clean;
 }
 
+/** Fecha civil que existe en el calendario: `2026-02-30` no (como `DateOnly` en la API). */
+function isCalendarDate(value: string): boolean {
+  if (!CIVIL_DATE.test(value)) return false;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
 export function requireDate(field: string, value: string | null, fallback: string): string {
   if (value === null) return fallback;
-  return CIVIL_DATE.test(value) && Number.isFinite(Date.parse(value)) ? value : invalid(field, 'validation.date_invalid');
+  return isCalendarDate(value) ? value : invalid(field, 'validation.date_invalid');
 }
 
 export function optionalDate(field: string, value: string | null): string | null {

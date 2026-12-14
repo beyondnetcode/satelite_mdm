@@ -49,6 +49,8 @@ const ORG: Party = {
       address: {
         line1: 'Av. Ejemplo 123',
         line2: null,
+        geoPlaceId: '90000000-0000-4000-8000-000000000123',
+        geoPlace: { id: '90000000-0000-4000-8000-000000000123', officialName: 'Callao', canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '070101' } },
         ubigeo: '070101',
         department: 'Callao',
         province: 'Callao',
@@ -59,6 +61,17 @@ const ORG: Party = {
       },
     },
   ],
+  businessUnits: [],
+  location: {
+    countryCode: 'PE',
+    countryName: 'Perú',
+    placeId: '1a2b3c4d-0000-4000-8000-000000070101',
+    path: [
+      { placeId: '1a2b3c4d-0000-4000-8000-000000000007', level: 1, code: '07', name: 'Callao' },
+      { placeId: '1a2b3c4d-0000-4000-8000-000000000701', level: 2, code: '0701', name: 'Callao' },
+      { placeId: '1a2b3c4d-0000-4000-8000-000000070101', level: 3, code: '070101', name: 'Callao' },
+    ],
+  },
   createdAt: '2026-10-24T15:02:11.400+00:00',
   createdBy: 'aarroyo',
   updatedAt: '2026-10-24T16:10:00.000+00:00',
@@ -78,9 +91,38 @@ const SUMMARY: PartySummary = {
   updatedAt: null,
 };
 
+describe('resumen de P-01 con include=roles (0.3.0)', () => {
+  it('acepta y conserva los roles si llegan, y no los inventa si no', () => {
+    expect(parseOrNull(parsePartySummary, SUMMARY)).toEqual(SUMMARY);
+    const roles = ORG.roles;
+    expect(parseOrNull(parsePartySummary, { ...SUMMARY, roles })).toEqual({ ...SUMMARY, roles });
+    expect(parseOrNull(parsePartySummary, { ...SUMMARY, roles: [{ roleId: 'x' }] })).toBeNull();
+  });
+});
+
 describe('validadores de las respuestas de Party', () => {
   it('acepta el ejemplo del contrato (P-03) tal cual', () => {
     expect(parseOrNull(parseParty, ORG)).toEqual(ORG);
+  });
+
+  it('businessUnits[] (PROP-MDM-006 §5.1, aditivo): un servidor que no lo emite se lee como lista vacía', () => {
+    const withoutUnits: Record<string, unknown> = { ...ORG };
+    delete withoutUnits.businessUnits;
+    expect(parseOrNull(parseParty, withoutUnits)).toEqual(ORG);
+    expect(parseOrNull(parseParty, { ...ORG, businessUnits: [{ id: 'x' }] })).toBeNull();
+  });
+
+  it('location (D-1057): ausente se lee como null; sin lugar, ruta vacía; con lugar, la ruta termina en él', () => {
+    const withoutLocation: Record<string, unknown> = { ...ORG };
+    delete withoutLocation.location;
+    expect(parseOrNull(parseParty, withoutLocation)).toEqual({ ...ORG, location: null });
+    const chile = { countryCode: 'CL', countryName: 'Chile', placeId: null, path: [] };
+    expect(parseOrNull(parseParty, { ...ORG, location: chile })?.location).toEqual(chile);
+    const location = ORG.location;
+    if (location === null) throw new Error('el ejemplo trae ubicación');
+    expect(parseOrNull(parseParty, { ...ORG, location: { ...location, placeId: null } })).toBeNull();
+    expect(parseOrNull(parseParty, { ...ORG, location: { ...location, path: location.path.slice(0, 2) } })).toBeNull();
+    expect(parseOrNull(parseParty, { ...ORG, location: { ...location, path: location.path.slice(1) } })).toBeNull();
   });
 
   it.each([
@@ -97,6 +139,32 @@ describe('validadores de las respuestas de Party', () => {
     if (!result.ok) expect(result.path).toBe(path);
   });
 
+  it('0.5.0: geoPlaceId y geoPlace son obligatorios en lectura (nulos en sedes antiguas) y se validan', () => {
+    const establishment = ORG.establishments[0];
+    const withAddress = (address: object) => ({ ...ORG, establishments: [{ ...establishment, address: { ...establishment?.address, ...address } }] });
+    const legacy = withAddress({ geoPlaceId: null, geoPlace: null });
+    expect(parseOrNull(parseParty, legacy)).toEqual(legacy);
+    expect(parseOrNull(parseParty, withAddress({ geoPlaceId: 'no-uuid' }))).toBeNull();
+    expect(parseOrNull(parseParty, withAddress({ geoPlace: { id: '42', officialName: 'Callao', canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '07' } } }))).toBeNull();
+    expect(parseOrNull(parseParty, withAddress({ geoPlace: { id: '90000000-0000-4000-8000-000000000123', officialName: 'Callao', canonicalCode: null } }))).toBeNull();
+    expect(parseOrNull(parseParty, withAddress({ geoPlaceId: undefined }))).toBeNull();
+  });
+
+  it('0.5.0: los seis códigos 422 address.geo_place.* son del contrato', () => {
+    for (const rule of ['not_found', 'not_active', 'not_address_level', 'country_mismatch', 'required', 'text_mismatch']) {
+      const problem = parseProblemDetails({ status: 422, code: `address.geo_place.${rule}`, title: 'Valor no admisible', detail: null, instance: 'c-1', errors: {} });
+      expect(problem?.code).toBe(`address.geo_place.${rule}`);
+    }
+    expect(parseProblemDetails({ status: 409, code: 'address.geo_place.required', title: 'x', detail: null, instance: 'c-1', errors: {} })).toBeNull();
+  });
+
+  it('G-759: address.country_unknown y party_relationship.cycle son 422 del contrato, y no valen con otro estado', () => {
+    for (const code of ['address.country_unknown', 'party_relationship.cycle']) {
+      expect(parseProblemDetails({ status: 422, code, title: 'Valor no admisible', detail: null, instance: 'c-1', errors: {} })?.code).toBe(code);
+      expect(parseProblemDetails({ status: 409, code, title: 'x', detail: null, instance: 'c-1', errors: {} })).toBeNull();
+    }
+  });
+
   it('la página de P-01 valida cada elemento y no admite más elementos que su tamaño', () => {
     const page = { items: [SUMMARY], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 };
     expect(parseOrNull(parsePartyPage, page)).toEqual(page);
@@ -107,15 +175,24 @@ describe('validadores de las respuestas de Party', () => {
 
   it('el catálogo de esquemas exige un patrón que sea una expresión regular válida', () => {
     const scheme = {
+      createdAt: '2026-10-26T00:00:00.000+00:00',
+      createdBy: 'carga-inicial',
+      updatedAt: null,
+      updatedBy: null,
       code: 'PE-RUC',
       countryCode: 'PE',
       name: 'Registro Único de Contribuyentes',
       issuingAuthority: 'SUNAT',
       pattern: '^[0-9]{11}$',
+      minLength: 11,
+      maxLength: 11,
       isFiscal: true,
       iso6523Icd: null,
       allowedPartyTypes: ['ORGANIZATION', 'PERSON'],
+      formatHint: null,
+      example: null,
       isActive: true,
+      version: 1,
     };
     expect(parseOrNull(catalogOf(parseIdentifierScheme), { items: [scheme] })).not.toBeNull();
     expect(parseOrNull(parseIdentifierScheme, { ...scheme, pattern: '^[0-9' })).toBeNull();
@@ -134,6 +211,7 @@ describe('validadores de las respuestas de Party', () => {
       syncStatus: 'Linked',
       lastSyncedVersion: null,
       version: 1,
+      reconciled: true,
       createdAt: '2026-10-24T15:02:11.400+00:00',
       createdBy: 'integrador',
       updatedAt: null,
@@ -193,6 +271,7 @@ describe('tipos de rol (C-02, C-05 a C-08, D-046)', () => {
     unEdifact3035Code: 'FW',
     allowedPartyTypes: ['ORGANIZATION'],
     requiresFiscalIdentifier: false,
+    allowsBusinessUnits: false,
     isActive: true,
     version: 3,
     createdAt: '2024-03-01T14:00:00.000+00:00',

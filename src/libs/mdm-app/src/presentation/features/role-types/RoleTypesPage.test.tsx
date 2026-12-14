@@ -1,6 +1,6 @@
 import { MdmProblemError, type MdmGateway, type MdmProblem } from '@mdm/contracts';
 import { MdmMockStore } from '@mdm/mock';
-import { WIDTHS } from '@sil/ui/testing';
+import { WIDTHS } from '@suite/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
@@ -85,11 +85,17 @@ describe('P-MDM-04 Tipos de rol: consulta (US-MDM-014, D-046)', () => {
     const carrier = store.roleTypes.get('CARRIER');
     if (carrier !== undefined) carrier.isActive = false;
     const { user } = await openCatalog({ store, role: 'CONSULTOR' });
-    expect(screen.getByText('12 tipos de rol')).toBeInTheDocument();
+    // 15 de la carga inicial (con PORT_INSTITUTION, PROP-MDM-008 §3.1) + 3 de ejemplo (uno activo y dos desactivados), con
+    // CARRIER desactivado aquí.
+    expect(screen.getByText('15 tipos de rol')).toBeInTheDocument();
     expect(within(table()).queryByText('CARRIER')).not.toBeInTheDocument();
+    expect(within(table()).queryByText('PORT_TERMINAL')).not.toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Mostrar inactivos' }));
-    expect(screen.getByText('13 tipos de rol')).toBeInTheDocument();
+    expect(screen.getByText('18 tipos de rol')).toBeInTheDocument();
+    // D-985: la entidad portuaria es «Institución portuaria»; no hay un tipo propio.
+    expect(within(table()).queryByText('PORT_ENTITY')).not.toBeInTheDocument();
     expect(within(rowOf('CARRIER')).getByText('Inactivo')).toBeInTheDocument();
+    expect(within(rowOf('PORT_TERMINAL')).getByText('Inactivo')).toBeInTheDocument();
   });
 
   it('compact: tarjetas en lugar de tabla', async () => {
@@ -100,6 +106,33 @@ describe('P-MDM-04 Tipos de rol: consulta (US-MDM-014, D-046)', () => {
       .find((item) => within(item).queryByText('WAREHOUSE_KEEPER') !== null);
     expect(card).toBeDefined();
     if (card !== undefined) expect(within(card).getByText('Depositario')).toBeInTheDocument();
+  });
+
+  it('el código de la fila abre su hoja: editar para quien mantiene, detalles de solo lectura para quien consulta', async () => {
+    const owner = await openCatalog({ role: 'RESPONSABLE_MDM' });
+    await owner.user.click(within(rowOf('CONSIGNEE')).getByRole('button', { name: 'CONSIGNEE' }));
+    expect(await screen.findByRole('dialog', { name: 'Editar el tipo de rol Consignatario' })).toBeInTheDocument();
+    owner.unmount();
+
+    const consultant = await openCatalog({ role: 'CONSULTOR' });
+    await consultant.user.click(within(rowOf('CONSIGNEE')).getByRole('button', { name: 'CONSIGNEE' }));
+    const details = await screen.findByRole('dialog', { name: 'Tipo de rol Consignatario' });
+    expect(within(details).getByText('Código')).toBeInTheDocument();
+    expect(within(details).getByText('CONSIGNEE')).toBeInTheDocument();
+    expect(within(details).getByText('CN')).toBeInTheDocument();
+    expect(within(details).getByText('Organización, persona')).toBeInTheDocument();
+    expect(within(details).getByText('Activo')).toBeInTheDocument();
+    expect(within(details).queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
+    expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
+    await consultant.user.click(within(details).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() => expect(within(rowOf('CONSIGNEE')).getByRole('button', { name: 'CONSIGNEE' })).toHaveFocus());
+  });
+
+  it('compact: el código de la tarjeta abre la hoja de detalles a quien consulta', async () => {
+    const { user } = await openCatalog({ role: 'CONSULTOR', width: WIDTHS.compact });
+    await user.click(screen.getByRole('button', { name: 'WAREHOUSE_KEEPER' }));
+    const details = await screen.findByRole('dialog', { name: 'Tipo de rol Depositario' });
+    expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
   });
 });
 
@@ -137,8 +170,8 @@ describe('P-MDM-04: alta', () => {
     await user.click(within(dialog).getByRole('checkbox', { name: 'Organización' }));
     await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
     expect(await within(dialog).findByRole('link', { name: 'Ya existe un tipo de rol con este código, aunque esté desactivado. Usa otro código.' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'El código UN/EDIFACT 3035 son dos letras, por ejemplo CN.' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Elige al menos un tipo de parte.' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('link', { name: 'El código UN/EDIFACT 3035 son dos letras, por ejemplo CN.' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('link', { name: 'Elige al menos un tipo de parte.' })).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -228,6 +261,97 @@ describe('P-MDM-04: edición', () => {
   });
 });
 
+/** jsdom no trae `Blob.text()`: se lee con `FileReader`. */
+function readText(blob: Blob | null): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (blob === null) {
+      reject(new Error('No se generó el archivo'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    reader.readAsText(blob);
+  });
+}
+
+describe('P-MDM-04: impacto de cambiar las reglas (0.13.0, G-604)', () => {
+  /** Cambia «Tipos de parte admitidos» de Transportista a solo personas: las organizaciones con el rol dejarían de cumplir. */
+  async function proposePersonsOnly(user: User) {
+    await openRowAction(user, 'Transportista', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar el tipo de rol Transportista' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Persona' }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Organización' }));
+    return dialog;
+  }
+
+  it('al cambiar una regla avisa cuántas organizaciones dejarían de cumplir, sin guardar; guardar de nuevo confirma', async () => {
+    const change = vi.fn();
+    const decorateGateway = (base: MdmGateway) =>
+      overrideGateway(base, {
+        changeRoleType: (code, request, ifMatch) => {
+          change(ifMatch);
+          return base.changeRoleType(code, request, ifMatch);
+        },
+      });
+    const { user, store } = await openCatalog({ decorateGateway, role: 'RESPONSABLE_MDM' });
+    const dialog = await proposePersonsOnly(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+
+    const notice = await within(dialog).findByText(/organizaciones con este rol dejarían de cumplir la regla nueva\./);
+    expect(notice).toHaveTextContent(/^\d+ de \d+ organizaciones/);
+    expect(within(dialog).getByText(/El cambio no las bloquea ni les quita el rol/)).toBeInTheDocument();
+    expect(change).not.toHaveBeenCalled();
+    expect(store.roleTypes.get('CARRIER')?.allowedPartyTypes).toEqual(['ORGANIZATION']);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar de todos modos' }));
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+    expect(change).toHaveBeenCalledWith(1);
+    expect(store.roleTypes.get('CARRIER')?.allowedPartyTypes).toEqual(['PERSON']);
+  });
+
+  it('descarga la lista completa de afectadas como CSV, con el código, la razón social y el motivo', async () => {
+    let blob: Blob | null = null;
+    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((object) => {
+      blob = object instanceof Blob ? object : null;
+      return 'blob:prueba';
+    });
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    try {
+      const { user } = await openCatalog({ role: 'RESPONSABLE_MDM' });
+      const dialog = await proposePersonsOnly(user);
+      await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+      await user.click(await within(dialog).findByRole('button', { name: 'Descargar lista (CSV)' }));
+
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+      expect(revoke).toHaveBeenCalledWith('blob:prueba');
+      const text = await readText(blob);
+      expect(text).toContain('Código,Razón social,Motivo');
+      expect(text).toContain('CARGA-SUR,CARGA SUR E.I.R.L.,El tipo de organización ya no se admite');
+    } finally {
+      create.mockRestore();
+      revoke.mockRestore();
+      click.mockRestore();
+    }
+  });
+
+  it('sin organizaciones afectadas o sin cambiar reglas guarda directo, y cambiar solo el nombre no consulta el impacto', async () => {
+    const impact = vi.fn();
+    const decorateGateway = (base: MdmGateway) => overrideGateway(base, { getRoleTypeImpact: (...args) => (impact(), base.getRoleTypeImpact(...args)) });
+    const { user } = await openCatalog({ decorateGateway, role: 'RESPONSABLE_MDM' });
+    await openRowAction(user, 'Transportista', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar el tipo de rol Transportista' });
+    const name = within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' });
+    await user.clear(name);
+    await user.type(name, 'Transportista terrestre');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+    expect(impact).not.toHaveBeenCalled();
+  });
+});
+
 describe('P-MDM-04: desactivar y reactivar', () => {
   it('desactivar explica que los roles existentes se conservan; reactivar lo devuelve al catálogo', async () => {
     const { user, store } = await openCatalog();
@@ -278,6 +402,11 @@ describe('P-MDM-04: desactivar y reactivar', () => {
     await user.click(within(confirm).getByRole('button', { name: 'Desactivar' }));
     expect(await within(confirm).findByRole('alert')).toHaveTextContent('Otra persona cambió este tipo de rol mientras lo veías.');
     expect(store.roleTypes.get('IMPORTER')?.isActive).toBe(true);
+    // «Recargar y revisar» adopta la versión nueva y el reintento desactiva sobre ella (ToggleStatusDialog).
+    await user.click(within(within(confirm).getByRole('alert')).getByRole('button', { name: 'Recargar y revisar' }));
+    await waitFor(() => expect(within(confirm).queryByRole('alert')).not.toBeInTheDocument());
+    await user.click(within(confirm).getByRole('button', { name: 'Desactivar' }));
+    await waitFor(() => expect(store.roleTypes.get('IMPORTER')?.isActive).toBe(false));
   });
 
   it('el tipo nuevo se ofrece en «Asignar rol» de la ficha', async () => {
@@ -290,11 +419,13 @@ describe('P-MDM-04: desactivar y reactivar', () => {
     expect(store.roleTypes.get('OPERADOR_PORTUARIO')?.isActive).toBe(true);
 
     await user.click(within(screen.getByRole('navigation', { name: 'Navegación de MDM' })).getByRole('link', { name: 'Organizaciones' }));
+    // Organizaciones abre vacía (regla de listados): se busca antes de abrir la ficha.
+    await user.type(await screen.findByRole('combobox', { name: 'Buscar por código, razón social, nombre o identificador' }), 'acme{Enter}');
     await user.click(await screen.findByRole('link', { name: 'ACME' }));
     await user.click(await screen.findByRole('tab', { name: /^Roles/ }));
     await user.click(await screen.findByRole('button', { name: 'Asignar rol' }));
     const assign = await screen.findByRole('dialog', { name: 'Asignar rol' });
     const type = within(assign).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
-    expect(within(type).getByRole('option', { name: 'Operador portuario (OPERADOR_PORTUARIO)' })).toBeInTheDocument();
+    expect(within(type).getByRole('option', { name: 'Operador portuario' })).toBeInTheDocument();
   });
 });

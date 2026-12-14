@@ -1,5 +1,5 @@
 import type { NotificationFilter, Notification, NotificationPage, NotificationType } from '@suite/contracts';
-import { useSnackbar } from '@sil/ui';
+import { useSnackbar } from '@suite/ui';
 import { useInfiniteQuery, useMutation, type InfiniteData } from '@tanstack/react-query';
 import { useHeaderNotifications } from '../SuiteHeaderContext.tsx';
 import { NOTIFICATION_TEXTS, markedText, oneMarkedText } from './notification-texts.ts';
@@ -29,14 +29,19 @@ export function useNotificationList(filters: ListFilters, limit: number, active:
     {
       queryKey: [...root, 'lista', limit, filters.unreadOnly, [...filters.types].toSorted().join(',')],
       initialPageParam: '',
-      queryFn: ({ pageParam }) => {
+      queryFn: ({ pageParam, client, queryKey }) => {
         const filter: NotificationFilter = {
           limit,
           ...(filters.unreadOnly ? { unreadOnly: true } : {}),
           ...(filters.types.length > 0 ? { types: filters.types } : {}),
           ...(pageParam === '' ? {} : { cursor: pageParam }),
         };
-        return list(filter);
+        // Una lectura de la lista ya cargada (reabrirla, que la vuelve a pedir por `refetchOnMount`, o pedir más páginas) va marcada
+        // y no desliza la inactividad: parte de un clic, que ya cuenta (RS-21; F-37). Es la regla de `isRefetch` de `@suite/http`,
+        // escrita aquí porque este paquete compartido de la federación no depende de esa librería.
+        const state = client.getQueryState(queryKey);
+        const refetch = state !== undefined && state.dataUpdateCount + state.errorUpdateCount > 0;
+        return list(filter, refetch ? { background: true } : undefined);
       },
       getNextPageParam: (last) => last.nextCursor ?? undefined,
       enabled: active,

@@ -1,10 +1,28 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, configure } from '@testing-library/react';
+import { cleanup, configure, getConfig } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
 // Bajo la puerta en paralelo (lint, build y pruebas a la vez) un `findBy` de 1 s no alcanza a ver el
-// resultado de una acción del formulario: se espera hasta 5 s.
+// resultado de una acción del formulario: se espera hasta 5 s. Un archivo que necesite más lo declara él mismo.
 configure({ asyncUtilTimeout: 5000 });
+
+// G-1217: tras cada interacción de user-event (y en cada `waitFor`/`findBy`), Testing Library espera solo un
+// `setTimeout(0)`, pero React programa su trabajo con `setImmediate`. Node no garantiza el orden entre los dos fuera
+// de la fase de E/S: depende de la carga del proceso. Con la máquina libre React pintaba antes y la aserción
+// síncrona que sigue al clic veía la pantalla nueva; con carga ganaba el temporizador y la prueba caía en 1-2 s sin
+// agotar ningún tope. Se deja correr la cola de `setImmediate` antes de devolver el control: el orden ya no
+// depende de la carga. `configure` reemplaza el objeto de configuración, así que el de ahora conserva la espera
+// original de Testing Library.
+const testingLibraryConfig = getConfig();
+const reactTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+configure({
+  asyncWrapper: (callback) =>
+    testingLibraryConfig.asyncWrapper(async () => {
+      const result: unknown = await callback();
+      await reactTurn();
+      return result;
+    }),
+});
 
 afterEach(() => {
   cleanup();

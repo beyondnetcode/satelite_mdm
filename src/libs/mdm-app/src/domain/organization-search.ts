@@ -1,4 +1,5 @@
-import { DEFAULT_PAGE_SIZE, PARTY_STATUSES, normalizeIdentifierValue, type IdentifierFilter, type PartyQuery, type PartyStatus, type SortOrder } from '@mdm/contracts';
+import { DEFAULT_PAGE_SIZE, PARTY_STATUSES, normalizeIdentifierValue, type IdentifierFilter, type IdentifierScheme, type PartyQuery, type PartyStatus, type SortOrder } from '@mdm/contracts';
+import { checkIdentifierValue } from './field-rules.ts';
 
 /**
  * Búsqueda de P-MDM-01 como estado de la dirección (SU-MDM-13): se puede guardar y compartir. Lo que llega por la
@@ -20,12 +21,25 @@ export interface OrganizationSort {
 export interface OrganizationSearch {
   /** Texto contenido en código, razón social o nombre comercial; `''` sin texto. */
   readonly text: string;
-  /** Rol vigente (C-02). */
-  readonly roleTypeCode: string | null;
+  /**
+   * Roles vigentes (C-02): las organizaciones que tienen ALGUNO de ellos (P-01, `roleTypeCode` repetible). Vacío, sin
+   * filtro. «Todos a la vez» no se ofrece (O25). Ordenados y sin repetir, para que la misma búsqueda tenga una sola URL.
+   */
+  readonly roleTypeCodes: readonly string[];
   /** `null`: activas y suspendidas (P-01 excluye por defecto las archivadas y fusionadas). */
   readonly status: PartyStatus | null;
   /** Búsqueda exacta: los tres datos o ninguno. */
   readonly identifier: IdentifierFilter | null;
+  /**
+   * País de la organización (P-01 `countryCode` solo, 0.13.0, G-764): el de su identificador principal vigente. Es distinto
+   * de `identifier` (que ya lleva su país): no coexisten; elegir un identificador exacto lo deja en `null`.
+   */
+  readonly countryCode: string | null;
+  /**
+   * Unidades de negocio (P-01 `businessUnitCode`, PROP-MDM-006 §9.3): organizaciones con una asignación efectiva de alguna de
+   * ellas. Cuenta como filtro (la lista sigue cargando vacía sin filtros, ADR-0283). Ordenadas y sin repetir, hasta 10.
+   */
+  readonly businessUnitCodes: readonly string[];
   readonly sort: OrganizationSort;
   readonly page: number;
   readonly pageSize: PageSize;
@@ -35,9 +49,11 @@ export const DEFAULT_SORT: OrganizationSort = { field: 'code', order: 'asc' };
 
 export const EMPTY_SEARCH: OrganizationSearch = {
   text: '',
-  roleTypeCode: null,
+  roleTypeCodes: [],
   status: null,
   identifier: null,
+  countryCode: null,
+  businessUnitCodes: [],
   sort: DEFAULT_SORT,
   page: 1,
   pageSize: DEFAULT_PAGE_SIZE,
@@ -57,6 +73,8 @@ const SORT_PARAM: Readonly<Record<OrganizationSortField, string>> = {
   updatedAt: 'actualizada',
 };
 
+/** Máximo de roles que P-01 admite en una consulta (`roleTypeCode` repetible, API-MDM-002 0.3.0). */
+export const MAX_ROLE_FILTER = 10;
 const MAX_TEXT = 200;
 const COUNTRY = /^[A-Z]{2}$/;
 const CATALOG_CODE = /^[A-Z0-9_-]{1,50}$/;
@@ -81,13 +99,26 @@ function identifierOf(params: URLSearchParams): IdentifierFilter | null {
   return COUNTRY.test(countryCode) && CATALOG_CODE.test(schemeCode) && value !== '' ? { countryCode, schemeCode, value } : null;
 }
 
+/** Roles de la URL (`?rol=A&rol=B`): lo que no es un código se descarta; sin repetidos, ordenados y hasta el máximo. */
+export function normalizeRoleFilter(codes: readonly string[]): readonly string[] {
+  return [...new Set(codes.filter((code) => CATALOG_CODE.test(code)))].toSorted().slice(0, MAX_ROLE_FILTER);
+}
+
+/** `?pais=PE` solo, sin esquema ni valor: el filtro por país (con los tres, `pais` es parte del identificador). */
+function countryOf(params: URLSearchParams, identifier: IdentifierFilter | null): string | null {
+  const country = params.get('pais') ?? '';
+  return identifier === null && COUNTRY.test(country) ? country : null;
+}
+
 export function parseOrganizationSearch(params: URLSearchParams): OrganizationSearch {
-  const role = params.get('rol');
+  const identifier = identifierOf(params);
   return {
     text: (params.get('q') ?? '').trim().slice(0, MAX_TEXT),
-    roleTypeCode: role !== null && CATALOG_CODE.test(role) ? role : null,
+    roleTypeCodes: normalizeRoleFilter(params.getAll('rol')),
     status: keyOf(PARTY_STATUSES, STATUS_PARAM, params.get('estado')),
-    identifier: identifierOf(params),
+    identifier,
+    countryCode: countryOf(params, identifier),
+    businessUnitCodes: normalizeRoleFilter(params.getAll('unidad')),
     sort: {
       field: keyOf(ORGANIZATION_SORT_FIELDS, SORT_PARAM, params.get('orden')) ?? DEFAULT_SORT.field,
       order: params.get('dir') === 'desc' ? 'desc' : 'asc',
@@ -97,17 +128,25 @@ export function parseOrganizationSearch(params: URLSearchParams): OrganizationSe
   };
 }
 
-/** A la URL solo va lo que difiere del valor por defecto. */
-export function toSearchParams(search: OrganizationSearch): URLSearchParams {
-  const params = new URLSearchParams();
-  if (search.text !== '') params.set('q', search.text);
-  if (search.roleTypeCode !== null) params.set('rol', search.roleTypeCode);
-  if (search.status !== null) params.set('estado', STATUS_PARAM[search.status]);
+/** El identificador exacto (país, esquema y valor) o, sin él, el país solo. */
+function appendIdentifierOrCountry(params: URLSearchParams, search: OrganizationSearch): void {
   if (search.identifier !== null) {
     params.set('pais', search.identifier.countryCode);
     params.set('esquema', search.identifier.schemeCode);
     params.set('valor', search.identifier.value);
+  } else if (search.countryCode !== null) {
+    params.set('pais', search.countryCode);
   }
+}
+
+/** A la URL solo va lo que difiere del valor por defecto. */
+export function toSearchParams(search: OrganizationSearch): URLSearchParams {
+  const params = new URLSearchParams();
+  if (search.text !== '') params.set('q', search.text);
+  for (const code of normalizeRoleFilter(search.roleTypeCodes)) params.append('rol', code);
+  if (search.status !== null) params.set('estado', STATUS_PARAM[search.status]);
+  appendIdentifierOrCountry(params, search);
+  for (const code of normalizeRoleFilter(search.businessUnitCodes)) params.append('unidad', code);
   if (search.sort.field !== DEFAULT_SORT.field) params.set('orden', SORT_PARAM[search.sort.field]);
   if (search.sort.order !== DEFAULT_SORT.order) params.set('dir', search.sort.order);
   if (search.page !== 1) params.set('pagina', String(search.page));
@@ -117,17 +156,44 @@ export function toSearchParams(search: OrganizationSearch): URLSearchParams {
 
 /** ¿Hay algo que «Limpiar filtros» pueda quitar? */
 export function hasFilters(search: OrganizationSearch): boolean {
-  return search.text !== '' || search.roleTypeCode !== null || search.status !== null || search.identifier !== null;
+  return search.text !== '' || search.roleTypeCodes.length > 0 || search.status !== null || search.identifier !== null || search.countryCode !== null || search.businessUnitCodes.length > 0;
+}
+
+/** Criterios aplicados del panel «Opciones de búsqueda» (insignia del botón): identificador, país, rol, estado y unidad de negocio. */
+export function appliedOptionsCount(search: OrganizationSearch): number {
+  return [search.identifier !== null, search.countryCode !== null, search.roleTypeCodes.length > 0, search.status !== null, search.businessUnitCodes.length > 0].filter(Boolean).length;
+}
+
+/** Cuántas sugerencias de identificador, como máximo, ofrece la barra (G-777: cualquier país, no solo el del Perú). */
+const MAX_IDENTIFIER_SUGGESTIONS = 5;
+
+/**
+ * Identificadores que podría ser lo escrito en la barra: uno por cada esquema de cualquier país (también el desactivado:
+ * sus identificadores siguen registrados) cuyo patrón y longitud cumple el valor normalizado (y, en el RUC, su dígito
+ * verificador). Ninguno si no parece un identificador. Un esquema sin patrón (p. ej. los del catálogo 06 de SUNAT, cuyo formato
+ * no publica el anexo) no se sugiere: casaría con cualquier texto y no dice nada de lo escrito.
+ */
+export function identifierCandidates(text: string, schemes: readonly IdentifierScheme[]): IdentifierFilter[] {
+  const value = normalizeIdentifierValue(text);
+  if (value === '') return [];
+  return schemes
+    .filter((scheme) => scheme.pattern !== null && checkIdentifierValue(value, scheme) === null)
+    .slice(0, MAX_IDENTIFIER_SUGGESTIONS)
+    .map((scheme) => ({ countryCode: scheme.countryCode, schemeCode: scheme.code, value }));
 }
 
 /** Consulta de P-01. `pageSize` y `page` pueden forzarse (la lista de `compact` crece con «Cargar más»). */
 export function toPartyQuery(search: OrganizationSearch, paging: { readonly page: number; readonly pageSize: number } = search): PartyQuery {
   return {
     search: search.text === '' ? null : search.text,
-    roleTypeCode: search.roleTypeCode,
+    roleTypeCode: null,
+    roleTypeCodes: search.roleTypeCodes,
+    asOf: null,
     status: search.status,
     type: null,
     identifier: search.identifier,
+    countryCode: search.countryCode,
+    ...(search.businessUnitCodes.length === 0 ? {} : { businessUnitCodes: search.businessUnitCodes }),
     sortBy: search.sort.field,
     sortOrder: search.sort.order,
     page: paging.page,

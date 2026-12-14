@@ -4,10 +4,18 @@ import { MDM_OBJECT_TYPES, RELATIONSHIP_STATUSES, SYNC_STATUSES, type MdmObjectT
 
 /** Relaciones entre Parties (R-01 a R-04) y referencias externas del ERP (X-01 a X-04). Cada una es su propio agregado. */
 
+/** Código y razón social de una organización de la relación (0.13.0, G-566): evita leer cada extremo por separado. */
+export interface PartyLabel {
+  readonly code: string;
+  readonly legalName: string;
+}
+
 export interface PartyRelationship extends Audit {
   readonly id: string;
   readonly fromPartyId: string;
   readonly toPartyId: string;
+  readonly fromParty: PartyLabel;
+  readonly toParty: PartyLabel;
   readonly kindCode: string;
   readonly validFrom: string;
   readonly validTo: string | null;
@@ -24,7 +32,8 @@ export interface PartyRelationshipPage extends PageInfo {
 export interface ExternalReference extends Audit {
   readonly id: string;
   readonly systemCode: string;
-  readonly systemInstance: string;
+  /** `null` si el sistema no declara instancias (0.6.0, G-564). */
+  readonly systemInstance: string | null;
   readonly externalObjectType: string;
   readonly externalKey: string;
   readonly mdmObjectType: MdmObjectType;
@@ -34,17 +43,23 @@ export interface ExternalReference extends Audit {
   readonly syncStatus: SyncStatus;
   readonly lastSyncedVersion: number | null;
   readonly version: number;
+  /** `false` si el sistema, la instancia o el tipo no casan con el catálogo de sistemas externos (0.6.0, G-564). */
+  readonly reconciled: boolean;
 }
 
 export interface ExternalReferencePage extends PageInfo {
   readonly items: readonly ExternalReference[];
 }
 
+const parsePartyLabel: Parser<PartyLabel> = object<PartyLabel>({ code: text({ min: 1, max: 50 }), legalName: text({ min: 1, max: 200 }) });
+
 export const parsePartyRelationship: Parser<PartyRelationship> = object<PartyRelationship>({
   ...auditShape,
   id: uuid,
   fromPartyId: uuid,
   toPartyId: uuid,
+  fromParty: parsePartyLabel,
+  toParty: parsePartyLabel,
   kindCode: catalogCode,
   validFrom: civilDate,
   validTo: nullable(civilDate),
@@ -61,7 +76,7 @@ export const parseExternalReference: Parser<ExternalReference> = object<External
   ...auditShape,
   id: uuid,
   systemCode: text({ min: 1, max: 50 }),
-  systemInstance: text({ min: 1, max: 50 }),
+  systemInstance: nullable(text({ min: 1, max: 50 })),
   externalObjectType: text({ min: 1, max: 50 }),
   externalKey: text({ min: 1, max: 100 }),
   mdmObjectType: oneOf(MDM_OBJECT_TYPES),
@@ -70,6 +85,7 @@ export const parseExternalReference: Parser<ExternalReference> = object<External
   syncStatus: oneOf(SYNC_STATUSES),
   lastSyncedVersion: nullable(integer(1)),
   version,
+  reconciled: boolean,
 });
 
 export const parseExternalReferencePage: Parser<ExternalReferencePage> = pageOf(

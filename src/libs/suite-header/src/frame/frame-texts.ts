@@ -2,9 +2,16 @@
 export const FRAME_TEXTS = {
   openMenu: 'Abrir menú de navegación',
   closeMenu: 'Cerrar menú de navegación',
+  collapseMenu: 'Plegar menú de navegación',
+  /** Texto visible del pie del riel; el nombre accesible es `collapseMenu`, que lo contiene. */
+  collapseMenuShort: 'Plegar menú',
+  expandMenu: 'Desplegar menú de navegación',
   portal: 'Ir al portal',
   role: 'Rol:',
   site: 'Sede:',
+  system: 'Sistema:',
+  /** La unidad de negocio del perfil (organizacion_arch#ADR-0296 D6.4). */
+  businessUnit: 'Unidad:',
   /** Nombre accesible del riel y del cajón: «Navegación de SIL». */
   navigation: (systemName: string) => `Navegación de ${systemName}`,
 } as const;

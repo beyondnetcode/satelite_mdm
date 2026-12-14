@@ -1,4 +1,4 @@
-import { Icon } from '@sil/ui';
+import { Icon } from '@suite/ui';
 import { Link } from 'react-router';
 
 /** Enlace de vuelta a una pantalla anterior: conserva lo que se le pase en `to` (búsqueda, filtros, página). */
