@@ -1,6 +1,6 @@
 {
   "package": "@suite/ui",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "exports": {
     "ADVANCED_SEARCH_TEXTS": "1.3.0",
     "ActionMenu": "1.0.0",
@@ -147,6 +147,10 @@
     "versionForBackground": "1.0.0",
     "viewPreferenceKey": "1.3.0",
     "withRecentSearch": "1.0.0",
-    "zipStore": "1.0.0"
+    "zipStore": "1.0.0",
+    "BrandingContext": "1.13.0",
+    "DEFAULT_BRANDING": "1.13.0",
+    "brandInitials": "1.13.0",
+    "useBranding": "1.13.0"
   }
 }

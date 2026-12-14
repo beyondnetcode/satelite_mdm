@@ -8,6 +8,10 @@ import type { PageHelpContent } from '@suite/ui';
  * `MdmRoutes` tiene su entrada; lo comprueba `page-help.test.tsx`.
  */
 export const MDM_PAGE_HELP = {
+  configuration: {
+    summary:
+      'Lo que MDM usa en este tenant: la marca, el nodo de comunicación con su backend y la simulación de red. Cada sección hereda de Studio, la configuración general del tenant, salvo que fijes aquí la propia de MDM.',
+  },
   organizations: {
     summary:
       'Las empresas y personas con las que trabaja Organización —clientes, proveedores, transportistas, agentes—, registradas una sola vez para toda la suite. Lo que hace cada una para Organización se indica con sus roles, en su ficha. Busca antes de registrar una nueva, para no duplicarla.',

@@ -44,6 +44,7 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['puertos/importaciones', '/mdm/puertos/importaciones', 'Importaciones de UN/LOCODE', 'portImports'],
   ['puertos-instituciones', '/mdm/puertos-instituciones', 'Puertos e instituciones', 'portInstitutions'],
   ['inquilinos', '/mdm/inquilinos', 'Inquilinos', 'tenants'],
+  ['configuracion', '/mdm/configuracion', 'Configuración de MDM', 'configuration'],
 ];
 
 /**

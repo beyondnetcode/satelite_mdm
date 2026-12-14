@@ -1,80 +1,71 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { brandInitials, type Branding } from './branding.tsx';
 
 /**
- * ÚNICO ARCHIVO QUE SE SUSTITUYE CUANDO LLEGUE EL LOGOTIPO OFICIAL EN VECTOR (G-194, anexo A1 §11.2 y §11.3).
- *
- * ACTIVO PROVISIONAL AUTORIZADO. Los dos PNG de esta carpeta son los logotipos publicados en
- * https://www.organizacion.com.pe/wp-content/themes/organizacion/images/, cuyo uso en el prototipo autorizó el
- * propietario. Se usan SIN EDITAR (mismos bytes que el original) y SOLO a tamaño pequeño, sin ampliar:
- *  - `logo_organizacion.png`, 103 × 120 px: logotipo apilado en color (isotipo azul + «ORG» en negro);
- *  - `logo_organizacion_footer.png`, 124 × 96 px: isotipo en BLANCO sobre transparente (versión para fondos oscuros).
- * Son de baja resolución y no vectoriales: por eso los tamaños de `Logo.tsx` no superan 1× (96 y 120 dp).
- *
- * Derivaciones de visualización (CSS; no modifican el archivo): la versión negativa del apilado es el mismo PNG
- * con `brightness(0) invert(1)`; la monocroma, con `brightness(0)`; el isotipo en color es el PNG blanco usado
- * como máscara y teñido con `brand` (`#0f3e67`, el color del isotipo oficial). Todo es provisional.
- *
- * Para sustituirlo por el SVG maestro: reemplaza el `dibujo` de cada forma (y borra los PNG), conserva las
- * firmas y las proporciones; `Logo`, el componente de la aplicación y las pantallas no cambian.
- *
- * Entregables que siguen faltando (`apps/suite-web/PROTOTIPO.md`): SVG maestro apilado y horizontal, versiones negativa y
- * monocroma oficiales, isotipo vectorial, favicon (`.ico`, `apple-touch-icon`, iconos de aplicación), manual de
- * marca y la autorización escrita de uso.
+ * Dibujo del logotipo a partir de la marca del tenant (Studio, D-053). El repositorio no lleva ningún logotipo de empresa:
+ * si el tenant subió el suyo, se muestra tal cual (sin ampliarlo más allá de la caja); si no, sus iniciales sobre el color de
+ * marca. Las versiones negativa y monocroma son visualizaciones CSS, sin editar la imagen.
  */
-export const LOGO_IS_PLACEHOLDER = false;
+export const LOGO_IS_PLACEHOLDER = true;
 
-/** Cómo se obtuvo el activo; la interfaz lo expone para que revisiones y pruebas lo distingan del oficial. */
-export const ASSET_SOURCE = 'png-provisional-organizacion.com.pe' as const;
-
-const STACKED_LOGO = new URL('./logo_organizacion.png', import.meta.url).href;
-const WHITE_ISOTYPE = new URL('./logo_organizacion_footer.png', import.meta.url).href;
+/** Cómo se obtuvo el dibujo; la interfaz lo expone para que revisiones y pruebas lo distingan. */
+export type AssetSource = 'tenant-logo' | 'tenant-initials';
 
 /** Versión cromática: en color (fondos claros), negativa blanca (sobre `brand` y en oscuro) o monocroma. */
 export type ColorVersion = 'color' | 'negative' | 'mono';
 
-/** Forma: isotipo solo o apilada (isotipo sobre «ORG»). La horizontal no existe todavía (G-194). */
+/** Forma: isotipo solo (cuadrado) o apilada (con el nombre de la empresa debajo). */
 export type LogoShape = 'isotype' | 'stacked';
 
-export interface LogoAsset {
-  /** Proporción ancho / alto del dibujo, para reservar el espacio sin saltos de maquetación (CLS). */
-  readonly aspectRatio: string;
-  readonly drawing: (color: ColorVersion) => ReactNode;
+const FILTER: Readonly<Record<ColorVersion, string | undefined>> = { color: undefined, negative: 'brightness(0) invert(1)', mono: 'brightness(0)' };
+
+function Initials({ branding, version }: { readonly branding: Branding; readonly version: ColorVersion }) {
+  const brand = branding.brandColor ?? 'var(--md-sys-color-brand)';
+  const onBrand = 'var(--md-sys-color-on-brand)';
+  const filled = version === 'color';
+  const ink = version === 'negative' ? onBrand : 'currentColor';
+  return (
+    <svg viewBox="0 0 40 40" className="size-full" aria-hidden="true">
+      <rect x="1" y="1" width="38" height="38" rx="10" fill={filled ? brand : 'none'} stroke={filled ? 'none' : ink} strokeWidth={filled ? 0 : 2} />
+      <text x="20" y="21" textAnchor="middle" dominantBaseline="middle" fontSize="16" fontWeight="600" fill={filled ? onBrand : ink} fontFamily="inherit">
+        {brandInitials(branding.companyName)}
+      </text>
+    </svg>
+  );
 }
 
-function Image({ source, filter }: { readonly source: string; readonly filter?: string }) {
-  return <img src={source} alt="" draggable={false} className="size-full object-contain" {...(filter === undefined ? {} : { style: { filter: filter } })} />;
-}
-
-/** El isotipo blanco como máscara: toma el color de `brand` o del texto actual, con la forma del PNG. */
-function TintedIsotype({ background }: { readonly background: string }) {
-  const style: CSSProperties = {
-    backgroundColor: background,
-    maskImage: `url(${WHITE_ISOTYPE})`,
-    WebkitMaskImage: `url(${WHITE_ISOTYPE})`,
-    maskRepeat: 'no-repeat',
-    WebkitMaskRepeat: 'no-repeat',
-    maskSize: 'contain',
-    WebkitMaskSize: 'contain',
-    maskPosition: 'center',
-    WebkitMaskPosition: 'center',
+/** El dibujo del logotipo y su origen. La caja (proporción y tamaño) la pone `Logo`. */
+export function drawLogo(shape: LogoShape, branding: Branding, version: ColorVersion): { readonly source: AssetSource; readonly drawing: ReactNode } {
+  const filter = FILTER[version];
+  if (branding.logoUrl !== null) {
+    return {
+      source: 'tenant-logo',
+      drawing: (
+        <img
+          src={branding.logoUrl}
+          alt=""
+          draggable={false}
+          className="size-full object-contain"
+          {...(filter === undefined ? {} : { style: { filter } })}
+        />
+      ),
+    };
+  }
+  if (shape === 'isotype') return { source: 'tenant-initials', drawing: <Initials branding={branding} version={version} /> };
+  return {
+    source: 'tenant-initials',
+    drawing: (
+      <span className="flex size-full flex-col items-center justify-center gap-1">
+        <span className="aspect-square h-3/4">
+          <Initials branding={branding} version={version} />
+        </span>
+        <span className="max-w-full truncate text-label-small" style={version === 'color' && branding.brandColor !== null ? { color: branding.brandColor } : undefined}>
+          {branding.companyName}
+        </span>
+      </span>
+    ),
   };
-  return <span className="block size-full" style={style} />;
 }
 
-export const ASSETS: Readonly<Record<LogoShape, LogoAsset>> = {
-  isotype: {
-    aspectRatio: '124 / 96',
-    drawing: (color) => {
-      if (color === 'negative') return <Image source={WHITE_ISOTYPE} />;
-      return <TintedIsotype background={color === 'color' ? 'var(--md-sys-color-brand)' : 'currentColor'} />;
-    },
-  },
-  stacked: {
-    aspectRatio: '103 / 120',
-    drawing: (color) => {
-      if (color === 'negative') return <Image source={STACKED_LOGO} filter="brightness(0) invert(1)" />;
-      if (color === 'mono') return <Image source={STACKED_LOGO} filter="brightness(0)" />;
-      return <Image source={STACKED_LOGO} />;
-    },
-  },
-};
+/** Proporción ancho / alto de cada forma, para reservar el espacio sin saltos de maquetación (CLS). */
+export const ASPECT_RATIO: Readonly<Record<LogoShape, string>> = { isotype: '1 / 1', stacked: '4 / 5' };

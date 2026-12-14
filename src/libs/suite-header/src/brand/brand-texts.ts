@@ -1,12 +1,14 @@
-/** Textos de identidad de marca (anexo A1 §11.7). La firma es literal e idéntica a la de los documentos. */
+/**
+ * Textos de marca por omisión (anexo A1 §11.7). Ya no llevan datos de ninguna empresa: el nombre del producto y de la empresa
+ * los configura cada tenant en Studio (D-053) y los entrega `BrandingContext` de `@suite/ui`. Estos son los de la marca neutra.
+ */
 export const BRAND_TEXTS = {
   suite: 'Suite',
-  /** El lema oficial: no se inventa otro. */
-  motto: 'Operador Logístico Aduanero desde 1978',
-  /** Nombre accesible del enlace de la marca en la cabecera (lleva a S-02). */
+  /** Nombre accesible del enlace de la marca en la cabecera (lleva al inicio). */
   homeLink: 'Suite, inicio',
-  signature: {
-    rights: '© Organización S.A. · RUC 20100412447',
-    motto: 'Operador Logístico Aduanero desde 1978',
-  },
 } as const;
+
+/** Nombre accesible del enlace de la marca para un producto. */
+export function homeLinkLabel(productName: string): string {
+  return `${productName}, inicio`;
+}

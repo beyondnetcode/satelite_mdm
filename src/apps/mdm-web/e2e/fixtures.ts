@@ -1,10 +1,12 @@
-import { MDM_SESSION_KEY, createMdmSession, findTestUser } from '../src/session/mdm-session.ts';
+import { MDM_SESSION_KEY, createMdmSession, findTenant, findTestUser } from '../src/session/mdm-session.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
 
 /** Sesión sembrada: el usuario de prueba de MDM autónomo (D-051), por su identificador. */
 export interface TestSessionOptions {
   readonly user: string;
+  /** Código del tenant; por omisión, el primero del prototipo (ORG). */
+  readonly tenant?: string;
 }
 
 /**
@@ -15,7 +17,8 @@ export interface TestSessionOptions {
 export async function seedSession(page: Page, options: TestSessionOptions): Promise<void> {
   const user = findTestUser(options.user);
   if (user === undefined) throw new Error(`Usuario de prueba desconocido: ${options.user}`);
-  const session = JSON.stringify(createMdmSession(user));
+  const tenant = options.tenant === undefined ? undefined : findTenant(options.tenant);
+  const session = JSON.stringify(createMdmSession(user, tenant));
   await page.addInitScript(
     ([key, value]) => {
       if (globalThis.sessionStorage.getItem('e2e.sembrada') !== null) return;

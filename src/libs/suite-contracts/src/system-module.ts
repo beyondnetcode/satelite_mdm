@@ -1,3 +1,4 @@
+import type { AppConfigurationPort } from '@suite/studio';
 import type { ComponentType } from 'react';
 import type { NetworkSettings } from './network-settings.ts';
 import { profilesOf, type BusinessUnitRef, type SiteRef, type SuiteProfile, type SuiteSession } from './session.ts';
@@ -66,6 +67,11 @@ export interface SystemContext {
    * (`isBffBase`) antes de usarla.
    */
   readonly bffBase?: string;
+  /**
+   * Configuración del sistema en el tenant vigente (Studio, D-053): la resuelta (marca, nodo de comunicación y red) y el
+   * puerto para editar la propia. Opcional y aditivo: un anfitrión que no la entregue deja al sistema con sus valores de fábrica.
+   */
+  readonly configuration?: AppConfigurationPort;
 }
 
 export interface SystemEntryProps {

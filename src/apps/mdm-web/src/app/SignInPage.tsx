@@ -1,7 +1,9 @@
-import { Button, InlineNotice, TextField, useDocumentTitle } from '@suite/ui';
-import { useId, useRef, useState, type SyntheticEvent } from 'react';
+import { Button, InlineNotice, Logo, SelectField, TextField, useDocumentTitle } from '@suite/ui';
+import { useId, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { MDM_TEST_USERS, describeTestUser, findTestUser } from '../session/mdm-session.ts';
+import { MDM_TENANTS, MDM_TEST_USERS, describeTestUser, findTenant, findTestUser } from '../session/mdm-session.ts';
+import { TenantBranding } from '../studio/TenantBranding.tsx';
+import { browserStudioStore, configurationPort } from '../studio/tenant-configuration.ts';
 import { useSession } from '../session/SessionContext.tsx';
 
 const HOME = '/mdm/organizaciones';
@@ -15,10 +17,36 @@ function returnPath(state: unknown): string {
 }
 
 /**
- * Acceso a MDM autónomo (D-051): un mock propio, sin la Shell. Elige una persona de prueba por su usuario; no hay
- * clave porque no hay autenticación real hasta integrar UMS (G-124).
+ * Acceso a MDM autónomo (D-051): un mock propio, sin la Shell. Se elige el tenant (SaaS multi-tenant, D-053) y una persona
+ * de prueba por su usuario; no hay clave porque no hay autenticación real hasta integrar UMS (G-124). La pantalla toma la
+ * marca del tenant elegido.
  */
 export function SignInPage() {
+  const [tenantCode, setTenantCode] = useState(MDM_TENANTS[0]?.code ?? '');
+  const [store] = useState(browserStudioStore);
+  const tenant = findTenant(tenantCode);
+  const branding = useMemo(
+    () => (tenant === undefined ? null : configurationPort(store, tenant, () => undefined).resolved.branding),
+    [store, tenant],
+  );
+  return branding === null ? (
+    <SignInForm tenantCode={tenantCode} onTenantChange={setTenantCode} />
+  ) : (
+    <TenantBranding branding={branding}>
+      <SignInForm tenantCode={tenantCode} onTenantChange={setTenantCode} productName={branding.productName} />
+    </TenantBranding>
+  );
+}
+
+function SignInForm({
+  tenantCode,
+  onTenantChange,
+  productName,
+}: {
+  readonly tenantCode: string;
+  readonly onTenantChange: (code: string) => void;
+  readonly productName?: string;
+}) {
   useDocumentTitle('Iniciar sesión', 'MDM');
   const { session, signIn } = useSession();
   const navigate = useNavigate();
@@ -34,18 +62,26 @@ export function SignInPage() {
   function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const user = findTestUser(username);
+    const tenant = findTenant(tenantCode);
+    if (tenant === undefined) {
+      setError('Elige la empresa (tenant) a la que entras.');
+      return;
+    }
     if (user === undefined) {
       setError('No reconocemos ese usuario. Elige uno de «Usuarios de prueba».');
       return;
     }
-    signIn(user);
+    signIn(user, tenant);
     void navigate(returnPath(location.state), { replace: true });
   }
 
   return (
     <main id="contenido" className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 p-6">
       <header className="flex flex-col gap-2">
-        <p className="text-title-medium text-primary">MDM · Datos Maestros</p>
+        <div className="flex items-center gap-3">
+          <Logo shape="isotype" background="light" size="bar" />
+          <p className="text-title-medium text-primary">{productName === undefined ? 'MDM · Datos Maestros' : `${productName} · MDM`}</p>
+        </div>
         <h1 className="text-headline-medium">Inicia sesión</h1>
         <p className="text-body-medium text-on-surface-variant">Usa tu usuario de prueba para entrar a MDM.</p>
       </header>
@@ -55,6 +91,16 @@ export function SignInPage() {
         </InlineNotice>
       )}
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
+        <SelectField
+          label="Empresa (tenant)"
+          required
+          options={MDM_TENANTS.map((item) => ({ id: item.code, name: item.name }))}
+          value={tenantCode}
+          onChange={(event) => {
+            onTenantChange(event.target.value);
+            setError(undefined);
+          }}
+        />
         <TextField
           label="Usuario"
           required

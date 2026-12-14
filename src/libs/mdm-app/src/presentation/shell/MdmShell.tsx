@@ -24,6 +24,7 @@ import { VESSEL_TEXTS } from '../features/vessels/texts.ts';
 import { PRODUCT_TEXTS } from '../features/products/texts.ts';
 import { CODE_SCHEME_TEXTS, SOURCE_TEXTS } from '../features/geo-catalogs/texts.ts';
 import { TENANT_TEXTS } from '../features/tenants/texts.ts';
+import { CONFIGURATION_TEXTS } from '../features/configuration/texts.ts';
 import {
   BUSINESS_UNITS_PATH,
   CODE_SCHEMES_PATH,
@@ -48,6 +49,7 @@ import {
   UNITS_OF_MEASURE_PATH,
   TAX_AFFECTATION_TYPES_PATH,
   TENANTS_PATH,
+  CONFIGURATION_PATH,
   VESSELS_PATH,
   mdmScreenKey,
 } from '../mdm-roots.ts';
@@ -130,6 +132,13 @@ const DESTINATIONS: readonly SystemEntry[] = [
       // «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Leer es de todos (`tenant.read`).
       { path: TENANTS_PATH, label: TENANT_TEXTS.title, icon: 'warehouse' },
     ],
+  },
+  {
+    id: 'studio',
+    label: 'Studio',
+    // «Configuración de MDM» (Studio, D-053): marca, nodo de comunicación y red de MDM en el tenant. Hoy la ve todo rol; quién
+    // puede entrar se decidirá después (G-654).
+    items: [{ path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'build' }],
   },
 ];
 

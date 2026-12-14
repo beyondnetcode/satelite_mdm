@@ -1,8 +1,11 @@
 import { mdmModule } from '@mdm/app';
-import { currentProfileOf, type NetworkSettings, type SuiteSession, type SystemContext } from '@suite/contracts';
+import { currentProfileOf, type SuiteSession, type SystemContext } from '@suite/contracts';
 import { HeaderThemeContext, SuiteHeaderContext, type HeaderTheme, type SuiteHeader } from '@suite/header';
 import { QueryClient } from '@tanstack/react-query';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import { TenantBranding } from '../studio/TenantBranding.tsx';
+import { networkSettingsOf } from '../studio/tenant-configuration.ts';
+import { useTenantConfiguration } from '../studio/useTenantConfiguration.ts';
 import { useSession } from '../session/SessionContext.tsx';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -44,11 +47,16 @@ function headerOf(session: SuiteSession, signOut: () => void): SuiteHeader {
 
 /**
  * ANFITRIÓN PROPIO DE MDM (D-051). Hace lo que hacía la Shell, y nada más: con la sesión propia construye el
- * `SystemContext` del contrato y monta la entrada de MDM (`mdmModule.Entry`). Es el mismo adaptador que la
+ * `SystemContext` del contrato —con la configuración del tenant (Studio, D-053)— y monta la entrada de MDM (`mdmModule.Entry`). Es el mismo adaptador que la
  * Shell podrá montar más adelante; aquí MDM funciona sin ella.
  */
-export function MdmHost({ session, settings }: { readonly session: SuiteSession; readonly settings: NetworkSettings }) {
+export function MdmHost({ session, search }: { readonly session: SuiteSession; readonly search: string }) {
   const { signOut } = useSession();
+  // Toda la configuración es del tenant de la sesión (SaaS multi-tenant, D-053).
+  const configuration = useTenantConfiguration(session.tenant);
+  const [initialSearch] = useState(search);
+  const network = configuration.resolved.network;
+  const settings = useMemo(() => networkSettingsOf(initialSearch, network), [initialSearch, network]);
   const theme = useSystemTheme();
   const header = useMemo(() => headerOf(session, signOut), [session, signOut]);
   const context = useMemo<SystemContext | null>(() => {
@@ -60,8 +68,10 @@ export function MdmHost({ session, settings }: { readonly session: SuiteSession;
       currentProfile: { ...profile, site },
       selectProfile: () => undefined,
       networkSettings: settings,
+      bffBase: configuration.resolved.node.baseUrl,
+      configuration,
     };
-  }, [session, settings]);
+  }, [session, settings, configuration]);
   if (context === null) {
     return (
       <p role="alert" className="p-8 text-body-large">
@@ -71,10 +81,12 @@ export function MdmHost({ session, settings }: { readonly session: SuiteSession;
   }
   const Entry = mdmModule.Entry;
   return (
-    <HeaderThemeContext value={theme}>
-      <SuiteHeaderContext value={header}>
-        <Entry context={context} />
-      </SuiteHeaderContext>
-    </HeaderThemeContext>
+    <TenantBranding branding={configuration.resolved.branding}>
+      <HeaderThemeContext value={theme}>
+        <SuiteHeaderContext value={header}>
+          <Entry context={context} />
+        </SuiteHeaderContext>
+      </HeaderThemeContext>
+    </TenantBranding>
   );
 }

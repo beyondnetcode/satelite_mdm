@@ -1,6 +1,7 @@
 import type { ComponentPropsWithoutRef } from 'react';
 import { joinClasses } from '../join-classes.ts';
-import { ASSETS, ASSET_SOURCE, type LogoShape, type ColorVersion } from './assets.tsx';
+import { ASPECT_RATIO, drawLogo, type LogoShape, type ColorVersion } from './assets.tsx';
+import { useBranding } from './branding.tsx';
 
 export type { LogoShape, ColorVersion } from './assets.tsx';
 
@@ -24,11 +25,7 @@ export function versionForBackground(background: LogoBackground): ColorVersion {
   }
 }
 
-/**
- * Tamaños con nombre (anexo A1 §11.3). El activo provisional es un PNG de baja resolución: NINGÚN tamaño
- * supera su resolución nativa (isotipo 96 dp de alto, apilado 120 dp), para que no se vea borroso. Con el SVG
- * oficial se podrán ampliar los máximos.
- */
+/** Tamaños con nombre (anexo A1 §11.3): mínimo, barra y panel. */
 export type LogoSize = 'minimum' | 'bar' | 'panel';
 
 const SIZE: Readonly<Record<LogoShape, Readonly<Record<LogoSize, string>>>> = {
@@ -43,32 +40,32 @@ interface LogoProps extends Omit<ComponentPropsWithoutRef<'span'>, 'children' | 
   readonly background: LogoBackground;
   readonly size: LogoSize;
   /**
-   * `true`: el logotipo comunica la marca por sí solo y lleva nombre accesible «ORG». `false` (por
-   * defecto): decorativo, oculto a los lectores de pantalla (junto al texto «Suite», o de adorno).
+   * `true`: el logotipo comunica la marca por sí solo y lleva como nombre accesible el de la empresa. `false` (por
+   * defecto): decorativo, oculto a los lectores de pantalla (junto al nombre del producto, o de adorno).
    */
   readonly informative?: boolean;
 }
 
 /**
- * Logotipo de Organización detrás de una interfaz estable. Hoy dibuja el activo provisional de `activos.tsx`
- * (G-194); al llegar el SVG oficial se sustituye ese único archivo y esta interfaz no cambia. El elemento
- * lleva `data-source` para distinguir el activo provisional del oficial.
+ * Logotipo del tenant detrás de una interfaz estable (Studio, D-053): el que subió el tenant o, si no hay, sus iniciales sobre
+ * el color de marca. El elemento lleva `data-source` para distinguir uno de otro.
  */
 export function Logo({ shape, background, size, informative = false, className, style, ...rest }: LogoProps) {
-  const active = ASSETS[shape];
+  const branding = useBranding();
   const version = versionForBackground(background);
-  const accessible = informative ? { role: 'img', 'aria-label': 'ORG' } : { 'aria-hidden': true as const };
+  const { source, drawing } = drawLogo(shape, branding, version);
+  const accessible = informative ? { role: 'img', 'aria-label': branding.companyName } : { 'aria-hidden': true as const };
   return (
     <span
       data-shape={shape}
       data-version={version}
-      data-source={ASSET_SOURCE}
+      data-source={source}
       className={joinClasses('inline-flex shrink-0', SIZE[shape][size], className)}
-      style={{ aspectRatio: active.aspectRatio, ...style }}
+      style={{ aspectRatio: ASPECT_RATIO[shape], ...style }}
       {...accessible}
       {...rest}
     >
-      {active.drawing(version)}
+      {drawing}
     </span>
   );
 }

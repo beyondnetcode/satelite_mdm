@@ -294,6 +294,7 @@ const VIEWS: readonly View[] = [
   { name: 'P-GEO-14 Esquemas de código', path: '/mdm/geografia/esquemas-de-codigo', ready: (p) => p.getByRole('link', { name: 'UBIGEO-INEI' }) },
   { name: 'P-GEO-14 Ficha de esquema', path: '/mdm/geografia/esquemas-de-codigo/UBIGEO-INEI', ready: (p) => p.getByRole('region', { name: 'Datos del esquema' }) },
   { name: 'P-GEO-15 Fuentes y licencias', path: '/mdm/geografia/fuentes', ready: (p) => p.getByRole('link', { name: 'UNECE' }) },
+  { name: 'Studio: Configuración de MDM (D-053)', path: '/mdm/configuracion', ready: (p) => p.getByRole('button', { name: 'Probar conexión' }) },
   { name: 'P-GEO-15 Ficha de fuente', path: '/mdm/geografia/fuentes/ORG', ready: (p) => p.getByRole('region', { name: 'Licencia' }) },
 ];
 
