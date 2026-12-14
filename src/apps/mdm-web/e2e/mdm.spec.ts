@@ -1,6 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 import { axeViolations, chooseTestUser, expect, test } from './fixtures.ts';
 
+/** Elige una opción de un combobox con lista propia (la lista que nombra `aria-controls`). */
+async function chooseFromList(combobox: Locator, name: string): Promise<void> {
+  await expect(combobox).toBeEnabled();
+  await combobox.click();
+  const list = combobox.page().locator(`[id="${(await combobox.getAttribute('aria-controls')) ?? ''}"]`);
+  await list.getByRole('option', { name, exact: true }).click();
+}
+
 /**
  * MDM en el navegador (D-044, D-046; UX-MDM-001 y UI-MDM-001): el flujo principal de la analista de datos maestros
  * contra el mock, el mantenimiento de tipos de rol y axe en P-MDM-01, P-MDM-02 (sus siete secciones), P-MDM-03,
@@ -143,7 +151,7 @@ test.describe('tipos de rol (US-MDM-014, D-046)', () => {
 test.describe('sistemas externos (G-564)', () => {
   test.use({ session: { user: 'rosa.medina' } });
 
-  test('Rosa Medina vincula una referencia eligiendo sistema, instancia y tipo del catálogo; las de la semilla casan con él', async ({ page }, info) => {
+  test('Rosa Medina ve el catálogo de sistemas y las claves de la semilla en el detalle del establecimiento', async ({ page }, info) => {
     const compact = info.project.name === 'compact';
     await page.goto('/mdm/organizaciones');
     await expect(page.getByRole('heading', { level: 1, name: 'Organizaciones' })).toBeVisible();
@@ -154,28 +162,20 @@ test.describe('sistemas externos (G-564)', () => {
     await expect(page.getByText('UMS', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Nuevo sistema' })).toBeVisible();
 
+    // G-1799: la ficha ya no tiene la pestaña «Referencias externas» (el mapeo con terceros pasa a XMS); las claves de la
+    // semilla se ven en el detalle de cada establecimiento y casan con el catálogo.
     await openDestination(page, compact, 'Organizaciones');
     await searchOrganizations(page, 'organizacion');
     await page.getByRole('link', { name: 'ORG', exact: true }).click();
-    await page.getByRole('tab', { name: /^Referencias externas/ }).click();
-    // La semilla no trae referencias sin conciliar: mdm-api no las admite al vincular (X-02, D-962); el aviso lo prueban las
-    // pruebas de la ficha con una clave anterior al catálogo.
-    await expect(page.getByText('1000-02').first()).toBeVisible();
-    await expect(page.getByText('Sin conciliar', { exact: true })).toHaveCount(0);
-
-    await page.getByRole('button', { name: 'Vincular' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Vincular referencia externa' });
-    // Varios sistemas admiten una organización: ninguno llega elegido (decisión del propietario del 2026-11-05). Se elige el ERP
-    // y, como declara dos instancias (PROD y la de demostración PRD-100), también la instancia.
-    await expect(dialog.getByRole('combobox', { name: 'Sistema (obligatorio)' })).toHaveValue('');
-    await dialog.getByRole('combobox', { name: 'Sistema (obligatorio)' }).selectOption('ERP');
-    await dialog.getByRole('combobox', { name: 'Instancia (obligatorio)' }).selectOption('PROD');
-    // 0.13.0 (G-763): para una organización se ofrecen los tipos que el catálogo le aplica (Empresa y Cliente).
-    await dialog.getByRole('combobox', { name: 'Tipo de objeto (obligatorio)' }).selectOption('COMPANY');
-    await dialog.getByRole('textbox', { name: 'Clave (obligatorio)' }).fill('SV-0001');
-    await dialog.getByRole('button', { name: 'Vincular' }).click();
-    await expect(page.getByText('Referencia vinculada.')).toBeVisible();
-    await expect(page.getByText('SV-0001')).toBeVisible();
+    await page.getByRole('tab', { name: /^Establecimientos/ }).click();
+    // En expanded es lista-detalle; por debajo, cada tarjeta muestra ya sus claves.
+    const expanded = info.project.name === 'expanded';
+    if (expanded) await page.getByRole('list', { name: 'Establecimientos de ORG' }).getByRole('button', { name: /PIURA/ }).click();
+    const piura = expanded
+      ? page.getByRole('region', { name: 'Establecimiento PIURA' })
+      : page.getByRole('listitem').filter({ hasText: 'PIURA · Sede Piura' });
+    await expect(piura.getByText('ERP / PRD-100 / BRANCH / 1000-02')).toBeVisible();
+    await expect(piura.getByText('Pendiente de sincronizar')).toBeVisible();
   });
 });
 
@@ -192,7 +192,7 @@ test.describe('tipos de documento (esquemas de identificador, 0.7.0)', () => {
 
     await page.getByRole('button', { name: 'Nuevo tipo de documento' }).click();
     const dialog = page.getByRole('dialog', { name: 'Nuevo tipo de documento' });
-    await dialog.getByRole('combobox', { name: 'País (obligatorio)' }).selectOption({ label: 'Argentina' });
+    await chooseFromList(dialog.getByRole('combobox', { name: 'País (obligatorio)' }), 'Argentina');
     await dialog.getByRole('textbox', { name: 'Código (obligatorio)' }).fill('ar-cuit');
     await dialog.getByRole('textbox', { name: 'Nombre del documento (obligatorio)' }).fill('CUIT');
     await dialog.getByRole('textbox', { name: 'Longitud mínima (obligatorio)' }).fill('11');
@@ -282,7 +282,6 @@ const VIEWS: readonly View[] = [
   { name: 'P-MDM-02 Roles', path: recordPath('roles'), ready: (p) => p.getByText('Empresa del grupo').first() },
   { name: 'P-MDM-02 Establecimientos', path: recordPath('establecimientos'), ready: (p) => p.getByText('CALLAO · Sede Callao').first() },
   { name: 'P-MDM-02 Relaciones', path: recordPath('relaciones'), ready: (p) => p.getByRole('link', { name: 'NAVIERA-PACIFICO · NAVIERA DEL PACÍFICO S.A.C.' }) },
-  { name: 'P-MDM-02 Referencias externas', path: recordPath('referencias'), ready: (p) => p.getByText('Pendiente de sincronizar').first() },
   { name: 'P-MDM-02 Historial', path: recordPath('historial'), ready: (p) => p.getByRole('list', { name: 'Historial de ORG' }) },
   { name: 'P-MDM-03 Nueva organización', path: '/mdm/organizaciones/nueva', ready: (p) => p.getByRole('heading', { level: 1, name: 'Nueva organización' }) },
   { name: 'P-MDM-04 Tipos de rol', path: '/mdm/tipos-de-rol', ready: (p) => p.getByText('CONSIGNEE', { exact: true }) },
@@ -351,33 +350,23 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await axeViolations(page)).toEqual([]);
     });
 
-    test('D-MDM-07 con los selectores del catálogo abiertos y un error de campo sin violaciones', async ({ page }) => {
-      await page.goto(recordPath('referencias'));
-      await page.getByRole('button', { name: 'Vincular' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Vincular referencia externa' });
-      // Con los sistemas internos de la suite en el catálogo (G-972) ninguno llega elegido: se elige el ERP.
-      const system = dialog.getByRole('combobox', { name: 'Sistema (obligatorio)' });
-      await system.selectOption('ERP');
-      await expect(system).toHaveValue('ERP');
-      await dialog.getByRole('button', { name: 'Vincular' }).click();
-      await expect(dialog.getByRole('link', { name: 'Escribe la clave.' })).toBeVisible();
-      expect(await axeViolations(page)).toEqual([]);
-    });
-
     test('D-MDM-05 en un país sin escalera: ciudad y región «sin catálogo», con el país ordenado y sin violaciones', async ({ page }) => {
       await page.goto(recordPath('establecimientos'));
       await expect(page.getByText('CALLAO · Sede Callao').first()).toBeVisible();
       await page.getByRole('button', { name: 'Abrir establecimiento' }).click();
       const dialog = page.getByRole('dialog', { name: 'Abrir establecimiento' });
+      // D-1056: el país es de solo lectura; «Cambiar país» abre la lista de Geografía.
+      await dialog.getByRole('button', { name: 'Cambiar país' }).click();
       const country = dialog.getByRole('combobox', { name: 'País (obligatorio)' });
-      // G-780: Perú primero y el resto por nombre en español. Se espera a que el catálogo termine de cargar: mientras llega,
-      // el único `option` es «Cargando países…» (intermitencia medida bajo carga en la corrida completa).
-      await expect(country.locator('option', { hasText: 'Perú' })).toBeAttached();
-      const names = await country.locator('option').allTextContents();
-      const countries = names.filter((name) => name !== 'Elige el país');
+      await expect(country).toBeFocused();
+      // G-780: Perú primero y el resto por nombre en español.
+      await country.click();
+      const list = page.locator(`[id="${(await country.getAttribute('aria-controls')) ?? ''}"]`);
+      await expect(list.getByRole('option', { name: 'Perú' })).toBeVisible();
+      const countries = await list.getByRole('option').allTextContents();
       expect(countries[0]).toBe('Perú');
       expect(countries.slice(1)).toEqual([...countries.slice(1)].sort((a, b) => a.localeCompare(b, 'es')));
-      await country.selectOption({ label: 'Chile' });
+      await list.getByRole('option', { name: 'Chile' }).click();
       // O8: sin escalera declarada, no se exige lugar y se escribe ciudad y región en texto libre.
       await expect(dialog.getByText(/aún no tiene niveles territoriales cargados/)).toBeVisible();
       await dialog.getByRole('textbox', { name: 'Región (sin catálogo)' }).fill('Región Metropolitana');
