@@ -264,7 +264,7 @@ function BrandingShortcut() {
   return (
     <Link
       to={BRANDING_PATH}
-      className="state-layer flex items-center gap-4 rounded-large border border-outline-variant p-4 text-on-surface medium:p-6"
+      className="state-layer flex items-center gap-4 rounded-lg border border-outline-variant p-4 text-on-surface medium:p-6"
     >
       <Icon name="palette" />
       <span className="flex flex-1 flex-col">
@@ -279,7 +279,7 @@ function BrandingShortcut() {
 function Section({ title, origin, children }: { readonly title: string; readonly origin: string; readonly children: ReactNode }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4 rounded-large bg-surface-container-low p-4 medium:p-6">
+    <section aria-labelledby={id} className="flex flex-col gap-4 rounded-lg bg-surface-container-low p-4 medium:p-6">
       <div>
         <h2 id={id} className="text-title-large">
           {title}

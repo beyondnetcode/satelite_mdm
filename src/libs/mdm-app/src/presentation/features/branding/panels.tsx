@@ -187,7 +187,7 @@ function RoleSwatches({ light, dark }: { readonly light: CssVariables; readonly 
           <ul className="flex flex-wrap gap-2">
             {SWATCHES.map((role) => (
               <li key={role} className="flex w-24 flex-col gap-1">
-                <span aria-hidden="true" className="h-10 rounded-small border border-outline-variant" style={{ backgroundColor: roleValue(vars, role) }} />
+                <span aria-hidden="true" className="h-10 rounded-sm border border-outline-variant" style={{ backgroundColor: roleValue(vars, role) }} />
                 <span className="truncate text-label-small">{role}</span>
                 <span className="text-label-small text-on-surface-variant">{roleValue(vars, role)}</span>
               </li>
@@ -271,7 +271,7 @@ export function TypographyPanel({ draft }: PanelProps) {
           </div>
         </div>
       )}
-      <p className="rounded-medium bg-surface-container p-4 text-title-large" style={{ fontFamily: sampleFamily }}>
+      <p className="rounded-md bg-surface-container p-4 text-title-large" style={{ fontFamily: sampleFamily }}>
         {/* La familia propia la declara la vista previa (`BrandPreview`), siempre montada junto a esta pestaña. */}
         {T.typography.sample}
       </p>

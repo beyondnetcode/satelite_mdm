@@ -68,8 +68,8 @@ export function AssetField({
 }) {
   const helpId = useId();
   return (
-    <div role="group" aria-label={label} className="flex gap-4 rounded-medium border border-outline-variant p-4">
-      <div className="flex size-20 shrink-0 items-center justify-center rounded-small bg-surface-container">
+    <div role="group" aria-label={label} className="flex gap-4 rounded-md border border-outline-variant p-4">
+      <div className="flex size-20 shrink-0 items-center justify-center rounded-sm bg-surface-container">
         {value === null ? (
           <span className="px-2 text-center text-label-small text-on-surface-variant">{T.assets.none}</span>
         ) : (
@@ -117,7 +117,7 @@ export function SeedField({
   const own = value !== null;
   const swatch = own && isHexColor(value) ? value : fallback;
   return (
-    <div className="flex flex-col gap-2 rounded-medium border border-outline-variant p-4">
+    <div className="flex flex-col gap-2 rounded-md border border-outline-variant p-4">
       <label className="flex cursor-pointer items-start gap-3">
         <input
           type="checkbox"
@@ -138,7 +138,7 @@ export function SeedField({
           disabled={!own}
           aria-label={T.palette.picker(label)}
           onChange={(event) => onChange(event.target.value)}
-          className="mt-1 size-12 shrink-0 cursor-pointer rounded-small border border-outline bg-transparent disabled:cursor-not-allowed disabled:opacity-38"
+          className="mt-1 size-12 shrink-0 cursor-pointer rounded-sm border border-outline bg-transparent disabled:cursor-not-allowed disabled:opacity-38"
         />
         {own ? (
           <TextField label={T.palette.hex(label)} value={value} onChange={(event) => onChange(event.target.value.trim())} error={error} className="flex-1" />

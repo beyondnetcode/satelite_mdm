@@ -43,7 +43,7 @@ export function BrandPreview({ kit, fontReady }: { readonly kit: BrandKit; reado
           // `--field-background` se resuelve donde se declara (`:root`, con la superficie de la página): se vuelve a declarar
           // aquí para que la muesca de las etiquetas tome la superficie de la vista previa.
           style={{ ...(variables as CSSProperties), '--field-background': 'var(--md-sys-color-surface)', colorScheme: scheme, fontFamily: 'var(--md-sys-typeface-plain)' } as CSSProperties}
-          className="flex flex-col overflow-hidden rounded-large border border-outline-variant bg-surface text-on-surface"
+          className="flex flex-col overflow-hidden rounded-lg border border-outline-variant bg-surface text-on-surface"
         >
           <PreviewBar kit={kit} />
           <PreviewBody />
@@ -69,7 +69,7 @@ function PreviewBody() {
     <div className="flex flex-col gap-4 p-4">
       <h3 className="text-headline-small">{T.preview.navTitle}</h3>
       <TextField label={T.preview.field} value={T.preview.fieldValue} readOnly />
-      <div className="flex flex-col gap-2 rounded-medium bg-surface-container-low p-4">
+      <div className="flex flex-col gap-2 rounded-md bg-surface-container-low p-4">
         <span className="text-title-medium">{T.preview.card}</span>
         <span className="text-body-medium text-on-surface-variant">{T.preview.cardMeta}</span>
         <div className="flex flex-wrap gap-2">
