@@ -24,6 +24,7 @@ import { VESSEL_TEXTS } from '../features/vessels/texts.ts';
 import { PRODUCT_TEXTS } from '../features/products/texts.ts';
 import { CODE_SCHEME_TEXTS, SOURCE_TEXTS } from '../features/geo-catalogs/texts.ts';
 import { TENANT_TEXTS } from '../features/tenants/texts.ts';
+import { BRANDING_TEXTS } from '../features/branding/texts.ts';
 import { CONFIGURATION_TEXTS } from '../features/configuration/texts.ts';
 import {
   BUSINESS_UNITS_PATH,
@@ -49,6 +50,7 @@ import {
   UNITS_OF_MEASURE_PATH,
   TAX_AFFECTATION_TYPES_PATH,
   TENANTS_PATH,
+  BRANDING_PATH,
   CONFIGURATION_PATH,
   VESSELS_PATH,
   mdmScreenKey,
@@ -136,9 +138,12 @@ const DESTINATIONS: readonly SystemEntry[] = [
   {
     id: 'studio',
     label: 'Studio',
-    // «Configuración de MDM» (Studio, D-053): marca, nodo de comunicación y red de MDM en el tenant. Hoy la ve todo rol; quién
-    // puede entrar se decidirá después (G-654).
-    items: [{ path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'settings' }],
+    // Studio: «Marca del tenant» (white labeling, D-054) y «Configuración de MDM» (nodo de comunicación y red, D-053). Hoy los
+    // ve todo rol; quién puede entrar se decidirá después (G-654).
+    items: [
+      { path: BRANDING_PATH, label: BRANDING_TEXTS.title, icon: 'palette' },
+      { path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'settings' },
+    ],
   },
 ];
 

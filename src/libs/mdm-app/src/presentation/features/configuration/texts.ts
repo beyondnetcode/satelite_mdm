@@ -9,20 +9,9 @@ export const CONFIGURATION_TEXTS = {
   own: 'Propia de MDM',
   origin: { app: 'propia de MDM', general: 'heredada de Studio', default: 'de fábrica' } as const,
   inUse: (origin: string) => `En uso: ${origin}.`,
-  branding: {
+  brandingLink: {
     title: 'Marca del tenant',
-    legend: 'Origen de la marca',
-    companyName: 'Nombre de la empresa',
-    productName: 'Nombre del producto',
-    productHelp: 'Se lee en la cabecera y en el título de la pestaña.',
-    brandColor: 'Color de marca',
-    colorHelp: 'En formato #rrggbb. Vacío: el color por omisión.',
-    logo: 'Logotipo',
-    logoHelp: 'PNG, JPG, SVG, WebP o GIF de hasta 200 KB. Sin logotipo, se muestran las iniciales de la empresa.',
-    chooseLogo: 'Subir logotipo',
-    removeLogo: 'Quitar logotipo',
-    preview: 'Vista previa',
-    tooLarge: 'La imagen supera los 200 KB.',
+    description: 'Logotipos, colores, tipografía y estilo con los que MDM se presenta a tus usuarios: con borrador, vista previa y publicación.',
   },
   node: {
     title: 'Nodo de comunicación',

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Modelo de configuración por tenant de Studio (D-053): la configuración general del tenant y la propia de cada aplicación —marca, nodos de comunicación y simulación de red—, con su validación, su resolución y su almacén. Sin React ni dependencias: lo usan la Shell (Studio general) y cada sistema (su configuración propia).",
+  "description": "Modelo de configuración por tenant de Studio (D-053): la configuración general del tenant y la propia de cada aplicación —nodos de comunicación y simulación de red— y el kit de marca del tenant (white labeling, D-054) con borrador y publicación, con su validación, su resolución y su almacén. Sin React; su única dependencia es @sil/ui-tokens (el tema en tiempo de ejecución). Lo usan la Shell (Studio general) y cada sistema.",
   "exports": {
     ".": "./src/index.ts"
   },

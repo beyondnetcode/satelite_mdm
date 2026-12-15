@@ -1,10 +1,13 @@
 /**
  * Modelo de configuración de Studio (D-053). Las soluciones son SaaS multi-tenant: todo se guarda y se resuelve POR TENANT.
  * Hay dos niveles: la configuración GENERAL del tenant (Studio, en la Shell) y la PROPIA de cada aplicación, cuyas secciones
- * pueden heredar de la general. Sin React ni dependencias: es una utilidad de plataforma.
+ * pueden heredar de la general. La marca del tenant vive aparte, en su kit de marca (`brand-kit.ts`, D-054). Sin React.
  */
 
-/** Marca del tenant. Ningún logotipo de empresa viaja en el código: lo sube el tenant. */
+/**
+ * Marca de la versión anterior (D-053), aún dentro de la configuración general que escribe la Shell. La marca vigente es el
+ * KIT DE MARCA del tenant (`brand-kit.ts`, D-054), con borrador y publicación; esta solo sirve para migrar.
+ */
 export interface TenantBranding {
   readonly companyName: string;
   readonly productName: string;
@@ -47,21 +50,22 @@ export interface StudioConfig {
   readonly network: NetworkSimulation;
 }
 
-/** Configuración propia de una aplicación. `null` en una sección: hereda de la general. */
+/**
+ * Configuración propia de una aplicación. `null` en una sección: hereda de la general. La marca no está aquí: es del TENANT,
+ * igual en todos sus sistemas (kit de marca, D-054).
+ */
 export interface AppConfig {
   readonly version: 1;
   readonly moduleCode: string;
-  readonly branding: TenantBranding | null;
   readonly node: CommunicationNode | null;
   readonly network: NetworkSimulation | null;
 }
 
 /** Lo que una aplicación usa de verdad, ya resuelto, con el origen de cada sección para poder explicarlo en pantalla. */
 export interface ResolvedAppSettings {
-  readonly branding: TenantBranding;
   readonly node: CommunicationNode;
   readonly network: NetworkSimulation;
-  readonly origin: { readonly branding: SettingOrigin; readonly node: SettingOrigin; readonly network: SettingOrigin };
+  readonly origin: { readonly node: SettingOrigin; readonly network: SettingOrigin };
 }
 
 export type SettingOrigin = 'app' | 'general' | 'default';
@@ -83,7 +87,7 @@ export function defaultStudioConfig(): StudioConfig {
 }
 
 export function defaultAppConfig(moduleCode: string): AppConfig {
-  return { version: 1, moduleCode, branding: null, node: null, network: null };
+  return { version: 1, moduleCode, node: null, network: null };
 }
 
 /** Combina aplicación → general → omisión. `fallbackNode` es el nodo de fábrica del módulo. */
@@ -91,10 +95,9 @@ export function resolveAppSettings(app: AppConfig, general: StudioConfig | null,
   const generalNode = general?.nodes.find((node) => node.moduleCode === app.moduleCode) ?? null;
   const pick = <T>(own: T | null, inherited: T | null, fallback: T): readonly [T, SettingOrigin] =>
     own !== null ? [own, 'app'] : inherited !== null ? [inherited, 'general'] : [fallback, 'default'];
-  const [branding, brandingOrigin] = pick(app.branding, general?.branding ?? null, DEFAULT_BRANDING);
   const [node, nodeOrigin] = pick(app.node, generalNode, fallbackNode);
   const [network, networkOrigin] = pick(app.network, general?.network ?? null, DEFAULT_NETWORK);
-  return { branding, node, network, origin: { branding: brandingOrigin, node: nodeOrigin, network: networkOrigin } };
+  return { node, network, origin: { node: nodeOrigin, network: networkOrigin } };
 }
 
 // ——— Validación ———————————————————————————————————————————————————————————————————————————————————————————————
@@ -200,13 +203,12 @@ export function parseStudioConfig(value: unknown): StudioConfig | null {
   return { version: 1, branding, nodes, network };
 }
 
-/** Lo guardado como `AppConfig` del módulo, o `null`. Una sección inválida se trata como heredada. */
+/** Lo guardado como `AppConfig` del módulo, o `null`. Una sección inválida se trata como heredada; la marca antigua se ignora. */
 export function parseAppConfig(value: unknown, moduleCode: string): AppConfig | null {
   if (!isRecord(value) || value.version !== 1 || value.moduleCode !== moduleCode) return null;
   return {
     version: 1,
     moduleCode,
-    branding: value.branding === null ? null : parseBranding(value.branding),
     node: value.node === null ? null : parseNode(value.node),
     network: value.network === null ? null : parseNetwork(value.network),
   };

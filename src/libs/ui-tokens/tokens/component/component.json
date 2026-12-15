@@ -25,6 +25,12 @@
           "$value": "7rem"
         }
       },
+      "button": {
+        "$description": "Forma de los botones comunes (D-054): por defecto la píldora de M3; el tenant la puede redefinir en tiempo de ejecución (white labeling).",
+        "shape": {
+          "$value": "{md.sys.shape.corner.full}"
+        }
+      },
       "dialog": {
         "width": {
           "$value": "min(100vw - 3rem, 35rem)"

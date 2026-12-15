@@ -1,9 +1,6 @@
 import { PageHeader } from '@suite/header';
 import {
-  DEFAULT_BRANDING,
   DEFAULT_NETWORK,
-  LOGO_DATA_URL_MAX,
-  validateBranding,
   validateNetwork,
   validateNode,
   type AppConfig,
@@ -12,12 +9,12 @@ import {
   type FieldProblem,
   type NetworkProfile,
   type NetworkSimulation,
-  type TenantBranding,
 } from '@suite/studio';
-import { BrandingContext, Button, InlineNotice, Logo, RadioGroup, Switch, TextField, useDocumentTitle, useSnackbar } from '@suite/ui';
-import { useId, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Button, Icon, InlineNotice, RadioGroup, Switch, TextField, useDocumentTitle, useSnackbar } from '@suite/ui';
+import { useId, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useMdmConfiguration } from '../../../application/configuration-context.ts';
-import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
+import { BRANDING_PATH, MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { CONFIGURATION_TEXTS as T } from './texts.ts';
 
@@ -31,8 +28,9 @@ const errorOf = (problems: readonly FieldProblem[], field: string): string | und
   problems.find((problem) => problem.field === field)?.message;
 
 /**
- * «Configuración de MDM» (Studio, D-053): lo propio de MDM en el tenant vigente —marca, nodo de comunicación y simulación de
- * red—. Cada sección puede heredar de la configuración general (Studio, en la Shell) o fijar la suya. Quién puede entrar se
+ * «Configuración de MDM» (Studio, D-053): lo propio de MDM en el tenant vigente —nodo de comunicación y simulación de red—.
+ * Cada sección puede heredar de la configuración general (Studio, en la Shell) o fijar la suya. La marca no está aquí: es del
+ * tenant y se administra en «Marca del tenant» (white labeling, D-054). Quién puede entrar se
  * decidirá después (G-654): hoy la ve todo rol.
  */
 export function ConfigurationPage() {
@@ -41,6 +39,7 @@ export function ConfigurationPage() {
   return (
     <div className="flex flex-col gap-6 pb-12">
       <PageHeader title={T.title} help={MDM_PAGE_HELP.configuration} {...(port === null ? {} : { subtitle: T.tenant(port.tenant.name, port.tenant.code) })} />
+      <BrandingShortcut />
       {port === null ? (
         <InlineNotice severity="info">{T.unavailable}</InlineNotice>
       ) : (
@@ -54,8 +53,6 @@ export function ConfigurationPage() {
 function initialDraft({ app, resolved }: AppConfigurationPort) {
   const modeOf = (own: unknown): Mode => (own === null ? 'inherit' : 'own');
   return {
-    brandingMode: modeOf(app.branding),
-    branding: app.branding ?? resolved.branding,
     nodeMode: modeOf(app.node),
     node: app.node ?? resolved.node,
     networkMode: modeOf(app.network),
@@ -67,8 +64,6 @@ function ConfigurationForm({ port }: { readonly port: AppConfigurationPort }) {
   const snackbar = useSnackbar();
   const { resolved } = port;
   const [initial] = useState(() => initialDraft(port));
-  const [brandingMode, setBrandingMode] = useState<Mode>(initial.brandingMode);
-  const [branding, setBranding] = useState<TenantBranding>(initial.branding);
   const [nodeMode, setNodeMode] = useState<Mode>(initial.nodeMode);
   const [node, setNode] = useState<CommunicationNode>(initial.node);
   const [timeoutText, setTimeoutText] = useState(String(initial.node.timeoutMs));
@@ -76,25 +71,22 @@ function ConfigurationForm({ port }: { readonly port: AppConfigurationPort }) {
   const [network, setNetwork] = useState<NetworkSimulation>(initial.network);
   const [latencyText, setLatencyText] = useState(String(initial.network.latencyMs));
   const [submitted, setSubmitted] = useState(false);
-  const [logoError, setLogoError] = useState<string | null>(null);
 
   const draftNode: CommunicationNode = { ...node, timeoutMs: Number(timeoutText) };
   const draftNetwork: NetworkSimulation = { ...network, latencyMs: Number(latencyText) };
-  const brandingProblems = brandingMode === 'own' ? validateBranding(branding) : [];
   const nodeProblems = nodeMode === 'own' ? validateNode(draftNode) : [];
   const networkProblems = networkMode === 'own' ? validateNetwork(draftNetwork) : [];
   const show = (problems: readonly FieldProblem[], field: string) => (submitted ? errorOf(problems, field) : undefined);
 
   const save = () => {
     setSubmitted(true);
-    if (brandingProblems.length + nodeProblems.length + networkProblems.length > 0 || logoError !== null) {
+    if (nodeProblems.length + networkProblems.length > 0) {
       snackbar.show({ text: T.invalid });
       return;
     }
     const next: AppConfig = {
       version: 1,
       moduleCode: port.app.moduleCode,
-      branding: brandingMode === 'own' ? branding : null,
       node: nodeMode === 'own' ? draftNode : null,
       network: networkMode === 'own' ? draftNetwork : null,
     };
@@ -107,8 +99,6 @@ function ConfigurationForm({ port }: { readonly port: AppConfigurationPort }) {
     snackbar.show({ text: T.resetDone });
   };
 
-  const previewBranding = brandingMode === 'own' ? branding : (port.general?.branding ?? DEFAULT_BRANDING);
-
   return (
     <form
       className="flex flex-col gap-6"
@@ -118,16 +108,6 @@ function ConfigurationForm({ port }: { readonly port: AppConfigurationPort }) {
         save();
       }}
     >
-      <BrandingSection
-        origin={T.origin[resolved.origin.branding]}
-        mode={brandingMode}
-        onMode={setBrandingMode}
-        branding={branding}
-        onBranding={setBranding}
-        preview={previewBranding}
-        error={(field) => (field === 'logoUrl' && logoError !== null ? logoError : show(brandingProblems, field))}
-        onLogoError={setLogoError}
-      />
       <NodeSection
         origin={T.origin[resolved.origin.node]}
         mode={nodeMode}
@@ -166,61 +146,6 @@ interface SectionBase {
   readonly mode: Mode;
   readonly onMode: (mode: Mode) => void;
   readonly error: (field: string) => string | undefined;
-}
-
-function BrandingSection({
-  origin,
-  mode,
-  onMode,
-  branding,
-  onBranding,
-  preview,
-  error,
-  onLogoError,
-}: SectionBase & {
-  readonly branding: TenantBranding;
-  readonly onBranding: (branding: TenantBranding) => void;
-  readonly preview: TenantBranding;
-  readonly onLogoError: (message: string | null) => void;
-}) {
-  return (
-    <Section title={T.branding.title} origin={origin}>
-      <RadioGroup legend={T.branding.legend} options={MODES} value={mode} onChange={onMode} />
-      {mode === 'own' && (
-        <div className="grid gap-4 medium:grid-cols-2">
-          <TextField
-            label={T.branding.companyName}
-            required
-            value={branding.companyName}
-            onChange={(event) => onBranding({ ...branding, companyName: event.target.value })}
-            error={error('companyName')}
-          />
-          <TextField
-            label={T.branding.productName}
-            required
-            help={T.branding.productHelp}
-            value={branding.productName}
-            onChange={(event) => onBranding({ ...branding, productName: event.target.value })}
-            error={error('productName')}
-          />
-          <ColorField value={branding.brandColor} onChange={(brandColor) => onBranding({ ...branding, brandColor })} error={error('brandColor')} />
-          <LogoField
-            value={branding.logoUrl}
-            onChange={(logoUrl) => onBranding({ ...branding, logoUrl })}
-            error={error('logoUrl')}
-            onError={onLogoError}
-          />
-        </div>
-      )}
-      <div className="flex items-center gap-4 rounded-medium border border-outline-variant p-4">
-        <span className="text-label-large text-on-surface-variant">{T.branding.preview}</span>
-        <BrandingContext value={preview}>
-          <Logo shape="isotype" background="light" size="bar" informative />
-        </BrandingContext>
-        <span className="text-title-medium">{preview.productName}</span>
-      </div>
-    </Section>
-  );
 }
 
 function NodeSection({
@@ -334,6 +259,23 @@ function NetworkSection({
   );
 }
 
+/** Acceso a la marca del tenant, que vive en su propia pantalla (white labeling, D-054). */
+function BrandingShortcut() {
+  return (
+    <Link
+      to={BRANDING_PATH}
+      className="state-layer flex items-center gap-4 rounded-large border border-outline-variant p-4 text-on-surface medium:p-6"
+    >
+      <Icon name="palette" />
+      <span className="flex flex-1 flex-col">
+        <span className="text-title-medium">{T.brandingLink.title}</span>
+        <span className="text-body-medium text-on-surface-variant">{T.brandingLink.description}</span>
+      </span>
+      <Icon name="navigate_next" />
+    </Link>
+  );
+}
+
 function Section({ title, origin, children }: { readonly title: string; readonly origin: string; readonly children: ReactNode }) {
   const id = useId();
   return (
@@ -346,104 +288,6 @@ function Section({ title, origin, children }: { readonly title: string; readonly
       </div>
       {children}
     </section>
-  );
-}
-
-const HEX = /^#[0-9a-f]{6}$/iu;
-
-/** Color de marca: selector y texto `#rrggbb`. Vacío: el color de marca de la hoja de estilos. */
-function ColorField({
-  value,
-  onChange,
-  error,
-}: {
-  readonly value: string | null;
-  readonly onChange: (value: string | null) => void;
-  readonly error: string | undefined;
-}) {
-  const valid = value !== null && HEX.test(value);
-  return (
-    <div className="flex items-start gap-3">
-      <input
-        key={valid ? 'valido' : 'vacio'}
-        type="color"
-        aria-label={`${T.branding.brandColor}: selector`}
-        {...(valid ? { value } : {})}
-        onChange={(event) => onChange(event.target.value)}
-        className="mt-1 size-12 shrink-0 cursor-pointer rounded-small border border-outline bg-transparent"
-      />
-      <TextField
-        label={T.branding.brandColor}
-        help={T.branding.colorHelp}
-        value={value ?? ''}
-        onChange={(event) => {
-          const text = event.target.value.trim();
-          onChange(text === '' ? null : text);
-        }}
-        error={error}
-        className="flex-1"
-      />
-    </div>
-  );
-}
-
-function LogoField({
-  value,
-  onChange,
-  error,
-  onError,
-}: {
-  readonly value: string | null;
-  readonly onChange: (value: string | null) => void;
-  readonly error: string | undefined;
-  readonly onError: (message: string | null) => void;
-}) {
-  const inputId = useId();
-  const helpId = `${inputId}-ayuda`;
-  const read = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (file === undefined) return;
-    const reader = new FileReader();
-    reader.addEventListener('load', () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      if (result.length > LOGO_DATA_URL_MAX) {
-        onError(T.branding.tooLarge);
-        return;
-      }
-      onError(null);
-      onChange(result);
-    });
-    reader.readAsDataURL(file);
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <span className="text-body-small text-on-surface-variant">{T.branding.logo}</span>
-      <div className="flex flex-wrap items-center gap-2">
-        <label
-          htmlFor={inputId}
-          className="state-layer inline-flex min-h-10 cursor-pointer items-center rounded-full border border-outline px-4 text-label-large text-primary"
-        >
-          {T.branding.chooseLogo}
-        </label>
-        <input
-          id={inputId}
-          type="file"
-          accept="image/png,image/jpeg,image/svg+xml,image/webp,image/gif"
-          className="sr-only"
-          aria-describedby={helpId}
-          onChange={read}
-        />
-        {value !== null && (
-          <Button variant="text" onClick={() => onChange(null)}>
-            {T.branding.removeLogo}
-          </Button>
-        )}
-      </div>
-      <p id={helpId} className={error === undefined ? 'text-body-small text-on-surface-variant' : 'text-body-small text-error'}>
-        {error ?? T.branding.logoHelp}
-      </p>
-    </div>
   );
 }
 

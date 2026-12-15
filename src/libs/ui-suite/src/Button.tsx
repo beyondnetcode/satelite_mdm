@@ -10,12 +10,12 @@ export type ButtonVariant = 'filled' | 'tonal' | 'outlined' | 'text' | 'text-inv
 /**
  * Tamaño del botón: `sm`, el de 40 dp de M3 (por defecto), o `xs`, el extra-small de M3 Expressive de 32 dp (`h-chip`)
  * para las barras de filtros, junto a los chips (D-994 §2). Los dos conservan el objetivo táctil de 48 dp (`target-48`),
- * la forma `full` y los mismos estados.
+ * la forma de botón (`rounded-button`: la píldora `full` salvo que la marca del tenant la cambie, D-054) y los mismos estados.
  */
 export type ButtonSize = 'sm' | 'xs';
 
 const BASE =
-  'state-layer target-48 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-label-large whitespace-nowrap ' +
+  'state-layer target-48 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-button text-label-large whitespace-nowrap ' +
   'disabled:cursor-not-allowed disabled:bg-on-surface/12 disabled:text-on-surface/38 ' +
   // `aria-disabled` (bloqueado sin perder el foco) se ve igual que `disabled`: contenedor y texto atenuados (M3).
   'aria-disabled:not-data-pending:cursor-not-allowed aria-disabled:not-data-pending:bg-on-surface/12 aria-disabled:not-data-pending:text-on-surface/38 data-pending:cursor-progress';
@@ -56,7 +56,7 @@ export function buttonStyles(variant: ButtonVariant, className?: string, size: B
  */
 function floatingStyles(variant: ButtonVariant, iconOnly: boolean, className?: string): string {
   return joinClasses(
-    BASE.replace('rounded-full ', 'rounded-lg '),
+    BASE.replace('rounded-button ', 'rounded-lg '),
     'h-14 gap-3',
     VARIANTS[variant],
     'shadow-level-3',

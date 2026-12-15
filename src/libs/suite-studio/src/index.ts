@@ -26,5 +26,43 @@ export {
   type StudioConfig,
   type TenantBranding,
 } from './studio.ts';
-export { appKey, createStudioStore, generalKey, type StudioStore } from './store.ts';
-export type { AppConfigurationPort } from './port.ts';
+export { appKey, brandingKey, createStudioStore, generalKey, type StudioStore } from './store.ts';
+export type { AppConfigurationPort, BrandingPort, BrandingWrite } from './port.ts';
+export {
+  ASSET_RULES,
+  ASSET_SLOTS,
+  DEFAULT_BRAND_KIT,
+  EMPTY_BRANDING_RECORD,
+  FONT_DATA_URL_MAX,
+  FONT_FAMILY_LIMIT,
+  NAME_LIMIT,
+  SEED_NAMES,
+  TEXT_LIMIT,
+  assetMessage,
+  brandKitBranding,
+  brandKitTheme,
+  defaultBrandKit,
+  draftKit,
+  fromLegacyBranding,
+  isAssetValue,
+  kilobytesOf,
+  parseBrandKit,
+  parseBrandingRecord,
+  publishedKit,
+  restoreDefaults,
+  validateBrandKit,
+  withDraft,
+  withPublished,
+  withoutDraft,
+  type AssetSlot,
+  type BrandAssets,
+  type BrandElements,
+  type BrandIdentity,
+  type BrandKit,
+  type BrandPalette,
+  type BrandTypography,
+  type BrandingRecord,
+  type CustomFont,
+  type SeedName,
+} from './brand-kit.ts';
+export { PLATFORM_BRAND_KIT, createBrandingPort, readBrandingRecord, type BrandingPortOptions } from './branding-port.ts';

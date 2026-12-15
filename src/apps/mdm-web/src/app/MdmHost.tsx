@@ -3,8 +3,10 @@ import { currentProfileOf, type SuiteSession, type SystemContext } from '@suite/
 import { HeaderThemeContext, SuiteHeaderContext, type HeaderTheme, type SuiteHeader } from '@suite/header';
 import { QueryClient } from '@tanstack/react-query';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { TenantBranding } from '../studio/TenantBranding.tsx';
+import { DraftPreviewBar } from '../studio/DraftPreviewBar.tsx';
+import { TenantTheme } from '../studio/TenantTheme.tsx';
 import { networkSettingsOf } from '../studio/tenant-configuration.ts';
+import { useTenantBranding } from '../studio/useTenantBranding.ts';
 import { useTenantConfiguration } from '../studio/useTenantConfiguration.ts';
 import { useSession } from '../session/SessionContext.tsx';
 
@@ -54,6 +56,8 @@ export function MdmHost({ session, search }: { readonly session: SuiteSession; r
   const { signOut } = useSession();
   // Toda la configuración es del tenant de la sesión (SaaS multi-tenant, D-053).
   const configuration = useTenantConfiguration(session.tenant);
+  // La marca también es del tenant de la sesión, nunca de uno elegido en pantalla (white labeling, D-054).
+  const branding = useTenantBranding(session.tenant);
   const [initialSearch] = useState(search);
   const network = configuration.resolved.network;
   const settings = useMemo(() => networkSettingsOf(initialSearch, network), [initialSearch, network]);
@@ -70,8 +74,9 @@ export function MdmHost({ session, search }: { readonly session: SuiteSession; r
       networkSettings: settings,
       bffBase: configuration.resolved.node.baseUrl,
       configuration,
+      branding,
     };
-  }, [session, settings, configuration]);
+  }, [session, settings, configuration, branding]);
   if (context === null) {
     return (
       <p role="alert" className="p-8 text-body-large">
@@ -81,12 +86,13 @@ export function MdmHost({ session, search }: { readonly session: SuiteSession; r
   }
   const Entry = mdmModule.Entry;
   return (
-    <TenantBranding branding={configuration.resolved.branding}>
+    <TenantTheme kit={branding.inUse}>
       <HeaderThemeContext value={theme}>
         <SuiteHeaderContext value={header}>
           <Entry context={context} />
         </SuiteHeaderContext>
       </HeaderThemeContext>
-    </TenantBranding>
+      {branding.previewing && <DraftPreviewBar onExit={() => branding.setPreviewing(false)} />}
+    </TenantTheme>
   );
 }

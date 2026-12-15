@@ -239,7 +239,7 @@ describe('densidad de Google Drive (D-994 §2 y §3)', () => {
         <Button variant="tonal">Normal</Button>
       </>,
     );
-    expect(screen.getByRole('button', { name: 'Buscar' })).toHaveClass('h-chip', 'target-48', 'rounded-full', 'px-4');
+    expect(screen.getByRole('button', { name: 'Buscar' })).toHaveClass('h-chip', 'target-48', 'rounded-button', 'px-4');
     expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toHaveClass('h-chip', 'px-3');
     expect(screen.getByRole('button', { name: 'Normal' })).toHaveClass('h-10', 'px-6');
     expect(screen.getByRole('button', { name: 'Normal' })).not.toHaveClass('h-chip');
