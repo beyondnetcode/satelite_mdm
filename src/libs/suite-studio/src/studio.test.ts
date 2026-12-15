@@ -46,18 +46,16 @@ describe('resolveAppSettings: aplicación → general → omisión', () => {
   it('sin nada configurado usa los valores por omisión y el nodo de fábrica del módulo', () => {
     const resolved = resolveAppSettings(defaultAppConfig('MDM'), null, FALLBACK);
     expect(resolved).toEqual({
-      branding: DEFAULT_BRANDING,
       node: FALLBACK,
       network: DEFAULT_NETWORK,
-      origin: { branding: 'default', node: 'default', network: 'default' },
+      origin: { node: 'default', network: 'default' },
     });
   });
 
   it('hereda de la general lo que la aplicación no fija, y el nodo es el de su módulo', () => {
     const resolved = resolveAppSettings(defaultAppConfig('MDM'), GENERAL, FALLBACK);
-    expect(resolved.branding.productName).toBe('Acme Suite');
     expect(resolved.node.baseUrl).toBe('https://api.acme.example/mdm');
-    expect(resolved.origin).toEqual({ branding: 'general', node: 'general', network: 'general' });
+    expect(resolved.origin).toEqual({ node: 'general', network: 'general' });
   });
 
   it('lo propio de la aplicación gana a la general', () => {
@@ -65,7 +63,7 @@ describe('resolveAppSettings: aplicación → general → omisión', () => {
     const resolved = resolveAppSettings(app, GENERAL, FALLBACK);
     expect(resolved.network).toEqual({ profile: 'normal', latencyMs: 0 });
     expect(resolved.origin.network).toBe('app');
-    expect(resolved.origin.branding).toBe('general');
+    expect(resolved.origin.node).toBe('general');
   });
 });
 

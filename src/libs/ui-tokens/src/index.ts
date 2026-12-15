@@ -28,3 +28,26 @@ export function isDesktop(sizeClass: WindowSizeClass): boolean {
 }
 
 export { THEME_COLOR } from './theme-color.generated.ts';
+export {
+  CONTRAST_PAIRS,
+  NO_SEEDS,
+  PLATFORM_SEED,
+  PLATFORM_THEME,
+  TYPEFACE_STACKS,
+  WCAG_AA_TEXT,
+  compileTheme,
+  contrastRatio,
+  isHexColor,
+  platformColors,
+  scopedVariables,
+  themeStyleSheet,
+  type ButtonShape,
+  type CompiledTheme,
+  type ContrastLevel,
+  type CornerScale,
+  type CssVariables,
+  type PaletteStyle,
+  type ThemeInput,
+  type ThemeSeeds,
+  type TypefaceId,
+} from './runtime-theme.ts';

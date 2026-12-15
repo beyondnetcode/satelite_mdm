@@ -114,6 +114,7 @@
   --md-comp-focus-ring-offset: 0.125rem;
   --md-comp-focus-scroll-margin-start: 8rem;
   --md-comp-focus-scroll-margin-end: 7rem;
+  --md-comp-button-shape: 9999px;
   --md-comp-dialog-width: min(100vw - 3rem, 35rem);
   --md-comp-side-sheet-width: min(100vw - 3rem, 25rem);
   --md-comp-navigation-rail-modal-width: min(100vw - 3rem, 22.5rem);

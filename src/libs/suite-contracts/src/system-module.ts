@@ -1,4 +1,4 @@
-import type { AppConfigurationPort } from '@suite/studio';
+import type { AppConfigurationPort, BrandingPort } from '@suite/studio';
 import type { ComponentType } from 'react';
 import type { NetworkSettings } from './network-settings.ts';
 import { profilesOf, type BusinessUnitRef, type SiteRef, type SuiteProfile, type SuiteSession } from './session.ts';
@@ -72,6 +72,11 @@ export interface SystemContext {
    * puerto para editar la propia. Opcional y aditivo: un anfitrión que no la entregue deja al sistema con sus valores de fábrica.
    */
   readonly configuration?: AppConfigurationPort;
+  /**
+   * Marca del tenant de la sesión (white labeling, D-054): lo publicado, el borrador y su ciclo de vida. El anfitrión ya la
+   * aplica a toda la interfaz; el sistema solo la necesita si administra la marca (Studio). Opcional y aditivo.
+   */
+  readonly branding?: BrandingPort;
 }
 
 export interface SystemEntryProps {

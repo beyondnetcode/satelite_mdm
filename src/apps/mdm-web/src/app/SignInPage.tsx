@@ -2,8 +2,9 @@ import { Button, InlineNotice, Logo, SelectField, TextField, useDocumentTitle } 
 import { useId, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { MDM_TENANTS, MDM_TEST_USERS, describeTestUser, findTenant, findTestUser } from '../session/mdm-session.ts';
-import { TenantBranding } from '../studio/TenantBranding.tsx';
-import { browserStudioStore, configurationPort } from '../studio/tenant-configuration.ts';
+import { publishedKit, readBrandingRecord, type BrandKit } from '@suite/studio';
+import { TenantTheme } from '../studio/TenantTheme.tsx';
+import { browserStudioStore } from '../studio/tenant-configuration.ts';
 import { useSession } from '../session/SessionContext.tsx';
 
 const HOME = '/mdm/organizaciones';
@@ -25,28 +26,30 @@ export function SignInPage() {
   const [tenantCode, setTenantCode] = useState(MDM_TENANTS[0]?.code ?? '');
   const [store] = useState(browserStudioStore);
   const tenant = findTenant(tenantCode);
-  const branding = useMemo(
-    () => (tenant === undefined ? null : configurationPort(store, tenant, () => undefined).resolved.branding),
-    [store, tenant],
-  );
-  return branding === null ? (
+  // Solo lo PUBLICADO: el borrador del tenant no se muestra a quien aún no inició sesión (D-054).
+  const kit = useMemo(() => (tenant === undefined ? null : publishedKit(readBrandingRecord(store, tenant.code), tenant.name)), [store, tenant]);
+  return kit === null ? (
     <SignInForm tenantCode={tenantCode} onTenantChange={setTenantCode} />
   ) : (
-    <TenantBranding branding={branding}>
-      <SignInForm tenantCode={tenantCode} onTenantChange={setTenantCode} productName={branding.productName} />
-    </TenantBranding>
+    <TenantTheme kit={kit}>
+      <SignInForm tenantCode={tenantCode} onTenantChange={setTenantCode} kit={kit} />
+    </TenantTheme>
   );
 }
 
 function SignInForm({
   tenantCode,
   onTenantChange,
-  productName,
+  kit,
 }: {
   readonly tenantCode: string;
   readonly onTenantChange: (code: string) => void;
-  readonly productName?: string;
+  readonly kit?: BrandKit;
 }) {
+  const productName = kit?.identity.productName;
+  const tagline = kit?.identity.tagline ?? null;
+  const footerText = kit?.identity.footerText ?? null;
+  const image = kit?.assets.institutionalImage ?? null;
   useDocumentTitle('Iniciar sesión', 'MDM');
   const { session, signIn } = useSession();
   const navigate = useNavigate();
@@ -82,6 +85,8 @@ function SignInForm({
           <Logo shape="isotype" background="light" size="bar" />
           <p className="text-title-medium text-primary">{productName === undefined ? 'MDM · Datos Maestros' : `${productName} · MDM`}</p>
         </div>
+        {tagline !== null && <p className="text-body-large text-on-surface-variant">{tagline}</p>}
+        {image !== null && <img src={image} alt="" className="aspect-video w-full rounded-lg object-cover" />}
         <h1 className="text-headline-medium">Inicia sesión</h1>
         <p className="text-body-medium text-on-surface-variant">Usa tu usuario de prueba para entrar a MDM.</p>
       </header>
@@ -142,6 +147,7 @@ function SignInForm({
         ) : null}
       </div>
       <p className="text-body-small text-on-surface-variant">Prototipo: los usuarios son de prueba y no corresponden a cuentas reales.</p>
+      {footerText !== null && <p className="text-body-small text-on-surface-variant">{footerText}</p>}
     </main>
   );
 }

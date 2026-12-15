@@ -37,12 +37,14 @@ function Initials({ branding, version }: { readonly branding: Branding; readonly
 /** El dibujo del logotipo y su origen. La caja (proporción y tamaño) la pone `Logo`. */
 export function drawLogo(shape: LogoShape, branding: Branding, version: ColorVersion): { readonly source: AssetSource; readonly drawing: ReactNode } {
   const filter = FILTER[version];
-  if (branding.logoUrl !== null) {
+  // El isotipo propio manda en la forma cuadrada; si no lo hay, el logotipo (D-054).
+  const image = shape === 'isotype' ? (branding.isotypeUrl ?? branding.logoUrl) : branding.logoUrl;
+  if (image !== null) {
     return {
       source: 'tenant-logo',
       drawing: (
         <img
-          src={branding.logoUrl}
+          src={image}
           alt=""
           draggable={false}
           className="size-full object-contain"

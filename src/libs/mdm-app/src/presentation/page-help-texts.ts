@@ -10,7 +10,11 @@ import type { PageHelpContent } from '@suite/ui';
 export const MDM_PAGE_HELP = {
   configuration: {
     summary:
-      'Lo que MDM usa en este tenant: la marca, el nodo de comunicación con su backend y la simulación de red. Cada sección hereda de Studio, la configuración general del tenant, salvo que fijes aquí la propia de MDM.',
+      'Lo que MDM usa en este tenant: el nodo de comunicación con su backend y la simulación de red. Cada sección hereda de Studio, la configuración general del tenant, salvo que fijes aquí la propia de MDM. La marca se define en «Marca del tenant».',
+  },
+  branding: {
+    summary:
+      'La identidad visual con la que la suite se presenta a los usuarios de este tenant: logotipos, colores, tipografía y estilo. Prepárala como borrador, mírala en la vista previa y publícala cuando esté lista; los colores se ajustan solos para mantener el contraste accesible.',
   },
   organizations: {
     summary:

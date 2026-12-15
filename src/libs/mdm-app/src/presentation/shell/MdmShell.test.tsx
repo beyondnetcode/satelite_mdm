@@ -31,7 +31,7 @@ describe('Marco de MDM: el mismo riel que SIL (UI-MDM-001 §3.1, G-584)', () => 
     }
   });
 
-  it('el riel agrupa los veintitrés destinos de quien administra en Partes, Ubicaciones, Comercio exterior, Servicios, Configuración y Studio, con «Servicios» activo', async () => {
+  it('el riel agrupa los veinticuatro destinos de quien administra en Partes, Ubicaciones, Comercio exterior, Servicios, Configuración y Studio, con «Servicios» activo', async () => {
     renderMdm({ path: '/mdm/servicios' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
     const groups = ['Partes', 'Ubicaciones', 'Comercio exterior', 'Servicios', 'Configuración'].map((name) =>
@@ -39,17 +39,19 @@ describe('Marco de MDM: el mismo riel que SIL (UI-MDM-001 §3.1, G-584)', () => 
     );
     expect(groups).toEqual([['Organizaciones'], ['Geografía', 'Puertos', 'Puertos e instituciones'], ['Tipos de operación', 'Contenedores', 'Clases IMO', 'Tipos de carga', 'Naves', 'Productos'], ['Servicios', 'Categorías de servicio', 'Unidades de medida'], ['Tipos de rol', 'Tipos de relación', 'Tipos de documento', 'Tipos de contacto', 'Unidades de negocio', 'Sistemas', 'Esquemas de código', 'Fuentes y licencias', 'Inquilinos']]);
     expect(within(rail()).getByRole('link', { name: 'Servicios' })).toHaveAttribute('aria-current', 'page');
-    expect(within(within(rail()).getByRole('list', { name: 'Studio' })).getByRole('link', { name: 'Configuración de MDM' })).toHaveAttribute('href', '/mdm/configuracion');
-    expect(within(rail()).getAllByRole('link')).toHaveLength(23);
+    const studio = within(within(rail()).getByRole('list', { name: 'Studio' }));
+    expect(studio.getByRole('link', { name: 'Marca del tenant' })).toHaveAttribute('href', '/mdm/configuracion/marca');
+    expect(studio.getByRole('link', { name: 'Configuración de MDM' })).toHaveAttribute('href', '/mdm/configuracion');
+    expect(within(rail()).getAllByRole('link')).toHaveLength(24);
   });
 
-  it('el responsable de MDM ve los veinticinco destinos, con los tributarios en Servicios, «Tipos de contacto» en Configuración e «Inquilinos» al final', async () => {
+  it('el responsable de MDM ve los veintiséis destinos, con los tributarios en Servicios, «Tipos de contacto» en Configuración e «Inquilinos» al final', async () => {
     renderMdm({ path: '/mdm/servicios', role: 'RESPONSABLE_MDM' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
     const services = within(within(rail()).getByRole('list', { name: 'Servicios' })).getAllByRole('link');
     expect(services.map((link) => link.textContent)).toEqual(['Servicios', 'Categorías de servicio', 'Unidades de medida', 'Afectaciones IGV', 'Detracciones']);
     expect(within(within(rail()).getByRole('list', { name: 'Configuración' })).getByRole('link', { name: 'Tipos de contacto' })).toHaveAttribute('href', '/mdm/tipos-de-contacto');
-    expect(within(rail()).getAllByRole('link')).toHaveLength(25);
+    expect(within(rail()).getAllByRole('link')).toHaveLength(26);
   });
 
   it('«Tipos de contacto» (P-MDM-09) va en Configuración, activo en su dirección y con un icono que no repite otro destino', async () => {

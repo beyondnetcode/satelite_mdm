@@ -10,8 +10,12 @@ export interface Branding {
   readonly companyName: string;
   /** Nombre del producto que se lee en la cabecera y en el título de la pestaña («Suite» por omisión). */
   readonly productName: string;
+  /** Nombre de la instancia (white labeling, D-054), junto al producto; `null` u omitido: ninguno. */
+  readonly instanceName?: string | null;
   /** Logotipo propio como URL (`data:` o `https:`); `null`: se dibujan las iniciales. */
   readonly logoUrl: string | null;
+  /** Isotipo propio (el símbolo, cuadrado) para los espacios pequeños; `null` u omitido: el logotipo o las iniciales (D-054). */
+  readonly isotypeUrl?: string | null;
   /** Color de marca `#rrggbb`: fondo de las iniciales y token `brand`; `null`: el token `brand` de la hoja de estilos. */
   readonly brandColor: string | null;
 }

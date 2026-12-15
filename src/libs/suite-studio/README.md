@@ -10,4 +10,19 @@ multi-tenant: cada tenant configura su marca, los nodos de comunicación de cada
 - `createStudioStore` guarda en un `Storage` (hoy `localStorage`) con una clave por tenant, hasta que exista el servicio
   de configuración ([G-656](../../../GAPS.md)).
 
-Sin React ni dependencias.
+## Kit de marca (white labeling)
+
+La marca es del **tenant**, igual en todos sus sistemas ([D-054](../../../DECISIONS.md#decisiones-locales)):
+
+- `BrandKit`: identidad, recursos gráficos, paleta (semillas), tipografía y elementos. `DEFAULT_BRAND_KIT` es la marca de la
+  plataforma; `defaultBrandKit(nombre)`, la de un tenant que aún no definió la suya.
+- `BrandingRecord`: lo publicado y el borrador, con la revisión y las fechas. Se guarda en `studio.v1.<tenant>.branding`.
+- `createBrandingPort`: el puerto que entrega el anfitrión con el tenant de la sesión (`SystemContext.branding`): guardar el
+  borrador, publicar, descartar y previsualizar el borrador en una sola pestaña.
+- `brandKitTheme` da la entrada del tema en tiempo de ejecución de `@sil/ui-tokens` (`compileTheme`, `themeStyleSheet`), que
+  deriva todos los roles de M3 de las semillas conservando el contraste; `brandKitBranding`, lo que pinta `@suite/ui`.
+
+**Para añadir un atributo:** súmalo a su sección del `BrandKit`, a `DEFAULT_BRAND_KIT` y a su lector en `parseBrandKit`. La
+lectura es tolerante campo a campo: lo ya guardado sigue valiendo y toma el valor por omisión del atributo nuevo.
+
+Sin React. Su única dependencia es `@sil/ui-tokens`.

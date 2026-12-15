@@ -4,7 +4,7 @@ import type { CommunicationNode } from '@suite/studio';
 import { PageLoading } from '@suite/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Suspense, useMemo, useState, type ReactNode } from 'react';
-import { MdmConfigurationContext } from './application/configuration-context.ts';
+import { MdmBrandingContext, MdmConfigurationContext } from './application/configuration-context.ts';
 import { MdmSessionContext, createMdmSession } from './application/session-context.ts';
 import { MdmGatewayProvider } from './infrastructure/MdmGatewayProvider.tsx';
 import { createMdmQueryClient } from './infrastructure/query-client.ts';
@@ -29,6 +29,7 @@ export default function MdmEntry({ context }: SystemEntryProps) {
   return (
     <MdmSessionContext value={session}>
       <MdmConfigurationContext value={context.configuration ?? null}>
+      <MdmBrandingContext value={context.branding ?? null}>
       {/* El `key` por perfil y por nodo reinicia la caché de servidor al cambiar de perfil (ADR-0156 §2.6) o de origen de datos (D-053). */}
       <MdmProviders key={`${context.currentProfile.profileId}|${nodeKey(node)}`} settings={context.networkSettings} actor={context.session.user.id} node={node}>
         <MdmShell site={profileSiteName(context.currentProfile)} businessUnit={context.currentProfile.businessUnit ?? null}>
@@ -37,6 +38,7 @@ export default function MdmEntry({ context }: SystemEntryProps) {
           </Suspense>
         </MdmShell>
       </MdmProviders>
+      </MdmBrandingContext>
       </MdmConfigurationContext>
     </MdmSessionContext>
   );

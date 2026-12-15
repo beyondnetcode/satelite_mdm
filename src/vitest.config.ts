@@ -30,6 +30,8 @@ export default defineConfig({
     exclude: ['**/node_modules/**'],
     css: false,
     restoreMocks: true,
+    // `@material/material-color-utilities` publica ESM sin extensiones que Node no resuelve: lo transforma Vite (D-054).
+    server: { deps: { inline: ['@material/material-color-utilities'] } },
     // Las pruebas de pantalla completa con user-event tardan más de 5 s cuando la puerta corre lint, build y
     // pruebas en paralelo: con el tope por defecto fallaban por tiempo, no por comportamiento.
     testTimeout: 20_000,

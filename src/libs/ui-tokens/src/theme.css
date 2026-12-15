@@ -24,6 +24,8 @@
   --color-current: currentColor;
   --default-transition-duration: var(--md-sys-motion-duration-short4);
   --default-transition-timing-function: var(--md-sys-motion-easing-standard);
+  /* Forma de los botones comunes (`rounded-button`): un token de componente que la marca del tenant redefine (D-054). */
+  --radius-button: var(--md-comp-button-shape);
 }
 
 /* Variables que componen tokens y que cada contenedor redefine; no son tokens nuevos (UI-SIL-001 §3.11 y §4.5). */

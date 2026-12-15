@@ -43,6 +43,7 @@ const UnitsOfMeasurePage = lazy(() => import('./features/service-catalogs/UnitsO
 const TaxAffectationTypesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.TaxAffectationTypesPage })));
 const DetractionCodesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.DetractionCodesPage })));
 const TenantsPage = lazy(() => import('./features/tenants/TenantsPage.tsx').then((m) => ({ default: m.TenantsPage })));
+const BrandingPage = lazy(() => import('./features/branding/BrandingPage.tsx').then((m) => ({ default: m.BrandingPage })));
 const ConfigurationPage = lazy(() => import('./features/configuration/ConfigurationPage.tsx').then((m) => ({ default: m.ConfigurationPage })));
 const TenantPage = lazy(() => import('./features/tenants/TenantPage.tsx').then((m) => ({ default: m.TenantPage })));
 
@@ -88,6 +89,7 @@ export function MdmRoutes() {
       <Route element={<AreaGuard />}>
         <Route path="organizaciones" element={<OrganizationsPage />} />
         <Route path="configuracion" element={<ConfigurationPage />} />
+        <Route path="configuracion/marca" element={<BrandingPage />} />
         <Route path="organizaciones/nueva" element={<NewOrganizationPage />} />
         <Route path="organizaciones/:partyId" element={<PartyPage />} />
         <Route path="organizaciones/:partyId/:section" element={<PartySectionRedirect />} />
