@@ -2,7 +2,7 @@ import { Button, InlineNotice, Logo, SelectField, TextField, useDocumentTitle } 
 import { useId, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import type { SignInTenant, Site } from '@suite/contracts';
-import { MDM_TENANTS, MDM_TEST_USERS, describeTestUser, findTenant, findTestUser, type MdmTestUser } from '../session/mdm-session.ts';
+import { MDM_TENANTS, describeTestUser, findTenant, findTestUser, findTestUserIn, testUsersOf, type MdmTestUser } from '../session/mdm-session.ts';
 import { publishedKit, readBrandingRecord, type BrandKit } from '@suite/studio';
 import { TenantTheme } from '../studio/TenantTheme.tsx';
 import { browserStudioStore } from '../studio/tenant-configuration.ts';
@@ -25,6 +25,19 @@ function returnPath(state: unknown): string {
     return state.from;
   }
   return HOME;
+}
+
+/**
+ * La persona y el tenant con los que se entra, o el motivo por el que no: cada persona de prueba solo entra a su tenant
+ * (D-056), como en la suite, donde fuera de su tenant la cuenta no existe.
+ */
+function checkSignIn(tenantCode: string, username: string): { readonly user: MdmTestUser; readonly tenant: SignInTenant } | { readonly error: string } {
+  const tenant = findTenant(tenantCode);
+  if (tenant === undefined) return { error: 'Elige la empresa (tenant) a la que entras.' };
+  const user = findTestUser(username);
+  if (user === undefined) return { error: 'No reconocemos ese usuario. Elige uno de «Usuarios de prueba».' };
+  if (user.tenant !== tenant.code) return { error: `Ese usuario no pertenece a ${tenant.name}: elige uno de sus «Usuarios de prueba».` };
+  return { user, tenant };
 }
 
 /** El tenant que fijó el lanzador de la suite, si es uno de MDM; si no, el acceso deja elegirlo. */
@@ -80,23 +93,18 @@ function SignInForm({
   // Una sesión de otro tenant que el que trae el lanzador no vale: se pide entrar de nuevo con el que llegó (D-056).
   const otherTenant = session !== null && locked !== undefined && session.tenant.code !== locked.code ? session.tenant : null;
   if (session !== null && otherTenant === null) return <Navigate to={returnPath(location.state)} replace />;
-  const chosenUser = findTestUser(username);
+  const chosenUser = findTestUserIn(tenantCode, username);
   // Con perfil de MDM en varias sedes, se elige con cuál entrar; con una sola, se entra directo a ella.
   const sites = chosenUser !== undefined && chosenUser.sites.length > 1 ? chosenUser.sites : null;
 
   function onSubmit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const user = findTestUser(username);
-    const tenant = findTenant(tenantCode);
-    if (tenant === undefined) {
-      setError('Elige la empresa (tenant) a la que entras.');
+    const checked = checkSignIn(tenantCode, username);
+    if ('error' in checked) {
+      setError(checked.error);
       return;
     }
-    if (user === undefined) {
-      setError('No reconocemos ese usuario. Elige uno de «Usuarios de prueba».');
-      return;
-    }
-    signIn(user, tenant, site);
+    signIn(checked.user, checked.tenant, site);
     void navigate(returnPath(location.state), { replace: true });
   }
 
@@ -123,6 +131,9 @@ function SignInForm({
           {...(locked === undefined ? {} : { help: 'La eligió la suite al abrir MDM.' })}
           onChange={(event) => {
             onTenantChange(event.target.value);
+            // Las personas de prueba son de cada tenant: la elegida en otro ya no vale.
+            setUsername('');
+            setSite(undefined);
             setError(undefined);
           }}
         />
@@ -143,6 +154,7 @@ function SignInForm({
         </Button>
       </form>
       <TestUsersMenu
+        tenant={findTenant(tenantCode)}
         onPick={(user) => {
           setUsername(user.id);
           setSite(undefined);
@@ -193,32 +205,46 @@ function SiteField({ sites, value, onChange }: { readonly sites: readonly Site[]
   );
 }
 
-/** Las personas de prueba (D-051), para no tener que recordar su usuario. */
-function TestUsersMenu({ onPick }: { readonly onPick: (user: MdmTestUser) => void }) {
+/**
+ * Las personas de prueba del tenant elegido (D-051, D-056), para no tener que recordar su usuario. La lista dice de qué tenant
+ * son y cambia al cambiar el tenant; con el que fijó el lanzador, solo las de ese.
+ */
+function TestUsersMenu({ tenant, onPick }: { readonly tenant: SignInTenant | undefined; readonly onPick: (user: MdmTestUser) => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuId = useId();
+  const popupId = useId();
+  const headingId = useId();
+  const users = tenant === undefined ? [] : testUsersOf(tenant.code);
   return (
     <div className="relative">
-      <Button variant="outlined" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={menuId} onClick={() => setMenuOpen((open) => !open)}>
+      <Button variant="outlined" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={popupId} onClick={() => setMenuOpen((open) => !open)}>
         Usuarios de prueba
       </Button>
       {menuOpen ? (
-        <div id={menuId} role="menu" aria-label="Usuarios de prueba" className="mt-2 flex flex-col rounded-md bg-surface-container py-2 shadow">
-          {MDM_TEST_USERS.map((user) => (
-            <button
-              key={user.id}
-              type="button"
-              role="menuitem"
-              className="state-layer flex w-full flex-col items-start px-4 py-2 text-left"
-              onClick={() => {
-                setMenuOpen(false);
-                onPick(user);
-              }}
-            >
-              <span className="text-body-large">Usar a {user.fullName}</span>
-              <span className="text-body-small text-on-surface-variant">{describeTestUser(user)}</span>
-            </button>
-          ))}
+        <div id={popupId} className="mt-2 flex flex-col rounded-md bg-surface-container py-2 shadow">
+          <p id={headingId} className="px-4 pt-1 pb-2 text-label-large text-on-surface-variant">
+            {tenant === undefined ? 'Elige primero la empresa (tenant)' : `Usuarios de prueba de ${tenant.name}`}
+          </p>
+          {users.length === 0 ? (
+            tenant !== undefined && <p className="px-4 pb-2 text-body-medium">Este tenant no tiene usuarios de prueba en MDM.</p>
+          ) : (
+            <div role="menu" aria-labelledby={headingId} className="flex flex-col">
+              {users.map((user) => (
+                <button
+                  key={user.id}
+                  type="button"
+                  role="menuitem"
+                  className="state-layer flex w-full flex-col items-start px-4 py-2 text-left"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onPick(user);
+                  }}
+                >
+                  <span className="text-body-large">Usar a {user.fullName}</span>
+                  <span className="text-body-small text-on-surface-variant">{describeTestUser(user)}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       ) : null}
     </div>

@@ -17,79 +17,67 @@ export interface MdmTestUser {
   readonly fullName: string;
   readonly firstName: string;
   readonly initials: string;
+  /** Código del tenant al que pertenece la persona: solo entra a ese (D-056). */
+  readonly tenant: string;
   readonly role: MdmRole;
   /** Sedes en las que la persona tiene perfil de MDM, en orden: la primera es la de entrada si no elige otra. */
   readonly sites: readonly [Site, ...Site[]];
 }
 
-/** Personas ficticias, una por rol de MDM (SU-MDM-01). Solo existen en el mock. */
+function person(id: string, fullName: string, tenant: string, mdm: Pick<MdmTestUser, 'role' | 'sites'>): MdmTestUser {
+  const words = fullName.split(' ');
+  const initials = words.slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('');
+  return { id, fullName, firstName: words[0] ?? fullName, initials, tenant, ...mdm };
+}
+
+/**
+ * Personas ficticias de MDM, cada una de un tenant (D-056). Son los mismos casos que el mock de la suite (`suite-mock`,
+ * `test-users.ts`), con su mismo usuario, para entrar con la misma persona en la Shell y en MDM: los de Doukast con concesión
+ * de MDM y su variante en cada cliente (Ransa, solo la administradora). Doukast suma una persona por cada rol propio de MDM
+ * que la suite no reparte (SU-MDM-01). Aceros Arequipa está suspendido en la suite y no tiene personas. Solo existen en el mock.
+ */
 export const MDM_TEST_USERS: readonly MdmTestUser[] = [
-  {
-    id: 'rosa.medina',
-    fullName: 'Rosa Medina',
-    firstName: 'Rosa',
-    initials: 'RM',
-    role: 'ANALISTA_DATOS_MAESTROS',
-    sites: ['Callao'],
-  },
-  {
-    id: 'jorge.paredes',
-    fullName: 'Jorge Paredes',
-    firstName: 'Jorge',
-    initials: 'JP',
-    role: 'RESPONSABLE_MDM',
-    sites: ['Callao'],
-  },
-  {
-    id: 'lucia.ramos',
-    fullName: 'Lucía Ramos',
-    firstName: 'Lucía',
-    initials: 'LR',
-    role: 'INTEGRADOR_ERP',
-    sites: ['Callao'],
-  },
-  {
-    id: 'carlos.vega',
-    fullName: 'Carlos Vega',
-    firstName: 'Carlos',
-    initials: 'CV',
-    role: 'CONSULTOR',
-    sites: ['Piura'],
-  },
-  {
-    id: 'marta.quispe',
-    fullName: 'Marta Quispe',
-    firstName: 'Marta',
-    initials: 'MQ',
-    role: 'RESPONSABLE_GEOGRAFIA',
-    sites: ['Callao'],
-  },
-  {
-    // El superadministrador de la suite SSM (D-015 de `satelite_ssm`): en MDM, el rol más amplio y perfil en dos sedes.
-    id: 'admin.plataforma',
-    fullName: 'Andrés Cárdenas',
-    firstName: 'Andrés',
-    initials: 'AC',
-    role: 'RESPONSABLE_MDM',
-    sites: ['Callao', 'Piura'],
-  },
+  // Doukast, el tenant interno: los casos de la suite y el superadministrador de la plataforma (D-015 de `satelite_ssm`).
+  person('rosa.medina', 'Rosa Medina', 'DOUKAST', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
+  person('carlos.vega', 'Carlos Vega', 'DOUKAST', { role: 'CONSULTOR', sites: ['Piura'] }),
+  person('gabriela.rios', 'Gabriela Ríos', 'DOUKAST', { role: 'CONSULTOR', sites: ['Callao'] }),
+  person('admin.plataforma', 'Andrés Cárdenas', 'DOUKAST', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao', 'Piura'] }),
+  // Roles de MDM que la suite aún no concede a nadie.
+  person('jorge.paredes', 'Jorge Paredes', 'DOUKAST', { role: 'RESPONSABLE_MDM', sites: ['Callao'] }),
+  person('lucia.ramos', 'Lucía Ramos', 'DOUKAST', { role: 'INTEGRADOR_ERP', sites: ['Callao'] }),
+  person('marta.quispe', 'Marta Quispe', 'DOUKAST', { role: 'RESPONSABLE_GEOGRAFIA', sites: ['Callao'] }),
+  // Unimar.
+  person('monica.aguilar', 'Mónica Aguilar', 'UNIMAR', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
+  person('fernando.rivas', 'Fernando Rivas', 'UNIMAR', { role: 'CONSULTOR', sites: ['Piura'] }),
+  person('veronica.llanos', 'Verónica Llanos', 'UNIMAR', { role: 'CONSULTOR', sites: ['Callao'] }),
+  // Alicorp.
+  person('lucia.medina', 'Lucía Medina', 'ALICORP', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
+  person('ricardo.paredes', 'Ricardo Paredes', 'ALICORP', { role: 'CONSULTOR', sites: ['Piura'] }),
+  person('irene.vargas', 'Irene Vargas', 'ALICORP', { role: 'CONSULTOR', sites: ['Callao'] }),
+  // Leche Gloria.
+  person('elena.castro', 'Elena Castro', 'GLORIA', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
+  person('miguel.flores', 'Miguel Flores', 'GLORIA', { role: 'CONSULTOR', sites: ['Piura'] }),
+  person('martin.quispe', 'Martín Quispe', 'GLORIA', { role: 'CONSULTOR', sites: ['Callao'] }),
+  // Ransa: solo su administradora tiene MDM.
+  person('natalia.cruz', 'Natalia Cruz', 'RANSA', { role: 'CONSULTOR', sites: ['Callao'] }),
 ];
 
 /**
  * Tenants del prototipo (D-053): las soluciones son SaaS multi-tenant y cada sesión pertenece a uno. Solo existen en el mock;
- * los reales los publicará UMS (`GET /api/v1/auth/tenants`, G-124). Cualquier usuario de prueba entra a cualquiera.
+ * los reales los publicará UMS (`GET /api/v1/auth/tenants`, G-124). Los de la suite SSM (`satelite_ssm`, `suite-mock`) van con su
+ * mismo código —el lanzador abre MDM con `?tenant=<código>` (D-056)— y Doukast, el interno, es el que el acceso ofrece primero.
+ * `ORG`, `ACME` y `DEMO` quedan para las pruebas de marca y de la sesión; no tienen personas de prueba.
  */
 export const MDM_TENANTS: readonly SignInTenant[] = [
-  { code: 'ORG', name: 'Organización S.A.' },
-  { code: 'ACME', name: 'Acme Corporación' },
-  { code: 'DEMO', name: 'Empresa Demo' },
-  // Los de la suite SSM (`satelite_ssm`, `suite-mock`), con su mismo código: el lanzador abre MDM con `?tenant=<código>` (D-056).
   { code: 'DOUKAST', name: 'Doukast Digital & Logistics S.A.C.' },
   { code: 'UNIMAR', name: 'Unimar S.A.' },
   { code: 'ALICORP', name: 'Alicorp S.A.A.' },
   { code: 'GLORIA', name: 'Leche Gloria S.A.' },
   { code: 'RANSA', name: 'Ransa Comercial S.A.' },
   { code: 'ACEROS_AREQUIPA', name: 'Corporación Aceros Arequipa S.A.' },
+  { code: 'ORG', name: 'Organización S.A.' },
+  { code: 'ACME', name: 'Acme Corporación' },
+  { code: 'DEMO', name: 'Empresa Demo' },
 ];
 
 export function findTenant(code: string): SignInTenant | undefined {
@@ -122,6 +110,17 @@ export function findTestUser(id: string): MdmTestUser | undefined {
   return MDM_TEST_USERS.find((user) => user.id === normalized);
 }
 
+/** Las personas de prueba de un tenant, en el orden del mock. */
+export function testUsersOf(tenantCode: string): MdmTestUser[] {
+  return MDM_TEST_USERS.filter((user) => user.tenant === tenantCode);
+}
+
+/** La persona de ese tenant, o `undefined`: fuera de su tenant la cuenta no existe (como `findTestUserIn` de la suite). */
+export function findTestUserIn(tenantCode: string, id: string): MdmTestUser | undefined {
+  const found = findTestUser(id);
+  return found?.tenant === tenantCode ? found : undefined;
+}
+
 export function describeTestUser(user: MdmTestUser): string {
   return `${MDM_ROLE_LABEL[user.role]} · ${user.sites.join(' y ')}`;
 }
@@ -137,12 +136,12 @@ function toLimaIso(ms: number): string {
 }
 
 /**
- * La sesión de una persona de prueba en un tenant, con un perfil de MDM por cada sede suya. El vigente es el de `site` si es
+ * La sesión de una persona de prueba en un tenant —por omisión, el suyo—, con un perfil de MDM por cada sede suya. El vigente es el de `site` si es
  * una de sus sedes; si no, el de la primera. MDM no admite «todas las sedes» (D-030): siempre hay una sede vigente.
  */
 export function createMdmSession(
   user: MdmTestUser,
-  tenant: SignInTenant = MDM_TENANTS[0] ?? { code: 'ORG', name: 'Organización S.A.' },
+  tenant: SignInTenant = findTenant(user.tenant) ?? { code: user.tenant, name: user.tenant },
   now: number = Date.now(),
   site?: Site,
 ): SuiteSession {

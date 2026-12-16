@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   MDM_SESSION_KEY,
   MDM_TENANTS,
+  MDM_TEST_USERS,
   createMdmSession,
   findTestUser,
   readSession,
   requestedTenant,
+  testUsersOf,
   withCurrentProfile,
   withoutTenantParam,
 } from '../session/mdm-session.ts';
@@ -169,7 +171,9 @@ describe('sesión con varias sedes', () => {
     const admin = testUser('admin.plataforma');
     const session = createMdmSession(admin, DOUKAST, Date.parse('2026-12-16T08:00:00-05:00'));
     expect(session.profiles.map((profile) => profile.profileId)).toEqual(['admin.plataforma:MDM:CALLAO', 'admin.plataforma:MDM:PIURA']);
-    expect(session.profiles.every((profile) => profile.role === 'RESPONSABLE_MDM')).toBe(true);
+    // Alineado con la suite (G-664): analista de datos maestros en las dos sedes.
+    expect(session.profiles.every((profile) => profile.role === 'ANALISTA_DATOS_MAESTROS')).toBe(true);
+    expect(session.tenant).toEqual(DOUKAST);
     expect(session.currentSite).toBe('Callao');
 
     const inPiura = withCurrentProfile(session, 'admin.plataforma:MDM:PIURA');
@@ -188,5 +192,80 @@ describe('sesión con varias sedes', () => {
     expect(requestedTenant('')).toBeUndefined();
     expect(withoutTenantParam('?tenant=DOUKAST&simulation=slow')).toBe('?simulation=slow');
     expect(withoutTenantParam('?tenant=DOUKAST')).toBe('');
+  });
+});
+
+/** Las personas de prueba son de un tenant, como en la suite (D-056): la lista y el acceso siguen al tenant elegido. */
+describe('usuarios de prueba por tenant', () => {
+  beforeEach(() => {
+    globalThis.sessionStorage.clear();
+    globalThis.localStorage.clear();
+  });
+  afterEach(() => {
+    globalThis.history.replaceState(null, '', '/');
+  });
+
+  it('la lista dice de qué tenant es y cambia al cambiar el tenant', async () => {
+    globalThis.history.replaceState(null, '', '/acceso');
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Usuarios de prueba' }));
+    expect(screen.getByText('Usuarios de prueba de Doukast Digital & Logistics S.A.C.')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /Usar a Rosa Medina/u })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Mónica Aguilar/u })).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: /Empresa \(tenant\)/u }), 'UNIMAR');
+    const menu = screen.getByRole('menu', { name: 'Usuarios de prueba de Unimar S.A.' });
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      expect.stringContaining('Mónica Aguilar'),
+      expect.stringContaining('Fernando Rivas'),
+      expect.stringContaining('Verónica Llanos'),
+    ]);
+    expect(within(menu).queryByRole('menuitem', { name: /Rosa Medina/u })).not.toBeInTheDocument();
+  });
+
+  it('con el tenant del lanzador, solo sus personas', async () => {
+    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=ALICORP');
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Usuarios de prueba' }));
+    const menu = screen.getByRole('menu', { name: 'Usuarios de prueba de Alicorp S.A.A.' });
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(3);
+    expect(within(menu).getByRole('menuitem', { name: /Usar a Lucía Medina/u })).toBeInTheDocument();
+  });
+
+  it('un tenant sin personas de MDM lo dice', async () => {
+    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=ACEROS_AREQUIPA');
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Usuarios de prueba' }));
+    expect(screen.getByText('Este tenant no tiene usuarios de prueba en MDM.')).toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('rechaza a una persona de otro tenant', async () => {
+    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=UNIMAR');
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.type(await screen.findByRole('textbox', { name: /Usuario/u }), 'rosa.medina');
+    await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
+
+    expect(await screen.findByText(/Ese usuario no pertenece a Unimar S\.A\./u)).toBeInTheDocument();
+    expect(globalThis.sessionStorage.getItem(MDM_SESSION_KEY)).toBeNull();
+  });
+
+  it('cada persona es única y de un tenant del acceso; los casos de la suite conservan su usuario', () => {
+    const ids = MDM_TEST_USERS.map((person) => person.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const codes = new Set(MDM_TENANTS.map((tenant) => tenant.code));
+    expect(MDM_TEST_USERS.every((person) => codes.has(person.tenant))).toBe(true);
+    expect(testUsersOf('UNIMAR').map((person) => person.id)).toEqual(['monica.aguilar', 'fernando.rivas', 'veronica.llanos']);
+    expect(testUsersOf('GLORIA').map((person) => person.id)).toEqual(['elena.castro', 'miguel.flores', 'martin.quispe']);
+    expect(testUsersOf('RANSA').map((person) => person.id)).toEqual(['natalia.cruz']);
+    expect(testUser('fernando.rivas')).toMatchObject({ initials: 'FR', role: 'CONSULTOR', sites: ['Piura'] });
   });
 });
