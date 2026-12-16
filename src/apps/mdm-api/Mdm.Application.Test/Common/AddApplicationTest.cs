@@ -21,6 +21,7 @@ public sealed class AddApplicationTest
         services.AddSingleton(new Mock<ITenantReadStore>().Object);
         services.AddSingleton(currentUser.Object);
         services.AddSingleton(new Mock<IAuditTrail>().Object);
+        services.AddSingleton(new Mock<IBranchContext>().Object);
         services.AddApplication();
         return services.BuildServiceProvider(validateScopes: true);
     }

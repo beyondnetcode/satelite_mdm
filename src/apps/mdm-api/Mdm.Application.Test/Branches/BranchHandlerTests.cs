@@ -80,6 +80,32 @@ public sealed class AddBranchHandlerTest : HandlerFixture
     }
 
     [Fact]
+    public async Task Alta_de_sede_no_se_restringe_por_la_sede_seleccionada()
+    {
+        var tenant = TenantMother.WithBranch("LIMA");
+        SelectBranch(TenantMother.FirstBranchId(tenant));
+        Returns(tenant);
+
+        var result = await SendAsync(CommandFor(tenant, "callao"));
+
+        result.IsSuccess.Should().BeTrue(result.Error);
+        tenant.Branches.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Con_sede_seleccionada_el_codigo_unico_se_comprueba_contra_todas_las_sedes()
+    {
+        var tenant = TenantMother.WithBranch("LIMA");
+        SelectBranch(Guid.NewGuid());
+        Returns(tenant);
+
+        var result = await SendAsync(CommandFor(tenant, "lima"));
+
+        result.Error.Should().Be(DomainErrors.Tenant.BranchCodeNotUnique);
+        VerifyNothingPersisted();
+    }
+
+    [Fact]
     public async Task Conflicto_de_version_al_guardar_se_traduce()
     {
         var tenant = TenantMother.Active();
@@ -102,6 +128,8 @@ public sealed class AddBranchHandlerTest : HandlerFixture
 
 public sealed class UpdateBranchHandlerTest : MutationHandlerTestBase<UpdateBranchCommand>
 {
+    protected override bool TargetsBranch => true;
+
     protected override TenantAggregate ReadyTenant() => TenantMother.WithBranch();
 
     protected override (TenantAggregate Tenant, string Error) FailingTenant() =>
@@ -125,6 +153,8 @@ public sealed class UpdateBranchHandlerTest : MutationHandlerTestBase<UpdateBran
 
 public sealed class DeactivateBranchHandlerTest : MutationHandlerTestBase<DeactivateBranchCommand>
 {
+    protected override bool TargetsBranch => true;
+
     protected override TenantAggregate ReadyTenant() => TenantMother.WithBranch();
 
     protected override (TenantAggregate Tenant, string Error) FailingTenant()
@@ -144,6 +174,8 @@ public sealed class DeactivateBranchHandlerTest : MutationHandlerTestBase<Deacti
 
 public sealed class ReactivateBranchHandlerTest : MutationHandlerTestBase<ReactivateBranchCommand>
 {
+    protected override bool TargetsBranch => true;
+
     protected override TenantAggregate ReadyTenant()
     {
         var tenant = TenantMother.WithBranch();
@@ -164,6 +196,8 @@ public sealed class ReactivateBranchHandlerTest : MutationHandlerTestBase<Reacti
 
 public sealed class CloseBranchHandlerTest : MutationHandlerTestBase<CloseBranchCommand>
 {
+    protected override bool TargetsBranch => true;
+
     protected override TenantAggregate ReadyTenant() => TenantMother.WithBranch();
 
     protected override (TenantAggregate Tenant, string Error) FailingTenant()

@@ -1,4 +1,4 @@
-import { withResponseValidation } from '@mdm/contracts';
+import { branchIdOf, withResponseValidation, type MdmScope } from '@mdm/contracts';
 import type { NetworkSettings } from '@suite/contracts';
 import type { CommunicationNode } from '@suite/studio';
 import { PageLoading } from '@suite/ui';
@@ -22,6 +22,11 @@ export interface MdmGatewayProviderProps {
   readonly actor: string;
   /** Nodo de comunicación del tenant (Studio, D-053): origen de datos, base y tope. Sin él, los de fábrica. */
   readonly node?: CommunicationNode | null;
+  /**
+   * Alcance de la sesión: tenant y sede seleccionada. Con HTTP solo viaja la sede, en `X-Branch-Id` y si se conoce su id (el
+   * tenant lo pone el BFF a partir del JWT); con el simulador, el tenant elige el almacén y la sede acota.
+   */
+  readonly scope: MdmScope;
 }
 
 type MockProvider = ComponentType<MdmGatewayProviderProps>;
@@ -38,11 +43,16 @@ const LazyMock: MockProvider | null =
     ? null
     : lazy(() => import('./MockMdmGatewayProvider.tsx').then((module) => ({ default: module.MockMdmGatewayProvider })));
 
-function HttpMdmGatewayProvider({ children, baseUrl, timeoutMs }: Pick<MdmGatewayProviderProps, 'children'> & { readonly baseUrl: string; readonly timeoutMs: number | undefined }) {
-  // La base es la del BFF de MDM (ADR-0246 D4): el mismo origen; la sesión viaja en su cookie.
+function HttpMdmGatewayProvider({
+  children,
+  baseUrl,
+  timeoutMs,
+  branchId,
+}: Pick<MdmGatewayProviderProps, 'children'> & { readonly baseUrl: string; readonly timeoutMs: number | undefined; readonly branchId: string | null }) {
+  // La base es la del BFF de MDM (ADR-0246 D4): el mismo origen; la sesión —y con ella el tenant— viaja en su cookie.
   const gateway = useMemo(
-    () => withResponseValidation(createHttpMdmGateway(createHttpTransport({ baseUrl, ...(timeoutMs === undefined ? {} : { timeoutMs }) }))),
-    [baseUrl, timeoutMs],
+    () => withResponseValidation(createHttpMdmGateway(createHttpTransport({ baseUrl, branchId, ...(timeoutMs === undefined ? {} : { timeoutMs }) }))),
+    [baseUrl, timeoutMs, branchId],
   );
   return <MdmGatewayContext value={gateway}>{children}</MdmGatewayContext>;
 }
@@ -53,7 +63,7 @@ export function MdmGatewayProvider(props: MdmGatewayProviderProps) {
   // El nodo del tenant elige el origen; un build `http` no lleva el mock y siempre habla con la API.
   if (import.meta.env.VITE_MDM_DATA_SOURCE === 'http' || node?.dataSource === 'http' || Mock === null) {
     return (
-      <HttpMdmGatewayProvider baseUrl={node?.baseUrl ?? MDM_BFF_BASE} timeoutMs={node?.timeoutMs}>
+      <HttpMdmGatewayProvider baseUrl={node?.baseUrl ?? MDM_BFF_BASE} timeoutMs={node?.timeoutMs} branchId={branchIdOf(props.scope)}>
         {props.children}
       </HttpMdmGatewayProvider>
     );

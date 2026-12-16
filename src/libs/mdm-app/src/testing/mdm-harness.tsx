@@ -1,8 +1,8 @@
 import { MDM_ROLE_LABEL, type MdmGateway, type MdmRole } from '@mdm/contracts';
-import { MdmMockStore } from '@mdm/mock';
+import { MdmMockStore, type MdmMockTenantStores } from '@mdm/mock';
 import { SnackbarProvider } from '@suite/ui';
 import { WIDTHS, setWidth } from '@suite/ui/testing';
-import { grantedWithSite, type NetworkSettings, type Site, type SiteRef, type SuiteSession, type SystemContext } from '@suite/contracts';
+import { grantedWithSite, type NetworkSettings, type SignInTenant, type Site, type SiteRef, type SuiteSession, type SystemContext } from '@suite/contracts';
 import { HeaderThemeContext, SuiteHeaderContext, type HeaderTheme, type SuiteHeader } from '@suite/header';
 import { QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import './register-mock.ts';
-import { MdmTestDataContext } from '../infrastructure/MockMdmGatewayProvider.tsx';
+import { MdmTestDataContext, type MdmTestData } from '../infrastructure/MockMdmGatewayProvider.tsx';
 import MdmEntry from '../mdm-entry.tsx';
 import { MDM_ROUTE_ROOTS } from '../presentation/mdm-roots.ts';
 
@@ -64,6 +64,13 @@ export interface MdmRenderOptions {
   readonly width?: number;
   readonly settings?: Partial<NetworkSettings>;
   readonly store?: MdmMockStore;
+  /**
+   * Almacenes por tenant (en vez de `store`): el tenant de la sesión elige el suyo, como en la web. Para probar el aislamiento
+   * entre tenants; `store` gana si vienen los dos.
+   */
+  readonly stores?: MdmMockTenantStores;
+  /** Tenant de la sesión de prueba (ORG por defecto). */
+  readonly tenant?: SignInTenant;
   /** Sustituye partes del gateway (p. ej. para forzar un fallo solo al listar). */
   readonly decorateGateway?: (base: MdmGateway) => MdmGateway;
   /** Sucursal del perfil de prueba (G-427): la que el gateway emite junto a `site`. */
@@ -95,6 +102,14 @@ function TestHost({ session, settings }: { readonly session: SuiteSession; reado
   );
 }
 
+function testDataOf(store: MdmMockStore | undefined, { stores, decorateGateway }: MdmRenderOptions): MdmTestData {
+  return {
+    ...(store === undefined ? {} : { store }),
+    ...(stores === undefined ? {} : { stores }),
+    ...(decorateGateway === undefined ? {} : { decorateGateway }),
+  };
+}
+
 /** Monta MDM solo, con un almacén propio, sin latencia y con un perfil de prueba. */
 export function renderMdm(options: MdmRenderOptions = {}) {
   setWidth(options.width ?? WIDTHS.expanded);
@@ -102,10 +117,13 @@ export function renderMdm(options: MdmRenderOptions = {}) {
   // render empieza sin ellas para que ninguna prueba dependa del orden.
   window.sessionStorage.clear();
   const settings: NetworkSettings = { ...TEST_SETTINGS, ...options.settings };
-  const store = options.store ?? new MdmMockStore();
   const user = userEvent.setup();
   const tested = mdmTestSession(options.role);
-  const base: SuiteSession = options.user === undefined ? tested : { ...tested, user: { ...tested.user, ...options.user } };
+  const withUser: SuiteSession = options.user === undefined ? tested : { ...tested, user: { ...tested.user, ...options.user } };
+  const base: SuiteSession = options.tenant === undefined ? withUser : { ...withUser, tenant: options.tenant };
+  // Con `stores`, el proveedor elige el almacén por el tenant de la sesión (como en la web); se devuelve el de ese tenant.
+  const fixed = options.store ?? (options.stores === undefined ? new MdmMockStore() : undefined);
+  const store = fixed ?? options.stores?.for(base.tenant.code) ?? new MdmMockStore();
   const { siteRef, site = 'Callao' } = options;
   const session: SuiteSession =
     siteRef === undefined && site === 'Callao'
@@ -119,7 +137,7 @@ export function renderMdm(options: MdmRenderOptions = {}) {
   const result = render(
     <SnackbarProvider>
       <HeaderThemeContext value={TEST_THEME}>
-        <MdmTestDataContext value={{ store, ...(options.decorateGateway === undefined ? {} : { decorateGateway: options.decorateGateway }) }}>
+        <MdmTestDataContext value={testDataOf(fixed, options)}>
           <MemoryRouter initialEntries={[options.path ?? '/mdm/organizaciones']}>
             <TestHost session={session} settings={settings} />
           </MemoryRouter>

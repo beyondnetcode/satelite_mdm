@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Mdm.Application.Common;
 using Mdm.Domain.Kernel;
+using Mdm.Presentation.Security;
 
 namespace Mdm.Presentation.Http;
 
@@ -93,6 +94,11 @@ public static class DomainErrorStatusMapper
             ApplicationErrors.UserRequired,
             "Se requiere un usuario autenticado",
             "El portador no identifica a un usuario (falta el claim sub)."),
+        [ApplicationErrors.BranchForbidden] = new(
+            StatusCodes.Status403Forbidden,
+            ApplicationErrors.BranchForbidden,
+            "La sede seleccionada no está disponible",
+            "La sede indicada en X-Branch-Id no existe en tu organización. Quita la cabecera o elige otra sede."),
         [DomainErrors.Tenant.OrganizationTypeRequired] = Validation(),
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -116,6 +122,7 @@ public static class DomainErrorStatusMapper
         [ApplicationErrors.Validation.SearchTooLong] = "search",
         [ApplicationErrors.Validation.OrganizationTypeInvalid] = "organizationType",
         [ApplicationErrors.Validation.ExpectedVersionInvalid] = "If-Match",
+        [ApplicationErrors.Validation.BranchIdInvalid] = BranchHeader.Name,
         [DomainErrors.Tenant.OrganizationTypeRequired] = "organizationType",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 

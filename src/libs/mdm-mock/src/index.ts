@@ -1,4 +1,5 @@
 export { MockMdmGateway, type MdmSimulationMode, type MockMdmGatewayOptions } from './mock-gateway.ts';
+export { MdmMockTenantStores } from './tenant-stores.ts';
 export { MdmMockStore, mockUuid, type ConcurrentChange, type ContactTypeRecord, type ExternalSystemRecord, type PartyContactRecord, type IdentifierSchemeRecord, type RoleTypeRecord, type SeedData, type TenantRecord } from './store.ts';
 export { CONTACT_READERS, MOCK_WRITE_OPERATIONS, SERVICE_APPROVERS, SERVICE_MAINTAINERS, canApproveServices, canReadContacts, isGranted, type MockWriteOperation } from './authorization.ts';
 export { UNILOG_PARTY_ID, ORG_PARTY_ID, ORG_TRANSPORTES_PARTY_ID, createSeed } from './seed.ts';

@@ -59,14 +59,23 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
     /// del tenant indicado, como lo haría una petición con ese <c>tenant_id</c> en el portador.
     /// </summary>
     public MdmDbContext CreateContext(Guid? tenant = null) =>
-        new(new DbContextOptionsBuilder<MdmDbContext>()
+        new(Options(), new FixedTenantContext(tenant ?? DefaultTenant));
+
+    /// <summary>
+    /// Como <see cref="CreateContext(Guid?)"/>, con además una sede seleccionada (<c>X-Branch-Id</c> ya validada);
+    /// <c>null</c> equivale a no acotar por sede.
+    /// </summary>
+    public MdmDbContext CreateContext(Guid? tenant, Guid? branch) =>
+        new(Options(), new FixedTenantContext(tenant ?? DefaultTenant), new FixedBranchContext(branch));
+
+    private DbContextOptions<MdmDbContext> Options() =>
+        new DbContextOptionsBuilder<MdmDbContext>()
             .UseSqlServer(ConnectionString, sql =>
             {
                 sql.MigrationsAssembly(DependencyInjection.MigrationsAssembly);
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", MdmDbContext.Schema);
             })
-            .Options,
-            new FixedTenantContext(tenant ?? DefaultTenant));
+            .Options;
 
     /// <summary>
     /// Inserta una sede por SQL directo, como lo haría otro escritor, para provocar el choque con
@@ -87,6 +96,11 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
     private sealed class FixedTenantContext(Guid tenant) : Mdm.Application.Common.ITenantContext
     {
         public Guid? TenantId => tenant;
+    }
+
+    private sealed class FixedBranchContext(Guid? branch) : Mdm.Application.Common.IBranchContext
+    {
+        public Guid? SelectedBranchId => branch;
     }
 
     private static string FirstLine(string message) => message.Split('\n', 2)[0].Trim();

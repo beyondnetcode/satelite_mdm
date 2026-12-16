@@ -151,7 +151,7 @@ describe('la semilla del simulador cumple las reglas de mdm-api', () => {
   });
 
   it('las asociaciones puerto ↔ institución cumplen INV-PI-01 a INV-PI-08 y las instituciones, su RUC (PROP-MDM-008 §7)', () => {
-    const context = { store, clock: fixedClock('2026-11-10'), actor: 'prueba' };
+    const context = { store, clock: fixedClock('2026-11-10'), actor: 'prueba', scope: null };
     const associations = [...store.portInstitutions.values()];
     expect(associations).toHaveLength(19);
     const broken = associations.flatMap((item) => {

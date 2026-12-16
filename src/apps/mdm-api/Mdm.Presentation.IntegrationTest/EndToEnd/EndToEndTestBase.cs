@@ -25,6 +25,9 @@ public sealed record Call(HttpMethod Method, string Url)
     public string? Token { get; init; }
 
     public bool Anonymous { get; init; }
+
+    /// <summary>Valor de <c>X-Branch-Id</c> (sede seleccionada). Nulo: sin cabecera.</summary>
+    public string? Branch { get; init; }
 }
 
 /// <summary>Una escritura sobre una organización: método, sufijo de la ruta y cuerpo opcional.</summary>
@@ -85,6 +88,11 @@ public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
         if (call.IfNoneMatch is not null)
         {
             request.Headers.TryAddWithoutValidation("If-None-Match", call.IfNoneMatch);
+        }
+
+        if (call.Branch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("X-Branch-Id", call.Branch);
         }
 
         if (call.Body is not null)

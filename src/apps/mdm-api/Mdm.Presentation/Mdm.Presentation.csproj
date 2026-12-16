@@ -10,6 +10,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Pruebas unitarias del lector de X-Branch-Id y de su filtro, que son internos. -->
+    <InternalsVisibleTo Include="Mdm.Presentation.IntegrationTest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../Mdm.Application/Mdm.Application.csproj" />
     <ProjectReference Include="../Mdm.Infrastructure/Mdm.Infrastructure.csproj" />
   </ItemGroup>

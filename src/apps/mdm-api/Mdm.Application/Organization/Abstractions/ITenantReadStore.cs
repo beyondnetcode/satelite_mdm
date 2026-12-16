@@ -16,4 +16,10 @@ public interface ITenantReadStore
     Task<IReadOnlyList<BranchDto>> ListBranchesAsync(Guid tenantId, BranchStatusFilter status, CancellationToken ct);
 
     Task<BranchDto?> GetBranchAsync(Guid tenantId, Guid branchId, CancellationToken ct);
+
+    /// <summary>
+    /// <c>true</c> si la sede existe dentro del tenant de la petición (filtro de tenant activo), sea cual sea
+    /// su organización o su estado. Una sede de otro tenant responde igual que una inexistente.
+    /// </summary>
+    Task<bool> BranchExistsAsync(Guid branchId, CancellationToken ct);
 }

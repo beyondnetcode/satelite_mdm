@@ -113,3 +113,37 @@ describe('transporte hacia el gateway único', () => {
     await expect(down.http.request('GET', '/parties')).rejects.toMatchObject({ name: 'MdmNetworkError', timedOut: false });
   });
 });
+
+/** Regla del propietario: con sede seleccionada, `X-Branch-Id` acota; sin sede no se envía. El tenant nunca lo envía el cliente. */
+describe('alcance de la sesión en las peticiones', () => {
+  function scoped(branchId: string | null | undefined) {
+    const calls: RequestInit[] = [];
+    const fetchFn: typeof fetch = (_input, init) => {
+      calls.push(init ?? {});
+      return Promise.resolve(new Response('{}', { status: 200 }));
+    };
+    return { http: createHttpTransport({ baseUrl: '/api/mdm', fetchFn, readCookie: () => 'tok', ...(branchId === undefined ? {} : { branchId }) }), calls };
+  }
+
+  it('con sede seleccionada envía X-Branch-Id con su id en lecturas y escrituras', async () => {
+    const { http, calls } = scoped('6f1c2a4e-3b7d-4e8a-9c5f-1d2e3f4a5b6c');
+    await http.request('GET', '/parties');
+    await http.request('PUT', '/parties/1', { body: {}, ifMatch: 2 });
+    for (const call of calls) expect(new Headers(call.headers).get('X-Branch-Id')).toBe('6f1c2a4e-3b7d-4e8a-9c5f-1d2e3f4a5b6c');
+  });
+
+  it('sin sede (o sin su id, o con un id en blanco) no la envía', async () => {
+    for (const branchId of [undefined, null, '', '   ']) {
+      const { http, calls } = scoped(branchId);
+      await http.request('GET', '/parties');
+      expect(new Headers(calls[0]?.headers).has('X-Branch-Id')).toBe(false);
+    }
+  });
+
+  it('nunca envía el tenant: lo pone el BFF a partir del JWT', async () => {
+    const { http, calls } = scoped('6f1c2a4e-3b7d-4e8a-9c5f-1d2e3f4a5b6c');
+    await http.request('POST', '/parties', { body: {} });
+    const names = [...new Headers(calls[0]?.headers).keys()];
+    expect(names.filter((name) => name.includes('tenant'))).toEqual([]);
+  });
+});

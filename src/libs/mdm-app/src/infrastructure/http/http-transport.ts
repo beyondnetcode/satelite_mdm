@@ -1,6 +1,6 @@
 import { SUITE_GATEWAY_PROTOCOL } from '@suite/contracts';
 import { GatewayInterruption, createGatewayFetch, type GatewayReply } from '@suite/http';
-import { MdmContractError, MdmNetworkError, MdmProblemError, parseProblemDetails, problemOf } from '@mdm/contracts';
+import { BRANCH_ID_HEADER, MdmContractError, MdmNetworkError, MdmProblemError, parseProblemDetails, problemOf } from '@mdm/contracts';
 import { GatewayThrottledError } from '../../application/gateway-errors.ts';
 
 /*
@@ -55,6 +55,11 @@ export interface TransportConfig {
   readonly onUnauthenticated?: () => void;
   /** Tiempo límite de cada petición; por omisión, el del transporte común (se acorta en las pruebas). */
   readonly timeoutMs?: number;
+  /**
+   * Id en MDM de la sede seleccionada: viaja en `X-Branch-Id` en cada petición, solo para acotar. Sin sede (o sin su id),
+   * no se envía. El tenant NUNCA lo envía el cliente: lo pone el BFF a partir del JWT.
+   */
+  readonly branchId?: string | null;
 }
 
 /** `Retry-After` en segundos (la forma de fecha HTTP no se interpreta: se trata como ausente). */
@@ -153,8 +158,9 @@ function contentTypeOf(body: unknown): string | null {
 }
 
 /** Las cabeceras propias de MDM; las del protocolo (correlación, traza, antiforgery) las pone el transporte común. */
-function headersOf(options: RequestOptions): Record<string, string> {
+function headersOf(options: RequestOptions, branchId: string | null): Record<string, string> {
   const headers: Record<string, string> = { Accept: acceptOf(options) };
+  if (branchId !== null) headers[BRANCH_ID_HEADER] = branchId;
   const contentType = contentTypeOf(options.body);
   if (contentType !== null) headers['Content-Type'] = contentType;
   if (options.ifMatch !== undefined) headers['If-Match'] = `"${String(options.ifMatch)}"`;
@@ -168,14 +174,16 @@ function bodyOf(body: unknown): BodyInit | undefined {
   return body instanceof FormData || body instanceof Blob ? body : JSON.stringify(body);
 }
 
-export function createHttpTransport({ baseUrl, fetchFn, readCookie, onUnauthenticated, timeoutMs }: TransportConfig): HttpTransport {
+export function createHttpTransport({ baseUrl, fetchFn, readCookie, onUnauthenticated, timeoutMs, branchId }: TransportConfig): HttpTransport {
+  const branch = branchId?.trim() ?? '';
+  const scopedBranch = branch === '' ? null : branch;
   const gateway = createGatewayFetch({ baseUrl, protocol: SUITE_GATEWAY_PROTOCOL, correlationPrefix: CORRELATION_PREFIX, fetchFn, readCookie, onUnauthenticated, timeoutMs });
   return {
     async request(method, path, options = {}) {
       let reply: GatewayReply;
       try {
         reply = await gateway.send(method, `${path}${buildQuery(options.query)}`, {
-          headers: headersOf(options),
+          headers: headersOf(options, scopedBranch),
           body: bodyOf(options.body),
           signal: options.signal,
           responseType: options.accept === undefined ? 'json' : 'blob',
