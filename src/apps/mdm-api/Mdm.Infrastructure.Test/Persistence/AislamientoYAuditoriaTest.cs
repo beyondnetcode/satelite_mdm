@@ -23,6 +23,8 @@ public sealed class AislamientoYAuditoriaTest
 
     private static MdmDbContext ContextFor(Guid? tenant) => new(Options(), new FixedTenant(tenant));
 
+    private static MdmDbContext ContextFor(Guid? tenant, Guid? branch) => new(Options(), new FixedTenant(tenant), new FixedBranch(branch));
+
     private static TenantRecord NewRecord(Guid owner = default) => new()
     {
         Id = Guid.NewGuid(),
@@ -47,6 +49,74 @@ public sealed class AislamientoYAuditoriaTest
         var entity = context.GetService<IDesignTimeModel>().Model.FindEntityType(record)!;
 
         entity.GetDeclaredQueryFilters().Should().NotBeEmpty("ninguna tabla del maestro se lee sin el filtro de tenant");
+    }
+
+    [Theory]
+    [InlineData(typeof(TenantBranchRecord))]
+    [InlineData(typeof(BranchLifecycleEntryRecord))]
+    [InlineData(typeof(AuditEntryRecord))]
+    public void Las_tablas_con_sede_suman_el_filtro_por_sede_al_de_tenant(Type record)
+    {
+        using var context = ContextFor(TenantA);
+        var entity = context.GetService<IDesignTimeModel>().Model.FindEntityType(record)!;
+
+        entity.GetDeclaredQueryFilters().Select(f => f.Key)
+            .Should().BeEquivalentTo(MdmDbContext.TenantFilter, MdmDbContext.BranchFilter);
+    }
+
+    [Fact]
+    public void La_organizacion_solo_lleva_el_filtro_de_tenant()
+    {
+        using var context = ContextFor(TenantA);
+        var entity = context.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(TenantRecord))!;
+
+        entity.GetDeclaredQueryFilters().Select(f => f.Key).Should().Equal(MdmDbContext.TenantFilter);
+    }
+
+    [Fact]
+    public void Con_sede_seleccionada_el_filtro_de_sedes_lleva_la_sede_como_parametro()
+    {
+        var branch = Guid.Parse("5ede0000-0000-0000-0000-000000000001");
+        using var context = ContextFor(TenantA, branch);
+
+        context.CurrentBranchId.Should().Be(branch);
+        context.TenantBranches.ToQueryString().Should().Contain(branch.ToString()).And.Contain(TenantA.ToString());
+    }
+
+    [Fact]
+    public void Sin_contexto_de_sede_o_sin_sede_seleccionada_no_se_acota()
+    {
+        using var sinContexto = ContextFor(TenantA);
+        using var sinSede = ContextFor(TenantA, null);
+
+        sinContexto.CurrentBranchId.Should().BeNull();
+        sinSede.CurrentBranchId.Should().BeNull();
+    }
+
+    [Fact]
+    public void Con_sede_seleccionada_no_se_modifica_otra_sede()
+    {
+        using var context = ContextFor(TenantA, Guid.NewGuid());
+        var other = new TenantBranchRecord { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Code = "S2", Name = "Sede 2", CreatedBy = "prueba", AuditTimeSpan = "0" };
+        context.TenantBranches.Attach(other);
+        other.Name = "Renombrada";
+
+        var act = () => context.SaveChanges();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*seleccionada*");
+    }
+
+    [Fact]
+    public void Con_sede_seleccionada_no_se_borra_otra_sede()
+    {
+        using var context = ContextFor(TenantA, Guid.NewGuid());
+        var other = new TenantBranchRecord { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Code = "S2", Name = "Sede 2", CreatedBy = "prueba", AuditTimeSpan = "0" };
+        context.TenantBranches.Attach(other);
+        context.TenantBranches.Remove(other);
+
+        var act = () => context.SaveChanges();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*seleccionada*");
     }
 
     [Fact]
@@ -162,6 +232,11 @@ public sealed class AislamientoYAuditoriaTest
     private sealed class FixedTenant(Guid? tenant) : ITenantContext
     {
         public Guid? TenantId => tenant;
+    }
+
+    private sealed class FixedBranch(Guid? branch) : IBranchContext
+    {
+        public Guid? SelectedBranchId => branch;
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

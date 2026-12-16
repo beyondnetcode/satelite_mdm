@@ -23,6 +23,44 @@ public abstract class MutationHandlerTestBase<TCommand> : HandlerFixture
 
     protected abstract Task<Result<long>> SendAsync(TCommand command);
 
+    /// <summary>
+    /// <c>true</c> si el comando va dirigido a una sede concreta (y por tanto lo acota la sede seleccionada);
+    /// <c>false</c> si es de nivel organización.
+    /// </summary>
+    protected virtual bool TargetsBranch => false;
+
+    [Fact]
+    public async Task Con_la_sede_objetivo_seleccionada_la_operacion_sigue_su_curso()
+    {
+        var tenant = ReadyTenant();
+        SelectBranch(tenant.Branches.FirstOrDefault()?.BranchId.GetValue() ?? Guid.NewGuid());
+        Returns(tenant);
+
+        var result = await SendAsync(CommandFor(tenant, tenant.Version));
+
+        result.IsSuccess.Should().BeTrue(result.Error);
+    }
+
+    [Fact]
+    public async Task Con_otra_sede_seleccionada_una_operacion_de_sede_falla_como_si_no_existiera()
+    {
+        var tenant = ReadyTenant();
+        SelectBranch(Guid.NewGuid());
+        Returns(tenant);
+
+        var result = await SendAsync(CommandFor(tenant, tenant.Version));
+
+        if (TargetsBranch)
+        {
+            result.Error.Should().Be(DomainErrors.Tenant.BranchNotFound, "otra sede del mismo tenant no existe para la petición acotada");
+            VerifyNothingPersisted();
+        }
+        else
+        {
+            result.IsSuccess.Should().BeTrue("la sede seleccionada no acota las operaciones de nivel organización: {0}", result.Error);
+        }
+    }
+
     [Fact]
     public async Task Exito_devuelve_la_nueva_version_y_persiste_una_vez()
     {

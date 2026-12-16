@@ -109,6 +109,7 @@ import type {
   LinkExternalReferenceRequest,
   MdmGateway,
   MdmRole,
+  MdmScope,
   OpenEstablishmentRequest,
   PlaceEstablishmentPage,
   PlaceEstablishmentQuery,
@@ -223,6 +224,7 @@ import * as roleTypes from './role-type-writes.ts';
 import * as relationshipKinds from './relationship-kind-writes.ts';
 import * as roles from './role-writes.ts';
 import { MdmMockStore } from './store.ts';
+import { normalizedTenantCode } from './tenant-stores.ts';
 import * as bodies from './strict-body.ts';
 import * as vesselProducts from './vessel-product-writes.ts';
 import { toLocation } from './party-location.ts';
@@ -244,6 +246,11 @@ export interface MockMdmGatewayOptions {
    * `auth.forbidden` (`authorization.ts`); sin rol, como el contrato vigente, no se comprueba.
    */
   readonly role?: MdmRole | null;
+  /**
+   * Alcance de la sesión: el tenant (que debe ser el dueño del almacén) y la sede seleccionada, que acota lo que tiene sede del
+   * tenant. Sin alcance, como el contrato a secas: no se acota por sede (pruebas del contrato).
+   */
+  readonly scope?: MdmScope | null;
 }
 
 function wait(milliseconds: number, signal: AbortSignal | undefined): Promise<void> {
@@ -259,6 +266,12 @@ function wait(milliseconds: number, signal: AbortSignal | undefined): Promise<vo
       { once: true },
     );
   });
+}
+
+/** Nunca se ve nada de otro tenant: un almacén con dueño (`MdmMockTenantStores`) solo lo abre un gateway de ese mismo tenant. */
+function assertStoreOfTenant(store: MdmMockStore, scope: MdmScope | null): void {
+  if (scope === null || store.tenantCode === null || store.tenantCode === normalizedTenantCode(scope.tenantCode)) return;
+  throw new Error(`El almacén del tenant ${store.tenantCode} no se abre con el alcance del tenant ${scope.tenantCode}`);
 }
 
 const EMPTY_PAGE: PartyPage = { items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 };
@@ -277,7 +290,9 @@ export class MockMdmGateway implements MdmGateway {
 
   constructor(options: MockMdmGatewayOptions = {}) {
     this.store = options.store ?? new MdmMockStore();
-    this.context = { store: this.store, clock: options.clock ?? systemClock, actor: options.actor ?? 'usuario.mock' };
+    const scope = options.scope ?? null;
+    assertStoreOfTenant(this.store, scope);
+    this.context = { store: this.store, clock: options.clock ?? systemClock, actor: options.actor ?? 'usuario.mock', scope };
     this.latencyMs = options.latencyMs ?? 0;
     this.mode = options.mode ?? 'normal';
     this.role = options.role ?? null;

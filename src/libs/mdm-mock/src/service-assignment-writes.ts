@@ -18,7 +18,7 @@ import {
   type WriteResult,
 } from '@mdm/contracts';
 import { addDays, overlaps } from './clock.ts';
-import { optionalDate, requireDate, type MockContext } from './context.ts';
+import { optionalDate, requireDate, withinBranch, type MockContext } from './context.ts';
 import { cursorPage } from './cursor-page.ts';
 import { conflict, filterRequired, invalid, notFound, unprocessable } from './errors.ts';
 import { hasText } from './listing-rules.ts';
@@ -119,6 +119,8 @@ export function listAssignments(context: MockContext, serviceId: string, usageKi
   const service = findService(context, serviceId);
   const usage = findUsage(service, usageKind);
   const items = usage.assignments
+    // Alcance de la sesión: con una sede seleccionada, solo las asociaciones que cuentan en ella (`withinBranch`).
+    .filter((record) => withinBranch(context, record.establishmentIds))
     .map((record) => toAssignment(context, { service, usage, record, asOf }))
     .filter((item) => matchesBusinessUnitStatusFilter(item.displayStatus, status))
     .toSorted(byParty);
@@ -149,7 +151,9 @@ export function searchAssignments(context: MockContext, query: ServiceUsageAssig
                 (!hasText(query.partyId) || record.partyId === query.partyId) &&
                 (!hasText(query.businessUnitCode) || record.businessUnitCode === query.businessUnitCode) &&
                 // Sin sedes no se acota por sede (G-1256), como la web lee lo que emite `mdm-api`.
-                (site === null || record.establishmentIds.length === 0 || record.establishmentIds.includes(site))
+                (site === null || record.establishmentIds.length === 0 || record.establishmentIds.includes(site)) &&
+                // Y la sede seleccionada en la sesión, que acota siempre (AND con la sede del filtro).
+                withinBranch(context, record.establishmentIds)
               );
             })
             .map((record) => ({ ...toAssignment(context, { service, usage, record, asOf }), serviceCode: service.code, serviceStatus: service.status })),

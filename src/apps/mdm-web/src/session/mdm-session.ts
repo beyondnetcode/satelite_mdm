@@ -28,7 +28,7 @@ export interface MdmTestUser {
  * Tenants del prototipo (D-053): las soluciones son SaaS multi-tenant y cada sesión pertenece a uno. Solo existen en el mock;
  * los reales los publicará UMS (`GET /api/v1/auth/tenants`, G-124). Los de la suite SSM (`satelite_ssm`, `suite-mock`) van con su
  * mismo código —el lanzador abre MDM con `?tenant=<código>` (D-056)— y Doukast, el interno, es el que el acceso ofrece primero.
- * `ORG`, `ACME` y `DEMO` quedan para las pruebas de marca y de la sesión; no tienen personas de prueba.
+ * `ORG` y `DEMO` quedan para las pruebas de marca y de la sesión; no tienen personas de prueba. Las de marca usan además `ACME`.
  */
 export const MDM_TENANTS: readonly SignInTenant[] = [
   { code: 'DOUKAST', name: 'Doukast Digital & Logistics S.A.C.' },
@@ -38,7 +38,6 @@ export const MDM_TENANTS: readonly SignInTenant[] = [
   { code: 'RANSA', name: 'Ransa Comercial S.A.' },
   { code: 'ACEROS_AREQUIPA', name: 'Corporación Aceros Arequipa S.A.' },
   { code: 'ORG', name: 'Organización S.A.' },
-  { code: 'ACME', name: 'Acme Corporación' },
   { code: 'DEMO', name: 'Empresa Demo' },
 ];
 

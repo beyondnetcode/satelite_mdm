@@ -407,11 +407,17 @@ export class MdmMockStore {
   readonly products = new Map<string, ProductRecord>();
   /** Tenants (ADR-0270), por id. Solo con datos de ejemplo: con `seed: 'empty'` no hay organizaciones a las que vincularlos. */
   readonly tenants = new Map<string, TenantRecord>();
+  /**
+   * Tenant dueño del almacén (`MdmMockTenantStores`), o `null` en un almacén suelto de pruebas. Un gateway con alcance de otro
+   * tenant no puede leerlo ni escribirlo (`MockMdmGateway`): nunca se ve nada de otro tenant.
+   */
+  readonly tenantCode: string | null;
   private sequence = 0;
   /** Cola de escrituras: una transacción no empieza hasta que la anterior confirma o deshace (`transaction`). */
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(seed: SeedData | 'empty' = createSeed()) {
+  constructor(seed: SeedData | 'empty' = createSeed(), owner: { readonly tenantCode: string | null } = { tenantCode: null }) {
+    this.tenantCode = owner.tenantCode;
     this.loadPartyCatalogs();
     const geography = seed === 'empty' ? createGeoSeed() : seed.geography ?? createGeoSeed();
     this.loadGeography(geography);
