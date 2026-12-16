@@ -14,7 +14,9 @@ public abstract class HandlerFixture
     protected HandlerFixture()
     {
         CurrentUser.SetupGet(u => u.ActorId).Returns(TenantMother.ActorName);
-        Executor = new TenantMutationExecutor(Tenants.Object, UnitOfWork.Object, CurrentUser.Object);
+        AuditTrail.Setup(a => a.Append(It.IsAny<AuditEntry>())).Callback<AuditEntry>(Appended.Add);
+        Audit = new RequestAudit(CurrentUser.Object, AuditTrail.Object);
+        Executor = new TenantMutationExecutor(Tenants.Object, UnitOfWork.Object, Audit);
     }
 
     protected Mock<ITenantRepository> Tenants { get; } = new();
@@ -22,6 +24,13 @@ public abstract class HandlerFixture
     protected Mock<IUnitOfWork> UnitOfWork { get; } = new();
 
     protected Mock<ICurrentUser> CurrentUser { get; } = new();
+
+    protected Mock<IAuditTrail> AuditTrail { get; } = new();
+
+    /// <summary>Asientos que la operación dejó en la pista de auditoría, en orden.</summary>
+    protected List<AuditEntry> Appended { get; } = [];
+
+    internal RequestAudit Audit { get; }
 
     internal TenantMutationExecutor Executor { get; }
 
@@ -36,5 +45,6 @@ public abstract class HandlerFixture
         Tenants.Verify(r => r.UpdateAsync(It.IsAny<TenantAggregate>(), It.IsAny<CancellationToken>()), Times.Never);
         Tenants.Verify(r => r.AddAsync(It.IsAny<TenantAggregate>(), It.IsAny<CancellationToken>()), Times.Never);
         UnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        Appended.Should().BeEmpty("una operación que no se guarda no deja asiento de auditoría");
     }
 }

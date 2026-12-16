@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mdm.Application.Common;
 using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Organization.Tenant;
 using Mdm.Infrastructure.Persistence;
@@ -20,7 +22,8 @@ public static class DependencyInjection
     public const string MigrationsAssembly = "Mdm.Infrastructure.Migrations.SqlServer";
 
     /// <summary>
-    /// Registra el <c>DbContext</c>, el repositorio con su unidad de trabajo y el almacén de lectura.
+    /// Registra el <c>DbContext</c>, el repositorio con su unidad de trabajo, el almacén de lectura y la
+    /// pista de auditoría. El <c>DbContext</c> necesita un <c>ITenantContext</c>, que registra la presentación.
     /// Falla de inmediato si falta <c>ConnectionStrings:Mdm</c>: no hay valor por omisión que pueda
     /// apuntar a una base equivocada. NO aplica migraciones (ver <see cref="MdmDatabaseMigrator"/>).
     /// </summary>
@@ -50,6 +53,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantRepository>(sp => sp.GetRequiredService<SqlServerTenantRepository>());
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<SqlServerTenantRepository>());
         services.AddScoped<ITenantReadStore, TenantReadStore>();
+        services.AddScoped<IAuditTrail, SqlServerAuditTrail>();
+        services.TryAddSingleton(TimeProvider.System);
         return services;
     }
 }

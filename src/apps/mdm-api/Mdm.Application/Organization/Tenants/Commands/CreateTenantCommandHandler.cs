@@ -13,18 +13,18 @@ internal sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantC
 {
     private readonly ITenantRepository _tenants;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ICurrentUser _currentUser;
+    private readonly RequestAudit _audit;
 
-    public CreateTenantCommandHandler(ITenantRepository tenants, IUnitOfWork unitOfWork, ICurrentUser currentUser)
+    public CreateTenantCommandHandler(ITenantRepository tenants, IUnitOfWork unitOfWork, RequestAudit audit)
     {
         _tenants = tenants;
         _unitOfWork = unitOfWork;
-        _currentUser = currentUser;
+        _audit = audit;
     }
 
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
     {
-        var actor = TenantMutationExecutor.ActorOf(_currentUser);
+        var actor = _audit.Actor();
         if (actor.IsFailure)
         {
             return Result<CreateTenantResult>.Failure(actor.Error);
@@ -59,6 +59,7 @@ internal sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantC
 
         var tenant = created.Value;
         await _tenants.AddAsync(tenant, cancellationToken).ConfigureAwait(false);
+        _audit.Record(new AuditEntry(AuditActions.TenantCreated, tenant.TenantId.GetValue(), null, actor.Value.GetValue(), null));
         var saved = await _unitOfWork.TrySaveAsync(cancellationToken).ConfigureAwait(false);
         return saved.IsFailure
             ? Result<CreateTenantResult>.Failure(saved.Error)
@@ -87,7 +88,11 @@ internal sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantC
             : await CheckParentAsync(data.ParentTenantId, ct).ConfigureAwait(false);
     }
 
-    /// <summary>El padre debe existir y no estar archivado: un archivado es de solo lectura.</summary>
+    /// <summary>
+    /// El padre debe existir y no estar archivado: un archivado es de solo lectura. El repositorio solo ve
+    /// las organizaciones del tenant del llamante (filtro global, ADR-0010), así que un padre de otro tenant
+    /// no existe para él y la jerarquía ajena no se puede contaminar (MDM-SEC-02).
+    /// </summary>
     private async Task<Result> CheckParentAsync(TenantId parentId, CancellationToken ct)
     {
         var parent = await _tenants.GetByIdAsync(parentId, ct).ConfigureAwait(false);

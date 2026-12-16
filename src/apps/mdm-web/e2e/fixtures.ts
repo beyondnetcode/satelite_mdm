@@ -1,4 +1,5 @@
-import { MDM_SESSION_KEY, createMdmSession, findTenant, findTestUser } from '../src/session/mdm-session.ts';
+import { MDM_SESSION_KEY, createMdmSession, findTenant } from '../src/session/mdm-session.ts';
+import { findTestUser } from '../src/session/mdm-test-users.ts';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
 

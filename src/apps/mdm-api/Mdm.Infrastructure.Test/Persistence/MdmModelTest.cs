@@ -29,6 +29,7 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(TenantRecord), "Tenants")]
     [InlineData(typeof(TenantBranchRecord), "TenantBranches")]
     [InlineData(typeof(BranchLifecycleEntryRecord), "BranchLifecycleEntries")]
+    [InlineData(typeof(AuditEntryRecord), "AuditEntries")]
     public void Las_tablas_viven_en_el_esquema_mdm_con_nombre_en_ingles_y_plural(Type record, string table)
     {
         var entity = Model.FindEntityType(record)!;
@@ -50,7 +51,7 @@ public sealed class MdmModelTest : IDisposable
     [Fact]
     public void Los_identificadores_los_asigna_la_aplicacion()
     {
-        foreach (var entity in new[] { Entity<TenantRecord>(), Entity<TenantBranchRecord>(), Entity<BranchLifecycleEntryRecord>() })
+        foreach (var entity in new[] { Entity<TenantRecord>(), Entity<TenantBranchRecord>(), Entity<BranchLifecycleEntryRecord>(), Entity<AuditEntryRecord>() })
         {
             var id = entity.FindProperty("Id")!;
             id.GetColumnType().Should().Be("uniqueidentifier");

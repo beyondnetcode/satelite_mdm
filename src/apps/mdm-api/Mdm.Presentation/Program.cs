@@ -18,12 +18,16 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMdmAuthentication(builder.Environment);
+builder.AddMdmHttpHardening();
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseMdmTransportHardening();
 app.UseAuthentication();
+// Después de autenticar: el cupo es por sujeto y tenant del portador (MDM-SEC-07).
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();

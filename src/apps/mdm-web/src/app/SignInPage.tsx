@@ -2,7 +2,8 @@ import { Button, InlineNotice, Logo, SelectField, TextField, useDocumentTitle } 
 import { useId, useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import type { SignInTenant, Site } from '@suite/contracts';
-import { MDM_TENANTS, describeTestUser, findTenant, findTestUser, findTestUserIn, testUsersOf, type MdmTestUser } from '../session/mdm-session.ts';
+import { MDM_TENANTS, findTenant, type MdmTestUser } from '../session/mdm-session.ts';
+import { describeTestUser, findTestUser, findTestUserIn, testUsersOf } from '../session/mdm-test-users.ts';
 import { publishedKit, readBrandingRecord, type BrandKit } from '@suite/studio';
 import { TenantTheme } from '../studio/TenantTheme.tsx';
 import { browserStudioStore } from '../studio/tenant-configuration.ts';

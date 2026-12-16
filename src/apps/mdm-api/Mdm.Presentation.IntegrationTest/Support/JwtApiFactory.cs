@@ -38,6 +38,12 @@ public sealed class JwtApiFactory : WebApplicationFactory<Program>
     public string IssueToken(string audience = Audience, string? keyId = KeyId, string subject = "usuario-de-prueba") =>
         _issuer.IssueToken(audience, keyId, subject);
 
+    /// <summary>Emite un portador a medida (tenant, scopes, vigencia, emisor, <c>typ</c>).</summary>
+    public string Issue(TokenSpec spec) => _issuer.Issue(spec);
+
+    /// <summary>Token HS256 firmado con la clave pública (confusión de algoritmo).</summary>
+    public string IssueHs256WithPublicKey() => _issuer.IssueHs256WithPublicKey();
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)

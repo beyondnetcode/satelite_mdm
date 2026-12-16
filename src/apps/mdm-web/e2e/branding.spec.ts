@@ -27,7 +27,7 @@ test.describe('Marca del tenant', () => {
     const search = page.getByRole('button', { name: 'Probar conexión' });
     await expect(search).toBeVisible();
     expect(await primary()).not.toBe(platformPrimary);
-    expect(await page.locator('#tenant-theme').count()).toBe(1);
+    expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
     const radius = await search.evaluate((element) => getComputedStyle(element).borderTopLeftRadius);
     expect(radius).toBe('4px');
     expect(await axeViolations(page)).toEqual([]);

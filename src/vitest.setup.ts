@@ -24,6 +24,21 @@ configure({
     }),
 });
 
+// jsdom construye `CSSStyleSheet` pero no implementa `document.adoptedStyleSheets`, por donde se aplica el tema del
+// tenant (CSSOM, compatible con la CSP: G-674). Se suple con una lista en memoria con la misma forma.
+if (!('adoptedStyleSheets' in Document.prototype)) {
+  const adopted = new WeakMap<Document, CSSStyleSheet[]>();
+  Object.defineProperty(Document.prototype, 'adoptedStyleSheets', {
+    configurable: true,
+    get(this: Document): CSSStyleSheet[] {
+      return adopted.get(this) ?? [];
+    },
+    set(this: Document, sheets: CSSStyleSheet[]) {
+      adopted.set(this, [...sheets]);
+    },
+  });
+}
+
 afterEach(() => {
   cleanup();
 });

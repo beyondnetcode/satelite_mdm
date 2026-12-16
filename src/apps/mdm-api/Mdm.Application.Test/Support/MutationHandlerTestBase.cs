@@ -38,6 +38,21 @@ public abstract class MutationHandlerTestBase<TCommand> : HandlerFixture
         UnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task Exito_deja_un_asiento_de_auditoria_con_el_actor_y_la_organizacion()
+    {
+        var tenant = ReadyTenant();
+        Returns(tenant);
+
+        var result = await SendAsync(CommandFor(tenant, tenant.Version));
+
+        result.IsSuccess.Should().BeTrue(result.Error);
+        var entry = Appended.Should().ContainSingle().Subject;
+        entry.OrganizationId.Should().Be(tenant.TenantId.GetValue());
+        entry.ActorId.Should().Be(TenantMother.ActorName);
+        entry.Action.Should().NotBeNullOrWhiteSpace();
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

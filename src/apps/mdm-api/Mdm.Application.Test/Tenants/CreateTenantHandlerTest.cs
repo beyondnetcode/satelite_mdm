@@ -14,7 +14,7 @@ public sealed class CreateTenantHandlerTest : HandlerFixture
     private static CreateTenantCommand Valid() => new("lima 01", "Organización S.A.", "internal", "20100412447");
 
     private Task<Result<CreateTenantResult>> SendAsync(CreateTenantCommand command) =>
-        new CreateTenantCommandHandler(Tenants.Object, UnitOfWork.Object, CurrentUser.Object).Handle(command, CancellationToken.None);
+        new CreateTenantCommandHandler(Tenants.Object, UnitOfWork.Object, Audit).Handle(command, CancellationToken.None);
 
     [Fact]
     public async Task Exito_devuelve_id_y_version_1_y_persiste_el_alta()
@@ -32,6 +32,8 @@ public sealed class CreateTenantHandlerTest : HandlerFixture
         added.Code.GetValue().Should().Be("LIMA_01");
         added.Audit.GetValue().CreatedBy.Should().Be(TenantMother.ActorName);
         UnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        Appended.Should().ContainSingle().Which.Should().Be(
+            new AuditEntry(AuditActions.TenantCreated, added.TenantId.GetValue(), null, TenantMother.ActorName, null));
     }
 
     [Fact]

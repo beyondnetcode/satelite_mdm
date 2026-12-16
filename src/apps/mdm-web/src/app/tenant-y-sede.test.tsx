@@ -5,15 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   MDM_SESSION_KEY,
   MDM_TENANTS,
-  MDM_TEST_USERS,
   createMdmSession,
-  findTestUser,
   readSession,
   requestedTenant,
-  testUsersOf,
   withCurrentProfile,
   withoutTenantParam,
 } from '../session/mdm-session.ts';
+import { MDM_TEST_USERS, findTestUser, testUsersOf } from '../session/mdm-test-users.ts';
 import { App } from './App.tsx';
 
 const ACME: SignInTenant = { code: 'ACME', name: 'Acme Corporación' };

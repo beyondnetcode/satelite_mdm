@@ -12,7 +12,7 @@ public static class DependencyInjection
     /// <summary>
     /// MediatR (handlers del ensamblado), validadores de FluentValidation y el
     /// <see cref="ValidationBehavior{TRequest, TResponse}"/> como primer paso del pipeline. Los puertos
-    /// (<c>ITenantRepository</c>, <c>IUnitOfWork</c>, <c>ITenantReadStore</c>, <c>ICurrentUser</c>) los
+    /// (<c>ITenantRepository</c>, <c>IUnitOfWork</c>, <c>ITenantReadStore</c>, <c>IAuditTrail</c>, <c>ICurrentUser</c>, <c>ITenantContext</c>) los
     /// registran Infrastructure y Presentation.
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
@@ -25,6 +25,7 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
         services.AddValidatorsFromAssembly(ApplicationAssembly.Reference, includeInternalTypes: true);
+        services.AddScoped<RequestAudit>();
         services.AddScoped<TenantMutationExecutor>();
         return services;
     }

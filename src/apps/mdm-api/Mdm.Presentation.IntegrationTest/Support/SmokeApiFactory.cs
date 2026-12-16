@@ -12,7 +12,7 @@ namespace Mdm.Presentation.IntegrationTest.Support;
 /// Arranque de la API para las pruebas de humo: autenticación de prueba y almacén de lectura falso,
 /// de modo que corren sin SQL Server ni Docker.
 /// </summary>
-public sealed class SmokeApiFactory : WebApplicationFactory<Program>
+public class SmokeApiFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {

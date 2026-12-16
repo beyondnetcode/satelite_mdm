@@ -18,7 +18,7 @@ const FALLBACK = defaultNode('MDM', '/api/mdm');
 const GENERAL: StudioConfig = {
   version: 1,
   branding: { companyName: 'Acme S.A.', productName: 'Acme Suite', logoUrl: null, brandColor: '#aa0000' },
-  nodes: [{ ...FALLBACK, dataSource: 'http', baseUrl: 'https://api.acme.example/mdm' }],
+  nodes: [{ ...FALLBACK, dataSource: 'http', baseUrl: '/api/acme/mdm' }],
   network: { profile: 'slow', latencyMs: 2500 },
 };
 
@@ -54,7 +54,7 @@ describe('resolveAppSettings: aplicación → general → omisión', () => {
 
   it('hereda de la general lo que la aplicación no fija, y el nodo es el de su módulo', () => {
     const resolved = resolveAppSettings(defaultAppConfig('MDM'), GENERAL, FALLBACK);
-    expect(resolved.node.baseUrl).toBe('https://api.acme.example/mdm');
+    expect(resolved.node.baseUrl).toBe('/api/acme/mdm');
     expect(resolved.origin).toEqual({ node: 'general', network: 'general' });
   });
 
@@ -78,8 +78,12 @@ describe('validación', () => {
 
   it.each([
     ['/api/mdm', true],
-    ['https://api.example.com/mdm', true],
     ['http://localhost:5080', true],
+    ['https://127.0.0.1:5443/mdm', true],
+    // Otro origen, aunque sea https, desviaría escrituras y el token antiforgery (MDM-SEC-14, G-681).
+    ['https://api.example.com/mdm', false],
+    ['https://localhost.evil.example/mdm', false],
+    ['https://u:p@localhost/mdm', false],
     ['http://api.example.com', false],
     ['//evil.example', false],
     ['ftp://x', false],

@@ -1,0 +1,32 @@
+namespace Mdm.Presentation.Security;
+
+/// <summary>
+/// Scope de UMS que concede cada operación (sección <c>Authorization:Scopes</c>). Provisional hasta que
+/// un ADR y el catálogo de UMS fijen los permisos de MDM (G-668, G-314). Un valor vacío impide arrancar:
+/// una política sin scope concedería la operación a cualquier portador del tenant.
+/// </summary>
+public sealed class AuthorizationScopeSettings
+{
+    public const string SectionName = "Authorization:Scopes";
+
+    public string Read { get; set; } = string.Empty;
+
+    public string Create { get; set; } = string.Empty;
+
+    public string Update { get; set; } = string.Empty;
+
+    public string Lifecycle { get; set; } = string.Empty;
+
+    /// <summary>Scope exigido por la política, o <c>null</c> si la política no exige scope.</summary>
+    public string? ScopeFor(string policy) => policy switch
+    {
+        MdmPolicies.Read => Read,
+        MdmPolicies.Create => Create,
+        MdmPolicies.Update => Update,
+        MdmPolicies.Lifecycle => Lifecycle,
+        _ => null,
+    };
+
+    public bool IsValid() =>
+        new[] { Read, Create, Update, Lifecycle }.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
+}

@@ -2,8 +2,9 @@ import { DEFAULT_BRAND_KIT, brandingKey, parseBrandingRecord, type BrandKit } fr
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MDM_SESSION_KEY, createMdmSession, findTestUser } from '../session/mdm-session.ts';
-import { TenantTheme, tenantStyleSheet } from '../studio/TenantTheme.tsx';
+import { MDM_SESSION_KEY, createMdmSession } from '../session/mdm-session.ts';
+import { findTestUser } from '../session/mdm-test-users.ts';
+import { TenantTheme, appliedTenantStyleSheet, tenantStyleSheet } from '../studio/TenantTheme.tsx';
 import { App } from './App.tsx';
 
 const ACME = { code: 'ACME', name: 'Acme Corporación' };
@@ -15,7 +16,10 @@ function signInAs(tenant = ACME) {
 }
 
 const record = (tenant: string) => parseBrandingRecord(JSON.parse(globalThis.localStorage.getItem(brandingKey(tenant)) ?? 'null'));
-const tenantStyle = () => document.getElementById('tenant-theme');
+const tenantStyle = () => {
+  const css = appliedTenantStyleSheet();
+  return css === null ? null : { textContent: css };
+};
 
 /** White labeling por tenant (D-054): Studio administra la marca y MDM la aplica sin recompilar. */
 describe('marca del tenant', () => {
@@ -128,6 +132,16 @@ describe('TenantTheme', () => {
     expect(link.getAttribute('href')).toBe('/favicon.svg');
     expect(tenantStyle()).toBeNull();
     link.remove();
+  });
+
+  it('aplica el tema por CSSOM, sin <style> en línea que la CSP bloquearía (G-674)', () => {
+    const kit = { ...DEFAULT_BRAND_KIT, palette: { ...DEFAULT_BRAND_KIT.palette, primary: '#b3261e' } };
+    const { unmount } = render(<TenantTheme kit={kit}>contenido</TenantTheme>);
+    expect(document.querySelectorAll('style')).toHaveLength(0);
+    expect(document.adoptedStyleSheets).toHaveLength(1);
+    expect(appliedTenantStyleSheet()).toContain('--md-sys-color-primary');
+    unmount();
+    expect(document.adoptedStyleSheets).toHaveLength(0);
   });
 
   it('con la marca de la plataforma no añade ninguna hoja', () => {

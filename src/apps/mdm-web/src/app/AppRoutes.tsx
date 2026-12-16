@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { TENANT_PARAM, requestedTenant, withoutTenantParam } from '../session/mdm-session.ts';
 import { useSession } from '../session/SessionContext.tsx';
+import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
 import { MdmHost } from './MdmHost.tsx';
 import { SignInPage, type SignInState } from './SignInPage.tsx';
 
@@ -29,13 +30,28 @@ function HomeRedirect() {
 }
 
 /**
+ * Lo que muestra `/acceso` en un build sin acceso de prueba (producción por omisión, G-669): nadie entra hasta integrar
+ * UMS (G-124). Sin personas de prueba ni formulario: el build no los incluye.
+ */
+function AccessUnavailable() {
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
+      <h1 className="text-headline-medium">Acceso no disponible</h1>
+      <p className="text-body-medium text-on-surface-variant">
+        Este despliegue de MDM aún no tiene inicio de sesión: llegará con la identidad de la suite (UMS).
+      </p>
+    </main>
+  );
+}
+
+/**
  * Rutas de MDM autónomo (D-051): `/acceso` es el inicio de sesión propio y `/mdm/*` es MDM. Las URLs de MDM son
  * las mismas que dentro de la Shell, para que un enlace funcione en los dos sitios.
  */
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="acceso" element={<SignInPage />} />
+      <Route path="acceso" element={MOCK_ACCESS_ENABLED ? <SignInPage /> : <AccessUnavailable />} />
       <Route path="mdm/*" element={<MdmRoute />} />
       <Route path="*" element={<HomeRedirect />} />
     </Routes>

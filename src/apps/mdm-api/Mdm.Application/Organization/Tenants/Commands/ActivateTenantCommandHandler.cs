@@ -1,6 +1,7 @@
 namespace Mdm.Application.Organization.Tenants.Commands;
 
 using Mdm.Application.Abstractions.Messaging;
+using Mdm.Application.Common;
 using Mdm.Domain.Kernel;
 
 internal sealed class ActivateTenantCommandHandler : ICommandHandler<ActivateTenantCommand, long>
@@ -14,7 +15,7 @@ internal sealed class ActivateTenantCommandHandler : ICommandHandler<ActivateTen
 
     public Task<Result<long>> Handle(ActivateTenantCommand request, CancellationToken cancellationToken) =>
         _executor.ExecuteAsync(
-            new TenantMutation(request.TenantId, request.ExpectedVersion),
+            new TenantMutation(request.TenantId, request.ExpectedVersion, AuditActions.TenantActivated, request.Reason),
             (tenant, actor) => tenant.Activate(actor),
             cancellationToken);
 }

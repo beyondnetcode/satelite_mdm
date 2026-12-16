@@ -14,6 +14,20 @@ public sealed class AuthenticationSettings
 
     public JwksSettings Jwks { get; set; } = new();
 
+    /// <summary>
+    /// Valores admitidos de la cabecera <c>typ</c> (RFC 8725 §3.11). Sin configurar: <see cref="DefaultValidTypes"/>.
+    /// UMS emite hoy <c>JWT</c> (el valor por omisión de <c>JwtSecurityTokenHandler</c>); <c>at+jwt</c>
+    /// (RFC 9068) queda admitido para cuando el perfil de token de la suite lo fije (G-667).
+    /// </summary>
+    public string[]? ValidTypes { get; set; }
+
+    /// <summary>Tipos admitidos si la configuración no los da.</summary>
+    public static IReadOnlyList<string> DefaultValidTypes { get; } = ["at+jwt", "JWT"];
+
+    /// <summary>Tipos efectivos: los configurados o, si no hay, los de omisión.</summary>
+    public IReadOnlyList<string> EffectiveValidTypes =>
+        ValidTypes is { Length: > 0 } configured ? configured : DefaultValidTypes;
+
     /// <summary>Mensaje de error si falta algún dato obligatorio; <c>null</c> si la configuración es válida.</summary>
     public string? Validate()
     {

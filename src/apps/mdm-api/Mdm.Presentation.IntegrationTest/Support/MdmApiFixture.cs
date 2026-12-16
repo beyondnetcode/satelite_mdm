@@ -28,6 +28,9 @@ public sealed class MdmApiFixture : IAsyncLifetime
     public string IssueToken(string audience = TestJwtIssuer.Audience, string? keyId = TestJwtIssuer.KeyId) =>
         _issuer.IssueToken(audience, keyId);
 
+    /// <summary>Portador a medida: p. ej. del tenant B, o sin un scope.</summary>
+    public string Issue(TokenSpec spec) => _issuer.Issue(spec);
+
     public async ValueTask InitializeAsync()
     {
         try

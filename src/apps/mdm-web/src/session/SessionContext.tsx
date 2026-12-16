@@ -1,6 +1,7 @@
 import type { SignInTenant, Site, SuiteSession } from '@suite/contracts';
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { createMdmSession, readSession, withCurrentProfile, writeSession, type MdmTestUser } from './mdm-session.ts';
+import { MOCK_ACCESS_ENABLED } from './mock-access.ts';
 
 interface Session {
   readonly session: SuiteSession | null;
@@ -15,7 +16,8 @@ const Context = createContext<Session | null>(null);
 
 /** Sesión de MDM autónomo (D-051), siempre en un tenant (D-053): se lee una vez de `sessionStorage` y se escribe al entrar, al cambiar de sede y al salir. */
 export function SessionProvider({ children }: { readonly children: ReactNode }) {
-  const [session, setSession] = useState(() => readSession(globalThis.sessionStorage));
+  // Sin acceso de prueba en el build (G-669), una sesión mock guardada no se acepta: nadie la pudo emitir.
+  const [session, setSession] = useState(() => (MOCK_ACCESS_ENABLED ? readSession(globalThis.sessionStorage) : null));
   const signIn = useCallback((user: MdmTestUser, tenant: SignInTenant, site?: Site) => {
     const next = createMdmSession(user, tenant, Date.now(), site);
     writeSession(globalThis.sessionStorage, next);

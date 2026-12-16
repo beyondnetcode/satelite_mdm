@@ -9,5 +9,6 @@ internal sealed class SuspendTenantCommandValidator : AbstractValidator<SuspendT
     {
         RuleFor(c => c.TenantId).MustBeId();
         RuleFor(c => c.ExpectedVersion).MustBeExpectedVersion();
+        RuleFor(c => c.Reason).MustBeOptionalReason();
     }
 }
