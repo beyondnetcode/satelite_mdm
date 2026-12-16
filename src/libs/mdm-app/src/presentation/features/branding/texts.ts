@@ -99,7 +99,7 @@ export const BRANDING_TEXTS = {
   typography: {
     family: 'Familia tipográfica',
     families: {
-      brand: 'Montserrat (la de la plataforma)',
+      brand: 'Inter (la de la plataforma)',
       'system-sans': 'Sans del sistema',
       humanist: 'Humanista del sistema',
       serif: 'Serif del sistema',

@@ -3,6 +3,6 @@
  * Color de `surface` en cada esquema para `<meta name="theme-color">` (anexo A1 §9.3).
  */
 export const THEME_COLOR = {
-  light: '#f8f9ff',
-  dark: '#111418',
+  light: '#f6f9fe',
+  dark: '#0d1628',
 } as const;

@@ -49,7 +49,7 @@ interface FilterChipStyleOptions {
  */
 export function filterChipStyles({ applied, containerHeight = 32, leadingIcon = applied, trailingIcon = true }: FilterChipStyleOptions): string {
   return joinClasses(
-    'state-layer target-48 inline-flex cursor-pointer items-center gap-2 rounded-sm text-label-large',
+    'state-layer target-48 inline-flex cursor-pointer items-center gap-2 rounded-full text-label-large',
     chipHeightClass(containerHeight),
     leadingIcon ? 'pl-2' : 'pl-4',
     trailingIcon ? 'pr-2' : 'pr-4',

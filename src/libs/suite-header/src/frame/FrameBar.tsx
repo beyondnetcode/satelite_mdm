@@ -133,7 +133,7 @@ interface BarProps {
 /**
  * Top app bar small de 64 dp. Desde `medium` es la cabecera de la suite (ADR-0245 D4.1), en este orden fijo:
  * conmutador de sistemas, marca, sistema actual, perfil y sede, [campana], ayuda y menú de usuario, sobre
- * `surface-container` y sin sombra. En `compact` sus extremos los pinta la pantalla si se registra (menú o «Volver»,
+ * `surface-container` (el lienzo de Drive con la «Superficie suave» de la guía Doukast, D-055) y sin sombra. En `compact` sus extremos los pinta la pantalla si se registra (menú o «Volver»,
  * título y acciones) y la barra conserva «Ayuda» y la cuenta (WCAG 3.2.6); el conmutador va entonces en el cajón.
  * Sin `portalLink` no hay conmutador: la marca es la salida al portal. En `compact` el fondo cambia con el
  * desplazamiento en 200 ms (UI-04); con movimiento reducido es instantáneo.

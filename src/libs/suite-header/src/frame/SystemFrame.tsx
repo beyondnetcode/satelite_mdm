@@ -16,6 +16,18 @@ const NEVER = (): boolean => false;
 const WHOLE_PATH = (pathname: string): string => pathname;
 
 /**
+ * Lienzo y hoja de contenido por anchura (D-055). En compact, el contenido va a sangre sobre `surface`. Desde medium, el
+ * lienzo de Google Drive: barra y riel sobre `surface-container` (la «Superficie suave» de la guía Doukast) y el contenido
+ * en una hoja `surface` (el «Fondo») de esquina grande. La hoja conserva `surface` para que los campos, las cabeceras
+ * fijas y las barras de acción, que se pintan sobre `surface`, sigan encajando sin cambios.
+ */
+const MAIN = 'min-w-0 flex-1 px-4 pb-24 outline-none medium:px-6 expanded:pb-6';
+const COMPACT_SHEET = `${MAIN} pt-2`;
+const WIDE_SHEET = `${MAIN} mr-4 mb-4 min-h-dvh rounded-xl bg-surface pt-4`;
+const layoutOf = (compact: boolean) =>
+  compact ? { canvas: 'relative min-h-dvh bg-surface text-on-surface', sheet: COMPACT_SHEET } : { canvas: 'relative min-h-dvh bg-surface-container text-on-surface', sheet: WIDE_SHEET };
+
+/**
  * Marco común de un sistema de la suite (ADR-0245 D4.1, ADR-0110 §2.7, D-021, D-036, D-080): la cabecera común y la
  * navegación local que aporta cada sistema, adaptadas a la clase de tamaño de ventana de M3:
  * - `expanded` o mayor: cabecera de la suite + menú de 256 dp (D-994) con el FAB extendido, plegable a 96 dp con el botón
@@ -55,7 +67,7 @@ export function SystemFrame(props: SystemFrameProps) {
 
   return (
     <SystemFrameContext value={controls}>
-      <div className="relative min-h-dvh bg-surface text-on-surface">
+      <div className={layoutOf(compact).canvas}>
         <div ref={sentinel} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 h-px w-px" />
         <a
           href="#contenido"
@@ -93,7 +105,9 @@ export function SystemFrame(props: SystemFrameProps) {
               onMenu={() => setMenuOpen(true)}
             />
           )}
-          <main ref={main} id="contenido" tabIndex={-1} className="min-w-0 flex-1 px-4 pt-2 pb-24 outline-none medium:px-6 expanded:pb-6">
+          {/* Desde medium, el lienzo de Google Drive con los colores Doukast (D-055): la «Superficie suave» (`surface-container`)
+              compartida por la barra y el riel, y el contenido en una hoja «Fondo» (`surface`) de esquina grande. */}
+          <main ref={main} id="contenido" tabIndex={-1} className={layoutOf(compact).sheet}>
             {children}
             {footer !== undefined && <footer className="mt-10 text-body-small text-on-surface-variant">{footer}</footer>}
           </main>

@@ -29,7 +29,8 @@
  * croma que M3 da a la paleta primaria, y con los tonos canónicos de M3 para los cuatro roles (claro 40, 100, 90 y
  * 10; oscuro 80, 20, 30 y 90). Su rampa se genera aquí (`md.ref.palette.success`) y los alias la referencian. Se
  * sustituirá cuando ADR-0228 se acepte.
- * `brand` es el color de marca FIJO en ambos esquemas (anexo A1 §11.4, G-196).
+ * `brand` es el color de marca FIJO en ambos esquemas (anexo A1 §11.4, G-196): el panel oscuro de Doukast `#14233d`.
+ * `highlight` es el dorado titular de Doukast `#e2c58a`, también fijo: solo como acento sobre `brand` (D-055).
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -37,7 +38,8 @@ import StyleDictionary from 'style-dictionary';
 import { runnerImport } from 'vite';
 
 const CHECK = process.argv.includes('--check');
-const SEED = '#0f3e67';
+// Acento de la guía de look & feel Doukast Code (D-055): azul vivo, en la variante Vibrant de M3 para no apagarlo.
+const SEED = '#185edf';
 const ROOT = resolve(import.meta.dirname, '..');
 const TOKENS = resolve(ROOT, 'tokens');
 const SRC = resolve(ROOT, 'src');
@@ -46,7 +48,7 @@ const TONES = [0, 4, 6, 10, 12, 17, 20, 22, 24, 25, 30, 35, 40, 50, 60, 70, 80, 
 // `@material/material-color-utilities` publica ESM sin extensiones y Node no lo resuelve de forma nativa:
 // se carga con el ejecutor de módulos de Vite.
 const { module: m } = await runnerImport('@material/material-color-utilities');
-const { Hct, SchemeTonalSpot, MaterialDynamicColors, TonalPalette, argbFromHex, hexFromArgb } = m;
+const { Hct, SchemeVibrant, MaterialDynamicColors, TonalPalette, argbFromHex, hexFromArgb } = m;
 
 /** Rol M3 (nombre en MaterialDynamicColors) que el script verifica contra los alias de color. */
 const ROLES = [
@@ -61,7 +63,7 @@ const ROLES = [
 const kebab = (name) => name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 
 // ---------------------------------------------------------------- 1. Rampa tonal (nivel Global)
-const seedScheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(SEED)), false, 0);
+const seedScheme = new SchemeVibrant(Hct.fromInt(argbFromHex(SEED)), false, 0);
 const palettes = {
   primary: seedScheme.primaryPalette,
   secondary: seedScheme.secondaryPalette,
@@ -73,7 +75,7 @@ const palettes = {
   success: TonalPalette.fromHueAndChroma(142, 36),
 };
 const palette = {
-  $description: `Rampas tonales generadas desde la semilla ${SEED} con HCT (variante TonalSpot, D-023); \`success\`, desde tono 142 y croma 36 (provisional, UI-02, G-231). No editar a mano: la regenera build-tokens.mjs.`,
+  $description: `Rampas tonales generadas desde la semilla ${SEED} con HCT (variante Vibrant, D-055); \`success\`, desde tono 142 y croma 36 (provisional, UI-02, G-231). No editar a mano: la regenera build-tokens.mjs.`,
 };
 for (const [name, tonal] of Object.entries(palettes)) {
   palette[name] = Object.fromEntries(TONES.map((tone) => [String(tone), { $value: hexFromArgb(tonal.tone(tone)), $type: 'color' }]));
@@ -152,10 +154,17 @@ const dark = await build('dark', [{ destination: 'colors', format: 'sil/css-decl
 function declared(output) {
   return new Map([...output.matchAll(/--md-sys-color-([a-z-]+): (#[0-9a-f]{6});/g)].map(([, name, value]) => [name, value]));
 }
+// Roles que la guía Doukast Code fija con un valor literal (D-055): el look & feel manda sobre la rampa, así que no se
+// comparan con M3. Su legibilidad la vigila `contrast.test.ts`. El resto sigue anclado a la semilla.
+const doukastRoles = (mode) => {
+  const json = JSON.parse(readFileSync(resolve(TOKENS, `alias/color.${mode}.json`), 'utf8'));
+  return new Set(Object.entries(json.md.sys.color).filter(([, token]) => token.$value.startsWith('#')).map(([name]) => name));
+};
 for (const [mode, output] of [['light', light.get('colors')], ['dark', dark.get('colors')]]) {
-  const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(SEED)), mode === 'dark', 0);
+  const scheme = new SchemeVibrant(Hct.fromInt(argbFromHex(SEED)), mode === 'dark', 0);
   const tokens = declared(output);
-  for (const role of ROLES) {
+  const fixed = doukastRoles(mode);
+  for (const role of ROLES.filter((name) => !fixed.has(kebab(name)))) {
     const expected = hexFromArgb(MaterialDynamicColors[role].getArgb(scheme));
     const actual = tokens.get(kebab(role));
     if (actual !== expected) throw new Error(`El rol ${kebab(role)} (${mode}) vale ${actual} y M3 calcula ${expected}: corrige tokens/alias/color.${mode}.json`);
@@ -170,7 +179,7 @@ const generated = (what) =>
 outputs.set(
   resolve(SRC, 'colors.generated.css'),
   generated(
-    `Roles de color de M3 desde la semilla ${SEED} (D-023): claro, oscuro por el sistema y oscuro explícito.\n * success: PROVISIONAL, croma 36 (desviación local de ADR-0228 §2.6, UI-02, G-231). warning: provisional de ADR-0228 §2.6 (Borrador, G-123).\n * brand, on-brand y on-brand-variant: color de marca FIJO en ambos esquemas (anexo A1 §11.4, G-196).`,
+    `Roles de color de M3 desde la semilla ${SEED}; superficies, texto, borde y acento fijados por la guía Doukast Code (D-055): claro, oscuro por el sistema y oscuro explícito.\n * success: PROVISIONAL, croma 36 (desviación local de ADR-0228 §2.6, UI-02, G-231). warning: provisional de ADR-0228 §2.6 (Borrador, G-123).\n * brand, on-brand y on-brand-variant: color de marca FIJO en ambos esquemas (anexo A1 §11.4, G-196).`,
   ) +
     `:root,\n:root[data-theme='light'] {\n  color-scheme: light;\n${light.get('colors')}\n}\n\n` +
     `@media (prefers-color-scheme: dark) {\n  :root:not([data-theme='light']) {\n    color-scheme: dark;\n${indent(dark.get('colors'), 2)}\n  }\n}\n\n` +

@@ -33,11 +33,11 @@ describe('tema en tiempo de ejecución (white labeling, D-054)', () => {
     expect(themeStyleSheet(theme)).toBe('');
   });
 
-  it('con la semilla de la plataforma calcula exactamente los roles de la hoja generada (mismo algoritmo)', () => {
+  it('con una semilla propia emite el esquema completo de M3; la paleta literal de Doukast (D-055) es solo de la plataforma', () => {
     const { light } = compileTheme(withSeeds({ primary: PLATFORM_SEED }));
-    for (const [name, value] of Object.entries(light)) expect(value, name).toBe(lightBlock.get(name));
     expect(Object.keys(light)).toHaveLength(35);
     expect(platformColors().light['--md-sys-color-primary']).toBe(lightBlock.get('--md-sys-color-primary'));
+    expect(platformColors().light['--md-sys-color-surface']).toBe('#f6f9fe');
   });
 
   it('los colores de la plataforma de cada esquema son exactamente los de la hoja generada (para la vista previa)', () => {
