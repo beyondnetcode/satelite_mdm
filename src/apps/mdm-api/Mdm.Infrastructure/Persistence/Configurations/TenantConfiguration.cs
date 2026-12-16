@@ -31,6 +31,9 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<TenantRecor
         builder.HasKey(x => x.Id).HasName("PK_Tenants");
         builder.Property(x => x.Id).ValueGeneratedNever();
 
+        // ADR-0010 capa 1: discriminador del tenant de la suite, obligatorio.
+        builder.Property(x => x.OwnerTenantId).IsRequired();
+
         builder.Property(x => x.Code).HasMaxLength(DomainCode.MaxLength).UseCollation(MdmDbContext.Collation).IsRequired();
         builder.Property(x => x.Name).HasMaxLength(DomainName.MaxLength).UseCollation(MdmDbContext.Collation).IsRequired();
         builder.Property(x => x.OrganizationTypeId).IsRequired();
@@ -53,6 +56,9 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<TenantRecor
 
         // Ruta del listado: filtro por estado ordenado por código.
         builder.HasIndex(x => new { x.StatusId, x.Code }).HasDatabaseName("IX_Tenants_StatusId_Code");
+
+        // Ruta del filtro global por tenant (ADR-0010): toda consulta empieza por el dueño.
+        builder.HasIndex(x => new { x.OwnerTenantId, x.Code }).HasDatabaseName("IX_Tenants_OwnerTenantId_Code");
 
         // Soporte de la FK a la matriz y de «las filiales de este tenant».
         builder.HasIndex(x => x.ParentTenantId).HasDatabaseName("IX_Tenants_ParentTenantId");

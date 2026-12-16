@@ -111,11 +111,18 @@ export interface FieldProblem {
 const HEX_COLOR = /^#[0-9a-f]{6}$/iu;
 const SAME_ORIGIN_PATH = /^\/[A-Za-z0-9._~\-/]*$/u;
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * Base admitida para el nodo de datos: una ruta del mismo origen (`/api/…`) o, para desarrollo, el propio equipo
+ * (`http(s)://localhost`). NO cualquier `https`: quien edite la configuración podría desviar a un origen suyo las
+ * escrituras de sus colegas y el token antiforgery (MDM-SEC-14, G-681). Otro origen exigirá una lista blanca del servidor.
+ */
 export function isBaseUrl(value: string): boolean {
   if (SAME_ORIGIN_PATH.test(value) && !value.includes('//')) return true;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' || (url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1'));
+    return (url.protocol === 'http:' || url.protocol === 'https:') && LOOPBACK_HOSTS.has(url.hostname) && url.username === '' && url.password === '';
   } catch {
     return false;
   }
@@ -147,7 +154,7 @@ export function validateBranding(branding: TenantBranding): readonly FieldProble
 
 export function validateNode(node: CommunicationNode): readonly FieldProblem[] {
   const problems: FieldProblem[] = [];
-  if (!isBaseUrl(node.baseUrl)) problems.push({ field: 'baseUrl', message: 'Usa una ruta del mismo origen (/api/…) o una dirección https.' });
+  if (!isBaseUrl(node.baseUrl)) problems.push({ field: 'baseUrl', message: 'Usa una ruta del mismo origen (/api/…); otro origen no se admite.' });
   if (!Number.isInteger(node.timeoutMs) || node.timeoutMs < TIMEOUT_RANGE.min || node.timeoutMs > TIMEOUT_RANGE.max) {
     problems.push({ field: 'timeoutMs', message: 'Usa entre 1 000 y 120 000 milisegundos.' });
   }

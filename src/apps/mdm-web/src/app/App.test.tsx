@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { MDM_SESSION_KEY, createMdmSession, findTestUser, readSession } from '../session/mdm-session.ts';
+import { MDM_SESSION_KEY, createMdmSession, readSession } from '../session/mdm-session.ts';
+import { findTestUser } from '../session/mdm-test-users.ts';
 import { App } from './App.tsx';
 
 /** MDM autónomo (D-051): entra y funciona sin la Shell de la suite. */

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Mdm.Domain.Kernel;
+using Mdm.Presentation.Security;
 
 namespace Mdm.Presentation.Http;
 
@@ -27,6 +29,12 @@ public static class Problems
                 "Error inesperado",
                 "El servidor no pudo completar la operación.");
             return Create(http, spec);
+        }
+
+        if (error is DomainErrors.Tenant.CodeNotUnique or DomainErrors.Tenant.CompanyReferenceNotUnique)
+        {
+            // Un 409 de unicidad revela que el código o la referencia ya existen: se registra (MDM-SEC-09).
+            SecurityEvents.UniquenessConflict(http, error);
         }
 
         var problem = Build(http, spec);

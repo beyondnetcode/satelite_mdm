@@ -1,0 +1,15 @@
+# Configuración de gitleaks de organizacion-mdm (G-683). La usan `scripts/verify-local.sh` (gate `secrets`)
+# y el hook de pre-push, que hasta ahora apuntaban a este archivo sin que existiera.
+#
+# Extiende las reglas por defecto de gitleaks: no las reduce ni las sustituye.
+#
+# Lista blanca: VACÍA a propósito. Barrido del árbol el 2026-12-16 (gitleaks 8.30.1, reglas por defecto):
+# 0 hallazgos. Las claves de prueba de las pruebas de integración (RSA de TestJwtIssuer) se generan en memoria
+# en cada ejecución y no se versionan. Si un fixture de prueba documentado llegara a necesitar excepción, se
+# añade aquí por ruta exacta y regla, con su justificación y su gap en GAPS.md; nunca por directorio entero
+# ni por patrón genérico.
+
+title = "organizacion-mdm"
+
+[extend]
+useDefault = true

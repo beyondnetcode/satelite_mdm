@@ -7,7 +7,7 @@
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
 Mdm.Domain.Test 62
-Mdm.Application.Test 159
-Mdm.Infrastructure.Test 21
-Mdm.Infrastructure.IntegrationTest 21
-Mdm.Presentation.IntegrationTest 112
+Mdm.Application.Test 169
+Mdm.Infrastructure.Test 35
+Mdm.Infrastructure.IntegrationTest 24
+Mdm.Presentation.IntegrationTest 186

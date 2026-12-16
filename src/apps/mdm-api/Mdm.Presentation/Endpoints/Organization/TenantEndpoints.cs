@@ -6,6 +6,7 @@ using Mdm.Application.Organization.Tenants.Queries;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Organization.Tenant;
 using Mdm.Presentation.Http;
+using Mdm.Presentation.Security;
 
 namespace Mdm.Presentation.Endpoints.Organization;
 
@@ -23,14 +24,18 @@ internal static class TenantEndpoints
 
     public static RouteGroupBuilder MapTenantEndpoints(this RouteGroupBuilder api)
     {
+        // Cada operación exige su política (MDM-SEC-02); el tenant lo filtra la persistencia (ADR-0010).
         var tenants = api.MapGroup("/tenants").WithTags("Tenants");
-        tenants.MapGet("/", ListAsync);
-        tenants.MapGet("/{id:guid}", GetAsync);
-        tenants.MapPost("/", CreateAsync);
-        tenants.MapPut("/{id:guid}", UpdateAsync);
-        tenants.MapPost("/{id:guid}/suspend", ([AsParameters] TenantCall c) => ActAsync(c, TenantAction.Suspend));
-        tenants.MapPost("/{id:guid}/activate", ([AsParameters] TenantCall c) => ActAsync(c, TenantAction.Activate));
-        tenants.MapDelete("/{id:guid}", ([AsParameters] TenantCall c) => ActAsync(c, TenantAction.Archive));
+        tenants.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.Read);
+        tenants.MapGet("/{id:guid}", GetAsync).RequireAuthorization(MdmPolicies.Read);
+        tenants.MapPost("/", CreateAsync).RequireAuthorization(MdmPolicies.Create).RequireRateLimiting(HttpHardening.CreatePolicy);
+        tenants.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(MdmPolicies.Update);
+        tenants.MapPost("/{id:guid}/suspend", ([AsParameters] TenantCall c, [FromBody] ActionRequest? body) => ActAsync(c, TenantAction.Suspend, body))
+            .RequireAuthorization(MdmPolicies.Lifecycle);
+        tenants.MapPost("/{id:guid}/activate", ([AsParameters] TenantCall c, [FromBody] ActionRequest? body) => ActAsync(c, TenantAction.Activate, body))
+            .RequireAuthorization(MdmPolicies.Lifecycle);
+        tenants.MapDelete("/{id:guid}", ([AsParameters] TenantCall c, [FromBody] ActionRequest? body) => ActAsync(c, TenantAction.Archive, body))
+            .RequireAuthorization(MdmPolicies.Lifecycle);
         return api;
     }
 
@@ -96,8 +101,8 @@ internal static class TenantEndpoints
         return updated.ToNoContent(c.Http);
     }
 
-    // E-05, E-06, E-07. El cuerpo opcional { reason } se ignora: el dominio solo lo registra en la bitácora de sede.
-    private static async Task<IResult> ActAsync(TenantCall c, TenantAction action)
+    // E-05, E-06, E-07. El cuerpo opcional { reason } queda en la pista de auditoría (MDM-SEC-05).
+    private static async Task<IResult> ActAsync(TenantCall c, TenantAction action, ActionRequest? body)
     {
         var precondition = ETags.ReadIfMatch(c.Http);
         if (precondition.Failure is not null)
@@ -105,11 +110,12 @@ internal static class TenantEndpoints
             return precondition.Failure;
         }
 
+        var reason = body?.Reason;
         var outcome = action switch
         {
-            TenantAction.Suspend => await c.Sender.Send(new SuspendTenantCommand(c.Id, precondition.Version), c.Ct).ConfigureAwait(false),
-            TenantAction.Activate => await c.Sender.Send(new ActivateTenantCommand(c.Id, precondition.Version), c.Ct).ConfigureAwait(false),
-            _ => await c.Sender.Send(new ArchiveTenantCommand(c.Id, precondition.Version), c.Ct).ConfigureAwait(false),
+            TenantAction.Suspend => await c.Sender.Send(new SuspendTenantCommand(c.Id, precondition.Version, reason), c.Ct).ConfigureAwait(false),
+            TenantAction.Activate => await c.Sender.Send(new ActivateTenantCommand(c.Id, precondition.Version, reason), c.Ct).ConfigureAwait(false),
+            _ => await c.Sender.Send(new ArchiveTenantCommand(c.Id, precondition.Version, reason), c.Ct).ConfigureAwait(false),
         };
 
         return outcome.ToNoContent(c.Http);

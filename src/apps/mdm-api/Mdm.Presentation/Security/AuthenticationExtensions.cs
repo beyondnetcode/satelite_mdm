@@ -8,12 +8,16 @@ using Mdm.Application.Common;
 
 namespace Mdm.Presentation.Security;
 
-/// <summary>Autenticación del portador RS256 de UMS y política por defecto «usuario autenticado» (ADR-0157, ADR-0230).</summary>
+/// <summary>
+/// Autenticación del portador RS256 de UMS (ADR-0157, ADR-0230), tenant del portador (ADR-0010) y
+/// políticas de autorización por operación (MDM-SEC-02).
+/// </summary>
 public static class AuthenticationExtensions
 {
     /// <summary>
-    /// Registra JwtBearer contra el JWKS configurado y exige usuario autenticado en todo endpoint que no
-    /// declare lo contrario (<c>FallbackPolicy</c>). La autorización por permiso no existe aún (G-314).
+    /// Registra JwtBearer contra el JWKS configurado. Todo endpoint que no declare lo contrario exige usuario
+    /// autenticado con un <c>tenant_id</c> válido (<c>FallbackPolicy</c>); los del maestro exigen además el
+    /// scope de su operación (<see cref="MdmPolicies"/>). El mapa de scopes es provisional (G-668).
     /// El gestor del JWKS se registra con <c>TryAdd</c>: una prueba puede sustituirlo.
     /// </summary>
     public static IServiceCollection AddMdmAuthentication(this IServiceCollection services, IHostEnvironment environment)
@@ -32,14 +36,34 @@ public static class AuthenticationExtensions
         services.TryAddSingleton<JwksSigningKeyResolver>();
         services.AddSingleton<IConfigureOptions<JwtBearerOptions>, JwtBearerOptionsSetup>();
 
+        services.AddHostedService<JwksWarmupService>();
+
+        services.AddOptions<AuthorizationScopeSettings>()
+            .BindConfiguration(AuthorizationScopeSettings.SectionName)
+            .Validate(s => s.IsValid(), "Falta el scope de alguna operación en 'Authorization:Scopes:*'.")
+            .ValidateOnStart();
+        services.AddSingleton<IAuthorizationHandler, TenantScopeAuthorizationHandler>();
+        services.AddSingleton<IAuthorizationMiddlewareResultHandler, SecurityEventsAuthorizationResultHandler>();
+
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
-        services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+        var authorization = services.AddAuthorizationBuilder()
+            .SetFallbackPolicy(PolicyFor(MdmPolicies.Tenant));
+        foreach (var policy in new[] { MdmPolicies.Tenant, MdmPolicies.Read, MdmPolicies.Create, MdmPolicies.Update, MdmPolicies.Lifecycle })
+        {
+            authorization.AddPolicy(policy, PolicyFor(policy));
+        }
 
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+        services.AddScoped<ITenantContext, HttpContextTenantContext>();
         return services;
     }
+
+    private static AuthorizationPolicy PolicyFor(string policy) =>
+        new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .AddRequirements(new TenantScopeRequirement(policy))
+            .Build();
 
     private static ConfigurationManager<JsonWebKeySet> CreateJwksManager(JwksSettings settings, bool allowHttp) =>
         new(settings.Url, new JwksConfigurationRetriever(), new HttpDocumentRetriever { RequireHttps = !allowHttp })

@@ -20,7 +20,7 @@ export const CONFIGURATION_TEXTS = {
     mock: 'Simulador (datos de prueba)',
     http: 'API del tenant',
     baseUrl: 'Base del gateway',
-    baseUrlHelp: 'Una ruta del mismo origen (/api/mdm) o una dirección https.',
+    baseUrlHelp: 'Una ruta del mismo origen (/api/mdm); otro origen no se admite.',
     timeout: 'Tiempo de espera (ms)',
     retry: 'Reintentar lecturas fallidas',
     retryHelp: 'Con la política común de reintentos.',

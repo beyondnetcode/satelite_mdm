@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { SECURITY_HEADERS } from './security-headers.ts';
+import { CSP_META, SECURITY_HEADERS } from './security-headers.ts';
 // eslint-disable-next-line @nx/enforce-module-boundaries -- la configuración de Vite se carga en Node antes de que existan los alias del espacio de trabajo.
 import { THEME_COLOR } from '../../libs/ui-tokens/src/theme-color.generated.ts';
 
@@ -23,9 +23,22 @@ function themeColor(): Plugin {
   };
 }
 
+/**
+ * La CSP viaja dentro del build (`<meta http-equiv>` al inicio del <head>): rige en cualquier alojamiento del
+ * estático, emita o no la cabecera (MDM-SEC-08, G-674). Solo en `build`: el servidor de desarrollo inyecta scripts
+ * en línea para la recarga en caliente. `scripts/build-seguro.mjs` comprueba el resultado en `dist/`.
+ */
+function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'mdm-csp-meta',
+    apply: 'build',
+    transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP_META }, injectTo: 'head-prepend' }],
+  };
+}
+
 export default defineConfig({
   root: import.meta.dirname,
-  plugins: [react(), tailwindcss(), themeColor()],
+  plugins: [react(), tailwindcss(), themeColor(), contentSecurityPolicy()],
   resolve: {
     alias: {
       // Las entradas `/testing` van antes que su librería: el alias se resuelve por prefijo.

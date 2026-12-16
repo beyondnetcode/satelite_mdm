@@ -81,15 +81,21 @@ public sealed class TenantLifecycleE2ETest(MdmApiFixture fixture) : EndToEndTest
     }
 
     [Fact]
-    public async Task El_cuerpo_reason_de_las_acciones_de_organizacion_se_ignora()
+    public async Task El_motivo_de_las_acciones_de_organizacion_queda_en_la_pista_de_auditoria()
     {
         RequireApi();
         var org = await CreateTenantAsync();
 
         await ActAsync(org, new Step(HttpMethod.Post, "/suspend", new { reason = "mantenimiento" }));
-        await ActAsync(org, new Step(HttpMethod.Post, "/activate", new { reason = new string('x', 900) }));
+        using var tooLong = await WriteAsync(org, new Step(HttpMethod.Post, "/activate", new { reason = new string('x', 900) }));
+        await ActAsync(org, new Step(HttpMethod.Post, "/activate"));
 
+        await ShouldBeProblemAsync(tooLong, HttpStatusCode.BadRequest, "validation.failed");
         (await StatusOfAsync(org)).Should().Be("Active");
+        var trail = await AuditTrailOfAsync(org);
+        trail.Select(a => (a.Action, a.Reason)).Should().Equal(
+            ("tenant.created", null), ("tenant.suspended", "mantenimiento"), ("tenant.activated", null));
+        trail.Should().OnlyContain(a => a.OwnerTenantId == TestJwtIssuer.TenantA && a.ActorId == "usuario-de-prueba");
     }
 
     [Fact]
@@ -98,7 +104,7 @@ public sealed class TenantLifecycleE2ETest(MdmApiFixture fixture) : EndToEndTest
         RequireApi();
         var suspended = await CreateTenantAsync();
         await ActAsync(suspended, new Step(HttpMethod.Post, "/suspend"));
-        var archived = await CreateTenantAsync();
+        var archived = await CreateTenantAsync(NewCode("A"));
         await ActAsync(archived, new Step(HttpMethod.Delete, string.Empty));
 
         using var onSuspended = await WriteAsync(suspended, new Step(HttpMethod.Post, "/branches", new { code = "S1", name = "Sede" }));

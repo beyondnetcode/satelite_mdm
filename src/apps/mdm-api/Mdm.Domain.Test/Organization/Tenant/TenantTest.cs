@@ -26,7 +26,7 @@ public sealed class TenantTest
         var tenant = result.Value;
         tenant.TenantId.GetValue().Should().Be(id.GetValue());
         tenant.Id.GetValue().Should().Be(id.GetValue(), "la identidad de la shell coincide con la del maestro");
-        tenant.Code.GetValue().Should().Be("ORG_SA");
+        tenant.Code.GetValue().Should().Be("ORGANIZACION_SA");
         tenant.Status.Should().Be(TenantStatus.Active);
         tenant.Type.Should().Be(OrganizationType.INTERNAL);
         tenant.Version.Should().Be(1);
@@ -34,7 +34,7 @@ public sealed class TenantTest
         tenant.Branches.Should().BeEmpty();
         tenant.Audit.GetValue().CreatedBy.Should().Be(Actor.GetValue());
         tenant.DomainEvents.GetUncommittedChanges().Should().ContainSingle()
-            .Which.Should().BeEquivalentTo(new { TenantId = id.GetValue(), Version = 1L, Code = "ORG_SA" });
+            .Which.Should().BeEquivalentTo(new { TenantId = id.GetValue(), Version = 1L, Code = "ORGANIZACION_SA" });
     }
 
     [Fact]

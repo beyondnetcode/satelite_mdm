@@ -21,7 +21,7 @@ internal sealed class UpdateTenantCommandHandler : ICommandHandler<UpdateTenantC
 
     public Task<Result<long>> Handle(UpdateTenantCommand request, CancellationToken cancellationToken) =>
         _executor.ExecuteAsync(
-            new TenantMutation(request.TenantId, request.ExpectedVersion),
+            new TenantMutation(request.TenantId, request.ExpectedVersion, AuditActions.TenantUpdated),
             async (tenant, actor) => await ApplyAsync(request, (tenant, actor), cancellationToken).ConfigureAwait(false),
             cancellationToken);
 

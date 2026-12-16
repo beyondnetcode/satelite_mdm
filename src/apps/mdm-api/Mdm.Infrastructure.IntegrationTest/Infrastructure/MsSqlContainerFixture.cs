@@ -51,15 +51,22 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
         }
     }
 
-    /// <summary>Un contexto nuevo (cada uno con su propio rastreo, como dos solicitudes distintas).</summary>
-    public MdmDbContext CreateContext() =>
+    /// <summary>Tenant de la suite con el que trabajan las pruebas salvo que pidan otro (ADR-0010).</summary>
+    public static readonly Guid DefaultTenant = Guid.Parse("a1a1a1a1-0000-0000-0000-00000000000a");
+
+    /// <summary>
+    /// Un contexto nuevo (cada uno con su propio rastreo, como dos solicitudes distintas) que actúa en nombre
+    /// del tenant indicado, como lo haría una petición con ese <c>tenant_id</c> en el portador.
+    /// </summary>
+    public MdmDbContext CreateContext(Guid? tenant = null) =>
         new(new DbContextOptionsBuilder<MdmDbContext>()
             .UseSqlServer(ConnectionString, sql =>
             {
                 sql.MigrationsAssembly(DependencyInjection.MigrationsAssembly);
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", MdmDbContext.Schema);
             })
-            .Options);
+            .Options,
+            new FixedTenantContext(tenant ?? DefaultTenant));
 
     /// <summary>
     /// Inserta una sede por SQL directo, como lo haría otro escritor, para provocar el choque con
@@ -75,6 +82,11 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
                 (Id, TenantId, Code, Name, IsActive, IsClosed, CreatedBy, CreatedAt, AuditTimeSpan)
             VALUES ({Guid.NewGuid()}, {tenantId}, {code}, {"Sede " + code}, 1, 0, {"otro-escritor"}, {now}, {"0"})
             """);
+    }
+
+    private sealed class FixedTenantContext(Guid tenant) : Mdm.Application.Common.ITenantContext
+    {
+        public Guid? TenantId => tenant;
     }
 
     private static string FirstLine(string message) => message.Split('\n', 2)[0].Trim();

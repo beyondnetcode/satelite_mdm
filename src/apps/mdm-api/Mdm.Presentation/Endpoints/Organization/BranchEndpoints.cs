@@ -6,6 +6,7 @@ using Mdm.Application.Organization.DTOs;
 using Mdm.Application.Organization.Tenants.Queries;
 using Mdm.Domain.Kernel;
 using Mdm.Presentation.Http;
+using Mdm.Presentation.Security;
 
 namespace Mdm.Presentation.Endpoints.Organization;
 
@@ -22,13 +23,16 @@ internal static class BranchEndpoints
     public static RouteGroupBuilder MapBranchEndpoints(this RouteGroupBuilder api)
     {
         var branches = api.MapGroup("/tenants/{id:guid}/branches").WithTags("Branches");
-        branches.MapGet("/", ListAsync);
-        branches.MapGet("/{branchId:guid}", GetAsync);
-        branches.MapPost("/", AddAsync);
-        branches.MapPut("/{branchId:guid}", UpdateAsync);
-        branches.MapPost("/{branchId:guid}/deactivate", ([AsParameters] BranchCall c, [FromBody] ActionRequest? body) => ActAsync(c, BranchAction.Deactivate, body));
-        branches.MapPost("/{branchId:guid}/reactivate", ([AsParameters] BranchCall c, [FromBody] ActionRequest? body) => ActAsync(c, BranchAction.Reactivate, body));
-        branches.MapDelete("/{branchId:guid}", ([AsParameters] BranchCall c, [FromBody] ActionRequest? body) => ActAsync(c, BranchAction.Close, body));
+        branches.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.Read);
+        branches.MapGet("/{branchId:guid}", GetAsync).RequireAuthorization(MdmPolicies.Read);
+        branches.MapPost("/", AddAsync).RequireAuthorization(MdmPolicies.Update);
+        branches.MapPut("/{branchId:guid}", UpdateAsync).RequireAuthorization(MdmPolicies.Update);
+        branches.MapPost("/{branchId:guid}/deactivate", ([AsParameters] BranchCall c, [FromBody] ActionRequest? body) => ActAsync(c, BranchAction.Deactivate, body))
+            .RequireAuthorization(MdmPolicies.Lifecycle);
+        branches.MapPost("/{branchId:guid}/reactivate", ([AsParameters] BranchCall c, [FromBody] ActionRequest? body) => ActAsync(c, BranchAction.Reactivate, body))
+            .RequireAuthorization(MdmPolicies.Lifecycle);
+        branches.MapDelete("/{branchId:guid}", ([AsParameters] BranchCall c, [FromBody] ActionRequest? body) => ActAsync(c, BranchAction.Close, body))
+            .RequireAuthorization(MdmPolicies.Lifecycle);
         return api;
     }
 

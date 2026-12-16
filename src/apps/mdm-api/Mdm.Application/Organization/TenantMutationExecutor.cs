@@ -7,8 +7,16 @@ using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Organization.Tenant;
 using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
-/// <summary>Qué agregado se modifica y con qué versión esperaba verlo el cliente (If-Match).</summary>
-internal readonly record struct TenantMutation(Guid TenantId, long ExpectedVersion);
+/// <summary>
+/// Qué agregado se modifica, con qué versión esperaba verlo el cliente (If-Match) y qué asiento deja en
+/// la pista de auditoría: la acción, la sede si la hay y el motivo declarado.
+/// </summary>
+internal readonly record struct TenantMutation(
+    Guid TenantId,
+    long ExpectedVersion,
+    string AuditAction,
+    string? Reason = null,
+    Guid? BranchId = null);
 
 /// <summary>
 /// Secuencia común de todo comando que modifica un tenant o sus sedes: actor autenticado, carga,
@@ -19,13 +27,13 @@ internal sealed class TenantMutationExecutor
 {
     private readonly ITenantRepository _tenants;
     private readonly IUnitOfWork _unitOfWork;
-    private readonly ICurrentUser _currentUser;
+    private readonly RequestAudit _audit;
 
-    public TenantMutationExecutor(ITenantRepository tenants, IUnitOfWork unitOfWork, ICurrentUser currentUser)
+    public TenantMutationExecutor(ITenantRepository tenants, IUnitOfWork unitOfWork, RequestAudit audit)
     {
         _tenants = tenants;
         _unitOfWork = unitOfWork;
-        _currentUser = currentUser;
+        _audit = audit;
     }
 
     public Task<Result<long>> ExecuteAsync(
@@ -39,7 +47,7 @@ internal sealed class TenantMutationExecutor
         Func<TenantAggregate, ActorId, Task<Result>> operation,
         CancellationToken ct)
     {
-        var actor = ActorOf(_currentUser);
+        var actor = _audit.Actor();
         if (actor.IsFailure)
         {
             return Result<long>.Failure(actor.Error);
@@ -63,6 +71,7 @@ internal sealed class TenantMutationExecutor
         }
 
         await _tenants.UpdateAsync(tenant, ct).ConfigureAwait(false);
+        _audit.Record(new AuditEntry(mutation.AuditAction, mutation.TenantId, mutation.BranchId, actor.Value.GetValue(), mutation.Reason));
         var saved = await _unitOfWork.TrySaveAsync(ct).ConfigureAwait(false);
         return saved.IsFailure ? Result<long>.Failure(saved.Error) : Result<long>.Success(tenant.Version);
     }

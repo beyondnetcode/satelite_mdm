@@ -5,8 +5,9 @@ using Microsoft.IdentityModel.Tokens;
 namespace Mdm.Presentation.Security;
 
 /// <summary>
-/// Parámetros de validación del portador: solo RS256, emisor y audiencia explícitos (RFC 8725), clave
-/// por <c>kid</c> desde el JWKS. Se configura aquí, tarde, para que las pruebas puedan sustituir el
+/// Parámetros de validación del portador: solo RS256, emisor, audiencia y <c>typ</c> explícitos (RFC 8725),
+/// clave por <c>kid</c> desde el JWKS. Un fallo de validación se registra como evento de seguridad, sin el
+/// token (MDM-SEC-06). Se configura aquí, tarde, para que las pruebas puedan sustituir el
 /// gestor del JWKS por uno con claves efímeras.
 /// </summary>
 internal sealed class JwtBearerOptionsSetup : IConfigureNamedOptions<JwtBearerOptions>
@@ -38,6 +39,7 @@ internal sealed class JwtBearerOptionsSetup : IConfigureNamedOptions<JwtBearerOp
             RequireSignedTokens = true,
             IssuerSigningKeyResolver = _resolver.Resolve,
             ValidAlgorithms = [SecurityAlgorithms.RsaSha256],
+            ValidTypes = _settings.EffectiveValidTypes,
             ValidateIssuer = true,
             ValidIssuer = _settings.Issuer,
             ValidateAudience = true,
@@ -46,6 +48,14 @@ internal sealed class JwtBearerOptionsSetup : IConfigureNamedOptions<JwtBearerOp
             RequireExpirationTime = true,
             ClockSkew = TimeSpan.FromSeconds(30),
             NameClaimType = CurrentUserClaims.Subject,
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnAuthenticationFailed = context =>
+            {
+                SecurityEvents.AuthenticationFailed(context.HttpContext, context.Exception);
+                return Task.CompletedTask;
+            },
         };
     }
 }

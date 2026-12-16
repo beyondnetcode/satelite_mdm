@@ -91,6 +91,9 @@ public sealed class ValidatorsTest
         FirstError(new ActivateTenantCommandValidator(), new ActivateTenantCommand(Id, 0)).Should().Be(ApplicationErrors.Validation.ExpectedVersionInvalid);
         FirstError(new ArchiveTenantCommandValidator(), new ArchiveTenantCommand(Id, -3)).Should().Be(ApplicationErrors.Validation.ExpectedVersionInvalid);
         FirstError(new ArchiveTenantCommandValidator(), new ArchiveTenantCommand(Id, 2)).Should().BeNull();
+        FirstError(new SuspendTenantCommandValidator(), new SuspendTenantCommand(Id, 1, new string('x', 501)))
+            .Should().Be(DomainErrors.Validation.ReasonTooLong);
+        FirstError(new ArchiveTenantCommandValidator(), new ArchiveTenantCommand(Id, 1, new string('x', 500))).Should().BeNull();
     }
 
     // ---------- Sedes ----------

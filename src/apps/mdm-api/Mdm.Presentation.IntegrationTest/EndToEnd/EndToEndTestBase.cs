@@ -4,6 +4,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Mdm.Infrastructure.Persistence;
+using Mdm.Infrastructure.Persistence.Records;
 using Mdm.Presentation.IntegrationTest.Support;
 
 namespace Mdm.Presentation.IntegrationTest.EndToEnd;
@@ -146,6 +150,29 @@ public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
         using var response = await WriteAsync(org, new Step(HttpMethod.Post, "/branches", new { code, name = "Sede " + code }));
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         return (await JsonOf(response)).GetProperty("id").GetGuid();
+    }
+
+    /// <summary>
+    /// Asientos de auditoría de una organización, en orden. Se lee fuera de una petición, sin tenant: por eso
+    /// se ignora el filtro global (solo en la prueba; la API no expone la lectura de la pista).
+    /// </summary>
+    protected async Task<IReadOnlyList<AuditEntryRecord>> AuditTrailOfAsync(Org org)
+    {
+        ArgumentNullException.ThrowIfNull(org);
+        using var scope = Fixture.Factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
+        return await context.AuditEntries.IgnoreQueryFilters().AsNoTracking()
+            .Where(a => a.OrganizationId == org.Id)
+            .OrderBy(a => a.OccurredAt).ThenBy(a => a.Action)
+            .ToListAsync(Ct);
+    }
+
+    /// <summary>La organización tal como está en la base, sin filtro de tenant (solo para comprobar que sigue intacta).</summary>
+    protected async Task<TenantRecord?> StoredTenantAsync(Guid id)
+    {
+        using var scope = Fixture.Factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
+        return await context.Tenants.IgnoreQueryFilters().AsNoTracking().Include(t => t.Branches).SingleOrDefaultAsync(t => t.Id == id, Ct);
     }
 
     /// <summary>La respuesta es un Problem Details con el estado y el <c>code</c> indicados.</summary>

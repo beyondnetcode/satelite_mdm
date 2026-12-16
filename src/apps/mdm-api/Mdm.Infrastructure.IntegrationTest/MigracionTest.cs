@@ -9,7 +9,7 @@ namespace Mdm.Infrastructure.IntegrationTest;
 public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture)
 {
     [Fact]
-    public async Task InitialCreate_dejo_la_base_vacia_con_el_esquema_y_su_historia_en_mdm()
+    public async Task Las_migraciones_dejaron_la_base_con_el_esquema_y_su_historia_en_mdm()
     {
         RequireSqlServer();
         await using var context = Fixture.CreateContext();
@@ -19,7 +19,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().ContainSingle().Which.Should().EndWith("_InitialCreate");
+        applied.Should().HaveCount(2);
+        applied.First().Should().EndWith("_InitialCreate");
+        applied.Last().Should().EndWith("_AislamientoPorTenantYAuditoria");
         history.Should().Equal("mdm");
     }
 
@@ -49,7 +51,8 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         indexes.Should().Contain(
             "UX_Tenants_Code", "UX_Tenants_CompanyReference", "UX_TenantBranches_TenantId_Code",
-            "IX_Tenants_StatusId_Code", "IX_BranchLifecycleEntries_BranchId_OccurredAt");
+            "IX_Tenants_StatusId_Code", "IX_BranchLifecycleEntries_BranchId_OccurredAt",
+            "IX_Tenants_OwnerTenantId_Code", "IX_AuditEntries_OwnerTenantId_OrganizationId_OccurredAt");
         constraints.Should().Contain(
             "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId");
     }
