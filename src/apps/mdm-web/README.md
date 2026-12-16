@@ -28,14 +28,14 @@ Cada persona es de un tenant, con el mismo usuario que en la suite ([D-056](../.
 | `DOUKAST` | `jorge.paredes` | Responsable de MDM | Callao |
 | `DOUKAST` | `lucia.ramos` | Integrador del ERP | Callao |
 | `DOUKAST` | `marta.quispe` | Responsable del catálogo geográfico | Callao |
-| `UNIMAR` | `monica.aguilar`, `fernando.rivas`, `veronica.llanos` | Como `rosa.medina`, `carlos.vega` y `gabriela.rios` | Ídem |
+| `ACME` | `monica.aguilar`, `fernando.rivas`, `veronica.llanos` | Como `rosa.medina`, `carlos.vega` y `gabriela.rios` | Ídem |
 | `ALICORP` | `lucia.medina`, `ricardo.paredes`, `irene.vargas` | Ídem | Ídem |
 | `GLORIA` | `elena.castro`, `miguel.flores`, `martin.quispe` | Ídem | Ídem |
 | `RANSA` | `natalia.cruz` | Como `gabriela.rios` | Callao |
 
 ## Organización desde la suite y sede
 
-El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/organizaciones?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `UNIMAR`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas. No es un inicio de sesión único ([G-663](../../../GAPS.md)).
+El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/organizaciones?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas. No es un inicio de sesión único ([G-663](../../../GAPS.md)).
 
 Quien tiene perfil en varias sedes elige la sede en el acceso y la cambia después en «Tu sesión», en el menú de la cuenta.
 

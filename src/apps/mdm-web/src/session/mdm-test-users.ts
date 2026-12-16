@@ -31,10 +31,10 @@ export const MDM_TEST_USERS: readonly MdmTestUser[] = [
   person('jorge.paredes', 'Jorge Paredes', 'DOUKAST', { role: 'RESPONSABLE_MDM', sites: ['Callao'] }),
   person('lucia.ramos', 'Lucía Ramos', 'DOUKAST', { role: 'INTEGRADOR_ERP', sites: ['Callao'] }),
   person('marta.quispe', 'Marta Quispe', 'DOUKAST', { role: 'RESPONSABLE_GEOGRAFIA', sites: ['Callao'] }),
-  // Unimar.
-  person('monica.aguilar', 'Mónica Aguilar', 'UNIMAR', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
-  person('fernando.rivas', 'Fernando Rivas', 'UNIMAR', { role: 'CONSULTOR', sites: ['Piura'] }),
-  person('veronica.llanos', 'Verónica Llanos', 'UNIMAR', { role: 'CONSULTOR', sites: ['Callao'] }),
+  // Acme Logística.
+  person('monica.aguilar', 'Mónica Aguilar', 'ACME', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
+  person('fernando.rivas', 'Fernando Rivas', 'ACME', { role: 'CONSULTOR', sites: ['Piura'] }),
+  person('veronica.llanos', 'Verónica Llanos', 'ACME', { role: 'CONSULTOR', sites: ['Callao'] }),
   // Alicorp.
   person('lucia.medina', 'Lucía Medina', 'ALICORP', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
   person('ricardo.paredes', 'Ricardo Paredes', 'ALICORP', { role: 'CONSULTOR', sites: ['Piura'] }),
