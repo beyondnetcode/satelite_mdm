@@ -14,7 +14,7 @@ import {
 import { MDM_TEST_USERS, findTestUser, testUsersOf } from '../session/mdm-test-users.ts';
 import { App } from './App.tsx';
 
-const ACME: SignInTenant = { code: 'ACME', name: 'Acme Corporación' };
+const BETA: SignInTenant = { code: 'BETA', name: 'Beta Comercial' };
 const DOUKAST: SignInTenant = { code: 'DOUKAST', name: 'Doukast Digital & Logistics S.A.C.' };
 
 function testUser(id: string) {
@@ -72,12 +72,12 @@ describe('organización desde el lanzador de la suite', () => {
   });
 
   it('con una sesión de otro tenant pide entrar de nuevo con el que llegó', async () => {
-    storeSession('rosa.medina', ACME);
+    storeSession('rosa.medina', BETA);
     globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol?tenant=DOUKAST');
     const user = userEvent.setup();
     render(<App />);
 
-    expect(await screen.findByText(/Tu sesión abierta es de Acme Corporación/u)).toBeInTheDocument();
+    expect(await screen.findByText(/Tu sesión abierta es de Beta Comercial/u)).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /Empresa \(tenant\)/u })).toHaveValue('DOUKAST');
 
     await signInWith(user, 'Jorge Paredes');
@@ -213,8 +213,8 @@ describe('usuarios de prueba por tenant', () => {
     expect(screen.getByRole('menuitem', { name: /Usar a Rosa Medina/u })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Mónica Aguilar/u })).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByRole('combobox', { name: /Empresa \(tenant\)/u }), 'UNIMAR');
-    const menu = screen.getByRole('menu', { name: 'Usuarios de prueba de Unimar S.A.' });
+    await user.selectOptions(screen.getByRole('combobox', { name: /Empresa \(tenant\)/u }), 'ACME');
+    const menu = screen.getByRole('menu', { name: 'Usuarios de prueba de Acme Logística S.A.' });
     expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       expect.stringContaining('Mónica Aguilar'),
       expect.stringContaining('Fernando Rivas'),
@@ -245,14 +245,14 @@ describe('usuarios de prueba por tenant', () => {
   });
 
   it('rechaza a una persona de otro tenant', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=UNIMAR');
+    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=ACME');
     const user = userEvent.setup();
     render(<App />);
 
     await user.type(await screen.findByRole('textbox', { name: /Usuario/u }), 'rosa.medina');
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
-    expect(await screen.findByText(/Ese usuario no pertenece a Unimar S\.A\./u)).toBeInTheDocument();
+    expect(await screen.findByText(/Ese usuario no pertenece a Acme Logística S\.A\./u)).toBeInTheDocument();
     expect(globalThis.sessionStorage.getItem(MDM_SESSION_KEY)).toBeNull();
   });
 
@@ -261,7 +261,7 @@ describe('usuarios de prueba por tenant', () => {
     expect(new Set(ids).size).toBe(ids.length);
     const codes = new Set(MDM_TENANTS.map((tenant) => tenant.code));
     expect(MDM_TEST_USERS.every((person) => codes.has(person.tenant))).toBe(true);
-    expect(testUsersOf('UNIMAR').map((person) => person.id)).toEqual(['monica.aguilar', 'fernando.rivas', 'veronica.llanos']);
+    expect(testUsersOf('ACME').map((person) => person.id)).toEqual(['monica.aguilar', 'fernando.rivas', 'veronica.llanos']);
     expect(testUsersOf('GLORIA').map((person) => person.id)).toEqual(['elena.castro', 'miguel.flores', 'martin.quispe']);
     expect(testUsersOf('RANSA').map((person) => person.id)).toEqual(['natalia.cruz']);
     expect(testUser('fernando.rivas')).toMatchObject({ initials: 'FR', role: 'CONSULTOR', sites: ['Piura'] });

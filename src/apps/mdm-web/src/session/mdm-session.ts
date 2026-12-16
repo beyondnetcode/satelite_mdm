@@ -32,7 +32,7 @@ export interface MdmTestUser {
  */
 export const MDM_TENANTS: readonly SignInTenant[] = [
   { code: 'DOUKAST', name: 'Doukast Digital & Logistics S.A.C.' },
-  { code: 'UNIMAR', name: 'Unimar S.A.' },
+  { code: 'ACME', name: 'Acme Logística S.A.' },
   { code: 'ALICORP', name: 'Alicorp S.A.A.' },
   { code: 'GLORIA', name: 'Leche Gloria S.A.' },
   { code: 'RANSA', name: 'Ransa Comercial S.A.' },
