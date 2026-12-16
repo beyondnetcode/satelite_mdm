@@ -264,6 +264,25 @@
   }
 }
 
+/* Look & feel Doukast + Gemini (D-055). El saludo con degradado del asistente de Google, compuesto con
+   los roles `primary` y `tertiary` del esquema: cambia con el tema y nunca lleva valores crudos. */
+@utility text-gradient-ai {
+  background-image: linear-gradient(90deg, var(--md-sys-color-primary) 0%, var(--md-sys-color-tertiary) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+/* Eyebrow de la guía Doukast: etiqueta corta en mayúsculas, espaciada y en el color de acento, sobre un título. */
+@utility eyebrow {
+  font-size: var(--md-sys-typescale-label-small-size);
+  line-height: var(--md-sys-typescale-label-small-line-height);
+  font-weight: 700;
+  letter-spacing: 0.115em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-primary);
+}
+
 /* Anillo de foco de M3 sobre un contenedor compuesto (barra de búsqueda, campo con forma de chip): se pinta cuando el
    foco está dentro o cuando un hijo lo muestra por teclado. Mismo color, grosor y separación que el anillo global. */
 @utility focus-ring-within {

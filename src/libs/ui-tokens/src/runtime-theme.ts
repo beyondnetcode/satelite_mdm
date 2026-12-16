@@ -3,6 +3,7 @@ import {
   Hct,
   MaterialDynamicColors,
   SchemeTonalSpot,
+  SchemeVibrant,
   TonalPalette,
   Variant,
   argbFromHex,
@@ -20,8 +21,8 @@ import {
  * Es el ÚNICO lugar fuera de los generados donde viven valores crudos de color y forma (higiene de tokens, UI-16).
  */
 
-/** La semilla de la plataforma (D-023): de ella sale la hoja de estilos por defecto. */
-export const PLATFORM_SEED = '#0f3e67';
+/** La semilla de la plataforma: el acento de la guía Doukast Code (D-055), en la variante Vibrant de M3. */
+export const PLATFORM_SEED = '#185edf';
 
 /** Colores semilla del tenant (`#rrggbb`). `null`: el de la plataforma. */
 export interface ThemeSeeds {
@@ -42,7 +43,7 @@ export interface ThemeSeeds {
   readonly brand: string | null;
 }
 
-/** `tonal`: la variante suave de M3 (la de la plataforma). `fidelity`: respeta el croma de cada semilla (colores corporativos). */
+/** `tonal`: la variante suave de M3 (TonalSpot) para las semillas del tenant; la plataforma usa Vibrant con la paleta Doukast (D-055). `fidelity`: respeta el croma de cada semilla (colores corporativos). */
 export type PaletteStyle = 'tonal' | 'fidelity';
 /** Nivel de contraste de M3: estándar, medio o alto (accesibilidad reforzada). */
 export type ContrastLevel = 'standard' | 'medium' | 'high';
@@ -99,7 +100,7 @@ const CONTRAST: Readonly<Record<ContrastLevel, number>> = { standard: 0, medium:
 
 /** Pilas tipográficas. `brand` es la autoalojada de la plataforma; las demás no descargan nada. */
 export const TYPEFACE_STACKS: Readonly<Record<Exclude<TypefaceId, 'custom'>, string>> = {
-  brand: "'Montserrat Variable', ui-sans-serif, system-ui, sans-serif",
+  brand: "'Inter Variable', ui-sans-serif, system-ui, sans-serif",
   'system-sans': "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
   humanist: "Seravek, 'Gill Sans Nova', Ubuntu, Calibri, 'DejaVu Sans', source-sans-pro, sans-serif",
   serif: "Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif",
@@ -299,14 +300,63 @@ export function scopedVariables(theme: CompiledTheme, scheme: 'light' | 'dark', 
  */
 export function platformColors(): { readonly light: CssVariables; readonly dark: CssVariables } {
   const full = (isDark: boolean): CssVariables => {
-    const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(PLATFORM_SEED)), isDark, 0);
+    const scheme = new SchemeVibrant(Hct.fromInt(argbFromHex(PLATFORM_SEED)), isDark, 0);
     return {
       ...Object.fromEntries(ROLES.map((role) => [colorVar(role), hexFromArgb(MaterialDynamicColors[role].getArgb(scheme))])),
+      ...DOUKAST_ROLES[isDark ? 'dark' : 'light'],
       ...platformCustomColors(isDark),
     };
   };
   return { light: full(false), dark: full(true) };
 }
+
+/**
+ * Roles que la guía Doukast Code fija con un valor literal (D-055), como los declara `tokens/alias/color.*.json`: mandan
+ * sobre la rampa de M3 en la hoja de la plataforma. Una prueba los compara con la hoja generada. Cuando el tenant
+ * redefine el esquema, sus roles salen de sus semillas y estos dejan de aplicarse.
+ */
+const DOUKAST_ROLES: Readonly<Record<'light' | 'dark', CssVariables>> = {
+  light: {
+    '--md-sys-color-primary': '#185edf',
+    '--md-sys-color-surface-container-lowest': '#ffffff',
+    '--md-sys-color-on-primary': '#ffffff',
+    '--md-sys-color-surface-tint': '#185edf',
+    '--md-sys-color-surface': '#f6f9fe',
+    '--md-sys-color-surface-dim': '#e3eaf5',
+    '--md-sys-color-surface-bright': '#ffffff',
+    '--md-sys-color-surface-container-low': '#ffffff',
+    '--md-sys-color-surface-container': '#f0f5ff',
+    '--md-sys-color-surface-container-high': '#e8effb',
+    '--md-sys-color-surface-container-highest': '#dce6f4',
+    '--md-sys-color-on-surface': '#13223d',
+    '--md-sys-color-on-surface-variant': '#536683',
+    '--md-sys-color-outline-variant': '#dce6f4',
+    '--md-sys-color-inverse-surface': '#13223d',
+    '--md-sys-color-inverse-on-surface': '#f0f5ff',
+    '--md-sys-color-inverse-primary': '#7daeff',
+  },
+  dark: {
+    '--md-sys-color-primary': '#7daeff',
+    '--md-sys-color-on-primary': '#0d1628',
+    '--md-sys-color-primary-container': '#144fbf',
+    '--md-sys-color-on-primary-container': '#ffffff',
+    '--md-sys-color-surface-tint': '#7daeff',
+    '--md-sys-color-surface': '#0d1628',
+    '--md-sys-color-surface-dim': '#0d1628',
+    '--md-sys-color-surface-bright': '#1b3050',
+    '--md-sys-color-surface-container-lowest': '#0a1222',
+    '--md-sys-color-surface-container-low': '#15243c',
+    '--md-sys-color-surface-container': '#1b3050',
+    '--md-sys-color-surface-container-high': '#243b5a',
+    '--md-sys-color-surface-container-highest': '#304562',
+    '--md-sys-color-on-surface': '#f0f5ff',
+    '--md-sys-color-on-surface-variant': '#b8cae6',
+    '--md-sys-color-outline-variant': '#304562',
+    '--md-sys-color-inverse-surface': '#f0f5ff',
+    '--md-sys-color-inverse-on-surface': '#13223d',
+    '--md-sys-color-inverse-primary': '#185edf',
+  },
+};
 
 /**
  * Los colores que no son roles de M3, como los declara `tokens/alias/color.*.json`: `success` (tono 142, croma 36), `warning`
@@ -325,9 +375,11 @@ function platformCustomColors(isDark: boolean): CssVariables {
     '--md-sys-color-on-warning': warning[1] ?? '',
     '--md-sys-color-warning-container': warning[2] ?? '',
     '--md-sys-color-on-warning-container': warning[3] ?? '',
-    '--md-sys-color-brand': PLATFORM_SEED,
+    // Panel de marca y dorado titular de la guía Doukast (D-055), iguales en claro y oscuro.
+    '--md-sys-color-brand': '#14233d',
     '--md-sys-color-on-brand': '#ffffff',
-    '--md-sys-color-on-brand-variant': '#d1e4ff',
+    '--md-sys-color-on-brand-variant': '#b8cae6',
+    '--md-sys-color-highlight': '#e2c58a',
   };
 }
 

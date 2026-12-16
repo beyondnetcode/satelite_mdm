@@ -3,20 +3,24 @@
     "sys": {
       "color": {
         "primary": {
-          "$value": "{md.ref.palette.primary.80}",
-          "$type": "color"
+          "$value": "#7daeff",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "on-primary": {
-          "$value": "{md.ref.palette.primary.20}",
-          "$type": "color"
+          "$value": "#0d1628",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "primary-container": {
-          "$value": "{md.ref.palette.primary.30}",
-          "$type": "color"
+          "$value": "#144fbf",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "on-primary-container": {
-          "$value": "{md.ref.palette.primary.90}",
-          "$type": "color"
+          "$value": "#ffffff",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "secondary": {
           "$value": "{md.ref.palette.secondary.80}",
@@ -67,68 +71,82 @@
           "$type": "color"
         },
         "surface": {
-          "$value": "{md.ref.palette.neutral.6}",
-          "$type": "color"
+          "$value": "#0d1628",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "on-surface": {
-          "$value": "{md.ref.palette.neutral.90}",
-          "$type": "color"
+          "$value": "#f0f5ff",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-variant": {
           "$value": "{md.ref.palette.neutral-variant.30}",
           "$type": "color"
         },
         "on-surface-variant": {
-          "$value": "{md.ref.palette.neutral-variant.80}",
-          "$type": "color"
+          "$value": "#b8cae6",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-dim": {
-          "$value": "{md.ref.palette.neutral.6}",
-          "$type": "color"
+          "$value": "#0d1628",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-bright": {
-          "$value": "{md.ref.palette.neutral.24}",
-          "$type": "color"
+          "$value": "#1b3050",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-container-lowest": {
-          "$value": "{md.ref.palette.neutral.4}",
-          "$type": "color"
+          "$value": "#0a1222",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-container-low": {
-          "$value": "{md.ref.palette.neutral.10}",
-          "$type": "color"
+          "$value": "#15243c",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-container": {
-          "$value": "{md.ref.palette.neutral.12}",
-          "$type": "color"
+          "$value": "#1b3050",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-container-high": {
-          "$value": "{md.ref.palette.neutral.17}",
-          "$type": "color"
+          "$value": "#243b5a",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "surface-container-highest": {
-          "$value": "{md.ref.palette.neutral.22}",
-          "$type": "color"
+          "$value": "#304562",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "outline": {
           "$value": "{md.ref.palette.neutral-variant.60}",
           "$type": "color"
         },
         "outline-variant": {
-          "$value": "{md.ref.palette.neutral-variant.30}",
-          "$type": "color"
+          "$value": "#304562",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "inverse-surface": {
-          "$value": "{md.ref.palette.neutral.90}",
-          "$type": "color"
+          "$value": "#f0f5ff",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "inverse-on-surface": {
-          "$value": "{md.ref.palette.neutral.20}",
-          "$type": "color"
+          "$value": "#13223d",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "inverse-primary": {
-          "$value": "{md.ref.palette.primary.40}",
-          "$type": "color"
+          "$value": "#185edf",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "scrim": {
           "$value": "{md.ref.palette.neutral.0}",
@@ -139,8 +157,9 @@
           "$type": "color"
         },
         "surface-tint": {
-          "$value": "{md.ref.palette.primary.80}",
-          "$type": "color"
+          "$value": "#7daeff",
+          "$type": "color",
+          "$description": "Guía Doukast Code (D-055): valor fijado por el look & feel, no por la rampa M3."
         },
         "success": {
           "$value": "{md.ref.palette.success.80}",
@@ -176,7 +195,7 @@
           "$type": "color"
         },
         "brand": {
-          "$value": "#0f3e67",
+          "$value": "#14233d",
           "$type": "color"
         },
         "on-brand": {
@@ -184,8 +203,13 @@
           "$type": "color"
         },
         "on-brand-variant": {
-          "$value": "#d1e4ff",
+          "$value": "#b8cae6",
           "$type": "color"
+        },
+        "highlight": {
+          "$value": "#e2c58a",
+          "$type": "color",
+          "$description": "Dorado titular de la guía Doukast Code (D-055): acento cálido FIJO, solo sobre brand."
         }
       }
     }

@@ -125,7 +125,7 @@ function RailToggle({ expanded, onToggle }: { readonly expanded: boolean; readon
     onToggle();
   };
   return (
-    <div ref={container} className={joinClasses('sticky bottom-0 mt-auto flex bg-surface p-2', expanded ? 'justify-start' : 'justify-center')}>
+    <div ref={container} className={joinClasses('sticky bottom-0 mt-auto flex bg-surface-container p-2', expanded ? 'justify-start' : 'justify-center')}>
       {expanded ? (
         <button
           type="button"

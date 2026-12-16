@@ -376,21 +376,24 @@ describe('densidad de Google Drive (D-994) en los patrones', () => {
     for (const item of within(list).getAllByRole('listitem')) expect(item).toHaveClass('border-b', 'min-h-22');
   });
 
-  it('SectionCard `flat`: sección con nombre, sin caja y con divisor encima; la de por omisión sigue delineada', () => {
+  it('SectionCard `flat`: sección con nombre, sin caja y con divisor encima; la de por omisión es rellena con eyebrow (D-055)', () => {
     render(
       <>
         <SectionCard title="Documentos" variant="flat">
           <p>Contenido</p>
         </SectionCard>
-        <SectionCard title="Pendientes">
+        <SectionCard title="Pendientes" eyebrow="Hoy">
           <p>Contenido</p>
         </SectionCard>
       </>,
     );
     const flat = screen.getByRole('region', { name: 'Documentos' });
     expect(flat).toHaveClass('border-t', 'border-outline-variant');
-    expect(flat).not.toHaveClass('rounded-md', 'border');
-    expect(screen.getByRole('region', { name: 'Pendientes' })).toHaveClass('rounded-md', 'border');
+    expect(flat).not.toHaveClass('rounded-xl', 'bg-surface-container-low');
+    const filled = screen.getByRole('region', { name: 'Pendientes' });
+    expect(filled).toHaveClass('rounded-xl', 'bg-surface-container-low');
+    expect(filled).not.toHaveClass('border');
+    expect(screen.getByText('Hoy')).toHaveClass('eyebrow');
   });
 
   it('ListItem: icono decorativo, titular, apoyo y zona final con sus botones', () => {

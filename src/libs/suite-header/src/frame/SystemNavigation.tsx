@@ -12,7 +12,7 @@ export type { SystemDestination, SystemEntry, SystemGroup, SystemGroupItem, Syst
 /**
  * Un destino del riel (UI-SIL-001 §4.2). Contraído (riel de 96 dp, plegado o en `medium`): de 80 dp de ancho y **solo
  * el icono** de 24 dp, sin etiqueta visible (D-080), dentro del indicador de 56 × 56 dp (`full`) que se rellena de
- * `secondary-container` en el seleccionado; el seleccionado se distingue por la forma del indicador, no solo por
+ * `primary-container` en el seleccionado (píldora del panel de Google Drive, D-055); el seleccionado se distingue por la forma del indicador, no solo por
  * color. El nombre queda como nombre accesible y en el tooltip, como el FAB de icono. Expandido (menú de 256 dp, D-994,
  * al modo de Google Drive): píldora de 32 dp con forma `full`, icono de 20 dp y etiqueta en una sola línea; si no cabe,
  * se trunca y el nombre completo sigue siendo el nombre accesible y el `title`.
@@ -23,7 +23,7 @@ function destinationStyles(expanded: boolean, active: boolean, withIcon = true):
     'state-layer flex h-nav-item cursor-pointer items-center gap-3 rounded-full pr-3 text-label-large whitespace-nowrap',
     // Sin icono (un hijo de grupo), el texto se alinea con el de los destinos que lo llevan: 12 + 20 + 12 dp.
     withIcon ? 'pl-3' : 'pl-11',
-    active ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant',
+    active ? 'bg-primary-container text-on-primary-container' : 'text-on-surface-variant',
   );
 }
 
@@ -59,7 +59,7 @@ function DestinationContent({ expanded, active, icon, label }: ContentProps) {
     <span
       className={joinClasses(
         'state-layer flex size-14 items-center justify-center rounded-full',
-        active ? 'bg-secondary-container text-on-secondary-container' : 'text-on-surface-variant',
+        active ? 'bg-primary-container text-on-primary-container' : 'text-on-surface-variant',
       )}
     >
       <Glyph icon={icon} label={label} />
@@ -226,7 +226,7 @@ function CollapsedGroupItem({ item, pathname, activePath, onNavigate }: Collapse
 
 /**
  * Navegación local de un sistema (ADR-0245 D4.1): el FAB de la acción principal, si la hay, y los destinos. El
- * destino activo lleva indicador `secondary-container` y `aria-current="page"`; no se comunica solo con color.
+ * destino activo lleva indicador `primary-container` y `aria-current="page"`; no se comunica solo con color.
  */
 export function SystemNavigation({ systemName, destinations, primaryAction, variant, onNavigate, withPortal = false }: SystemNavigationProps) {
   const { pathname } = useLocation();

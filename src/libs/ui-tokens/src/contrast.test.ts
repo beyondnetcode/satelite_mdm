@@ -76,9 +76,10 @@ const PAIRS: ReadonlyArray<readonly [string, string, number]> = [
   ['outline', 'surface-container-highest', 3],
   ['secondary', 'surface-container-highest', 3],
   ['secondary', 'secondary-container', 3],
-  // Texto principal y secundario: AAA (UI-SIL-001 §3.3).
+  // Texto principal: AAA (UI-SIL-001 §3.3). El secundario usa el valor de la guía Doukast (`#536683` / `#b8cae6`,
+  // D-055), que cumple AA pero no AAA: desviación registrada en G-024.
   ['on-surface', 'surface', 7],
-  ['on-surface-variant', 'surface', 7],
+  ['on-surface-variant', 'surface', 4.5],
   // Color de marca fijo (anexo A1 §11.4 y §11.5, M-02): texto, anillo de foco y logotipo negativo sobre `brand`.
   ['on-brand', 'brand', 4.5],
   ['on-brand-variant', 'brand', 4.5],
@@ -194,10 +195,18 @@ describe('el color de marca es fijo (anexo A1 §11.4, M-02)', () => {
     }
   });
 
-  it('brand es la semilla de D-023 y no cambia primary: el esquema de M3 sigue anclado a la semilla', () => {
-    expect(roles('light').get('brand')).toBe('#0f3e67');
-    expect(roles('light').get('primary')).toBe('#36618e');
-    expect(roles('dark').get('primary')).toBe('#a0cafd');
+  it('brand es el panel de Doukast y primary es el acento de la guía (D-055)', () => {
+    expect(roles('light').get('brand')).toBe('#14233d');
+    // Acento de la guía Doukast, fijado en el rol primary (D-055).
+    expect(roles('light').get('primary')).toBe('#185edf');
+    expect(roles('dark').get('primary')).toBe('#7daeff');
+  });
+
+  it('el dorado highlight es fijo y legible sobre brand (D-055)', () => {
+    const light = roles('light').get('highlight');
+    expect(light).toBe('#e2c58a');
+    expect(roles('dark').get('highlight')).toBe(light);
+    expect(contrast(light ?? '#000000', roles('light').get('brand') ?? '#ffffff')).toBeGreaterThanOrEqual(4.5);
   });
 
   it('el isotipo negativo (on-brand) sobre la barra en oscuro llega a 3:1 (§11.5)', () => {
