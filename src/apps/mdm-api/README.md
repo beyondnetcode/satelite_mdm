@@ -69,6 +69,17 @@ DOTNET_CLI_UI_LANGUAGE=en dotnet test --project src/apps/mdm-api/Mdm.Domain.Test
 
 No pases `--nologo`: rompe el ejecutor. Cambia el `.csproj` por el del proyecto que quieras.
 
+### En el entorno local integrado de la suite
+
+El entorno local de la suite vive en `satelite_ssm`: `scripts/entorno-local.sh arriba` levanta esta API junto con UMS, `ssm-api`, el shell y `mdm-web` (ver [su guía](https://github.com/beyondnetcode/satelite_ssm/blob/main/src/infra/local/README.md)). La toma del repositorio hermano `../satelite_mdm`, o del que indique `SATELITE_MDM`.
+
+- **Dirección.** Escucha en `127.0.0.1:5265` y responde como `http://mdm-api.localhost:5265`.
+- **Base de datos.** Usa la base `Mdm` del SQL Server del proyecto compose `suite-local` (`127.0.0.1:51433`). El script aplica las migraciones antes de arrancarla y le pasa la cadena en `ConnectionStrings__Mdm`.
+- **Tokens.** Valida los portadores contra el JWKS del UMS local (`http://ums.localhost:5293/.well-known/jwks.json`), con emisor `ums-api` y audiencia `mdm-api`.
+- **Prueba de humo.** `scripts/entorno-local.sh humo` llama a `GET /api/v1/tenants` con un token del UMS local.
+  - Hoy responde `401` por audiencia, porque UMS emite `aud=ums-web-app`. El registro deja `Portador rechazado (SecurityTokenInvalidAudienceException)`.
+  - Es lo esperado hasta que UMS emita el token según el cliente (ADR-0280 D2). La audiencia no se relaja.
+
 ### Pruebas con Docker
 
 `Mdm.Infrastructure.IntegrationTest` y las suites `EndToEnd` de `Mdm.Presentation.IntegrationTest` levantan SQL Server con Testcontainers y aplican la migración antes de probar. **Arranca Docker antes.** Sin él, esas pruebas se **saltan con el motivo** y el gate `tests-dotnet` sigue pasando porque su suelo es el total descubierto: solo verifica compilación y descubrimiento ([G-329](../../../GAPS.md)). Un verde sin Docker no valida el motor.
@@ -87,7 +98,7 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `ConnectionStrings:Mdm` | Cadena de conexión a SQL Server | **Obligatoria**: sin ella la API no arranca. `appsettings.Development.json` trae un marcador con `<definir-fuera-del-repo>` en la contraseña |
 | `Authentication:Issuer` | Emisor esperado del portador | Defecto `ums-api`; por confirmar ([G-315](../../../GAPS.md)) |
 | `Authentication:Audience` | Audiencia esperada | Defecto `mdm-api`; por confirmar ([G-315](../../../GAPS.md)) |
-| `Authentication:Jwks:Url` | URL del JWKS de UMS | **Marcador** `https://ums.invalid/…` en `appsettings.json`: hay que fijarla por entorno. Fuera de Development exige HTTPS |
+| `Authentication:Jwks:Url` | URL del JWKS de UMS | **Marcador** `https://ums.invalid/…` en `appsettings.json`: hay que fijarla por entorno. Fuera de Development exige HTTPS. En Development, `http://ums.localhost:5293/.well-known/jwks.json`: el UMS del entorno local de la suite |
 | `Authentication:Jwks:CacheMinutes` / `MinRefreshMinutes` | Vida del JWKS en memoria / mínimo entre recargas forzadas | 60 y 5 (ADR-0157 §4.4) |
 | Token del feed NuGet | Restaurar `Unimar.Shells.Net.Ddd` | Solo en la máquina de quien compila ([G-319](../../../GAPS.md)) |
 
