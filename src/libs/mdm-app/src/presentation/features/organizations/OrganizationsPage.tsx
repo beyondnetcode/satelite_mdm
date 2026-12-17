@@ -4,6 +4,7 @@ import {
   ChoiceChip,
   EmptyState,
   FilterChip,
+  GuardedButton,
   InputChip,
   ListPage,
   ListSearchBar,
@@ -21,6 +22,7 @@ import { PageHeader } from '@suite/header';
 import type { WindowSizeClass } from '@sil/ui-tokens';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
+import type { AccessBlock } from '../../../application/access-override.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
@@ -206,6 +208,20 @@ function Results({ view, sizeClass, search, update, roleNames, canRegister, onSe
 }
 
 /**
+ * «Nueva organización» bloqueada, con su motivo, cuando el anfitrión lo explica: el acceso simulado del prototipo de niveles de
+ * acceso, donde depende del rol que el token trae para la sede. Deshabilitado blando (sigue enfocable); el motivo y la salida van en
+ * el tooltip y en la descripción accesible, porque en la cabecera no cabe una línea más. Sin motivo, la acción no figura, como
+ * siempre (UX-MDM-001 §5.4).
+ */
+function BlockedRegister({ block }: { readonly block: AccessBlock }) {
+  return (
+    <GuardedButton variant="filled" icon="add" blocked={block} exitPlacement="tooltip">
+      {T.newOrganization}
+    </GuardedButton>
+  );
+}
+
+/**
  * P-MDM-01 «Organizaciones» (UX-MDM-001 §5.3, UI-MDM-001 §3.2; US-MDM-001): una sola barra que reconoce el
  * identificador, «Opciones de búsqueda» para lo avanzado, chips de rol vigente y estado, y resultados en tabla (`medium` o más) o tarjetas (`compact`). La
  * acción «Nueva organización» va en el encabezado de esta pantalla, solo para quien puede registrar: el riel de MDM
@@ -237,6 +253,7 @@ export function OrganizationsPage() {
   const results = useQuery({ ...mdmQueries.parties(gateway, session.role, query), enabled: !idle });
   const view: ResultsView = idle ? { kind: 'idle' } : resultsView(results.data, results.error, results.isError);
   const canRegister = session.can('organization.register');
+  const registerBlock = session.blockOf('organization.register');
 
   function openOptions(focusIdentifier: boolean): void {
     setOptions((current) => ({ open: true, focusIdentifier, seq: current.seq + 1 }));
@@ -245,7 +262,14 @@ export function OrganizationsPage() {
   return (
     // Patrón de listado de la suite (UI-SUITE-001 §4.2, PS-02).
     <ListPage
-      header={<PageHeader title={T.title} help={MDM_PAGE_HELP.organizations} primaryAction={canRegister ? { label: T.newOrganization, to: NEW_ORGANIZATION_PATH } : undefined} />}
+      header={
+        <PageHeader
+          title={T.title}
+          help={MDM_PAGE_HELP.organizations}
+          primaryAction={canRegister ? { label: T.newOrganization, to: NEW_ORGANIZATION_PATH } : undefined}
+          actions={registerBlock === null ? undefined : <BlockedRegister block={registerBlock} />}
+        />
+      }
       search={
         <ListSearchBar
           label={T.searchLabel}

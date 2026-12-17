@@ -1,4 +1,3 @@
-import { MDM_ROLE_LABEL } from '@mdm/contracts';
 import type { BusinessUnitRef } from '@suite/contracts';
 import { SystemFrame, type SystemEntry } from '@suite/header';
 import type { ReactNode } from 'react';
@@ -199,7 +198,7 @@ export function MdmShell({
     <SystemFrame
       systemName="MDM"
       destinations={destinationsFor(session.can)}
-      signIn={{ fullName: session.displayName, roleLabel: MDM_ROLE_LABEL[session.role], site, ...(businessUnit === undefined ? {} : { businessUnit }) }}
+      signIn={{ fullName: session.displayName, roleLabel: session.roleLabel, site, ...(businessUnit === undefined ? {} : { businessUnit }) }}
       screenKey={mdmScreenKey}
       settingsLink={{ to: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.headerLink }}
     >

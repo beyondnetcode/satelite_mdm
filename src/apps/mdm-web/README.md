@@ -35,11 +35,37 @@ Cada persona es de un tenant, con el mismo usuario que en la suite ([D-056](../.
 
 ## Organización desde la suite y sede
 
-El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/organizaciones?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas. No es un inicio de sesión único ([G-663](../../../GAPS.md)).
+El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/organizaciones?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas en el acceso (`DEMO` solo tiene las del [prototipo de niveles de acceso](#prototipo-niveles-de-acceso-con-ums)). No es un inicio de sesión único ([G-663](../../../GAPS.md)).
 
 Quien tiene perfil en varias sedes elige la sede en el acceso y la cambia después en «Tu sesión», en el menú de la cuenta.
 
 `?sim=lento|vacio|error` en la dirección fuerza los estados de carga, vacío y error del mock.
+
+## Prototipo: niveles de acceso con UMS
+
+Simula cómo MDM aplica el **rol y la sede del token** en el modelo de acceso en dos niveles de la suite (PADR-SSM-005 y PADR-SSM-002, borradores de `satelite_ssm`): el nivel base, que se administra desde la consola de SSM con la UMS de plataforma incluida para todo tenant, y el granular, que se contrata como la aplicación UMS. Es solo front y todo simulado. Solo existe con el acceso de prueba: el build de producción no lo incluye y `scripts/build-seguro.mjs` lo comprueba en `dist/`.
+
+```bash
+npm run dev:mdm-web -- --port 4233        # http://127.0.0.1:4233/acceso → «Probar el prototipo»
+```
+
+«Probar el prototipo» entra al tenant `DEMO` (Demo Logística) como Bruno Díaz en Callao, sin UMS. El panel «Mi acceso en MDM (simulado)», a la derecha (en pantallas compactas, un diálogo), elige persona y sede, activa «UMS contratado» y muestra:
+
+- el token simulado (`aud`, `tenant_id`, `sub`, `name`, `role` y `branch_id`), sin permisos;
+- las funciones que MDM concede a ese rol, con los roles de serie del manifiesto (`VIEWER`, `EDITOR` y `ADMIN`) y los propios del tenant (`tr-analista-sedes` y `tr-auditor`);
+- el rol del token en cada sede y las asignaciones del nivel granular, suspendidas sin UMS.
+
+MDM lo aplica en vivo. Sin `PARTIES_EDIT`, «Nueva organización» queda deshabilitado; sin `BRANCHES_EDIT`, también «Abrir sede» y las órdenes de cada sede de Demo Logística. El motivo y qué hacer van en el tooltip. El menú solo ofrece lo que el rol deja leer.
+
+| Persona · sede | Sin UMS | Con UMS |
+| :--- | :--- | :--- |
+| Bruno · Callao | `VIEWER` | `tr-analista-sedes` |
+| Carla · Lima Centro | `VIEWER` | `EDITOR` |
+| Carla · Paita | `VIEWER` | `tr-auditor` |
+| Ana · cualquier sede | `VIEWER` | `ADMIN` |
+| Diego | sin acceso | sin acceso |
+
+Los datos son los de la especificación común a SSM, UMS y MDM (`src/access-prototype/access-data.ts`). MDM real aún autoriza por sus seis roles fijos, no por funciones de manifiesto ([G-695](../../../GAPS.md)).
 
 ## Estructura
 
@@ -50,5 +76,6 @@ Quien tiene perfil en varias sedes elige la sede en el acceso y la cambia despu�
 | `src/app/SignInPage.tsx` | Acceso mock propio |
 | `src/app/MdmHost.tsx` | Construye el `SystemContext` (con `selectProfile`: el cambio de sede), la cabecera común con «Tu sesión» (sin notificaciones) y el tema del sistema, y monta MDM |
 | `src/session/` | Usuarios de prueba, creación, lectura y escritura de la sesión |
+| `src/access-prototype/` | Prototipo de niveles de acceso: datos de la especificación, modelo del token, sesión, panel «Mi acceso en MDM» y anfitrión (solo con el acceso de prueba) |
 
 Sin selector de tema ni notificaciones: eran servicios de la Shell ([G-649](../../../GAPS.md)). El marco común (`SystemFrame`) aún muestra la marca «Suite» ([G-648](../../../GAPS.md)).

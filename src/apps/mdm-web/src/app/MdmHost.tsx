@@ -1,5 +1,13 @@
 import { mdmModule } from '@mdm/app';
-import { currentProfileOf, type SuiteSession, type SwitchOutcome, type SystemCode, type SystemContext } from '@suite/contracts';
+import {
+  currentProfileOf,
+  grantedWithSite,
+  type SuiteSession,
+  type SwitchOutcome,
+  type SystemCode,
+  type SystemContext,
+  type SystemDescriptor,
+} from '@suite/contracts';
 import {
   HeaderThemeContext,
   SESSION_TEXTS,
@@ -49,11 +57,11 @@ interface SessionActions {
  * Cabecera común sin notificaciones: las notificaciones son un servicio de la Shell, no de MDM. Lleva «Tu sesión» con la
  * organización, la sede de trabajo y el perfil de MDM, y desde ahí se cambia de sede (D-056).
  */
-function headerOf(session: SuiteSession, signOut: () => void, actions: SessionActions): SuiteHeader {
+function headerOf(session: SuiteSession, signOut: () => void, actions: SessionActions, systems: readonly SystemDescriptor[]): SuiteHeader {
   return {
     user: session.user,
     signOut,
-    session: { session, systems: [mdmModule], ...actions },
+    session: { session, systems, ...actions },
     notifications: {
       queryClient: new QueryClient(),
       queryRoot: ['mdm', 'notificaciones'],
@@ -68,13 +76,28 @@ function headerOf(session: SuiteSession, signOut: () => void, actions: SessionAc
   };
 }
 
+interface MdmHostProps {
+  readonly session: SuiteSession;
+  readonly search: string;
+  /**
+   * Cómo nombra la cabecera los roles de la sesión; por omisión, el descriptor de MDM. Solo el prototipo de niveles de acceso
+   * (modo simulado) pasa el suyo: sus perfiles traen el rol del token (`VIEWER`, `tr-auditor`…), que `mdmModule` no conoce.
+   */
+  readonly system?: SystemDescriptor;
+  /**
+   * Rol con el que se monta la entrada de MDM en lugar del rol del perfil. Solo el prototipo de niveles de acceso: su acceso
+   * simulado traduce el rol del token a funciones, y la entrada se monta con un rol de MDM que el simulador deja escribir.
+   */
+  readonly entryRole?: string;
+}
+
 /**
  * ANFITRIÓN PROPIO DE MDM (D-051). Hace lo que hacía la Shell, y nada más: con la sesión propia construye el
  * `SystemContext` del contrato —con la configuración del tenant (Studio, D-053)— y monta la entrada de MDM (`mdmModule.Entry`). Es el mismo adaptador que la
  * Shell podrá montar más adelante; aquí MDM funciona sin ella. La sede la elige la persona dentro de MDM (D-056): `selectProfile`
  * cambia el perfil vigente y vuelve a montar la entrada, y la cabecera ofrece el cambio en «Tu sesión».
  */
-export function MdmHost({ session, search }: { readonly session: SuiteSession; readonly search: string }) {
+export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   const { signOut, selectProfile } = useSession();
   const { show } = useSnackbar();
   const [choosingSite, setChoosingSite] = useState(false);
@@ -95,15 +118,20 @@ export function MdmHost({ session, search }: { readonly session: SuiteSession; r
     [selectProfile, session],
   );
   const openSiteChooser = useCallback(() => setChoosingSite(true), []);
-  const header = useMemo(() => headerOf(session, signOut, { chooseProfile, openSiteChooser }), [session, signOut, chooseProfile, openSiteChooser]);
-  const sites = useMemo(() => sessionOverview(session, [mdmModule]).systems.find((group) => group.code === 'MDM') ?? null, [session]);
+  const systems = useMemo(() => [system ?? mdmModule], [system]);
+  const header = useMemo(
+    () => headerOf(session, signOut, { chooseProfile, openSiteChooser }, systems),
+    [session, signOut, chooseProfile, openSiteChooser, systems],
+  );
+  const sites = useMemo(() => sessionOverview(session, systems).systems.find((group) => group.code === 'MDM') ?? null, [session, systems]);
   const context = useMemo<SystemContext | null>(() => {
     const profile = currentProfileOf(session, 'MDM');
-    const site = profile?.site ?? null;
-    if (profile === null || site === null) return null;
+    // La sede la da `site` o, fuera del catálogo `SITES`, solo la sucursal (`siteRef`, D-952).
+    const granted = profile === null ? null : grantedWithSite(profile);
+    if (granted === null) return null;
     return {
       session,
-      currentProfile: { ...profile, site },
+      currentProfile: entryRole === undefined ? granted : { ...granted, role: entryRole },
       // Cambia el perfil vigente (la sede) en la sesión propia; con la nueva sesión se vuelve a montar MDM (`key` de `Entry`).
       selectProfile: (profileId: string) => {
         selectProfile(profileId);
@@ -113,7 +141,7 @@ export function MdmHost({ session, search }: { readonly session: SuiteSession; r
       configuration,
       branding,
     };
-  }, [session, settings, configuration, branding, selectProfile]);
+  }, [session, settings, configuration, branding, selectProfile, entryRole]);
   if (context === null) {
     return (
       <p role="alert" className="p-8 text-body-large">

@@ -1,5 +1,5 @@
 import type { MdmRole } from '@mdm/contracts';
-import { normalizeTenantCode, parseRawSession, type SignInTenant, type Site, type SuiteSession } from '@suite/contracts';
+import { grantedWithSite, normalizeTenantCode, parseRawSession, type SignInTenant, type Site, type SuiteSession } from '@suite/contracts';
 
 /**
  * SESIÓN PROPIA DE MDM AUTÓNOMO (D-051). MDM ya no depende del anfitrión de la suite para entrar: inicia sesión
@@ -28,7 +28,8 @@ export interface MdmTestUser {
  * Tenants del prototipo (D-053): las soluciones son SaaS multi-tenant y cada sesión pertenece a uno. Solo existen en el mock;
  * los reales los publicará UMS (`GET /api/v1/auth/tenants`, G-124). Los de la suite SSM (`satelite_ssm`, `suite-mock`) van con su
  * mismo código —el lanzador abre MDM con `?tenant=<código>` (D-056)— y Doukast, el interno, es el que el acceso ofrece primero.
- * `ORG` y `DEMO` quedan para las pruebas de marca y de la sesión; no tienen personas de prueba. Las de marca usan además `ACME`.
+ * `ORG` queda para las pruebas de marca y de la sesión, sin personas de prueba; las de marca usan además `ACME`. `DEMO` es el tenant del
+ * prototipo de niveles de acceso (`access-prototype/`), con sus propias personas: no figuran en «Usuarios de prueba».
  */
 export const MDM_TENANTS: readonly SignInTenant[] = [
   { code: 'DOUKAST', name: 'Doukast Digital & Logistics S.A.C.' },
@@ -38,7 +39,7 @@ export const MDM_TENANTS: readonly SignInTenant[] = [
   { code: 'RANSA', name: 'Ransa Comercial S.A.' },
   { code: 'ACEROS_AREQUIPA', name: 'Corporación Aceros Arequipa S.A.' },
   { code: 'ORG', name: 'Organización S.A.' },
-  { code: 'DEMO', name: 'Empresa Demo' },
+  { code: 'DEMO', name: 'Demo Logística' },
 ];
 
 export function findTenant(code: string): SignInTenant | undefined {
@@ -76,6 +77,11 @@ function toLimaIso(ms: number): string {
   return `${new Date(ms - 5 * 60 * 60 * 1000).toISOString().slice(0, 19)}-05:00`;
 }
 
+/** Emisión y fin de una sesión de prueba que empieza en `now`: la jornada de 8 horas. */
+export function sessionWindow(now: number): Pick<SuiteSession, 'issuedAt' | 'expiresAt'> {
+  return { issuedAt: toLimaIso(now), expiresAt: toLimaIso(now + VALIDITY_MS) };
+}
+
 /**
  * La sesión de una persona de prueba en un tenant —por omisión, el suyo—, con un perfil de MDM por cada sede suya. El vigente es el de `site` si es
  * una de sus sedes; si no, el de la primera. MDM no admite «todas las sedes» (D-030): siempre hay una sede vigente.
@@ -97,8 +103,7 @@ export function createMdmSession(
       initials: user.initials,
     },
     tenant,
-    issuedAt: toLimaIso(now),
-    expiresAt: toLimaIso(now + VALIDITY_MS),
+    ...sessionWindow(now),
     profiles: user.sites.map((item) => ({ profileId: mdmProfileId(user, item), system: 'MDM', role: user.role, site: item })),
     currentProfileBySystem: { MDM: mdmProfileId(user, current) },
     currentSite: current,
@@ -108,11 +113,15 @@ export function createMdmSession(
 /**
  * La misma sesión con otro perfil de MDM vigente —y su sede como sede de trabajo—, o `null` si el perfil no es de la sesión o
  * no tiene sede. Es el `selectProfile` del contrato en MDM autónomo: la sede se elige dentro de MDM, no en la suite (D-056).
+ * Una sede fuera del catálogo `SITES` llega solo como sucursal (`siteRef`, D-952): la sede de trabajo es entonces esa sucursal.
  */
 export function withCurrentProfile(session: SuiteSession, profileId: string): SuiteSession | null {
   const profile = session.profiles.find((item) => item.system === 'MDM' && item.profileId === profileId);
-  if (profile === undefined || profile.site === null) return null;
-  return { ...session, currentProfileBySystem: { ...session.currentProfileBySystem, MDM: profileId }, currentSite: profile.site };
+  const granted = profile === undefined ? null : grantedWithSite(profile);
+  if (granted === null) return null;
+  const next = { ...session, currentProfileBySystem: { ...session.currentProfileBySystem, MDM: profileId } };
+  if (granted.site === null) return { ...next, currentSite: null, currentSiteRef: granted.siteRef };
+  return { ...next, currentSite: granted.site, ...(granted.siteRef === undefined ? {} : { currentSiteRef: granted.siteRef }) };
 }
 
 /** La sesión guardada, o `null` si no hay, no se puede leer o ya venció. */
