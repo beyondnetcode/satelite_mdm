@@ -3,9 +3,10 @@ import { profileSiteName, type NetworkSettings, type SystemEntryProps } from '@s
 import type { CommunicationNode } from '@suite/studio';
 import { PageLoading } from '@suite/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Suspense, useMemo, useState, type ReactNode } from 'react';
+import { Suspense, use, useMemo, useState, type ReactNode } from 'react';
+import { MdmAccessOverrideContext } from './application/access-override.ts';
 import { MdmBrandingContext, MdmConfigurationContext } from './application/configuration-context.ts';
-import { MdmSessionContext, createMdmSession, scopeOf } from './application/session-context.ts';
+import { MdmSessionContext, createMdmSession, scopeOf, withAccessOverride } from './application/session-context.ts';
 import { MdmGatewayProvider } from './infrastructure/MdmGatewayProvider.tsx';
 import { createMdmQueryClient } from './infrastructure/query-client.ts';
 import { MdmRoutes } from './presentation/MdmRoutes.tsx';
@@ -32,7 +33,12 @@ export default function MdmEntry({ context }: SystemEntryProps) {
     () => ({ tenantCode, branch: branchCode === null || branchName === null ? null : { id: branchId, code: branchCode, name: branchName } }),
     [tenantCode, branchId, branchCode, branchName],
   );
-  const session = useMemo(() => (isMdmRole(role) ? createMdmSession(role, displayName, userId, scope) : null), [role, displayName, userId, scope]);
+  // Solo en modo simulado el anfitrión entrega el acceso deducido del token del prototipo (rol y sede → funciones); si no, `null`.
+  const access = use(MdmAccessOverrideContext);
+  const session = useMemo(
+    () => (isMdmRole(role) ? withAccessOverride(createMdmSession(role, displayName, userId, scope), access) : null),
+    [role, displayName, userId, scope, access],
+  );
   // La guarda del anfitrión ya descartó los perfiles con un rol que MDM no conoce: aquí no hay nada que montar.
   if (session === null) return null;
   return (

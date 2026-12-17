@@ -7,6 +7,13 @@
       "runtimeArgs": ["--prefix", "src", "run", "dev:mdm-web"],
       "port": 4200,
       "url": "http://127.0.0.1:4200"
+    },
+    {
+      "name": "mdm-web-prototipo-acceso",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "src", "run", "dev:mdm-web", "--", "--port", "4233"],
+      "port": 4233,
+      "url": "http://127.0.0.1:4233"
     }
   ]
 }

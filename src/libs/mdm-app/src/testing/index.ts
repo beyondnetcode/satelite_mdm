@@ -7,3 +7,5 @@ export { MdmTestDataContext, type MdmTestData } from '../infrastructure/MockMdmG
 export { renderMdm, mdmTestSession, type MdmRenderOptions } from './mdm-harness.tsx';
 export { installDialogPolyfill } from './dialog-polyfill.ts';
 export { overrideGateway } from './override-gateway.ts';
+// Acceso simulado del prototipo «niveles de acceso» (PADR-SSM-005): lo provee el anfitrión solo en modo simulado.
+export { MdmAccessOverrideContext, type AccessBlock, type MdmAccessOverride } from '../application/access-override.ts';

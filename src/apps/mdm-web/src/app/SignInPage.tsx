@@ -8,6 +8,8 @@ import { publishedKit, readBrandingRecord, type BrandKit } from '@suite/studio';
 import { TenantTheme } from '../studio/TenantTheme.tsx';
 import { browserStudioStore } from '../studio/tenant-configuration.ts';
 import { useSession } from '../session/SessionContext.tsx';
+import { startPrototype } from '../access-prototype/prototype-session.ts';
+import { ACCESS_TEXTS } from '../access-prototype/texts.ts';
 
 const HOME = '/mdm/organizaciones';
 
@@ -163,9 +165,41 @@ function SignInForm({
           submitRef.current?.focus();
         }}
       />
+      <PrototypeEntry locked={locked} />
       <p className="text-body-small text-on-surface-variant">Prototipo: los usuarios son de prueba y no corresponden a cuentas reales.</p>
       <SignInFooter text={kit?.identity.footerText ?? null} />
     </main>
+  );
+}
+
+/**
+ * Entrada al prototipo «niveles de acceso con UMS» (PADR-SSM-005, borrador), que solo existe en modo simulado, como esta pantalla.
+ * Entra como Bruno Díaz en Callao, sin UMS y con el panel «Mi acceso en MDM» abierto: el primer caso de la especificación. No se
+ * ofrece si el lanzador de la suite fijó el tenant: el prototipo es del tenant DEMO.
+ */
+function PrototypeEntry({ locked }: { readonly locked: SignInTenant | undefined }) {
+  const { openSession } = useSession();
+  const navigate = useNavigate();
+  const titleId = useId();
+  if (locked !== undefined) return null;
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-2 rounded-xl border border-outline-variant p-4">
+      <h2 id={titleId} className="text-title-small">
+        {ACCESS_TEXTS.entryTitle}
+      </h2>
+      <p className="text-body-medium text-on-surface-variant">{ACCESS_TEXTS.entryBody}</p>
+      <Button
+        variant="tonal"
+        icon="tune"
+        className="self-start"
+        onClick={() => {
+          startPrototype(openSession);
+          void navigate(HOME, { replace: true });
+        }}
+      >
+        {ACCESS_TEXTS.entryAction}
+      </Button>
+    </section>
   );
 }
 

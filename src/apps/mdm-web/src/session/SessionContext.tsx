@@ -7,6 +7,8 @@ interface Session {
   readonly session: SuiteSession | null;
   /** Entra con una persona de prueba en un tenant y, si tiene varias, en la sede elegida (la primera si no se elige). */
   readonly signIn: (user: MdmTestUser, tenant: SignInTenant, site?: Site) => void;
+  /** Abre una sesión ya construida (el prototipo de niveles de acceso, que la rehace al cambiar de persona, sede o UMS). */
+  readonly openSession: (next: SuiteSession) => void;
   readonly signOut: () => void;
   /** Cambia el perfil de MDM vigente (la sede). Devuelve `false` si el perfil no es de la sesión: la sesión no cambia. */
   readonly selectProfile: (profileId: string) => boolean;
@@ -20,6 +22,10 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
   const [session, setSession] = useState(() => (MOCK_ACCESS_ENABLED ? readSession(globalThis.sessionStorage) : null));
   const signIn = useCallback((user: MdmTestUser, tenant: SignInTenant, site?: Site) => {
     const next = createMdmSession(user, tenant, Date.now(), site);
+    writeSession(globalThis.sessionStorage, next);
+    setSession(next);
+  }, []);
+  const openSession = useCallback((next: SuiteSession) => {
     writeSession(globalThis.sessionStorage, next);
     setSession(next);
   }, []);
@@ -37,7 +43,10 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
     },
     [session],
   );
-  const value = useMemo<Session>(() => ({ session, signIn, signOut, selectProfile }), [session, signIn, signOut, selectProfile]);
+  const value = useMemo<Session>(
+    () => ({ session, signIn, openSession, signOut, selectProfile }),
+    [session, signIn, openSession, signOut, selectProfile],
+  );
   return <Context value={value}>{children}</Context>;
 }
 

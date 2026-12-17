@@ -1,3 +1,4 @@
+import { MDM_ROLES } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
 import { MDM_ACTIONS, can } from './permissions.ts';
 
@@ -44,6 +45,10 @@ describe('matriz rol × acción (SUPUESTO, G-622)', () => {
       expect([...areas, 'service.read' as const].every((action) => can(role, action))).toBe(true);
     }
     expect(areas.filter((action) => can('RESPONSABLE_SERVICIOS', action))).toEqual([]);
+  });
+
+  it('mantener las sedes del Tenant es, por rol, lo mismo que mantener el Tenant: va aparte solo para el acceso por funciones', () => {
+    for (const role of MDM_ROLES) expect(can(role, 'branch.maintain')).toBe(can(role, 'tenant.maintain'));
   });
 
   it('aprobar servicios sigue sin ser de la analista, el consultor, el integrador ni geografía', () => {

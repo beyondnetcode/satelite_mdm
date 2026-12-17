@@ -9,7 +9,8 @@
  *    para no desfasarse) y busca el nombre completo de cada una, y el texto de la pantalla de acceso mock, en todo
  *    `dist/`. Se busca el nombre y no el usuario: los datos del origen mock (`@mdm/mock`) citan usuarios como autores
  *    de registros, y ese origen es otro asunto (`VITE_MDM_DATA_SOURCE`). Encontrar uno es fallar: el build
- * empaqueta personas que dejan entrar sin clave.
+ * empaqueta personas que dejan entrar sin clave. Si existe el prototipo de niveles de acceso (`src/access-prototype/`,
+ *    solo con el acceso simulado), busca también sus personas (`access-data.ts`) y el título de su panel.
  *
  * Uso: node scripts/build-seguro.mjs [directorio-de-la-app]   (por defecto src/apps/mdm-web)
  * Un build de demo hecho a propósito con VITE_MDM_MOCK_ACCESS=true se omite (lo dice y sale con 0).
@@ -53,7 +54,15 @@ if (users.length === 0) {
   console.error('No se encontraron personas de prueba en mdm-test-users.ts: la comprobación quedaría vacía.');
   process.exit(1);
 }
-const markers = [...users, 'Usuarios de prueba'];
+const prototypeData = resolve(app, 'src/access-prototype/access-data.ts');
+const prototypePeople = existsSync(prototypeData)
+  ? [...readFileSync(prototypeData, 'utf8').matchAll(/fullName: '([^']+)'/g)].map((match) => match[1])
+  : [];
+if (existsSync(prototypeData) && prototypePeople.length === 0) {
+  console.error('No se encontraron personas del prototipo en access-data.ts: la comprobación quedaría vacía.');
+  process.exit(1);
+}
+const markers = [...users, ...prototypePeople, 'Usuarios de prueba', ...(prototypePeople.length > 0 ? ['Mi acceso en MDM'] : [])];
 
 const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
   const path = join(dir, entry.name);
@@ -70,4 +79,5 @@ if (leaks.length > 0) {
   for (const leak of leaks) console.error(`  ${leak}`);
   process.exit(1);
 }
-console.log(`OK  sin acceso de prueba en dist/ (${String(users.length)} personas y la pantalla mock buscadas).`);
+const prototypeNote = prototypePeople.length > 0 ? `, ${String(prototypePeople.length)} del prototipo de niveles de acceso` : '';
+console.log(`OK  sin acceso de prueba en dist/ (${String(users.length)} personas${prototypeNote} y la pantalla mock buscadas).`);

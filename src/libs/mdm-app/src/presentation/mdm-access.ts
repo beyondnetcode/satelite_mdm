@@ -1,5 +1,5 @@
 import type { MdmAction } from '../domain/permissions.ts';
-import { MDM_ROOT, ORGANIZATIONS_PATH, SERVICES_PATH } from './mdm-roots.ts';
+import { MDM_ROOT, ORGANIZATIONS_PATH, SERVICES_PATH, TENANTS_PATH } from './mdm-roots.ts';
 
 type ReadAction = Extract<MdmAction, `${string}.read`>;
 
@@ -51,8 +51,10 @@ export function canOpen(pathname: string, can: (action: MdmAction) => boolean): 
 
 /**
  * Pantalla de inicio del rol en MDM: «Organizaciones» (la entrada habitual) si lee partes; si no, «Servicios» (el responsable de
- * servicios, `SERVICE_OWNER` de `permissions.ts`).
+ * servicios, `SERVICE_OWNER` de `permissions.ts`). Quien solo lee el Tenant y sus sedes (un rol del acceso simulado del
+ * prototipo, p. ej. «Analista de sedes») empieza en «Inquilinos». Sin ninguna lectura, «Servicios», que dirá «Sin acceso».
  */
 export function mdmHomePath(can: (action: MdmAction) => boolean): string {
-  return can('party.read') ? ORGANIZATIONS_PATH : SERVICES_PATH;
+  if (can('party.read')) return ORGANIZATIONS_PATH;
+  return !can('service.read') && can('tenant.read') ? TENANTS_PATH : SERVICES_PATH;
 }

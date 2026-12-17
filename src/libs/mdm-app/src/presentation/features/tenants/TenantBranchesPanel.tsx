@@ -13,6 +13,7 @@ import {
 } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
+import type { AccessBlock } from '../../../application/access-override.ts';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
@@ -47,11 +48,25 @@ interface Props {
    * adónde vuelve el foco al cerrar el diálogo si no lo abrió el menú de la fila (el código de la sede).
    */
   readonly onCommand: ((command: EstablishmentRowCommand, branch: TenantBranch, returnFocusTo?: FocusTarget) => void) | null;
+  /**
+   * Sin `onCommand`, por qué el rol no edita estas sedes y qué hacer, si el anfitrión lo explica (el acceso simulado del prototipo:
+   * depende del rol que el token trae para la sede). Con él, el menú de cada fila se ofrece con sus órdenes deshabilitadas y el
+   * motivo; sin él (`null`, lo de siempre), no hay menú.
+   */
+  readonly commandBlock?: AccessBlock | null;
 }
 
-function RowMenu({ branch, onCommand }: { readonly branch: TenantBranch; readonly onCommand: Props['onCommand'] }) {
-  if (onCommand === null || branch.isClosed) return null;
-  const items: MenuItem[] = establishmentRowCommands(branch).map((command) => ({ id: command, label: LABELS[command], onSelect: () => onCommand(command, branch) }));
+/** Órdenes de la fila: disponibles, o todas deshabilitadas con el motivo del rol (`commandBlock`). */
+function rowItems(branch: TenantBranch, onCommand: Props['onCommand'], block: AccessBlock | null): MenuItem[] {
+  const commands = establishmentRowCommands(branch);
+  if (onCommand !== null) return commands.map((command) => ({ id: command, label: LABELS[command], onSelect: () => onCommand(command, branch) }));
+  const reason = block === null ? '' : [block.reason, block.exit].filter((part) => part !== null).join(' ');
+  return commands.map((command) => ({ id: command, label: LABELS[command], onSelect: () => undefined, disabled: true, reason }));
+}
+
+function RowMenu({ branch, onCommand, block = null }: { readonly branch: TenantBranch; readonly onCommand: Props['onCommand']; readonly block?: AccessBlock | null }) {
+  if ((onCommand === null && block === null) || branch.isClosed) return null;
+  const items = rowItems(branch, onCommand, block);
   return (
     <div data-tenant-branch-menu={branch.id}>
       <ActionMenu scrollable label={T.moreActions(branch.code)} items={items} />
@@ -109,12 +124,14 @@ function BranchesTable({
   address,
   onOpen,
   onCommand,
+  block,
 }: {
   readonly branches: readonly TenantBranch[];
   readonly kindName: (code: string) => string;
   readonly address: (branch: TenantBranch) => string;
   readonly onOpen: (branch: TenantBranch) => void;
   readonly onCommand: Props['onCommand'];
+  readonly block: AccessBlock | null;
 }) {
   const session = useMdmSession();
   const columns: ReadonlyArray<CollectionColumn<TenantBranch>> = [
@@ -133,7 +150,7 @@ function BranchesTable({
       columns={columns}
       preference={preference}
       rowHeader
-      rowActions={onCommand === null ? undefined : { label: T.rowActions, render: (branch) => <RowMenu branch={branch} onCommand={onCommand} /> }}
+      rowActions={onCommand === null && block === null ? undefined : { label: T.rowActions, render: (branch) => <RowMenu branch={branch} onCommand={onCommand} block={block} /> }}
     />
   );
 }
@@ -143,7 +160,7 @@ function BranchesTable({
  * origen son sus establecimientos y se ven de solo lectura, con el aviso «se editan en la organización»; en el manual,
  * alta, edición, desactivación, reactivación y cierre. Tabla desde `medium`; en `compact`, lista de tarjetas.
  */
-export function TenantBranchesPanel({ tenant, open, onCommand }: Props) {
+export function TenantBranchesPanel({ tenant, open, onCommand, commandBlock = null }: Props) {
   const gateway = useMdmGateway();
   const kinds = useQuery(mdmQueries.establishmentKinds(gateway));
   const kindName = (code: string) => kinds.data?.items.find((kind) => kind.code === code)?.name ?? code;
@@ -175,13 +192,13 @@ export function TenantBranchesPanel({ tenant, open, onCommand }: Props) {
                 <span className="text-body-medium text-on-surface-variant">{address(branch)}</span>
                 <EstablishmentStatusTags establishment={branch} />
               </div>
-              <RowMenu branch={branch} onCommand={onCommand} />
+              <RowMenu branch={branch} onCommand={onCommand} block={commandBlock} />
             </li>
           ))}
         </ul>
       );
     }
-    return <BranchesTable branches={branches} kindName={kindName} address={address} onOpen={onOpen} onCommand={onCommand} />;
+    return <BranchesTable branches={branches} kindName={kindName} address={address} onOpen={onOpen} onCommand={onCommand} block={commandBlock} />;
   }
 
   return (

@@ -1,9 +1,21 @@
+import { PageLoading } from '@suite/ui';
+import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
+import { isPrototypeSession } from '../access-prototype/prototype-session.ts';
 import { TENANT_PARAM, requestedTenant, withoutTenantParam } from '../session/mdm-session.ts';
 import { useSession } from '../session/SessionContext.tsx';
 import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
 import { MdmHost } from './MdmHost.tsx';
 import { SignInPage, type SignInState } from './SignInPage.tsx';
+
+/**
+ * Prototipo «niveles de acceso con UMS» (PADR-SSM-005, borrador): solo con el acceso de prueba y en un chunk perezoso. La
+ * condición repite la de `MOCK_ACCESS_ENABLED` a propósito: el empaquetador solo descarta el `import()` (y con él el chunk y los
+ * datos del prototipo que comparte con este módulo) si, sustituido `import.meta.env`, la condición queda como literal aquí
+ * mismo; con la constante importada emite el chunk igual. `scripts/build-seguro.mjs` comprueba en `dist/` que no queda rastro.
+ */
+const AccessPrototypeHost =
+  import.meta.env.DEV || import.meta.env.VITE_MDM_MOCK_ACCESS === 'true' ? lazy(() => import('../access-prototype/AccessPrototypeHost.tsx')) : null;
 
 /**
  * Guarda de sesión: sin sesión, al acceso, recordando la dirección pedida para volver a ella. Si la URL trae la organización
@@ -20,6 +32,13 @@ function MdmRoute() {
     return <Navigate to="/acceso" replace state={state} />;
   }
   if (new URLSearchParams(location.search).has(TENANT_PARAM)) return <Navigate to={target} replace />;
+  if (AccessPrototypeHost !== null && isPrototypeSession(session)) {
+    return (
+      <Suspense fallback={<PageLoading />}>
+        <AccessPrototypeHost session={session} search={location.search} />
+      </Suspense>
+    );
+  }
   return <MdmHost session={session} search={location.search} />;
 }
 

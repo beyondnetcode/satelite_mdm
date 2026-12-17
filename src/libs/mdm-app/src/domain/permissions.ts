@@ -47,6 +47,7 @@ export const MDM_ACTIONS = [
   'vessel.correctIdentifier',
   'product.maintain',
   'tenant.maintain',
+  'branch.maintain',
 ] as const;
 export type MdmAction = (typeof MDM_ACTIONS)[number];
 
@@ -147,6 +148,10 @@ const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
   // Tenant y sus sedes (API-MDM-001 1.0.0 §6, `ums/mdm-suite.json`): `tenant.maintain` del responsable de MDM; la analista y
   // el consultor tienen `tenant.read`. SUPUESTO hasta que UMS registre el recurso `TENANT` (como el resto, G-622).
   'tenant.maintain': OWNER,
+  // Sedes propias del Tenant (T-14 a T-19, y decidir la propuesta de sedes): hoy el mismo permiso que el Tenant, así que los
+  // mismos roles. Va aparte porque el manifiesto del prototipo de niveles de acceso (PADR-SSM-005, borrador) separa «Editar
+  // sedes» (`BRANCHES_EDIT`) del resto: un rol propio del tenant puede editar sedes sin administrar el Tenant.
+  'branch.maintain': OWNER,
 };
 
 /**

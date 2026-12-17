@@ -3,8 +3,9 @@ import { ActionMenu, Button, InlineNotice, LoadError, LoadingBar, Skeleton, Tabs
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useId, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import type { AccessBlock } from '../../../application/access-override.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
+import { useActorLabel, useMdmSession, type MdmSession } from '../../../application/session-context.ts';
 import { tenantQueries, useTenantCache, type TenantCache } from '../../../application/tenant-queries.ts';
 import { FALLBACK_COUNTRY_CODE, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
 import { tenantCapabilities, type TenantCapabilities } from '../../../domain/tenant-form.ts';
@@ -158,6 +159,27 @@ function branchAction(can: TenantCapabilities, open: (trigger: HTMLElement) => v
   return can.openBranch ? { kind: 'available', label: B.open, onSelect: open } : { kind: 'blocked', label: B.open, reason: B.openBlockedSuspended };
 }
 
+/**
+ * Lo que el rol puede con las sedes (`branch.maintain`) y, si no puede pero el anfitrión lo explica (el acceso simulado del
+ * prototipo: depende del rol que el token trae para la sede), el motivo para mostrar «Abrir sede» y las órdenes de cada fila
+ * bloqueadas en vez de ocultarlas. Solo cuenta donde las sedes se editan aquí (las propias, sin propuesta pendiente).
+ */
+interface BranchAccess {
+  readonly allowed: boolean;
+  readonly block: AccessBlock | null;
+}
+
+function branchAccessOf(session: Pick<MdmSession, 'can' | 'blockOf'>, can: TenantCapabilities): BranchAccess {
+  const allowed = session.can('branch.maintain');
+  return { allowed, block: allowed || !can.maintainBranches ? null : session.blockOf('branch.maintain') };
+}
+
+/** «Abrir sede» según el acceso: la de siempre si puede; bloqueada con el motivo del rol si no puede y se explica; si no, nada. */
+function openBranchAction(access: BranchAccess, can: TenantCapabilities, open: (trigger: HTMLElement) => void): SectionAction | null {
+  if (access.allowed) return branchAction(can, open);
+  return access.block === null ? null : { kind: 'blocked', label: B.open, reason: access.block.reason, exit: access.block.exit };
+}
+
 function TenantHeader({ tenant, actions, heading }: { readonly tenant: Tenant; readonly actions: readonly MenuItem[]; readonly heading: RefObject<HTMLHeadingElement | null> }) {
   return (
     <header className="flex items-start gap-4">
@@ -223,15 +245,16 @@ function TenantDetail({ tenant, tab }: { readonly tenant: Tenant; readonly tab: 
   const host = useDialogHost<OpenDialog>(fallback, tenant.version);
   const canMaintain = session.can('tenant.maintain');
   const can = tenantCapabilities(tenant);
+  const branches = branchAccessOf(session, can);
   const fromMenu: FocusTarget = () => document.querySelector<HTMLElement>(TENANT_MENU_BUTTON);
 
   const confirm = (action: TenantAction, returnFocus: FocusTarget = fromMenu) => host.open({ kind: 'confirm', action }, returnFocus);
   const actions = canMaintain ? tenantMenu(can, { edit: () => host.open({ kind: 'edit' }, fromMenu), link: () => host.open({ kind: 'link' }, fromMenu), confirm }) : [];
 
-  const openBranch = canMaintain ? branchAction(can, (trigger) => host.open({ kind: 'site', mode: { kind: 'open' } }, () => (trigger.isConnected ? trigger : null))) : null;
+  const openBranch = openBranchAction(branches, can, (trigger) => host.open({ kind: 'site', mode: { kind: 'open' } }, () => (trigger.isConnected ? trigger : null)));
 
   const onBranchCommand =
-    canMaintain && can.maintainBranches
+    branches.allowed && can.maintainBranches
       ? (command: EstablishmentRowCommand, branch: TenantBranch, back?: FocusTarget) => {
           const returnFocus: FocusTarget = back ?? (() => document.querySelector<HTMLElement>(branchMenuSelector(branch.id)));
           if (command === 'editEstablishment') host.open({ kind: 'site', mode: { kind: 'edit', establishment: branch } }, returnFocus);
@@ -244,7 +267,7 @@ function TenantDetail({ tenant, tab }: { readonly tenant: Tenant; readonly tab: 
   return (
     <>
       <TenantHeader tenant={tenant} actions={actions} heading={heading} />
-      <StateNotices tenant={tenant} decide={canMaintain && can.decideProposal ? (action, trigger) => confirm(action, focusOf(trigger)) : null} />
+      <StateNotices tenant={tenant} decide={branches.allowed && can.decideProposal ? (action, trigger) => confirm(action, focusOf(trigger)) : null} />
       <div className="flex flex-col gap-4">
         <Tabs
           label={T.tabsLabel}
@@ -259,10 +282,14 @@ function TenantDetail({ tenant, tab }: { readonly tenant: Tenant; readonly tab: 
           ]}
         />
         <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, tab)} className="flex flex-col gap-4">
-          {tab === 'datos' ? <TenantDataPanel tenant={tenant} /> : <TenantBranchesPanel tenant={tenant} open={openBranch} onCommand={onBranchCommand} />}
+          {tab === 'datos' ? (
+            <TenantDataPanel tenant={tenant} />
+          ) : (
+            <TenantBranchesPanel tenant={tenant} open={openBranch} onCommand={onBranchCommand} commandBlock={branches.block} />
+          )}
         </div>
       </div>
-      {host.dialog !== null && canMaintain && <TenantDialog dialog={host.dialog} tenant={tenant} cache={cache} owner={owner} onClose={host.close} />}
+      {host.dialog !== null && (canMaintain || branches.allowed) && <TenantDialog dialog={host.dialog} tenant={tenant} cache={cache} owner={owner} onClose={host.close} />}
     </>
   );
 }
