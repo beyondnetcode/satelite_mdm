@@ -1,4 +1,4 @@
-import { mdmModule } from '@mdm/app';
+import { mdmModule } from "@mdm/app";
 import {
   currentProfileOf,
   grantedWithSite,
@@ -7,7 +7,7 @@ import {
   type SystemCode,
   type SystemContext,
   type SystemDescriptor,
-} from '@suite/contracts';
+} from "@suite/contracts";
 import {
   HeaderThemeContext,
   SESSION_TEXTS,
@@ -17,39 +17,52 @@ import {
   sitePickerTexts,
   type HeaderTheme,
   type SuiteHeader,
-} from '@suite/header';
-import { useSnackbar } from '@suite/ui';
-import { QueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
-import { DraftPreviewBar } from '../studio/DraftPreviewBar.tsx';
-import { TenantTheme } from '../studio/TenantTheme.tsx';
-import { networkSettingsOf } from '../studio/tenant-configuration.ts';
-import { useTenantBranding } from '../studio/useTenantBranding.ts';
-import { useTenantConfiguration } from '../studio/useTenantConfiguration.ts';
-import { withCurrentProfile } from '../session/mdm-session.ts';
-import { useSession } from '../session/SessionContext.tsx';
+} from "@suite/header";
+import { useSnackbar } from "@suite/ui";
+import { QueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { DraftPreviewBar } from "../studio/DraftPreviewBar.tsx";
+import { TenantTheme } from "../studio/TenantTheme.tsx";
+import { networkSettingsOf } from "../studio/tenant-configuration.ts";
+import { useTenantBranding } from "../studio/useTenantBranding.ts";
+import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
+import { withCurrentProfile } from "../session/mdm-session.ts";
+import { useSession } from "../session/SessionContext.tsx";
+import { volverAlLanzador } from "../session/salida-al-lanzador.ts";
 
-const DARK_QUERY = '(prefers-color-scheme: dark)';
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 function subscribeSystemTheme(notify: () => void): () => void {
-  const query = typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(DARK_QUERY) : null;
-  query?.addEventListener('change', notify);
-  return () => query?.removeEventListener('change', notify);
+  const query =
+    typeof globalThis.matchMedia === "function"
+      ? globalThis.matchMedia(DARK_QUERY)
+      : null;
+  query?.addEventListener("change", notify);
+  return () => query?.removeEventListener("change", notify);
 }
 
 /** MDM autónomo sigue el tema del sistema operativo; el selector de tema es de la Shell (G-648). */
 function useSystemTheme(): HeaderTheme {
   const dark = useSyncExternalStore(
     subscribeSystemTheme,
-    () => (typeof globalThis.matchMedia === 'function' ? globalThis.matchMedia(DARK_QUERY).matches : false),
+    () =>
+      typeof globalThis.matchMedia === "function"
+        ? globalThis.matchMedia(DARK_QUERY).matches
+        : false,
     () => false,
   );
-  return useMemo(() => ({ effectiveTheme: dark ? 'dark' : 'light', themeSelector: null }), [dark]);
+  return useMemo(
+    () => ({ effectiveTheme: dark ? "dark" : "light", themeSelector: null }),
+    [dark],
+  );
 }
 
 /** Lo que MDM autónomo ofrece en «Tu sesión» de la cabecera: cambiar el perfil de MDM y abrir el selector de sede. */
 interface SessionActions {
-  readonly chooseProfile: (system: SystemCode, profileId: string) => Promise<SwitchOutcome>;
+  readonly chooseProfile: (
+    system: SystemCode,
+    profileId: string,
+  ) => Promise<SwitchOutcome>;
   readonly openSiteChooser: () => void;
 }
 
@@ -57,20 +70,26 @@ interface SessionActions {
  * Cabecera común sin notificaciones: las notificaciones son un servicio de la Shell, no de MDM. Lleva «Tu sesión» con la
  * organización, la sede de trabajo y el perfil de MDM, y desde ahí se cambia de sede (D-056).
  */
-function headerOf(session: SuiteSession, signOut: () => void, actions: SessionActions, systems: readonly SystemDescriptor[]): SuiteHeader {
+function headerOf(
+  session: SuiteSession,
+  signOut: () => void,
+  actions: SessionActions,
+  systems: readonly SystemDescriptor[],
+): SuiteHeader {
   return {
     user: session.user,
     signOut,
     session: { session, systems, ...actions },
     notifications: {
       queryClient: new QueryClient(),
-      queryRoot: ['mdm', 'notificaciones'],
+      queryRoot: ["mdm", "notificaciones"],
       profile: null,
       unreadCount: 0,
       recent: [],
       list: () => Promise.resolve({ items: [], nextCursor: null, unread: 0 }),
-      markRead: () => Promise.resolve({ type: 'ok', unread: 0 }),
-      markAllRead: () => Promise.resolve({ type: 'ok', markedCount: 0, unread: 0 }),
+      markRead: () => Promise.resolve({ type: "ok", unread: 0 }),
+      markAllRead: () =>
+        Promise.resolve({ type: "ok", markedCount: 0, unread: 0 }),
       announce: () => undefined,
     },
   };
@@ -107,31 +126,56 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   const branding = useTenantBranding(session.tenant);
   const [initialSearch] = useState(search);
   const network = configuration.resolved.network;
-  const settings = useMemo(() => networkSettingsOf(initialSearch, network), [initialSearch, network]);
+  const settings = useMemo(
+    () => networkSettingsOf(initialSearch, network),
+    [initialSearch, network],
+  );
   const theme = useSystemTheme();
   // El cambio de sede es local: la sesión de MDM autónomo es suya, así que no hay gateway que lo rechace salvo un perfil ajeno.
   const chooseProfile = useCallback(
     (_system: SystemCode, profileId: string): Promise<SwitchOutcome> => {
       const next = withCurrentProfile(session, profileId);
-      return Promise.resolve(next !== null && selectProfile(profileId) ? { type: 'ok', session: next } : { type: 'rejected' });
+      return Promise.resolve(
+        next !== null && selectProfile(profileId)
+          ? { type: "ok", session: next }
+          : { type: "rejected" },
+      );
     },
     [selectProfile, session],
   );
   const openSiteChooser = useCallback(() => setChoosingSite(true), []);
   const systems = useMemo(() => [system ?? mdmModule], [system]);
+  // Cerrar sesión cierra solo MDM y vuelve al lanzador de la suite que lo abrió; el cierre global es del shell (D-031 de SSM).
+  const signOutToLauncher = useCallback(() => {
+    signOut();
+    volverAlLanzador();
+  }, [signOut]);
   const header = useMemo(
-    () => headerOf(session, signOut, { chooseProfile, openSiteChooser }, systems),
-    [session, signOut, chooseProfile, openSiteChooser, systems],
+    () =>
+      headerOf(
+        session,
+        signOutToLauncher,
+        { chooseProfile, openSiteChooser },
+        systems,
+      ),
+    [session, signOutToLauncher, chooseProfile, openSiteChooser, systems],
   );
-  const sites = useMemo(() => sessionOverview(session, systems).systems.find((group) => group.code === 'MDM') ?? null, [session, systems]);
+  const sites = useMemo(
+    () =>
+      sessionOverview(session, systems).systems.find(
+        (group) => group.code === "MDM",
+      ) ?? null,
+    [session, systems],
+  );
   const context = useMemo<SystemContext | null>(() => {
-    const profile = currentProfileOf(session, 'MDM');
+    const profile = currentProfileOf(session, "MDM");
     // La sede la da `site` o, fuera del catálogo `SITES`, solo la sucursal (`siteRef`, D-952).
     const granted = profile === null ? null : grantedWithSite(profile);
     if (granted === null) return null;
     return {
       session,
-      currentProfile: entryRole === undefined ? granted : { ...granted, role: entryRole },
+      currentProfile:
+        entryRole === undefined ? granted : { ...granted, role: entryRole },
       // Cambia el perfil vigente (la sede) en la sesión propia; con la nueva sesión se vuelve a montar MDM (`key` de `Entry`).
       selectProfile: (profileId: string) => {
         selectProfile(profileId);
@@ -163,17 +207,25 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
             systemCode="MDM"
             options={sites.options}
             currentId={sites.currentProfileId}
-            actionLabel={sitePickerTexts('MDM').change}
+            actionLabel={sitePickerTexts("MDM").change}
             onConfirm={(profileId) => {
               setChoosingSite(false);
-              if (profileId === sites.currentProfileId || !selectProfile(profileId)) return;
-              const label = sites.options.find((option) => option.profileId === profileId)?.label ?? '';
-              show({ text: SESSION_TEXTS.switched('MDM', label) });
+              if (
+                profileId === sites.currentProfileId ||
+                !selectProfile(profileId)
+              )
+                return;
+              const label =
+                sites.options.find((option) => option.profileId === profileId)
+                  ?.label ?? "";
+              show({ text: SESSION_TEXTS.switched("MDM", label) });
             }}
           />
         )}
       </HeaderThemeContext>
-      {branding.previewing && <DraftPreviewBar onExit={() => branding.setPreviewing(false)} />}
+      {branding.previewing && (
+        <DraftPreviewBar onExit={() => branding.setPreviewing(false)} />
+      )}
     </TenantTheme>
   );
 }
