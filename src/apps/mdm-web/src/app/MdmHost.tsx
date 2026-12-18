@@ -147,8 +147,7 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   const systems = useMemo(() => [system ?? mdmModule], [system]);
   // Cerrar sesión cierra solo MDM y vuelve al lanzador de la suite que lo abrió; el cierre global es del shell (D-031 de SSM).
   const signOutToLauncher = useCallback(() => {
-    signOut();
-    volverAlLanzador();
+    void signOut().finally(volverAlLanzador);
   }, [signOut]);
   const header = useMemo(
     () =>

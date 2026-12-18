@@ -129,7 +129,7 @@ export default function AccessPrototypeHost({ session, search }: { readonly sess
       umsContracted={settings.umsContracted}
       onChoose={choose}
       onClose={() => setOpen(false)}
-      onSignOut={signOut}
+      onSignOut={() => void signOut()}
       titleId={titleId}
       heading={!compact}
     />

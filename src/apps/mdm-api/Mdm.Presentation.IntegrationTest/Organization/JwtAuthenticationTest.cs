@@ -34,6 +34,16 @@ public sealed class JwtAuthenticationTest : IClassFixture<JwtApiFactory>
     }
 
     [Fact]
+    public async Task S14_un_token_de_ssm_api_no_vale_en_mdm_api()
+    {
+        // Criterio S-14 del spike de ADR-0281 D13 (PI-SSM-SSO-001 PT 1.8e): el token del subticket de SSM, aunque sea
+        // del mismo emisor, la misma persona y el mismo tenant, no abre la API de MDM.
+        var response = await GetAsync(_factory.IssueToken(audience: "ssm-api"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Portador_con_kid_desconocido_responde_401()
     {
         var response = await GetAsync(_factory.IssueToken(keyId: "no-publicado"));
