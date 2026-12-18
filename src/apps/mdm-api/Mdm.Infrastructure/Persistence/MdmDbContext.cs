@@ -16,12 +16,8 @@ namespace Mdm.Infrastructure.Persistence;
 /// devuelve las filas de todos. Al guardar, las filas nuevas se sellan con ese tenant y una fila de otro
 /// tenant no se puede modificar.</para>
 ///
-/// <para><b>Acotamiento opcional por sede.</b> Si la petición selecciona una sede (<see cref="IBranchContext"/>),
-/// un segundo filtro con nombre (<see cref="BranchFilter"/>) se suma al de tenant en las tablas que tienen sede:
-/// <c>TenantBranches</c> (la sede misma), <c>BranchLifecycleEntries</c> y los asientos de <c>AuditEntries</c>
-/// con <c>BranchId</c>. Sin sede el filtro no restringe nada; nunca amplía lo que deja ver el de tenant. La
-/// organización (<c>Tenants</c>) es de nivel tenant y no lo lleva. Al guardar, con sede seleccionada, no se
-/// modifica ni se borra la fila de otra sede.</para>
+/// <para><b>Sin filtro por sede.</b> El tenant es el único segmentador: las sedes son datos maestros del tenant y
+/// no acotan las consultas (decisión del propietario 2026-12-18, deja sin efecto D-058).</para>
 ///
 /// <para><b>Proyección del tenant de SSM (D-033).</b> Las tablas <c>tenant</c> y <c>tenant_inbox</c> las escribe solo el
 /// consumidor de <c>ssm.tenant.estado</c>, que trabaja sin tenant de petición. Una petición con tenant no las puede modificar.
@@ -46,14 +42,7 @@ public sealed class MdmDbContext : DbContext
     /// <summary>Nombre del filtro global por tenant (ADR-0010, capa 1), presente en toda tabla.</summary>
     public const string TenantFilter = "Tenant";
 
-    /// <summary>
-    /// Nombre del filtro opcional por sede. El repositorio del agregado lo ignora —y solo él— para cargar la
-    /// organización con todas sus sedes: sus invariantes se evalúan sobre el conjunto completo.
-    /// </summary>
-    public const string BranchFilter = "Branch";
-
     private readonly ITenantContext? _tenantContext;
-    private readonly IBranchContext? _branchContext;
 
     /// <summary>Sin contexto de tenant: el filtro no deja ver ninguna fila y no se puede guardar (diseño y modelo).</summary>
     public MdmDbContext(DbContextOptions<MdmDbContext> options)
@@ -66,14 +55,6 @@ public sealed class MdmDbContext : DbContext
         : base(options)
     {
         _tenantContext = tenantContext;
-    }
-
-    /// <summary>Con el tenant y la sede seleccionada (opcional) de la petición.</summary>
-    public MdmDbContext(DbContextOptions<MdmDbContext> options, ITenantContext tenantContext, IBranchContext branchContext)
-        : base(options)
-    {
-        _tenantContext = tenantContext;
-        _branchContext = branchContext;
     }
 
     public DbSet<TenantRecord> Tenants => Set<TenantRecord>();
@@ -89,12 +70,6 @@ public sealed class MdmDbContext : DbContext
     /// consulta y por instancia del contexto, como parámetro.
     /// </summary>
     internal Guid CurrentTenantId => _tenantContext?.TenantId ?? Guid.Empty;
-
-    /// <summary>
-    /// Sede seleccionada para el filtro por sede; <c>null</c> si la petición no acota (o no hay contexto de
-    /// sede). Como el tenant, EF la evalúa por consulta y por instancia, como parámetro.
-    /// </summary>
-    internal Guid? CurrentBranchId => _branchContext?.SelectedBranchId;
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -133,23 +108,16 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(TenantFilter, b => b.Tenant!.TenantId == CurrentTenantId);
         modelBuilder.Entity<BranchLifecycleEntryRecord>().HasQueryFilter(TenantFilter, e => Tenants.Any(t => t.Id == e.TenantId));
         modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(TenantFilter, a => a.TenantId == CurrentTenantId);
-
-        // Sede opcional: se suma al de tenant (AND) donde los datos tienen sede. Sin sede seleccionada, pasa todo.
-        // La auditoría sin BranchId es de nivel organización y sigue visible.
-        modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(BranchFilter, b => CurrentBranchId == null || b.Id == CurrentBranchId);
-        modelBuilder.Entity<BranchLifecycleEntryRecord>().HasQueryFilter(BranchFilter, e => CurrentBranchId == null || e.BranchId == CurrentBranchId);
-        modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(BranchFilter, a => CurrentBranchId == null || a.BranchId == null || a.BranchId == CurrentBranchId);
     }
 
     /// <summary>
-    /// Sella el tenant en lo nuevo, impide escribir en filas de otro tenant, impide modificar o borrar otra sede
-    /// que la seleccionada y rechaza modificar o borrar asientos de auditoría. Sin tenant no se guarda nada
+    /// Sella el tenant en lo nuevo, impide escribir en filas de otro tenant y rechaza modificar o borrar asientos
+    /// de auditoría. Sin tenant no se guarda nada
     /// (falla cerrado).
     /// </summary>
     private void GuardTenantAndAppendOnly()
     {
         var tenant = CurrentTenantId;
-        var branch = CurrentBranchId;
         foreach (var entry in ChangeTracker.Entries())
         {
             if (entry.State is EntityState.Unchanged or EntityState.Detached || IsProjectionWrite(entry.Entity, tenant))
@@ -167,12 +135,12 @@ public sealed class MdmDbContext : DbContext
                 throw new InvalidOperationException("No hay tenant en la petición: no se escribe en el maestro.");
             }
 
-            StampOrReject(entry, tenant, branch);
+            StampOrReject(entry, tenant);
         }
     }
 
-    /// <summary>Sella el tenant de una fila nueva o comprueba el de una existente, y que la sede sea la seleccionada.</summary>
-    private static void StampOrReject(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, Guid tenant, Guid? branch)
+    /// <summary>Sella el tenant de una fila nueva o comprueba el de una existente.</summary>
+    private static void StampOrReject(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, Guid tenant)
     {
         switch (entry.Entity)
         {
@@ -182,9 +150,6 @@ public sealed class MdmDbContext : DbContext
             case AuditEntryRecord audit:
                 audit.TenantId = Stamp(entry.State, audit.TenantId, tenant);
                 break;
-            case TenantBranchRecord branchRecord when entry.State != EntityState.Added && branch is { } selected && branchRecord.Id != selected:
-                // Defensa en profundidad: la aplicación ya responde 404 a una mutación sobre otra sede.
-                throw new InvalidOperationException("La sede no es la seleccionada en la petición: no se escribe.");
             default:
                 break;
         }

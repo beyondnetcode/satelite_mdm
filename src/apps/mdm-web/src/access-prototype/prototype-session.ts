@@ -9,6 +9,9 @@ import { branchRecordOf } from './demo-records.ts';
  * un perfil de MDM por cada sede en la que la persona lanza MDM (nivel base), con el rol del token en esa sede. Las sedes de la
  * especificación no están en el catálogo `SITES` de la suite (Lima Centro no figura), así que llegan solo como sucursal
  * (`siteRef`, D-952), como las publica UMS. No hay credenciales: es un mock (G-124).
+ *
+ * La sede del perfil es una etiqueta y decide el rol del token, pero NO filtra los datos: MDM segmenta solo por tenant
+ * (decisión del propietario 2026-12-18, deja sin efecto D-058). Con cualquier sede se ve todo lo del tenant DEMO.
  */
 
 const SESSION_PREFIX = 'mdm-prototipo';
@@ -88,6 +91,8 @@ export function tokenOf(session: SuiteSession): SimulatedToken | null {
 export const PROTOTYPE_SYSTEM: SystemDescriptor = {
   code: 'MDM',
   roleLabel: (role) => resolveRole(role)?.name ?? null,
+  // Como MDM: admite todas las sedes, porque segmenta solo por tenant.
+  acceptsAllSites: true,
 };
 
 // --- Ajustes del panel, guardados en la pestaña ---------------------------------------------------------------------------

@@ -56,7 +56,6 @@ public static class AuthenticationExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
         services.AddScoped<ITenantContext, HttpContextTenantContext>();
-        services.AddScoped<IBranchContext, HttpContextBranchContext>();
         return services;
     }
 

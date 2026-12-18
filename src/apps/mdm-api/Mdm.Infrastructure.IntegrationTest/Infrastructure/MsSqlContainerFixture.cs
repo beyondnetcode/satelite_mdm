@@ -98,13 +98,6 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
     public MdmDbContext CreateContext(Guid? tenant = null) =>
         new(Options(), new FixedTenantContext(tenant ?? DefaultTenant));
 
-    /// <summary>
-    /// Como <see cref="CreateContext(Guid?)"/>, con además una sede seleccionada (<c>X-Branch-Id</c> ya validada);
-    /// <c>null</c> equivale a no acotar por sede.
-    /// </summary>
-    public MdmDbContext CreateContext(Guid? tenant, Guid? branch) =>
-        new(Options(), new FixedTenantContext(tenant ?? DefaultTenant), new FixedBranchContext(branch));
-
     private DbContextOptions<MdmDbContext> Options() =>
         new DbContextOptionsBuilder<MdmDbContext>()
             .UseSqlServer(ConnectionString, sql =>
@@ -133,11 +126,6 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
     private sealed class FixedTenantContext(Guid tenant) : Mdm.Application.Common.ITenantContext
     {
         public Guid? TenantId => tenant;
-    }
-
-    private sealed class FixedBranchContext(Guid? branch) : Mdm.Application.Common.IBranchContext
-    {
-        public Guid? SelectedBranchId => branch;
     }
 
     private static string FirstLine(string message) => message.Split('\n', 2)[0].Trim();

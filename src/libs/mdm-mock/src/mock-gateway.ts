@@ -247,8 +247,8 @@ export interface MockMdmGatewayOptions {
    */
   readonly role?: MdmRole | null;
   /**
-   * Alcance de la sesión: el tenant (que debe ser el dueño del almacén) y la sede seleccionada, que acota lo que tiene sede del
-   * tenant. Sin alcance, como el contrato a secas: no se acota por sede (pruebas del contrato).
+   * Alcance de la sesión: solo el tenant, que debe ser el dueño del almacén; dentro de él se ve todo (no hay filtro por sede,
+   * decisión del propietario 2026-12-18). Sin alcance, como el contrato a secas (pruebas del contrato).
    */
   readonly scope?: MdmScope | null;
 }

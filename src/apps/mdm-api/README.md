@@ -140,29 +140,9 @@ Resumen; el contrato completo está [aquí](../../../docs/03-construccion/contra
 
 Todo lo demás exige portador válido (`401` sin él). Los errores son `application/problem+json` (RFC 9457) con la extensión `code`. No hay documento OpenAPI todavía ([G-258](../../../GAPS.md)).
 
-### Sede seleccionada: cabecera `X-Branch-Id`
+### Segmentación: solo por tenant
 
-MDM filtra **siempre** por el tenant del portador (claim `tenant_id`) y, de forma **opcional**, por la sede que el cliente tenga seleccionada. La sede viaja en la cabecera `X-Branch-Id` con el identificador (GUID) de una sede del tenant. Acota; nunca amplía más allá del tenant.
-
-| Cabecera | Efecto |
-| :--- | :--- |
-| Ausente o vacía | Sin acotar: se ve todo lo del tenant, como hasta ahora |
-| GUID de una sede del tenant | Las lecturas y escrituras con sede se limitan a esa sede (ver abajo) |
-| No es un GUID, es el GUID vacío o llega repetida con valores distintos | `400` con `code: validation.failed` y `errors["X-Branch-Id"] = ["validation.branch_id_invalid"]` |
-| GUID que no es una sede del tenant (no existe, o es de otro tenant) | `403` con `code: auth.branch_forbidden`. La respuesta es la misma en ambos casos: no revela si la sede existe en otro tenant |
-
-Se valida **una vez por petición** en todo `/api/v1`, después de autenticar y autorizar: sin portador válido sigue siendo `401`/`403` de la política. `/health` no la lee. Un `403` por sede ajena queda como evento de seguridad `authz.branch_denied`.
-
-Con una sede seleccionada:
-
-- `GET /api/v1/tenants/{id}/branches` devuelve solo esa sede (o ninguna, si la sede es de otra organización del tenant); `GET …/branches/{otra}` responde `404`.
-- `PUT`, `deactivate`, `reactivate` y `DELETE` sobre **otra** sede del mismo tenant responden `404`, igual que si no existiera, y no la modifican.
-- La organización (`/api/v1/tenants` y `/api/v1/tenants/{id}`, lectura y escritura) se filtra solo por tenant.
-- El alta de sede (`POST …/branches`) **no** se restringe: la sede nueva aún no existe y crearla es una operación de la organización. Su `Location` apunta a una sede distinta de la seleccionada, así que leerla exige cambiar o quitar la cabecera.
-- Las invariantes del agregado (código de sede único, «sin sedes activas» al suspender o archivar) se siguen evaluando sobre **todas** las sedes, aunque la petición solo vea una.
-- La bitácora de ciclo de vida de sede y los asientos de auditoría con `BranchId` quedan acotados a la sede; los asientos sin sede son de nivel organización y siguen visibles. Hoy ninguna de las dos se expone por HTTP.
-
-**Dónde se aplica.** El filtro por sede es un filtro global con nombre de EF Core (`MdmDbContext.BranchFilter`) que se suma al de tenant en `TenantBranches`, `BranchLifecycleEntries` y `AuditEntries`: ninguna lectura, presente o futura, queda sin él. Solo el repositorio del agregado lo ignora —y solo ese filtro, nunca el de tenant— para cargar la organización con todas sus sedes; el acotamiento de las escrituras lo aplica `TenantMutationExecutor` y, como defensa, el guardado del `DbContext` rechaza modificar o borrar una sede distinta de la seleccionada.
+MDM acota todos los datos **solo** por el tenant del portador (claim `tenant_id`). Las sedes son datos maestros del tenant y no filtran ninguna consulta ni escritura (decisión del propietario 2026-12-18, deja sin efecto D-058). La antigua cabecera `X-Branch-Id` se ignora: con ella o sin ella la respuesta es la misma.
 
 ## Paquetes y pruebas
 

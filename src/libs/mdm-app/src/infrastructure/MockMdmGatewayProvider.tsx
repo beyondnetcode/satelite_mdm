@@ -49,7 +49,7 @@ function withOwnMethods(gateway: MockMdmGateway): MdmGateway {
 
 export function MockMdmGatewayProvider({ children, settings, actor, scope }: MdmGatewayProviderProps) {
   const testData = use(MdmTestDataContext);
-  // El tenant de la sesión elige el almacén; la sede viaja en el alcance del gateway y acota lo que tiene sede.
+  // El tenant de la sesión elige el almacén; dentro de él se ve todo (no hay filtro por sede).
   const store = testData?.store ?? (testData?.stores ?? tenantStores).for(scope.tenantCode);
   const decorate = testData?.decorateGateway;
   // El mock aplica la matriz supuesta y responde `403` como lo hará el servidor (SU-MDM-02).

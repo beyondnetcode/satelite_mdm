@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.3.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.4.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Sistema:** MDM, alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
@@ -25,7 +25,7 @@ Este documento es el contrato HTTP que implementa `src/apps/mdm-api` y refleja s
 | Autenticación | Portador JWT RS256 contra el JWKS de UMS ([ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md)): solo RS256, emisor y audiencia explícitos, desfase de reloj de 30 s. Toda ruta, incluso una desconocida, exige portador (política por defecto «usuario autenticado»): sin portador válido, `401` `auth.unauthenticated`; con portador válido, una ruta desconocida responde `404`. `/health` es anónimo. El emisor real está por confirmar ([G-315](../../GAPS.md)) |
 | Actor | El actor de auditoría es el claim `sub` del portador. Sin `sub`, las escrituras responden `401` `auth.user_required` |
 | Autorización | Basta estar autenticado. La autorización por permiso y por organización falta ([G-314](../../GAPS.md)); `403` `auth.forbidden` queda reservado para ella: hoy solo lo emitiría el framework |
-| Alcance | Toda lectura y escritura se acota al tenant del claim `tenant_id` del portador ([G-665](../../GAPS.md)); un portador sin un `tenant_id` GUID único recibe `403`. La cabecera **opcional** `X-Branch-Id` (GUID de una sede) acota además a esa sede y nunca amplía ([D-058](../../DECISIONS.md#decisiones-locales)): sin ella se ve todo el tenant; con ella, el listado y la lectura de sedes solo devuelven la seleccionada, y una mutación sobre otra sede responde `404`. El alta de sede no se restringe. Un valor que no es GUID, el GUID vacío o valores distintos repetidos: `400` `validation.failed` con `errors["X-Branch-Id"] = ["validation.branch_id_invalid"]`. Una sede que no está en el tenant del portador: `403` `auth.branch_forbidden`, exista o no en otro tenant |
+| Alcance | Toda lectura y escritura se acota al tenant del claim `tenant_id` del portador ([G-665](../../GAPS.md)); un portador sin un `tenant_id` GUID único recibe `403`. **No hay filtro por sede** ([D-059](../../DECISIONS.md#decisiones-locales), que deja sin efecto D-058): la API ignora la cabecera `X-Branch-Id` si llega, y el listado y la lectura de sedes devuelven todas las del tenant. |
 | Identificadores | `id` y `branchId` son `Guid`; una ruta con un valor que no es `Guid` no coincide con ninguna ruta y responde `404` (con portador) |
 | Errores | Problem Details ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)) con `type`, `title`, `status`, `detail` e `instance`, más la extensión **`code`** (§5). Los errores de validación añaden `errors`, un objeto con **un solo campo** (el de la primera regla rota) cuyo valor es la lista con el código de validación, p. ej. `{"name": ["validation.name_required"]}` |
 
@@ -150,12 +150,11 @@ Las comprobaciones que dependen de UMS —usuarios o perfiles activos en la sede
 
 | `code` | Estado HTTP | Cuándo |
 | :--- | :--- | :--- |
-| `validation.failed` | `400` | Cuerpo o parámetros inválidos, o `If-Match` o `X-Branch-Id` mal formados; el detalle va en `errors`, con el código `validation.*` de la primera regla rota (p. ej. `validation.name_required`, `validation.organization_type_invalid`, `validation.expected_version_invalid`) |
+| `validation.failed` | `400` | Cuerpo o parámetros inválidos, o `If-Match` mal formado; el detalle va en `errors`, con el código `validation.*` de la primera regla rota (p. ej. `validation.name_required`, `validation.organization_type_invalid`, `validation.expected_version_invalid`) |
 | `request.malformed` | `400` | Cuerpo ilegible (JSON mal formado). Lo fija `ProblemDetailsDefaults`; ninguna prueba comprueba el valor de `code`, solo el `400` y `application/problem+json` |
 | `auth.unauthenticated` | `401` | Sin portador, o portador inválido (firma, emisor, audiencia, caducado) |
 | `auth.user_required` | `401` | Portador válido sin claim `sub` en una escritura |
 | `auth.forbidden` | `403` | Reservado para la autorización por permiso ([G-314](../../GAPS.md)); hoy solo lo emitiría el framework |
-| `auth.branch_forbidden` | `403` | La sede de `X-Branch-Id` no está en el tenant del portador (§1, [D-058](../../DECISIONS.md#decisiones-locales)) |
 | `common.not_found` | `404` | La organización o la sede de la ruta no existen, o la ruta no existe |
 | `tenant.code_not_unique` | `409` | El `code` ya lo usa otra organización, aunque esté archivada |
 | `tenant.company_reference_not_unique` | `409` | La `companyReference` ya la usa otra organización |
@@ -208,6 +207,7 @@ Content-Type: application/problem+json
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
+| 0.4.0 | 2026-12-18 | aarroyo | Sin filtro por sede: se retiran `X-Branch-Id`, `validation.branch_id_invalid` y `auth.branch_forbidden`; el alcance es solo el tenant ([D-059](../../DECISIONS.md#decisiones-locales)) |
 | 0.3.0 | 2026-12-16 | aarroyo | Alcance por tenant del portador y sede opcional con `X-Branch-Id`: `400` `validation.branch_id_invalid` y `403` `auth.branch_forbidden` ([D-058](../../DECISIONS.md#decisiones-locales), [G-665](../../GAPS.md)) |
 | 0.2.0 | 2026-10-21 | aarroyo | Alineado con el comportamiento real del código: catálogo de `code` completo y sin los códigos de transición genéricos, `If-Match` mal formado como `400`, política de estado de la organización sobre sus sedes, cuerpo `{id, version}` del alta, `reason` ignorado en organización, instantes con milisegundos, longitudes reales de `code` y `companyReference` ([G-328](../../GAPS.md), [G-331](../../GAPS.md), [G-332](../../GAPS.md)) |
 | 0.1.0 | 2026-10-21 | aarroyo | Versión inicial en `Borrador`: catorce endpoints de organización y sede, `ETag`/`If-Match` con `428` y `412`, Problem Details con `code`, paginación por desplazamiento y catálogo de códigos ([D-031](../../DECISIONS.md#decisiones-locales)) |

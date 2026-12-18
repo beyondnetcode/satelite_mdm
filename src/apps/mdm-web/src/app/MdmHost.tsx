@@ -1,7 +1,6 @@
 import { MdmGrantedScopesContext, mdmModule } from "@mdm/app";
 import {
   currentProfileOf,
-  grantedWithSite,
   type SuiteSession,
   type SwitchOutcome,
   type SystemCode,
@@ -26,7 +25,7 @@ import { TenantTheme } from "../studio/TenantTheme.tsx";
 import { networkSettingsOf } from "../studio/tenant-configuration.ts";
 import { useTenantBranding } from "../studio/useTenantBranding.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
-import { withCurrentProfile } from "../session/mdm-session.ts";
+import { mdmGrantedProfile, withCurrentProfile } from "../session/mdm-session.ts";
 import { useSession } from "../session/SessionContext.tsx";
 import { volverAlLanzador } from "../session/salida-al-lanzador.ts";
 
@@ -168,9 +167,10 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   );
   const context = useMemo<SystemContext | null>(() => {
     const profile = currentProfileOf(session, "MDM");
-    // La sede la da `site` o, fuera del catálogo `SITES`, solo la sucursal (`siteRef`, D-952).
-    const granted = profile === null ? null : grantedWithSite(profile);
-    if (granted === null) return null;
+    // La sede la da `site` o, fuera del catálogo `SITES`, solo la sucursal (`siteRef`, D-952); sin ninguna, MDM entra igual
+    // como «Todas las sedes»: segmenta solo por tenant (decisión del propietario 2026-12-18).
+    if (profile === null) return null;
+    const granted = mdmGrantedProfile(profile);
     return {
       session,
       currentProfile:
@@ -188,7 +188,7 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   if (context === null) {
     return (
       <p role="alert" className="p-8 text-body-large">
-        Tu sesión no tiene un perfil de MDM con sede.
+        Tu sesión no tiene un perfil de MDM.
       </p>
     );
   }

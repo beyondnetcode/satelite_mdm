@@ -9,42 +9,42 @@ import type { MdmTestUser } from './mdm-session.ts';
 
 // Sin efectos: si nadie usa la lista, el empaquetador descarta también las llamadas (build sin acceso de prueba).
 /* @__NO_SIDE_EFFECTS__ */
-function person(id: string, fullName: string, tenant: string, mdm: Pick<MdmTestUser, 'role' | 'sites'>): MdmTestUser {
+function person(id: string, fullName: string, tenant: string, mdm: Pick<MdmTestUser, 'role'>): MdmTestUser {
   const words = fullName.split(' ');
   const initials = words.slice(0, 2).map((word) => word.charAt(0).toUpperCase()).join('');
   return { id, fullName, firstName: words[0] ?? fullName, initials, tenant, ...mdm };
 }
 
 /**
- * Personas ficticias de MDM, cada una de un tenant (D-056). Son los mismos casos que el mock de la suite (`suite-mock`,
+ * Personas ficticias de MDM, cada una de un tenant (D-056), con un perfil de MDM para todo su tenant, sin sede (D-059). Son los mismos casos que el mock de la suite (`suite-mock`,
  * `test-users.ts`), con su mismo usuario, para entrar con la misma persona en la Shell y en MDM: los de Doukast con concesión
  * de MDM y su variante en cada cliente (Ransa, solo la administradora). Doukast suma una persona por cada rol propio de MDM
  * que la suite no reparte (SU-MDM-01). Aceros Arequipa está suspendido en la suite y no tiene personas. Solo existen en el mock.
  */
 export const MDM_TEST_USERS: readonly MdmTestUser[] = [
   // Doukast, el tenant interno: los casos de la suite y el superadministrador de la plataforma (D-015 de `satelite_ssm`).
-  person('rosa.medina', 'Rosa Medina', 'DOUKAST', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
-  person('carlos.vega', 'Carlos Vega', 'DOUKAST', { role: 'CONSULTOR', sites: ['Piura'] }),
-  person('gabriela.rios', 'Gabriela Ríos', 'DOUKAST', { role: 'CONSULTOR', sites: ['Callao'] }),
-  person('admin.plataforma', 'Andrés Cárdenas', 'DOUKAST', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao', 'Piura'] }),
+  person('rosa.medina', 'Rosa Medina', 'DOUKAST', { role: 'ANALISTA_DATOS_MAESTROS' }),
+  person('carlos.vega', 'Carlos Vega', 'DOUKAST', { role: 'CONSULTOR' }),
+  person('gabriela.rios', 'Gabriela Ríos', 'DOUKAST', { role: 'CONSULTOR' }),
+  person('admin.plataforma', 'Andrés Cárdenas', 'DOUKAST', { role: 'ANALISTA_DATOS_MAESTROS' }),
   // Roles de MDM que la suite aún no concede a nadie.
-  person('jorge.paredes', 'Jorge Paredes', 'DOUKAST', { role: 'RESPONSABLE_MDM', sites: ['Callao'] }),
-  person('lucia.ramos', 'Lucía Ramos', 'DOUKAST', { role: 'INTEGRADOR_ERP', sites: ['Callao'] }),
-  person('marta.quispe', 'Marta Quispe', 'DOUKAST', { role: 'RESPONSABLE_GEOGRAFIA', sites: ['Callao'] }),
+  person('jorge.paredes', 'Jorge Paredes', 'DOUKAST', { role: 'RESPONSABLE_MDM' }),
+  person('lucia.ramos', 'Lucía Ramos', 'DOUKAST', { role: 'INTEGRADOR_ERP' }),
+  person('marta.quispe', 'Marta Quispe', 'DOUKAST', { role: 'RESPONSABLE_GEOGRAFIA' }),
   // Acme Logística.
-  person('monica.aguilar', 'Mónica Aguilar', 'ACME', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
-  person('fernando.rivas', 'Fernando Rivas', 'ACME', { role: 'CONSULTOR', sites: ['Piura'] }),
-  person('veronica.llanos', 'Verónica Llanos', 'ACME', { role: 'CONSULTOR', sites: ['Callao'] }),
+  person('monica.aguilar', 'Mónica Aguilar', 'ACME', { role: 'ANALISTA_DATOS_MAESTROS' }),
+  person('fernando.rivas', 'Fernando Rivas', 'ACME', { role: 'CONSULTOR' }),
+  person('veronica.llanos', 'Verónica Llanos', 'ACME', { role: 'CONSULTOR' }),
   // Alicorp.
-  person('lucia.medina', 'Lucía Medina', 'ALICORP', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
-  person('ricardo.paredes', 'Ricardo Paredes', 'ALICORP', { role: 'CONSULTOR', sites: ['Piura'] }),
-  person('irene.vargas', 'Irene Vargas', 'ALICORP', { role: 'CONSULTOR', sites: ['Callao'] }),
+  person('lucia.medina', 'Lucía Medina', 'ALICORP', { role: 'ANALISTA_DATOS_MAESTROS' }),
+  person('ricardo.paredes', 'Ricardo Paredes', 'ALICORP', { role: 'CONSULTOR' }),
+  person('irene.vargas', 'Irene Vargas', 'ALICORP', { role: 'CONSULTOR' }),
   // Leche Gloria.
-  person('elena.castro', 'Elena Castro', 'GLORIA', { role: 'ANALISTA_DATOS_MAESTROS', sites: ['Callao'] }),
-  person('miguel.flores', 'Miguel Flores', 'GLORIA', { role: 'CONSULTOR', sites: ['Piura'] }),
-  person('martin.quispe', 'Martín Quispe', 'GLORIA', { role: 'CONSULTOR', sites: ['Callao'] }),
+  person('elena.castro', 'Elena Castro', 'GLORIA', { role: 'ANALISTA_DATOS_MAESTROS' }),
+  person('miguel.flores', 'Miguel Flores', 'GLORIA', { role: 'CONSULTOR' }),
+  person('martin.quispe', 'Martín Quispe', 'GLORIA', { role: 'CONSULTOR' }),
   // Ransa: solo su administradora tiene MDM.
-  person('natalia.cruz', 'Natalia Cruz', 'RANSA', { role: 'CONSULTOR', sites: ['Callao'] }),
+  person('natalia.cruz', 'Natalia Cruz', 'RANSA', { role: 'CONSULTOR' }),
 ];
 
 export function findTestUser(id: string): MdmTestUser | undefined {
@@ -64,5 +64,6 @@ export function findTestUserIn(tenantCode: string, id: string): MdmTestUser | un
 }
 
 export function describeTestUser(user: MdmTestUser): string {
-  return `${MDM_ROLE_LABEL[user.role]} · ${user.sites.join(' y ')}`;
+  // Un perfil para todo el tenant: MDM no se segmenta por sede (D-059).
+  return `${MDM_ROLE_LABEL[user.role]} · todo el tenant`;
 }

@@ -75,7 +75,10 @@ export interface MdmRenderOptions {
   readonly decorateGateway?: (base: MdmGateway) => MdmGateway;
   /** Sucursal del perfil de prueba (G-427): la que el gateway emite junto a `site`. */
   readonly siteRef?: SiteRef;
-  /** Sede del catálogo del perfil de prueba (Callao por defecto); `null` con `siteRef`: una sede fuera de `SITES` (D-952). */
+  /**
+   * Sede del catálogo del perfil de prueba (Callao por defecto); `null` con `siteRef`: una sede fuera de `SITES` (D-952); `null`
+   * sin `siteRef`: un perfil de todas las sedes (`OrgWide`).
+   */
   readonly site?: Site | null;
   /** `sub` y nombre del usuario de la sesión, para probar cómo se nombra a quien hizo algo (G-565). */
   readonly user?: { readonly id: string; readonly fullName: string };
@@ -85,9 +88,8 @@ function TestHost({ session, settings }: { readonly session: SuiteSession; reado
   const context = useMemo<SystemContext>(() => {
     const profile = session.profiles[0];
     if (profile === undefined) throw new Error('La sesión de prueba no concede MDM');
-    // El anfitrión solo monta un sistema con un perfil que tiene sede —`site` o `siteRef`— (`GrantedProfile`, US-SIL-004, D-952).
-    const currentProfile = grantedWithSite(profile);
-    if (currentProfile === null) throw new Error('El perfil de prueba de MDM no tiene sede');
+    // MDM admite todas las sedes (`acceptsAllSites`): un perfil sin sede entra como «Todas las sedes»; la sede es solo etiqueta.
+    const currentProfile = grantedWithSite(profile) ?? { ...profile, site: null, siteRef: null };
     return { session, currentProfile, selectProfile: () => undefined, networkSettings: settings };
   }, [session, settings]);
   const header = useMemo(() => testHeader(session), [session]);

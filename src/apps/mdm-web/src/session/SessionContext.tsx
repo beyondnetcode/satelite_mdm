@@ -1,4 +1,4 @@
-import type { SignInTenant, Site, SuiteSession } from '@suite/contracts';
+import type { SignInTenant, SuiteSession } from '@suite/contracts';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { GATEWAY_SESSION_ENABLED, readGatewaySession, signOutOfGateway } from './gateway-session.ts';
 import { createMdmSession, readSession, withCurrentProfile, writeSession, type MdmTestUser } from './mdm-session.ts';
@@ -17,7 +17,7 @@ interface Session {
   /** Scopes del token de MDM con la sesión del gateway (G-163 de SSM); `null` con la de prueba, que no los tiene. */
   readonly scopes: readonly string[] | null;
   /** Entra con una persona de prueba en un tenant y, si tiene varias, en la sede elegida (la primera si no se elige). */
-  readonly signIn: (user: MdmTestUser, tenant: SignInTenant, site?: Site) => void;
+  readonly signIn: (user: MdmTestUser, tenant: SignInTenant) => void;
   /** Abre una sesión ya construida (el prototipo de niveles de acceso, que la rehace al cambiar de persona, sede o UMS). */
   readonly openSession: (next: SuiteSession) => void;
   /** Cierra la sesión de MDM; con el gateway, también su subticket (`POST /auth/mdm/logout`). Resuelve al terminar. */
@@ -53,8 +53,8 @@ export function SessionProvider({ children }: { readonly children: ReactNode }) 
       vigente = false;
     };
   }, []);
-  const signIn = useCallback((user: MdmTestUser, tenant: SignInTenant, site?: Site) => {
-    const next = createMdmSession(user, tenant, Date.now(), site);
+  const signIn = useCallback((user: MdmTestUser, tenant: SignInTenant) => {
+    const next = createMdmSession(user, tenant, Date.now());
     writeSession(globalThis.sessionStorage, next);
     setSession(next);
   }, []);

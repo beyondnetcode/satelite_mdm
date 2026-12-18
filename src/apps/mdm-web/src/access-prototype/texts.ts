@@ -11,7 +11,7 @@ export const ACCESS_TEXTS = {
   who: 'Quién y dónde',
   person: 'Persona',
   branch: 'Sede',
-  branchHelp: 'Sus sedes de MDM según el nivel base (consola de SSM).',
+  branchHelp: 'Sus sedes de MDM según el nivel base (consola de SSM). La sede solo cambia el rol del token: los datos se filtran por tenant.',
   noBranches: 'Sin sedes: el nivel base no le da MDM.',
   ums: 'UMS contratado',
   umsOn: 'El token trae el rol que la consola de UMS asignó a la persona en esa sede.',

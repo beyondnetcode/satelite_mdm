@@ -25,16 +25,10 @@ export default function MdmEntry({ context }: SystemEntryProps) {
   const displayName = context.session.user.fullName;
   const userId = context.session.user.id;
   const node = context.configuration?.resolved.node ?? null;
-  // Alcance de los datos (regla del propietario): el tenant de la sesión siempre y, si hay sede seleccionada, la sede.
-  const { tenantCode, branch } = scopeOf(context);
-  const branchId = branch?.id ?? null;
-  const branchCode = branch?.code ?? null;
-  const branchName = branch?.name ?? null;
-  const scope = useMemo<MdmScope>(
-    () => ({ tenantCode, branch: branchCode === null || branchName === null ? null : { id: branchId, code: branchCode, name: branchName } }),
-    [tenantCode, branchId, branchCode, branchName],
-  );
-  // Solo en modo simulado el anfitrión entrega el acceso deducido del token del prototipo (rol y sede → funciones); si no, `null`.
+  // Alcance de los datos: solo el tenant de la sesión (decisión del propietario 2026-12-18: no hay filtro por sede).
+  const { tenantCode } = scopeOf(context);
+  const scope = useMemo<MdmScope>(() => ({ tenantCode }), [tenantCode]);
+  // Solo en modo simulado el anfitrión entrega el acceso deducido del token del prototipo (rol → funciones); si no, `null`.
   const access = use(MdmAccessOverrideContext);
   // Con la sesión del gateway, los scopes que UMS concede acotan lo que el rol permite (G-163 de SSM).
   const scopes = use(MdmGrantedScopesContext);
@@ -52,8 +46,8 @@ export default function MdmEntry({ context }: SystemEntryProps) {
       <MdmConfigurationContext value={context.configuration ?? null}>
       <MdmBrandingContext value={context.branding ?? null}>
       {/*
-        El `key` por perfil, por alcance (tenant y sede) y por nodo reinicia la caché de servidor al cambiar de perfil (ADR-0156 §2.6),
-        de tenant o de sede —React Query nunca mezcla datos de dos alcances— o de origen de datos (D-053).
+        El `key` por perfil, por alcance (tenant) y por nodo reinicia la caché de servidor al cambiar de perfil (ADR-0156 §2.6),
+        de tenant —React Query nunca mezcla datos de dos tenants— o de origen de datos (D-053).
       */}
       <MdmProviders
         key={`${context.currentProfile.profileId}|${scopeKey(scope)}|${nodeKey(node)}`}

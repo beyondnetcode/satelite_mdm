@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readNetworkSettings } from './network-settings.ts';
 import type { SuiteSession } from './session.ts';
-import { ALL_BUSINESS_UNITS, businessUnitText, currentGrantedProfile, grantedProfiles, profileLabel, profileSiteText, profilesSummary, systemAccess, type SystemContext, type SystemDescriptor } from './system-module.ts';
+import { ALL_BUSINESS_UNITS, businessUnitText, currentGrantedProfile, grantedProfiles, profileLabel, profileSiteName, profileSiteText, profilesSummary, systemAccess, type SystemContext, type SystemDescriptor } from './system-module.ts';
 
 const SIL: SystemDescriptor = { code: 'SIL', roleLabel: (role) => ({ JEFATURA: 'Jefatura', CUSTOMER_SERVICE: 'Customer Service' })[role] ?? null };
 
@@ -54,6 +54,13 @@ describe('ingreso por sede (D-952: siteRef además de site)', () => {
   it('sin site ni siteRef el sistema que exige sede no concede el ingreso (US-SIL-004 escenario 4, D-030)', () => {
     expect(systemAccess(one({ profileId: 'p', system: 'SIL', role: 'JEFATURA', site: null, siteRef: null }), SIL)).toEqual({ type: 'no-site' });
     expect(systemAccess(one({ profileId: 'p', system: 'SIL', role: 'JEFATURA', site: null }), SIL)).toEqual({ type: 'no-site' });
+  });
+
+  it('sin sede, un sistema que admite todas las sedes (MDM, OrgWide de UMS) concede el ingreso como «Todas las sedes»', () => {
+    const orgWide = { profileId: 'p', system: 'SIL', role: 'JEFATURA', site: null, siteRef: null } as const;
+    const access = systemAccess(one(orgWide), { ...SIL, acceptsAllSites: true });
+    expect(access).toEqual({ type: 'granted', profile: orgWide });
+    expect(access.type === 'granted' ? profileSiteName(access.profile) : null).toBe('Todas las sedes');
   });
 });
 
