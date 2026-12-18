@@ -1,3 +1,5 @@
 // API pública de MDM: solo el módulo montable. Nada más se importa de forma estática, para que la entrada
 // quede en su propio chunk (D-026, D-044).
 export { mdmModule } from './mdm-module.ts';
+// Los scopes del token que el anfitrión entrega (G-163 de SSM): solo un contexto de React, no arrastra la entrada.
+export { MdmGrantedScopesContext } from './application/granted-scopes.ts';

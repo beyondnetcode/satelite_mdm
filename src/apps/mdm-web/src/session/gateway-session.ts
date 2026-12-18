@@ -36,6 +36,8 @@ export interface GatewaySessionView {
   readonly tenant: { readonly code: string; readonly name?: string | null };
   readonly profile: { readonly id?: string | null; readonly system?: string | null; readonly role?: string | null };
   readonly branch?: { readonly code: string } | null;
+  /** Los scopes del token de MDM: las opciones del menú que UMS concede (G-163 de SSM). */
+  readonly scopes?: readonly string[];
   readonly startedAt: string;
   readonly expiresAt: string;
 }
@@ -103,8 +105,18 @@ export function sessionFromView(value: unknown): SuiteSession | null {
   });
 }
 
-/** Resultado de leer la sesión: abierta, sin sesión de MDM (hay que entrar) o el gateway no respondió. */
-export type GatewayRead = { readonly type: 'open'; readonly session: SuiteSession } | { readonly type: 'none' } | { readonly type: 'error' };
+/** Los scopes de la vista, en minúsculas y sin repetir; lo que no es una lista de textos se descarta (falla cerrado: ninguno). */
+export function scopesFromView(value: unknown): readonly string[] {
+  const scopes = field(value, 'scopes');
+  if (!Array.isArray(scopes)) return [];
+  return [...new Set(scopes.map(textOf).filter((s): s is string => s !== null).map((s) => s.toLowerCase()))];
+}
+
+/** Resultado de leer la sesión: abierta (con los scopes del token), sin sesión de MDM (hay que entrar) o el gateway no respondió. */
+export type GatewayRead =
+  | { readonly type: 'open'; readonly session: SuiteSession; readonly scopes: readonly string[] }
+  | { readonly type: 'none' }
+  | { readonly type: 'error' };
 
 /** `GET /auth/mdm/session`: 200 con una vista válida abre; 401 es «sin sesión»; lo demás, error (no se reintenta en bucle). */
 export async function readGatewaySession(fetcher: typeof fetch = globalThis.fetch): Promise<GatewayRead> {
@@ -112,8 +124,9 @@ export async function readGatewaySession(fetcher: typeof fetch = globalThis.fetc
     const response = await fetcher(MDM_GATEWAY.session, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
     if (response.status === 401) return { type: 'none' };
     if (!response.ok) return { type: 'error' };
-    const session = sessionFromView(await response.json());
-    return session === null ? { type: 'error' } : { type: 'open', session };
+    const view: unknown = await response.json();
+    const session = sessionFromView(view);
+    return session === null ? { type: 'error' } : { type: 'open', session, scopes: scopesFromView(view) };
   } catch {
     return { type: 'error' };
   }

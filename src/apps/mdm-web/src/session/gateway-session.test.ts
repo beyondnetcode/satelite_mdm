@@ -5,6 +5,7 @@ import {
   loginUrl,
   readGatewaySession,
   safeReturnPath,
+  scopesFromView,
   sessionFromView,
   signOutOfGateway,
   siteOfBranch,
@@ -70,6 +71,16 @@ describe('leer, entrar y salir por el gateway (PT 1.9b, D-031 de SSM)', () => {
     await expect(readGatewaySession(() => Promise.resolve(respuesta(502)))).resolves.toEqual({ type: 'error' });
     await expect(readGatewaySession(() => Promise.resolve(respuesta(200, { nada: 1 })))).resolves.toEqual({ type: 'error' });
     await expect(readGatewaySession(() => Promise.reject(new TypeError('sin red')))).resolves.toEqual({ type: 'error' });
+  });
+
+  it('la sesión abierta trae los scopes del token de MDM, en minúsculas y sin repetir; sin lista válida, ninguno (G-163 de SSM)', async () => {
+    const vista = { ...VISTA, scopes: ['MDM_VER_ORGANIZACIONES.VIEW', 'mdm_ver_organizaciones.view', 3, ''] };
+    await expect(readGatewaySession(() => Promise.resolve(respuesta(200, vista)))).resolves.toMatchObject({
+      type: 'open',
+      scopes: ['mdm_ver_organizaciones.view'],
+    });
+    expect(scopesFromView({ ...VISTA, scopes: 'mdm_ver_organizaciones.view' })).toEqual([]);
+    expect(scopesFromView({ person: VISTA.person })).toEqual([]);
   });
 
   it('entrar va a /auth/mdm/login con una vuelta propia de MDM y la pista del tenant', () => {

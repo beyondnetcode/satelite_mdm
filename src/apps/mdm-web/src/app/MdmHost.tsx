@@ -1,4 +1,4 @@
-import { mdmModule } from "@mdm/app";
+import { MdmGrantedScopesContext, mdmModule } from "@mdm/app";
 import {
   currentProfileOf,
   grantedWithSite,
@@ -117,7 +117,7 @@ interface MdmHostProps {
  * cambia el perfil vigente y vuelve a montar la entrada, y la cabecera ofrece el cambio en «Tu sesión».
  */
 export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
-  const { signOut, selectProfile } = useSession();
+  const { signOut, selectProfile, scopes } = useSession();
   const { show } = useSnackbar();
   const [choosingSite, setChoosingSite] = useState(false);
   // Toda la configuración es del tenant de la sesión (SaaS multi-tenant, D-053).
@@ -197,7 +197,10 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
     <TenantTheme kit={branding.inUse}>
       <HeaderThemeContext value={theme}>
         <SuiteHeaderContext value={header}>
-          <Entry key={context.currentProfile.profileId} context={context} />
+          {/* Con la sesión del gateway, los scopes que UMS concede acotan lo que el rol permite (G-163 de SSM). */}
+          <MdmGrantedScopesContext value={scopes}>
+            <Entry key={context.currentProfile.profileId} context={context} />
+          </MdmGrantedScopesContext>
         </SuiteHeaderContext>
         {sites !== null && (
           <SitePickerDialog

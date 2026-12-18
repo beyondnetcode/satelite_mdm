@@ -4,18 +4,22 @@ import { MDM_ROOT, ORGANIZATIONS_PATH, SERVICES_PATH, TENANTS_PATH } from './mdm
 type ReadAction = Extract<MdmAction, `${string}.read`>;
 
 /**
- * Lectura que exige cada dirección de MDM, por su primer segmento bajo `/mdm` (el mismo `*.read` que pide el servidor a sus
+ * Lectura que exige cada dirección de MDM, por su primer segmento bajo `/mdm` (o los dos primeros, si hay una entrada más específica; el mismo `*.read` que pide el servidor a sus
  * `GET`). Una sola tabla para el riel y para las rutas: lo que el rol no lee ni figura en el menú ni se abre por la dirección.
  * Ocultar no es control de acceso: el servidor responde `403` igualmente (ADR-0165 P-SEC-01).
  */
 const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
   organizaciones: 'party.read',
-  'tipos-de-rol': 'party.read',
-  'sistemas-externos': 'party.read',
-  'tipos-de-documento': 'party.read',
-  'tipos-de-relacion': 'party.read',
-  'tipos-de-contacto': 'party.read',
-  'unidades-de-negocio': 'party.read',
+  // «Tipos de rol» y los demás catálogos de partes tienen su propia lectura: UMS los concede aparte (G-163 de SSM).
+  'tipos-de-rol': 'roleType.read',
+  'sistemas-externos': 'partyCatalog.read',
+  'tipos-de-documento': 'partyCatalog.read',
+  'tipos-de-relacion': 'partyCatalog.read',
+  'tipos-de-contacto': 'partyCatalog.read',
+  'unidades-de-negocio': 'partyCatalog.read',
+  // Studio: la marca del tenant (`configuracion/marca`, más específica) y la configuración de MDM.
+  'configuracion/marca': 'branding.read',
+  configuracion: 'configuration.read',
   // Geografía, sus catálogos (esquemas de código y fuentes) y los puertos (UN/LOCODE): `geo.read`.
   geografia: 'geography.read',
   puertos: 'geography.read',
@@ -39,8 +43,9 @@ const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
 function readActionOf(pathname: string): ReadAction | null {
   const prefix = `/${MDM_ROOT}/`;
   if (!pathname.startsWith(prefix)) return null;
-  const segment = pathname.slice(prefix.length).split('/')[0] ?? '';
-  return Object.hasOwn(READ_BY_SEGMENT, segment) ? (READ_BY_SEGMENT[segment] ?? null) : null;
+  const [segment = '', second] = pathname.slice(prefix.length).split('/');
+  const key = second !== undefined && Object.hasOwn(READ_BY_SEGMENT, `${segment}/${second}`) ? `${segment}/${second}` : segment;
+  return Object.hasOwn(READ_BY_SEGMENT, key) ? (READ_BY_SEGMENT[key] ?? null) : null;
 }
 
 /** ¿Puede el rol abrir `pathname`? Una dirección desconocida se deja pasar: la resuelve el 404 de MDM. */

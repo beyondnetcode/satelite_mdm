@@ -4,9 +4,10 @@
  * (`JEFATURA`) porque los publica la sesión, y son lo único que MDM interpreta del perfil. `RESPONSABLE_GEOGRAFIA` es el
  * responsable del catálogo geográfico de D-048 (API-MDM-003 §8.2, rol SUPUESTO hasta que UMS lo publique, G-622).
  * `RESPONSABLE_SERVICIOS` mantiene y aprueba el catálogo de servicios (API-MDM-004 §8); UMS lo publica en la sesión. Su
- * plantilla y lo que la web le abre, en `SERVICE_OWNER` (`mdm-app`, `domain/permissions.ts`).
+ * plantilla y lo que la web le abre, en `SERVICE_OWNER` (`mdm-app`, `domain/permissions.ts`). `GESTOR_ORGANIZACIONES` solo
+ * ve y mantiene Organizaciones: UMS lo concede por menú (G-163 de SSM; `ORG_MANAGER` en `domain/permissions.ts`).
  */
-export const MDM_ROLES = ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'INTEGRADOR_ERP', 'CONSULTOR', 'RESPONSABLE_GEOGRAFIA', 'RESPONSABLE_SERVICIOS'] as const;
+export const MDM_ROLES = ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'INTEGRADOR_ERP', 'CONSULTOR', 'RESPONSABLE_GEOGRAFIA', 'RESPONSABLE_SERVICIOS', 'GESTOR_ORGANIZACIONES'] as const;
 export type MdmRole = (typeof MDM_ROLES)[number];
 
 export const MDM_ROLE_LABEL: Readonly<Record<MdmRole, string>> = {
@@ -16,6 +17,7 @@ export const MDM_ROLE_LABEL: Readonly<Record<MdmRole, string>> = {
   CONSULTOR: 'Consultor',
   RESPONSABLE_GEOGRAFIA: 'Responsable del catálogo geográfico',
   RESPONSABLE_SERVICIOS: 'Responsable de servicios',
+  GESTOR_ORGANIZACIONES: 'Gestor de organizaciones',
 };
 
 export function isMdmRole(value: unknown): value is MdmRole {

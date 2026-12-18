@@ -4,6 +4,7 @@ import { createContext, use } from 'react';
 import { actorLabel } from '../domain/actor-label.ts';
 import { can, type MdmAction } from '../domain/permissions.ts';
 import type { AccessBlock, MdmAccessOverride } from './access-override.ts';
+import { gateByScopes } from './granted-scopes.ts';
 
 /** Lo que MDM sabe de la sesión de la suite: el rol vigente, quién lo ejerce y el alcance de los datos (tenant y sede). */
 export interface MdmSession {
@@ -32,6 +33,11 @@ export interface MdmSession {
 
 export function createMdmSession(role: MdmRole, displayName: string, userId: string, scope: MdmScope): MdmSession {
   return { role, roleLabel: MDM_ROLE_LABEL[role], displayName, userId, scope, can: (action) => can(role, action), blockOf: () => null };
+}
+
+/** La sesión acotada por los scopes del token de MDM (G-163 de SSM); sin scopes conocidos (`null`), la misma sesión. */
+export function withGrantedScopes(session: MdmSession, scopes: readonly string[] | null): MdmSession {
+  return scopes === null ? session : { ...session, can: gateByScopes(session.can, scopes) };
 }
 
 /**
