@@ -9,6 +9,8 @@ export const FRAME_TEXTS = {
   portal: 'Ir al portal',
   role: 'Rol:',
   site: 'Sede:',
+  /** Para un sistema que se segmenta solo por tenant, como MDM (D-059). */
+  tenant: 'Tenant:',
   system: 'Sistema:',
   /** La unidad de negocio del perfil (organizacion_arch#ADR-0296 D6.4). */
   businessUnit: 'Unidad:',

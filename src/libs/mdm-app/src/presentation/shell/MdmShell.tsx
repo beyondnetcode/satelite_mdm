@@ -1,5 +1,4 @@
-import type { BusinessUnitRef } from '@suite/contracts';
-import { SystemFrame, type SystemEntry } from '@suite/header';
+import { FRAME_TEXTS, SystemFrame, type SystemEntry } from '@suite/header';
 import type { ReactNode } from 'react';
 import type { MdmAction } from '../../domain/permissions.ts';
 import { canOpen } from '../mdm-access.ts';
@@ -190,16 +189,14 @@ function studioLinkFor(can: (action: MdmAction) => boolean): { settingsLink?: { 
  * organización») van en el contexto de su pantalla. Sin pie institucional: pantallas densas, como SIL.
  */
 export function MdmShell({
-  site,
-  businessUnit,
+  tenantName,
   children,
 }: {
-  readonly site: string;
   /**
-   * La unidad de negocio del perfil vigente de MDM (organizacion_arch#ADR-0296 D6.4): `null` si ve todas. Ausente, la cabecera conserva
-   * la línea anterior (quien monta el marco aún no la pasa).
+   * El tenant de la sesión: MDM se segmenta solo por tenant (D-059), así que la cabecera dice «Rol · Tenant», sin sede ni
+   * unidad de negocio.
    */
-  readonly businessUnit?: BusinessUnitRef | null;
+  readonly tenantName: string;
   readonly children: ReactNode;
 }) {
   const session = useMdmSession();
@@ -207,7 +204,7 @@ export function MdmShell({
     <SystemFrame
       systemName="MDM"
       destinations={destinationsFor(session.can)}
-      signIn={{ fullName: session.displayName, roleLabel: session.roleLabel, site, ...(businessUnit === undefined ? {} : { businessUnit }) }}
+      signIn={{ fullName: session.displayName, roleLabel: session.roleLabel, site: tenantName, siteLabel: FRAME_TEXTS.tenant }}
       screenKey={mdmScreenKey}
       {...studioLinkFor(session.can)}
     >

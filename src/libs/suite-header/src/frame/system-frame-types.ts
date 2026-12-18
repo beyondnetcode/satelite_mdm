@@ -8,6 +8,11 @@ export interface SignInDetails {
   readonly roleLabel: string;
   readonly site: string;
   /**
+   * Cómo se rotula `site` en el menú de cuenta; por omisión «Sede:». Un sistema que se segmenta solo por tenant (MDM, D-059)
+   * pasa en `site` el nombre del tenant y aquí `FRAME_TEXTS.tenant`.
+   */
+  readonly siteLabel?: string;
+  /**
    * La unidad de negocio del perfil vigente del sistema (organizacion_arch#ADR-0296 D6.4; la unidad es de cada perfil, no de la
    * sesión, ADR-0287): `null` si el perfil ve todas las unidades heredadas. Usa `profileBusinessUnit(profile)`, que lee una
    * sesión sin el campo como `null`. Con ella la cabecera dice «Nombre · Rol · Sistema · Sede · Unidad»; si el sistema aún no

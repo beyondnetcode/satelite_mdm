@@ -1,5 +1,5 @@
 import { isMdmRole, scopeKey, type MdmScope } from '@mdm/contracts';
-import { profileSiteName, type NetworkSettings, type SystemEntryProps } from '@suite/contracts';
+import { type NetworkSettings, type SystemEntryProps } from '@suite/contracts';
 import type { CommunicationNode } from '@suite/studio';
 import { PageLoading } from '@suite/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -56,7 +56,7 @@ export default function MdmEntry({ context }: SystemEntryProps) {
         node={node}
         scope={scope}
       >
-        <MdmShell site={profileSiteName(context.currentProfile)} businessUnit={context.currentProfile.businessUnit ?? null}>
+        <MdmShell tenantName={context.session.tenant.name}>
           <Suspense fallback={<PageLoading />}>
             <MdmRoutes />
           </Suspense>

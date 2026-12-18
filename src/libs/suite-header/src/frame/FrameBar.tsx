@@ -89,7 +89,7 @@ function SignInInAccount({ signIn, systemName }: { readonly signIn: SignInDetail
         </div>
       )}
       <div className="flex gap-1">
-        <dt>{FRAME_TEXTS.site}</dt>
+        <dt>{signIn.siteLabel ?? FRAME_TEXTS.site}</dt>
         <dd>{signIn.site}</dd>
       </div>
       {signIn.businessUnit !== undefined && (

@@ -204,29 +204,25 @@ describe('Marco de MDM: el mismo riel que SIL (UI-MDM-001 §3.1, G-584)', () => 
     },
   );
 
-  it('la cabecera es la de la suite: conmutador, marca, «MDM», rol y sede, campana, ayuda y cuenta', async () => {
+  it('la cabecera es la de la suite: conmutador, marca, «MDM», rol y tenant, campana, ayuda y cuenta', async () => {
     renderMdm({ width: WIDTHS.medium });
     await screen.findByText('Busca una organización para ver resultados.');
     const header = frameBar();
     expect(header.className).toContain('bg-surface-container');
     expect(within(header).getByText('MDM')).toBeInTheDocument();
-    expect(within(header).getByText('Analista de datos maestros · Callao · Todas las unidades')).toBeInTheDocument();
+    expect(within(header).getByText('Analista de datos maestros · Organización S.A.')).toBeInTheDocument();
     const order = [...header.querySelectorAll('a, button')].map((control) => control.getAttribute('aria-label') ?? control.textContent);
     expect(order.slice(0, 2)).toEqual(['Ir al portal', 'Suite, inicio']);
     expect(order.at(-2)).toBe('Ayuda');
     expect(order.at(-1)).toMatch(/^Cuenta de /);
   });
 
-  it('con la sucursal en la sesión (G-427), la cabecera la nombra en lugar de la sede', async () => {
+  it('MDM se segmenta solo por tenant (D-059): la cabecera no nombra la sede ni la unidad aunque la sesión las traiga', async () => {
     renderMdm({ width: WIDTHS.medium, siteRef: { code: 'UNI_CALLAO', name: 'Operaciones Callao', mdmReferenceId: null } });
     await screen.findByText('Busca una organización para ver resultados.');
-    expect(within(frameBar()).getByText('Analista de datos maestros · Operaciones Callao · Todas las unidades')).toBeInTheDocument();
-  });
-
-  it('con una sede de MDM fuera de SITES (solo siteRef), MDM se monta y la nombra (D-952)', async () => {
-    renderMdm({ width: WIDTHS.medium, site: null, siteRef: { code: 'LIMA', name: 'Lima', mdmReferenceId: '6f1c2a4e-3b7d-4e8a-9c5f-1d2e3f4a5b6c' } });
-    await screen.findByText('Busca una organización para ver resultados.');
-    expect(within(frameBar()).getByText('Analista de datos maestros · Lima · Todas las unidades')).toBeInTheDocument();
+    const header = frameBar();
+    expect(within(header).getByText('Analista de datos maestros · Organización S.A.')).toBeInTheDocument();
+    expect(within(header).queryByText(/Callao|Todas las unidades/)).not.toBeInTheDocument();
   });
 
   it.each<MdmRole>(['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM'])('%s: «Nueva organización» va en la pantalla, no en el riel', async (role) => {
