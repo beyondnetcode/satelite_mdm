@@ -10,8 +10,8 @@
 export const DEMO_TENANT = { tenantId: '4b7e2c1a-9d3f-4e8b-a6c5-1f2e3d4c5b6a', code: 'DEMO', displayName: 'Demo Logística' } as const;
 
 /**
- * El rol que el token de MDM lleva por omisión: el predeterminado del manifiesto. Da todas las funciones: quien usa MDM sin UMS no
- * tiene filtros funcionales (decisión del propietario del 2026-12-17, `AA-SSM-004` D-P1 de `satelite_ssm`).
+ * El rol que el token de MDM lleva por omisión: el predeterminado del manifiesto. Abre todo MDM: quien usa MDM sin UMS no tiene
+ * filtros funcionales ni por módulo (decisiones del propietario del 2026-12-17, `AA-SSM-004` D-P1 de `satelite_ssm`).
  */
 export const DEFAULT_ROLE = 'OPERATOR';
 

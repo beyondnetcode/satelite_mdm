@@ -15,7 +15,7 @@ export const ACCESS_TEXTS = {
   noBranches: 'Sin sedes: el nivel base no le da MDM.',
   ums: 'UMS contratado',
   umsOn: 'El token trae el rol que la consola de UMS asignó a la persona en esa sede.',
-  umsOff: 'Sin UMS, quien no tiene asignación recibe el rol predeterminado (Operación completa, con todas las funciones). Quien la tiene la conserva suspendida y se queda sin MDM en esa sede: bajar de nivel nunca amplía.',
+  umsOff: 'Sin UMS, quien no tiene asignación recibe el rol predeterminado (Operación completa): todo MDM, sin restricciones. Quien la tiene la conserva suspendida y se queda sin MDM en esa sede: bajar de nivel nunca amplía.',
   tokenHeading: 'Token de MDM',
   tokenNote: 'Lleva rol y sede, nunca permisos. Lo emite la UMS de plataforma, incluida para todo tenant.',
   tokenCaption: 'Contenido del token (simulado)',
@@ -24,6 +24,7 @@ export const ACCESS_TEXTS = {
       ? `UMS no emite token de MDM para ${name}: sus asignaciones están suspendidas y el rol predeterminado le daría más de lo que tenía.`
       : `UMS no emite token de MDM para ${name}: su nivel base no le da MDM en ninguna sede.`,
   grantsHeading: 'Lo que MDM concede al rol',
+  everything: 'Abre todas las opciones de MDM, sin filtro por función ni por módulo: Organizaciones, Geografía, Logística, Naves, Productos, Servicios e Inquilinos.',
   roleBuiltIn: 'Rol de serie del manifiesto de MDM',
   roleDefault: 'Rol de serie del manifiesto de MDM · predeterminado',
   roleTenant: 'Rol propio del tenant, proyectado desde UMS',

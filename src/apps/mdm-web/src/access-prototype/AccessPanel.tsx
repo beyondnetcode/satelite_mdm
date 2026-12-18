@@ -121,6 +121,7 @@ function Grants({ token }: { readonly token: SimulatedToken }) {
   return (
     <Section title={T.grantsHeading}>
       <RoleHeading code={token.role} />
+      {resolveRole(token.role)?.isDefault === true && <p className="text-body-medium">{T.everything}</p>}
       <ul aria-label={T.functionsCaption} className="flex flex-col divide-y divide-outline-variant rounded-lg border border-outline-variant">
         {MDM_FUNCTIONS.map((item) => {
           const on = granted.has(item.code);

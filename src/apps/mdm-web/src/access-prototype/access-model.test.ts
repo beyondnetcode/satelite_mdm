@@ -76,6 +76,22 @@ describe('MDM traduce el rol del token a funciones y a acciones de sus pantallas
     for (const action of ['party.read', 'tenant.read', 'organization.register', 'branch.maintain'] as const) expect(access.can(action)).toBe(true);
   });
 
+  it('sin UMS, el predeterminado abre todo MDM, también las áreas que el manifiesto simulado no publica', () => {
+    const access = accessFor(token('u-ana', 'sede-callao', false));
+    const everyArea = ['geography.read', 'geography.maintain', 'logistics.read', 'vessel.read', 'vessel.maintain', 'product.maintain', 'service.read', 'service.approve', 'organization.suspend', 'organization.archive', 'identifier.expire'] as const;
+    for (const action of everyArea) {
+      expect(access.can(action), action).toBe(true);
+      expect(access.blockOf(action), action).toBeNull();
+    }
+  });
+
+  it('un rol asignado por UMS sigue limitado a sus funciones: Editor no abre Geografía ni Servicios', () => {
+    const access = accessFor(token('u-carla', 'sede-lima', true));
+    expect(access.can('organization.register')).toBe(true);
+    expect(access.can('geography.read')).toBe(false);
+    expect(access.can('service.read')).toBe(false);
+  });
+
   it('VIEWER, asignado: consulta Parties y sedes; no crea Parties ni edita sedes', () => {
     const access = accessFor({ ...token('u-ana', 'sede-callao', true), role: 'VIEWER' });
     expect(access.roleLabel).toBe('Consulta');

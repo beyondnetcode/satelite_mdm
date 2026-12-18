@@ -152,15 +152,22 @@ export function functionsOf(role: string): ReadonlySet<MdmFunctionCode> {
   return new Set(resolveRole(role)?.functions ?? []);
 }
 
-/** El acceso de MDM para el token: lo que entrega el anfitrión a `mdm-app` (`MdmAccessOverride`) en modo simulado. */
+/**
+ * El acceso de MDM para el token: lo que entrega el anfitrión a `mdm-app` (`MdmAccessOverride`) en modo simulado. El rol
+ * predeterminado abre TODO MDM, cualquier área y acción, aunque el manifiesto simulado no la publique: sin UMS no hay filtro
+ * funcional ni por módulo (decisión del propietario del 2026-12-17, AA-SSM-004 D-P1). Solo los roles que asigna la consola de
+ * UMS se limitan a sus funciones.
+ */
 export function accessFor(token: SimulatedToken): MdmAccessOverride {
   const role = resolveRole(token.role);
+  const everything = role?.isDefault === true;
   const actions = new Set((role?.functions ?? []).flatMap((code) => ACTIONS_BY_FUNCTION[code]));
+  const allowed = (action: MdmAction): boolean => everything || actions.has(action);
   const branch = branchName(token.branch_id);
   return {
     roleLabel: role?.name ?? T.unknownRole(token.role),
-    can: (action) => actions.has(action),
-    blockOf: (action) => (actions.has(action) ? null : blockFor(action, role, branch)),
+    can: allowed,
+    blockOf: (action) => (allowed(action) ? null : blockFor(action, role, branch)),
   };
 }
 
