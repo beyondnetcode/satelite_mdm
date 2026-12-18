@@ -1,97 +1,121 @@
 import type { AccessBlock, MdmAccessOverride } from '@mdm/app/testing';
 import {
-  BASE_LEVEL,
   BUILT_IN_ROLES,
   DEFAULT_ROLE,
   DEMO_BRANCHES,
   DEMO_TENANT,
-  GRANULAR_ASSIGNMENTS,
   MDM_FUNCTIONS,
+  MDM_LAUNCHERS,
   TENANT_ROLES,
-  type DemoBranch,
-  type GranularAssignment,
+  TENANT_UMS_ASSIGNMENTS,
   type MdmFunctionCode,
 } from './access-data.ts';
 import { ACCESS_TEXTS as T } from './texts.ts';
 
 /*
- * MODELO DEL PROTOTIPO «niveles de acceso» (PADR-SSM-005, borrador). Dos lados, como en la suite:
- * - UMS (simulada) EMITE el token: con el nivel base decide si la persona lanza MDM en la sede y, con el nivel granular (solo si el
- *   tenant contrata `UMS`), qué rol lleva; si no, el predeterminado del manifiesto.
- * - MDM TRADUCE el rol del token a las funciones de su manifiesto, con sus roles de serie y los roles propios del tenant que
- *   recibe proyectados desde UMS, y de ahí a lo que ofrecen sus pantallas. El token nunca lleva permisos.
+ * MODELO DEL PROTOTIPO «niveles de acceso» (AA-SSM-004 v1.0.0 de `satelite_ssm`, D-030 de SSM):
+ * - La UMS de plataforma AUTENTICA y emite el token: `sub`, `tenant_id` y una `aud`. Nunca rol, sede ni permisos (R-3). Solo lo
+ *   emite para quien lanza MDM según el nivel base de SSM.
+ * - MDM sabe por la contratación que proyecta de SSM (`ssm.tenant.estado`) si el tenant compró `UMS`. Sin `UMS`, el rol
+ *   predeterminado abre todo MDM y no consulta a nadie (R-9). Con `UMS`, CONSULTA al UMS del tenant las asignaciones del `sub` y
+ *   aplica la SUMA de permisos, evaluada con la sede (R-10, R-11). Si el UMS del tenant no responde, deniega (R-13).
+ * - La sede es un filtro opcional de MDM: una o «Todas las sedes» (R-6).
  */
 
 /** Una acción de las pantallas de MDM (`MdmAction` de `mdm-app`), la que su acceso simulado decide. */
 export type MdmAction = Parameters<MdmAccessOverride['can']>[0];
 
-/** El token que la UMS de plataforma emite para MDM: una audiencia, el tenant, la persona, el rol y la sede. Sin permisos. */
+/** El token que la UMS de plataforma emite para MDM: una audiencia, el tenant y la persona. Sin rol, sede ni permisos. */
 export interface SimulatedToken {
   readonly aud: 'mdm-api';
   readonly tenant_id: string;
   readonly sub: string;
   readonly name: string;
-  readonly role: string;
-  readonly branch_id: string;
 }
 
 export const MDM_AUDIENCE = 'mdm-api';
 
-// --- Lado de UMS: quién lanza MDM, dónde y con qué rol ---------------------------------------------------------------------
-
-/** Sedes en las que la persona lanza MDM según su nivel base (consola de SSM), en el orden de las sedes. Vacío: sin MDM. */
-export function mdmBranchesOf(userId: string): DemoBranch[] {
-  const ids = new Set(BASE_LEVEL.filter((grant) => grant.userId === userId && grant.application === 'MDM').flatMap((grant) => grant.branchIds));
-  return DEMO_BRANCHES.filter((branch) => ids.has(branch.branchId));
+/** Lo que MDM sabe del tenant fuera del token: si contrató `UMS` (proyección de SSM) y, en el prototipo, si su UMS responde. */
+export interface TenantState {
+  readonly umsContracted: boolean;
+  /** Simula que el UMS del tenant no responde y no hay caché vigente (D-P10). */
+  readonly umsDown: boolean;
 }
 
-/** La asignación del nivel granular de la persona en la sede. */
-function assignmentFor(userId: string, branchId: string): GranularAssignment | undefined {
-  return GRANULAR_ASSIGNMENTS.find((assignment) => assignment.userId === userId && assignment.branchId === branchId);
+// --- UMS de plataforma: quién lanza MDM ------------------------------------------------------------------------------------
+
+/** ¿La persona lanza MDM según su nivel base (consola de SSM)? */
+export const launchesMdm = (userId: string): boolean => MDM_LAUNCHERS.includes(userId);
+
+/** El token de MDM de la persona, si lanza MDM. El mismo con o sin `UMS`: no cambia con la contratación ni con los roles. */
+export function tokenFor(person: { readonly userId: string; readonly fullName: string }): SimulatedToken | null {
+  if (!launchesMdm(person.userId)) return null;
+  return { aud: MDM_AUDIENCE, tenant_id: DEMO_TENANT.tenantId, sub: person.userId, name: person.fullName };
 }
+
+// --- UMS del tenant: la consulta de MDM ------------------------------------------------------------------------------------
+
+/** Una asignación tal como la responde el UMS del tenant: el rol y su alcance (`null`: todo el tenant). */
+export interface TenantUmsGrant {
+  readonly role: string;
+  readonly branchId: string | null;
+}
+
+/** La respuesta a `(tenant, sub, MDM)`; `null` si no responde. El tenant sale del token, nunca de otro sitio (R-4). */
+export function queryTenantUms(token: SimulatedToken, umsDown: boolean): readonly TenantUmsGrant[] | null {
+  if (umsDown || token.tenant_id !== DEMO_TENANT.tenantId) return null;
+  return TENANT_UMS_ASSIGNMENTS.filter((assignment) => assignment.userId === token.sub).map(({ role, branchId }) => ({ role, branchId }));
+}
+
+/** Las asignaciones de la persona que no son el predeterminado: las que se suspenden al dejar `UMS` (R-14). */
+const ownAssignments = (userId: string): readonly TenantUmsGrant[] =>
+  TENANT_UMS_ASSIGNMENTS.filter((assignment) => assignment.userId === userId && assignment.role !== DEFAULT_ROLE).map(({ role, branchId }) => ({ role, branchId }));
 
 /**
- * El rol que la UMS de plataforma pone en el token de MDM de la persona en la sede, o `null` si no emite token: la persona no lanza
- * MDM ahí, o su asignación quedó suspendida. Con `UMS`, el de su asignación (de serie o propio) o, sin ella, el predeterminado. Sin
- * `UMS`, el predeterminado solo donde no había asignación: si la había, queda suspendida y no hay token, porque el predeterminado
- * puede dar más que ella y bajar de nivel nunca amplía (PADR-SSM-005 D6.2).
+ * Cómo entra la persona a MDM:
+ * - `noLaunch`: el nivel base no le da MDM, no hay token;
+ * - `suspended`: sin `UMS` y con asignaciones propias, MDM queda suspendido; se conservan (R-14);
+ * - `umsDown`: con `UMS`, su UMS no responde y MDM deniega (R-13);
+ * - `open`: el predeterminado abre todo MDM (sin `UMS`, o con `UMS` y sin asignaciones);
+ * - `roles`: con `UMS`, la suma de sus asignaciones.
  */
-export function issuedRole(userId: string, branchId: string, umsContracted: boolean): string | null {
-  if (!mdmBranchesOf(userId).some((branch) => branch.branchId === branchId)) return null;
-  const assigned = assignmentFor(userId, branchId)?.role;
-  if (umsContracted) return assigned ?? DEFAULT_ROLE;
-  return assigned === undefined || assigned === DEFAULT_ROLE ? DEFAULT_ROLE : null;
+export type MdmEntry =
+  | { readonly kind: 'noLaunch' }
+  | { readonly kind: 'suspended'; readonly held: readonly TenantUmsGrant[] }
+  | { readonly kind: 'umsDown' }
+  | { readonly kind: 'open' }
+  | { readonly kind: 'roles'; readonly grants: readonly TenantUmsGrant[] };
+
+export type OpenEntry = Extract<MdmEntry, { kind: 'open' | 'roles' }>;
+
+export function entryOf(person: { readonly userId: string; readonly fullName: string }, tenant: TenantState): MdmEntry {
+  const token = tokenFor(person);
+  if (token === null) return { kind: 'noLaunch' };
+  if (!tenant.umsContracted) {
+    const held = ownAssignments(person.userId);
+    return held.length > 0 ? { kind: 'suspended', held } : { kind: 'open' };
+  }
+  const grants = queryTenantUms(token, tenant.umsDown);
+  if (grants === null) return { kind: 'umsDown' };
+  return grants.length === 0 ? { kind: 'open' } : { kind: 'roles', grants };
 }
 
-/** ¿La persona lanza MDM en alguna sede pero sin token en ninguna, porque sus asignaciones están suspendidas? */
-export function suspendedEverywhere(userId: string, umsContracted: boolean): boolean {
-  const branches = mdmBranchesOf(userId);
-  return branches.length > 0 && branches.every((branch) => issuedRole(userId, branch.branchId, umsContracted) === null);
-}
+/** ¿Con esa entrada MDM se monta? */
+export const opensMdm = (entry: MdmEntry): entry is OpenEntry => entry.kind === 'open' || entry.kind === 'roles';
 
-/** Una asignación del nivel granular tal como la muestra el panel: vigente o suspendida (sin `UMS`, si no es la predeterminada). */
-export interface AssignmentView {
-  readonly branch: string;
-  readonly role: string;
-  readonly suspended: boolean;
-}
-
-/** Las asignaciones granulares de la persona. Al retirar `UMS` quedan suspendidas, no borradas, salvo las del rol predeterminado. */
-export function assignmentsOf(userId: string, umsContracted: boolean): AssignmentView[] {
-  return GRANULAR_ASSIGNMENTS.filter((assignment) => assignment.userId === userId).map((assignment) => ({
-    branch: branchName(assignment.branchId),
-    role: assignment.role,
-    suspended: !umsContracted && assignment.role !== DEFAULT_ROLE,
-  }));
-}
-
-// --- Lado de MDM: del rol del token a las funciones y a las pantallas --------------------------------------------------------
+// --- MDM: de los roles a las funciones y a las pantallas -------------------------------------------------------------------
 
 export function branchName(branchId: string): string {
   return DEMO_BRANCHES.find((branch) => branch.branchId === branchId)?.name ?? branchId;
 }
 
-/** Un rol del token resuelto por MDM: de serie (su manifiesto) o propio del tenant (proyectado desde UMS). */
+/** El filtro de sede: una sede o, con `null`, «Todas las sedes». */
+export const scopeName = (branchId: string | null): string => (branchId === null ? T.allBranches : branchName(branchId));
+
+/** El alcance de una asignación: una sede o, con `null`, todo el tenant. */
+export const grantScopeName = (branchId: string | null): string => (branchId === null ? T.wholeTenant : branchName(branchId));
+
+/** Un rol resuelto por MDM: de serie (su manifiesto) o propio del tenant (de la respuesta del UMS del tenant). */
 export interface ResolvedRole {
   readonly code: string;
   readonly name: string;
@@ -100,12 +124,53 @@ export interface ResolvedRole {
   readonly functions: readonly MdmFunctionCode[];
 }
 
-/** Lo que MDM sabe del rol del token, o `null` si no lo conoce: un rol desconocido no concede nada (PADR-SSM-004 D9). */
+/** Lo que MDM sabe del rol, o `null` si no lo conoce: un rol desconocido no concede nada (PADR-SSM-004 D9). */
 export function resolveRole(code: string): ResolvedRole | null {
   const builtIn = BUILT_IN_ROLES.find((role) => role.code === code);
   if (builtIn !== undefined) return { ...builtIn, kind: 'builtIn', isDefault: builtIn.code === DEFAULT_ROLE };
   const own = TENANT_ROLES.find((role) => role.code === code);
   return own === undefined ? null : { ...own, kind: 'tenant', isDefault: false };
+}
+
+/** Las asignaciones de la entrada; `open` es el predeterminado en todo el tenant. */
+export const grantsOf = (entry: OpenEntry): readonly TenantUmsGrant[] => (entry.kind === 'open' ? [{ role: DEFAULT_ROLE, branchId: null }] : entry.grants);
+
+/** Las asignaciones que valen en una sede: las de esa sede y las de todo el tenant. */
+export const grantsAt = (grants: readonly TenantUmsGrant[], branchId: string): readonly TenantUmsGrant[] =>
+  grants.filter((grant) => grant.branchId === null || grant.branchId === branchId);
+
+/** Lo que concede la suma de asignaciones en un alcance: todo MDM (predeterminado) o un conjunto de funciones. */
+export interface ScopeGrant {
+  readonly everything: boolean;
+  readonly functions: ReadonlySet<MdmFunctionCode>;
+}
+
+function grantAtBranch(grants: readonly TenantUmsGrant[], branchId: string): ScopeGrant {
+  const roles = grantsAt(grants, branchId).map((grant) => resolveRole(grant.role));
+  return {
+    everything: roles.some((role) => role?.isDefault === true),
+    functions: new Set(roles.flatMap((role) => role?.functions ?? [])),
+  };
+}
+
+/**
+ * Lo que concede la suma de asignaciones con el filtro de sede. En una sede, la suma de lo que vale ahí (R-10). En «Todas las
+ * sedes», solo lo que vale en CADA sede: la persona opera en cada registro con lo que sus roles le dan en su sede (R-11). El
+ * prototipo lo evalúa por acción y no por registro, porque `MdmAccessOverride.can` no recibe la sede del registro: falla cerrado.
+ */
+export function grantIn(grants: readonly TenantUmsGrant[], branchId: string | null): ScopeGrant {
+  if (branchId !== null) return grantAtBranch(grants, branchId);
+  const perBranch = DEMO_BRANCHES.map((branch) => grantAtBranch(grants, branch.branchId));
+  const everything = perBranch.every((grant) => grant.everything);
+  const functions = MDM_FUNCTIONS.map((item) => item.code).filter((code) => perBranch.every((grant) => grant.everything || grant.functions.has(code)));
+  return { everything, functions: new Set(functions) };
+}
+
+/** Los nombres de los roles que valen en el filtro, sin repetir: «Consulta + Analista de sedes». */
+export function rolesLabelIn(grants: readonly TenantUmsGrant[], branchId: string | null): string {
+  const scoped = branchId === null ? grants : grantsAt(grants, branchId);
+  const names = [...new Set(scoped.map((grant) => resolveRole(grant.role)?.name ?? T.unknownRole(grant.role)))];
+  return names.length === 0 ? T.noRoleHere : names.join(' + ');
 }
 
 /**
@@ -138,42 +203,24 @@ function functionFor(action: MdmAction): (typeof MDM_FUNCTIONS)[number] | undefi
 }
 
 /**
- * El motivo con el que MDM bloquea lo que el rol del token no incluye, y la salida. MDM no sabe si el tenant contrató `UMS` (el token
- * no lo dice, PADR-SSM-004 D4.3): solo nombra el rol, la sede y la función que falta.
+ * El acceso de MDM con esa entrada y ese filtro de sede: lo que entrega el anfitrión a `mdm-app` (`MdmAccessOverride`) en modo
+ * simulado. El predeterminado abre TODO MDM, cualquier área y acción, aunque el manifiesto simulado no la publique (D-P1). Los
+ * roles del UMS del tenant se limitan a la suma de sus funciones en el alcance.
  */
-function blockFor(action: MdmAction, role: ResolvedRole | null, branch: string): AccessBlock | null {
-  const missing = functionFor(action);
-  if (missing === undefined) return null;
-  return { reason: T.missingFunction(branch, role, missing.label, missing.code), exit: T.askForRole };
-}
-
-/** Las funciones que MDM concede al rol del token (ninguna si no lo conoce). */
-export function functionsOf(role: string): ReadonlySet<MdmFunctionCode> {
-  return new Set(resolveRole(role)?.functions ?? []);
-}
-
-/**
- * El acceso de MDM para el token: lo que entrega el anfitrión a `mdm-app` (`MdmAccessOverride`) en modo simulado. El rol
- * predeterminado abre TODO MDM, cualquier área y acción, aunque el manifiesto simulado no la publique: sin UMS no hay filtro
- * funcional ni por módulo (decisión del propietario del 2026-12-17, AA-SSM-004 D-P1). Solo los roles que asigna la consola de
- * UMS se limitan a sus funciones.
- */
-export function accessFor(token: SimulatedToken): MdmAccessOverride {
-  const role = resolveRole(token.role);
-  const everything = role?.isDefault === true;
-  const actions = new Set((role?.functions ?? []).flatMap((code) => ACTIONS_BY_FUNCTION[code]));
-  const allowed = (action: MdmAction): boolean => everything || actions.has(action);
-  const branch = branchName(token.branch_id);
-  return {
-    roleLabel: role?.name ?? T.unknownRole(token.role),
-    can: allowed,
-    blockOf: (action) => (allowed(action) ? null : blockFor(action, role, branch)),
+export function accessFor(entry: OpenEntry, branchId: string | null): MdmAccessOverride {
+  const grants = grantsOf(entry);
+  const scope = grantIn(grants, branchId);
+  const actions = new Set([...scope.functions].flatMap((code) => ACTIONS_BY_FUNCTION[code]));
+  const allowed = (action: MdmAction): boolean => scope.everything || actions.has(action);
+  const roles = rolesLabelIn(grants, branchId);
+  const blockFor = (action: MdmAction): AccessBlock | null => {
+    const missing = functionFor(action);
+    if (missing === undefined) return null;
+    return { reason: T.missingFunction(scopeName(branchId), roles, missing.label, missing.code), exit: T.askForRole };
   };
-}
-
-/** El token de MDM de la persona en la sede, si UMS lo emite (nivel base). */
-export function tokenFor(person: { readonly userId: string; readonly fullName: string }, branchId: string, umsContracted: boolean): SimulatedToken | null {
-  const role = issuedRole(person.userId, branchId, umsContracted);
-  if (role === null) return null;
-  return { aud: MDM_AUDIENCE, tenant_id: DEMO_TENANT.tenantId, sub: person.userId, name: person.fullName, role, branch_id: branchId };
+  return {
+    roleLabel: roles,
+    can: allowed,
+    blockOf: (action) => (allowed(action) ? null : blockFor(action)),
+  };
 }

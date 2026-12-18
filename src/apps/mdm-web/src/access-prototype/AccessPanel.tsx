@@ -1,17 +1,32 @@
 import { Button, Icon, IconButton, SelectField, Switch, Tag, joinClasses } from '@suite/ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { DEMO_PEOPLE, DEMO_TENANT, MDM_FUNCTIONS, type DemoPerson } from './access-data.ts';
-import { assignmentsOf, functionsOf, issuedRole, mdmBranchesOf, resolveRole, suspendedEverywhere, type ResolvedRole, type SimulatedToken } from './access-model.ts';
+import { DEMO_BRANCHES, DEMO_PEOPLE, DEMO_TENANT, MDM_FUNCTIONS, type DemoPerson } from './access-data.ts';
+import {
+  grantIn,
+  grantScopeName,
+  grantsOf,
+  opensMdm,
+  resolveRole,
+  rolesLabelIn,
+  scopeName,
+  tokenFor,
+  type MdmEntry,
+  type OpenEntry,
+  type TenantUmsGrant,
+} from './access-model.ts';
 import { DEMO_BRANCHES_PATH } from './demo-records.ts';
-import type { PrototypeChoice } from './prototype-session.ts';
+import { ALL_BRANCHES_CODE, type PrototypeChoice, type PrototypeSettings } from './prototype-session.ts';
 import { ACCESS_TEXTS as T } from './texts.ts';
 
 export interface AccessPanelProps {
   readonly person: DemoPerson;
-  readonly token: SimulatedToken | null;
-  readonly umsContracted: boolean;
+  readonly entry: MdmEntry;
+  /** El filtro de sede vigente (`null`: «Todas las sedes»). */
+  readonly branchId: string | null;
+  readonly settings: PrototypeSettings;
   readonly onChoose: (choice: PrototypeChoice) => void;
+  readonly onSettings: (patch: Partial<PrototypeSettings>) => void;
   readonly onClose: () => void;
   readonly onSignOut: () => void;
   /** Id del título, para nombrar la región que lo contiene. */
@@ -29,13 +44,13 @@ function Section({ title, children }: { readonly title: string; readonly childre
   );
 }
 
-/** Persona, sede (solo las de MDM en su nivel base) y el interruptor «UMS contratado». */
-function Choice({ person, token, umsContracted, onChoose }: Pick<AccessPanelProps, 'person' | 'token' | 'umsContracted' | 'onChoose'>) {
-  const branches = mdmBranchesOf(person.userId);
+/** Persona, filtro de sede (opcional: una o «Todas las sedes»), «UMS contratado» y, con UMS, su caída simulada. */
+function Choice({ person, entry, branchId, settings, onChoose, onSettings }: Pick<AccessPanelProps, 'person' | 'entry' | 'branchId' | 'settings' | 'onChoose' | 'onSettings'>) {
   const choosePerson = (userId: string) => {
     const next = DEMO_PEOPLE.find((item) => item.userId === userId);
-    if (next !== undefined) onChoose({ person: next, branchId: null, umsContracted });
+    if (next !== undefined) onChoose({ person: next, branchId });
   };
+  const noMdm = entry.kind === 'noLaunch';
   return (
     <Section title={T.who}>
       <SelectField
@@ -46,28 +61,25 @@ function Choice({ person, token, umsContracted, onChoose }: Pick<AccessPanelProp
       />
       <SelectField
         label={T.branch}
-        options={branches.map((branch) => ({ id: branch.branchId, name: branch.name }))}
-        value={token?.branch_id ?? ''}
-        disabled={branches.length === 0}
-        help={branches.length === 0 ? T.noBranches : T.branchHelp}
-        onChange={(event) => onChoose({ person, branchId: event.target.value === '' ? null : event.target.value, umsContracted })}
+        options={[{ id: ALL_BRANCHES_CODE, name: T.allBranches }, ...DEMO_BRANCHES.map((branch) => ({ id: branch.branchId, name: branch.name }))]}
+        value={branchId ?? ALL_BRANCHES_CODE}
+        disabled={noMdm}
+        help={noMdm ? T.noBranches : T.branchHelp}
+        onChange={(event) => onChoose({ person, branchId: event.target.value === ALL_BRANCHES_CODE ? null : event.target.value })}
       />
-      <Switch
-        label={T.ums}
-        description={umsContracted ? T.umsOn : T.umsOff}
-        active={umsContracted}
-        onChange={(active) => onChoose({ person, branchId: token?.branch_id ?? null, umsContracted: active })}
-      />
+      <Switch label={T.ums} description={settings.umsContracted ? T.umsOn : T.umsOff} active={settings.umsContracted} onChange={(active) => onSettings({ umsContracted: active })} />
+      {settings.umsContracted && <Switch label={T.umsDown} description={T.umsDownHelp} active={settings.umsDown} onChange={(active) => onSettings({ umsDown: active })} />}
     </Section>
   );
 }
 
-/** El token tal como lo recibe MDM: audiencia, tenant, persona, rol y sede. Sin permisos. */
-function TokenView({ person, token, umsContracted }: Pick<AccessPanelProps, 'person' | 'token' | 'umsContracted'>) {
+/** El token tal como lo recibe MDM: audiencia, tenant y persona. Sin rol, sede ni permisos. */
+function TokenView({ person }: Pick<AccessPanelProps, 'person'>) {
+  const token = tokenFor(person);
   return (
     <Section title={T.tokenHeading}>
       {token === null ? (
-        <p className="text-body-medium text-on-surface-variant">{T.noToken(person.fullName, suspendedEverywhere(person.userId, umsContracted))}</p>
+        <p className="text-body-medium text-on-surface-variant">{T.noToken(person.fullName)}</p>
       ) : (
         <figure className="flex flex-col gap-2">
           <figcaption className="sr-only">{T.tokenCaption}</figcaption>
@@ -84,47 +96,75 @@ function TokenView({ person, token, umsContracted }: Pick<AccessPanelProps, 'per
   );
 }
 
-function roleKindOf(role: ResolvedRole): { readonly tag: string; readonly help: string } {
-  if (role.kind === 'tenant') return { tag: T.tenantTag, help: T.roleTenant };
-  return role.isDefault ? { tag: T.defaultTag, help: T.roleDefault } : { tag: T.builtInTag, help: T.roleBuiltIn };
+function kindTag(code: string): string {
+  const role = resolveRole(code);
+  if (role === null) return T.unknownRole(code);
+  if (role.kind === 'tenant') return T.roleTenant;
+  return role.isDefault ? T.roleDefault : T.roleBuiltIn;
 }
 
-function RoleHeading({ code }: { readonly code: string }) {
-  const role = resolveRole(code);
-  if (role === null) {
-    return (
-      <div className="flex flex-col gap-1">
-        <p className="text-title-medium">{T.unknownRole(code)}</p>
-        <p className="text-body-small text-on-surface-variant">{T.unknownRoleHelp}</p>
-      </div>
-    );
-  }
-  const kind = roleKindOf(role);
+/** Las asignaciones como lista: rol, código, alcance y tipo. */
+function GrantList({ grants, suspended }: { readonly grants: readonly TenantUmsGrant[]; readonly suspended: boolean }) {
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="text-title-medium">
-          {role.name} <span className="text-on-surface-variant">({role.code})</span>
-        </p>
-        <Tag tone={role.kind === 'tenant' ? 'info' : 'outline'} size="compact">
-          {kind.tag}
-        </Tag>
-      </div>
-      <p className="text-body-small text-on-surface-variant">{kind.help}</p>
-    </div>
+    <ul className="flex flex-col gap-2">
+      {grants.map((grant) => (
+        <li key={`${grant.role}|${grant.branchId ?? ''}`} className="flex flex-wrap items-center gap-2 text-body-medium">
+          <span className="min-w-0 flex-1">
+            {resolveRole(grant.role)?.name ?? grant.role} <span className="whitespace-nowrap text-on-surface-variant">({grant.role})</span> · {grantScopeName(grant.branchId)}
+          </span>
+          <Tag tone={suspended ? 'attention' : resolveRole(grant.role)?.kind === 'tenant' ? 'info' : 'outline'} size="compact">
+            {suspended ? T.suspended : kindTag(grant.role)}
+          </Tag>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/** El rol del token resuelto por MDM y las seis funciones de su manifiesto: incluidas o no, y qué abren en MDM. */
-function Grants({ token }: { readonly token: SimulatedToken }) {
-  const granted = functionsOf(token.role);
+/** La consulta de MDM al UMS del tenant y su respuesta; sin UMS, no hay consulta y se ven las asignaciones conservadas. */
+function Query({ person, entry, settings }: Pick<AccessPanelProps, 'person' | 'entry' | 'settings'>) {
+  if (entry.kind === 'noLaunch') return null;
+  if (!settings.umsContracted) {
+    return (
+      <>
+        <Section title={T.queryHeading}>
+          <p className="text-body-medium text-on-surface-variant">{T.queryNone}</p>
+        </Section>
+        {entry.kind === 'suspended' && (
+          <Section title={T.heldHeading}>
+            <GrantList grants={entry.held} suspended />
+            <p className="text-body-small text-on-surface-variant">{T.heldHelp}</p>
+          </Section>
+        )}
+      </>
+    );
+  }
   return (
-    <Section title={T.grantsHeading}>
-      <RoleHeading code={token.role} />
-      {resolveRole(token.role)?.isDefault === true && <p className="text-body-medium">{T.everything}</p>}
+    <Section title={T.queryHeading}>
+      <p className="text-body-small text-on-surface-variant">{T.queryCall(person.userId)}</p>
+      {entry.kind === 'umsDown' && <p className="text-body-medium text-error">{T.queryDown}</p>}
+      {entry.kind === 'open' && <p className="text-body-medium">{T.queryEmpty}</p>}
+      {entry.kind === 'roles' && (
+        <>
+          <GrantList grants={entry.grants} suspended={false} />
+          <p className="text-body-small text-on-surface-variant">{T.querySum}</p>
+        </>
+      )}
+    </Section>
+  );
+}
+
+/** Lo que concede la suma de roles con el filtro de sede: las seis funciones del manifiesto, incluidas o no, y qué abren. */
+function Grants({ entry, branchId }: { readonly entry: OpenEntry; readonly branchId: string | null }) {
+  const grants = grantsOf(entry);
+  const scope = grantIn(grants, branchId);
+  return (
+    <Section title={T.grantsHeading(scopeName(branchId))}>
+      <p className="text-title-medium">{rolesLabelIn(grants, branchId)}</p>
+      {scope.everything ? <p className="text-body-medium">{T.everything}</p> : branchId === null && <p className="text-body-small text-on-surface-variant">{T.allBranchesRule}</p>}
       <ul aria-label={T.functionsCaption} className="flex flex-col divide-y divide-outline-variant rounded-lg border border-outline-variant">
         {MDM_FUNCTIONS.map((item) => {
-          const on = granted.has(item.code);
+          const on = scope.everything || scope.functions.has(item.code);
           return (
             <li key={item.code} className="flex items-start gap-3 px-3 py-2">
               <Icon name={on ? 'check_circle' : 'cancel'} className={joinClasses('mt-0.5 size-5 shrink-0', on ? 'text-success' : 'text-on-surface-variant')} />
@@ -145,10 +185,9 @@ function Grants({ token }: { readonly token: SimulatedToken }) {
   );
 }
 
-/** El rol que llevaría el token en cada sede de MDM de la persona; la del token, marcada. */
-function PerBranch({ person, token, umsContracted }: Pick<AccessPanelProps, 'person' | 'token' | 'umsContracted'>) {
-  const branches = mdmBranchesOf(person.userId);
-  if (branches.length === 0) return null;
+/** Los roles que valen en cada sede (los de esa sede más los de todo el tenant); la del filtro, marcada. */
+function PerBranch({ entry, branchId }: { readonly entry: OpenEntry; readonly branchId: string | null }) {
+  const grants = grantsOf(entry);
   return (
     <Section title={T.perBranchHeading}>
       <table className="w-full text-left text-body-medium">
@@ -158,77 +197,39 @@ function PerBranch({ person, token, umsContracted }: Pick<AccessPanelProps, 'per
               {T.branchColumn}
             </th>
             <th scope="col" className="py-1 font-medium">
-              {T.roleColumn}
+              {T.rolesColumn}
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-outline-variant">
-          {branches.map((branch) => {
-            const code = issuedRole(person.userId, branch.branchId, umsContracted);
-            const current = branch.branchId === token?.branch_id;
-            return (
-              <tr key={branch.branchId}>
-                <th scope="row" className="py-2 pr-2 font-normal">
-                  <span className="flex flex-wrap items-center gap-2">
-                    {branch.name}
-                    {current && (
-                      <Tag tone="ready" size="compact">
-                        {T.tokenBranchTag}
-                      </Tag>
-                    )}
-                  </span>
-                </th>
-                <td className="py-2">
-                  {code === null ? (
-                    <span className="text-on-surface-variant">{T.noTokenHere}</span>
-                  ) : (
-                    <>
-                      {resolveRole(code)?.name ?? code} <span className="whitespace-nowrap text-on-surface-variant">({code})</span>
-                    </>
+          {DEMO_BRANCHES.map((branch) => (
+            <tr key={branch.branchId}>
+              <th scope="row" className="py-2 pr-2 font-normal">
+                <span className="flex flex-wrap items-center gap-2">
+                  {branch.name}
+                  {branch.branchId === branchId && (
+                    <Tag tone="ready" size="compact">
+                      {T.filterTag}
+                    </Tag>
                   )}
-                </td>
-              </tr>
-            );
-          })}
+                </span>
+              </th>
+              <td className="py-2">{rolesLabelIn(grants, branch.branchId)}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </Section>
   );
 }
 
-/** Las asignaciones del nivel granular: vigentes con UMS; sin UMS, suspendidas (no borradas), salvo las del rol predeterminado. */
-function Assignments({ person, umsContracted }: Pick<AccessPanelProps, 'person' | 'umsContracted'>) {
-  const assignments = assignmentsOf(person.userId, umsContracted);
-  return (
-    <Section title={T.assignmentsHeading}>
-      {assignments.length === 0 ? (
-        <p className="text-body-medium text-on-surface-variant">{T.noAssignments}</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {assignments.map((assignment) => (
-            <li key={`${assignment.branch}|${assignment.role}`} className="flex flex-wrap items-center gap-2 text-body-medium">
-              <span className="min-w-0 flex-1">
-                {assignment.branch} · {resolveRole(assignment.role)?.name ?? assignment.role}{' '}
-                <span className="whitespace-nowrap text-on-surface-variant">({assignment.role})</span>
-              </span>
-              <Tag tone={assignment.suspended ? 'attention' : 'success'} size="compact">
-                {assignment.suspended ? T.suspended : T.active}
-              </Tag>
-            </li>
-          ))}
-        </ul>
-      )}
-      {assignments.some((assignment) => assignment.suspended) && <p className="text-body-small text-on-surface-variant">{T.suspendedHelp}</p>}
-    </Section>
-  );
-}
-
 /**
- * PANEL «Mi acceso en MDM (simulado)» del prototipo de niveles de acceso (PADR-SSM-005, borrador). Solo existe en modo simulado:
- * se elige la persona, la sede y si el tenant contrató `UMS`, y se ve el token que recibe MDM y lo que MDM concede a su rol.
+ * PANEL «Mi acceso en MDM (simulado)» del prototipo de niveles de acceso (AA-SSM-004 v1.0.0). Solo existe en modo simulado: se
+ * elige la persona, el filtro de sede y si el tenant contrató `UMS`, y se ve el token, la consulta al UMS del tenant y lo que MDM
+ * concede con la suma de sus roles.
  */
 export function AccessPanel(props: AccessPanelProps) {
-  const { person, token, umsContracted, onClose, onSignOut, titleId, heading } = props;
+  const { person, entry, branchId, settings, onClose, onSignOut, titleId, heading } = props;
   return (
     <div className={heading ? 'flex flex-col gap-4 p-4' : 'flex flex-col gap-4'}>
       {heading ? (
@@ -247,12 +248,12 @@ export function AccessPanel(props: AccessPanelProps) {
         <p className="text-body-medium text-on-surface-variant">{T.panelSubtitle(DEMO_TENANT.displayName)}</p>
       )}
       <Choice {...props} />
-      <TokenView person={person} token={token} umsContracted={umsContracted} />
-      {token !== null && <Grants token={token} />}
-      <PerBranch person={person} token={token} umsContracted={umsContracted} />
-      <Assignments person={person} umsContracted={umsContracted} />
+      <TokenView person={person} />
+      <Query person={person} entry={entry} settings={settings} />
+      {opensMdm(entry) && <Grants entry={entry} branchId={branchId} />}
+      {entry.kind === 'roles' && <PerBranch entry={entry} branchId={branchId} />}
       <footer className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-4">
-        {token !== null && (
+        {opensMdm(entry) && (
           <Link to={DEMO_BRANCHES_PATH} className="text-label-large text-primary underline-offset-4 hover:underline">
             {T.goToBranches}
           </Link>
