@@ -7,9 +7,10 @@ import {
   MDM_FUNCTIONS,
   MDM_LAUNCHERS,
   TENANT_ROLES,
-  TENANT_UMS_ASSIGNMENTS,
+  type ManifestRole,
   type MdmFunctionCode,
 } from './access-data.ts';
+import { SEED_TENANT_UMS, type TenantUmsData } from './tenant-ums-feed.ts';
 import { ACCESS_TEXTS as T } from './texts.ts';
 
 /*
@@ -40,6 +41,8 @@ export interface TenantState {
   readonly umsContracted: boolean;
   /** Simula que el UMS del tenant no responde y no hay caché vigente (D-P10). */
   readonly umsDown: boolean;
+  /** Lo que guarda el UMS del tenant: el publicado por la consola de UMS de SSM o, sin él, los datos de partida. */
+  readonly ums?: TenantUmsData;
 }
 
 // --- UMS de plataforma: quién lanza MDM ------------------------------------------------------------------------------------
@@ -62,14 +65,14 @@ export interface TenantUmsGrant {
 }
 
 /** La respuesta a `(tenant, sub, MDM)`; `null` si no responde. El tenant sale del token, nunca de otro sitio (R-4). */
-export function queryTenantUms(token: SimulatedToken, umsDown: boolean): readonly TenantUmsGrant[] | null {
+export function queryTenantUms(token: SimulatedToken, umsDown: boolean, ums: TenantUmsData = SEED_TENANT_UMS): readonly TenantUmsGrant[] | null {
   if (umsDown || token.tenant_id !== DEMO_TENANT.tenantId) return null;
-  return TENANT_UMS_ASSIGNMENTS.filter((assignment) => assignment.userId === token.sub).map(({ role, branchId }) => ({ role, branchId }));
+  return ums.assignments.filter((assignment) => assignment.userId === token.sub).map(({ role, branchId }) => ({ role, branchId }));
 }
 
 /** Las asignaciones de la persona que no son el predeterminado: las que se suspenden al dejar `UMS` (R-14). */
-const ownAssignments = (userId: string): readonly TenantUmsGrant[] =>
-  TENANT_UMS_ASSIGNMENTS.filter((assignment) => assignment.userId === userId && assignment.role !== DEFAULT_ROLE).map(({ role, branchId }) => ({ role, branchId }));
+const ownAssignments = (userId: string, ums: TenantUmsData): readonly TenantUmsGrant[] =>
+  ums.assignments.filter((assignment) => assignment.userId === userId && assignment.role !== DEFAULT_ROLE).map(({ role, branchId }) => ({ role, branchId }));
 
 /**
  * Cómo entra la persona a MDM:
@@ -91,11 +94,12 @@ export type OpenEntry = Extract<MdmEntry, { kind: 'open' | 'roles' }>;
 export function entryOf(person: { readonly userId: string; readonly fullName: string }, tenant: TenantState): MdmEntry {
   const token = tokenFor(person);
   if (token === null) return { kind: 'noLaunch' };
+  const ums = tenant.ums ?? SEED_TENANT_UMS;
   if (!tenant.umsContracted) {
-    const held = ownAssignments(person.userId);
+    const held = ownAssignments(person.userId, ums);
     return held.length > 0 ? { kind: 'suspended', held } : { kind: 'open' };
   }
-  const grants = queryTenantUms(token, tenant.umsDown);
+  const grants = queryTenantUms(token, tenant.umsDown, ums);
   if (grants === null) return { kind: 'umsDown' };
   return grants.length === 0 ? { kind: 'open' } : { kind: 'roles', grants };
 }
@@ -125,10 +129,10 @@ export interface ResolvedRole {
 }
 
 /** Lo que MDM sabe del rol, o `null` si no lo conoce: un rol desconocido no concede nada (PADR-SSM-004 D9). */
-export function resolveRole(code: string): ResolvedRole | null {
+export function resolveRole(code: string, tenantRoles: readonly ManifestRole[] = TENANT_ROLES): ResolvedRole | null {
   const builtIn = BUILT_IN_ROLES.find((role) => role.code === code);
   if (builtIn !== undefined) return { ...builtIn, kind: 'builtIn', isDefault: builtIn.code === DEFAULT_ROLE };
-  const own = TENANT_ROLES.find((role) => role.code === code);
+  const own = tenantRoles.find((role) => role.code === code);
   return own === undefined ? null : { ...own, kind: 'tenant', isDefault: false };
 }
 
@@ -145,8 +149,8 @@ export interface ScopeGrant {
   readonly functions: ReadonlySet<MdmFunctionCode>;
 }
 
-function grantAtBranch(grants: readonly TenantUmsGrant[], branchId: string): ScopeGrant {
-  const roles = grantsAt(grants, branchId).map((grant) => resolveRole(grant.role));
+function grantAtBranch(grants: readonly TenantUmsGrant[], branchId: string, tenantRoles: readonly ManifestRole[]): ScopeGrant {
+  const roles = grantsAt(grants, branchId).map((grant) => resolveRole(grant.role, tenantRoles));
   return {
     everything: roles.some((role) => role?.isDefault === true),
     functions: new Set(roles.flatMap((role) => role?.functions ?? [])),
@@ -158,18 +162,18 @@ function grantAtBranch(grants: readonly TenantUmsGrant[], branchId: string): Sco
  * sedes», solo lo que vale en CADA sede: la persona opera en cada registro con lo que sus roles le dan en su sede (R-11). El
  * prototipo lo evalúa por acción y no por registro, porque `MdmAccessOverride.can` no recibe la sede del registro: falla cerrado.
  */
-export function grantIn(grants: readonly TenantUmsGrant[], branchId: string | null): ScopeGrant {
-  if (branchId !== null) return grantAtBranch(grants, branchId);
-  const perBranch = DEMO_BRANCHES.map((branch) => grantAtBranch(grants, branch.branchId));
+export function grantIn(grants: readonly TenantUmsGrant[], branchId: string | null, tenantRoles: readonly ManifestRole[] = TENANT_ROLES): ScopeGrant {
+  if (branchId !== null) return grantAtBranch(grants, branchId, tenantRoles);
+  const perBranch = DEMO_BRANCHES.map((branch) => grantAtBranch(grants, branch.branchId, tenantRoles));
   const everything = perBranch.every((grant) => grant.everything);
   const functions = MDM_FUNCTIONS.map((item) => item.code).filter((code) => perBranch.every((grant) => grant.everything || grant.functions.has(code)));
   return { everything, functions: new Set(functions) };
 }
 
 /** Los nombres de los roles que valen en el filtro, sin repetir: «Consulta + Analista de sedes». */
-export function rolesLabelIn(grants: readonly TenantUmsGrant[], branchId: string | null): string {
+export function rolesLabelIn(grants: readonly TenantUmsGrant[], branchId: string | null, tenantRoles: readonly ManifestRole[] = TENANT_ROLES): string {
   const scoped = branchId === null ? grants : grantsAt(grants, branchId);
-  const names = [...new Set(scoped.map((grant) => resolveRole(grant.role)?.name ?? T.unknownRole(grant.role)))];
+  const names = [...new Set(scoped.map((grant) => resolveRole(grant.role, tenantRoles)?.name ?? T.unknownRole(grant.role)))];
   return names.length === 0 ? T.noRoleHere : names.join(' + ');
 }
 
@@ -207,12 +211,12 @@ function functionFor(action: MdmAction): (typeof MDM_FUNCTIONS)[number] | undefi
  * simulado. El predeterminado abre TODO MDM, cualquier área y acción, aunque el manifiesto simulado no la publique (D-P1). Los
  * roles del UMS del tenant se limitan a la suma de sus funciones en el alcance.
  */
-export function accessFor(entry: OpenEntry, branchId: string | null): MdmAccessOverride {
+export function accessFor(entry: OpenEntry, branchId: string | null, tenantRoles: readonly ManifestRole[] = TENANT_ROLES): MdmAccessOverride {
   const grants = grantsOf(entry);
-  const scope = grantIn(grants, branchId);
+  const scope = grantIn(grants, branchId, tenantRoles);
   const actions = new Set([...scope.functions].flatMap((code) => ACTIONS_BY_FUNCTION[code]));
   const allowed = (action: MdmAction): boolean => scope.everything || actions.has(action);
-  const roles = rolesLabelIn(grants, branchId);
+  const roles = rolesLabelIn(grants, branchId, tenantRoles);
   const blockFor = (action: MdmAction): AccessBlock | null => {
     const missing = functionFor(action);
     if (missing === undefined) return null;

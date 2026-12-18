@@ -6,6 +6,7 @@ import { MdmHost } from '../app/MdmHost.tsx';
 import { useSession } from '../session/SessionContext.tsx';
 import type { DemoPerson } from './access-data.ts';
 import { accessFor, entryOf, opensMdm, type MdmEntry } from './access-model.ts';
+import { useTenantUms } from './tenant-ums-feed.ts';
 import { AccessPanel } from './AccessPanel.tsx';
 import { demoStore } from './demo-store.ts';
 import {
@@ -115,9 +116,12 @@ export default function AccessPrototypeHost({ session, search }: { readonly sess
   const titleId = useId();
   const person = prototypePersonOf(session);
   const branchId = branchFilterOf(session);
-  const { umsContracted, umsDown } = settings;
-  const entry = useMemo<MdmEntry>(() => (person === undefined ? { kind: 'noLaunch' } : entryOf(person, { umsContracted, umsDown })), [person, umsContracted, umsDown]);
-  const access = useMemo(() => (opensMdm(entry) ? accessFor(entry, branchId) : null), [entry, branchId]);
+  // Con la consola de UMS de SSM conectada, la contratación de UMS es la que decidió SSM; sin ella, el interruptor del panel.
+  const ums = useTenantUms();
+  const umsContracted = ums.umsContracted ?? settings.umsContracted;
+  const { umsDown } = settings;
+  const entry = useMemo<MdmEntry>(() => (person === undefined ? { kind: 'noLaunch' } : entryOf(person, { umsContracted, umsDown, ums })), [person, umsContracted, umsDown, ums]);
+  const access = useMemo(() => (opensMdm(entry) ? accessFor(entry, branchId, ums.roles) : null), [entry, branchId, ums]);
   const [testData] = useState(() => ({ store: demoStore() }));
   if (person === undefined) return null;
   const setOpen = (panelOpen: boolean) => update({ panelOpen });
@@ -127,7 +131,8 @@ export default function AccessPrototypeHost({ session, search }: { readonly sess
       person={person}
       entry={entry}
       branchId={branchId}
-      settings={settings}
+      settings={{ ...settings, umsContracted }}
+      ums={ums}
       onChoose={choose}
       onSettings={update}
       onClose={() => setOpen(false)}
@@ -143,7 +148,7 @@ export default function AccessPrototypeHost({ session, search }: { readonly sess
           <div className="min-w-0 flex-1">
             {opensMdm(entry) ? (
               // `key`: MDM vuelve a montarse cuando cambian los roles que aplica, igual que al cambiar de sede.
-              <MdmHost key={`${entry.kind}|${String(umsContracted)}`} session={session} search={search} system={PROTOTYPE_SYSTEM} entryRole={ENTRY_ROLE} />
+              <MdmHost key={`${entry.kind}|${String(umsContracted)}|${ums.publishedAt ?? 'seed'}`} session={session} search={search} system={PROTOTYPE_SYSTEM} entryRole={ENTRY_ROLE} />
             ) : (
               <NoMdmAccess person={person} entry={entry} onOpen={settings.panelOpen ? null : () => setOpen(true)} />
             )}

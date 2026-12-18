@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_PEOPLE, type DemoPerson } from './access-data.ts';
 import { accessFor, entryOf, grantIn, opensMdm, queryTenantUms, resolveRole, rolesLabelIn, tokenFor, type MdmEntry, type OpenEntry, type TenantState } from './access-model.ts';
+import { fetchTenantUms, parseTenantUms } from './tenant-ums-feed.ts';
 
 function person(userId: string): DemoPerson {
   const found = DEMO_PEOPLE.find((item) => item.userId === userId);
@@ -140,5 +141,42 @@ describe('MDM suma los roles en la sede del filtro y los traduce a acciones de s
 
   it('los nombres de los roles no se repiten', () => {
     expect(rolesLabelIn([{ role: 'VIEWER', branchId: null }, { role: 'VIEWER', branchId: 'sede-lima' }], 'sede-lima')).toBe('Consulta');
+  });
+});
+
+describe('prototipo de niveles de acceso: los roles que publica la consola de UMS de SSM', () => {
+  const SNAPSHOT = {
+    tenantCode: 'DEMO',
+    umsContracted: true,
+    publishedAt: '2026-12-17T23:00:00.000Z',
+    tenantRoles: [
+      { roleId: 'tr-supervisor', name: 'Supervisor de sedes', application: 'MDM', functions: ['BRANCHES_VIEW', 'NO_EXISTE'] },
+      { roleId: 'tr-nfs', name: 'Solo NFS', application: 'NFS', functions: ['X'] },
+    ],
+    assignments: [
+      { userId: 'u-ana', application: 'MDM', branchId: 'sede-callao', role: 'tr-supervisor' },
+      { userId: 'u-ana', application: 'NFS', branchId: null, role: 'tr-nfs' },
+    ],
+  };
+
+  it('MDM toma solo lo suyo del tenant DEMO y descarta funciones que no publica', () => {
+    const ums = parseTenantUms(SNAPSHOT);
+    expect(ums).toMatchObject({ source: 'ssm', umsContracted: true, roles: [{ code: 'tr-supervisor', name: 'Supervisor de sedes', functions: ['BRANCHES_VIEW'] }] });
+    expect(ums?.assignments).toEqual([{ userId: 'u-ana', branchId: 'sede-callao', role: 'tr-supervisor' }]);
+    expect(parseTenantUms({ ...SNAPSHOT, tenantCode: 'OTRO' })).toBeNull();
+    expect(parseTenantUms({ tenantCode: 'DEMO' })).toBeNull();
+  });
+
+  it('un rol nuevo de la consola de UMS cambia lo que MDM concede a la persona en esa sede', async () => {
+    const ums = await fetchTenantUms('http://ums.test', () => Promise.resolve(new Response(JSON.stringify(SNAPSHOT))));
+    if (ums === null) throw new Error('sin respuesta del UMS del tenant');
+    const ana = entryOf(person('u-ana'), { umsContracted: true, umsDown: false, ums });
+    expect(ana).toEqual({ kind: 'roles', grants: [{ role: 'tr-supervisor', branchId: 'sede-callao' }] });
+    if (!opensMdm(ana)) throw new Error('Ana no entra');
+    const callao = accessFor(ana, 'sede-callao', ums.roles);
+    expect(callao.roleLabel).toBe('Supervisor de sedes');
+    expect(callao.can('tenant.read')).toBe(true);
+    expect(callao.can('branch.maintain')).toBe(false);
+    expect(await fetchTenantUms('http://ums.test', () => Promise.resolve(new Response('', { status: 404 })))).toBeNull();
   });
 });

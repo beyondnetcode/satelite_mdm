@@ -1,6 +1,7 @@
 /**
  * DATOS SIMULADOS COMUNES del prototipo «niveles de acceso con UMS», tal cual los fija la especificación compartida por los tres
- * prototipos (SSM, UMS y MDM, cada uno en su repo). El modelo es el de `AA-SSM-004` v1.0.0 de `satelite_ssm` (D-030 de SSM). Sin backend no hay propagación entre aplicaciones: cada una parte de este mismo estado.
+ * prototipos (SSM, UMS y MDM, cada uno en su repo). El modelo es el de `AA-SSM-004` v1.0.0 de `satelite_ssm` (D-030 de SSM). Son los datos de partida: si el servidor de desarrollo de la shell de SSM
+ * responde, los roles propios, las asignaciones y la contratación de UMS salen de su consola de UMS (`tenant-ums-feed.ts`, G-145 de SSM).
  *
  * Solo existen en modo simulado (G-669): los importa el acceso de prueba y el prototipo, que ningún build de producción incluye.
  * Son literales sin efectos, para que el empaquetador los descarte si nadie los usa.
