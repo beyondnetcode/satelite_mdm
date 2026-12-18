@@ -1,4 +1,5 @@
 import { Icon } from './Icon.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 /**
  * El error de un campo, sin ocupar alto: un icono sobre el borde superior derecho (en una muesca, como la etiqueta) y, al pasar el
@@ -12,7 +13,7 @@ export function FieldError({ id, message }: { readonly id: string; readonly mess
     <p className="group/error absolute top-0 right-3 z-20 -translate-y-1/2">
       <button
         type="button"
-        aria-label="Ver el error"
+        aria-label={UI_TEXTS.showError}
         className="flex cursor-help items-center bg-(--field-background) px-1 text-error"
       >
         <Icon name="error" className="size-5" />

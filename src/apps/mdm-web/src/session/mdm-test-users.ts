@@ -1,4 +1,5 @@
-import { MDM_ROLE_LABEL } from '@mdm/contracts';
+import { mdmRoleLabel } from '@mdm/contracts';
+import { getLocale, pick } from '@suite/ui';
 import type { MdmTestUser } from './mdm-session.ts';
 
 /**
@@ -65,5 +66,5 @@ export function findTestUserIn(tenantCode: string, id: string): MdmTestUser | un
 
 export function describeTestUser(user: MdmTestUser): string {
   // Un perfil para todo el tenant: MDM no se segmenta por sede (D-059).
-  return `${MDM_ROLE_LABEL[user.role]} · todo el tenant`;
+  return `${mdmRoleLabel(user.role, getLocale())} · ${pick({ es: 'todo el tenant', en: 'whole tenant' })}`;
 }

@@ -3,6 +3,7 @@ import { Button } from '../Button.tsx';
 import { Icon } from '../Icon.tsx';
 import { ModalDialog } from '../ModalDialog.tsx';
 import { ErrorNavigationContext } from './ErrorSummary.tsx';
+import { UI_TEXTS } from '../ui-texts.ts';
 
 /** Lo que dura la salida del diálogo (`enter-animation`, 200 ms), con un margen: el contenido sigue montado hasta que termina. */
 const EXIT_MS = 250;
@@ -40,7 +41,7 @@ export function ErrorDialog({ open, onClose, title, count, children }: Props) {
       <div className="min-w-0 flex-1">
         <h2 className="text-headline-small">{title}</h2>
         <p className="text-body-medium text-on-surface-variant">
-          {count} {count === 1 ? 'campo' : 'campos'} por corregir. Pulsa uno para ir a él.
+          {UI_TEXTS.fieldsToFix(count)}
         </p>
       </div>
     </header>

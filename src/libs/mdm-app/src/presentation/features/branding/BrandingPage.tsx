@@ -1,6 +1,6 @@
 import { PageHeader } from '@suite/header';
 import type { BrandingPort } from '@suite/studio';
-import { Button, Icon, InlineNotice, LIMA, ModalDialog, Tabs, panelId, tabId, useDocumentTitle } from '@suite/ui';
+import { Button, Icon, InlineNotice, LIMA, ModalDialog, Tabs, intlLocale, panelId, tabId, useDocumentTitle } from '@suite/ui';
 import { useId, useState } from 'react';
 import { useMdmBranding } from '../../../application/configuration-context.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
@@ -75,8 +75,7 @@ const SECTION_PREFIX: Readonly<Record<PanelId, string>> = {
   elements: 'elements.',
 };
 
-const FORMAT = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: LIMA });
-const when = (iso: string) => FORMAT.format(new Date(iso));
+const when = (iso: string) => new Intl.DateTimeFormat(intlLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: LIMA }).format(new Date(iso));
 
 function StatusBar({ port, draft }: { readonly port: BrandingPort; readonly draft: BrandDraft }) {
   const { record } = port;
@@ -123,15 +122,15 @@ function ActionBar({ port, draft }: { readonly port: BrandingPort; readonly draf
   );
 }
 
-const DIALOGS: Readonly<Record<Exclude<Confirmation, null>, { readonly title: string; readonly body: string; readonly confirm: string }>> = {
+const dialogs = (): Readonly<Record<Exclude<Confirmation, null>, { readonly title: string; readonly body: string; readonly confirm: string }>> => ({
   publish: { title: T.confirm.publishTitle, body: T.confirm.publishBody, confirm: T.actions.publish },
   discard: { title: T.confirm.discardTitle, body: T.confirm.discardBody, confirm: T.actions.discard },
   restore: { title: T.confirm.restoreTitle, body: T.confirm.restoreBody, confirm: T.actions.restore },
-};
+});
 
 function Confirmations({ draft }: { readonly draft: BrandDraft }) {
   const open = draft.confirmation;
-  const dialog = open === null ? null : DIALOGS[open];
+  const dialog = open === null ? null : dialogs()[open];
   const run = { publish: draft.publish, discard: draft.discard, restore: draft.restore };
   return (
     <ModalDialog

@@ -4,6 +4,7 @@ import { useId } from 'react';
 import type { SubmitState } from '../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
 import { fieldSummary, type Draft, type Field, type FieldErrors } from './new-place-form.ts';
+import { NEW_PLACE_TEXTS as N, PLACE_TYPE_TEXTS } from './texts.ts';
 
 /* Campos y avisos del formulario «Nuevo lugar» (G-1867). */
 
@@ -15,7 +16,7 @@ function ParentSearch({ onSearch }: { readonly onSearch: (term: string) => void 
   const helpId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <SearchBar nested height={48} label="Buscar país o división" value="" maxLength={100} describedBy={helpId} onSearch={onSearch} />
+      <SearchBar nested height={48} label={N.searchLabel} value="" maxLength={100} describedBy={helpId} onSearch={onSearch} />
       <p id={helpId} className="px-4 text-body-small text-on-surface-variant">
         Escribe al menos dos letras y pulsa Intro; afina la búsqueda si aparecen demasiados resultados.
       </p>
@@ -33,7 +34,7 @@ function PlaceLoadErrorNotice({
   if (error === null) return null;
   return (
     <LoadError
-      subject="los datos necesarios para registrar un lugar"
+      subject={N.setupSubject}
       error={error}
       onRetry={onRetry}
     />
@@ -97,28 +98,28 @@ export function NewPlaceFields({
     <>
       <ParentSearch onSearch={onParentSearch} />
       <SelectField
-        label="Tipo de ubicación"
+        label={N.type}
         required
         value={draft.type}
         options={[
-          { id: 'AdministrativeDivision', name: 'División administrativa' },
-          { id: 'Locality', name: 'Localidad' },
+          { id: 'AdministrativeDivision', name: PLACE_TYPE_TEXTS.AdministrativeDivision },
+          { id: 'Locality', name: PLACE_TYPE_TEXTS.Locality },
         ]}
         onChange={(event) => onChange('type', event.target.value)}
       />
       <SelectField
-        label="Lugar superior"
+        label={N.parent}
         required
         fieldId={idOf('parentId')}
         value={draft.parentId}
         error={errors.parentId}
-        help="Elige un resultado vigente. Para agregar cualquier ubicación, búscala arriba por nombre."
+        help={N.parentHelp}
         options={parentOptions}
         onChange={(event) => onParentChange(event.target.value)}
       />
-      <TextField label="Nivel territorial" value={levelLabel} readOnly help={levelHelp} />
+      <TextField label={N.level} value={levelLabel} readOnly help={levelHelp} />
       <TextField
-        label="Nombre oficial"
+        label={N.officialName}
         required
         fieldId={idOf('officialName')}
         value={draft.officialName}
@@ -129,7 +130,7 @@ export function NewPlaceFields({
       />
       {draft.type === 'AdministrativeDivision' ? (
         <TextField
-          label={`Código canónico${scheme === undefined ? '' : ` · ${scheme.name}`}`}
+          label={N.canonicalCode(scheme === undefined ? null : scheme.name)}
           required
           fieldId={idOf('code')}
           value={draft.code}

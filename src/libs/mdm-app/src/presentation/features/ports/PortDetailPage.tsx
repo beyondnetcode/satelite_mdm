@@ -19,7 +19,7 @@ import { logProblem, problemText } from '../../common/problem-text.ts';
 import { MDM_TITLE_SUFFIX, PORTS_PATH, placePath } from '../../mdm-roots.ts';
 import { EditPortSheet } from './PortFormSheets.tsx';
 import { FunctionChips, InternalUseTag, PortStatusTag, UneceStatusText, UsableTag } from './PortDisplay.tsx';
-import { PORT_DETAIL_TEXTS as D, PORT_TOGGLE_TEXTS as G, UNUSABLE_REASON } from './texts.ts';
+import { PORT_DETAIL_TEXTS as D, PORT_TEXTS, PORT_TOGGLE_TEXTS as G, UNUSABLE_REASON } from './texts.ts';
 
 const LABEL = 'text-label-medium text-on-surface-variant';
 const VALUE = 'text-body-large';
@@ -138,7 +138,7 @@ function PortData({ place }: { readonly place: Place }) {
           <div>
             <dt className={LABEL}>{D.usable}</dt>
             <dd className={VALUE}>
-              {trade.usableInTradeDocuments ? 'Sí' : 'No'}
+              {trade.usableInTradeDocuments ? PORT_TEXTS.yes : PORT_TEXTS.no}
               {reason !== null && <span className="block text-body-small text-on-surface-variant">{UNUSABLE_REASON[reason]}</span>}
             </dd>
           </div>
@@ -196,7 +196,7 @@ export function PortDetailPage() {
   if (result.data === undefined) {
     return (
       <div className="flex flex-col gap-3">
-        <LoadingBar subject="Cargando puerto" />
+        <LoadingBar subject={D.loading} />
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-40 w-full" />
       </div>

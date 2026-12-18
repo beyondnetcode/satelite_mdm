@@ -4,8 +4,8 @@ import type { SelectOption } from './Fields.tsx';
 import type { MasterDataComboboxProps } from './master-data-combobox.tsx';
 import { announceFieldEdited } from './patterns/ErrorSummary.tsx';
 import { matchesSearched } from './use-master-data-search.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
-const NO_SELECTION = 'Sin selección';
 
 export interface ComboboxState {
   readonly chosen: string;
@@ -35,7 +35,7 @@ function nextActive(key: string, active: number, last: number): number | null {
 
 /** Lo que muestra la lista: las opciones que casan con lo escrito y, en un campo opcional sin texto, «Sin selección» delante. */
 function rowsFor(filtered: readonly SelectOption[], required: boolean, typed: string | null): readonly SelectOption[] {
-  return required || (typed ?? '') !== '' ? filtered : [{ id: '', name: NO_SELECTION }, ...filtered];
+  return required || (typed ?? '') !== '' ? filtered : [{ id: '', name: UI_TEXTS.noSelection }, ...filtered];
 }
 
 /** Estado y teclado del combobox (APG): flechas, Inicio y Fin, `Enter` elige, `Escape` cierra. */

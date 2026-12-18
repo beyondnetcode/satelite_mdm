@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AccountMenu } from '../AccountMenu.tsx';
 import { HelpButton } from '../HelpButton.tsx';
+import { LanguageButton } from '../LanguageButton.tsx';
 import { useLeaveGuard } from '../LeaveGuardContext.tsx';
 import { BrandLink } from '../brand/BrandLink.tsx';
 import { NotificationsButton } from '../notifications/NotificationsButton.tsx';
@@ -209,6 +210,8 @@ export function BarActions({
   return (
     <>
       {signIn !== undefined && <SignInIndicator signIn={signIn} />}
+      {/* «Idioma» como en el portal y UMS (D-037 de satelite_ssm, G-703). */}
+      <LanguageButton />
       {notifications && <NotificationsButton />}
       {settingsLink !== undefined && (
         <Tooltip text={settingsLink.label}>

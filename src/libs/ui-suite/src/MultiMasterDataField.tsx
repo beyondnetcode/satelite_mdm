@@ -4,6 +4,7 @@ import { FieldError } from './FieldError.tsx';
 import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import { useDisclosure } from './use-disclosure.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface MultiMasterDataFieldProps {
   readonly label: string;
@@ -23,7 +24,7 @@ interface MultiMasterDataFieldProps {
 }
 
 function summaryOf(names: readonly string[], loading: boolean, emptyText: string): string {
-  if (loading) return 'Cargando opciones…';
+  if (loading) return UI_TEXTS.loadingOptions;
   return names.length === 0 ? emptyText : names.join(', ');
 }
 
@@ -37,7 +38,7 @@ function summaryOf(names: readonly string[], loading: boolean, emptyText: string
  * `MasterDataField`: se anula la acción por defecto de la tecla para que la plataforma no cierre también el diálogo
  * y se pierda lo escrito (ADR-0110 P-UX-08: se cierra el elemento más interno).
  */
-export function MultiMasterDataField({ label, options, selection, onValueChange, name, error, help, fieldId, loading = false, emptyText = 'Sin selección', className }: MultiMasterDataFieldProps) {
+export function MultiMasterDataField({ label, options, selection, onValueChange, name, error, help, fieldId, loading = false, emptyText = UI_TEXTS.noSelection, className }: MultiMasterDataFieldProps) {
   const autoId = useId();
   const id = fieldId ?? autoId;
   const labelId = `${id}-etiqueta`;

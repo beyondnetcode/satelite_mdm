@@ -32,12 +32,8 @@ export function branchMenuSelector(branchId: string): string {
   return `[data-tenant-branch-menu="${branchId}"] button[aria-haspopup="menu"]`;
 }
 
-const LABELS: Readonly<Record<EstablishmentRowCommand, string>> = {
-  editEstablishment: T.edit,
-  deactivateEstablishment: T.deactivate,
-  reactivateEstablishment: T.reactivate,
-  closeEstablishment: T.close,
-};
+const labelOf = (command: EstablishmentRowCommand): string =>
+  ({ editEstablishment: T.edit, deactivateEstablishment: T.deactivate, reactivateEstablishment: T.reactivate, closeEstablishment: T.close })[command];
 
 interface Props {
   readonly tenant: Tenant;
@@ -59,9 +55,9 @@ interface Props {
 /** Órdenes de la fila: disponibles, o todas deshabilitadas con el motivo del rol (`commandBlock`). */
 function rowItems(branch: TenantBranch, onCommand: Props['onCommand'], block: AccessBlock | null): MenuItem[] {
   const commands = establishmentRowCommands(branch);
-  if (onCommand !== null) return commands.map((command) => ({ id: command, label: LABELS[command], onSelect: () => onCommand(command, branch) }));
+  if (onCommand !== null) return commands.map((command) => ({ id: command, label: labelOf(command), onSelect: () => onCommand(command, branch) }));
   const reason = block === null ? '' : [block.reason, block.exit].filter((part) => part !== null).join(' ');
-  return commands.map((command) => ({ id: command, label: LABELS[command], onSelect: () => undefined, disabled: true, reason }));
+  return commands.map((command) => ({ id: command, label: labelOf(command), onSelect: () => undefined, disabled: true, reason }));
 }
 
 function RowMenu({ branch, onCommand, block = null }: { readonly branch: TenantBranch; readonly onCommand: Props['onCommand']; readonly block?: AccessBlock | null }) {

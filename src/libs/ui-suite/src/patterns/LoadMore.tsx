@@ -1,4 +1,5 @@
 import { Button } from '../Button.tsx';
+import { UI_TEXTS } from '../ui-texts.ts';
 
 interface LoadMoreProps {
   readonly shown: number;
@@ -21,7 +22,7 @@ export function LoadMore({ shown, total, hasMore, loading, atLimit, limitText, o
       </p>
       {hasMore && (
         <Button variant="outlined" aria-disabled={loading} onClick={() => !loading && onLoadMore()}>
-          {loading ? 'Cargando…' : 'Cargar más'}
+          {loading ? UI_TEXTS.loading : UI_TEXTS.loadMore}
         </Button>
       )}
       {atLimit && <p className="text-body-small text-on-surface-variant">{limitText}</p>}

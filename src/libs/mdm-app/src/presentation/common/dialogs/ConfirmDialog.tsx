@@ -1,5 +1,6 @@
 import { Button, ModalDialog } from '@suite/ui';
 import { useId, type SubmitEvent, type ReactNode } from 'react';
+import { COMMON_TEXTS } from '../common-texts.ts';
 import { DangerButton } from '../DangerButton.tsx';
 
 interface Props {
@@ -43,7 +44,7 @@ export function ConfirmDialog({ title, confirmLabel, tone, onSubmit, pending, on
       actions={
         <>
           <Button data-autofocus="" onClick={onCancel} disabled={pending}>
-            Cancelar
+            {COMMON_TEXTS.cancel}
           </Button>
           {tone === 'danger' ? <DangerButton {...confirm} /> : <Button variant="filled" {...confirm} />}
         </>

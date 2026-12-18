@@ -1,6 +1,7 @@
 import { MdmNetworkError, problemFrom, type MdmErrorCode, type PartyStatus } from '@mdm/contracts';
-import { formatCivilDate } from '@suite/ui';
+import { formatCivilDate, getLocale, localized } from '@suite/ui';
 import { GatewayThrottledError } from '../../application/gateway-errors.ts';
+import { EN_ENTRIES, EN_NETWORK, EN_UNEXPECTED, EN_VALIDATION_DETAIL, enThrottledText, englishRoleList } from './problem-text-en.ts';
 
 /**
  * Microcopy de los errores del contrato (UX-MDM-001 §6.1). El `code` y el `instance` no se muestran: se registran.
@@ -48,8 +49,9 @@ export interface RelationshipRolesContext {
   readonly held?: { readonly name: string; readonly lapse: 'suspended' | 'terminated' | 'expired' | 'future' };
 }
 
-/** «A», «A o B», «A, B o C». */
+/** «A», «A o B», «A, B o C» (en inglés, «A or B»). */
 export function roleListText(names: readonly string[]): string {
+  if (getLocale() === 'en') return englishRoleList(names);
   const [last, ...rest] = names.toReversed();
   if (last === undefined) return '';
   return rest.length === 0 ? last : `${rest.toReversed().join(', ')} o ${last}`;
@@ -98,11 +100,12 @@ export interface ProblemText {
   readonly reload: boolean;
 }
 
-type Entry = Readonly<{
+export type ProblemEntry = Readonly<{
   message: string | ((context: ProblemContext) => string);
   hint?: string | ((context: ProblemContext) => string);
   reload?: boolean;
 }>;
+type Entry = ProblemEntry;
 
 const PROGRAM_ERROR: Entry = {
   message: 'Algo falló al enviar los datos. No se guardó nada.',
@@ -129,7 +132,7 @@ function alreadyIn(status: PartyStatus): Entry {
   };
 }
 
-const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
+const ES_ENTRIES = {
   'party.person_not_supported': {
     message: 'Por ahora solo se pueden registrar organizaciones.',
   },
@@ -1378,13 +1381,18 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     message: 'No pudimos completar la acción. No se guardó nada.',
     hint: 'Reintenta; si se repite, avisa a soporte con la hora.',
   },
-};
+} satisfies Partial<Readonly<Record<MdmErrorCode, Entry>>>;
+
+/** Códigos con microcopia propia: la contraparte inglesa (`problem-text-en.ts`) debe cubrirlos todos. */
+export type ProblemEntryCode = keyof typeof ES_ENTRIES;
+
+const ENTRIES = localized<Partial<Readonly<Record<MdmErrorCode, Entry>>>>({ es: ES_ENTRIES, en: EN_ENTRIES });
 
 /**
  * Códigos `validation.*` que llegan DENTRO de un `400` `validation.failed` (en `errors`) y no son de forma
  * (`*_required`, `*_too_long`, `*_invalid`: esos los reconoce `server-fields.ts`). Dicen qué regla se incumplió.
  */
-const VALIDATION_DETAIL: Readonly<Record<string, Entry>> = {
+const ES_VALIDATION_DETAIL = {
   'validation.field_not_allowed': PROGRAM_ERROR,
   'validation.ubigeo_requires_pe': {
     message: 'El ubigeo solo se informa en países que lo usan como código; hoy, Perú.',
@@ -1422,7 +1430,11 @@ const VALIDATION_DETAIL: Readonly<Record<string, Entry>> = {
     message: 'La fecha de inicio debe ser posterior a la del primario al que reemplaza.',
     hint: 'Elige una fecha de inicio más tarde.',
   },
-};
+} satisfies Readonly<Record<string, Entry>>;
+
+export type ValidationDetailCode = keyof typeof ES_VALIDATION_DETAIL;
+
+const VALIDATION_DETAIL = localized<Readonly<Record<string, Entry>>>({ es: ES_VALIDATION_DETAIL, en: EN_VALIDATION_DETAIL });
 
 /**
  * Códigos publicados que NO tienen texto propio a propósito, con el motivo. Los controles de la interfaz acotan
@@ -1448,21 +1460,25 @@ export const GENERIC_BY_DESIGN: Readonly<Record<string, string>> = {
 };
 
 /** Todos los códigos con texto propio en este módulo (la prueba de cobertura los cruza con los OpenAPI). */
-export const PROBLEM_TEXT_CODES: ReadonlySet<string> = new Set([...Object.keys(ENTRIES), ...Object.keys(VALIDATION_DETAIL)]);
+export const PROBLEM_TEXT_CODES: ReadonlySet<string> = new Set([...Object.keys(ES_ENTRIES), ...Object.keys(ES_VALIDATION_DETAIL)]);
 
-const NETWORK: ProblemText = {
+const ES_NETWORK: ProblemText = {
   message: 'No hay conexión con el servidor. No se guardó nada.',
   hint: 'Reintenta.',
   reload: false,
 };
-const UNEXPECTED: ProblemText = {
+const ES_UNEXPECTED: ProblemText = {
   message: 'No pudimos completar la acción. No se guardó nada.',
   hint: 'Reintenta; si se repite, avisa a soporte con la hora.',
   reload: false,
 };
 
+const networkText = (): ProblemText => (getLocale() === 'en' ? EN_NETWORK : ES_NETWORK);
+const unexpectedText = (): ProblemText => (getLocale() === 'en' ? EN_UNEXPECTED : ES_UNEXPECTED);
+
 /** 429 del gateway (G-977): no se perdió nada; se dice cuánto esperar si el gateway lo indicó. */
 function throttledText(retryAfterSeconds: number | null): ProblemText {
+  if (getLocale() === 'en') return enThrottledText(retryAfterSeconds);
   return {
     message: 'Hay demasiadas solicitudes en este momento. No se guardó nada.',
     hint: retryAfterSeconds === null ? 'Espera unos segundos y reintenta.' : `Espera ${String(retryAfterSeconds)} s y reintenta.`,
@@ -1479,7 +1495,7 @@ function validationDetail(problem: NonNullable<ReturnType<typeof problemFrom>>):
 
 /** Fallos de transporte (red o límite del gateway): no son respuestas del contrato. */
 function transportText(error: unknown): ProblemText | null {
-  if (error instanceof MdmNetworkError) return NETWORK;
+  if (error instanceof MdmNetworkError) return networkText();
   return error instanceof GatewayThrottledError ? throttledText(error.retryAfterSeconds) : null;
 }
 
@@ -1503,7 +1519,7 @@ export function problemText(error: unknown, context: ProblemContext = {}): Probl
   if (transport !== null) return transport;
   const problem = problemFrom(error);
   const entry = entryOf(problem);
-  if (entry === undefined) return apiDetailText(problem) ?? UNEXPECTED;
+  if (entry === undefined) return apiDetailText(problem) ?? unexpectedText();
   return {
     message: typeof entry.message === 'string' ? entry.message : entry.message(context),
     hint: typeof entry.hint === 'function' ? entry.hint(context) : (entry.hint ?? null),

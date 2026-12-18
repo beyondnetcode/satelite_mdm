@@ -52,7 +52,7 @@ interface MoveErrors {
   readonly reason?: string | undefined;
 }
 
-const MOVE_ISSUES: Readonly<Record<MoveIssue, string>> = { parent_required: M.parentRequired, reason_required: E.reasonRequired };
+const MOVE_ISSUES = (): Readonly<Record<MoveIssue, string>> => ({ parent_required: M.parentRequired, reason_required: E.reasonRequired });
 
 /** Rechazos del servidor de PL-12, dichos con los nombres del lugar y del lugar superior elegido. */
 function moveRejection(error: unknown, ctx: { readonly place: Place; readonly parent: PickedParent; readonly levelLabel: string }): string | null {
@@ -72,8 +72,8 @@ function moveRejection(error: unknown, ctx: { readonly place: Place; readonly pa
 
 function moveErrorsOf(issues: Partial<Record<'newParentId' | 'reason', MoveIssue>>): MoveErrors {
   return {
-    ...(issues.newParentId === undefined ? {} : { newParentId: MOVE_ISSUES[issues.newParentId] }),
-    ...(issues.reason === undefined ? {} : { reason: MOVE_ISSUES[issues.reason] }),
+    ...(issues.newParentId === undefined ? {} : { newParentId: MOVE_ISSUES()[issues.newParentId] }),
+    ...(issues.reason === undefined ? {} : { reason: MOVE_ISSUES()[issues.reason] }),
   };
 }
 
@@ -243,13 +243,13 @@ export function MovePlaceSheet({ place, cache, onClose }: SheetProps) {
 
 type GeoField = 'latitude' | 'longitude' | 'precision' | 'sourceCode' | 'sourceVersion';
 
-const GEO_ISSUES: Readonly<Record<GeoReferenceIssue, string>> = {
+const GEO_ISSUES = (): Readonly<Record<GeoReferenceIssue, string>> => ({
   latitude_invalid: G.latitudeInvalid,
   longitude_invalid: G.longitudeInvalid,
   precision_required: G.precisionRequired,
   source_required: G.sourceRequired,
   source_version_long: G.sourceVersionLong,
-};
+});
 
 type GeoErrors = Partial<Record<GeoField, string>>;
 
@@ -286,7 +286,7 @@ export function GeoReferenceSheet({ place, cache, onClose }: SheetProps) {
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
     const issues = validateGeoReference(draft, GEO_PRECISIONS);
-    const found: GeoErrors = Object.fromEntries(Object.entries(issues).map(([field, issue]) => [field, GEO_ISSUES[issue]]));
+    const found: GeoErrors = Object.fromEntries(Object.entries(issues).map(([field, issue]) => [field, GEO_ISSUES()[issue]]));
     setErrors(found);
     const latitude = parseCoordinate(draft.latitude, 90);
     const longitude = parseCoordinate(draft.longitude, 180);

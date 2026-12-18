@@ -2,6 +2,8 @@ import { FRAME_TEXTS, SystemFrame, type SystemEntry } from '@suite/header';
 import type { ReactNode } from 'react';
 import type { MdmAction } from '../../domain/permissions.ts';
 import { canOpen } from '../mdm-access.ts';
+import { sessionRoleLabel } from '../role-label.ts';
+import { localized } from '@suite/ui';
 import { TAX_CATALOG_KIND_TEXTS } from '../features/tax-catalogs/texts.ts';
 import { useMdmSession } from '../../application/session-context.ts';
 import { useSystemSwitcher } from './suite-systems.ts';
@@ -55,96 +57,106 @@ import {
   mdmScreenKey,
 } from '../mdm-roots.ts';
 
+/** Grupos y destinos del riel sin texto propio de su pantalla (G-703). */
+const SHELL_TEXTS = localized({
+  es: { parties: 'Partes', locations: 'Ubicaciones', geography: 'Geografía', foreignTrade: 'Comercio exterior', services: 'Servicios', configuration: 'Configuración' },
+  en: { parties: 'Parties', locations: 'Locations', geography: 'Geography', foreignTrade: 'Foreign trade', services: 'Services', configuration: 'Configuration' },
+});
+
 /**
  * Destinos de MDM (UI-MDM-001 §3.1), agrupados por cómo piensa quien los usa: quién (Partes), dónde (Ubicaciones), con
  * qué se opera (Comercio exterior), qué se vende y cómo tributa (Servicios) y cómo se configura (Configuración, al final
  * porque se usa poco). Cada destino lleva un icono distinto del conjunto cerrado de `@suite/ui`. Qué destinos ve cada rol, en
  * `destinationsFor`. Orden aprobado por el propietario el 2026-11-04.
  */
-const DESTINATIONS: readonly SystemEntry[] = [
-  {
-    id: 'partes',
-    label: 'Partes',
-    // «Organizaciones» (P-MDM-01), activo también en la ficha y en el alta. Los roles (cliente, proveedor…) son un
-    // filtro de esta pantalla, no destinos propios.
-    items: [{ path: ORGANIZATIONS_PATH, label: ORGANIZATIONS_TEXTS.title, icon: 'group' }],
-  },
-  {
-    id: 'ubicaciones',
-    label: 'Ubicaciones',
-    // «Geografía» (D-048) y «Puertos» (P-CEX-05, UX-MDM-005 §4.1): los lugares UN/LOCODE con su importación. «Puertos e
-    // instituciones» (PROP-MDM-008 §6) va tras «Puertos»: leer es `logistics.read`, de todos; mantener, `logistics.maintain`.
-    items: [
-      { path: GEOGRAPHY_PATH, label: 'Geografía', icon: 'public' },
-      { path: PORTS_PATH, label: PORT_TEXTS.title, icon: 'anchor' },
-      { path: PORT_INSTITUTIONS_PATH, label: PORT_INSTITUTION_TEXTS.title, icon: 'link' },
-    ],
-  },
-  {
-    id: 'comercio-exterior',
-    label: 'Comercio exterior',
-    items: [
-      // «Tipos de operación» (P-CEX-01, UX-MDM-005 §4.1), con su pestaña «Regímenes», que no es entrada del menú.
-      { path: OPERATION_TYPES_PATH, label: OPERATION_TYPE_PAGE_TEXTS.title, icon: 'directions_boat' },
-      // «Contenedores» (P-CEX-03, UX-MDM-005 §4.1): tipos, tamaños y tecnologías, cada pestaña con su dirección.
-      { path: CONTAINERS_PATH, label: CONTAINER_PAGE_TEXTS.title, icon: 'inventory_2' },
-      // «Clases IMO» (API-MDM-005 0.6.0 §3.7 y §3.8): categorías e IMO, cada pestaña con su dirección.
-      { path: DANGEROUS_GOODS_PATH, label: DANGEROUS_GOODS_PAGE_TEXTS.title, icon: 'warning' },
-      // «Tipos de carga» (API-MDM-005 0.7.0 §3.10 y §3.11, propuesta): tipos de producto y de embarque, trasladados desde SIL.
-      { path: CARGO_TYPES_PATH, label: CARGO_TYPES_PAGE_TEXTS.title, icon: 'local_shipping' },
-      // «Naves» y «Productos» (API-MDM-005 0.8.0 §3.12 y §3.13, PROP-MDM-009 §9.1): leer es `vessel.read` y `product.read`, de
-      // todos; mantener, `vessel.maintain` y `product.maintain`.
-      { path: VESSELS_PATH, label: VESSEL_TEXTS.title, icon: 'sailing' },
-      { path: PRODUCTS_PATH, label: PRODUCT_TEXTS.title, icon: 'category' },
-    ],
-  },
-  {
-    id: 'servicios',
-    label: 'Servicios',
-    items: [
-      // «Servicios» (UI-MDM-003 §1, P-SRV-01, D-058) y sus catálogos: categorías y unidades (P-SRV-04 y P-SRV-05,
-      // UI-MDM-003 §6) y los tributarios (P-SRV-06 y P-SRV-07, §7; solo con `service.approve`). «Paquetes» (P-CEX-04) se
-      // retiró el 2026-11-04: el servicio integral logístico es una casilla del servicio.
-      { path: SERVICES_PATH, label: 'Servicios', icon: 'design_services' },
-      { path: SERVICE_CATEGORIES_PATH, label: SERVICE_CATALOG_TEXTS.categories.title, icon: 'tag' },
-      { path: UNITS_OF_MEASURE_PATH, label: SERVICE_CATALOG_TEXTS.units.title, icon: 'tune' },
-      { path: TAX_AFFECTATION_TYPES_PATH, label: TAX_CATALOG_KIND_TEXTS.affectation.title, icon: 'add' },
-      { path: DETRACTION_CODES_PATH, label: TAX_CATALOG_KIND_TEXTS.detraction.title, icon: 'remove' },
-    ],
-  },
-  {
-    id: 'configuracion',
-    label: 'Configuración',
-    items: [
-      // Catálogos de partes: «Tipos de rol» (P-MDM-04, D-046), «Tipos de relación» (P-MDM-07, 0.21.0) y «Tipos de
-      // contacto» (P-MDM-09, 0.20.0), estos dos solo para quien administra los catálogos, «Tipos de documento» (P-MDM-06)
-      // y «Sistemas externos» (P-MDM-05, G-564). «Unidades de negocio» (P-MDM-10) va tras «Tipos de contacto».
-      { path: ROLE_TYPES_PATH, label: ROLE_TYPE_TEXTS.title, icon: 'list_alt' },
-      { path: RELATIONSHIP_KINDS_PATH, label: RELATIONSHIP_KIND_TEXTS.title, icon: 'content_copy' },
-      { path: IDENTIFIER_SCHEMES_PATH, label: IDENTIFIER_SCHEME_TEXTS.title, icon: 'description' },
-      { path: CONTACT_TYPES_PATH, label: CONTACT_TYPE_TEXTS.title, icon: 'person' },
-      // «Unidades de negocio» (P-MDM-10, PROP-MDM-006 §9.3): sigue a P-MDM-09; solo para quien administra los catálogos.
-      { path: BUSINESS_UNITS_PATH, label: BUSINESS_UNIT_TEXTS.title, icon: 'account_tree' },
-      { path: EXTERNAL_SYSTEMS_PATH, label: EXTERNAL_SYSTEM_TEXTS.title, icon: 'apps' },
-      // Catálogos de geografía: «Esquemas de código» y «Fuentes y licencias» (P-GEO-14 y P-GEO-15, UX-MDM-002 §4.1).
-      // Sus direcciones viven bajo Geografía; el riel marca activo el destino más específico.
-      { path: CODE_SCHEMES_PATH, label: CODE_SCHEME_TEXTS.title, icon: 'view_column' },
-      { path: GEO_SOURCES_PATH, label: SOURCE_TEXTS.title, icon: 'storage' },
-      // «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Leer es de todos (`tenant.read`).
-      { path: TENANTS_PATH, label: TENANT_TEXTS.title, icon: 'warehouse' },
-    ],
-  },
-  {
-    id: 'studio',
-    label: 'Studio',
-    // Studio: «Marca del tenant» (white labeling, D-054) y «Configuración de MDM» (nodo de comunicación y red, D-053). Hoy los
-    // ve todo rol; quién puede entrar se decidirá después (G-654).
-    items: [
-      { path: BRANDING_PATH, label: BRANDING_TEXTS.title, icon: 'palette' },
-      { path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'settings' },
-    ],
-  },
-];
+function destinations(): readonly SystemEntry[] {
+  // Se arma al pintar: las etiquetas siguen al idioma elegido (G-703).
+  const T = SHELL_TEXTS;
+  return [
+    {
+      id: 'partes',
+      label: T.parties,
+      // «Organizaciones» (P-MDM-01), activo también en la ficha y en el alta. Los roles (cliente, proveedor…) son un
+      // filtro de esta pantalla, no destinos propios.
+      items: [{ path: ORGANIZATIONS_PATH, label: ORGANIZATIONS_TEXTS.title, icon: 'group' }],
+    },
+    {
+      id: 'ubicaciones',
+      label: T.locations,
+      // «Geografía» (D-048) y «Puertos» (P-CEX-05, UX-MDM-005 §4.1): los lugares UN/LOCODE con su importación. «Puertos e
+      // instituciones» (PROP-MDM-008 §6) va tras «Puertos»: leer es `logistics.read`, de todos; mantener, `logistics.maintain`.
+      items: [
+        { path: GEOGRAPHY_PATH, label: T.geography, icon: 'public' },
+        { path: PORTS_PATH, label: PORT_TEXTS.title, icon: 'anchor' },
+        { path: PORT_INSTITUTIONS_PATH, label: PORT_INSTITUTION_TEXTS.title, icon: 'link' },
+      ],
+    },
+    {
+      id: 'comercio-exterior',
+      label: T.foreignTrade,
+      items: [
+        // «Tipos de operación» (P-CEX-01, UX-MDM-005 §4.1), con su pestaña «Regímenes», que no es entrada del menú.
+        { path: OPERATION_TYPES_PATH, label: OPERATION_TYPE_PAGE_TEXTS.title, icon: 'directions_boat' },
+        // «Contenedores» (P-CEX-03, UX-MDM-005 §4.1): tipos, tamaños y tecnologías, cada pestaña con su dirección.
+        { path: CONTAINERS_PATH, label: CONTAINER_PAGE_TEXTS.title, icon: 'inventory_2' },
+        // «Clases IMO» (API-MDM-005 0.6.0 §3.7 y §3.8): categorías e IMO, cada pestaña con su dirección.
+        { path: DANGEROUS_GOODS_PATH, label: DANGEROUS_GOODS_PAGE_TEXTS.title, icon: 'warning' },
+        // «Tipos de carga» (API-MDM-005 0.7.0 §3.10 y §3.11, propuesta): tipos de producto y de embarque, trasladados desde SIL.
+        { path: CARGO_TYPES_PATH, label: CARGO_TYPES_PAGE_TEXTS.title, icon: 'local_shipping' },
+        // «Naves» y «Productos» (API-MDM-005 0.8.0 §3.12 y §3.13, PROP-MDM-009 §9.1): leer es `vessel.read` y `product.read`, de
+        // todos; mantener, `vessel.maintain` y `product.maintain`.
+        { path: VESSELS_PATH, label: VESSEL_TEXTS.title, icon: 'sailing' },
+        { path: PRODUCTS_PATH, label: PRODUCT_TEXTS.title, icon: 'category' },
+      ],
+    },
+    {
+      id: 'servicios',
+      label: T.services,
+      items: [
+        // «Servicios» (UI-MDM-003 §1, P-SRV-01, D-058) y sus catálogos: categorías y unidades (P-SRV-04 y P-SRV-05,
+        // UI-MDM-003 §6) y los tributarios (P-SRV-06 y P-SRV-07, §7; solo con `service.approve`). «Paquetes» (P-CEX-04) se
+        // retiró el 2026-11-04: el servicio integral logístico es una casilla del servicio.
+        { path: SERVICES_PATH, label: T.services, icon: 'design_services' },
+        { path: SERVICE_CATEGORIES_PATH, label: SERVICE_CATALOG_TEXTS.categories.title, icon: 'tag' },
+        { path: UNITS_OF_MEASURE_PATH, label: SERVICE_CATALOG_TEXTS.units.title, icon: 'tune' },
+        { path: TAX_AFFECTATION_TYPES_PATH, label: TAX_CATALOG_KIND_TEXTS.affectation.title, icon: 'add' },
+        { path: DETRACTION_CODES_PATH, label: TAX_CATALOG_KIND_TEXTS.detraction.title, icon: 'remove' },
+      ],
+    },
+    {
+      id: 'configuracion',
+      label: T.configuration,
+      items: [
+        // Catálogos de partes: «Tipos de rol» (P-MDM-04, D-046), «Tipos de relación» (P-MDM-07, 0.21.0) y «Tipos de
+        // contacto» (P-MDM-09, 0.20.0), estos dos solo para quien administra los catálogos, «Tipos de documento» (P-MDM-06)
+        // y «Sistemas externos» (P-MDM-05, G-564). «Unidades de negocio» (P-MDM-10) va tras «Tipos de contacto».
+        { path: ROLE_TYPES_PATH, label: ROLE_TYPE_TEXTS.title, icon: 'list_alt' },
+        { path: RELATIONSHIP_KINDS_PATH, label: RELATIONSHIP_KIND_TEXTS.title, icon: 'content_copy' },
+        { path: IDENTIFIER_SCHEMES_PATH, label: IDENTIFIER_SCHEME_TEXTS.title, icon: 'description' },
+        { path: CONTACT_TYPES_PATH, label: CONTACT_TYPE_TEXTS.title, icon: 'person' },
+        // «Unidades de negocio» (P-MDM-10, PROP-MDM-006 §9.3): sigue a P-MDM-09; solo para quien administra los catálogos.
+        { path: BUSINESS_UNITS_PATH, label: BUSINESS_UNIT_TEXTS.title, icon: 'account_tree' },
+        { path: EXTERNAL_SYSTEMS_PATH, label: EXTERNAL_SYSTEM_TEXTS.title, icon: 'apps' },
+        // Catálogos de geografía: «Esquemas de código» y «Fuentes y licencias» (P-GEO-14 y P-GEO-15, UX-MDM-002 §4.1).
+        // Sus direcciones viven bajo Geografía; el riel marca activo el destino más específico.
+        { path: CODE_SCHEMES_PATH, label: CODE_SCHEME_TEXTS.title, icon: 'view_column' },
+        { path: GEO_SOURCES_PATH, label: SOURCE_TEXTS.title, icon: 'storage' },
+        // «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Leer es de todos (`tenant.read`).
+        { path: TENANTS_PATH, label: TENANT_TEXTS.title, icon: 'warehouse' },
+      ],
+    },
+    {
+      id: 'studio',
+      label: 'Studio',
+      // Studio: «Marca del tenant» (white labeling, D-054) y «Configuración de MDM» (nodo de comunicación y red, D-053). Hoy los
+      // ve todo rol; quién puede entrar se decidirá después (G-654).
+      items: [
+        { path: BRANDING_PATH, label: BRANDING_TEXTS.title, icon: 'palette' },
+        { path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'settings' },
+      ],
+    },
+  ];
+}
 
 /**
  * Destinos que, además de la lectura de su área, exigen un permiso propio; sin él no figuran. «Tipos de relación» (0.21.0),
@@ -168,7 +180,7 @@ function destinationsFor(can: (action: MdmAction) => boolean): readonly SystemEn
     const required = REQUIRED_ACTION.get(path);
     return !canOpen(path, can) || (required !== undefined && !can(required));
   };
-  return DESTINATIONS.flatMap<SystemEntry>((entry) => {
+  return destinations().flatMap<SystemEntry>((entry) => {
     if (!('items' in entry)) return hidden(entry.path) ? [] : [entry];
     const items = entry.items.filter((item) => !hidden(item.path));
     return items.length === 0 ? [] : [{ ...entry, items }];
@@ -210,7 +222,7 @@ export function MdmShell({
       systemName="MDM"
       systemSwitcher={systemSwitcher}
       destinations={destinationsFor(session.can)}
-      signIn={{ fullName: session.displayName, roleLabel: session.roleLabel, site: tenantName, siteLabel: FRAME_TEXTS.tenant }}
+      signIn={{ fullName: session.displayName, roleLabel: sessionRoleLabel(session), site: tenantName, siteLabel: FRAME_TEXTS.tenant }}
       screenKey={mdmScreenKey}
       {...studioLinkFor(session.can)}
     >

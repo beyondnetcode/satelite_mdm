@@ -17,7 +17,7 @@ const TABS = ['types', 'sizes', 'technologies'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_PATH: Readonly<Record<Tab, string>> = { types: CONTAINER_TYPES_PATH, sizes: CONTAINER_SIZES_PATH, technologies: CONTAINER_TECHNOLOGIES_PATH };
-const TAB_LABEL: Readonly<Record<Tab, string>> = { types: T.typesTab, sizes: T.sizesTab, technologies: T.technologiesTab };
+const tabLabel = (): Readonly<Record<Tab, string>> => ({ types: T.typesTab, sizes: T.sizesTab, technologies: T.technologiesTab });
 const SEGMENT_TAB: Readonly<Record<string, Tab>> = { tipos: 'types', tamanos: 'sizes', tecnologias: 'technologies' };
 const BASE_ID = 'mdm-contenedores';
 
@@ -41,7 +41,7 @@ const INITIAL_FILTERS: Readonly<Record<Tab, CatalogFilterState>> = { types: INIT
 export function ContainersPage() {
   const { tab: segment } = useParams();
   const tab = tabOfSegment(segment);
-  useDocumentTitle(tab === null || tab === 'types' ? T.title : `${TAB_LABEL[tab]} · ${T.title}`, MDM_TITLE_SUFFIX);
+  useDocumentTitle(tab === null || tab === 'types' ? T.title : `${tabLabel()[tab]} · ${T.title}`, MDM_TITLE_SUFFIX);
   const navigate = useNavigate();
   const session = useMdmSession();
   const cache = useLogisticsCache();
@@ -71,11 +71,11 @@ export function ContainersPage() {
         onChange={(id) => {
           if (isTab(id)) void navigate(TAB_PATH[id], { replace: true });
         }}
-        items={TABS.map((id) => ({ id, label: TAB_LABEL[id] }))}
+        items={TABS.map((id) => ({ id, label: tabLabel()[id] }))}
       />
       <div role="tabpanel" id={panelId(BASE_ID)} aria-labelledby={tabId(BASE_ID, tab)} className="flex flex-col gap-6 pt-4">
         <h2 ref={heading} tabIndex={-1} className="sr-only">
-          {TAB_LABEL[tab]}
+          {tabLabel()[tab]}
         </h2>
         {tab === 'technologies' && <p className="text-body-medium text-on-surface-variant">{T.technologiesHelp}</p>}
         {tab === 'types' && <ContainerTypesTab key="types" {...shared} filter={filter} />}

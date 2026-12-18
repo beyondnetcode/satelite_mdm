@@ -311,7 +311,7 @@ export function TenantPage() {
   const tenant = useQuery(tenantQueries.tenant(gateway, session.role, tenantId));
   useDocumentTitle(tenant.data === undefined ? 'Inquilino' : tenant.data.code, MDM_TITLE_SUFFIX);
 
-  if (tab !== undefined && !isTenantTab(tab)) return <NotFound message="La dirección que abriste no existe en MDM." />;
+  if (tab !== undefined && !isTenantTab(tab)) return <NotFound message={T.badAddress} />;
   if (tenant.isError && hasProblemCode(tenant.error, 'common.not_found')) return <NotFound message={T.notFound} />;
   return (
     <div className="flex flex-col gap-6 py-2">

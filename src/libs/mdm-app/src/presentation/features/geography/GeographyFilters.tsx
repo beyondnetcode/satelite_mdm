@@ -6,7 +6,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { sortCountries } from '../../common/CountrySelect.tsx';
 import { countryPath } from '../../mdm-roots.ts';
-import { STATUS_OPTIONS, TYPE_OPTIONS } from './geography-screen.ts';
+import { statusOptions, typeOptions } from './geography-screen.ts';
 import { GEOGRAPHY_LIST_TEXTS as T } from './texts.ts';
 
 /* Línea de filtros y acciones de cabecera de P-GEO-01 «Geografía» (G-1867). */
@@ -87,7 +87,7 @@ export function FilterLine({
       {!typeLocked && (
         <ChoiceChip
           label={T.typeFilter}
-          options={TYPE_OPTIONS}
+          options={typeOptions()}
           value={type}
           anyText={T.typeAll}
           onChange={(chosen) => onType(chosen === 'AdministrativeDivision' || chosen === 'Locality' ? chosen : null)}
@@ -95,12 +95,12 @@ export function FilterLine({
       )}
       <ChoiceChip
         label={T.statusFilter}
-        options={STATUS_OPTIONS}
+        options={statusOptions()}
         value={status}
         anyText={T.statusAny}
         onChange={(chosen) => onStatus(PLACE_STATUSES.find((candidate) => candidate === chosen) ?? null)}
       />
-      {code !== null && <InputChip icon="tag" label={`Código oficial: ${code.toUpperCase()}`} removeLabel={`Quitar código oficial ${code.toUpperCase()}`} onRemove={onClearCode} />}
+      {code !== null && <InputChip icon="tag" label={T.codeChip(code.toUpperCase())} removeLabel={T.removeCode(code.toUpperCase())} onRemove={onClearCode} />}
       {parentId !== null && <InputChip icon="public" label={T.parentChip(parent.data?.officialName ?? '…')} removeLabel={T.clearParent} onRemove={onClearParent} />}
       {canClear && (
         <Button onClick={onClear} className="h-8">
@@ -129,8 +129,8 @@ export function GeographyActions({
 }) {
   return (
     <div className="flex flex-wrap gap-2">
-      {canApprove && <Button variant="outlined" onClick={onNewCountry}>Nuevo país</Button>}
-      {canMaintain && <Button variant="filled" onClick={onNewPlace}>Nuevo lugar</Button>}
+      {canApprove && <Button variant="outlined" onClick={onNewCountry}>{T.newCountry}</Button>}
+      {canMaintain && <Button variant="filled" onClick={onNewPlace}>{T.newPlace}</Button>}
     </div>
   );
 }

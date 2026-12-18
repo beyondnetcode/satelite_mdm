@@ -1,4 +1,4 @@
-import { formatDate } from '@suite/ui';
+import { formatDate, pick } from '@suite/ui';
 import type { Notification } from '@suite/contracts';
 
 /**
@@ -18,8 +18,8 @@ export function dayKey(instantMs: number): string {
 
 export function dayLabel(instant: string, nowMs: number): string {
   const day = dayKey(Date.parse(instant));
-  if (day === dayKey(nowMs)) return 'Hoy';
-  if (day === dayKey(nowMs - MS_PER_DAY)) return 'Ayer';
+  if (day === dayKey(nowMs)) return pick({ es: 'Hoy', en: 'Today' });
+  if (day === dayKey(nowMs - MS_PER_DAY)) return pick({ es: 'Ayer', en: 'Yesterday' });
   return formatDate(instant);
 }
 

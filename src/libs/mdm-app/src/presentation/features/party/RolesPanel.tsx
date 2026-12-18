@@ -17,7 +17,7 @@ import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCod
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { RoleStatusTag } from './RoleStatusTag.tsx';
 import { hasEnabledItem, rowMenuItems, type Availability } from './row-menu.ts';
-import { ROLE_TEXTS as T } from './texts.ts';
+import { ROLE_TEXTS as T, SECTION_TEXTS } from './texts.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 
 interface Props {
@@ -84,7 +84,7 @@ function RolesTable({ code, items, onOpen, ...row }: { readonly items: readonly 
   const preference = useCollectionViewPreference({ storageKey: viewPreferenceKey('mdm.ficha.roles', session.userId), columns });
   return (
     <CollectionView
-      label={`Roles de ${code}`}
+      label={SECTION_TEXTS.rolesHeading(code)}
       rows={items}
       rowKey={(role) => role.roleId}
       columns={columns}

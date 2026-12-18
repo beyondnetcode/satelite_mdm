@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { Icon } from './Icon.tsx';
 import { RequiredMark } from './Fields.tsx';
 import { joinClasses } from './join-classes.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface YesNoFieldProps {
   /** La pregunta completa: es la leyenda del grupo. */
@@ -31,8 +32,8 @@ interface YesNoFieldProps {
 }
 
 const OPTIONS = [
-  { value: 'SI', text: 'Sí' },
-  { value: 'NO', text: 'No' },
+  { value: 'SI', text: () => UI_TEXTS.yes },
+  { value: 'NO', text: () => UI_TEXTS.no },
 ] as const;
 
 /**
@@ -71,7 +72,7 @@ export function YesNoField({ label, name, defaultValue = '', required = false, e
               onChange={onValueChange === undefined ? undefined : (event) => onValueChange(event.target.value)}
               className="size-5 shrink-0 cursor-pointer accent-primary"
             />
-            {option.text}
+            {option.text()}
           </label>
         ))}
       </div>

@@ -51,9 +51,9 @@ import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { PortResults } from './PortResults.tsx';
 
 
-const FUNCTION_OPTIONS: readonly ChoiceOption[] = (['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL', ...TRADE_FUNCTIONS.filter((item) => !['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL'].includes(item))] as const).map((item) => ({ id: item, name: FUNCTION_NAME[item] }));
-const STATUS_OPTIONS: readonly ChoiceOption[] = UNECE_STATUSES.map((item) => ({ id: item, name: `${item} · ${UNECE_STATUS_NAME[item]}` }));
-const ORIGIN_OPTIONS: readonly ChoiceOption[] = TRADE_LOCATION_ORIGINS.map((item) => ({ id: item, name: ORIGIN_NAME[item] }));
+const functionOptions = (): readonly ChoiceOption[] => (['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL', ...TRADE_FUNCTIONS.filter((item) => !['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL'].includes(item))] as const).map((item) => ({ id: item, name: FUNCTION_NAME[item] }));
+const statusOptions = (): readonly ChoiceOption[] => UNECE_STATUSES.map((item) => ({ id: item, name: `${item} · ${UNECE_STATUS_NAME[item]}` }));
+const originOptions = (): readonly ChoiceOption[] => TRADE_LOCATION_ORIGINS.map((item) => ({ id: item, name: ORIGIN_NAME[item] }));
 
 /** Funciones, estado UNECE y origen en la dirección: los valores conocidos, o ninguno. */
 const asFunction = (value: string | null): TradeFunction | null => TRADE_FUNCTIONS.find((item) => item === value) ?? null;
@@ -150,9 +150,9 @@ function PortFilters({ search, countries, onChange, onClear }: FiltersProps) {
   return (
     <>
       <ChoiceChip label={T.country} options={countryOptions} value={search.countryCode} anyText={T.countryAny} onChange={(value) => onChange({ countryCode: value })} />
-      <ChoiceChip label={T.function} options={FUNCTION_OPTIONS} value={search.function} anyText={T.functionAny} onChange={(value) => onChange({ function: asFunction(value) })} />
-      <ChoiceChip label={T.uneceStatus} options={STATUS_OPTIONS} value={search.uneceStatus} anyText={T.uneceStatusAny} onChange={(value) => onChange({ uneceStatus: asUneceStatus(value) })} />
-      <ChoiceChip label={T.origin} options={ORIGIN_OPTIONS} value={search.origin} anyText={T.originAny} onChange={(value) => onChange({ origin: asOrigin(value) })} />
+      <ChoiceChip label={T.function} options={functionOptions()} value={search.function} anyText={T.functionAny} onChange={(value) => onChange({ function: asFunction(value) })} />
+      <ChoiceChip label={T.uneceStatus} options={statusOptions()} value={search.uneceStatus} anyText={T.uneceStatusAny} onChange={(value) => onChange({ uneceStatus: asUneceStatus(value) })} />
+      <ChoiceChip label={T.origin} options={originOptions()} value={search.origin} anyText={T.originAny} onChange={(value) => onChange({ origin: asOrigin(value) })} />
       <ToggleChip label={T.usableOnly} selected={search.usableOnly} onChange={(usableOnly) => onChange({ usableOnly })} />
       <ToggleChip label={T.includeInactive} selected={search.includeInactive} onChange={(includeInactive) => onChange({ includeInactive })} />
       {hasPortFilters(search) && (
@@ -261,7 +261,7 @@ export function PortsPage() {
       notices={
         <>
           <InternalUseBand />
-          {countries.isError && <LoadError subject="países" error={countries.error} onRetry={() => void countries.refetch()} />}
+          {countries.isError && <LoadError subject={T.countriesSubject} error={countries.error} onRetry={() => void countries.refetch()} />}
         </>
       }
     >
@@ -276,9 +276,9 @@ export function PortsPage() {
         text={{ label: T.textField, help: T.textFieldHelp, maxLength: 100, validate: (text) => (text.length < TRADE_LOCATION_SEARCH_MIN ? T.textTooShort : null) }}
         fields={[
           { kind: 'select', id: 'country', label: T.country, options: countryOptionsOf(countryList, search.countryCode), emptyText: T.countryAny },
-          { kind: 'select', id: 'function', label: T.function, options: FUNCTION_OPTIONS, emptyText: T.functionAny },
-          { kind: 'select', id: 'unece', label: T.uneceStatus, options: STATUS_OPTIONS, emptyText: T.uneceStatusAny },
-          { kind: 'select', id: 'origin', label: T.origin, options: ORIGIN_OPTIONS, emptyText: T.originAny },
+          { kind: 'select', id: 'function', label: T.function, options: functionOptions(), emptyText: T.functionAny },
+          { kind: 'select', id: 'unece', label: T.uneceStatus, options: statusOptions(), emptyText: T.uneceStatusAny },
+          { kind: 'select', id: 'origin', label: T.origin, options: originOptions(), emptyText: T.originAny },
           { kind: 'check', id: 'usable', label: T.usableOnly },
           { kind: 'check', id: 'inactive', label: T.includeInactive },
         ]}

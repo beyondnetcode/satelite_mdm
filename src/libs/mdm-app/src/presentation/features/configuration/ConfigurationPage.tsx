@@ -19,10 +19,12 @@ import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { CONFIGURATION_TEXTS as T } from './texts.ts';
 
 type Mode = 'inherit' | 'own';
-const MODES = [
-  { value: 'inherit', label: T.inherit },
-  { value: 'own', label: T.own },
-] as const;
+/** Función y no constante: las etiquetas se leen al pintar, en el idioma actual. */
+const modes = () =>
+  [
+    { value: 'inherit', label: T.inherit },
+    { value: 'own', label: T.own },
+  ] as const;
 
 const errorOf = (problems: readonly FieldProblem[], field: string): string | undefined =>
   problems.find((problem) => problem.field === field)?.message;
@@ -167,7 +169,7 @@ function NodeSection({
 }) {
   return (
     <Section title={T.node.title} origin={origin}>
-      <RadioGroup legend={T.node.legend} options={MODES} value={mode} onChange={onMode} />
+      <RadioGroup legend={T.node.legend} options={modes()} value={mode} onChange={onMode} />
       {mode === 'own' && (
         <div className="grid gap-4 medium:grid-cols-2">
           <RadioGroup
@@ -227,7 +229,7 @@ function NetworkSection({
 }) {
   return (
     <Section title={T.network.title} origin={origin}>
-      <RadioGroup legend={T.network.legend} options={MODES} value={mode} onChange={onMode} />
+      <RadioGroup legend={T.network.legend} options={modes()} value={mode} onChange={onMode} />
       {mode === 'own' && (
         <div className="grid gap-4 medium:grid-cols-2">
           <RadioGroup<NetworkProfile>

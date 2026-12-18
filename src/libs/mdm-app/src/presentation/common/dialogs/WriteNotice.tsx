@@ -1,4 +1,5 @@
 import { Button, InlineNotice } from '@suite/ui';
+import { COMMON_TEXTS } from '../common-texts.ts';
 import { problemText, type ProblemContext } from '../problem-text.ts';
 import { VersionConflictNotice } from '../VersionConflictNotice.tsx';
 import type { SubmitState } from './use-submit-action.ts';
@@ -33,7 +34,7 @@ export function WriteNotice({ state, onReload, onDiscard, reloading = false, con
       actions={
         text.reload && onReload !== undefined ? (
           <Button variant="text-inherit" onClick={onReload} disabled={reloading} aria-busy={reloading}>
-            Recargar
+            {COMMON_TEXTS.reload}
           </Button>
         ) : undefined
       }

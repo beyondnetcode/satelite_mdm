@@ -66,4 +66,5 @@ export { useDocumentTitle } from './use-document-title.ts';
 export { TABLE_STYLES } from './table-styles.ts';
 export { formatRelativeDateTime } from './format.ts';
 export * from './patterns/index.ts';
+export { LOCALES, LOCALE_NAMES, LocaleBoundary, getLocale, intlLocale, localized, parseLocale, pick, resetLocaleForTesting, setLocale, useLocale, type Locale } from './i18n.tsx';
 export * from './export/index.ts';

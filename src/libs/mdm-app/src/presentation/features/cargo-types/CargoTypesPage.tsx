@@ -32,7 +32,8 @@ const TABS = ['products', 'shipments'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_PATH: Readonly<Record<Tab, string>> = { products: PRODUCT_TYPES_PATH, shipments: SHIPMENT_TYPES_PATH };
-const TAB_LABEL: Readonly<Record<Tab, string>> = { products: T.productsTab, shipments: T.shipmentsTab };
+/** Se lee al pintar (no al importar): el texto sigue el idioma actual. */
+const tabLabel = (tab: Tab): string => (tab === 'products' ? T.productsTab : T.shipmentsTab);
 const SEGMENT_TAB: Readonly<Record<string, Tab>> = { productos: 'products', embarques: 'shipments' };
 const BASE_ID = 'mdm-tipos-de-carga';
 
@@ -116,7 +117,7 @@ function ShipmentTypesTab({ canMaintain, canValidate, today, cache, fallback, fi
 export function CargoTypesPage() {
   const { tab: segment } = useParams();
   const tab = segment === undefined ? null : (SEGMENT_TAB[segment] ?? null);
-  useDocumentTitle(tab === null || tab === 'products' ? T.title : `${TAB_LABEL[tab]} · ${T.title}`, MDM_TITLE_SUFFIX);
+  useDocumentTitle(tab === null || tab === 'products' ? T.title : `${tabLabel(tab)} · ${T.title}`, MDM_TITLE_SUFFIX);
   const navigate = useNavigate();
   const session = useMdmSession();
   const cache = useLogisticsCache();
@@ -146,11 +147,11 @@ export function CargoTypesPage() {
         onChange={(id) => {
           if (isTab(id)) void navigate(TAB_PATH[id], { replace: true });
         }}
-        items={TABS.map((id) => ({ id, label: TAB_LABEL[id] }))}
+        items={TABS.map((id) => ({ id, label: tabLabel(id) }))}
       />
       <div role="tabpanel" id={panelId(BASE_ID)} aria-labelledby={tabId(BASE_ID, tab)} className="flex flex-col gap-6 pt-4">
         <h2 ref={heading} tabIndex={-1} className="sr-only">
-          {TAB_LABEL[tab]}
+          {tabLabel(tab)}
         </h2>
         {tab === 'products' && <p className="text-body-medium text-on-surface-variant">{T.productsHelp}</p>}
         {tab === 'products' && <ProductTypesTab key="products" {...shared} filter={filter} />}

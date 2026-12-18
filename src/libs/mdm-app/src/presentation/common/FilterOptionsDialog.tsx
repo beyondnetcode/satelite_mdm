@@ -1,13 +1,21 @@
-import { AdvancedSearchFrame, Checkbox, SelectField, TextField, type SelectOption } from '@suite/ui';
+import { AdvancedSearchFrame, Checkbox, SelectField, TextField, localized, type SelectOption } from '@suite/ui';
 import { useId, useState } from 'react';
 
 /** Textos comunes de «Opciones de búsqueda» en las listas de MDM (UI-MDM-001 §5.4). */
-export const FILTER_OPTIONS_TEXTS = {
-  title: 'Opciones de búsqueda',
-  applied: (applied: number) => (applied === 0 ? 'Opciones de búsqueda' : `Opciones de búsqueda, ${String(applied)} ${applied === 1 ? 'aplicado' : 'aplicados'}`),
-  submit: 'Buscar',
-  reset: 'Restablecer',
-} as const;
+export const FILTER_OPTIONS_TEXTS = localized({
+  es: {
+    title: 'Opciones de búsqueda',
+    applied: (applied: number) => (applied === 0 ? 'Opciones de búsqueda' : `Opciones de búsqueda, ${String(applied)} ${applied === 1 ? 'aplicado' : 'aplicados'}`),
+    submit: 'Buscar',
+    reset: 'Restablecer',
+  },
+  en: {
+    title: 'Search options',
+    applied: (applied: number) => (applied === 0 ? 'Search options' : `Search options, ${String(applied)} applied`),
+    submit: 'Search',
+    reset: 'Reset',
+  },
+});
 
 /** Un filtro del panel: texto exacto, elección de un valor (`''` = cualquiera) o sí/no. */
 export type FilterOptionField =

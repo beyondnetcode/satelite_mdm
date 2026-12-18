@@ -231,9 +231,9 @@ export function AssignRoleDialog(props: PartyDialogProps) {
       onClose={props.onClose}
     >
       {roleTypes.isError ? (
-        <LoadError subject="los tipos de rol" error={roleTypes.error} onRetry={() => void roleTypes.refetch()} />
+        <LoadError subject={T.roleTypesSubject} error={roleTypes.error} onRetry={() => void roleTypes.refetch()} />
       ) : (
-        <LoadingBar subject="los tipos de rol" />
+        <LoadingBar subject={T.roleTypesSubject} />
       )}
     </FormSheet>
   );

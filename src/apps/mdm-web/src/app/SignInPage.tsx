@@ -10,6 +10,7 @@ import { browserStudioStore } from '../studio/tenant-configuration.ts';
 import { useSession } from '../session/SessionContext.tsx';
 import { startPrototype } from '../access-prototype/prototype-session.ts';
 import { ACCESS_TEXTS } from '../access-prototype/texts.ts';
+import { SIGN_IN_TEXTS } from './app-texts.ts';
 
 const HOME = '/mdm/organizaciones';
 
@@ -36,10 +37,10 @@ function returnPath(state: unknown): string {
  */
 function checkSignIn(tenantCode: string, username: string): { readonly user: MdmTestUser; readonly tenant: SignInTenant } | { readonly error: string } {
   const tenant = findTenant(tenantCode);
-  if (tenant === undefined) return { error: 'Elige la empresa (tenant) a la que entras.' };
+  if (tenant === undefined) return { error: SIGN_IN_TEXTS.chooseTenant };
   const user = findTestUser(username);
-  if (user === undefined) return { error: 'No reconocemos ese usuario. Elige uno de «Usuarios de prueba».' };
-  if (user.tenant !== tenant.code) return { error: `Ese usuario no pertenece a ${tenant.name}: elige uno de sus «Usuarios de prueba».` };
+  if (user === undefined) return { error: SIGN_IN_TEXTS.unknownUser };
+  if (user.tenant !== tenant.code) return { error: SIGN_IN_TEXTS.userNotInTenant(tenant.name) };
   return { user, tenant };
 }
 
@@ -84,7 +85,7 @@ function SignInForm({
   readonly locked: SignInTenant | undefined;
   readonly kit?: BrandKit;
 }) {
-  useDocumentTitle('Iniciar sesión', 'MDM');
+  useDocumentTitle(SIGN_IN_TEXTS.documentTitle, 'MDM');
   const { session, signIn } = useSession();
   const navigate = useNavigate();
   const location = useLocation();
@@ -111,23 +112,23 @@ function SignInForm({
     <main id="contenido" className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 p-6">
       <SignInHeader kit={kit} />
       {otherTenant !== null && locked !== undefined && (
-        <InlineNotice severity="info" title={`Entra a ${locked.name}`}>
-          Tu sesión abierta es de {otherTenant.name}: para abrir MDM con la organización que eligió la suite, inicia sesión de nuevo.
+        <InlineNotice severity="info" title={SIGN_IN_TEXTS.enterTenant(locked.name)}>
+          {SIGN_IN_TEXTS.otherTenantSession(otherTenant.name)}
         </InlineNotice>
       )}
       {error === undefined ? null : (
-        <InlineNotice severity="error" title="No pudimos iniciar sesión" announce>
+        <InlineNotice severity="error" title={SIGN_IN_TEXTS.failed} announce>
           {error}
         </InlineNotice>
       )}
       <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate>
         <SelectField
-          label="Empresa (tenant)"
+          label={SIGN_IN_TEXTS.tenant}
           required
           options={MDM_TENANTS.map((item) => ({ id: item.code, name: item.name }))}
           value={tenantCode}
           disabled={locked !== undefined}
-          {...(locked === undefined ? {} : { help: 'La eligió la suite al abrir MDM.' })}
+          {...(locked === undefined ? {} : { help: SIGN_IN_TEXTS.tenantLocked })}
           onChange={(event) => {
             onTenantChange(event.target.value);
             // Las personas de prueba son de cada tenant: la elegida en otro ya no vale.
@@ -136,7 +137,7 @@ function SignInForm({
           }}
         />
         <TextField
-          label="Usuario"
+          label={SIGN_IN_TEXTS.user}
           required
           autoComplete="username"
           value={username}
@@ -146,7 +147,7 @@ function SignInForm({
           }}
         />
         <Button ref={submitRef} type="submit" variant="filled">
-          Iniciar sesión
+          {SIGN_IN_TEXTS.submit}
         </Button>
       </form>
       <TestUsersMenu
@@ -158,7 +159,7 @@ function SignInForm({
         }}
       />
       <PrototypeEntry locked={locked} />
-      <p className="text-body-small text-on-surface-variant">Prototipo: los usuarios son de prueba y no corresponden a cuentas reales.</p>
+      <p className="text-body-small text-on-surface-variant">{SIGN_IN_TEXTS.prototypeNote}</p>
       <SignInFooter text={kit?.identity.footerText ?? null} />
     </main>
   );
@@ -208,12 +209,12 @@ function SignInHeader({ kit }: { readonly kit: BrandKit | undefined }) {
     <header className="flex flex-col gap-2">
       <div className="flex items-center gap-3">
         <Logo shape="isotype" background="light" size="bar" />
-        <p className="text-title-medium text-primary">{productName === undefined ? 'MDM · Datos Maestros' : `${productName} · MDM`}</p>
+        <p className="text-title-medium text-primary">{productName === undefined ? SIGN_IN_TEXTS.product : `${productName} · MDM`}</p>
       </div>
       {tagline !== null && <p className="text-body-large text-on-surface-variant">{tagline}</p>}
       {image !== null && <img src={image} alt="" className="aspect-video w-full rounded-lg object-cover" />}
-      <h1 className="text-headline-medium">Inicia sesión</h1>
-      <p className="text-body-medium text-on-surface-variant">Usa tu usuario de prueba para entrar a MDM.</p>
+      <h1 className="text-headline-medium">{SIGN_IN_TEXTS.heading}</h1>
+      <p className="text-body-medium text-on-surface-variant">{SIGN_IN_TEXTS.intro}</p>
     </header>
   );
 }
@@ -230,15 +231,15 @@ function TestUsersMenu({ tenant, onPick }: { readonly tenant: SignInTenant | und
   return (
     <div className="relative">
       <Button variant="outlined" aria-haspopup="menu" aria-expanded={menuOpen} aria-controls={popupId} onClick={() => setMenuOpen((open) => !open)}>
-        Usuarios de prueba
+        {SIGN_IN_TEXTS.testUsers}
       </Button>
       {menuOpen ? (
         <div id={popupId} className="mt-2 flex flex-col rounded-md bg-surface-container py-2 shadow">
           <p id={headingId} className="px-4 pt-1 pb-2 text-label-large text-on-surface-variant">
-            {tenant === undefined ? 'Elige primero la empresa (tenant)' : `Usuarios de prueba de ${tenant.name}`}
+            {tenant === undefined ? SIGN_IN_TEXTS.chooseTenantFirst : SIGN_IN_TEXTS.testUsersOf(tenant.name)}
           </p>
           {users.length === 0 ? (
-            tenant !== undefined && <p className="px-4 pb-2 text-body-medium">Este tenant no tiene usuarios de prueba en MDM.</p>
+            tenant !== undefined && <p className="px-4 pb-2 text-body-medium">{SIGN_IN_TEXTS.noTestUsers}</p>
           ) : (
             <div role="menu" aria-labelledby={headingId} className="flex flex-col">
               {users.map((user) => (
@@ -252,7 +253,7 @@ function TestUsersMenu({ tenant, onPick }: { readonly tenant: SignInTenant | und
                     onPick(user);
                   }}
                 >
-                  <span className="text-body-large">Usar a {user.fullName}</span>
+                  <span className="text-body-large">{SIGN_IN_TEXTS.userOption(user.fullName)}</span>
                   <span className="text-body-small text-on-surface-variant">{describeTestUser(user)}</span>
                 </button>
               ))}

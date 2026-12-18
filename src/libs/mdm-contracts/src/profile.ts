@@ -20,6 +20,25 @@ export const MDM_ROLE_LABEL: Readonly<Record<MdmRole, string>> = {
   GESTOR_ORGANIZACIONES: 'Gestor de organizaciones',
 };
 
+/**
+ * Los mismos nombres en inglés (G-703). Este paquete no depende de la interfaz: quien pinta el rol elige el idioma
+ * con `mdmRoleLabel` (en `mdm-app`, con el idioma actual de `@suite/ui`).
+ */
+export const MDM_ROLE_LABEL_EN: Readonly<Record<MdmRole, string>> = {
+  ANALISTA_DATOS_MAESTROS: 'Master data analyst',
+  RESPONSABLE_MDM: 'MDM owner',
+  INTEGRADOR_ERP: 'ERP integrator',
+  CONSULTOR: 'Viewer',
+  RESPONSABLE_GEOGRAFIA: 'Geographic catalog owner',
+  RESPONSABLE_SERVICIOS: 'Services owner',
+  GESTOR_ORGANIZACIONES: 'Organization manager',
+};
+
+/** Nombre visible del rol en el idioma pedido (`es` por omisión). */
+export function mdmRoleLabel(role: MdmRole, locale: 'es' | 'en' = 'es'): string {
+  return (locale === 'en' ? MDM_ROLE_LABEL_EN : MDM_ROLE_LABEL)[role];
+}
+
 export function isMdmRole(value: unknown): value is MdmRole {
   return typeof value === 'string' && (MDM_ROLES as readonly string[]).includes(value);
 }

@@ -33,12 +33,16 @@ import { ServiceHistoryPanel } from './ServiceHistoryPanel.tsx';
 import { ServiceReferencesPanel } from './ServiceReferencesPanel.tsx';
 import { ServiceStateTag } from './ServiceTags.tsx';
 import { ServiceUsagesPanel } from './ServiceUsagesPanel.tsx';
-import { ASSIGNMENT_TEXTS, DETAIL_TEXTS as T, REFERENCE_TEXTS, SERVICES_TEXTS } from './texts.ts';
+import { ASSIGNMENT_TEXTS, DETAIL_TEXTS as T, FORM_TEXTS, REFERENCE_TEXTS, SERVICES_TEXTS } from './texts.ts';
 import { nameOf, useServiceCatalogs, type ServiceCatalogs } from './use-service-catalogs.ts';
 import { SectionHelp } from '../../common/SectionHelp.tsx';
 import { SERVICE_SECTION_HELP } from './section-help.ts';
 
-const TAB_LABEL: Readonly<Record<ServiceTab, string>> = { datos: T.tabData, usos: T.tabUsages, unidades: T.tabAssignments, referencias: T.tabReferences, historial: T.tabHistory };
+/** Se lee al pintar (no al importar): el texto sigue el idioma actual. */
+function tabLabel(tab: ServiceTab): string {
+  const labels: Readonly<Record<ServiceTab, string>> = { datos: T.tabData, usos: T.tabUsages, unidades: T.tabAssignments, referencias: T.tabReferences, historial: T.tabHistory };
+  return labels[tab];
+}
 
 function tabOf(value: string | undefined): ServiceTab {
   return SERVICE_TABS.find((tab) => tab === value) ?? 'datos';
@@ -47,19 +51,22 @@ function tabOf(value: string | undefined): ServiceTab {
 /** Botón del menú «Acciones»: el foco vuelve a él al cerrar un diálogo abierto desde el menú. */
 const MENU_BUTTON = '[data-service-menu] button[aria-haspopup="menu"]';
 
-const MENU_LABEL: Readonly<Record<ServiceMenuCommand, string>> = {
-  requestActivation: T.requestActivation,
-  discard: T.discard,
-  block: T.block,
-  unblock: T.unblock,
-  discontinue: T.discontinue,
-};
+function menuLabel(command: ServiceMenuCommand): string {
+  const labels: Readonly<Record<ServiceMenuCommand, string>> = {
+    requestActivation: T.requestActivation,
+    discard: T.discard,
+    block: T.block,
+    unblock: T.unblock,
+    discontinue: T.discontinue,
+  };
+  return labels[command];
+}
 
 function menuItems(commands: ReadonlyMap<ServiceMenuCommand, CommandState>, open: (command: ServiceMenuCommand) => void): MenuItem[] {
   return [...commands].map(([command, state]) =>
     state.kind === 'available'
-      ? { id: command, label: MENU_LABEL[command], onSelect: () => open(command) }
-      : { id: command, label: MENU_LABEL[command], onSelect: () => undefined, disabled: true, reason: T.blockedByPending },
+      ? { id: command, label: menuLabel(command), onSelect: () => open(command) }
+      : { id: command, label: menuLabel(command), onSelect: () => undefined, disabled: true, reason: T.blockedByPending },
   );
 }
 
@@ -169,18 +176,18 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
     <>
       <ServiceHeader service={service} catalogs={catalogs} today={today} actions={items} />
       <ServiceNotices service={service} viewer={viewer} open={open} />
-      {catalogs.error !== null && <LoadError subject="los catálogos del servicio" error={catalogs.error} onRetry={catalogs.retry} />}
+      {catalogs.error !== null && <LoadError subject={FORM_TEXTS.catalogsLoading} error={catalogs.error} onRetry={catalogs.retry} />}
       <div className="flex flex-col gap-4">
         <Tabs
           label={T.sections}
           baseId={baseId}
           value={tab}
           onChange={(id) => void navigate(servicePath(service.id, tabOf(id)), { replace: true })}
-          items={SERVICE_TABS.map((id) => ({ id, label: TAB_LABEL[id], ...(id === 'usos' ? { count: service.usages.length } : {}) }))}
+          items={SERVICE_TABS.map((id) => ({ id, label: tabLabel(id), ...(id === 'usos' ? { count: service.usages.length } : {}) }))}
         />
         <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, tab)} className="flex flex-col gap-4">
           <h2 ref={heading} tabIndex={-1} className="sr-only">
-            {T.sectionHeading(TAB_LABEL[tab], service.code)}
+            {T.sectionHeading(tabLabel(tab), service.code)}
           </h2>
           <SectionHelp help={SERVICE_SECTION_HELP[tab]} />
           {tab === 'datos' && <ServiceDataPanel service={service} catalogs={catalogs} edit={sectionAction(editState(service, viewer), T.edit, (trigger) => open({ kind: 'edit' }, trigger))} />}
@@ -226,9 +233,9 @@ export function ServicePage() {
   const { serviceId = '', tab } = useParams();
   const { gateway, role } = useServiceGateway();
   const service = useQuery(serviceQueries.detail(gateway, role, serviceId));
-  useDocumentTitle(service.data === undefined ? 'Ficha del servicio' : service.data.code, MDM_TITLE_SUFFIX);
+  useDocumentTitle(service.data === undefined ? T.documentTitle : service.data.code, MDM_TITLE_SUFFIX);
 
-  if (tab !== undefined && !SERVICE_TABS.some((item) => item === tab)) return <NotFound message="La dirección que abriste no existe en MDM." />;
+  if (tab !== undefined && !SERVICE_TABS.some((item) => item === tab)) return <NotFound message={T.unknownTab} />;
   if (service.isError && hasProblemCode(service.error, 'common.not_found')) return <NotFound message={T.notFound} />;
   return (
     <div className="flex flex-col gap-6 py-2">

@@ -29,7 +29,7 @@ import { useRoleTypeCache, type RoleTypeCache } from '../../../application/role-
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { RoleTypeDialog } from './RoleTypeDialog.tsx';
 import { RoleTypeStatusTag } from './RoleTypeStatusTag.tsx';
@@ -305,7 +305,7 @@ export function RoleTypesPage() {
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey="mdm.recientes.tipos-de-rol"

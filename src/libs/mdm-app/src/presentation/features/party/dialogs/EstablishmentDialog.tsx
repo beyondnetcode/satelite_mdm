@@ -321,11 +321,11 @@ export function SiteDialog({ owner, mode, onClose }: { readonly owner: SiteOwner
       onClose={onClose}
     >
       {kinds.isError ? (
-        <LoadError subject="los tipos de establecimiento" error={kinds.error} onRetry={() => void kinds.refetch()} />
+        <LoadError subject={T.establishmentKindsSubject} error={kinds.error} onRetry={() => void kinds.refetch()} />
       ) : place.isError ? (
         <LoadError subject={T.placeLoadingSubject} error={place.error} onRetry={() => void place.refetch()} />
       ) : (
-        <LoadingBar subject="los tipos de establecimiento" />
+        <LoadingBar subject={T.establishmentKindsSubject} />
       )}
     </FormSheet>
   );

@@ -71,15 +71,15 @@ function validateLevels({
       level.schemeCode.length === 0 && scheme.isCanonical
     ));
     return [
-      ...(missingLabel ? [{ fieldId: `${formId}-label-${index + 1}`, message: 'Escribe el nombre local del nivel.' }] : []),
-      ...(unavailableScheme ? [{ fieldId: `${formId}-scheme-${index + 1}`, message: 'Elige un esquema canónico disponible.' }] : []),
+      ...(missingLabel ? [{ fieldId: `${formId}-label-${index + 1}`, message: T.labelRequired }] : []),
+      ...(unavailableScheme ? [{ fieldId: `${formId}-scheme-${index + 1}`, message: T.schemeRequired }] : []),
     ];
   });
   if (levels.filter((level) => level.addressLevel === 'true').length > 1) {
-    errors.push({ fieldId: `${formId}-address-${levels.findIndex((level) => level.addressLevel === 'true') + 1}`, message: 'Solo un nivel puede marcarse para direcciones.' });
+    errors.push({ fieldId: `${formId}-address-${levels.findIndex((level) => level.addressLevel === 'true') + 1}`, message: T.oneAddressLevel });
   }
   if (usesPostalCode && postalCodePattern.trim().length === 0) {
-    errors.push({ fieldId: `${formId}-postal-pattern`, message: 'Indica el patrón del código postal.' });
+    errors.push({ fieldId: `${formId}-postal-pattern`, message: T.postalPatternRequired });
   }
   return errors;
 }
@@ -116,9 +116,9 @@ function LevelFields({
         const order = index + 1;
         return (
           <fieldset key={order} className="flex flex-col gap-3 rounded-md border border-outline-variant p-3">
-            <legend className="px-1 text-label-large">Nivel ADM{order}</legend>
+            <legend className="px-1 text-label-large">{T.levelLegend(order)}</legend>
             <TextField
-              label="Nombre local"
+              label={T.localName}
               required
               fieldId={`${formId}-label-${order}`}
               value={level.localLabel}
@@ -127,7 +127,7 @@ function LevelFields({
               onChange={(event) => onChange(index, 'localLabel', event.target.value)}
             />
             <SelectField
-              label="Esquema canónico"
+              label={T.canonicalScheme}
               required
               fieldId={`${formId}-scheme-${order}`}
               value={level.schemeCode || defaultScheme}
@@ -138,10 +138,10 @@ function LevelFields({
               onChange={(event) => onChange(index, 'schemeCode', event.target.value)}
             />
             <SelectField
-              label="Nivel para direcciones"
+              label={T.addressLevel}
               fieldId={`${formId}-address-${order}`}
               value={level.addressLevel}
-              options={[{ id: 'false', name: 'No' }, { id: 'true', name: 'Sí' }]}
+              options={[{ id: 'false', name: T.no }, { id: 'true', name: T.yes }]}
               onChange={(event) => onChange(index, 'addressLevel', event.target.value)}
             />
           </fieldset>
@@ -170,10 +170,10 @@ interface SchemaDraft {
 function schemaCopy(changing: boolean, countryName: string) {
   if (changing) return { title: T.changeTitle(countryName), submit: T.changeSubmit, intro: T.changeIntro, saved: T.changed(countryName) };
   return {
-    title: `Definir escalera de ${countryName}`,
-    submit: 'Declarar escalera',
-    intro: 'La escalera puede tener de uno a seis niveles. Déjala sin declarar si el país no maneja divisiones administrativas.',
-    saved: `Escalera territorial de «${countryName}» declarada.`,
+    title: T.defineTitle(countryName),
+    submit: T.defineSubmit,
+    intro: T.defineIntro,
+    saved: T.declared(countryName),
   };
 }
 
@@ -187,7 +187,7 @@ function isDirty(changing: boolean, draft: SchemaDraft, initial: SchemaDraft): b
 function levelCountOptions(minLevels: number) {
   const first = Math.max(minLevels, 1);
   return [
-    ...(minLevels === 0 ? [{ id: '0', name: 'Sin niveles territoriales' }] : []),
+    ...(minLevels === 0 ? [{ id: '0', name: T.noLevels }] : []),
     ...Array.from({ length: 6 - first + 1 }, (_, index) => ({ id: String(index + first), name: String(index + first) })),
   ];
 }
@@ -307,13 +307,13 @@ export function TerritorialSchemaSheet({
             context={{ notFoundSubject: 'el país' }}
           />
           <ErrorSummary errors={submit.state.kind === 'invalid' ? summary : []} attempt={submit.state.kind === 'invalid' ? submit.state.attempt : 0} />
-          {schemes.isError ? <LoadError subject="los esquemas territoriales" error={schemes.error} onRetry={() => void schemes.refetch()} /> : null}
+          {schemes.isError ? <LoadError subject={T.schemesSubject} error={schemes.error} onRetry={() => void schemes.refetch()} /> : null}
           <p className="text-body-small text-on-surface-variant">{copy.intro}</p>
         </>
       }
     >
       <SelectField
-        label="Cantidad de niveles"
+        label={T.levelCount}
         value={String(levels.length)}
         help={minLevels > 0 ? T.minLevels(minLevels) : undefined}
         options={levelCountOptions(minLevels)}
@@ -321,14 +321,14 @@ export function TerritorialSchemaSheet({
       />
       <LevelFields formId={formId} levels={levels} schemes={availableSchemes} errors={errors} locked={locked} onChange={updateLevel} />
       <SelectField
-        label="¿Usa códigos postales?"
+        label={T.usesPostalCode}
         value={usesPostalCode ? 'yes' : 'no'}
-        options={[{ id: 'no', name: 'No' }, { id: 'yes', name: 'Sí' }]}
+        options={[{ id: 'no', name: T.no }, { id: 'yes', name: T.yes }]}
         onChange={(event) => setUsesPostalCode(event.target.value === 'yes')}
       />
       {usesPostalCode ? (
         <TextField
-          label="Patrón de código postal"
+          label={T.postalPattern}
           required
           fieldId={`${formId}-postal-pattern`}
           value={postalCodePattern}

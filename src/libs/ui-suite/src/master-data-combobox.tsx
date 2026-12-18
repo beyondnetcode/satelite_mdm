@@ -6,6 +6,7 @@ import { MasterDataSearchDialog, worthSearching } from './MasterDataSearchDialog
 import { FieldLabel, SupportingTexts, TrailingControls } from './master-data-field-parts.tsx';
 import { OptionList } from './master-data-option-list.tsx';
 import { useComboboxState, type ComboboxState } from './use-master-data-combobox.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 /**
  * Núcleo común de los campos de un maestro (`MasterDataSelect`, `MasterDataAutocomplete` y el `MasterDataField` de
@@ -90,7 +91,7 @@ export interface MasterDataComboboxProps extends MasterDataCommonProps {
 function errorText(props: MasterDataComboboxProps, chosen: string, chosenName: string): string | undefined {
   if (props.error !== undefined && props.error !== '') return props.error;
   const notProjected = chosen !== '' && chosenName === '' && props.options.length > 0 && props.loading !== true;
-  return notProjected ? `No encontramos ${chosen} en el maestro de ${props.masterData ?? 'este campo'}. Sin él no se puede registrar la solicitud.` : undefined;
+  return notProjected ? UI_TEXTS.masterSearch.notProjected(chosen, props.masterData) : undefined;
 }
 
 /** Relleno derecho del texto: deja sitio a la flecha (selección) y al «···». */
@@ -115,7 +116,7 @@ export function MasterDataCombobox(props: MasterDataComboboxProps) {
   // Con la búsqueda en el servidor, siempre: lo que la lista tendrá no se sabe hasta escribir.
   const withSearch = props.searchModal === true && (onTextChange !== undefined || worthSearching(options));
   const errorMessage = errorText(props, state.chosen, state.chosenName);
-  const emptyText = props.emptyText ?? 'No hay coincidencias.';
+  const emptyText = props.emptyText ?? UI_TEXTS.noMatches;
 
   return (
     <div className={joinClasses('relative flex min-w-0 flex-col gap-1', className)}>
@@ -181,7 +182,7 @@ function ComboboxInput({ id, entry, props, state, errorMessage, withSearch }: Co
       value={loading ? '' : text}
       // Un valor largo se corta con «…» y se lee entero al pasar el cursor.
       title={loading || text === '' ? undefined : text}
-      placeholder={loading ? 'Cargando opciones…' : undefined}
+      placeholder={loading ? UI_TEXTS.loadingOptions : undefined}
       onChange={state.onInput}
       onClick={state.openPanel}
       onFocus={(event) => event.target.select()}

@@ -3,6 +3,7 @@ import { DateField } from '../DateField.tsx';
 import { InlineNotice } from '../InlineNotice.tsx';
 import { TimeField } from '../TimeField.tsx';
 import { displayDate } from '../dates.ts';
+import { UI_TEXTS } from '../ui-texts.ts';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -62,10 +63,10 @@ function pastNotice(min: Min, initialDate: string, chosenDate: string, chosenTim
   const dateOnly = min.time === undefined;
   const minTime = chosenDate === min.date ? min.time : undefined;
   if (isIsoDate(chosenDate) && chosenDate < min.date && !(dateOnly && chosenDate === initialDate)) {
-    return dateOnly ? `Ten en cuenta que estás colocando una fecha anterior al ${displayDate(min.date)}.` : 'Ten en cuenta que estás colocando una fecha anterior a la fecha actual.';
+    return dateOnly ? UI_TEXTS.date.beforeDate(displayDate(min.date)) : UI_TEXTS.date.beforeToday;
   }
   if (minTime !== undefined && TIME.test(chosenTime) && chosenTime < minTime) {
-    return `Ten en cuenta que estás colocando una hora menor a la hora actual (${minTime}, hora de Lima).`;
+    return UI_TEXTS.date.beforeNow(minTime);
   }
   return undefined;
 }
@@ -82,7 +83,7 @@ function afterMax(max: DateTimeFieldProps['max'], chosenDate: string, chosenTime
  * (US-SIL-001: «Selector de fecha y hora»). Se informan las dos o ninguna; la hora es la de Lima (UTC-5).
  */
 export function DateTimeField(props: DateTimeFieldProps) {
-  const { title, dateName, timeName, dateLabel, timeLabel, prefix, date, time, dateError, timeError, help, min, max, maxMessage, onChange, timeHelp = 'Hora de Lima.' } = props;
+  const { title, dateName, timeName, dateLabel, timeLabel, prefix, date, time, dateError, timeError, help, min, max, maxMessage, onChange, timeHelp = UI_TEXTS.time.limaHelp } = props;
   const named = props.named ?? true;
   const autofocus = (part: 'date' | 'time'): string | undefined => (props.dialogAutoFocus === part ? '' : undefined);
   // La fecha elegida decide si la hora tiene mínimo: solo cuando es el primer día admitido.

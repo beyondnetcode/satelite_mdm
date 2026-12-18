@@ -42,7 +42,7 @@ import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { CursorListResults } from '../../common/CursorListResults.tsx';
 const SECONDARY = 'block text-body-small text-on-surface-variant';
 
-const STATUS_OPTIONS: readonly ChoiceOption[] = [
+const statusOptions = (): readonly ChoiceOption[] => [
   { id: 'active', name: T.statusActive },
   { id: 'inactive', name: T.statusInactive },
 ];
@@ -216,7 +216,7 @@ function FilterLine({ search, applied, typeName, onChange, onClear }: FilterLine
       {typeText !== null && <InputChip icon="category" label={T.productTypeChip(typeText)} removeLabel={T.removeProductType(typeText)} onRemove={() => onChange({ productTypeCode: null })} />}
       {division !== null && <InputChip icon="warning" label={T.divisionChip(division)} removeLabel={T.removeDivision(division)} onRemove={() => onChange({ dangerousGoodsDivisionCode: null })} />}
       <ToggleChip label={T.withoutTypes} selected={search.withoutProductTypes} onChange={(selected) => onChange({ withoutProductTypes: selected })} />
-      <ChoiceChip label={T.status} options={STATUS_OPTIONS} value={search.status} anyText={T.statusAny} onChange={(value) => onChange({ status: value === 'active' || value === 'inactive' ? value : null })} />
+      <ChoiceChip label={T.status} options={statusOptions()} value={search.status} anyText={T.statusAny} onChange={(value) => onChange({ status: value === 'active' || value === 'inactive' ? value : null })} />
       {applied && (
         <Button onClick={onClear} className="h-8">
           {T.clear}

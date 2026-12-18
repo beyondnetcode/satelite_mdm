@@ -1,6 +1,6 @@
 import { EmptyState } from '@suite/ui';
 import type { ReactNode } from 'react';
-import { LOCAL_SEARCH_NONE, LOCAL_SEARCH_NONE_HINT } from './local-search.ts';
+import { LOCAL_SEARCH_TEXTS } from './local-search.ts';
 
 interface Props {
   /** Texto aplicado en la barra (`''` sin búsqueda). */
@@ -23,8 +23,8 @@ export function LocalCatalogEmpty({ text, total, none, noneAtAll, hint }: Props)
   if (total === 0) return <EmptyState icon="info" title={noneAtAll} />;
   if (text !== '') {
     return (
-      <EmptyState icon="search" announce title={LOCAL_SEARCH_NONE(text)}>
-        {LOCAL_SEARCH_NONE_HINT}
+      <EmptyState icon="search" announce title={LOCAL_SEARCH_TEXTS.none(text)}>
+        {LOCAL_SEARCH_TEXTS.noneHint}
       </EmptyState>
     );
   }

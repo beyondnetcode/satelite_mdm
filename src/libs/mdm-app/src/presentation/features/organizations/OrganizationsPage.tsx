@@ -67,7 +67,7 @@ function useRoleNames(): { readonly names: RoleNames; readonly options: Readonly
   }, [data]);
 }
 
-const STATUS_OPTIONS: readonly ChoiceOption[] = PARTY_STATUSES.map((status) => ({ id: status, name: PARTY_STATUS_DISPLAY[status].text }));
+const statusOptions = (): readonly ChoiceOption[] => PARTY_STATUSES.map((status) => ({ id: status, name: PARTY_STATUS_DISPLAY[status].text }));
 
 /**
  * Coincidencias de la barra (UX-MDM-001 §5.3): si lo escrito es un identificador de un único esquema del país por
@@ -120,7 +120,7 @@ function FilterLine({ search, update, clear, roleOptions }: FilterLineProps) {
       />
       <ChoiceChip
         label={T.statusFilter}
-        options={STATUS_OPTIONS}
+        options={statusOptions()}
         value={search.status}
         anyText={T.currentStatuses}
         onChange={(status) => update({ status: PARTY_STATUSES.find((value) => value === status) ?? null })}

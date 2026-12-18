@@ -9,6 +9,7 @@ import { useSession } from '../session/SessionContext.tsx';
 import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
 import { MdmHost } from './MdmHost.tsx';
 import { SignInPage, type SignInState } from './SignInPage.tsx';
+import { ACCESS_ROUTE_TEXTS } from './app-texts.ts';
 
 /**
  * Prototipo «niveles de acceso con UMS» (PADR-SSM-005, borrador): solo con el acceso de prueba y en un chunk perezoso. La
@@ -58,23 +59,18 @@ function GatewayEntry({ status, target, tenantHint }: { readonly status: string;
   useEffect(() => {
     if (status === 'ready') navegacion.ir(loginUrl(target, tenantHint));
   }, [status, target, tenantHint]);
-  if (status === 'error') return <AccessMessage title="MDM no está disponible" text="No pudimos leer tu sesión de la suite. Vuelve a intentarlo en unos minutos." />;
-  if (status === 'closed') return <AccessMessage title="Cerraste sesión en MDM" text="Tu sesión de la suite sigue abierta en el lanzador." />;
+  if (status === 'error') return <AccessMessage title={ACCESS_ROUTE_TEXTS.unavailableTitle} text={ACCESS_ROUTE_TEXTS.unavailableText} />;
+  if (status === 'closed') return <AccessMessage title={ACCESS_ROUTE_TEXTS.closedTitle} text={ACCESS_ROUTE_TEXTS.closedText} />;
   return <PageLoading />;
 }
 
-/** Por qué no se pudo entrar (`/mdm/acceso?motivo=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como HTML. */
-const MOTIVOS: Readonly<Record<string, string>> = {
-  'sin-acceso': 'Tu usuario no tiene un perfil de MDM en esta organización. Pídelo al administrador de tu organización.',
-  'ums-no-disponible': 'UMS no está disponible en este momento. Vuelve a intentarlo en unos minutos.',
-  expirada: 'Tu sesión venció. Entra de nuevo desde el lanzador de la suite.',
-  error: 'El acceso no se completó. Entra de nuevo desde el lanzador de la suite.',
-};
+/* Por qué no se pudo entrar (`/mdm/acceso?motivo=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como
+   HTML. Los textos, en `ACCESS_ROUTE_TEXTS.reasons`. */
 
 function GatewayAccessDenied() {
   const { search } = useLocation();
   const motivo = new URLSearchParams(search).get('motivo') ?? '';
-  return <AccessMessage title="No pudiste entrar a MDM" text={MOTIVOS[motivo] ?? 'El acceso no se completó. Entra de nuevo desde el lanzador de la suite.'} />;
+  return <AccessMessage title={ACCESS_ROUTE_TEXTS.deniedTitle} text={ACCESS_ROUTE_TEXTS.reasons[motivo] ?? ACCESS_ROUTE_TEXTS.defaultReason} />;
 }
 
 function AccessMessage({ title, text }: { readonly title: string; readonly text: string }) {

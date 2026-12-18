@@ -94,7 +94,7 @@ function UnitCell({ item, units }: Pick<RowProps, 'item' | 'units'>) {
   return (
     <>
       <span className="block">{unitName(units, item.businessUnitCode)}</span>
-      <span className={TABLE_STYLES.secondaryLine}>{unit?.isActive === false ? `${item.businessUnitCode} · desactivada en el catálogo` : item.businessUnitCode}</span>
+      <span className={TABLE_STYLES.secondaryLine}>{unit?.isActive === false ? T.unitInactive(item.businessUnitCode) : item.businessUnitCode}</span>
     </>
   );
 }

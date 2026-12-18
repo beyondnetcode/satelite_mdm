@@ -16,7 +16,7 @@ interface Draft {
 
 const EMPTY_DRAFT: Draft = { text: '', productTypeCode: '', division: '', withoutProductTypes: false, status: '' };
 
-const STATUS_OPTIONS: readonly SelectOption[] = [
+const statusOptions = (): readonly SelectOption[] => [
   { id: 'active', name: T.statusActive },
   { id: 'inactive', name: T.statusInactive },
 ];
@@ -90,7 +90,7 @@ export function ProductSearchDialog({ open, onClose, compact, search, productTyp
             />
           </div>
           <Checkbox label={T.withoutTypesField} description={T.withoutTypesHelp} checked={draft.withoutProductTypes} onChange={(withoutProductTypes) => change({ withoutProductTypes })} />
-          <SelectField label={T.status} options={STATUS_OPTIONS} emptyText={T.statusAny} value={draft.status} onChange={(event) => change({ status: event.target.value })} />
+          <SelectField label={T.status} options={statusOptions()} emptyText={T.statusAny} value={draft.status} onChange={(event) => change({ status: event.target.value })} />
         </>
       )}
     </SearchOptionsForm>

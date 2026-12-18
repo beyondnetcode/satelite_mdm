@@ -3,10 +3,17 @@ import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-r
 import { useMdmSession } from '../application/session-context.ts';
 import { NoAccess } from './common/NoAccess.tsx';
 import { NotFound } from './common/NotFound.tsx';
+import { localized } from '@suite/ui';
 import { canOpen, mdmHomePath } from './mdm-access.ts';
 import { ORGANIZATIONS_PATH, organizationPath } from './mdm-roots.ts';
 import { OrganizationsPage } from './features/organizations/OrganizationsPage.tsx';
 import { isPartySection } from './features/party/party-sections.ts';
+
+/** Textos propios del enrutado (G-703). */
+const ROUTES_TEXTS = localized({
+  es: { notFound: 'La dirección que abriste no existe en MDM.' },
+  en: { notFound: 'The address you opened does not exist in MDM.' },
+});
 
 // Organizaciones es la pantalla de entrada (LCP) y va en el chunk de la entrada; las demás se cargan al navegar a ellas.
 const PartyPage = lazy(() => import('./features/party/PartyPage.tsx').then((m) => ({ default: m.PartyPage })));
@@ -53,7 +60,7 @@ const TenantPage = lazy(() => import('./features/tenants/TenantPage.tsx').then((
  */
 function PartySectionRedirect() {
   const { partyId, section } = useParams();
-  if (partyId === undefined || !isPartySection(section)) return <NotFound message="La dirección que abriste no existe en MDM." />;
+  if (partyId === undefined || !isPartySection(section)) return <NotFound message={ROUTES_TEXTS.notFound} />;
   return <Navigate to={`${organizationPath(partyId)}?seccion=${section}`} replace />;
 }
 
@@ -133,7 +140,7 @@ export function MdmRoutes() {
         <Route path="inquilinos" element={<TenantsPage />} />
         <Route path="inquilinos/:tenantId/:tab?" element={<TenantPage />} />
       </Route>
-      <Route path="*" element={<NotFound message="La dirección que abriste no existe en MDM." />} />
+      <Route path="*" element={<NotFound message={ROUTES_TEXTS.notFound} />} />
     </Routes>
   );
 }

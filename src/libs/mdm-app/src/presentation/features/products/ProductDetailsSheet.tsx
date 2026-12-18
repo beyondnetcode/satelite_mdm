@@ -1,5 +1,5 @@
 import { type Product, type ProductDetail } from '@mdm/contracts';
-import { DetailsSheet, LoadError, SkeletonRows } from '@suite/ui';
+import { DetailsSheet, LoadError, SkeletonRows, intlLocale } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
@@ -15,14 +15,14 @@ function auditOf(when: string | null, who: string | null): ReactNode {
 }
 
 function numberText(value: number | null, unit: string): string {
-  return value === null ? F.none : `${value.toLocaleString('es-PE')} ${unit}`;
+  return value === null ? F.none : `${value.toLocaleString(intlLocale())} ${unit}`;
 }
 
 function temperatureText(detail: Product): string {
   const { storageTemperatureMinC: min, storageTemperatureMaxC: max } = detail;
   if (min === null && max === null) return F.none;
-  if (min !== null && max !== null) return `${min.toLocaleString('es-PE')} a ${max.toLocaleString('es-PE')} °C`;
-  return min === null ? `hasta ${String(max?.toLocaleString('es-PE'))} °C` : `desde ${min.toLocaleString('es-PE')} °C`;
+  if (min !== null && max !== null) return F.temperatureRange(min.toLocaleString(intlLocale()), max.toLocaleString(intlLocale()));
+  return min === null ? F.temperatureUpTo(String(max?.toLocaleString(intlLocale()))) : F.temperatureFrom(min.toLocaleString(intlLocale()));
 }
 
 /** Los tipos de producto activos del producto, por nombre. */

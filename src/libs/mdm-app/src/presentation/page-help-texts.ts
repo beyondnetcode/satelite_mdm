@@ -1,4 +1,4 @@
-import type { PageHelpContent } from '@suite/ui';
+import { localized, type PageHelpContent } from '@suite/ui';
 
 /**
  * Ayuda de pantalla de MDM (`PageHelp` de `@suite/ui`; pedido del propietario del 2026-11-26, D-1061, UI-MDM-001 §5.1):
@@ -7,7 +7,7 @@ import type { PageHelpContent } from '@suite/ui';
  * UX-MDM-002, UX-MDM-005, UI-MDM-003, PRD-MDM y los contratos API-MDM-001 a 005. Toda pantalla de primer nivel de
  * `MdmRoutes` tiene su entrada; lo comprueba `page-help.test.tsx`.
  */
-export const MDM_PAGE_HELP = {
+const MDM_PAGE_HELP_ES = {
   configuration: {
     summary:
       'Lo que MDM usa en este tenant: el nodo de comunicación con su backend y la simulación de red. Cada sección hereda de Studio, la configuración general del tenant, salvo que fijes aquí la propia de MDM. La marca se define en «Marca del tenant».',
@@ -33,8 +33,7 @@ export const MDM_PAGE_HELP = {
       'Los vínculos posibles entre organizaciones —matriz y filial, agente que actúa por otra…— y qué rol debe tener cada extremo. Un extremo sin roles admite cualquier organización; un cambio solo rige para las relaciones nuevas.',
   },
   identifierSchemes: {
-    summary:
-      'Los documentos que identifican a una organización en cada país, como el RUC o el RUT. Al registrar una organización solo se ofrecen los países y documentos activos aquí.',
+    summary: 'Los documentos que identifican a una organización en cada país, como el RUC o el RUT. Al registrar una organización solo se ofrecen los países y documentos activos aquí.',
   },
   contactTypes: {
     summary: 'Para qué se contacta a una persona de una organización: comercial, operaciones, cobranza, aduanas… Cada contacto de la ficha lleva uno de estos tipos.',
@@ -76,15 +75,13 @@ export const MDM_PAGE_HELP = {
       'Las nueve clases de peligro de la ONU que el Código IMDG aplica al transporte marítimo, y sus IMO: las divisiones o, si la clase no se divide, la propia clase. Los sistemas solo ofrecen un IMO activo cuya clase también lo esté.',
   },
   cargoTypes: {
-    summary:
-      'Describen la carga de una solicitud de servicio en SIL: el tipo de producto dice qué se mueve y el tipo de embarque, cómo; de este se deduce el modo de transporte.',
+    summary: 'Describen la carga de una solicitud de servicio en SIL: el tipo de producto dice qué se mueve y el tipo de embarque, cómo; de este se deduce el modo de transporte.',
   },
   vessels: {
     summary: 'Los buques con su número IMO, su bandera y la naviera que los opera. SIL y los demás sistemas los eligen de aquí.',
   },
   products: {
-    summary:
-      'Los productos que se mueven en las operaciones, con su subpartida arancelaria, sus tipos de producto y su manipulación. Si son carga peligrosa, llevan además su IMO y su número ONU.',
+    summary: 'Los productos que se mueven en las operaciones, con su subpartida arancelaria, sus tipos de producto y su manipulación. Si son carga peligrosa, llevan además su IMO y su número ONU.',
   },
   geography: {
     summary:
@@ -102,12 +99,114 @@ export const MDM_PAGE_HELP = {
       'Los puertos, aeropuertos y demás lugares de comercio, con su código UN/LOCODE. La mayoría llega de la lista oficial de las Naciones Unidas mediante importaciones revisadas; los que faltan se dan de alta a mano.',
   },
   portImports: {
-    summary: 'Cada carga de la lista UN/LOCODE se revisa aquí antes de aplicarse: qué puertos llegan nuevos, cuáles cambian y cuáles se retiran. Nada cambia en Puertos hasta que alguien con permiso la aprueba.',
+    summary:
+      'Cada carga de la lista UN/LOCODE se revisa aquí antes de aplicarse: qué puertos llegan nuevos, cuáles cambian y cuáles se retiran. Nada cambia en Puertos hasta que alguien con permiso la aprueba.',
   },
   portInstitutions: {
-    summary:
-      'Qué institución portuaria opera o administra cada puerto. La institución es una organización con el rol «Institución portuaria»; cada asociación une un puerto con una de ellas.',
+    summary: 'Qué institución portuaria opera o administra cada puerto. La institución es una organización con el rol «Institución portuaria»; cada asociación une un puerto con una de ellas.',
   },
 } as const satisfies Readonly<Record<string, PageHelpContent>>;
 
-export type MdmHelpScreen = keyof typeof MDM_PAGE_HELP;
+export type MdmHelpScreen = keyof typeof MDM_PAGE_HELP_ES;
+
+export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = localized<Readonly<Record<MdmHelpScreen, PageHelpContent>>>({
+  es: MDM_PAGE_HELP_ES,
+  en: {
+    configuration: {
+      summary:
+        "What MDM uses in this tenant: the communication node to its backend and the network simulation. Each section inherits from Studio, the tenant's general configuration, unless you set MDM's own here. The brand is defined in “Tenant brand”.",
+    },
+    branding: {
+      summary:
+        "The visual identity the suite presents to this tenant's users: logos, colors, typography and style. Prepare it as a draft, check it in the preview and publish it when it is ready; colors adjust themselves to keep accessible contrast.",
+    },
+    organizations: {
+      summary:
+        "The companies and people Organización works with —customers, suppliers, carriers, agents—, registered once for the whole suite. What each one does for Organización is shown by its roles, in its record. Search before registering a new one, so you don't duplicate it.",
+    },
+    tenants: {
+      summary:
+        'Each tenant is a company that uses the suite. It can be linked to an organization, from which it takes its name, RUC and sites, or carry its own data. User management and the other systems receive it from here.',
+    },
+    roleTypes: {
+      summary:
+        "The parts an organization can play for Organización: customer, carrier, consignee… They are assigned as roles in each organization's record, and the other systems look up organizations by role.",
+    },
+    relationshipKinds: {
+      summary:
+        'The possible links between organizations —parent and subsidiary, agent acting for another…— and which role each end must have. An end without roles accepts any organization; a change only applies to new relationships.',
+    },
+    identifierSchemes: {
+      summary: 'The documents that identify an organization in each country, such as the RUC or the RUT. When registering an organization, only the countries and documents active here are offered.',
+    },
+    contactTypes: {
+      summary: 'Why a person at an organization is contacted: sales, operations, collections, customs… Each contact in the record has one of these types.',
+    },
+    businessUnits: {
+      summary:
+        "The group's lines of business, such as Warehousing or Transport. They are assigned to group companies in their record, with the systems each one uses; a deactivated unit is not assigned to anyone else.",
+    },
+    externalSystems: {
+      summary:
+        "The systems where our data also lives: the suite's, the group's (such as the ERP) and customers', with their instances and what they store. They are chosen when linking an external reference or assigning systems to a business unit.",
+    },
+    services: {
+      summary:
+        "The single catalog of the services Organización sells and buys, with their taxation. A service starts as a draft and another person approves its activation. Prices are not here: they are agreed in each customer's or supplier's rate.",
+    },
+    serviceCategories: {
+      summary: 'They group services by what is provided, such as Customs or Storage. Each service has a category; deactivating one only prevents choosing it in new or edited services.',
+    },
+    unitsOfMeasure: {
+      summary: 'How a service is counted: per container, per day, per ton… Each unit carries its SUNAT equivalent for the invoice.',
+    },
+    taxAffectationTypes: {
+      summary: 'How VAT (IGV) applies to a service, by country (in Peru, SUNAT catalog 07). Each service chooses one in its taxation.',
+    },
+    detractionCodes: {
+      summary:
+        "Each country's detraction codes (in Peru, SUNAT catalog 54) that a service uses in its taxation. The rate changes by resolution from a given date; that is why each band has its own validity.",
+    },
+    operationTypes: {
+      summary:
+        'The regime is the legal or commercial framework of the operation, with its customs or commercial axis (e.g. “Definitive export”). The operation type is the specific operation ORG performs and SIL stores in the file (EXPO, IMPO…). Each type belongs to a regime and cannot be activated if its regime is inactive; that is why both are here, in tabs.',
+    },
+    containers: {
+      summary: 'The container types, sizes and technologies the systems offer when registering cargo. A reefer type requires a technology in SIL.',
+    },
+    dangerousGoods: {
+      summary:
+        'The nine UN hazard classes that the IMDG Code applies to maritime transport, and their IMOs: the divisions or, if the class is not divided, the class itself. The systems only offer an active IMO whose class is also active.',
+    },
+    cargoTypes: {
+      summary: 'They describe the cargo of a service request in SIL: the product type says what is moved and the shipment type, how; the transport mode is derived from the latter.',
+    },
+    vessels: {
+      summary: 'Vessels with their IMO number, flag and the shipping line that operates them. SIL and the other systems choose them from here.',
+    },
+    products: {
+      summary: 'The products moved in operations, with their tariff subheading, product types and handling. If they are dangerous goods, they also carry their IMO and UN number.',
+    },
+    geography: {
+      summary:
+        'Countries and their territorial division —departments, provinces, districts…— with their official codes, such as the ubigeo. The addresses of organizations and ports are located in these places.',
+    },
+    codeSchemes: {
+      summary: 'The code systems an authority uses to identify countries or places: ISO 3166, ubigeo, UN/LOCODE… Each official code of a place belongs to one of them.',
+    },
+    geoSources: {
+      summary:
+        'Where geographic data comes from and under which license. The license decides whether what comes from a source is marked “Internal use”: only a redistributable source, with its evidence, stops being marked.',
+    },
+    ports: {
+      summary: 'Ports, airports and other trade locations, with their UN/LOCODE code. Most come from the official United Nations list through reviewed imports; missing ones are added by hand.',
+    },
+    portImports: {
+      summary:
+        'Each load of the UN/LOCODE list is reviewed here before it is applied: which ports are new, which change and which are withdrawn. Nothing changes in Ports until someone with permission approves it.',
+    },
+    portInstitutions: {
+      summary: 'Which port institution operates or manages each port. The institution is an organization with the “Port institution” role; each association links a port to one of them.',
+    },
+  },
+});

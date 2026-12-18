@@ -28,7 +28,7 @@ import { useMdmSession } from '../../../application/session-context.ts';
 import { toggleOf, type ServiceCatalogItem, type ServiceCatalogKind, type ServiceCatalogToggle } from '../../../domain/service-catalog-form.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { SectionToolbar } from '../../common/SectionToolbar.tsx';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { ServiceCatalogDialog } from './ServiceCatalogDialog.tsx';
@@ -55,7 +55,7 @@ function unitCodes(item: ServiceCatalogItem): { readonly unEce20Code: string | n
   return 'unEce20Code' in item ? { unEce20Code: item.unEce20Code, sunatCode: item.sunatCode } : null;
 }
 
-const TOGGLE_LABEL: Readonly<Record<ServiceCatalogToggle, string>> = { activate: C.activate, deactivate: C.deactivate };
+const toggleLabel = (): Readonly<Record<ServiceCatalogToggle, string>> => ({ activate: C.activate, deactivate: C.deactivate });
 
 interface RowProps<T> {
   readonly kind: ServiceCatalogKind;
@@ -80,7 +80,7 @@ function RowMenu<T extends ServiceCatalogItem>({ item, kind, texts, onCommand }:
   const toggle = toggleOf(item);
   const items: MenuItem[] = [
     { id: 'edit', label: C.edit, onSelect: () => onCommand('edit', item) },
-    { id: toggle, label: TOGGLE_LABEL[toggle], onSelect: () => onCommand(toggle, item) },
+    { id: toggle, label: toggleLabel()[toggle], onSelect: () => onCommand(toggle, item) },
   ];
   return (
     <div data-service-catalog-menu={`${kind}:${item.code}`}>
@@ -322,7 +322,7 @@ export function ServiceCatalogScreen<T extends ServiceCatalogItem>({ catalog, ca
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey={`mdm.recientes.${kind}`}

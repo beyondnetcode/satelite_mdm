@@ -1,4 +1,5 @@
 import { Tag, type TagSize } from './Tag.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface ActiveStatusProps {
   readonly active: boolean;
@@ -16,7 +17,7 @@ interface ActiveStatusProps {
  * usaba MDM, de modo que «Activo» se ve igual en SIL y en MDM. Los estados que piden actuar o impiden avanzar no van aquí: son
  * `Tag` con tono `attention` o `block`. Nunca solo color (WCAG 1.4.1): el significado va en el texto.
  */
-export function ActiveStatus({ active, activeText = 'Activo', inactiveText = 'Inactivo', size = 'compact' }: ActiveStatusProps) {
+export function ActiveStatus({ active, activeText = UI_TEXTS.active, inactiveText = UI_TEXTS.inactive, size = 'compact' }: ActiveStatusProps) {
   return active ? (
     <Tag tone="ready" icon="check_circle" size={size}>
       {activeText}

@@ -23,16 +23,18 @@ import { RequiredMark } from './Fields.tsx';
 import { joinClasses } from './join-classes.ts';
 import { useWindowSizeClass } from './use-window-size-class.ts';
 import { useDisclosure } from './use-disclosure.ts';
+import { UI_TEXTS } from './ui-texts.ts';
+import { intlLocale } from './i18n.tsx';
 
 /** Lo que se dice al momento si las ocho cifras no forman una fecha real. */
-const IMPOSSIBLE_DATE = 'Escribe una fecha válida, con el formato dd/mm/aaaa.';
 
-const MONTH_NAME = new Intl.DateTimeFormat('es-PE', { month: 'long', timeZone: 'UTC' });
-const SHORT_DAY_NAME = ['L', 'M', 'M', 'J', 'V', 'S', 'D'] as const;
-const LONG_DAY_NAME = new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+// Nombres de mes y día en el idioma actual (G-703): el formateador se crea al pintar, no al cargar el módulo.
+const monthName = (): Intl.DateTimeFormat => new Intl.DateTimeFormat(intlLocale(), { month: 'long', timeZone: 'UTC' });
+const longDayName = (): Intl.DateTimeFormat =>
+  new Intl.DateTimeFormat(intlLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 function monthText(date: CivilDay): string {
-  return `${MONTH_NAME.format(new Date(Date.UTC(date.year, date.month - 1, 1)))} de ${date.year}`;
+  return UI_TEXTS.date.month(monthName().format(new Date(Date.UTC(date.year, date.month - 1, 1))), date.year);
 }
 
 interface CalendarProps {
@@ -84,19 +86,19 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
-        <IconButton aria-label="Mes anterior" onClick={() => setFocus(addMonths(focus, -1))}>
+        <IconButton aria-label={UI_TEXTS.date.previousMonth} onClick={() => setFocus(addMonths(focus, -1))}>
           <Icon name="navigate_before" />
         </IconButton>
         <p aria-live="polite" className="text-title-small capitalize">
           {monthText(focus)}
         </p>
-        <IconButton aria-label="Mes siguiente" onClick={() => setFocus(addMonths(focus, 1))}>
+        <IconButton aria-label={UI_TEXTS.date.nextMonth} onClick={() => setFocus(addMonths(focus, 1))}>
           <Icon name="navigate_next" />
         </IconButton>
       </div>
       {/* Cada día es un botón con su fecha completa; el teclado entre días lo resuelve `alPulsar`. */}
       <div ref={grid} role="group" aria-label={`${label}: ${monthText(focus)}`} onKeyDown={onPress} className="grid grid-cols-7 gap-y-1">
-        {SHORT_DAY_NAME.map((name, i) => (
+        {UI_TEXTS.date.shortDays.map((name, i) => (
           <span key={i} aria-hidden="true" className="flex h-8 items-center justify-center text-body-small text-on-surface-variant">
             {name}
           </span>
@@ -114,7 +116,7 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
               <button
                 type="button"
                 tabIndex={focusable ? 0 : -1}
-                aria-label={LONG_DAY_NAME.format(new Date(Date.UTC(day.year, day.month - 1, day.day)))}
+                aria-label={longDayName().format(new Date(Date.UTC(day.year, day.month - 1, day.day)))}
                 aria-pressed={chosen}
                 aria-current={sameDay(day, today) ? 'date' : undefined}
                 aria-disabled={blocked ? true : undefined}
@@ -194,7 +196,7 @@ export function DateField({
   const selected = readIsoDate(current);
   // Ocho cifras que no forman una fecha real (`31/02/2026`) se marcan al momento, sin esperar a guardar.
   const impossible = current.replace(/\D/g, '').length === 8 && selected === null;
-  const shownError = error !== undefined && error !== '' ? error : impossible ? IMPOSSIBLE_DATE : undefined;
+  const shownError = error !== undefined && error !== '' ? error : impossible ? UI_TEXTS.date.impossible : undefined;
   const hasError = shownError !== undefined;
   const inputRef = useRef<HTMLInputElement>(null);
   // El cursor tras reformatear lo escrito: React pone el valor nuevo y aquí se devuelve el cursor a su sitio.
@@ -263,7 +265,7 @@ export function DateField({
         <div className="absolute top-1 right-1 z-20">
           <IconButton
             ref={pinButton}
-            aria-label={`Elegir fecha de ${label}`}
+            aria-label={UI_TEXTS.date.open(label)}
             aria-haspopup="dialog"
             aria-expanded={modal ? dialog : dockedOpen}
             onClick={openPanel}
@@ -276,7 +278,7 @@ export function DateField({
             ref={revealWhenShown}
             id={panelId}
             role="dialog"
-            aria-label={`Selector de fecha de ${label}`}
+            aria-label={UI_TEXTS.date.picker(label)}
             className="absolute top-full left-0 z-30 mt-1 w-80 menu-max-width rounded-xl bg-surface-container-high p-3 shadow-level-2"
           >
             <Calendar
@@ -300,26 +302,26 @@ export function DateField({
       )}
       {modal && (
         <ModalDialog
-          title={`Seleccionar fecha de ${label}`}
+          title={UI_TEXTS.date.dialogTitle(label)}
           open={dialog}
           onClose={() => setDialog(false)}
           actions={
             <>
-              <Button onClick={() => setDialog(false)}>Cancelar</Button>
+              <Button onClick={() => setDialog(false)}>{UI_TEXTS.cancel}</Button>
               <Button
                 onClick={() => {
                   if (tentative !== null) change(toIsoDate(tentative));
                   setDialog(false);
                 }}
               >
-                Aceptar
+                {UI_TEXTS.accept}
               </Button>
             </>
           }
         >
           {dialog && <Calendar label={label} min={min} selected={tentative} initial={todayInLima()} onChoose={setTentative} />}
           <p className="mt-2 text-body-small text-on-surface-variant" aria-live="polite">
-            {tentative === null ? 'Aún no elegiste un día.' : `Elegiste ${displayDate(toIsoDate(tentative))}.`}
+            {tentative === null ? UI_TEXTS.date.noneChosen : UI_TEXTS.date.chosen(displayDate(toIsoDate(tentative)))}
           </p>
         </ModalDialog>
       )}

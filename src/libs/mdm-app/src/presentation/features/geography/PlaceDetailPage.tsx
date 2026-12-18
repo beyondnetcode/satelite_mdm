@@ -16,13 +16,14 @@ import { ExpirePlaceCodeDialog, TogglePlaceDialog } from './PlaceStatusDialogs.t
 import { GeoReferenceSheet, MovePlaceSheet } from './PlaceMoveGeoSheets.tsx';
 import { PlaceEstablishmentsPanel } from './PlaceEstablishmentsPanel.tsx';
 import { PLACE_TYPE_NAME, useLevelLabel, useSchemeName } from './place-display.ts';
-import { GEOGRAPHY_FICHA_TEXTS as F, GEOGRAPHY_LIST_TEXTS as L, PLACE_EDIT_TEXTS as E, PLACE_GEOREF_TEXTS as G, PLACE_MOVE_TEXTS as M } from './texts.ts';
+import { GEOGRAPHY_FICHA_TEXTS as F, GEOGRAPHY_LIST_TEXTS as L, PLACE_EDIT_TEXTS as E, PLACE_GEOREF_TEXTS as G, PLACE_MOVE_TEXTS as M, PLACE_STATUS_TEXTS } from './texts.ts';
 
-const STATUS: Readonly<Record<PlaceStatus, { readonly text: string; readonly tone: 'ready' | 'quiet' | 'outline'; readonly icon: 'check_circle' | 'pause' | 'history' }>> = {
-  Active: { text: 'Vigente', tone: 'ready', icon: 'check_circle' },
-  Inactive: { text: 'Desactivado', tone: 'quiet', icon: 'pause' },
-  Historical: { text: 'Histórico', tone: 'outline', icon: 'history' },
-};
+/** Se lee al pintar (no al importar): el texto sigue el idioma actual. */
+function placeStatus(status: PlaceStatus): { readonly text: string; readonly tone: 'ready' | 'quiet' | 'outline'; readonly icon: 'check_circle' | 'pause' | 'history' } {
+  if (status === 'Active') return { text: PLACE_STATUS_TEXTS.active, tone: 'ready', icon: 'check_circle' };
+  if (status === 'Inactive') return { text: PLACE_STATUS_TEXTS.inactive, tone: 'quiet', icon: 'pause' };
+  return { text: PLACE_STATUS_TEXTS.historical, tone: 'outline', icon: 'history' };
+}
 
 function OfficialCodes({ place, canMaintain, canApprove, onExpire }: { readonly place: Place; readonly canMaintain: boolean; readonly canApprove: boolean; readonly onExpire: (code: OfficialCode) => void }) {
   const schemeName = useSchemeName();
@@ -68,7 +69,7 @@ function GeoReferencePanel({ place, canMaintain, onEdit }: { readonly place: Pla
         <p className="text-body-medium text-on-surface-variant">{G.none}</p>
       ) : (
         <dl className="grid gap-3 medium:grid-cols-3">
-          <div><dt className="text-label-medium text-on-surface-variant">Coordenadas</dt><dd className="text-body-large">{G.coordinates(point.latitude, point.longitude)}</dd></div>
+          <div><dt className="text-label-medium text-on-surface-variant">{F.coordinates}</dt><dd className="text-body-large">{G.coordinates(point.latitude, point.longitude)}</dd></div>
           <div><dt className="text-label-medium text-on-surface-variant">{G.precision}</dt><dd className="text-body-large">{G.precisions[point.precision]}</dd></div>
           <div>
             <dt className="text-label-medium text-on-surface-variant">{G.source}</dt>
@@ -163,9 +164,9 @@ function PlaceData({ place }: { readonly place: Place }) {
   const canonical = place.canonicalCode;
   return (
     <dl className="grid gap-3 medium:grid-cols-2">
-      <div><dt className="text-label-medium text-on-surface-variant">Tipo</dt><dd className="text-body-large">{PLACE_TYPE_NAME[place.type]}</dd></div>
-      <div><dt className="text-label-medium text-on-surface-variant">País</dt><dd className="text-body-large">{countryNameOf(place.countryCode)}</dd></div>
-      <div><dt className="text-label-medium text-on-surface-variant">Nivel territorial</dt><dd className="text-body-large">{place.levelLabel ?? F.levelNotApplicable}</dd></div>
+      <div><dt className="text-label-medium text-on-surface-variant">{F.type}</dt><dd className="text-body-large">{PLACE_TYPE_NAME[place.type]}</dd></div>
+      <div><dt className="text-label-medium text-on-surface-variant">{F.country}</dt><dd className="text-body-large">{countryNameOf(place.countryCode)}</dd></div>
+      <div><dt className="text-label-medium text-on-surface-variant">{F.level}</dt><dd className="text-body-large">{place.levelLabel ?? F.levelNotApplicable}</dd></div>
       <div>
         <dt className="text-label-medium text-on-surface-variant">{F.officialCode}</dt>
         <dd className="text-body-large">
@@ -195,18 +196,18 @@ export function PlaceDetailPage() {
   const { placeId = '' } = useParams();
   const cache = usePlaceCache(placeId);
   const [editing, setEditing] = useState<Editing>({ kind: 'none' });
-  useDocumentTitle(result.data?.officialName ?? 'Lugar', MDM_TITLE_SUFFIX);
+  useDocumentTitle(result.data?.officialName ?? F.placeTitle, MDM_TITLE_SUFFIX);
 
-  if (result.isError) return <LoadError subject="lugar" error={result.error} onRetry={() => void result.refetch()} />;
-  if (result.data === undefined) return <div className="flex flex-col gap-3"><LoadingBar subject="Cargando lugar" /><Skeleton className="h-12 w-full" /><Skeleton className="h-40 w-full" /></div>;
+  if (result.isError) return <LoadError subject={F.placeSubject} error={result.error} onRetry={() => void result.refetch()} />;
+  if (result.data === undefined) return <div className="flex flex-col gap-3"><LoadingBar subject={F.loadingPlace} /><Skeleton className="h-12 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
   const place = result.data;
-  const status = STATUS[place.status];
+  const status = placeStatus(place.status);
   const canMaintain = session.can('geography.maintain');
   const close = (): void => setEditing({ kind: 'none' });
   return (
     <div className="flex flex-col gap-5">
-      <BackLink to={GEOGRAPHY_PATH}>Volver a Geografía</BackLink>
+      <BackLink to={GEOGRAPHY_PATH}>{F.backToGeography}</BackLink>
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-headline-small">{place.officialName}</h1>
@@ -233,7 +234,7 @@ export function PlaceDetailPage() {
       <PlaceEstablishmentsPanel placeId={place.id} placeName={place.officialName} />
 
       <section aria-labelledby="place-hierarchy-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
-        <h2 id="place-hierarchy-heading" className="text-title-large">Jerarquía territorial</h2>
+        <h2 id="place-hierarchy-heading" className="text-title-large">{F.hierarchy}</h2>
         <PlaceHierarchy place={place} />
       </section>
       <EditDialog editing={editing} place={place} cache={cache} onClose={close} />

@@ -16,7 +16,7 @@ function auditOf(when: string | null, who: string | null): ReactNode {
   return when === null ? F.none : <AuditStamp at={when} by={who} />;
 }
 
-const AVAILABILITY_TEXT: Readonly<Record<VesselAvailability, string>> = { active: T.active, inactive: T.inactive, unavailable: T.unavailable };
+const availabilityText = (): Readonly<Record<VesselAvailability, string>> => ({ active: T.active, inactive: T.inactive, unavailable: T.unavailable });
 
 function detailItems(detail: VesselDetail): ReadonlyArray<{ readonly label: string; readonly value: ReactNode }> {
   return [
@@ -27,7 +27,7 @@ function detailItems(detail: VesselDetail): ReadonlyArray<{ readonly label: stri
     { label: C.callSign, value: detail.callSign ?? F.none },
     { label: C.mmsi, value: detail.mmsi ?? F.none },
     // Como en la lista (`vesselAvailability`).
-    { label: C.status, value: AVAILABILITY_TEXT[vesselAvailability(detail)] },
+    { label: C.status, value: availabilityText()[vesselAvailability(detail)] },
     // Con historial, la última corrección ya es su primera entrada. Los dos campos sueltos solo se muestran si el servidor aún no
     // envía el historial (un `mdm-api` anterior a la 0.10.0) y la nave se corrigió alguna vez.
     ...(detail.previousImoNumber === null || detail.imoCorrections.length > 0

@@ -13,28 +13,29 @@ function toggled(current: readonly ExternalObjectKind[], kind: ExternalObjectKin
 }
 
 /** Textos por lista: instancias y tipos de objeto comparten el editor y cambian solo de nombre. */
-const LABELS = {
-  instances: {
-    legend: T.instancesLegend,
-    help: T.instancesHelp,
-    add: T.addInstance,
-    code: T.instanceCode,
-    name: T.instanceName,
-    active: T.instanceActive,
-    fixed: T.instanceFixed,
-    remove: T.instanceRemove,
-  },
-  objectTypes: {
-    legend: T.objectTypesLegend,
-    help: T.objectTypesHelp,
-    add: T.addObjectType,
-    code: T.objectTypeCode,
-    name: T.objectTypeName,
-    active: T.objectTypeActive,
-    fixed: T.objectTypeFixed,
-    remove: T.objectTypeRemove,
-  },
-} as const;
+const labelsOf = () =>
+  ({
+    instances: {
+      legend: T.instancesLegend,
+      help: T.instancesHelp,
+      add: T.addInstance,
+      code: T.instanceCode,
+      name: T.instanceName,
+      active: T.instanceActive,
+      fixed: T.instanceFixed,
+      remove: T.instanceRemove,
+    },
+    objectTypes: {
+      legend: T.objectTypesLegend,
+      help: T.objectTypesHelp,
+      add: T.addObjectType,
+      code: T.objectTypeCode,
+      name: T.objectTypeName,
+      active: T.objectTypeActive,
+      fixed: T.objectTypeFixed,
+      remove: T.objectTypeRemove,
+    },
+  }) as const;
 
 interface Props {
   readonly list: EntryList;
@@ -55,7 +56,7 @@ interface Props {
  * antes de guardar. El código nuevo se normaliza al salir del campo.
  */
 export function EntryListEditor({ list, entries, errors, readOnly, idPrefix, onChange, onBlurField }: Props) {
-  const labels = LABELS[list];
+  const labels = labelsOf()[list];
   const id = (index: number, field: 'code' | 'name' | 'appliesTo') => `${idPrefix}-${list}.${index}.${field}`;
   const replace = (index: number, next: Partial<EntryDraft>, touched: string | null) => onChange(entries.map((entry, at) => (at === index ? { ...entry, ...next } : entry)), touched);
   return (

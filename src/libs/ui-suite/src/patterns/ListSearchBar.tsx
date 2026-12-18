@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '../Button.tsx';
 import { useRecentSearches } from '../recent-searches.ts';
 import { SearchBar, type SearchOptionsTrigger, type SearchOutcome, type SearchSuggestion, type SearchSuggestions } from '../SearchBar.tsx';
+import { localized } from '../i18n.tsx';
 
 /** Lo que la pantalla encuentra para lo escrito: coincidencias que abren una ficha o aplican un filtro. */
 export interface ListSearchMatches {
@@ -15,14 +16,24 @@ export interface ListSearchMatches {
 }
 
 /** Textos de la search view; los de omisión sirven a cualquier lista de la suite. */
-export const LIST_SEARCH_TEXTS = {
-  searchText: (text: string): string => `Buscar «${text}»`,
-  recentTitle: 'Búsquedas recientes',
-  noRecent: 'Aún no hay búsquedas recientes.',
-  forgetRecent: 'Borrar recientes',
-  loading: 'Buscando coincidencias…',
-  failed: 'No pudimos traer coincidencias. Pulsa Intro para buscar el texto.',
-} as const;
+export const LIST_SEARCH_TEXTS = localized({
+  es: {
+    searchText: (text: string): string => `Buscar «${text}»`,
+    recentTitle: 'Búsquedas recientes',
+    noRecent: 'Aún no hay búsquedas recientes.',
+    forgetRecent: 'Borrar recientes',
+    loading: 'Buscando coincidencias…',
+    failed: 'No pudimos traer coincidencias. Pulsa Intro para buscar el texto.',
+  },
+  en: {
+    searchText: (text: string): string => `Search “${text}”`,
+    recentTitle: 'Recent searches',
+    noRecent: 'No recent searches yet.',
+    forgetRecent: 'Clear recent',
+    loading: 'Looking for matches…',
+    failed: 'We could not fetch matches. Press Enter to search for the text.',
+  },
+});
 
 interface Props {
   /** Nombre accesible de la barra y de la búsqueda («Buscar por código o nombre»). */
@@ -85,7 +96,7 @@ function orderSuggestions(byText: readonly SearchSuggestion[], found: ListSearch
  * pantalla. Busca al pulsar Intro o al elegir, nunca al teclear (WCAG 3.2.2); un texto que `validate` rechaza no se
  * busca: la vista sigue abierta con el motivo como error.
  */
-export function ListSearchBar({ label, placeholder, value, onSearch, recentKey, matches, validate, onType, maxLength = 200, spellCheck, options, textLabel = LIST_SEARCH_TEXTS.searchText }: Props) {
+export function ListSearchBar({ label, placeholder, value, onSearch, recentKey, matches, validate, onType, maxLength = 200, spellCheck, options, textLabel = (text: string) => LIST_SEARCH_TEXTS.searchText(text) }: Props) {
   const recents = useRecentSearches(recentKey);
   const [rejected, setRejected] = useState<string | null>(null);
 

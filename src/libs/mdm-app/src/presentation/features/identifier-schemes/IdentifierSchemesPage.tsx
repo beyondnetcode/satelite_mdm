@@ -32,7 +32,7 @@ import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog
 import { schemeFormatSummary } from '../../common/field-messages.ts';
 import { SectionToolbar } from '../../common/SectionToolbar.tsx';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { IdentifierSchemeDialog } from './IdentifierSchemeDialog.tsx';
 import { IdentifierSchemeStatusTag } from './IdentifierSchemeStatusTag.tsx';
@@ -315,7 +315,7 @@ export function IdentifierSchemesPage() {
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey="mdm.recientes.tipos-de-documento"

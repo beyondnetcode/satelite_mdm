@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from '../Icon.tsx';
 import { InlineNotice } from '../InlineNotice.tsx';
+import { UI_TEXTS } from '../ui-texts.ts';
 
 /**
  * Evento que el enlace del resumen lanza sobre el control antes de darle el foco: un formulario con secciones ocultas
@@ -86,6 +87,7 @@ function ErrorText({ error }: { readonly error: SummaryError }) {
 }
 
 /** Título por omisión del resumen. */
+/** El título en español, por compatibilidad de la API pública; el componente usa el del idioma actual. */
 export const ERROR_SUMMARY_TITLE = 'Revisa los campos marcados.';
 
 interface ErrorSummaryProps {
@@ -113,7 +115,7 @@ interface ErrorSummaryProps {
  * usan el registro y la modificación de SIL, los formularios de MDM, el inicio de sesión de la suite y cualquier
  * formulario que valide al enviar.
  */
-export function ErrorSummary({ title = ERROR_SUMMARY_TITLE, errors, attempt, announce = true, children }: ErrorSummaryProps) {
+export function ErrorSummary({ title = UI_TEXTS.errorSummaryTitle, errors, attempt, announce = true, children }: ErrorSummaryProps) {
   const goTo = useGoToField();
   const inDialog = useContext(ErrorNavigationContext) !== null;
   const container = useRef<HTMLDivElement>(null);

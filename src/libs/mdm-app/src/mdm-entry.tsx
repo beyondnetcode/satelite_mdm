@@ -1,7 +1,7 @@
 import { isMdmRole, scopeKey, type MdmScope } from '@mdm/contracts';
 import { type NetworkSettings, type SystemEntryProps } from '@suite/contracts';
 import type { CommunicationNode } from '@suite/studio';
-import { PageLoading } from '@suite/ui';
+import { LocaleBoundary, PageLoading } from '@suite/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Suspense, use, useMemo, useState, type ReactNode } from 'react';
 import { MdmAccessOverrideContext } from './application/access-override.ts';
@@ -42,6 +42,7 @@ export default function MdmEntry({ context }: SystemEntryProps) {
   // La guarda del anfitrión ya descartó los perfiles con un rol que MDM no conoce: aquí no hay nada que montar.
   if (session === null) return null;
   return (
+    <LocaleBoundary>
     <MdmSessionContext value={session}>
       <MdmConfigurationContext value={context.configuration ?? null}>
       <MdmBrandingContext value={context.branding ?? null}>
@@ -65,6 +66,7 @@ export default function MdmEntry({ context }: SystemEntryProps) {
       </MdmBrandingContext>
       </MdmConfigurationContext>
     </MdmSessionContext>
+    </LocaleBoundary>
   );
 }
 

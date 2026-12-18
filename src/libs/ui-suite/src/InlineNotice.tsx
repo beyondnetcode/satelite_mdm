@@ -1,15 +1,16 @@
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { Icon, type IconName } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 export type Severity = 'error' | 'warning' | 'info' | 'neutral';
 
-const DEFINITION: Readonly<Record<Severity, { classes: string; icon: IconName; word: string }>> = {
-  error: { classes: 'bg-error-container text-on-error-container', icon: 'error', word: 'Error' },
-  warning: { classes: 'bg-warning-container text-on-warning-container', icon: 'warning', word: 'Atención' },
-  info: { classes: 'bg-primary-container text-on-primary-container', icon: 'info', word: 'Información' },
+const DEFINITION: Readonly<Record<Severity, { classes: string; icon: IconName; word: keyof typeof UI_TEXTS.severity }>> = {
+  error: { classes: 'bg-error-container text-on-error-container', icon: 'error', word: 'error' },
+  warning: { classes: 'bg-warning-container text-on-warning-container', icon: 'warning', word: 'warning' },
+  info: { classes: 'bg-primary-container text-on-primary-container', icon: 'info', word: 'info' },
   /** Sin énfasis (anexo A1 §11.7): el aviso de prototipo, una vez por pantalla. */
-  neutral: { classes: 'bg-surface-container-low text-on-surface-variant', icon: 'info', word: 'Información' },
+  neutral: { classes: 'bg-surface-container-low text-on-surface-variant', icon: 'info', word: 'info' },
 };
 
 interface InlineNoticeProps extends Omit<ComponentPropsWithoutRef<'div'>, 'title'> {
@@ -36,7 +37,7 @@ export function InlineNotice({ severity, title, actions, announce = false, child
     >
       <Icon name={definition.icon} />
       <div className="min-w-48 flex-1">
-        <span className="sr-only">{definition.word}: </span>
+        <span className="sr-only">{UI_TEXTS.severity[definition.word]}: </span>
         {title !== undefined && <p className="text-title-small">{title}</p>}
         {children !== undefined && <div className="text-body-medium">{children}</div>}
       </div>

@@ -95,7 +95,7 @@ export function AssetsPanel({ draft }: PanelProps) {
           <AssetField
             key={slot}
             label={T.assets.slots[slot].label}
-            help={`${T.assets.slots[slot].help} ${assetMessage(slot).replace('Usa una imagen', 'Formato:').replace(', o una dirección https', '')}`}
+            help={`${T.assets.slots[slot].help} ${assetMessage(slot).replace('Usa una imagen', T.assets.formatPrefix).replace(', o una dirección https', '')}`}
             value={kit.assets[slot]}
             accept={acceptOf(slot)}
             error={error(`assets.${slot}`)}
@@ -243,7 +243,7 @@ export function TypographyPanel({ draft }: PanelProps) {
       const type = /\.woff$/iu.test(file.name) ? 'font/woff' : 'font/woff2';
       const dataUrl = result.value.replace(/^data:[^;,]*;base64,/u, `data:${type};base64,`);
       const family = customFont?.family ?? file.name.replace(/\.[^.]+$/u, '').replace(/[^\p{L}\p{N} _-]/gu, ' ').trim().slice(0, 40);
-      setTypography({ customFont: { family: family === '' ? 'Corporativa' : family, dataUrl } });
+      setTypography({ customFont: { family: family === '' ? T.typography.customFamilyDefault : family, dataUrl } });
     });
   const sampleFamily = typeface === 'custom' ? `'${customFont?.family ?? ''}', ${TYPEFACE_STACKS['system-sans']}` : TYPEFACE_STACKS[typeface];
   const fileError = error('typography.customFont');

@@ -3,6 +3,7 @@
  * con el formateo de la plataforma (ADR-0109 §2.10).
  */
 import { LIMA } from '@suite/locale';
+import { UI_TEXTS } from './ui-texts.ts';
 
 const TIME_ZONE = LIMA;
 const LOCALE = 'es-PE';
@@ -56,17 +57,17 @@ const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'nu
 export function formatRelativeDateTime(instant: string, now: Date): string {
   const date = new Date(instant);
   const day = dayKey.format(date);
-  if (day === dayKey.format(now)) return `hoy ${time.format(date)}`;
-  if (day === dayKey.format(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return `ayer ${time.format(date)}`;
+  if (day === dayKey.format(now)) return UI_TEXTS.date.today(time.format(date));
+  if (day === dayKey.format(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return UI_TEXTS.date.yesterday(time.format(date));
   return `${shortDate.format(date)} ${time.format(date)}`;
 }
 
 /** Antigüedad de una lectura: «ahora», «hace 2 min», «hace 3 h». `elapsedMs` se calcula fuera, con un reloj inyectado. */
 export function formatAge(elapsedMs: number): string {
   const minutes = Math.floor(Math.max(elapsedMs, 0) / 60_000);
-  if (minutes < 1) return 'ahora';
-  if (minutes < 60) return `hace ${minutes} min`;
-  return `hace ${Math.floor(minutes / 60)} h`;
+  if (minutes < 1) return UI_TEXTS.date.now;
+  if (minutes < 60) return UI_TEXTS.date.minutesAgo(minutes);
+  return UI_TEXTS.date.hoursAgo(Math.floor(minutes / 60));
 }
 
 /**
