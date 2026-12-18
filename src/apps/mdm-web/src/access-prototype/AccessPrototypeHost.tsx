@@ -5,7 +5,7 @@ import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { MdmHost } from '../app/MdmHost.tsx';
 import { useSession } from '../session/SessionContext.tsx';
 import type { DemoPerson } from './access-data.ts';
-import { accessFor } from './access-model.ts';
+import { accessFor, suspendedEverywhere } from './access-model.ts';
 import { AccessPanel } from './AccessPanel.tsx';
 import { demoStore } from './demo-store.ts';
 import {
@@ -41,13 +41,13 @@ function usePrototypeSettings(): readonly [PrototypeSettings, (patch: Partial<Pr
 }
 
 /** Lo que ve quien no tiene MDM en su nivel base (Diego): UMS no emite token, así que MDM no se monta. */
-function NoMdmAccess({ person, onOpen }: { readonly person: DemoPerson; readonly onOpen: (() => void) | null }) {
+function NoMdmAccess({ person, suspended, onOpen }: { readonly person: DemoPerson; readonly suspended: boolean; readonly onOpen: (() => void) | null }) {
   return (
     <main className="m-4 flex min-h-[calc(100dvh-2rem)] items-center justify-center rounded-xl bg-surface p-6">
       <div className="flex max-w-lg flex-col items-start gap-4">
         <Icon name="lock" className="size-10 text-on-surface-variant" />
         <h1 className="text-headline-small">{T.noAccessTitle(person.fullName)}</h1>
-        <p className="text-body-large text-on-surface-variant">{T.noAccessBody}</p>
+        <p className="text-body-large text-on-surface-variant">{T.noAccessBody(suspended)}</p>
         <p className="text-body-medium">{T.noAccessExit}</p>
         {onOpen !== null && (
           <Button variant="tonal" icon="tune" onClick={onOpen}>
@@ -140,7 +140,7 @@ export default function AccessPrototypeHost({ session, search }: { readonly sess
         <div className="flex min-h-dvh bg-surface-container">
           <div className="min-w-0 flex-1">
             {access === null ? (
-              <NoMdmAccess person={person} onOpen={settings.panelOpen ? null : () => setOpen(true)} />
+              <NoMdmAccess person={person} suspended={suspendedEverywhere(person.userId, settings.umsContracted)} onOpen={settings.panelOpen ? null : () => setOpen(true)} />
             ) : (
               <MdmHost session={session} search={search} system={PROTOTYPE_SYSTEM} entryRole={ENTRY_ROLE} />
             )}

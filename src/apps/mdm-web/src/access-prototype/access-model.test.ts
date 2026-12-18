@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_BRANCHES, DEMO_PEOPLE, type DemoPerson } from './access-data.ts';
-import { accessFor, assignmentsOf, functionsOf, issuedRole, mdmBranchesOf, resolveRole, tokenFor, type SimulatedToken } from './access-model.ts';
+import { accessFor, assignmentsOf, functionsOf, issuedRole, mdmBranchesOf, resolveRole, suspendedEverywhere, tokenFor, type SimulatedToken } from './access-model.ts';
 
 function person(userId: string): DemoPerson {
   const found = DEMO_PEOPLE.find((item) => item.userId === userId);
@@ -14,20 +14,31 @@ function token(userId: string, branchId: string, umsContracted: boolean): Simula
   return issued;
 }
 
-/** La tabla «Resultado esperado en MDM» de la especificación común, fila a fila (Ana, en cada una de sus sedes). */
+/**
+ * Resultado esperado en MDM, fila a fila (Ana, en cada una de sus sedes). Sin UMS, `null`: la asignación queda suspendida y no hay
+ * token, porque el predeterminado le daría más (PADR-SSM-005 D6.2).
+ */
 const EXPECTED = [
-  ['u-bruno', 'sede-callao', 'VIEWER', 'tr-analista-sedes'],
-  ['u-carla', 'sede-lima', 'VIEWER', 'EDITOR'],
-  ['u-carla', 'sede-paita', 'VIEWER', 'tr-auditor'],
-  ['u-ana', 'sede-callao', 'VIEWER', 'ADMIN'],
-  ['u-ana', 'sede-lima', 'VIEWER', 'ADMIN'],
-  ['u-ana', 'sede-paita', 'VIEWER', 'ADMIN'],
+  ['u-bruno', 'sede-callao', null, 'tr-analista-sedes'],
+  ['u-carla', 'sede-lima', null, 'EDITOR'],
+  ['u-carla', 'sede-paita', null, 'tr-auditor'],
+  ['u-ana', 'sede-callao', 'OPERATOR', 'OPERATOR'],
+  ['u-ana', 'sede-lima', 'OPERATOR', 'OPERATOR'],
+  ['u-ana', 'sede-paita', 'OPERATOR', 'OPERATOR'],
 ] as const;
 
 describe('prototipo de niveles de acceso: resultado esperado en MDM', () => {
   it.each(EXPECTED)('%s en %s: %s sin UMS y %s con UMS', (userId, branchId, withoutUms, withUms) => {
-    expect(token(userId, branchId, false).role).toBe(withoutUms);
+    expect(issuedRole(userId, branchId, false)).toBe(withoutUms);
     expect(token(userId, branchId, true).role).toBe(withUms);
+  });
+
+  it('sin UMS, Bruno y Carla tienen MDM en su nivel base pero ningún token: sus asignaciones están suspendidas', () => {
+    expect(suspendedEverywhere('u-bruno', false)).toBe(true);
+    expect(suspendedEverywhere('u-carla', false)).toBe(true);
+    expect(suspendedEverywhere('u-ana', false)).toBe(false);
+    expect(suspendedEverywhere('u-diego', false)).toBe(false);
+    expect(suspendedEverywhere('u-bruno', true)).toBe(false);
   });
 
   it('Diego no tiene acceso a MDM, con o sin UMS: UMS no emite token en ninguna sede', () => {
@@ -57,8 +68,16 @@ describe('prototipo de niveles de acceso: resultado esperado en MDM', () => {
 });
 
 describe('MDM traduce el rol del token a funciones y a acciones de sus pantallas', () => {
-  it('VIEWER (predeterminado): consulta Parties y sedes; no crea Parties ni edita sedes', () => {
-    const access = accessFor(token('u-bruno', 'sede-callao', false));
+  it('OPERATOR (predeterminado): todas las funciones del manifiesto, también exportar y auditoría (AA-SSM-004 D-P1)', () => {
+    const access = accessFor(token('u-ana', 'sede-callao', false));
+    expect(access.roleLabel).toBe('Operación completa');
+    expect(resolveRole('OPERATOR')).toMatchObject({ kind: 'builtIn', isDefault: true });
+    expect(functionsOf('OPERATOR').size).toBe(6);
+    for (const action of ['party.read', 'tenant.read', 'organization.register', 'branch.maintain'] as const) expect(access.can(action)).toBe(true);
+  });
+
+  it('VIEWER, asignado: consulta Parties y sedes; no crea Parties ni edita sedes', () => {
+    const access = accessFor({ ...token('u-ana', 'sede-callao', true), role: 'VIEWER' });
     expect(access.roleLabel).toBe('Consulta');
     expect(access.can('party.read')).toBe(true);
     expect(access.can('tenant.read')).toBe(true);
@@ -67,7 +86,7 @@ describe('MDM traduce el rol del token a funciones y a acciones de sus pantallas
   });
 
   it('el motivo nombra la sede, el rol y la función que falta, y no menciona UMS (el token no dice el nivel contratado)', () => {
-    const access = accessFor(token('u-bruno', 'sede-callao', false));
+    const access = accessFor({ ...token('u-ana', 'sede-callao', true), role: 'VIEWER' });
     const register = access.blockOf('organization.register');
     expect(register?.reason).toBe('Tu rol en Callao, Consulta (VIEWER), no incluye «Crear y editar Parties» (PARTIES_EDIT).');
     expect(access.blockOf('branch.maintain')?.reason).toBe('Tu rol en Callao, Consulta (VIEWER), no incluye «Editar sedes» (BRANCHES_EDIT).');
@@ -102,7 +121,7 @@ describe('MDM traduce el rol del token a funciones y a acciones de sus pantallas
     expect(access.blockOf('organization.register')?.reason).toBe('Tu rol en Paita, Auditor (tr-auditor), no incluye «Crear y editar Parties» (PARTIES_EDIT).');
   });
 
-  it('Ana con UMS (Administrador MDM): todas las funciones del manifiesto', () => {
+  it('Ana con UMS, sin asignación: sigue con el predeterminado y todas las funciones', () => {
     expect(functionsOf('ADMIN').size).toBe(6);
     expect(accessFor(token('u-ana', 'sede-paita', true)).can('branch.maintain')).toBe(true);
   });
@@ -122,11 +141,7 @@ describe('asignaciones del nivel granular', () => {
       { branch: 'Lima Centro', role: 'EDITOR', suspended: true },
       { branch: 'Paita', role: 'tr-auditor', suspended: true },
     ]);
-    expect(assignmentsOf('u-ana', false)).toEqual([
-      { branch: 'Callao', role: 'ADMIN', suspended: true },
-      { branch: 'Lima Centro', role: 'ADMIN', suspended: true },
-      { branch: 'Paita', role: 'ADMIN', suspended: true },
-    ]);
+    expect(assignmentsOf('u-ana', false)).toEqual([]);
   });
 
   it('con UMS están vigentes', () => {

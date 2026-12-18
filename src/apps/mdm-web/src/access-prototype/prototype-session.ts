@@ -121,8 +121,8 @@ export function writeSettings(storage: Storage, settings: PrototypeSettings): vo
   }
 }
 
-/** Primer caso de la especificación: Bruno Díaz en Callao, sin UMS. */
-const FIRST_CASE = { userId: 'u-bruno', branchId: 'sede-callao' } as const;
+/** Primer caso: Ana Torres en Callao, sin UMS, con el rol predeterminado (todas las funciones de MDM, AA-SSM-004 D-P1). */
+const FIRST_CASE = { userId: 'u-ana', branchId: 'sede-callao' } as const;
 
 /** Entra al prototipo con el primer caso y el panel abierto. */
 export function startPrototype(open: (session: SuiteSession) => void, now: number = Date.now()): void {

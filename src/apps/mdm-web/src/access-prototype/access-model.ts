@@ -52,12 +52,21 @@ function assignmentFor(userId: string, branchId: string): GranularAssignment | u
 
 /**
  * El rol que la UMS de plataforma pone en el token de MDM de la persona en la sede, o `null` si no emite token: la persona no lanza
- * MDM ahí. Con `UMS`, el de su asignación (de serie o propio); sin `UMS`, o sin asignación, el predeterminado del manifiesto.
+ * MDM ahí, o su asignación quedó suspendida. Con `UMS`, el de su asignación (de serie o propio) o, sin ella, el predeterminado. Sin
+ * `UMS`, el predeterminado solo donde no había asignación: si la había, queda suspendida y no hay token, porque el predeterminado
+ * puede dar más que ella y bajar de nivel nunca amplía (PADR-SSM-005 D6.2).
  */
 export function issuedRole(userId: string, branchId: string, umsContracted: boolean): string | null {
   if (!mdmBranchesOf(userId).some((branch) => branch.branchId === branchId)) return null;
-  if (!umsContracted) return DEFAULT_ROLE;
-  return assignmentFor(userId, branchId)?.role ?? DEFAULT_ROLE;
+  const assigned = assignmentFor(userId, branchId)?.role;
+  if (umsContracted) return assigned ?? DEFAULT_ROLE;
+  return assigned === undefined || assigned === DEFAULT_ROLE ? DEFAULT_ROLE : null;
+}
+
+/** ¿La persona lanza MDM en alguna sede pero sin token en ninguna, porque sus asignaciones están suspendidas? */
+export function suspendedEverywhere(userId: string, umsContracted: boolean): boolean {
+  const branches = mdmBranchesOf(userId);
+  return branches.length > 0 && branches.every((branch) => issuedRole(userId, branch.branchId, umsContracted) === null);
 }
 
 /** Una asignación del nivel granular tal como la muestra el panel: vigente o suspendida (sin `UMS`, si no es la predeterminada). */

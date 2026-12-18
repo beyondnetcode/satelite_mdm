@@ -30,29 +30,32 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
     globalThis.history.replaceState(null, '', '/');
   });
 
-  it('Bruno en Callao sin UMS: el token trae VIEWER, sin permisos, y «Nueva organización» queda deshabilitada con el motivo', async () => {
+  it('Ana en Callao sin UMS: el token trae OPERATOR, el predeterminado, y MDM le abre todo, sin filtros funcionales', async () => {
     const user = userEvent.setup();
     const panel = await startPrototype(user);
 
     expect(JSON.parse(tokenText(panel))).toEqual({
       aud: 'mdm-api',
       tenant_id: '4b7e2c1a-9d3f-4e8b-a6c5-1f2e3d4c5b6a',
-      sub: 'u-bruno',
-      name: 'Bruno Díaz',
-      role: 'VIEWER',
+      sub: 'u-ana',
+      name: 'Ana Torres',
+      role: 'OPERATOR',
       branch_id: 'sede-callao',
     });
     expect(within(panel).getByRole('switch', { name: 'UMS contratado' })).toHaveAttribute('aria-checked', 'false');
-    expect(within(panel).getByRole('list', { name: 'Funciones del manifiesto de MDM' })).toHaveTextContent(/Consultar Parties/u);
+    expect(within(panel).getByText('Rol de serie del manifiesto de MDM · predeterminado')).toBeInTheDocument();
 
-    const register = await screen.findByRole('button', { name: 'Nueva organización' });
-    expect(register).toHaveAttribute('aria-disabled', 'true');
-    expect(register).toHaveAccessibleDescription(/^Tu rol en Callao, Consulta \(VIEWER\), no incluye «Crear y editar Parties» \(PARTIES_EDIT\)\./u);
+    await user.click(within(panel).getByRole('link', { name: 'Ir a las sedes de Demo Logística' }));
+    expect(await screen.findByRole('button', { name: 'Abrir sede' })).not.toHaveAttribute('aria-disabled');
   });
 
-  it('Bruno con UMS edita las sedes (Analista de sedes); sin UMS, «Abrir sede» queda deshabilitada con el motivo', async () => {
+  it('Bruno con UMS edita las sedes (Analista de sedes); sin UMS su asignación queda suspendida y se queda sin MDM', async () => {
     const user = userEvent.setup();
     const panel = await startPrototype(user);
+    await user.selectOptions(within(panel).getByRole('combobox', { name: 'Persona' }), 'u-bruno');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bruno Díaz no tiene acceso a MDM' })).toBeInTheDocument();
+    expect(screen.getByText(/Sus asignaciones de MDM están suspendidas/u)).toBeInTheDocument();
+    expect(within(panel).getByText(/sus asignaciones están suspendidas/u)).toBeInTheDocument();
 
     await toggleUms(user, panel);
     expect(JSON.parse(tokenText(panel))).toMatchObject({ role: 'tr-analista-sedes', branch_id: 'sede-callao' });
@@ -64,9 +67,9 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
     expect(await screen.findByText('Lima Centro', { selector: 'td *, td, th *, th, p, span' })).toBeInTheDocument();
 
     await toggleUms(user, panel);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir sede' })).toHaveAttribute('aria-disabled', 'true'));
-    expect(screen.getByRole('button', { name: 'Abrir sede' })).toHaveAccessibleDescription(/no incluye «Editar sedes» \(BRANCHES_EDIT\)/u);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bruno Díaz no tiene acceso a MDM' })).toBeInTheDocument();
     expect(within(panel).getByText('Suspendida')).toBeInTheDocument();
+    expect(within(panel).getByText('Sin token: asignación suspendida')).toBeInTheDocument();
   });
 
   it('Carla en Paita con UMS es Auditor: consulta Parties sin poder crearlas', async () => {
@@ -74,11 +77,9 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
     const panel = await startPrototype(user);
 
     await user.selectOptions(within(panel).getByRole('combobox', { name: 'Persona' }), 'u-carla');
-    await user.selectOptions(within(panel).getByRole('combobox', { name: 'Sede' }), 'sede-paita');
-    expect(JSON.parse(tokenText(panel))).toMatchObject({ sub: 'u-carla', role: 'VIEWER', branch_id: 'sede-paita' });
-
     await toggleUms(user, panel);
-    expect(JSON.parse(tokenText(panel))).toMatchObject({ role: 'tr-auditor', branch_id: 'sede-paita' });
+    await user.selectOptions(within(panel).getByRole('combobox', { name: 'Sede' }), 'sede-paita');
+    expect(JSON.parse(tokenText(panel))).toMatchObject({ sub: 'u-carla', role: 'tr-auditor', branch_id: 'sede-paita' });
     const register = await screen.findByRole('button', { name: 'Nueva organización' });
     await waitFor(() => expect(register).toHaveAccessibleDescription(/^Tu rol en Paita, Auditor \(tr-auditor\), no incluye «Crear y editar Parties»/u));
   });

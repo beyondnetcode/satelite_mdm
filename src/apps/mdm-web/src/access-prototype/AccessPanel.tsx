@@ -2,7 +2,7 @@ import { Button, Icon, IconButton, SelectField, Switch, Tag, joinClasses } from 
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { DEMO_PEOPLE, DEMO_TENANT, MDM_FUNCTIONS, type DemoPerson } from './access-data.ts';
-import { assignmentsOf, functionsOf, issuedRole, mdmBranchesOf, resolveRole, type ResolvedRole, type SimulatedToken } from './access-model.ts';
+import { assignmentsOf, functionsOf, issuedRole, mdmBranchesOf, resolveRole, suspendedEverywhere, type ResolvedRole, type SimulatedToken } from './access-model.ts';
 import { DEMO_BRANCHES_PATH } from './demo-records.ts';
 import type { PrototypeChoice } from './prototype-session.ts';
 import { ACCESS_TEXTS as T } from './texts.ts';
@@ -63,11 +63,11 @@ function Choice({ person, token, umsContracted, onChoose }: Pick<AccessPanelProp
 }
 
 /** El token tal como lo recibe MDM: audiencia, tenant, persona, rol y sede. Sin permisos. */
-function TokenView({ person, token }: Pick<AccessPanelProps, 'person' | 'token'>) {
+function TokenView({ person, token, umsContracted }: Pick<AccessPanelProps, 'person' | 'token' | 'umsContracted'>) {
   return (
     <Section title={T.tokenHeading}>
       {token === null ? (
-        <p className="text-body-medium text-on-surface-variant">{T.noToken(person.fullName)}</p>
+        <p className="text-body-medium text-on-surface-variant">{T.noToken(person.fullName, suspendedEverywhere(person.userId, umsContracted))}</p>
       ) : (
         <figure className="flex flex-col gap-2">
           <figcaption className="sr-only">{T.tokenCaption}</figcaption>
@@ -163,7 +163,7 @@ function PerBranch({ person, token, umsContracted }: Pick<AccessPanelProps, 'per
         </thead>
         <tbody className="divide-y divide-outline-variant">
           {branches.map((branch) => {
-            const code = issuedRole(person.userId, branch.branchId, umsContracted) ?? '';
+            const code = issuedRole(person.userId, branch.branchId, umsContracted);
             const current = branch.branchId === token?.branch_id;
             return (
               <tr key={branch.branchId}>
@@ -178,7 +178,13 @@ function PerBranch({ person, token, umsContracted }: Pick<AccessPanelProps, 'per
                   </span>
                 </th>
                 <td className="py-2">
-                  {resolveRole(code)?.name ?? code} <span className="whitespace-nowrap text-on-surface-variant">({code})</span>
+                  {code === null ? (
+                    <span className="text-on-surface-variant">{T.noTokenHere}</span>
+                  ) : (
+                    <>
+                      {resolveRole(code)?.name ?? code} <span className="whitespace-nowrap text-on-surface-variant">({code})</span>
+                    </>
+                  )}
                 </td>
               </tr>
             );
@@ -240,7 +246,7 @@ export function AccessPanel(props: AccessPanelProps) {
         <p className="text-body-medium text-on-surface-variant">{T.panelSubtitle(DEMO_TENANT.displayName)}</p>
       )}
       <Choice {...props} />
-      <TokenView person={person} token={token} />
+      <TokenView person={person} token={token} umsContracted={umsContracted} />
       {token !== null && <Grants token={token} />}
       <PerBranch person={person} token={token} umsContracted={umsContracted} />
       <Assignments person={person} umsContracted={umsContracted} />

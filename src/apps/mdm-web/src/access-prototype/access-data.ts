@@ -9,8 +9,11 @@
 
 export const DEMO_TENANT = { tenantId: '4b7e2c1a-9d3f-4e8b-a6c5-1f2e3d4c5b6a', code: 'DEMO', displayName: 'Demo Logística' } as const;
 
-/** El rol que el token de MDM lleva por omisión: el predeterminado del manifiesto. */
-export const DEFAULT_ROLE = 'VIEWER';
+/**
+ * El rol que el token de MDM lleva por omisión: el predeterminado del manifiesto. Da todas las funciones: quien usa MDM sin UMS no
+ * tiene filtros funcionales (decisión del propietario del 2026-12-17, `AA-SSM-004` D-P1 de `satelite_ssm`).
+ */
+export const DEFAULT_ROLE = 'OPERATOR';
 
 export interface DemoBranch {
   readonly branchId: string;
@@ -70,8 +73,9 @@ export interface ManifestRole {
   readonly functions: readonly MdmFunctionCode[];
 }
 
-/** Roles de serie del manifiesto de MDM (`builtIn`). El primero, `VIEWER`, es el predeterminado. */
+/** Roles de serie del manifiesto de MDM (`builtIn`). El primero, `OPERATOR`, es el predeterminado. */
 export const BUILT_IN_ROLES: readonly ManifestRole[] = [
+  { code: 'OPERATOR', name: 'Operación completa', functions: ['PARTIES_VIEW', 'PARTIES_EDIT', 'BRANCHES_VIEW', 'BRANCHES_EDIT', 'DATA_EXPORT', 'AUDIT_VIEW'] },
   { code: 'VIEWER', name: 'Consulta', functions: ['PARTIES_VIEW', 'BRANCHES_VIEW'] },
   { code: 'EDITOR', name: 'Editor', functions: ['PARTIES_VIEW', 'PARTIES_EDIT', 'BRANCHES_VIEW', 'BRANCHES_EDIT'] },
   { code: 'ADMIN', name: 'Administrador MDM', functions: ['PARTIES_VIEW', 'PARTIES_EDIT', 'BRANCHES_VIEW', 'BRANCHES_EDIT', 'DATA_EXPORT', 'AUDIT_VIEW'] },
@@ -94,12 +98,9 @@ export interface GranularAssignment {
 
 /**
  * Asignaciones del nivel granular (persona + sede + rol), de la consola de UMS. Una por persona, sede y aplicación, porque el token
- * lleva un rol y una sede: «Ana, `ADMIN` en todas sus sedes» son tres, como cuentan también los prototipos de SSM y UMS (6 en total).
+ * lleva un rol y una sede (3 en total, como en el prototipo de SSM). Ana no tiene ninguna: el predeterminado ya le da todo.
  */
 export const GRANULAR_ASSIGNMENTS: readonly GranularAssignment[] = [
-  { userId: 'u-ana', branchId: 'sede-callao', role: 'ADMIN' },
-  { userId: 'u-ana', branchId: 'sede-lima', role: 'ADMIN' },
-  { userId: 'u-ana', branchId: 'sede-paita', role: 'ADMIN' },
   { userId: 'u-bruno', branchId: 'sede-callao', role: 'tr-analista-sedes' },
   { userId: 'u-carla', branchId: 'sede-lima', role: 'EDITOR' },
   { userId: 'u-carla', branchId: 'sede-paita', role: 'tr-auditor' },

@@ -15,11 +15,14 @@ export const ACCESS_TEXTS = {
   noBranches: 'Sin sedes: el nivel base no le da MDM.',
   ums: 'UMS contratado',
   umsOn: 'El token trae el rol que la consola de UMS asignó a la persona en esa sede.',
-  umsOff: 'Sin UMS, todos reciben el rol predeterminado del manifiesto (VIEWER) y las demás asignaciones quedan suspendidas.',
+  umsOff: 'Sin UMS, quien no tiene asignación recibe el rol predeterminado (Operación completa, con todas las funciones). Quien la tiene la conserva suspendida y se queda sin MDM en esa sede: bajar de nivel nunca amplía.',
   tokenHeading: 'Token de MDM',
   tokenNote: 'Lleva rol y sede, nunca permisos. Lo emite la UMS de plataforma, incluida para todo tenant.',
   tokenCaption: 'Contenido del token (simulado)',
-  noToken: (name: string) => `UMS no emite token de MDM para ${name}: su nivel base no le da MDM en ninguna sede.`,
+  noToken: (name: string, suspended: boolean) =>
+    suspended
+      ? `UMS no emite token de MDM para ${name}: sus asignaciones están suspendidas y el rol predeterminado le daría más de lo que tenía.`
+      : `UMS no emite token de MDM para ${name}: su nivel base no le da MDM en ninguna sede.`,
   grantsHeading: 'Lo que MDM concede al rol',
   roleBuiltIn: 'Rol de serie del manifiesto de MDM',
   roleDefault: 'Rol de serie del manifiesto de MDM · predeterminado',
@@ -42,7 +45,8 @@ export const ACCESS_TEXTS = {
   noAssignments: 'Sin asignaciones del nivel granular.',
   active: 'Vigente',
   suspended: 'Suspendida',
-  suspendedHelp: 'UMS no está contratado: la asignación se conserva, no se borra.',
+  suspendedHelp: 'UMS no está contratado: la asignación se conserva, no se borra, y en esa sede no hay token hasta que UMS se contrate de nuevo.',
+  noTokenHere: 'Sin token: asignación suspendida',
   defaultTag: 'Predeterminado',
   builtInTag: 'De serie',
   tenantTag: 'Propio del tenant',
@@ -54,7 +58,10 @@ export const ACCESS_TEXTS = {
     role === null ? `Tu rol en ${branch} no incluye «${label}» (${code}).` : `Tu rol en ${branch}, ${role.name} (${role.code}), no incluye «${label}» (${code}).`,
   askForRole: 'Pide a quien administra el acceso de tu empresa un rol con esa función en esta sede.',
   noAccessTitle: (name: string) => `${name} no tiene acceso a MDM`,
-  noAccessBody: 'Su nivel base (consola de SSM) no le da MDM en ninguna sede, así que UMS no emite token para MDM.',
+  noAccessBody: (suspended: boolean) =>
+    suspended
+      ? 'Sus asignaciones de MDM están suspendidas porque el tenant ya no tiene UMS, y el rol predeterminado le daría más de lo que tenía: UMS no emite token hasta que se contrate de nuevo.'
+      : 'Su nivel base (consola de SSM) no le da MDM en ninguna sede, así que UMS no emite token para MDM.',
   noAccessExit: 'Elige otra persona en «Mi acceso en MDM».',
   signOut: 'Salir del prototipo',
   entryTitle: 'Prototipo: niveles de acceso con UMS',

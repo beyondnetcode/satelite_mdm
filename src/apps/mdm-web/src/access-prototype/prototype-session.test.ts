@@ -42,7 +42,7 @@ describe('sesión del prototipo de niveles de acceso', () => {
   it('sin sede elegida, la primera de la persona; una sede ajena, también la primera', () => {
     const ana = prototypeSession({ person: person('u-ana'), branchId: null, umsContracted: false }, NOW);
     expect(tokenOf(ana)?.branch_id).toBe('sede-callao');
-    const bruno = prototypeSession({ person: person('u-bruno'), branchId: 'sede-paita', umsContracted: false }, NOW);
+    const bruno = prototypeSession({ person: person('u-bruno'), branchId: 'sede-paita', umsContracted: true }, NOW);
     expect(tokenOf(bruno)?.branch_id).toBe('sede-callao');
   });
 
@@ -69,13 +69,13 @@ describe('sesión del prototipo de niveles de acceso', () => {
     expect(readSettings(globalThis.sessionStorage)).toEqual({ umsContracted: false, panelOpen: false });
   });
 
-  it('entrar al prototipo abre a Bruno en Callao, sin UMS y con el panel abierto', () => {
+  it('entrar al prototipo abre a Ana en Callao, sin UMS, con el rol predeterminado y el panel abierto', () => {
     const opened: SuiteSession[] = [];
     startPrototype((session) => {
       opened.push(session);
     }, NOW);
     expect(opened.map((session) => tokenOf(session))).toEqual([
-      expect.objectContaining({ sub: 'u-bruno', role: 'VIEWER', branch_id: 'sede-callao' }),
+      expect.objectContaining({ sub: 'u-ana', role: 'OPERATOR', branch_id: 'sede-callao' }),
     ]);
     expect(readSettings(globalThis.sessionStorage)).toEqual({ umsContracted: false, panelOpen: true });
   });
