@@ -4,6 +4,7 @@ import type { MdmAction } from '../../domain/permissions.ts';
 import { canOpen } from '../mdm-access.ts';
 import { TAX_CATALOG_KIND_TEXTS } from '../features/tax-catalogs/texts.ts';
 import { useMdmSession } from '../../application/session-context.ts';
+import { useSystemSwitcher } from './suite-systems.ts';
 import { ORGANIZATIONS_TEXTS } from '../features/organizations/texts.ts';
 import { IDENTIFIER_SCHEME_TEXTS } from '../features/identifier-schemes/texts.ts';
 import { EXTERNAL_SYSTEM_TEXTS } from '../features/external-systems/texts.ts';
@@ -190,6 +191,7 @@ function studioLinkFor(can: (action: MdmAction) => boolean): { settingsLink?: { 
  */
 export function MdmShell({
   tenantName,
+  tenantCode,
   children,
 }: {
   /**
@@ -197,12 +199,16 @@ export function MdmShell({
    * unidad de negocio.
    */
   readonly tenantName: string;
+  /** Para la pista del tenant de los enlaces de «Cambiar de sistema». */
+  readonly tenantCode: string;
   readonly children: ReactNode;
 }) {
   const session = useMdmSession();
+  const systemSwitcher = useSystemSwitcher(tenantCode);
   return (
     <SystemFrame
       systemName="MDM"
+      systemSwitcher={systemSwitcher}
       destinations={destinationsFor(session.can)}
       signIn={{ fullName: session.displayName, roleLabel: session.roleLabel, site: tenantName, siteLabel: FRAME_TEXTS.tenant }}
       screenKey={mdmScreenKey}

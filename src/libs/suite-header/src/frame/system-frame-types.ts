@@ -21,6 +21,19 @@ export interface SignInDetails {
   readonly businessUnit?: BusinessUnitRef | null;
 }
 
+/** Un sistema al que se puede saltar desde la cabecera: código, nombre y la dirección de entrada, ya resuelta. */
+export interface SwitchableSystem {
+  readonly code: string;
+  readonly name: string;
+  readonly href: string;
+}
+
+export interface SystemSwitcher {
+  /** Dirección del inicio de la suite (S-02). */
+  readonly suiteHome: string;
+  readonly systems: readonly SwitchableSystem[];
+}
+
 export interface SystemFrameProps {
   /** Código corto del sistema montado («SIL», «MDM»): título de la barra y nombre de la navegación. */
   readonly systemName: string;
@@ -46,6 +59,11 @@ export interface SystemFrameProps {
    * cuando la pantalla oculta la marca de la barra con su propia cabecera.
    */
   readonly portalLink?: boolean;
+  /**
+   * «Cambiar de sistema» completo (D-037 de satelite_ssm): con él, el icono de apps abre el menú del portal —«Inicio de la
+   * suite» y los sistemas de la sesión— en lugar de ser solo el enlace «Ir al portal». Sin él, queda la forma degradada.
+   */
+  readonly systemSwitcher?: SystemSwitcher;
   /** Pie del contenido, dentro de `<main>`. */
   readonly footer?: ReactNode;
   /**

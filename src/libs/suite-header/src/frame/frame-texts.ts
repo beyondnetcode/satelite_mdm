@@ -7,6 +7,10 @@ export const FRAME_TEXTS = {
   collapseMenuShort: 'Plegar menú',
   expandMenu: 'Desplegar menú de navegación',
   portal: 'Ir al portal',
+  /** «Cambiar de sistema» (D-037 de satelite_ssm): el mismo menú que el portal. */
+  switcher: 'Cambiar de sistema',
+  suiteHome: 'Inicio de la suite',
+  currentSystem: 'Estás en este sistema',
   role: 'Rol:',
   site: 'Sede:',
   /** Para un sistema que se segmenta solo por tenant, como MDM (D-059). */

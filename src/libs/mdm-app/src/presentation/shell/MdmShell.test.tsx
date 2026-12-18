@@ -212,7 +212,8 @@ describe('Marco de MDM: el mismo riel que SIL (UI-MDM-001 §3.1, G-584)', () => 
     expect(within(header).getByText('MDM')).toBeInTheDocument();
     expect(within(header).getByText('Analista de datos maestros · Organización S.A.')).toBeInTheDocument();
     const order = [...header.querySelectorAll('a, button')].map((control) => control.getAttribute('aria-label') ?? control.textContent);
-    expect(order.slice(0, 2)).toEqual(['Ir al portal', 'Suite, inicio']);
+    // «Cambiar de sistema» como en el portal y UMS (D-037 de satelite_ssm), no el enlace degradado «Ir al portal».
+    expect(order.slice(0, 2)).toEqual(['Cambiar de sistema', 'Suite, inicio']);
     expect(order.at(-2)).toBe('Ayuda');
     expect(order.at(-1)).toMatch(/^Cuenta de /);
   });

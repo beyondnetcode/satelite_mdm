@@ -26,7 +26,7 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
   it('al entrar a MDM llega a «Servicios», con su rol en la cabecera', async () => {
     renderMdm({ path: '/mdm', role: ROLE });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
-    expect(screen.getByText(/^Responsable de servicios · Callao/)).toBeInTheDocument();
+    expect(screen.getByText('Responsable de servicios · Organización S.A.')).toBeInTheDocument();
   });
 
   it('la entrada de la suite (/mdm/organizaciones) lo lleva a «Servicios», no a una lista que no puede leer', async () => {

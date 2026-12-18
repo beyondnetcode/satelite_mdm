@@ -56,7 +56,7 @@ export default function MdmEntry({ context }: SystemEntryProps) {
         node={node}
         scope={scope}
       >
-        <MdmShell tenantName={context.session.tenant.name}>
+        <MdmShell tenantName={context.session.tenant.name} tenantCode={context.session.tenant.code}>
           <Suspense fallback={<PageLoading />}>
             <MdmRoutes />
           </Suspense>
