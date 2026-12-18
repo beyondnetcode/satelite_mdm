@@ -176,6 +176,15 @@ function destinationsFor(can: (action: MdmAction) => boolean): readonly SystemEn
 }
 
 /**
+ * El acceso a Studio de la cabecera, solo para quien puede abrirlo (G-699): la configuración de MDM si la lee, si no la marca;
+ * sin ninguna, no figura. Un enlace a una pantalla «Sin acceso» es enumerar lo que no se tiene.
+ */
+function studioLinkFor(can: (action: MdmAction) => boolean): { settingsLink?: { to: string; label: string } } {
+  const to = [CONFIGURATION_PATH, BRANDING_PATH].find((path) => canOpen(path, can));
+  return to === undefined ? {} : { settingsLink: { to, label: CONFIGURATION_TEXTS.headerLink } };
+}
+
+/**
  * Marco de MDM (UI-MDM-001 §3.1): el mismo marco común que SIL (`SystemFrame` de `@suite/header`, ADR-0245 D4.1),
  * con la cabecera de la suite y el riel de MDM (G-584). El riel solo lleva destinos: las acciones («Nueva
  * organización») van en el contexto de su pantalla. Sin pie institucional: pantallas densas, como SIL.
@@ -200,7 +209,7 @@ export function MdmShell({
       destinations={destinationsFor(session.can)}
       signIn={{ fullName: session.displayName, roleLabel: session.roleLabel, site, ...(businessUnit === undefined ? {} : { businessUnit }) }}
       screenKey={mdmScreenKey}
-      settingsLink={{ to: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.headerLink }}
+      {...studioLinkFor(session.can)}
     >
       {/* Centrada en la ventana, no en el hueco que deja el riel (G-803). */}
       <div className="w-full window-column-400">{children}</div>

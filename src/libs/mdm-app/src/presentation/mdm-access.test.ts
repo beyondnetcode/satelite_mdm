@@ -14,9 +14,10 @@ describe('qué direcciones abre cada acceso (G-163 de SSM)', () => {
   });
 
   it('la marca tiene su propia lectura, más específica que la configuración de MDM', () => {
-    const gated = gateByScopes((action) => can('CONSULTOR', action), ['mdm_ver_organizaciones.view', 'mdm_ver_tipos_de_rol.view']);
-    expect(canOpen('/mdm/configuracion', gated)).toBe(true);
-    expect(canOpen('/mdm/configuracion/marca', gated)).toBe(false);
+    // La marca se concede aparte (`mdm_ver_marca.view`); la configuración de MDM aún no la declara UMS, así que no se abre (G-699).
+    const gated = gateByScopes((action) => can('CONSULTOR', action), ['mdm_ver_organizaciones.view', 'mdm_ver_tipos_de_rol.view', 'mdm_ver_marca.view']);
+    expect(canOpen('/mdm/configuracion/marca', gated)).toBe(true);
+    expect(canOpen('/mdm/configuracion', gated)).toBe(false);
     expect(canOpen('/mdm/tipos-de-rol', gated)).toBe(true);
   });
 });
