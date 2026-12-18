@@ -9,7 +9,7 @@ public sealed class AuditEntryRecord
     public Guid Id { get; set; }
 
     /// <summary>Tenant de la suite del actor (ADR-0010); lo sella el <c>DbContext</c>.</summary>
-    public Guid OwnerTenantId { get; set; }
+    public Guid TenantId { get; set; }
 
     public string Action { get; set; } = string.Empty;
 

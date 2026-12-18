@@ -28,6 +28,8 @@ public sealed class JwtApiFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<ITenantReadStore>();
+            services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
+            services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();
             services.AddScoped<ITenantReadStore, FakeTenantReadStore>();
             services.RemoveAll<IConfigurationManager<JsonWebKeySet>>();
             services.AddSingleton(_issuer.CreateJwksManager());

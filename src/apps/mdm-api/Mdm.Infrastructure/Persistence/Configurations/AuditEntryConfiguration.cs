@@ -21,7 +21,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.HasKey(x => x.Id).HasName("PK_AuditEntries");
         builder.Property(x => x.Id).ValueGeneratedNever();
 
-        builder.Property(x => x.OwnerTenantId).IsRequired();
+        builder.Property(x => x.TenantId).IsRequired();
         builder.Property(x => x.Action).HasMaxLength(ActionLength).IsRequired();
         builder.Property(x => x.OrganizationId).IsRequired();
         builder.Property(x => x.ActorId).HasMaxLength(AuditColumns.ActorLength).IsRequired();
@@ -29,7 +29,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(x => x.OccurredAt).HasColumnType(AuditColumns.InstantType).IsRequired();
 
         // Historia de una organización dentro de su tenant, en orden cronológico.
-        builder.HasIndex(x => new { x.OwnerTenantId, x.OrganizationId, x.OccurredAt })
-            .HasDatabaseName("IX_AuditEntries_OwnerTenantId_OrganizationId_OccurredAt");
+        builder.HasIndex(x => new { x.TenantId, x.OrganizationId, x.OccurredAt })
+            .HasDatabaseName("IX_AuditEntries_TenantId_OrganizationId_OccurredAt");
     }
 }

@@ -1,3 +1,6 @@
+using System.Text.Json;
+using Doukast.Tenancy.Projection;
+using Microsoft.Extensions.DependencyInjection;
 using Testcontainers.MsSql;
 using Mdm.Infrastructure.Persistence;
 
@@ -31,6 +34,29 @@ public sealed class MdmApiFixture : IAsyncLifetime
     /// <summary>Portador a medida: p. ej. del tenant B, o sin un scope.</summary>
     public string Issue(TokenSpec spec) => _issuer.Issue(spec);
 
+    private long _sequence;
+
+    /// <summary>
+    /// Aplica un estado de <c>ssm.tenant.estado</c> a la proyección real, como lo haría el consumidor (D-033): sin él, el
+    /// guardia responde 403 a todo portador.
+    /// </summary>
+    public async Task ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            tenantId = tenant,
+            sequence = Interlocked.Increment(ref _sequence),
+            code = "T" + tenant.ToString("N")[..12].ToUpperInvariant(),
+            name = "Tenant " + tenant,
+            type = "EXTERNAL",
+            status,
+            entitlements = entitlements.Length == 0 ? ["MDM"] : entitlements,
+        });
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
+        await new TenantProjector<MdmDbContext>(context, "MDM", TimeProvider.System).ApplyAsync(Guid.NewGuid(), payload, CancellationToken.None);
+    }
+
     public async ValueTask InitializeAsync()
     {
         try
@@ -39,6 +65,8 @@ public sealed class MdmApiFixture : IAsyncLifetime
             await _container.StartAsync();
             _factory = new SqlApiFactory(_container.GetConnectionString(), _issuer);
             await MdmDatabaseMigrator.MigrateAsync(_factory.Services);
+            await ProjectTenantAsync(TestJwtIssuer.TenantA);
+            await ProjectTenantAsync(TestJwtIssuer.TenantB);
             IsAvailable = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

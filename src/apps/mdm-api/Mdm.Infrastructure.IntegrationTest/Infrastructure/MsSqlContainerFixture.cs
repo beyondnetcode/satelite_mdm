@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Doukast.Tenancy.Projection;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.MsSql;
 using Mdm.Infrastructure;
@@ -34,6 +36,11 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
             ConnectionString = _container.GetConnectionString();
             await using var context = CreateContext();
             await MdmDatabaseMigrator.MigrateAsync(context);
+            foreach (var tenant in ProjectedTenants)
+            {
+                await ProjectTenantAsync(tenant);
+            }
+
             IsAvailable = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -53,6 +60,36 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
 
     /// <summary>Tenant de la suite con el que trabajan las pruebas salvo que pidan otro (ADR-0010).</summary>
     public static readonly Guid DefaultTenant = Guid.Parse("a1a1a1a1-0000-0000-0000-00000000000a");
+
+    /// <summary>
+    /// Tenants que la proyección de SSM conoce al empezar (D-033): <c>Tenants.TenantId</c> es clave foránea a ella. Las
+    /// pruebas que usan otro tenant lo proyectan con <see cref="ProjectTenantAsync"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<Guid> ProjectedTenants =
+    [
+        DefaultTenant,
+        Guid.Parse("b2b2b2b2-0000-0000-0000-00000000000b"),
+        Guid.Parse("b3b3b3b3-0000-0000-0000-00000000000b"),
+    ];
+
+    private long _sequence;
+
+    /// <summary>Aplica un estado de <c>ssm.tenant.estado</c> como lo haría el consumidor (sin tenant de petición).</summary>
+    public async Task<ProjectionOutcome> ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            tenantId = tenant,
+            sequence = Interlocked.Increment(ref _sequence),
+            code = "T" + tenant.ToString("N")[..12].ToUpperInvariant(),
+            name = "Tenant " + tenant,
+            type = "EXTERNAL",
+            status,
+            entitlements = entitlements.Length == 0 ? ["MDM"] : entitlements,
+        });
+        await using var context = new MdmDbContext(Options());
+        return await new TenantProjector<MdmDbContext>(context, "MDM", TimeProvider.System).ApplyAsync(Guid.NewGuid(), payload, CancellationToken.None);
+    }
 
     /// <summary>
     /// Un contexto nuevo (cada uno con su propio rastreo, como dos solicitudes distintas) que actúa en nombre

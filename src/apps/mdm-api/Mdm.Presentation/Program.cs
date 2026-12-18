@@ -1,3 +1,4 @@
+using Doukast.Tenancy.Projection;
 using Mdm.Application;
 using Mdm.Infrastructure;
 using Mdm.Presentation.Endpoints.Health;
@@ -26,6 +27,8 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseMdmTransportHardening();
 app.UseAuthentication();
+// D-033: el tenant del portador debe operar en la suite (activo o en prueba, con MDM contratado) según la proyección de SSM.
+app.UseTenantProjectionGuard();
 // Después de autenticar: el cupo es por sujeto y tenant del portador (MDM-SEC-07).
 app.UseRateLimiter();
 app.UseAuthorization();

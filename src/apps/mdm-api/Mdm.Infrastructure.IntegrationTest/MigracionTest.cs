@@ -19,9 +19,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(2);
+        applied.Should().HaveCount(3);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_AislamientoPorTenantYAuditoria");
+        applied.Last().Should().EndWith("_ProyeccionDelTenantDeSsm");
         history.Should().Equal("mdm");
     }
 
@@ -52,9 +52,10 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         indexes.Should().Contain(
             "UX_Tenants_Code", "UX_Tenants_CompanyReference", "UX_TenantBranches_TenantId_Code",
             "IX_Tenants_StatusId_Code", "IX_BranchLifecycleEntries_BranchId_OccurredAt",
-            "IX_Tenants_OwnerTenantId_Code", "IX_AuditEntries_OwnerTenantId_OrganizationId_OccurredAt");
+            "IX_Tenants_TenantId_Code", "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code");
         constraints.Should().Contain(
-            "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId");
+            "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
+            "FK_Tenants_tenant_TenantId");
     }
 
     [Fact]

@@ -103,11 +103,12 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(4);
+        foreignKeys.Should().HaveCount(5);
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
-            "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId");
+            "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
+            "FK_Tenants_tenant_TenantId");
     }
 
     [Fact]
@@ -118,7 +119,8 @@ public sealed class MdmModelTest : IDisposable
         var checkNames = Model.GetEntityTypes().SelectMany(e => e.GetCheckConstraints()).Select(c => c.Name!).ToList();
 
         indexNames.Should().OnlyContain(n => n.StartsWith("UX_", StringComparison.Ordinal) || n.StartsWith("IX_", StringComparison.Ordinal));
-        keyNames.Should().OnlyContain(n => n.StartsWith("PK_", StringComparison.Ordinal));
+        // AK_: la clave alterna de la proyección del tenant (SsmTenantParentId), principal de la FK de Tenants (D-033).
+        keyNames.Should().OnlyContain(n => n.StartsWith("PK_", StringComparison.Ordinal) || n.StartsWith("AK_", StringComparison.Ordinal));
         checkNames.Should().NotBeEmpty().And.OnlyContain(n => n.StartsWith("CK_", StringComparison.Ordinal));
     }
 

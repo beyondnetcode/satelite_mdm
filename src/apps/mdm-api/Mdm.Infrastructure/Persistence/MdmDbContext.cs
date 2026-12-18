@@ -1,3 +1,4 @@
+using Doukast.Tenancy.Projection;
 using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Common;
 using Mdm.Infrastructure.Persistence.Configurations;
@@ -21,6 +22,10 @@ namespace Mdm.Infrastructure.Persistence;
 /// con <c>BranchId</c>. Sin sede el filtro no restringe nada; nunca amplía lo que deja ver el de tenant. La
 /// organización (<c>Tenants</c>) es de nivel tenant y no lo lleva. Al guardar, con sede seleccionada, no se
 /// modifica ni se borra la fila de otra sede.</para>
+///
+/// <para><b>Proyección del tenant de SSM (D-033).</b> Las tablas <c>tenant</c> y <c>tenant_inbox</c> las escribe solo el
+/// consumidor de <c>ssm.tenant.estado</c>, que trabaja sin tenant de petición. Una petición con tenant no las puede modificar.
+/// <c>Tenants.TenantId</c> es clave foránea a <c>tenant.SsmTenantParentId</c>.</para>
 ///
 /// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> o de
 /// <c>BranchLifecycleEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de llegar al motor.</para>
@@ -111,12 +116,23 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration(new TenantBranchConfiguration());
         modelBuilder.ApplyConfiguration(new BranchLifecycleEntryConfiguration());
         modelBuilder.ApplyConfiguration(new AuditEntryConfiguration());
+        modelBuilder.ApplyTenantProjection(Schema);
+
+        // D-033: la organización solo existe para un tenant que la suite conoce. Sin borrado en cascada: SSM nunca
+        // borra un tenant, lo cancela.
+        modelBuilder.Entity<TenantRecord>()
+            .HasOne<TenantProjection>()
+            .WithMany()
+            .HasForeignKey(t => t.TenantId)
+            .HasPrincipalKey(p => p.SsmTenantParentId)
+            .HasConstraintName("FK_Tenants_tenant_TenantId")
+            .OnDelete(DeleteBehavior.NoAction);
 
         // ADR-0010 capa 1: el mismo filtro en toda tabla, por la columna propia o por la organización.
-        modelBuilder.Entity<TenantRecord>().HasQueryFilter(TenantFilter, t => t.OwnerTenantId == CurrentTenantId);
-        modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(TenantFilter, b => b.Tenant!.OwnerTenantId == CurrentTenantId);
+        modelBuilder.Entity<TenantRecord>().HasQueryFilter(TenantFilter, t => t.TenantId == CurrentTenantId);
+        modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(TenantFilter, b => b.Tenant!.TenantId == CurrentTenantId);
         modelBuilder.Entity<BranchLifecycleEntryRecord>().HasQueryFilter(TenantFilter, e => Tenants.Any(t => t.Id == e.TenantId));
-        modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(TenantFilter, a => a.OwnerTenantId == CurrentTenantId);
+        modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(TenantFilter, a => a.TenantId == CurrentTenantId);
 
         // Sede opcional: se suma al de tenant (AND) donde los datos tienen sede. Sin sede seleccionada, pasa todo.
         // La auditoría sin BranchId es de nivel organización y sigue visible.
@@ -136,7 +152,7 @@ public sealed class MdmDbContext : DbContext
         var branch = CurrentBranchId;
         foreach (var entry in ChangeTracker.Entries())
         {
-            if (entry.State is EntityState.Unchanged or EntityState.Detached)
+            if (entry.State is EntityState.Unchanged or EntityState.Detached || IsProjectionWrite(entry.Entity, tenant))
             {
                 continue;
             }
@@ -151,21 +167,46 @@ public sealed class MdmDbContext : DbContext
                 throw new InvalidOperationException("No hay tenant en la petición: no se escribe en el maestro.");
             }
 
-            switch (entry.Entity)
-            {
-                case TenantRecord record:
-                    record.OwnerTenantId = Stamp(entry.State, record.OwnerTenantId, tenant);
-                    break;
-                case AuditEntryRecord audit:
-                    audit.OwnerTenantId = Stamp(entry.State, audit.OwnerTenantId, tenant);
-                    break;
-                case TenantBranchRecord branchRecord when entry.State != EntityState.Added && branch is { } selected && branchRecord.Id != selected:
-                    // Defensa en profundidad: la aplicación ya responde 404 a una mutación sobre otra sede.
-                    throw new InvalidOperationException("La sede no es la seleccionada en la petición: no se escribe.");
-                default:
-                    break;
-            }
+            StampOrReject(entry, tenant, branch);
         }
+    }
+
+    /// <summary>Sella el tenant de una fila nueva o comprueba el de una existente, y que la sede sea la seleccionada.</summary>
+    private static void StampOrReject(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, Guid tenant, Guid? branch)
+    {
+        switch (entry.Entity)
+        {
+            case TenantRecord record:
+                record.TenantId = Stamp(entry.State, record.TenantId, tenant);
+                break;
+            case AuditEntryRecord audit:
+                audit.TenantId = Stamp(entry.State, audit.TenantId, tenant);
+                break;
+            case TenantBranchRecord branchRecord when entry.State != EntityState.Added && branch is { } selected && branchRecord.Id != selected:
+                // Defensa en profundidad: la aplicación ya responde 404 a una mutación sobre otra sede.
+                throw new InvalidOperationException("La sede no es la seleccionada en la petición: no se escribe.");
+            default:
+                break;
+        }
+    }
+
+    /// <summary>
+    /// ¿Es una fila de la proyección del tenant? Solo el consumidor, que no tiene tenant de petición, la escribe (D-033):
+    /// con tenant de petición se rechaza.
+    /// </summary>
+    private static bool IsProjectionWrite(object entity, Guid tenant)
+    {
+        if (entity is not (TenantProjection or ProcessedTenantMessage))
+        {
+            return false;
+        }
+
+        if (tenant != Guid.Empty)
+        {
+            throw new InvalidOperationException("La proyección del tenant solo la escribe el consumidor de SSM.");
+        }
+
+        return true;
     }
 
     /// <summary>Lo nuevo toma el tenant de la petición; lo existente debe ser ya de ese tenant.</summary>

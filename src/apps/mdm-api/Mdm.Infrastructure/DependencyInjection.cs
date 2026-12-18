@@ -1,3 +1,4 @@
+using Doukast.Tenancy.Projection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +56,9 @@ public static class DependencyInjection
         services.AddScoped<ITenantReadStore, TenantReadStore>();
         services.AddScoped<IAuditTrail, SqlServerAuditTrail>();
         services.TryAddSingleton(TimeProvider.System);
+
+        // Proyección del tenant de SSM (D-033): lectura siempre; consumidor solo con TenantProjection:BootstrapServers.
+        services.AddTenantProjection<MdmDbContext>(configuration);
         return services;
     }
 }

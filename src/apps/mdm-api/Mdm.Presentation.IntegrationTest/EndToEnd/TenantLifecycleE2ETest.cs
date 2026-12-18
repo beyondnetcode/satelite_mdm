@@ -95,7 +95,7 @@ public sealed class TenantLifecycleE2ETest(MdmApiFixture fixture) : EndToEndTest
         var trail = await AuditTrailOfAsync(org);
         trail.Select(a => (a.Action, a.Reason)).Should().Equal(
             ("tenant.created", null), ("tenant.suspended", "mantenimiento"), ("tenant.activated", null));
-        trail.Should().OnlyContain(a => a.OwnerTenantId == TestJwtIssuer.TenantA && a.ActorId == "usuario-de-prueba");
+        trail.Should().OnlyContain(a => a.TenantId == TestJwtIssuer.TenantA && a.ActorId == "usuario-de-prueba");
     }
 
     [Fact]

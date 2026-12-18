@@ -28,7 +28,7 @@ public sealed class AislamientoYAuditoriaTest
     private static TenantRecord NewRecord(Guid owner = default) => new()
     {
         Id = Guid.NewGuid(),
-        OwnerTenantId = owner,
+        TenantId = owner,
         Code = "ORG_" + Guid.NewGuid().ToString("N")[..6],
         Name = "Organización de prueba",
         OrganizationTypeId = 1,
@@ -126,7 +126,7 @@ public sealed class AislamientoYAuditoriaTest
 
         var sql = context.Tenants.ToQueryString();
 
-        sql.Should().Contain("[OwnerTenantId] = @");
+        sql.Should().Contain("[TenantId] = @");
         sql.Should().Contain(TenantA.ToString(), "el tenant viaja como parámetro de la consulta");
     }
 
@@ -178,7 +178,7 @@ public sealed class AislamientoYAuditoriaTest
     public void Un_asiento_de_auditoria_no_se_modifica()
     {
         using var context = ContextFor(TenantA);
-        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), OwnerTenantId = TenantA, Action = "tenant.suspended", ActorId = "prueba" };
+        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "tenant.suspended", ActorId = "prueba" };
         context.AuditEntries.Attach(entry);
         entry.Reason = "reescrito";
 
@@ -191,7 +191,7 @@ public sealed class AislamientoYAuditoriaTest
     public void Un_asiento_de_auditoria_no_se_borra()
     {
         using var context = ContextFor(TenantA);
-        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), OwnerTenantId = TenantA, Action = "tenant.archived", ActorId = "prueba" };
+        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "tenant.archived", ActorId = "prueba" };
         context.AuditEntries.Attach(entry);
         context.AuditEntries.Remove(entry);
 

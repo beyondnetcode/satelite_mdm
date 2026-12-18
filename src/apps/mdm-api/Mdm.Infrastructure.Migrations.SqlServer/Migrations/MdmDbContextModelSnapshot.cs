@@ -23,6 +23,67 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Doukast.Tenancy.Projection.ProcessedTenantMessage", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ProcessedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("tenant_inbox", "mdm");
+                });
+
+            modelBuilder.Entity("Doukast.Tenancy.Projection.TenantProjection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<bool>("IsEntitled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long>("SourceSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("SsmTenantParentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTimeOffset>("SyncedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("SsmTenantParentId")
+                        .HasName("AK_tenant_SsmTenantParentId");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("tenant", "mdm");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AuditEntryRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -47,18 +108,18 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<Guid>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<Guid>("OwnerTenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<string>("Reason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("Id")
                         .HasName("PK_AuditEntries");
 
-                    b.HasIndex("OwnerTenantId", "OrganizationId", "OccurredAt")
-                        .HasDatabaseName("IX_AuditEntries_OwnerTenantId_OrganizationId_OccurredAt");
+                    b.HasIndex("TenantId", "OrganizationId", "OccurredAt")
+                        .HasDatabaseName("IX_AuditEntries_TenantId_OrganizationId_OccurredAt");
 
                     b.ToTable("AuditEntries", "mdm");
                 });
@@ -213,14 +274,14 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<int>("OrganizationTypeId")
                         .HasColumnType("int");
 
-                    b.Property<Guid>("OwnerTenantId")
-                        .HasColumnType("uniqueidentifier");
-
                     b.Property<Guid?>("ParentTenantId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("StatusId")
                         .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset(3)");
@@ -248,11 +309,11 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasIndex("ParentTenantId")
                         .HasDatabaseName("IX_Tenants_ParentTenantId");
 
-                    b.HasIndex("OwnerTenantId", "Code")
-                        .HasDatabaseName("IX_Tenants_OwnerTenantId_Code");
-
                     b.HasIndex("StatusId", "Code")
                         .HasDatabaseName("IX_Tenants_StatusId_Code");
+
+                    b.HasIndex("TenantId", "Code")
+                        .HasDatabaseName("IX_Tenants_TenantId_Code");
 
                     b.ToTable("Tenants", "mdm", t =>
                         {
@@ -302,6 +363,14 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasForeignKey("ParentTenantId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_Tenants_ParentTenantId");
+
+                    b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .HasPrincipalKey("SsmTenantParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Tenants_tenant_TenantId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>
