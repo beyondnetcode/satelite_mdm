@@ -274,12 +274,14 @@ export function DateField({
           </IconButton>
         </div>
         {!modal && dockedOpen && (
+          // Selector acoplado de M3 (md.comp.date-picker.docked): contenedor `surface-container-high`,
+          // forma `corner-large` (16 dp, `rounded-lg`) y elevación `level3`; el modal usa `ModalDialog`.
           <div
             ref={revealWhenShown}
             id={panelId}
             role="dialog"
             aria-label={UI_TEXTS.date.picker(label)}
-            className="absolute top-full left-0 z-30 mt-1 w-80 menu-max-width rounded-xl bg-surface-container-high p-3 shadow-level-2"
+            className="absolute top-full left-0 z-30 mt-1 w-80 menu-max-width rounded-lg bg-surface-container-high p-3 shadow-level-3"
           >
             <Calendar
               label={label}

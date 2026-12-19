@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.2-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.3-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-001`
@@ -299,6 +299,17 @@ Se derivan de las capas de [UI-SIL-001 §3.9](especificacion-ui-sistema-diseno-s
 | `ActionMenu` (elemento) | `on-surface` sobre `surface-container` | Capa | Capa + anillo | Capa | Texto 38 % + `reason` visible como segunda línea | — |
 | `Tag` | — | — | — | — | — | No interactiva: sin capa ni foco |
 
+**Selector de fecha acoplado** (`DateField` desde `medium`). Sigue los tokens del componente `md.comp.date-picker.docked` de M3 ([`_md-comp-date-picker-docked.scss`](https://github.com/material-components/material-web/blob/main/tokens/versions/v0_192/_md-comp-date-picker-docked.scss) de Material Web, consultado el 2026-12-18):
+
+| Token de M3 | Valor de M3 | Implementación en `src/libs/ui-suite/src/DateField.tsx` |
+| :--- | :--- | :--- |
+| `container-color` | `surface-container-high` | `bg-surface-container-high` |
+| `container-shape` | `corner-large` (16 dp) | `rounded-lg` (`--md-sys-shape-corner-lg`, 1rem) |
+| `container-elevation` | `level3` | `shadow-level-3` |
+| `container-width` × `container-height` | 360 × 456 dp | 320 dp de ancho (`w-80`) con días de 40 dp: diferencia pendiente ([G-719](../../GAPS.md)) |
+
+En `compact` el selector es modal y usa `ModalDialog` (forma `radius-xl`, `shadow-level-3`), como los diálogos de §3.5. La prueba «el selector acoplado lleva los tokens de M3» de `src/libs/ui-suite/src/fields-m3.test.tsx` guarda la forma, la elevación y el color ([G-366](../../GAPS-backlog.md)).
+
 ### 4.2 Estados de carga, error, vacío, sin permiso y solo lectura
 
 | Componente clave | Cargando | Error | Vacío | Sin permiso | Solo lectura |
@@ -468,6 +479,7 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango G-580 a G-589 (este documen
 
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
+| 0.2.3 | 2026-12-18 | Agente `organizacion-dev-frontend` | §4.1 suma los tokens del selector de fecha acoplado de M3 (`surface-container-high`, `corner-large`, `level3`); el panel de `DateField` pasa de `rounded-xl` y `shadow-level-2` a `rounded-lg` y `shadow-level-3`; cierra [G-366](../../GAPS-backlog.md) y registra [G-719](../../GAPS.md) por el tamaño del contenedor |
 | 0.2.2 | 2026-12-18 | Agente `organizacion-dev-frontend` | §7.1 suma DV-05: el paso de 2 dp del interruptor como excepción declarada a la escala de 4 dp, acotada por `GRID_EXCEPTIONS` de `hygiene.test.ts`; cierra [G-600](../../GAPS-backlog.md) |
 | 0.2.1 | 2026-12-18 | Agente `organizacion-dev-frontend` | §5: `ui-sil` ya no existe y las rutas pasan a `src/libs/ui-suite`. §5.1 suma `SecondaryTabs` (promovido de `mdm-app` en `@suite/ui` 1.15.0), `Checkbox`, `RadioGroup` y los controles de selección de M3 `CheckboxControl` y `RadioControl` (G-365), y la búsqueda en el servidor de `MasterDataField`; §5.3 marca como hechos esos cuatro componentes y §7.3 cierra [G-586](../../GAPS-backlog.md) |
 | 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | §3.1: el riel suma el destino «Tipos de rol» (`list_alt`). §3.7 nueva: anatomía de P-MDM-04 «Tipos de rol» (D-046) por tamaño de ventana, con tabla, tarjetas, etiqueta de estado activo e inactivo, formulario de alta y edición y confirmaciones de desactivar y reactivar; sin tokens ni componentes nuevos |
