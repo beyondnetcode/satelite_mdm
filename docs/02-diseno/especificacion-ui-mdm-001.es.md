@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.1-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.2-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-001`
@@ -433,6 +433,7 @@ Criterios **binarios** (se cumple o no) que concretan [UX-MDM-001 §7](./especif
 | DV-02 | `success` y `warning` son colores personalizados provisionales | Paleta de ADR-0228 §2.6 (`Borrador`) | Heredada ([G-123](../../GAPS.md), [G-231](../../GAPS.md)); MDM los usa en `ready` y `attention` |
 | DV-03 | El aviso de organización archivada usa `InlineNotice` `neutral` (`surface-container-low`) en lugar de `surface-container-highest` | UX-MDM-001 §5.4 | El componente compartido define una sola superficie neutra; añadir una variante sería un token de uso nuevo sin necesidad: la distinción la dan el icono y el texto. Se propone corregir UX en su próxima versión (**SUPUESTO [SU-UI-MDM-04](#72-supuestos)**) |
 | DV-04 | La etiqueta `outline` cambia su borde a `on-secondary-container` sobre fila seleccionada | UI-SIL-001 §4.8 | Contraste 2,95:1 en oscuro (§2.6); [G-582](../../GAPS.md) |
+| DV-05 | El interruptor (`Switch` de `ui-suite`) usa un paso de 2 dp (`px-0.5`, el relleno entre el borde de la pista y el asa) | Escala de espaciado de 4 dp (§1, reglas heredadas) | Es la geometría de M3, no una medida propia: pista de 52 × 32 dp con borde de 2 dp y asa de 16 dp en reposo y de 24 dp activa, que solo encajan con pasos de 2 dp. La excepción es única y declarada: `GRID_EXCEPTIONS` de `src/libs/ui-tokens/src/hygiene.test.ts` exime solo `libs/ui-suite/src/Switch.tsx` y la prueba de la rejilla sigue rechazando pasos de 2 dp en cualquier otro archivo ([G-600](../../GAPS-backlog.md)) |
 
 No hay desviaciones de M3 propias de MDM: forma, elevación, movimiento y tipografía se usan como en el sistema compartido. La forma expresiva de M3 Expressive no se adopta, como en SIL ([G-237](../../GAPS.md)).
 
@@ -467,6 +468,7 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango G-580 a G-589 (este documen
 
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
+| 0.2.2 | 2026-12-18 | Agente `organizacion-dev-frontend` | §7.1 suma DV-05: el paso de 2 dp del interruptor como excepción declarada a la escala de 4 dp, acotada por `GRID_EXCEPTIONS` de `hygiene.test.ts`; cierra [G-600](../../GAPS-backlog.md) |
 | 0.2.1 | 2026-12-18 | Agente `organizacion-dev-frontend` | §5: `ui-sil` ya no existe y las rutas pasan a `src/libs/ui-suite`. §5.1 suma `SecondaryTabs` (promovido de `mdm-app` en `@suite/ui` 1.15.0), `Checkbox`, `RadioGroup` y los controles de selección de M3 `CheckboxControl` y `RadioControl` (G-365), y la búsqueda en el servidor de `MasterDataField`; §5.3 marca como hechos esos cuatro componentes y §7.3 cierra [G-586](../../GAPS-backlog.md) |
 | 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | §3.1: el riel suma el destino «Tipos de rol» (`list_alt`). §3.7 nueva: anatomía de P-MDM-04 «Tipos de rol» (D-046) por tamaño de ventana, con tabla, tarjetas, etiqueta de estado activo e inactivo, formulario de alta y edición y confirmaciones de desactivar y reactivar; sin tokens ni componentes nuevos |
 | 0.1.2 | 2026-10-24 | aarroyo, con el agente `organizacion-dev-frontend` | §3.1, §3.2 y §3.6: MDM ya tiene riel. Usa el marco común `SystemFrame` de `suite-header`, el mismo que SIL (decisión del propietario dentro de ADR-0245 D4.1): riel con «Organizaciones» y el FAB «Nueva organización» solo para analista y responsable; P-MDM-01 deja de pintar su propio FAB. Sustituye a SU-UI-MDM-03 y cierra G-584 |
