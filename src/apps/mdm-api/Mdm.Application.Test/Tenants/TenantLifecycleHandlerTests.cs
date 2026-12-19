@@ -56,6 +56,19 @@ public sealed class ActivateTenantHandlerTest : MutationHandlerTestBase<Activate
 
     protected override Task<Result<long>> SendAsync(ActivateTenantCommand command) =>
         new ActivateTenantCommandHandler(Executor).Handle(command, CancellationToken.None);
+
+    [Fact]
+    public async Task El_motivo_de_la_reactivacion_queda_en_la_pista_de_auditoria()
+    {
+        var tenant = TenantMother.Suspended();
+        Returns(tenant);
+
+        var result = await SendAsync(new ActivateTenantCommand(tenant.TenantId.GetValue(), tenant.Version, "Deuda saldada"));
+
+        result.IsSuccess.Should().BeTrue(result.Error);
+        Appended.Should().ContainSingle().Which.Should().Be(new AuditEntry(
+            AuditActions.TenantActivated, tenant.TenantId.GetValue(), null, TenantMother.ActorName, "Deuda saldada"));
+    }
 }
 
 public sealed class ArchiveTenantHandlerTest : MutationHandlerTestBase<ArchiveTenantCommand>

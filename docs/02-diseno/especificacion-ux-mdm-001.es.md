@@ -625,7 +625,7 @@ Wireframe `expanded`:
 | D-MDM-13 Suspender organización | Sin campos: diálogo básico que enumera lo que queda deshabilitado | — | `party.already_suspended`, `412` | Aviso de suspendida en la ficha (§5.4) |
 | D-MDM-14 La organización cambió | Aviso en línea `error-container` dentro del formulario abierto, con «Recargar y revisar» y «Descartar mis cambios» | — | `412` `precondition.failed` | Flujo de [§4.6](#46-conflicto-412-por-versión-y-recuperación): el borrador se conserva sobre los datos nuevos |
 
-**Confirmaciones terminales** (D-MDM-08 a D-MDM-12). Diálogo básico con título en forma de pregunta, cuerpo que dice el efecto y que **no se deshace**, campo de motivo (opcional) **solo donde el contrato lo recibe** —P-10, P-15 y R-04 llevan `reason`; P-05, P-07, P-22 y X-04 no tienen cuerpo—, de modo que archivar, cerrar, suspender y desvincular no piden motivo hasta que el contrato lo admita (precisa [SU-MDM-04](#8-supuestos-y-gaps); [G-331](../../GAPS.md)), fecha cuando el endpoint la admite y dos botones: «Cancelar» (botón de texto, con el foco inicial) y la acción con el verbo exacto (botón relleno con `error`). No se pide escribir el nombre para confirmar: la acción no borra datos y queda en el historial. Textos en §6.2.
+**Confirmaciones terminales** (D-MDM-08 a D-MDM-12). Diálogo básico con título en forma de pregunta, cuerpo que dice el efecto y que **no se deshace**, campo de motivo (opcional) **solo donde el contrato lo recibe** —P-10, P-15 y R-04 llevan `reason`; P-05, P-07, P-22 y X-04 no tienen cuerpo—, de modo que archivar, cerrar, suspender y desvincular no piden motivo hasta que el contrato lo admita (precisa [SU-MDM-04](#8-supuestos-y-gaps); [G-714](../../GAPS.md)), fecha cuando el endpoint la admite y dos botones: «Cancelar» (botón de texto, con el foco inicial) y la acción con el verbo exacto (botón relleno con `error`). No se pide escribir el nombre para confirmar: la acción no borra datos y queda en el historial. Textos en §6.2.
 
 | ID | Fecha | Prerrequisito visible en el diálogo |
 | :--- | :--- | :--- |
@@ -877,7 +877,7 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](es
 | SU-MDM-01 | Las cuatro personas de uso (analista, responsable de MDM, integrador del ERP, consultor) y su frecuencia | §2.1 | [G-560](../../GAPS.md), [G-543](../../GAPS.md) |
 | SU-MDM-02 | La matriz rol × acción: acciones terminales (archivar, cerrar, terminar, vencer) solo para el responsable; referencias externas solo para el integrador | §2.2 | [G-560](../../GAPS.md), [G-314](../../GAPS.md), [G-536](../../GAPS.md) |
 | SU-MDM-03 | Las fechas de vigencia se muestran y se escriben como fecha local de `America/Lima`, sin hora, y «hasta» es inclusivo | US-MDM-007, 008, 011 | [G-575](../../GAPS.md) |
-| SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-331](../../GAPS.md) |
+| SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-714](../../GAPS.md) |
 | SU-MDM-05 | Tras `409` `party.identifier.duplicate`, la UI localiza la existente con una búsqueda exacta por identificador (P-01) | §4.2, US-MDM-003 | [G-562](../../GAPS.md) |
 | SU-MDM-06 | La recuperación del `412` es manual: se conserva el borrador, se recarga y el usuario reaplica | §4.6, US-MDM-013 | [G-563](../../GAPS.md) |
 | SU-MDM-07 | **Retirado (2026-12-18).** Sistema, instancia y tipo de objeto ya no son texto libre: se eligen del catálogo de sistemas externos C-09 a C-13 del contrato 0.6.0 | §4.5, US-MDM-012 | [G-564](../../GAPS.md) (cerrado) |
@@ -892,7 +892,7 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](es
 | SU-MDM-16 | El rol, la relación o el establecimiento con el que choca un `409` se identifica con los datos de la ficha cargada | §5.6, §6.1 | [G-567](../../GAPS.md) |
 | SU-MDM-17 | `SyncFailed` se muestra sin causa ni acción de reintento | §5.4 | [G-568](../../GAPS.md) |
 
-**Precisión de SU-MDM-04 (parte B).** El contrato solo recibe `reason` en P-10, P-15 y R-04; archivar, cerrar, suspender y desvincular no tienen cuerpo, así que la UI no pide motivo en ellos hasta que el contrato lo admita ([G-331](../../GAPS.md)).
+**Precisión de SU-MDM-04 (parte B).** El contrato solo recibe `reason` en P-10, P-15 y R-04; archivar, cerrar, suspender y desvincular no tienen cuerpo, así que la UI no pide motivo en ellos hasta que el contrato lo admita ([G-714](../../GAPS.md)).
 
 ### 8.2 Gaps propuestos
 

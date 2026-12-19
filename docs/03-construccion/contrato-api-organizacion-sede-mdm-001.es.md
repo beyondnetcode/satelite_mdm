@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.4.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.4.1-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Sistema:** MDM, con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
@@ -117,7 +117,7 @@ Todos responden además `401` sin portador válido. `Location` apunta a E-02 o a
 
 **Cuerpo de un alta correcta.** E-03 y E-10 responden `201` con `{ "id": "…", "version": 1 }`: el identificador del recurso creado y la versión de la organización, que también viaja como `ETag`.
 
-**Acciones.** Las acciones de organización (E-05 a E-07) y de sede (E-12 a E-14) aceptan un cuerpo opcional `{ "reason": "…" }`. En las de **sede** el motivo (hasta 500 caracteres tras recortar; más es `400` `validation.reason_too_long`) va a la bitácora. En las de **organización** el cuerpo se acepta pero **se ignora**: los comandos no lo llevan ([G-331](../../GAPS.md)).
+**Acciones.** Las acciones de organización (E-05 a E-07) y de sede (E-12 a E-14) aceptan un cuerpo opcional `{ "reason": "…" }`. En ambas el motivo (hasta 500 caracteres tras recortar; más es `400` `validation.failed` con `validation.reason_too_long` en `errors`) se guarda recortado en el asiento de la pista de auditoría de solo inserción de la acción (`tenant.suspended`, `tenant.activated`, `tenant.archived` y los de sede); sin motivo, o en blanco, el asiento lo deja vacío ([G-331](../../GAPS.md)).
 
 **Alta duplicada.** Un `POST` cuyo `code` ya existe responde `409` sin `Location` del recurso existente ([G-332](../../GAPS.md)).
 
@@ -207,6 +207,7 @@ Content-Type: application/problem+json
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
+| 0.4.1 | 2026-12-18 | aarroyo | El `reason` de las acciones de organización (E-05 a E-07) ya no se ignora: queda recortado en la pista de auditoría, como el de sede ([G-331](../../GAPS.md)) |
 | 0.4.0 | 2026-12-18 | aarroyo | Sin filtro por sede: se retiran `X-Branch-Id`, `validation.branch_id_invalid` y `auth.branch_forbidden`; el alcance es solo el tenant ([D-059](../../DECISIONS.md#decisiones-locales)) |
 | 0.3.0 | 2026-12-16 | aarroyo | Alcance por tenant del portador y sede opcional con `X-Branch-Id`: `400` `validation.branch_id_invalid` y `403` `auth.branch_forbidden` ([D-058](../../DECISIONS.md#decisiones-locales), [G-665](../../GAPS.md)) |
 | 0.2.0 | 2026-10-21 | aarroyo | Alineado con el comportamiento real del código: catálogo de `code` completo y sin los códigos de transición genéricos, `If-Match` mal formado como `400`, política de estado de la organización sobre sus sedes, cuerpo `{id, version}` del alta, `reason` ignorado en organización, instantes con milisegundos, longitudes reales de `code` y `companyReference` ([G-328](../../GAPS.md), [G-331](../../GAPS.md), [G-332](../../GAPS.md)) |
