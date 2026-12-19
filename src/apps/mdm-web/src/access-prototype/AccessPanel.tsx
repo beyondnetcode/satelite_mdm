@@ -153,10 +153,10 @@ function PerBranch({ person, token, umsContracted }: Pick<AccessPanelProps, 'per
       <table className="w-full text-left text-body-medium">
         <thead className="text-label-medium text-on-surface-variant">
           <tr>
-            <th scope="col" className="py-1 font-medium">
+            <th scope="col" className="py-1 text-label-medium">
               {T.branchColumn}
             </th>
-            <th scope="col" className="py-1 font-medium">
+            <th scope="col" className="py-1 text-label-medium">
               {T.roleColumn}
             </th>
           </tr>
