@@ -186,6 +186,8 @@ gate_node() {
   instalar_node || return 1
   # Los proyectos .NET (tag runtime:dotnet) tienen sus propios gates arriba: aquí no se repiten.
   ( cd src && npx nx run-many -t typecheck lint test build --exclude='tag:runtime:dotnet' --output-style=static ) || return 1
+  # Presupuesto de bundle sobre el dist/ que acaba de dejar el build (ADR-0109 P-FE-09, G-687).
+  ( cd src && npm run --silent bundle:check ) || return 1
   # Pruebas de los scripts del build (chunks huérfanos de build-seguro, G-696).
   node --test scripts/*.test.mjs
 }
