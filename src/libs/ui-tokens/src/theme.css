@@ -154,6 +154,44 @@
   }
 }
 
+/* Indicador de un destino del riel contraído (UI-SIL-001 §4.2): el enlace ocupa los 80 dp del destino y el indicador
+   de 56 dp va dentro. Los estados del enlace (hover, foco y pulsado) se pintan en el indicador, y el anillo de foco del
+   teclado también: se dibuja alrededor del indicador, no del rectángulo del enlace, que no lo lleva. Mismo color,
+   grosor y separación que el anillo global (WCAG 2.4.7); solo cambia el elemento que lo dibuja. */
+@utility state-layer-indicator {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+  }
+  :where(a, button):has(> &):focus-visible {
+    outline: none;
+  }
+  @media (hover: hover) {
+    :where(a, button):hover > &::before {
+      opacity: var(--md-sys-state-hover-state-layer-opacity);
+    }
+  }
+  :where(a, button):focus-visible > & {
+    outline: var(--md-comp-focus-ring-width) solid var(--md-sys-color-secondary);
+    outline-offset: var(--md-comp-focus-ring-offset);
+  }
+  :where(a, button):focus-visible > &::before {
+    opacity: var(--md-sys-state-focus-state-layer-opacity);
+  }
+  :where(a, button):active > &::before {
+    opacity: var(--md-sys-state-pressed-state-layer-opacity);
+  }
+}
+
 /* Asa del interruptor de M3: halo de 40 dp centrado en el asa (de 16 o 24 dp) con la capa de estado del botón que la
    contiene; el color es el del asa (`currentColor`: `primary` activo, `on-surface` inactivo). */
 @utility state-layer-handle {

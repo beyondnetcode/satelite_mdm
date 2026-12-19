@@ -13,12 +13,14 @@ export type { SystemDestination, SystemEntry, SystemGroup, SystemGroupItem, Syst
  * Un destino del riel (UI-SIL-001 §4.2). Contraído (riel de 96 dp, plegado o en `medium`): de 80 dp de ancho y **solo
  * el icono** de 24 dp, sin etiqueta visible (D-080), dentro del indicador de 56 × 56 dp (`full`) que se rellena de
  * `primary-container` en el seleccionado (píldora del panel de Google Drive, D-055); el seleccionado se distingue por la forma del indicador, no solo por
- * color. El nombre queda como nombre accesible y en el tooltip, como el FAB de icono. Expandido (menú de 256 dp, D-994,
+ * color. Los estados del enlace (hover, foco, pulsado) y el anillo de foco del teclado se pintan en el indicador (G-601).
+ * El nombre queda como nombre accesible y en el tooltip, como el FAB de icono. Expandido (menú de 256 dp, D-994,
  * al modo de Google Drive): píldora de 32 dp con forma `full`, icono de 20 dp y etiqueta en una sola línea; si no cabe,
  * se trunca y el nombre completo sigue siendo el nombre accesible y el `title`.
  */
 function destinationStyles(expanded: boolean, active: boolean, withIcon = true): string {
-  if (!expanded) return 'group flex w-20 cursor-pointer justify-center py-1 outline-offset-0';
+  // Contraído, el enlace no lleva capa de estado ni anillo propios: los pinta su indicador (`state-layer-indicator`).
+  if (!expanded) return 'flex w-20 cursor-pointer justify-center py-1';
   return joinClasses(
     'state-layer flex h-nav-item cursor-pointer items-center gap-3 rounded-full pr-3 text-label-large whitespace-nowrap',
     // Sin icono (un hijo de grupo), el texto se alinea con el de los destinos que lo llevan: 12 + 20 + 12 dp.
@@ -58,7 +60,7 @@ function DestinationContent({ expanded, active, icon, label }: ContentProps) {
   return (
     <span
       className={joinClasses(
-        'state-layer flex size-14 items-center justify-center rounded-full',
+        'state-layer-indicator flex size-14 items-center justify-center rounded-full',
         active ? 'bg-primary-container text-on-primary-container' : 'text-on-surface-variant',
       )}
     >

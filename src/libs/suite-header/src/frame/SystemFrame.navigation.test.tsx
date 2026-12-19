@@ -20,6 +20,19 @@ describe('SystemFrame: destinos activos y grupos del riel', () => {
     expect(within(rail).getByRole('link', { name: 'Organizaciones' })).not.toHaveAttribute('aria-current');
   });
 
+  it('contraído (medium): los estados y el anillo de foco del destino se pintan en su indicador, no en el enlace (G-601)', () => {
+    renderFrame({ width: WIDTHS.medium });
+    const rail = screen.getByRole('navigation', { name: 'Navegación de MDM' });
+    const destinations = [...rail.querySelectorAll('li a')];
+    expect(destinations.length).toBeGreaterThan(1);
+    for (const link of destinations) {
+      expect(link.className).not.toMatch(/(?<![\w-])(?:state-layer|outline-[\w-]+)(?![\w-])/);
+      const indicator = link.firstElementChild;
+      expect(indicator).toHaveClass('state-layer-indicator', 'size-14', 'rounded-full');
+    }
+    expect(within(rail).getByRole('link', { name: 'Organizaciones' }).firstElementChild).toHaveClass('bg-primary-container');
+  });
+
   describe('destinos agrupados (NavGroup)', () => {
     const GROUPED: Partial<SystemFrameProps> = {
       destinations: [

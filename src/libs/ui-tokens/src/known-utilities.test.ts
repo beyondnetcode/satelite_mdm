@@ -54,6 +54,8 @@ function loadStylesheet(id: string, base: string): Promise<{ path: string; base:
 interface Detector {
   /** Los tokens con forma de utilidad que Tailwind no genera, dentro de un fragmento de código. */
   unknownIn(source: string): string[];
+  /** El CSS que Tailwind genera para una clase, o `null` si no la genera. */
+  cssOf(token: string): string | null;
 }
 
 async function loadDetector(): Promise<Detector> {
@@ -88,6 +90,7 @@ async function loadDetector(): Promise<Detector> {
     return bare.includes('-') && roots.has(bare.split('-')[0] ?? '');
   };
   return {
+    cssOf: (token) => system.candidatesToCss([token])[0] ?? null,
     unknownIn(source) {
       const found: string[] = [];
       for (const match of source.matchAll(/(className=)?(?:'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\]*)`)/g)) {
@@ -118,6 +121,16 @@ describe('el detector de utilidades inexistentes', () => {
   it('acepta las utilidades del tema, las propias de `theme.css`, los modificadores y las variables', () => {
     const valid = `<div className="grid gap-4 medium:grid-cols-2 shadow-level-2 rounded-md bg-primary/8 state-layer target-48 w-(--mdm-establishment-list-width) group" />`;
     expect(detector.unknownIn(valid)).toEqual([]);
+  });
+
+  it('`state-layer-indicator` pinta en el indicador los estados y el anillo de foco del enlace que lo contiene (G-601)', () => {
+    // Tailwind devuelve la regla anidada (`&` es el indicador); el anidamiento lo aplana Lightning CSS al compilar.
+    const css = (detector.cssOf('state-layer-indicator') ?? '').replace(/\s+/g, ' ');
+    expect(css).toContain(':where(a, button):has(> &):focus-visible { outline: none; }');
+    expect(css).toContain(':where(a, button):focus-visible > & { outline: var(--md-comp-focus-ring-width) solid var(--md-sys-color-secondary); outline-offset: var(--md-comp-focus-ring-offset); }');
+    expect(css).toContain(':where(a, button):hover > &::before { opacity: var(--md-sys-state-hover-state-layer-opacity); }');
+    expect(css).toContain(':where(a, button):focus-visible > &::before { opacity: var(--md-sys-state-focus-state-layer-opacity); }');
+    expect(css).toContain(':where(a, button):active > &::before { opacity: var(--md-sys-state-pressed-state-layer-opacity); }');
   });
 
   it('no confunde textos, identificadores ni nombres de eventos con clases', () => {
