@@ -78,7 +78,7 @@ function Field({ label, children }: { readonly label: string; readonly children:
 function TenantDataPanel({ tenant }: { readonly tenant: Tenant }) {
   const organization = tenant.organization;
   return (
-    <dl className="grid gap-4 sm:grid-cols-2">
+    <dl className="grid gap-4 medium:grid-cols-2">
       <Field label={T.code}>{tenant.code}</Field>
       <Field label={T.name}>{tenant.name}</Field>
       <Field label={T.identifier}>
@@ -108,7 +108,7 @@ function TenantDataPanel({ tenant }: { readonly tenant: Tenant }) {
           </Link>
         )}
       </Field>
-      <div className="flex flex-col gap-1 text-body-medium text-on-surface-variant sm:col-span-2">
+      <div className="flex flex-col gap-1 text-body-medium text-on-surface-variant medium:col-span-2">
         <span>
           {T.created}
           <AuditStamp at={tenant.createdAt} by={tenant.createdBy} />
