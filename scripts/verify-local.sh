@@ -55,13 +55,22 @@ gate_secrets_full() {   # todo el árbol de trabajo; el rango empujado lo cubre 
 # El feed corporativo de NuGet (GitHub Packages) exige credencial (NuGet.Config, S-43: no se versiona).
 # Si no viene por variable de entorno, se toma en memoria de la sesión de `gh`, que necesita el scope
 # read:packages; nunca se escribe en disco ni se imprime.
+# Sin credencial no se aborta: el paquete puede estar ya en la caché local de NuGet. Se avisa una vez,
+# para que un 401 posterior de la restauración no se confunda con un fallo del código (G-319).
 credencial_nuget() {
   [ -n "${NuGetPackageSourceCredentials_shells:-}" ] && return 0
-  command -v gh >/dev/null || return 0
-  local usuario token
-  usuario="$(gh api user --jq .login 2>/dev/null)" || return 0
-  token="$(gh auth token 2>/dev/null)" || return 0
-  [ -n "$usuario" ] && [ -n "$token" ] && export NuGetPackageSourceCredentials_shells="Username=${usuario};Password=${token}"
+  local usuario="" token=""
+  if command -v gh >/dev/null; then
+    usuario="$(gh api user --jq .login 2>/dev/null)" || usuario=""
+    token="$(gh auth token 2>/dev/null)" || token=""
+  fi
+  if [ -n "$usuario" ] && [ -n "$token" ]; then
+    export NuGetPackageSourceCredentials_shells="Username=${usuario};Password=${token}"
+  elif [ -z "${AVISO_CREDENCIAL_NUGET:-}" ]; then
+    AVISO_CREDENCIAL_NUGET=1
+    echo "  ⚠ Sin credencial para el feed «shells» (NuGetPackageSourceCredentials_shells ni sesión de gh):" >&2
+    echo "    si Unimar.Shells.* no está en la caché, la restauración fallará con 401. Ver CONTRIBUTING.md, paso 6." >&2
+  fi
   return 0
 }
 
@@ -106,6 +115,7 @@ gate_solucion_completa() {   # ningún .csproj fuera de la solución de su app: 
 
 gate_build() {          # build .NET con SonarAnalyzer y TreatWarningsAsErrors (S-37)
   sin_solucion && return 0
+  credencial_nuget       # la restauración del build también lee el feed «shells» (modos fast y build)
   local sln
   for sln in "${SOLUCIONES[@]}"; do
     dotnet build "$sln" --nologo -v q || return 1
@@ -130,6 +140,7 @@ _dotnet_test_mtp() { # _dotnet_test_mtp <csproj> <suelo>: dotnet test MTP con su
 
 gate_tests_dotnet() {   # unitarias + integración en proceso (WebApplicationFactory, sin Docker)
   sin_solucion && return 0
+  credencial_nuget       # modo tests-dotnet suelto: dotnet test restaura desde el feed «shells»
   # El suelo es el recuento medido; se revisa AL ALZA con el recuento, nunca a la baja sin ficha en GAPS.md.
   # Todo proyecto de prueba de la app debe tener suelo: uno sin declarar es una prueba que ninguna puerta corre.
   local sln app suelos csproj proyecto suelo

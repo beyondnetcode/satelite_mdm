@@ -60,6 +60,13 @@ Este repositorio es un **satélite** de [`organizacion_arch`](https://github.com
    bash scripts/verify-local.sh prepush        # la pipeline local completa que corre el pre-push
    ```
 
+   **Credencial del feed de NuGet «shells».** `Unimar.Shells.Net.*` se restaura desde GitHub Packages ([`src/nuget.config`](./src/nuget.config)), que exige un token con el scope `read:packages`. El token **no se versiona** (S-43); se provisiona una vez por máquina de una de estas dos formas:
+
+   - **Sesión de `gh` (recomendada).** `gh auth login` y, si el token no trae el scope, `gh auth refresh -s read:packages`. `verify-local.sh` toma usuario y token de `gh` en memoria (`credencial_nuget`) en los gates `deps`, `build` y `tests-dotnet`; nunca los escribe en disco ni los imprime.
+   - **Variable de entorno.** `export NuGetPackageSourceCredentials_shells="Username=<usuario-github>;Password=<token-read-packages>"` en la sesión del shell (no en un archivo del repositorio). Si está definida, tiene prioridad sobre `gh`.
+
+   Sin ninguna de las dos, el script avisa con «⚠ Sin credencial para el feed «shells»» y sigue: si el paquete ya está en la caché local de NuGet, la puerta pasa; si no, `dotnet restore` falla con **401** y la puerta queda roja por un motivo ajeno al código. Ese rojo se corrige provisionando el token, no tocando el código.
+
 7. **Hook de pre-commit.** No se activa al clonar: git se niega por diseño a ejecutar la configuración de un repositorio ajeno. Una vez por clon:
 
    ```bash
