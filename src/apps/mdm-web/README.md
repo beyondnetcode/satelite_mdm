@@ -15,6 +15,12 @@ npx nx run-many -t typecheck lint test build
 npx nx run mdm-web:e2e                    # Playwright + axe en compact, medium y expanded
 ```
 
+Para reproducir el CI en local sin pasos manuales ([G-272](../../../GAPS.md)):
+
+- **`npm ci`, no `npm install`**, también sobre un `node_modules` previo: instala exactamente el `package-lock.json` (con `npm install` llegó a faltar `@nx/eslint-plugin`, que sí está en el lockfile).
+- **Navegador de los E2E:** `npx playwright install chromium` descarga el Chromium de Playwright. Donde no se pueden descargar navegadores, `PW_CHANNEL=msedge` (o `chrome`) usa el instalado en el equipo: `PW_CHANNEL=msedge npx nx run mdm-web:e2e`. Sin la variable se usa el Chromium de Playwright, como en el CI.
+- **Pruebas en paralelo:** cada proyecto guarda la caché de Vitest aparte (`node_modules/.vitest-cache/<proyecto>`, ver [`vitest.config.ts`](../../vitest.config.ts)), así que `npx nx run-many -t test` en paralelo no choca con `ENOTEMPTY`.
+
 ## Usuarios de prueba
 
 Cada persona es de un tenant, con el mismo usuario que en la suite ([D-056](../../../DECISIONS.md#decisiones-locales)); el menú «Usuarios de prueba» del acceso muestra solo las del tenant elegido y el acceso rechaza a las de otro. No hay clave: no hay autenticación real hasta integrar UMS ([G-124](../../../GAPS.md)).
