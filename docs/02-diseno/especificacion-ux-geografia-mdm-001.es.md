@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.1-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UX-MDM-002`
@@ -11,7 +11,7 @@
 > **Deriva de:** [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) (RF-GEO-001 a RF-GEO-020)
 > **Estado:** Borrador. Alcance, personas, historias, flujos, pantallas, microcopy y accesibilidad en un solo documento.
 > **Decisiones que respeta:** [D-047](../../DECISIONS.md#decisiones-locales) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo canónico INEI, países ISO 3166-1 alfa-2, lugares de comercio UN/LOCODE, sucesiones e importaciones con revisión humana, uso interno por licencia, responsable del catálogo); modelo en [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local del ADR-0266 del núcleo, `Aceptado`), decisiones D1 a D12.
-> **Contrato:** [API-MDM-003 — contrato de la API de geografía](../03-construccion/contrato-api-geografia-mdm-003.es.md), en redacción en paralelo. Esta especificación no depende de su detalle: nombra las operaciones por lo que hacen y deja los códigos de error al contrato.
+> **Contrato:** [API-MDM-003 — contrato de la API de geografía](../03-construccion/contrato-api-geografia-mdm-003.es.md). Por [D-049](../../DECISIONS.md#decisiones-locales), **donde esta especificación y el contrato discrepan, manda el contrato**; desde la v0.2.0 el ciclo del lote, las diferencias que exigen decisión, el rechazo de una diferencia, el catálogo cambiado (`geo.import.stale`), los estados de la sucesión, la revisión de direcciones afectadas y su permiso siguen API-MDM-003 y [UI-MDM-002](./especificacion-ui-geografia-mdm-001.es.md) ([G-635](../../GAPS.md)). Los códigos de error concretos los fija el contrato.
 > **Patrones que hereda:** [UX-MDM-001](./especificacion-ux-mdm-001.es.md) (personas, reglas de diálogos, confirmaciones, `412`, adaptación por tamaño, accesibilidad).
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
@@ -62,10 +62,14 @@ Describe **qué hace cada persona de uso** con el catálogo geográfico dentro d
 | Mantener la escalera de niveles de un país | Sí | No | No |
 | Alta y edición de zonas postales | Sí | Sí | No |
 | Preparar una importación (subir, ver diferencias) | Sí | Sí | No |
-| Aprobar o rechazar diferencias y aplicar una importación | Sí, si no la preparó ([G-629](../../GAPS.md)) | No | No |
+| Decidir las diferencias que lo exigen y aplicar una importación | Sí, si no la preparó ([G-629](../../GAPS.md)) | No | No |
+| Descartar un lote en revisión (con motivo) | Sí | No | No |
 | Proponer una sucesión | Sí | Sí | No |
 | Aprobar o rechazar una sucesión | Sí, si no la propuso ([G-629](../../GAPS.md)) | No | No |
-| Revisar una a una las direcciones afectadas | Sí | Sí | No |
+| Ver las direcciones afectadas y su progreso | Sí | Sí | Sí |
+| Revisar una a una las direcciones afectadas | Sí | No | No |
+
+Las filas de importación, sucesión y direcciones afectadas siguen los tres permisos de [API-MDM-003 §8.2](../03-construccion/contrato-api-geografia-mdm-003.es.md#82-autorización-tres-permisos): subir un lote y proponer una sucesión piden `geo.maintain`; decidir diferencias, aprobar, rechazar o descartar y **resolver direcciones afectadas** piden `geo.approve`, que en la matriz solo tiene el responsable.
 
 ## 3. Historias de usuario
 
@@ -217,11 +221,12 @@ Como **analista de datos maestros**, quiero subir la publicación de una fuente 
 - **Dado** que subo un archivo, **cuando** lo registro, **entonces** debo indicar fuente, versión, fecha de corte del dato y licencia; sin licencia confirmada, el lote queda marcado de uso interno.
 - **Dado** el lote procesado, **cuando** abro la revisión, **entonces** veo altas, cambios, bajas y sucesiones propuestas con sus totales; cada cambio muestra el valor vigente y el propuesto lado a lado.
 - **Dado** una baja propuesta, **cuando** la veo, **entonces** se presenta como «Desactivar» o «Pasar a histórico», nunca como borrar.
-- **Dado** que soy el responsable y no preparé el lote, **cuando** marco cada diferencia como aprobada o rechazada (con motivo al rechazar), **entonces** «Aplicar importación» se habilita solo cuando no queda ninguna pendiente.
-- **Dado** que aplico, **cuando** termina, **entonces** veo cuántas diferencias se aplicaron y cuántas se rechazaron, y el lote queda en el historial con quién y cuándo; una sucesión propuesta por el lote pasa a «Sucesiones» como propuesta, no aprobada.
-- **Dado** que el catálogo cambió mientras revisaba, **cuando** aplico, **entonces** las diferencias afectadas vuelven a «Pendiente» con el aviso de por qué.
+- **Dado** el lote en revisión, **cuando** lo abro, **entonces** solo **exigen decisión** las bajas, las sucesiones propuestas y los cambios que tocan un código canónico o un nombre oficial; las demás diferencias se ven como «No requiere decisión», sin botones.
+- **Dado** que soy el responsable y no preparé el lote, **cuando** apruebo o rechazo cada diferencia que exige decisión, **entonces** «Aplicar importación» se habilita solo cuando no queda ninguna pendiente. Rechazar una diferencia la **excluye** del lote y no pide motivo: el contrato no lo guarda; el motivo se pide al **descartar el lote** entero.
+- **Dado** que aplico, **cuando** termina, **entonces** veo cuántas diferencias se aplicaron y cuántas se rechazaron, y el lote queda en el historial con quién y cuándo; una sucesión propuesta por el lote pasa a «Sucesiones» como propuesta, no aprobada. Si alguna diferencia no pudo aplicarse, el lote queda «Aplicado con errores» y cada una se marca «No se aplicó» con su causa.
+- **Dado** que el catálogo cambió mientras revisaba, **cuando** aplico, **entonces** leo que las diferencias ya no valen y que debo **subir de nuevo el archivo** para recalcularlas; el lote no se aplica.
 
-Sostén: RF-GEO-008, RF-GEO-020; RN-GEO-05, 11; D10; [D-048](../../DECISIONS.md#decisiones-locales) (3) y (5). Revisión por diferencia y regeneración ante cambios: **SUPUESTO [SU-GEO-10](#81-supuestos)**.
+Sostén: RF-GEO-008, RF-GEO-020; RN-GEO-05, 11; D10; [D-048](../../DECISIONS.md#decisiones-locales) (3) y (5); [API-MDM-003 §3.8](../03-construccion/contrato-api-geografia-mdm-003.es.md#38-importaciones) (IM-05 a IM-07, `geo.import.not_reviewed`, `geo.import.stale`). Revisión por diferencia: **SUPUESTO [SU-GEO-10](#81-supuestos)**.
 
 ### US-GEO-013 — Proponer y aprobar una sucesión territorial
 
@@ -236,14 +241,14 @@ Sostén: RF-GEO-009, RF-GEO-010; RN-GEO-01, 03; D6; [D-048](../../DECISIONS.md#d
 
 ### US-GEO-014 — Revisar una a una las direcciones afectadas
 
-Como **analista de datos maestros**, quiero decidir dirección por dirección a qué lugar pasa, para que quede constancia de quién lo decidió.
+Como **responsable del catálogo geográfico**, quiero decidir dirección por dirección a qué lugar pasa, para que quede constancia de quién lo decidió. El analista y la consulta ven la lista y su progreso en lectura.
 
 - **Dado** una sucesión aprobada, **cuando** abro «Direcciones afectadas», **entonces** veo cada dirección con su organización o establecimiento, su texto y el lugar de origen, y el progreso («12 de 40 revisadas»).
-- **Dado** una dirección, **cuando** la reviso, **entonces** elijo uno de los sucesores, «Mantener en el lugar de origen» (solo si sigue vigente) o «Dejar pendiente», con nota opcional; no hay preselección.
+- **Dado** una dirección, **cuando** la reviso, **entonces** elijo uno de los sucesores o «Mantener en el lugar de origen» (solo si sigue vigente), con un motivo opcional que se guarda con la decisión; no hay preselección. «Dejar pendiente» **no guarda nada**: cierra la revisión de esa dirección y pasa a la siguiente, que sigue «Pendiente».
 - **Dado** que confirmo, **cuando** se guarda, **entonces** la siguiente pendiente se abre y el foco va a ella; no existe «Aplicar a todas».
 - **Dado** que el lugar de una dirección cambió por otra vía, **cuando** confirmo, **entonces** recibo el aviso de conflicto (`412`) y la dirección se recarga.
 
-Sostén: RF-GEO-010; RN-GEO-03; D6; [D-048](../../DECISIONS.md#decisiones-locales) (3). [G-617](../../GAPS.md) se cerró con D-048 (hay revisión), pero no nombra quién revisa ([P-GEO-08](../01-concepcion/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)): que lo hagan analista y responsable es **SUPUESTO [SU-GEO-02](#81-supuestos)**. El coste con muchas direcciones sigue abierto ([G-630](../../GAPS.md)).
+Sostén: RF-GEO-010; RN-GEO-03; D6; [D-048](../../DECISIONS.md#decisiones-locales) (3); [API-MDM-003 §3.5](../03-construccion/contrato-api-geografia-mdm-003.es.md#35-sucesiones-territoriales) (SU-07 admite `Reassign` y `Keep` con `reason`, permiso `geo.approve`). [G-617](../../GAPS.md) se cerró con D-048 (hay revisión), pero no nombra quién revisa ([P-GEO-08](../01-concepcion/fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)): que sea el responsable sigue el contrato y los nombres de rol son **SUPUESTO [SU-GEO-02](#81-supuestos)** ([G-622](../../GAPS.md)). El coste con muchas direcciones sigue abierto ([G-630](../../GAPS.md)).
 
 ### US-GEO-015 — Elegir el lugar de una dirección
 
@@ -538,21 +543,22 @@ flowchart TD
 
 ### 4.5 Importar un catálogo con revisión de diferencias
 
-Tres capas de [D10](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d10): aterrizaje, revisión y canónico. La UI muestra el estado del lote en cada paso.
+Tres capas de [D10](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d10): aterrizaje, revisión y canónico. La UI muestra el estado del lote en cada paso. Los siete estados visibles agrupan los nueve de `ImportStatus` del contrato como en [UI-MDM-002 §2.5](./especificacion-ui-geografia-mdm-001.es.md#25-importación-lote): «Procesando» (`Received`, `Parsing`), «En revisión», «Con error», «Aplicando» (`Approved`, `Applying`), «Aplicado», «Aplicado con errores» y «Descartado» (`Rejected`).
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Subido: Analista sube archivo con fuente, versión, fecha de corte y licencia
-    Subido --> Procesando
+    [*] --> Procesando: Analista sube archivo con fuente, versión, fecha de corte y licencia
     Procesando --> ConError: archivo ilegible o de otra fuente
     Procesando --> EnRevision: diferencias calculadas
-    EnRevision --> EnRevision: responsable aprueba o rechaza cada diferencia
+    EnRevision --> EnRevision: responsable decide las diferencias que lo exigen
+    EnRevision --> EnRevision: el catálogo cambió (409), subir de nuevo el archivo
     EnRevision --> Aplicando: Aplicar, sin pendientes
     Aplicando --> Aplicado
-    Aplicando --> EnRevision: el catálogo cambió y hay diferencias por revisar de nuevo
-    EnRevision --> Descartado: Descartar lote
+    Aplicando --> AplicadoConErrores: alguna diferencia no se aplicó
+    EnRevision --> Descartado: Descartar lote con motivo
     ConError --> [*]
     Aplicado --> [*]
+    AplicadoConErrores --> [*]
     Descartado --> [*]
 ```
 
@@ -568,19 +574,22 @@ sequenceDiagram
     UI-->>A: Avisará al terminar; puede salir de la pantalla
     API-->>UI: Lote En revisión con totales
     R->>UI: Abre la revisión (P-GEO-07)
-    loop Cada diferencia
-        R->>UI: Aprobar o Rechazar con motivo
-        UI->>API: Decisión de la diferencia
+    loop Cada diferencia que exige decisión
+        R->>UI: Aprobar o Rechazar
+        UI->>API: Decisión de la diferencia (Accept o Exclude)
         API-->>UI: Pendientes restantes
     end
     R->>UI: Aplicar importación (D-GEO-08)
     UI->>API: Aplicar con la versión del lote
-    alt Aplicado
-        API-->>UI: Aplicadas, rechazadas, sucesiones propuestas creadas
+    alt Aplicado o Aplicado con errores
+        API-->>UI: Aplicadas, rechazadas, no aplicadas, sucesiones propuestas creadas
         UI-->>R: Resumen y enlace a Sucesiones
-    else 412 o diferencias regeneradas
-        API-->>UI: Conflicto
-        UI-->>R: Diferencias afectadas vuelven a Pendiente con su motivo
+    else 409 el catálogo cambió
+        API-->>UI: Conflicto (geo.import.stale)
+        UI-->>R: Subir de nuevo el archivo para recalcular las diferencias
+    else 412 el lote cambió
+        API-->>UI: Conflicto de versión
+        UI-->>R: Recargar y revisar (D-GEO-13)
     else 403 preparó el lote
         API-->>UI: Prohibido
         UI-->>R: Otra persona responsable debe aprobarlo
@@ -589,7 +598,7 @@ sequenceDiagram
 
 ### 4.6 Proponer y aprobar una sucesión con revisión de direcciones
 
-Ninguna dirección se reasigna sola ([D-048](../../DECISIONS.md#decisiones-locales) (3), [D6](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d6)): aprobar produce la lista, y cada dirección se decide por separado.
+Ninguna dirección se reasigna sola ([D-048](../../DECISIONS.md#decisiones-locales) (3), [D6](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md#d6)): aprobar produce la lista, y el responsable decide cada dirección por separado. La sucesión tiene los estados del contrato (Propuesta, Aprobada mientras se aplica, Aplicada, Rechazada); el avance de las direcciones es progreso, no un estado más.
 
 ```mermaid
 flowchart TD
@@ -605,11 +614,11 @@ flowchart TD
     I --> J{"Decisión de la persona"}
     J -->|"Pasar a un sucesor"| K["Guardar con quién y cuándo"]
     J -->|"Mantener en el origen, si sigue vigente"| K
-    J -->|"Dejar pendiente con nota"| H
+    J -->|"Dejar pendiente: no guarda nada"| I
     K -->|"412: la dirección cambió"| L["Aviso; recargar la dirección y decidir de nuevo"]
     L --> I
     K -->|"Quedan pendientes"| I
-    K -->|"Ninguna pendiente"| M["Sucesión Revisada: todas las direcciones decididas"]
+    K -->|"Ninguna pendiente"| M["Todas las direcciones revisadas: progreso en texto, no es un estado"]
 ```
 
 ### 4.7 Conflicto `412` por versión y recuperación
@@ -818,24 +827,24 @@ Wireframe `expanded`:
 
 ### 5.8 P-GEO-06 — Importaciones
 
-- **Contenido:** lotes con fuente, versión, fecha de corte, licencia, quién lo subió, estado (Procesando, En revisión, Aplicando, Aplicado, Con error, Descartado) y totales de altas, cambios, bajas y sucesiones propuestas; los pendientes del responsable arriba.
-- **Acciones:** «Nueva importación» (D-GEO-07); abrir la revisión (P-GEO-07); «Descartar lote» en lotes no aplicados.
+- **Contenido:** lotes con fuente, versión, fecha de corte, licencia, quién lo subió, estado (Procesando, En revisión, Con error, Aplicando, Aplicado, Aplicado con errores, Descartado; correspondencia con el contrato en [UI-MDM-002 §2.5](./especificacion-ui-geografia-mdm-001.es.md#25-importación-lote)) y totales de altas, cambios, bajas y sucesiones propuestas; los pendientes del responsable arriba.
+- **Acciones:** «Nueva importación» (D-GEO-07); abrir la revisión (P-GEO-07); «Descartar lote» solo en lotes «En revisión», con motivo obligatorio y para el responsable (`geo.approve`).
 - **Estados:** vacío «Aún no hay importaciones.»; lote con error: «No pudimos leer el archivo: {motivo en lenguaje llano}.» + «Subir otro archivo»; sin permiso: la sección no está en las pestañas para la consulta.
 
 ### 5.9 P-GEO-07 — Revisión de diferencias de una importación
 
-- **Cabecera:** fuente, versión, fecha de corte, licencia, quién lo subió; progreso «{n} de {total} diferencias revisadas»; filtros por tipo (Altas, Cambios, Bajas, Sucesiones propuestas) y por decisión (Pendiente, Aprobada, Rechazada).
+- **Cabecera:** fuente, versión, fecha de corte, licencia, quién lo subió; progreso «{n} de {total} diferencias decididas», contando solo las que exigen decisión; filtros por tipo (Altas, Cambios, Bajas, Sucesiones propuestas) y por decisión (Pendiente, Aprobada, Rechazada, No requiere decisión).
 - **Tarjeta de diferencia:** lugar con su ruta; para cambios, tabla de dos columnas «Vigente» y «Propuesto» con solo los campos que difieren, y el cambio dicho también en texto («Nombre: Ancash → Áncash»); para bajas, «Pasará a desactivado» o «Pasará a histórico»; para sucesiones, el efecto en una frase y «Se creará una sucesión propuesta».
-- **Acciones por diferencia** (responsable que no preparó el lote): «Aprobar», «Rechazar» (pide motivo). «Aplicar importación» (D-GEO-08) habilitado solo sin pendientes; si está deshabilitado, el texto visible dice cuántas faltan.
-- **Estados:** sin diferencias: «Esta publicación no cambia nada del catálogo.» + «Cerrar lote»; diferencias regeneradas: aviso «El catálogo cambió después de calcular estas diferencias; revisa de nuevo las marcadas.»; quien preparó el lote ve todo en lectura con «Otra persona responsable debe aprobar este lote.»
+- **Acciones por diferencia** (responsable que no preparó el lote, solo en las que exigen decisión): «Aprobar» y «Rechazar», sin motivo (rechazar la excluye del lote). Las demás muestran «No requiere decisión» sin botones. «Aplicar importación» (D-GEO-08) habilitado solo sin pendientes; si está deshabilitado, el texto visible dice cuántas faltan.
+- **Estados:** sin diferencias: «Esta publicación no cambia nada del catálogo.» + «Aplicar importación» (el contrato cierra el lote al aplicarlo, IM-06); catálogo cambiado (`409`): aviso «El catálogo cambió después de calcular estas diferencias. Sube de nuevo el archivo para recalcularlas.»; aplicado con errores: las diferencias que no se aplicaron llevan «No se aplicó» y su causa; quien preparó el lote ve todo en lectura con «Otra persona responsable debe aprobar este lote.»
 
 Wireframe `expanded`:
 
 ```text
 +--------------------------------------------------------------------------------+
 | Importación INEI · versión {v} · corte {fecha} · licencia {licencia}            |
-| 38 de 52 diferencias revisadas  [==========-----]       (Aplicar importación)   |
-| Faltan 14 por revisar.                                                          |
+| 38 de 52 diferencias decididas  [==========-----]       (Aplicar importación)   |
+| Faltan 14 por decidir.                                                          |
 | [Altas 4] [Cambios 45] [Bajas 2] [Sucesiones 1]   [Decisión: Pendiente v]      |
 +-------------------------------+------------------------------------------------+
 | ! Áncash (cambio)  Pendiente  | Cambio · Perú › Áncash                         |
@@ -848,7 +857,7 @@ Wireframe `expanded`:
 
 ### 5.10 P-GEO-08 — Sucesiones
 
-- **Contenido:** sucesiones con tipo, predecesores, sucesores, norma legal, fecha de efecto, estado (Propuesta, Aprobada, Rechazada, Revisada) y progreso de direcciones («12 de 40 revisadas»); filtro por estado, con «Con direcciones pendientes» por defecto para responsable y analista.
+- **Contenido:** sucesiones con tipo, predecesores, sucesores, norma legal, fecha de efecto, estado (Propuesta, Aprobada, Aplicada, Rechazada) y, en su propia columna, el progreso de direcciones como texto («12 de 40 revisadas»; «Todas revisadas» sin pendientes), que no es un estado; filtro por estado, con «Con direcciones pendientes» por defecto para responsable y analista.
 - **Acciones:** «Proponer sucesión» (D-GEO-09); abrir (P-GEO-09).
 - **Estados:** vacío «No hay sucesiones registradas.»; sin permiso: lectura sin «Proponer sucesión».
 
@@ -856,9 +865,9 @@ Wireframe `expanded`:
 
 - **Cabecera:** tipo y efecto en una frase, norma legal, fecha de efecto, quién la propuso y quién la aprobó, estado.
 - **Antes y después:** predecesores y sucesores con su ruta y sus códigos; los que pasan a histórico, marcados.
-- **Propuesta:** el responsable que no la propuso ve «Aprobar» y «Rechazar» (D-GEO-10), con el número de direcciones que apuntan a los predecesores.
-- **Direcciones afectadas** (tras aprobar): lista con organización o establecimiento, texto de la dirección, lugar de origen, decisión (Pendiente, Pasada a {sucesor}, Mantenida, Pendiente con nota), quién y cuándo. Filtro por decisión; «Revisar la siguiente pendiente» abre D-GEO-11. **No hay selección múltiple ni «Aplicar a todas»** ([D-048](../../DECISIONS.md#decisiones-locales) (3); coste en [G-630](../../GAPS.md)).
-- **Estados:** sin direcciones afectadas: «Ninguna dirección apuntaba a los lugares de origen.»; todas revisadas: «Todas las direcciones están revisadas.» y estado Revisada; error de carga de la lista con «Reintentar» sin ocultar la cabecera.
+- **Propuesta:** el responsable que no la propuso ve «Aprobar sucesión» y «Rechazar» (D-GEO-10; rechazar pide motivo en su propia confirmación), con el número de direcciones que apuntan a los predecesores.
+- **Direcciones afectadas** (tras aprobar): lista con organización o establecimiento, texto de la dirección, lugar de origen, decisión (Pendiente, Pasada a {sucesor}, Mantenida en {origen}), quién y cuándo. Filtro por decisión; «Revisar la siguiente pendiente» abre D-GEO-11 y solo lo ve el responsable (`geo.approve`); el resto ve la lista en lectura. **No hay selección múltiple ni «Aplicar a todas»** ([D-048](../../DECISIONS.md#decisiones-locales) (3); coste en [G-630](../../GAPS.md)).
+- **Estados:** sin direcciones afectadas: «Ninguna dirección apuntaba a los lugares de origen.»; todas revisadas: «Todas las direcciones están revisadas.» como texto de progreso, sin cambiar el estado de la sucesión; error de carga de la lista con «Reintentar» sin ocultar la cabecera.
 
 Wireframe `expanded`:
 
@@ -888,7 +897,7 @@ Wireframe `expanded`:
 | D-GEO-06 Escalera de niveles | Lista ordenable de niveles: nombre local; el canónico ADM1…ADM4 se muestra por orden | Al menos un nombre por nivel; no se quita un nivel con lugares (se dice cuántos) | Nivel con lugares, `412` | _Snackbar_ «Escalera guardada.» |
 | D-GEO-07 Nueva importación | Fuente (catálogo: INEI, RENIEC, SUNAT, ISO 3166-1, ISO 3166-2, UN/LOCODE, SERPOST), versión, fecha de corte, licencia (texto y «Confirmada para uso comercial» Sí · No · Sin confirmar), archivo | Todos obligatorios; tipo de archivo admitido por fuente | Archivo ilegible o de otra fuente, versión ya importada | Lote en Procesando y aviso «Te avisaremos cuando las diferencias estén listas.» |
 | D-GEO-09 Proponer sucesión | Tipo; predecesores (buscador, uno o más); sucesores (existentes con buscador o «Nuevo lugar» en línea); norma legal; fecha de efecto; vista previa en una frase | Al menos un predecesor y un sucesor según el tipo (división: uno a varios; fusión: varios a uno; cambio de nombre y recodificación: uno a uno) | Predecesor ya histórico, sucesión duplicada | _Snackbar_ «Sucesión propuesta. La aprobará otra persona responsable.» |
-| D-GEO-11 Revisar dirección afectada | Organización o establecimiento (enlace), dirección en texto, lugar de origen; decisión en botones de opción sin preselección: cada sucesor, «Mantener en {origen}» (solo si sigue vigente), «Dejar pendiente»; nota | Decisión obligatoria | Dirección cambiada (`412`), sucesor desactivado | Guarda y abre la siguiente pendiente; _snackbar_ «Dirección revisada. Quedan {n}.» |
+| D-GEO-11 Revisar dirección afectada | Organización o establecimiento (enlace), dirección en texto, lugar de origen; decisión en botones de opción sin preselección: cada sucesor, «Mantener en {origen}» (solo si sigue vigente), «Dejar pendiente» (no guarda nada y pasa a la siguiente); motivo opcional, que se guarda con la decisión | Decisión obligatoria para guardar | Dirección cambiada (`412`), sucesor desactivado | Guarda y abre la siguiente pendiente; _snackbar_ «Dirección revisada. Quedan {n}.» |
 | D-GEO-12 Selector de lugar | _Combobox_ «Lugar» con resultados de nivel admisible y su ruta; país de la dirección como filtro | En `PE`, solo distritos vigentes; fuera, el nivel más fino que tenga el país | Lugar desactivado entre la búsqueda y el guardado | El formulario de dirección muestra la ruta elegida bajo el campo |
 | D-GEO-13 El elemento cambió | Aviso en línea `error-container` con «Recargar y revisar» y «Descartar mis cambios» | — | `412` | Flujo de [§4.7](#47-conflicto-412-por-versión-y-recuperación) |
 | D-GEO-14 Zona postal | País (texto si se abrió desde P-GEO-05), código, lugares que cubre (buscador múltiple), vigencia | Formato del código por país si el país lo declara | Código ya usado en el país, `412` | _Snackbar_ «Zona postal guardada.» |
@@ -899,7 +908,7 @@ Wireframe `expanded`:
 | :--- | :--- | :--- |
 | D-GEO-05 Desactivar lugar | Reversible | Cuántas direcciones apuntan al lugar y que se conservan; cuántos hijos tiene y que no se desactivan con él (**SUPUESTO [SU-GEO-16](#81-supuestos)**) |
 | D-GEO-08 Aplicar importación | Terminal | Aprobadas y rechazadas por tipo; sucesiones que se crearán como propuestas; que el lote quedará en el historial y no se deshace |
-| D-GEO-10 Aprobar sucesión | Terminal | Lugares que pasan a histórico; número de direcciones afectadas y que **ninguna se reasigna**: quedarán pendientes de revisión. «Rechazar» pide motivo |
+| D-GEO-10 Aprobar sucesión | Terminal | Lugares que pasan a histórico; número de direcciones afectadas y que **ninguna se reasigna**: quedarán pendientes de revisión. «Rechazar» es otra confirmación, con motivo obligatorio ([UI-MDM-002](./especificacion-ui-geografia-mdm-001.es.md) DV-GEO-05) |
 
 Wireframe de D-GEO-11 (hoja lateral, `medium` o superior):
 
@@ -917,7 +926,7 @@ Wireframe de D-GEO-11 (hoja lateral, `medium` o superior):
 | ( ) {sucesor 2} · {ruta}             |
 | ( ) Mantener en {origen}             |
 | ( ) Dejar pendiente                  |
-| Nota           [                   ] |
+| Motivo (opcional) [                ] |
 +--------------------------------------+
 |  ( Anterior )  [ Guardar y siguiente ]|
 +--------------------------------------+
@@ -955,7 +964,7 @@ Tuteo, frases cortas, sin códigos técnicos a la vista, como en [UX-MDM-001 §6
 | Versión ya importada | Esta versión de {fuente} ya se importó el {fecha}. Abrir importación | Campo versión |
 | Archivo ilegible | No pudimos leer el archivo. Comprueba que sea la publicación de {fuente} y vuelve a subirlo. | Campo archivo |
 | Aprobar lo que preparaste | Otra persona responsable debe aprobar {este lote · esta sucesión}. | Aviso en línea |
-| Diferencias regeneradas | El catálogo cambió después de calcular estas diferencias. Revisa de nuevo las {n} marcadas. | Aviso en línea en P-GEO-07 |
+| Catálogo cambiado (`409`) | El catálogo cambió después de calcular estas diferencias. Sube de nuevo el archivo para recalcularlas. | Aviso en línea en P-GEO-07 y en D-GEO-08 |
 | Conflicto `412` | {Este lugar · Esta dirección · Este lote} cambió mientras lo editabas. Tus cambios siguen aquí. Recargar y revisar · Descartar mis cambios | Aviso en línea (D-GEO-13) |
 | Sin permiso (`403`) | No tienes permiso para {acción}. Si lo necesitas, pídelo al responsable del catálogo geográfico. | Aviso en línea; el formulario no se cierra |
 | Error de servidor | No pudimos guardar los cambios. Inténtalo de nuevo; si sigue fallando, avisa a soporte. | Aviso en línea |
@@ -967,7 +976,8 @@ Tuteo, frases cortas, sin códigos técnicos a la vista, como en [UX-MDM-001 §6
 | :--- | :--- | :--- | :--- |
 | D-GEO-05 | ¿Desactivar {nombre}? | Dejará de ofrecerse para direcciones nuevas. Las {n} direcciones que lo usan se conservan. Puedes reactivarlo cuando quieras. | Cancelar · Desactivar |
 | D-GEO-08 | ¿Aplicar la importación de {fuente} {versión}? | Se aplicarán {a} diferencias y se descartarán {r}. Se crearán {s} sucesiones propuestas, que no cambian nada hasta aprobarlas. Esta acción no se deshace. | Cancelar · Aplicar importación |
-| D-GEO-10 | ¿Aprobar la sucesión? | {efecto en una frase}. {lugares} pasarán a histórico, con sus códigos intactos. {n} direcciones quedarán pendientes de revisión: ninguna se cambia sola. Esta acción no se deshace. | Cancelar · Rechazar · Aprobar sucesión |
+| D-GEO-10 | ¿Aprobar la sucesión? | {efecto en una frase}. {lugares} pasarán a histórico, con sus códigos intactos. {n} direcciones quedarán pendientes de revisión: ninguna se cambia sola. Esta acción no se deshace. | Cancelar · Aprobar sucesión |
+| D-GEO-10 (rechazo) | ¿Rechazar la sucesión? | El catálogo no cambia. Indica el motivo; esta acción no se deshace. Campo «Motivo» obligatorio. | Cancelar · Rechazar sucesión |
 
 ### 6.4 Éxito y progreso
 
@@ -978,6 +988,7 @@ Tuteo, frases cortas, sin códigos técnicos a la vista, como en [UX-MDM-001 §6
 | Lote enviado | Importación recibida. Te avisaremos cuando las diferencias estén listas. |
 | Lote listo | Las diferencias de {fuente} {versión} están listas para revisar. Revisar |
 | Importación aplicada | Importación aplicada: {a} cambios aplicados, {r} rechazados. |
+| Importación aplicada con errores | Importación aplicada con errores: {a} cambios aplicados, {f} no se aplicaron. Revisa los marcados «No se aplicó». |
 | Sucesión aprobada | Sucesión aprobada. {n} direcciones esperan revisión. Revisar la primera |
 | Dirección revisada | Dirección revisada. Quedan {n}. |
 | Todas revisadas | Todas las direcciones de esta sucesión están revisadas. |
@@ -1027,7 +1038,7 @@ WCAG 2.2 AA como piso, con los criterios transversales de [UX-MDM-001 §7](./esp
 | ID | Supuesto | Dónde se usa | Gap |
 | :--- | :--- | :--- | :--- |
 | SU-GEO-01 | Las tres personas (responsable del catálogo, analista, consulta) y su frecuencia; D-048 fija que habrá responsable, no quién es | §2.1 | [G-619](../../GAPS.md), [G-560](../../GAPS.md) |
-| SU-GEO-02 | La matriz rol × acción: desactivar, mantener la escalera y aprobar solo el responsable; revisar direcciones, analista y responsable; quien prepara o propone no aprueba | §2.2, US-GEO-012 a 014 | [G-629](../../GAPS.md) |
+| SU-GEO-02 | La matriz rol × acción: desactivar, mantener la escalera, aprobar y resolver direcciones afectadas solo el responsable (permiso `geo.approve` de API-MDM-003 §8.2, con nombres de rol supuestos); quien prepara o propone no aprueba | §2.2, US-GEO-012 a 014 | [G-629](../../GAPS.md), [G-622](../../GAPS.md) |
 | SU-GEO-03 | La geografía entra en el riel de MDM como un solo destino «Geografía» con seis secciones en pestañas, no como seis destinos | §4.1 | — |
 | SU-GEO-04 | Rutas `/mdm/geografia/...` y lugar en la dirección; el shell aún no fija las rutas de `mdm-app` (como SU-MDM-13) | §4.1, §5.2 | — |
 | SU-GEO-05 | El contrato [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) permite consultar lugares y códigos vigentes en una fecha pasada | US-GEO-004, P-GEO-01 | — |
@@ -1035,7 +1046,7 @@ WCAG 2.2 AA como piso, con los criterios transversales de [UX-MDM-001 §7](./esp
 | SU-GEO-07 | El código canónico de un lugar no se vence sin otro canónico vigente del mismo esquema | US-GEO-008, D-GEO-03 | — |
 | SU-GEO-08 | El código propio `ORG-SITE` es distinguible de un UN/LOCODE por su forma | US-GEO-010, D-GEO-01 | — |
 | SU-GEO-09 | En la primera etapa el punto de referencia se muestra como texto (latitud, longitud, fuente), sin mapa | §1, P-GEO-02 | [G-634](../../GAPS.md) |
-| SU-GEO-10 | La revisión de una importación se decide **por diferencia**, y si el catálogo cambia antes de aplicar, las diferencias afectadas vuelven a pendiente | US-GEO-012, §4.5 | — |
+| SU-GEO-10 | La revisión de una importación se decide **por diferencia** en las que el contrato marca con `requiresDecision`; si el catálogo cambia antes de aplicar, el contrato responde `geo.import.stale` y hay que subir de nuevo el archivo (v0.2.0, por D-049) | US-GEO-012, §4.5 | — |
 | SU-GEO-11 | Lotes de importación, sucesiones y direcciones afectadas tienen su propia versión (`ETag`) además de la del lugar (D3) | US-GEO-017, §4.7 | — |
 | SU-GEO-12 | Los wireframes son de texto y el microcopy es propuesta, sin prueba con usuarios | §5, §6 | [G-560](../../GAPS.md) |
 | SU-GEO-13 | El explorador ordena primero los países con divisiones registradas | P-GEO-01 | — |
@@ -1076,6 +1087,7 @@ Filas propuestas para [GAPS.md](../../GAPS.md) (enlaces desde la raíz):
 | :--- | :--- | :--- | :--- |
 | 0.1.0 | 2026-10-24 | aarroyo, con el agente `organizacion-ux` | Versión inicial derivada de PRD-MDM-002: alcance de la primera etapa, personas y matriz rol × acción, historias US-GEO-001 a US-GEO-017, destino «Geografía» del riel de MDM con seis secciones, siete flujos en Mermaid (búsqueda, explorador, alta con validación de nivel, importación con revisión de diferencias, sucesión con revisión una a una de direcciones, `412`), pantallas P-GEO-01 a P-GEO-09 y diálogos D-GEO-01 a D-GEO-14 con estados y adaptación por tamaño de ventana, microcopy, accesibilidad WCAG 2.2 AA, supuestos SU-GEO-01 a 16 y gaps propuestos G-629 a G-634 |
 | 0.1.1 | 2026-10-26 | aarroyo, con el agente `organizacion-analyst` | §3.1 y §3.2: historias US-GEO-018 a 021 (ayuda contextual y guía rápida, alta ágil, vista de jerarquía por país con filtros y buscador, datos de ejemplo completos), derivadas de la historia del propietario «Rediseño de UX, asistencia en pantalla y datos de prueba»; anclaje de cada dolor a lo que existe en `geography/` y `geo-seed.ts`; requisitos técnicos RT-GEO-01 a 06; supuestos SU-GEO-17 a 19; gaps G-640 a G-645. No altera US-GEO-001 a 017 |
+| 0.2.0 | 2026-12-18 | aarroyo, con un agente de Claude Code | Alineación con [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) y [UI-MDM-002](./especificacion-ui-geografia-mdm-001.es.md) porque, por [D-049](../../DECISIONS.md#decisiones-locales), manda el contrato ([G-635](../../GAPS.md)): ciclo del lote con siete estados visibles (añade «Aplicado con errores»; sin vuelta de «Aplicando» a «En revisión»); solo exigen decisión las diferencias con `requiresDecision` y el resto se ve «No requiere decisión»; rechazar una diferencia no pide motivo (el motivo es del descarte del lote, solo en revisión y con `geo.approve`); `geo.import.stale` obliga a subir de nuevo el archivo; la sucesión no tiene estado «Revisada» (el progreso de direcciones es texto); «Dejar pendiente» no guarda nada y la nota pasa a motivo opcional de la decisión; resolver direcciones afectadas es del responsable (`geo.approve`); D-GEO-10 separa el rechazo en su propia confirmación; sin diferencias, el lote se cierra con «Aplicar importación». Actualiza US-GEO-012 y 014, §2.2, §4.5, §4.6, §5.8 a §5.12, §6.2 a §6.4, SU-GEO-02 y SU-GEO-10 |
 
 ---
 

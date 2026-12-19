@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.1-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-002`
@@ -346,7 +346,7 @@ flowchart TD
 | Filtros | `FilterChip` «Tipo» con recuento en cada opción y «Decisión» (Pendiente, Aprobada, Rechazada, No requiere decisión) | Por defecto, «Pendiente» |
 | Lista | Elementos de dos líneas (72 dp): lugar y ruta; tipo (§2.6) y decisión | El elegido con `secondary-container` y `aria-current="true"`; en `expanded`, `w-(--mdm-tree-pane-width)` |
 | Tarjeta de diferencia | `DiffCard` (nuevo) con `DiffTable` (nuevo) | `h2` «{Tipo} · {ruta}»; para `Changed`, `DiffTable` (§5.3) con solo los campos que cambian y la frase debajo («Nombre: Ancash → Áncash», con «pasa a» en texto oculto para el lector); para `Added`, `dl` con lo propuesto; para `Removed`, frase «Pasará a desactivado» o «Pasará a histórico»; para `SuccessionProposed`, efecto en una frase y «Se creará una sucesión propuesta, que no cambia nada hasta aprobarla.»; para `Error`, línea del archivo y motivo |
-| Decisión | Botón tonal «Aprobar» y botón delineado «Rechazar» al pie de la tarjeta | «Rechazar» despliega un `TextAreaField` «Motivo» obligatorio y el botón «Confirmar rechazo» (el contrato no muestra dónde se guarda el motivo, [G-635](#73-gaps-propuestos)). Tras decidir, la lista avanza a la siguiente pendiente y el foco va al `h2` de la tarjeta |
+| Decisión | Botón tonal «Aprobar» y botón delineado «Rechazar» al pie de la tarjeta, solo si `requiresDecision` | «Rechazar» registra `Exclude` sin motivo: IM-05 no tiene campo para él ([API-MDM-003 §3.8](../03-construccion/contrato-api-geografia-mdm-003.es.md#38-importaciones)) y UX-MDM-002 v0.2.0 lo alinea ([G-635](../../GAPS.md)); el motivo se pide solo al descartar el lote (IM-07). Tras decidir, la lista avanza a la siguiente pendiente y el foco va al `h2` de la tarjeta |
 | Solo lectura | Quien subió el lote, o perfil sin permiso **A** | Sin botones de decisión ni «Aplicar»; `InlineNotice` `neutral` «Otra persona responsable debe aprobar este lote.» solo para quien lo subió (G-629: el contrato no lo impone; la UI lo aplica por defecto, SU-GEO-02) |
 
 **Por tamaño.** `compact`: una diferencia por pantalla con `IconButton` «Diferencia anterior» y «Diferencia siguiente» y el progreso arriba; «Aplicar» en `DockedActionBar` de 80 dp. `medium`: lista agrupada por tipo con `h3` por grupo; la tarjeta se abre en `ModalDialog` `side-sheet`. `expanded`: lista + tarjeta lado a lado. `large`: igual con la cabecera en una sola fila.
@@ -428,7 +428,7 @@ Textos de [UX-MDM-002 §5 y §6](./especificacion-ux-geografia-mdm-001.es.md#6-m
 | `PlacePicker` (D-GEO-12) | «Buscando…» en la lista (`aria-busy`) | Opción «No pudimos buscar. Reintentar» | «Ningún lugar coincide…» | — | Campo `readOnly` con la ruta |
 | Insignia de pendientes | No se pinta hasta tener el número | No se pinta (no se inventa un cero) | No se pinta | No se pinta | — |
 
-**Ocultar no es control de acceso** (ADR-0165). La matriz rol × acción de [UX-MDM-002 §2.2](./especificacion-ux-geografia-mdm-001.es.md#22-matriz-rol--acción) y los tres permisos supuestos del [contrato §8.2](../03-construccion/contrato-api-geografia-mdm-003.es.md#82-autorización-tres-permisos) (`geo.read`, `geo.maintain`, `geo.approve`, [G-622](../../GAPS.md)) sirven solo para **no ofrecer** lo que no se puede hacer. El servidor decide, y todo `403` (`auth.forbidden` o `geo.license.restricted`) se pinta aunque la UI hubiera ofrecido la acción. Las dos fuentes discrepan en quién resuelve direcciones afectadas (UX: analista y responsable; contrato: solo **A**): la UI ofrece la acción a quien tenga `geo.approve` y pinta el `403` si el servidor cambia de criterio ([G-635](#73-gaps-propuestos)).
+**Ocultar no es control de acceso** (ADR-0165). La matriz rol × acción de [UX-MDM-002 §2.2](./especificacion-ux-geografia-mdm-001.es.md#22-matriz-rol--acción) y los tres permisos supuestos del [contrato §8.2](../03-construccion/contrato-api-geografia-mdm-003.es.md#82-autorización-tres-permisos) (`geo.read`, `geo.maintain`, `geo.approve`, [G-622](../../GAPS.md)) sirven solo para **no ofrecer** lo que no se puede hacer. El servidor decide, y todo `403` (`auth.forbidden` o `geo.license.restricted`) se pinta aunque la UI hubiera ofrecido la acción. Quién resuelve direcciones afectadas es solo **A**: el contrato lo fija y UX-MDM-002 v0.2.0 lo alinea ([G-635](../../GAPS.md)); la UI ofrece la acción a quien tenga `geo.approve` y pinta el `403` si el servidor cambia de criterio.
 
 ## 5. Inventario de componentes
 
@@ -610,6 +610,7 @@ Filas propuestas para [GAPS.md](../../GAPS.md) (enlaces desde la raíz):
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
 | 0.1.0 | 2026-10-25 | Agente `organizacion-ui` | Versión inicial derivada de UX-MDM-002 y API-MDM-003: sin tokens de sistema nuevos y dos tokens de componente locales de ancho de panel; mapeo a tono, icono y texto de lugar, uso interno, sucesión, dirección afectada, lote, diferencias, UN/LOCODE y código, con contraste calculado; anatomía de P-GEO-01 a 09 y D-GEO-01 a 14 por tamaño de ventana (árbol ARIA, migas, lista-detalle, tabla de diferencias); estados interactivos y de carga, error, vacío, sin permiso y solo lectura; inventario de 21 piezas de `ui-sil` y `suite-header`, 16 de `mdm-app/common` y 26 entradas de composiciones nuevas; criterios AC-GEO-01 a 29; desviaciones DV-GEO-01 a 05, supuestos SU-UI-GEO-01 a 10 y gaps propuestos G-635 a G-639 |
+| 0.1.1 | 2026-12-18 | aarroyo, con un agente de Claude Code | §3.6: rechazar una diferencia ya no pide motivo (IM-05 no lo guarda; el motivo es del descarte del lote) y los botones de decisión solo aparecen con `requiresDecision`; §4.2: el permiso para resolver direcciones afectadas deja de ser discrepancia. UX-MDM-002 pasa a la v0.2.0 y se alinea con el contrato y con esta especificación ([G-635](../../GAPS.md), [D-049](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 
