@@ -185,7 +185,9 @@ gate_node() {
   sin_apps_node && return 0
   instalar_node || return 1
   # Los proyectos .NET (tag runtime:dotnet) tienen sus propios gates arriba: aquí no se repiten.
-  ( cd src && npx nx run-many -t typecheck lint test build --exclude='tag:runtime:dotnet' --output-style=static )
+  ( cd src && npx nx run-many -t typecheck lint test build --exclude='tag:runtime:dotnet' --output-style=static ) || return 1
+  # Pruebas de los scripts del build (chunks huérfanos de build-seguro, G-696).
+  node --test scripts/*.test.mjs
 }
 
 # OpenAPI de Party (G-578): lint de Redocly con recommended-strict (redocly.yaml). Se lintan las dos copias mientras

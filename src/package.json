@@ -17,6 +17,7 @@
     "tokens:check": "node libs/ui-tokens/scripts/build-tokens.mjs --check",
     "bundle:check": "node ../scripts/presupuesto-bundle.mjs",
     "bundle:seguro": "node ../scripts/build-seguro.mjs",
+    "scripts:test": "node --test ../scripts/*.test.mjs",
     "sbom": "node ../scripts/generar-sbom.mjs",
     "verify": "bash ../scripts/verify-local.sh full",
     "verify:fast": "bash ../scripts/verify-local.sh fast",
