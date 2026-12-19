@@ -1,6 +1,7 @@
 # Suelo de pruebas por proyecto (verify-local.sh tests-dotnet): <proyecto> <mínimo de pruebas ejecutadas>.
 # Se revisa AL ALZA con el recuento medido; a la baja, solo con ficha en GAPS.md.
 # 2026-12-18: baja por retirar el filtro por sede (decisión del propietario, deja sin efecto D-058).
+# 2026-12-18: Presentation.IntegrationTest sube a 200, el total medido con Docker (198 pasan, 2 omitidas por G-686; G-328).
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -11,4 +12,4 @@ Mdm.Domain.Test 62
 Mdm.Application.Test 170
 Mdm.Infrastructure.Test 39
 Mdm.Infrastructure.IntegrationTest 32
-Mdm.Presentation.IntegrationTest 199
+Mdm.Presentation.IntegrationTest 200
