@@ -46,6 +46,16 @@ export interface PartyQuery {
   readonly pageSize: number;
 }
 
+/**
+ * P-01 por cursor (API-MDM-002 §4, ADR-0261, G-571): los mismos filtros y el mismo orden que `PartyQuery`, sin `page` ni
+ * `pageSize`. `limit` de 1 a 200 y el `cursor` opaco que devolvió la página anterior (`null` en la primera). Un cursor no se
+ * reutiliza con otros filtros ni con otro orden.
+ */
+export interface PartyCursorQuery extends Omit<PartyQuery, 'page' | 'pageSize'> {
+  readonly limit: number;
+  readonly cursor: string | null;
+}
+
 export interface IdentifierInput {
   readonly countryCode: string;
   readonly schemeCode: string;

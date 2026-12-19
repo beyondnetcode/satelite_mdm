@@ -59,6 +59,15 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(calls[0]?.url).toBe('/api/mdm/parties?roleTypeCode=CARRIER&roleTypeCode=CUSTOMER&asOf=2026-10-28&include=roles&sortBy=code&sortOrder=asc&page=1&pageSize=20');
   });
 
+  it('lista Parties por cursor con los mismos filtros, limit y cursor en vez de página (P-01, ADR-0261, G-571)', async () => {
+    const { calls, gateway } = harness(() => json({ items: [], nextCursor: null, hasMore: false }));
+    await gateway.listPartiesByCursor(
+      { search: 'Acme', roleTypeCode: 'CARRIER', roleTypeCodes: [], asOf: null, status: null, type: null, identifier: null, sortBy: 'legalName', sortOrder: 'desc', limit: 50, cursor: 'abc' },
+      { signal: new AbortController().signal },
+    );
+    expect(calls[0]?.url).toBe('/api/mdm/parties?search=Acme&roleTypeCode=CARRIER&sortBy=legalName&sortOrder=desc&limit=50&cursor=abc');
+  });
+
   it('P-16 devuelve la lista sola (la API responde { items })', async () => {
     const { calls, gateway } = harness(() => json({ items: [] }));
     await expect(gateway.listEstablishments('p1', 'active')).resolves.toEqual([]);

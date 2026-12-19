@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.1-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `API-MDM-002`
@@ -65,7 +65,7 @@ La regla viene de [DOM-MDM-002 §4.1](../02-diseno/modelo-dominio-organizacion-e
 | `PartyRoleType` | `/catalogs/party-role-types/{code}` y sus acciones `deactivate` y `activate` (§3.6) | `version` propia **por tipo**. Escribir un tipo no sube la versión de ninguna Party ni la de otro tipo ([D-046](../../DECISIONS.md#decisiones-locales)) |
 | Resto de catálogos | Solo lectura en esta versión | `ETag` del catálogo completo, para `304` |
 
-Reglas de `If-Match`, idénticas a las de Tenant:
+Reglas de `If-Match`, idénticas a las de Tenant, que cumplen [ADR-0259](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0259-toda-escritura-sobre-un-recurso-versionado-exige-if-match.es.md) D2 (`428` sin `If-Match` o con `*`, `400` mal formado, `412` si no coincide; la creación no lo exige). Lo que el contrato aún no sigue de ese ADR —`Idempotency-Key` en la creación y el `ETag` como token codificado en base64url— está en [G-710](../../GAPS.md):
 
 - Toda escritura sobre un recurso existente exige `If-Match` con el `ETag` vigente del agregado de la tabla. Las únicas sin `If-Match` son las que **crean un agregado**: `POST /parties`, `POST /party-relationships`, `POST /external-references` y `POST /catalogs/party-role-types`. El alta de identificador, rol o establecimiento **sí** lo exige, porque escribe en la Party.
 - Sin `If-Match`, vacío o `*`: `428` `precondition.required`. Débil (`W/"7"`), sin comillas, lista, no numérico o `"0"`: `400` `validation.failed` con `errors["If-Match"]`. Bien formado pero distinto, o si otra escritura confirma antes: `412` `precondition.failed`. Nunca se escribe nada.
@@ -174,9 +174,12 @@ Reglas del catálogo:
 | `countryCode` + `schemeCode` + `identifierValue` | Búsqueda exacta por identificador, **los tres juntos** o ninguno (`400` `validation.identifier_filter_incomplete`). `identifierValue` se normaliza como en el alta. Encuentra también identificadores vencidos y Parties archivadas, porque `INV-PTY-02` las incluye |
 | `sortBy` | `code` (defecto), `legalName`, `createdAt`, `updatedAt` |
 | `sortOrder` | `asc` (defecto) o `desc`. El desempate es siempre por `id` |
-| `page`, `pageSize` | Desde 1 (defecto 1); 1 a 100 (defecto 20) |
+| `limit`, `cursor` | Paginación por cursor ([ADR-0261](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0261-las-colecciones-sin-cota-se-paginan-por-cursor-con-ventana-acotada.es.md)). `limit` de 1 a 200 (defecto 50); fuera de rango, `422` `validation.limit_out_of_range`. `cursor` es el `nextCursor` opaco de la página anterior; ilegible, de otra versión o de otros filtros u otro orden, `400` `validation.cursor_invalid` |
+| `page`, `pageSize` | **Obsoletos** (ADR-0261 D6): desde 1 (defecto 1); 1 a 100 (defecto 20); la respuesta lleva `Deprecation`. Tope de profundidad `page × pageSize ≤ 10 000`; más allá, `400` `validation.failed` con `errors["page"]` = `validation.page_too_deep`. No se combinan con `limit` ni `cursor` |
 
-**Paginación por desplazamiento, como Tenant.** El encargo pedía cursor si su ADR estaba aceptado; ni el ADR de paginación por cursor ni el de `If-Match` que se esperaban (`core/0261-*`, `core/0259-*`) existen en la versión vinculada del plugin (`organizacion-core` 1.107.0), así que no hay norma que adoptar y se conserva la forma vigente con su umbral de revisión ([G-327](../../GAPS.md), [G-571](../../GAPS.md)). La respuesta es `{ "items", "page", "pageSize", "totalCount", "totalPages" }` y cada elemento es un `PartySummary`: `id`, `type`, `code`, `legalName`, `tradeName`, `status`, `primaryIdentifier`, `currentRoleTypeCodes`, `version`, `updatedAt`.
+**Paginación por cursor ([ADR-0261](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0261-las-colecciones-sin-cota-se-paginan-por-cursor-con-ventana-acotada.es.md), [G-571](../../GAPS.md)).** El maestro de Parties **no tiene cota natural** (D1): crece con cada cliente, proveedor y transportista y se acerca antes que el de organizaciones al umbral de [G-327](../../GAPS.md); por eso P-01 se pagina por cursor. El orden total es el campo de `sortBy` en `sortOrder` y el `id` como desempate (D2). El cursor es opaco, versionado y atado a los filtros y al orden de la petición (D3). La respuesta es `{ "items", "nextCursor", "hasMore" }`, sin total (D5): `hasMore` es `true` si y solo si hay `nextCursor`. P-01 no lleva ventana de fechas, así que el tope de ventana de D4 no aplica. Cada elemento es un `PartySummary`: `id`, `type`, `code`, `legalName`, `tradeName`, `status`, `primaryIdentifier`, `currentRoleTypeCodes`, `version`, `updatedAt`.
+
+**Migración (D6).** Mientras la interfaz web pase al cursor ([G-709](../../GAPS.md)), `page`/`pageSize` se siguen aceptando con `Deprecation` y el tope de profundidad de la tabla, y responden la forma anterior `{ "items", "page", "pageSize", "totalCount", "totalPages" }`. Se retiran en la siguiente versión mayor del contrato, cuando la web use el cursor y su uso lleve 14 días en cero. El mock (`listPartiesByCursor` en `mdm-mock`) ya sirve ambas formas.
 
 ## 5. Recursos y DTO
 
@@ -462,7 +465,7 @@ Los eventos de dominio son los de [DOM-MDM-002 §7](../02-diseno/modelo-dominio-
 | Claves | `code` normalizado, ≤ 100, inmutable y no reutilizable; nombres ≤ 200 | `name` → `legalName` + `tradeName` |
 | Modelo | — | `organizationType` → roles con vigencia; `companyReference` → identificadores y referencias externas; `parentTenantId` → `PartyRelationship` `PARENT_OF` |
 | Estado | `Active` ⇄ `Suspended`; activo e inactivo independientes de cerrado | Una Party archivada no admite **ninguna** escritura (§6.2); ya no se exige desactivar establecimientos antes de suspender |
-| Paginación | Desplazamiento con `page`/`pageSize`, `sortBy`/`sortOrder` | Filtros nuevos: rol, tipo e identificador |
+| Paginación | `sortBy`/`sortOrder` | Cursor opaco con `limit` y `hasMore`, sin total ([ADR-0261](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0261-las-colecciones-sin-cota-se-paginan-por-cursor-con-ventana-acotada.es.md)); `page`/`pageSize` en migración. Filtros nuevos: rol, tipo e identificador |
 | Altas | `201` + `Location` + `ETag` con `{ id, version }` | — |
 
 ## 11. Trazabilidad a ADR
@@ -475,7 +478,9 @@ Los eventos de dominio son los de [DOM-MDM-002 §7](../02-diseno/modelo-dominio-
 | [ADR-0157](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0157-firma-asimetrica-portador-ums-jwks.es.md) | `Aceptado` | Portador RS256 con JWKS |
 | [ADR-0193](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0193-el-dato-personal-no-llega-al-log.es.md) | `Aceptado` | Sin datos personales en registros |
 | [ADR-0230](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0230-sesion-por-portador-carril-satelite-ums.es.md) · [ADR-0010](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0010-estrategia-arquitectura-multitenant.es.md) | `Aceptado` | La autorización la concede UMS; la sucursal es contexto de autorización |
-| [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | `Borrador` (local) | Versión entera como `ETag`; no vincula, se conserva como regla de D-031 |
+| [ADR-0259](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0259-toda-escritura-sobre-un-recurso-versionado-exige-if-match.es.md) | `Aceptado` | Toda escritura sobre un recurso existente exige `If-Match`: `428`, `400` y `412` (§2.1). Desvíos pendientes en [G-710](../../GAPS.md) |
+| [ADR-0261](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0261-las-colecciones-sin-cota-se-paginan-por-cursor-con-ventana-acotada.es.md) | `Aceptado` | P-01 se pagina por cursor con `limit` acotado y `hasMore`; `page`/`pageSize` en migración (§4) |
+| [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | `Borrador` (local) | Versión entera como `ETag`; el control lo exige ya ADR-0259 |
 | [ADR-0164](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0164-el-borrado-es-logico-y-la-clave-natural-no-se-reutiliza.es.md) | `Borrador` | No vincula; el borrado lógico es regla local de D-031 ([G-324](../../GAPS.md)) |
 
 ADR-0264 y ADR-0265 están aceptados en `develop` de `organizacion_arch` pero **no** en la versión vinculada del plugin; se citan como contexto de D-043, no como norma ([G-554](../../GAPS.md)).
@@ -485,7 +490,9 @@ ADR-0264 y ADR-0265 están aceptados en `develop` de `organizacion_arch` pero **
 | Gap | Resumen |
 | :--- | :--- |
 | [G-570](../../GAPS.md) | El contrato añade a DOM-MDM-002 identidad local para identificadores y roles, reactivar rol (`PartyRoleReactivated`) y reemplazo atómico del primario |
-| [G-571](../../GAPS.md) | No existen en el plugin vinculado los ADR de paginación por cursor ni de `If-Match` que se esperaban; el listado de Parties pagina por desplazamiento |
+| [G-571](../../GAPS.md) | Cerrado: P-01 adopta el cursor de ADR-0261 y §2.1 cita ADR-0259 |
+| [G-709](../../GAPS.md) | La interfaz web aún lista Parties por desplazamiento; falta pasarla al cursor y retirar `page`/`pageSize` |
+| [G-710](../../GAPS.md) | Desvíos frente a ADR-0259: sin `Idempotency-Key` en la creación y `ETag` entero sin codificar |
 | [G-572](../../GAPS.md) | Política de estado de la Party sobre roles y establecimientos (cascada al archivar, suspender con establecimientos activos) sin decidir en DOM-MDM-002 |
 | [G-573](../../GAPS.md) | `422` y los nuevos prefijos de `code` no son regla escrita de MDM |
 | [G-574](../../GAPS.md) | Referencia externa sin eventos, sin endpoint de acuse de XMS y sin regla de re-vinculación |
@@ -499,6 +506,7 @@ ADR-0264 y ADR-0265 están aceptados en `develop` de `organizacion_arch` pero **
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
+| 0.2.1 | 2026-12-18 | Agente `organizacion-dev-frontend` | P-01 se pagina por cursor ([ADR-0261](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0261-las-colecciones-sin-cota-se-paginan-por-cursor-con-ventana-acotada.es.md), `Aceptado` en `organizacion-core` 1.116.0): `limit` y `cursor`, respuesta con `nextCursor` y `hasMore` sin total; `page`/`pageSize` obsoletos con tope de profundidad (D6). §2.1 y §11 citan [ADR-0259](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0259-toda-escritura-sobre-un-recurso-versionado-exige-if-match.es.md). Cierra [G-571](../../GAPS.md); abre [G-709](../../GAPS.md) y [G-710](../../GAPS.md) |
 | 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | Mantenimiento del catálogo de tipos de rol ([D-046](../../DECISIONS.md#decisiones-locales)): §3.6 con C-05 a C-08 y versión propia por tipo, §5.4 con las reglas del tipo (`description`, `version` y auditoría en la lectura), códigos `party_role_type.*` en §6.1 y `party_role_type.inactive` al asignar un tipo desactivado; `party.role.type_unknown` queda para el tipo inexistente. OpenAPI 0.2.0 |
 | 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../DECISIONS.md#decisiones-locales), paso 4) |
 | 0.1.0 | 2026-10-24 | Agente `organizacion-dev-backend-dotnet` | Versión inicial en `Borrador`: 34 endpoints de Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos; versión de la Party como `ETag` de todos sus subrecursos; catálogo de `code` por invariante con `422`; OpenAPI 3.1 como fuente del mock ([D-043](../../DECISIONS.md#decisiones-locales), [D-044](../../DECISIONS.md#decisiones-locales)) |

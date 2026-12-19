@@ -118,6 +118,8 @@ import type {
   RoleTypeImpactQuery,
   PlaceLinkRequest,
   Party,
+  PartyCursorPage,
+  PartyCursorQuery,
   PartyPage,
   PartyQuery,
   PartyRelationshipPage,
@@ -346,6 +348,11 @@ export class MockMdmGateway implements MdmGateway {
   private emptyParties(query: PartyQuery): PartyPage {
     queries.checkPartyListing(query);
     return { ...EMPTY_PAGE, pageSize: query.pageSize };
+  }
+
+  private emptyPartiesByCursor(query: PartyCursorQuery): PartyCursorPage {
+    queries.checkPartyCursorListing(query);
+    return { items: [], nextCursor: null, hasMore: false };
   }
 
   listServices(query: ServiceQuery, options?: ReadOptions): Promise<ServicePage> {
@@ -1083,6 +1090,10 @@ export class MockMdmGateway implements MdmGateway {
 
   listParties(query: PartyQuery, options?: ReadOptions): Promise<PartyPage> {
     return this.run(() => (this.mode === 'empty' ? this.emptyParties(query) : queries.listParties(this.context, query)), options);
+  }
+
+  listPartiesByCursor(query: PartyCursorQuery, options?: ReadOptions): Promise<PartyCursorPage> {
+    return this.run(() => (this.mode === 'empty' ? this.emptyPartiesByCursor(query) : queries.listPartiesByCursor(this.context, query)), options);
   }
 
   getParty(partyId: string, options?: ReadOptions): Promise<Party> {

@@ -161,6 +161,16 @@ export interface PartyPage extends PageInfo {
   readonly items: readonly PartySummary[];
 }
 
+/** P-01 por cursor (API-MDM-002 §4, ADR-0261 D5): sin total; `hasMore` y `nextCursor` dicen si hay otra página. */
+export interface PartyCursorPage {
+  readonly items: readonly PartySummary[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
+}
+
+/** Tope de `limit` de P-01 por cursor (ADR-0261 D4). */
+export const PARTY_CURSOR_LIMIT_MAX = 200;
+
 // Analizadores: la forma exacta del OpenAPI (longitudes, patrones y enumeraciones).
 
 export const COUNTRY_CODE_PATTERN = /^[A-Z]{2}$/;
@@ -338,3 +348,10 @@ export function pageOf<T extends PageInfo & { readonly items: readonly unknown[]
 }
 
 export const parsePartyPage: Parser<PartyPage> = pageOf(object<PartyPage>({ ...pageInfoShape, items: array(parsePartySummary) }));
+
+/** Página de P-01 por cursor: `hasMore` si y solo si hay `nextCursor`. */
+export const parsePartyCursorPage: Parser<PartyCursorPage> = (input, path) => {
+  const result = object<PartyCursorPage>({ items: array(parsePartySummary, PARTY_CURSOR_LIMIT_MAX), nextCursor: nullable(text({ min: 1, max: 500 })), hasMore: boolean })(input, path);
+  if (!result.ok) return result;
+  return result.value.hasMore === (result.value.nextCursor !== null) ? result : { ok: false, path: `${path}.nextCursor`, expected: 'cursor presente si y solo si hasMore' };
+};

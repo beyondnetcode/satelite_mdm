@@ -12,6 +12,7 @@ import {
   type ProductCreatedResponse,
   type VesselCreatedResponse,
   type MdmGateway,
+  type PartyQuery,
   type RoleTypeCreatedResponse,
   type ServiceCatalogCreatedResponse,
   type TaxCatalogCreatedResponse,
@@ -46,6 +47,25 @@ function lean(value: unknown): unknown {
 }
 
 const segment = encodeURIComponent;
+
+/** Filtros y orden de P-01, comunes a la página por desplazamiento y a la de cursor (ADR-0261 D6). */
+function partyFilters(query: Omit<PartyQuery, 'page' | 'pageSize'>): Query {
+  return {
+    search: query.search,
+    roleTypeCode: [...(query.roleTypeCode === null ? [] : [query.roleTypeCode]), ...query.roleTypeCodes],
+    asOf: query.asOf,
+    include: query.include,
+    status: query.status,
+    type: query.type,
+    countryCode: query.identifier?.countryCode ?? query.countryCode,
+    schemeCode: query.identifier?.schemeCode,
+    identifierValue: query.identifier?.value,
+    // PROP-MDM-006 §5.1: repetible, hasta 10.
+    businessUnitCode: query.businessUnitCodes,
+    sortBy: query.sortBy,
+    sortOrder: query.sortOrder,
+  };
+}
 
 /**
  * C-25 (0.21.0): `null` omite el parámetro (regla actual del extremo); una lista vacía debe llegar como «presente y sin
@@ -255,28 +275,9 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     updateSourceLicense: (sourceCode, request, ifMatch) => write('PUT', `${source(sourceCode)}/license`, ifMatch, lean(request)),
 
     // --- Party (API-MDM-002) ---
-    listParties: (query, options) =>
-      get(
-        '/parties',
-        {
-          search: query.search,
-          roleTypeCode: [...(query.roleTypeCode === null ? [] : [query.roleTypeCode]), ...query.roleTypeCodes],
-          asOf: query.asOf,
-          include: query.include,
-          status: query.status,
-          type: query.type,
-          countryCode: query.identifier?.countryCode ?? query.countryCode,
-          schemeCode: query.identifier?.schemeCode,
-          identifierValue: query.identifier?.value,
-          // PROP-MDM-006 §5.1: repetible, hasta 10.
-          businessUnitCode: query.businessUnitCodes,
-          sortBy: query.sortBy,
-          sortOrder: query.sortOrder,
-          page: query.page,
-          pageSize: query.pageSize,
-        },
-        options?.signal,
-      ),
+    listParties: (query, options) => get('/parties', { ...partyFilters(query), page: query.page, pageSize: query.pageSize }, options?.signal),
+    // P-01 por cursor (ADR-0261, G-571): mismos filtros y orden, `limit` y el `cursor` opaco en vez de página.
+    listPartiesByCursor: (query, options) => get('/parties', { ...partyFilters(query), limit: query.limit, cursor: query.cursor }, options?.signal),
     getParty: (partyId, options) => get(party(partyId), undefined, options?.signal),
     registerParty: (request) => create<PartyCreatedResponse>('/parties', lean(request)),
     renameParty: (partyId, request, ifMatch) => write('PUT', party(partyId), ifMatch, lean(request)),

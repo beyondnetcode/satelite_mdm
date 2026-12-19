@@ -2,7 +2,7 @@ import type { IdentifierSchemeInput, CreateIdentifierSchemeRequest, IdentifierSc
 import type { ExternalSystem, ExternalSystemFilter, ExternalSystemInput, CreateExternalSystemRequest, ExternalSystemCreatedResponse } from './external-systems.ts';
 import type { CatalogPage, EstablishmentKind, IdentifierScheme, PartyRoleType, RelationshipKind } from './catalogs.ts';
 import { absentAsNull, integer, object, uuid, type Parser } from './parse.ts';
-import { catalogCode, parsePartyLocation, type Establishment, type Party, type PartyLocation, type PartyPage } from './party.ts';
+import { catalogCode, parsePartyLocation, type Establishment, type Party, type PartyCursorPage, type PartyLocation, type PartyPage } from './party.ts';
 import type { GeoGateway } from './geo-gateway.ts';
 import type { ServiceGateway } from './service-gateway.ts';
 import type { LogisticsGateway } from './logistics-gateway.ts';
@@ -18,6 +18,7 @@ import type {
   IdentifierSchemeFilter,
   LinkExternalReferenceRequest,
   OpenEstablishmentRequest,
+  PartyCursorQuery,
   PartyQuery,
   ReasonRequest,
   RegisterPartyRequest,
@@ -92,7 +93,10 @@ export const parseWriteResult: Parser<WriteResult> = object<WriteResult>({ versi
  */
 export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, BusinessUnitGateway {
   // Party (P-01 a P-07)
+  /** P-01 por desplazamiento: en migración (ADR-0261 D6), con `Deprecation` y tope `page × pageSize ≤ 10 000`. */
   listParties(query: PartyQuery, options?: ReadOptions): Promise<PartyPage>;
+  /** P-01 por cursor (ADR-0261, G-571): el maestro de Parties no tiene cota natural; sin total, «cargar más» con `nextCursor`. */
+  listPartiesByCursor(query: PartyCursorQuery, options?: ReadOptions): Promise<PartyCursorPage>;
   getParty(partyId: string, options?: ReadOptions): Promise<Party>;
   registerParty(request: RegisterPartyRequest): Promise<PartyCreatedResponse>;
   renameParty(partyId: string, request: RenamePartyRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;

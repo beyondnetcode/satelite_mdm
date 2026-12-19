@@ -3,7 +3,7 @@ import { parseIdentifierSchemeCreatedResponse } from './identifier-schemes.ts';
 import { parseExternalSystem, parseExternalSystemCreatedResponse } from './external-systems.ts';
 import { parseCreatedResponse, parsePartyCreatedResponse, parseRoleTypeCreatedResponse, parseWriteResult, type MdmGateway } from './gateway.ts';
 import { array, type Parser } from './parse.ts';
-import { parseEstablishment, parseParty, parsePartyPage } from './party.ts';
+import { parseEstablishment, parseParty, parsePartyCursorPage, parsePartyPage } from './party.ts';
 import { MdmContractError } from './problem.ts';
 import { parsePlaceEstablishmentPage, parsePlaceLinkReport } from './place-link.ts';
 import { parseExternalReferencePage, parsePartyRelationshipPage } from './relationships.ts';
@@ -154,6 +154,7 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     registerSource: (request) => checked('SL-02', created, base.registerSource(request)),
     updateSourceLicense: (sourceCode, request, ifMatch) => checked('SL-04', written, base.updateSourceLicense(sourceCode, request, ifMatch)),
     listParties: (query, options) => checked('P-01', parsePartyPage, base.listParties(query, options)),
+    listPartiesByCursor: (query, options) => checked('P-01', parsePartyCursorPage, base.listPartiesByCursor(query, options)),
     getParty: (partyId, options) => checked('P-03', parseParty, base.getParty(partyId, options)),
     registerParty: (request) => checked('P-02', parsePartyCreatedResponse, base.registerParty(request)),
     renameParty: (partyId, request, ifMatch) => checked('P-04', written, base.renameParty(partyId, request, ifMatch)),
