@@ -348,7 +348,7 @@ sequenceDiagram
     end
 ```
 
-Los campos de sistema, instancia y tipo de objeto no tienen catálogo en el contrato: son texto libre (**SUPUESTO [SU-MDM-07](#8-supuestos-y-gaps)**, [G-564](../../GAPS.md)).
+Sistema, instancia y tipo de objeto se eligen del catálogo de sistemas externos (C-09 a C-13, [OpenAPI API-MDM-002](./openapi-party-mdm-002.yaml), contrato 0.6.0): la UI solo ofrece los sistemas activos, sus instancias activas y los tipos de objeto que se aplican al objeto elegido; si el catálogo cambió entretanto, el servidor responde `422` `external_reference.system_unknown`, `external_reference.instance_unknown` o `external_reference.object_type_unknown`. La clave sigue siendo texto libre. [SU-MDM-07](#8-supuestos-y-gaps) queda retirado ([G-564](../../GAPS.md)).
 
 ### 4.6 Conflicto `412` por versión y recuperación
 
@@ -621,7 +621,7 @@ Wireframe `expanded`:
 | D-MDM-04 Asignar rol | Tipo (C-02, solo `ORGANIZATION`), desde (por defecto hoy), hasta (opcional) | Hasta ≥ desde; aviso de solape con los roles cargados del mismo tipo, sin enviar (§4.3) | `party.role.*`, `party.not_active` | _Snackbar_ «Rol asignado.» |
 | D-MDM-05 Abrir o editar establecimiento | Código (solo al abrir; inmutable al editar), tipo (C-03 con `isSupported`), nombre, anexo SUNAT, principal, dirección: línea 1, línea 2, ubigeo, departamento, provincia, distrito, código postal, país, referencia | Código, tipo, nombre, línea 1 y país obligatorios; anexo de cuatro dígitos ([G-576](../../GAPS.md)); al marcar «Principal» con otro principal activo, aviso que lo nombra | `establishment.*`, `party.not_active` | _Snackbar_ «Establecimiento abierto.» o «Cambios guardados.» |
 | D-MDM-06 Nueva relación | Tipo (C-04), sentido expresado en texto según el tipo («ACME es matriz de…»), otra organización con buscador sobre P-01 ([SU-MDM-08](#8-supuestos-y-gaps)), desde, hasta | Otra organización obligatoria y distinta de la actual; hasta ≥ desde | `party_relationship.*` | _Snackbar_ «Relación registrada.» |
-| D-MDM-07 Vincular referencia externa | Objeto (la organización o un establecimiento no cerrado), sistema, instancia, tipo de objeto, clave (texto libre, [SU-MDM-07](#8-supuestos-y-gaps)) | Todos obligatorios | `external_reference.*`; `key_duplicate` ofrece «Ver a qué está vinculada» (X-01 con `externalKey`) | _Snackbar_ «Referencia vinculada.» |
+| D-MDM-07 Vincular referencia externa | Objeto (la organización o un establecimiento no cerrado), sistema, instancia y tipo de objeto elegidos del catálogo C-09 ([§4.5](#45-vincular-una-referencia-externa)), clave (texto libre) | Todos obligatorios | `external_reference.*`; `key_duplicate` ofrece «Ver a qué está vinculada» (X-01 con `externalKey`) | _Snackbar_ «Referencia vinculada.» |
 | D-MDM-13 Suspender organización | Sin campos: diálogo básico que enumera lo que queda deshabilitado | — | `party.already_suspended`, `412` | Aviso de suspendida en la ficha (§5.4) |
 | D-MDM-14 La organización cambió | Aviso en línea `error-container` dentro del formulario abierto, con «Recargar y revisar» y «Descartar mis cambios» | — | `412` `precondition.failed` | Flujo de [§4.6](#46-conflicto-412-por-versión-y-recuperación): el borrador se conserva sobre los datos nuevos |
 
@@ -880,7 +880,7 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](es
 | SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-331](../../GAPS.md) |
 | SU-MDM-05 | Tras `409` `party.identifier.duplicate`, la UI localiza la existente con una búsqueda exacta por identificador (P-01) | §4.2, US-MDM-003 | [G-562](../../GAPS.md) |
 | SU-MDM-06 | La recuperación del `412` es manual: se conserva el borrador, se recarga y el usuario reaplica | §4.6, US-MDM-013 | [G-563](../../GAPS.md) |
-| SU-MDM-07 | Sistema, instancia y tipo de objeto externo se escriben como texto libre, sin catálogo | §4.5, US-MDM-012 | [G-564](../../GAPS.md) |
+| SU-MDM-07 | **Retirado (2026-12-18).** Sistema, instancia y tipo de objeto ya no son texto libre: se eligen del catálogo de sistemas externos C-09 a C-13 del contrato 0.6.0 | §4.5, US-MDM-012 | [G-564](../../GAPS.md) (cerrado) |
 | SU-MDM-08 | La otra organización de una relación se elige con un buscador sobre P-01, no escribiendo su id | US-MDM-011 | — |
 | SU-MDM-09 | Navegación en lista de organizaciones y ficha con pestañas: seis en §4.1, siete con Historial en §5.4 | §4.1, §5.4 | — |
 | SU-MDM-10 | Antes del alta, la búsqueda por texto basta para que el analista detecte duplicados con identificador distinto | US-MDM-001, 003 | [G-561](../../GAPS.md) |
