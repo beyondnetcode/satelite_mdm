@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { AddIdentifierRequest, CreateRoleTypeRequest, PartyQuery, RegisterPartyRequest, RoleInput } from '@mdm/contracts';
+import type { AddIdentifierRequest, CreateRoleTypeRequest, PartyQuery, ReasonRequest, RegisterPartyRequest, RoleInput, RoleTypeInput } from '@mdm/contracts';
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
@@ -30,7 +30,10 @@ interface Operation {
 const FILE = resolve(import.meta.dirname, '../../../../docs/02-diseno/openapi-party-mdm-002.yaml');
 const DOCUMENT = parse(readFileSync(FILE, 'utf8')) as {
   readonly paths: Record<string, Record<string, Operation>>;
-  readonly components: { readonly responses: Record<string, { readonly content?: Record<string, { readonly schema?: unknown }> }> };
+  readonly components: {
+    readonly responses: Record<string, { readonly content?: Record<string, { readonly schema?: unknown }> }>;
+    readonly schemas: Record<string, { readonly enum?: readonly string[] }>;
+  };
 };
 const ID = 'https://organizacion.local/openapi-party-mdm-002';
 
@@ -180,6 +183,63 @@ describe('OpenAPI de Party: escrituras del simulador', () => {
     const request: CreateRoleTypeRequest = { code: 'OPENAPI_ROLE', name: 'Rol OpenAPI', description: null, unEdifact3035Code: 'CN', allowedPartyTypes: ['ORGANIZATION'], requiresFiscalIdentifier: false };
     expectRequest('createPartyRoleType', request);
     expectResponse('createPartyRoleType', '201', await gateway().createRoleType(request));
+  });
+});
+
+/** Casos compartidos de conformidad simulador/API (`conformance.test.ts`); aquí solo se leen sus resultados esperados. */
+interface ConformanceCase {
+  readonly id: string;
+  readonly steps: ReadonlyArray<{ readonly op: string; readonly expect: { readonly ok?: true; readonly status?: number; readonly code?: string } }>;
+}
+
+const CASES = (
+  JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../../docs/03-construccion/casos-conformidad-mdm.json'), 'utf8')) as {
+    readonly cases: readonly ConformanceCase[];
+  }
+).cases;
+
+/** Operación del gateway → `operationId` del documento, para las escrituras del catálogo de tipos de rol (C-05 a C-08). */
+const ROLE_TYPE_WRITES: Readonly<Record<string, string>> = {
+  createRoleType: 'createPartyRoleType',
+  changeRoleType: 'changePartyRoleType',
+  deactivateRoleType: 'deactivatePartyRoleType',
+  activateRoleType: 'activatePartyRoleType',
+};
+
+/** Enumeración del documento con los códigos admitidos para cada estado de error de negocio. */
+const CODE_ENUM: Readonly<Record<number, string>> = { 409: 'ConflictCode', 422: 'UnprocessableCode' };
+
+describe('OpenAPI de Party: escrituras del catálogo de tipos de rol (G-608)', () => {
+  it('C-06, C-07 y C-08: los cuerpos de cambio, desactivación y reactivación cumplen el documento', async () => {
+    const api = gateway();
+    const created = await api.createRoleType({ code: 'OPENAPI_ROLE', name: 'Rol OpenAPI', description: null, unEdifact3035Code: null, allowedPartyTypes: ['ORGANIZATION'], requiresFiscalIdentifier: false });
+    const change: RoleTypeInput = { name: 'Rol OpenAPI cambiado', description: 'Cambiado', unEdifact3035Code: 'CN', allowedPartyTypes: ['ORGANIZATION', 'PERSON'], requiresFiscalIdentifier: true };
+    expectRequest('changePartyRoleType', change);
+    const changed = await api.changeRoleType(created.code, change, created.version);
+    // C-07 y C-08 usan el cuerpo opcional `OptionalReason`, declarado por referencia.
+    const reason = compile(pointer('components', 'requestBodies', 'OptionalReason', 'content', 'application/json', 'schema'));
+    for (const body of [{ reason: 'Ya no se usa' }, { reason: null }] satisfies ReasonRequest[]) {
+      reason(lean(wire(body)));
+      expect(reason.errors ?? [], 'OptionalReason').toEqual([]);
+    }
+    const deactivated = await api.deactivateRoleType(created.code, { reason: 'Ya no se usa' }, changed.version);
+    await expect(api.activateRoleType(created.code, { reason: null }, deactivated.version)).resolves.toEqual({ version: deactivated.version + 1 });
+    expect(reason({ reason: 'x'.repeat(501) })).toBe(false);
+  });
+
+  it('cada error que los casos compartidos esperan de C-05 a C-08 lo declara su operación, con un código de su enumeración', () => {
+    const steps = CASES.filter((item) => item.id.startsWith('role-type.')).flatMap((item) => item.steps.filter((step) => step.op in ROLE_TYPE_WRITES));
+    const operations = new Set(steps.map((step) => step.op));
+    expect([...operations].toSorted()).toEqual(Object.keys(ROLE_TYPE_WRITES).toSorted());
+    const failures = steps.filter((step) => step.expect.status !== undefined);
+    expect(new Set(failures.map((step) => step.expect.status))).toEqual(new Set([400, 404, 409, 412, 422]));
+    for (const step of failures) {
+      const operationId = ROLE_TYPE_WRITES[step.op] ?? '';
+      const status = String(step.expect.status);
+      expect(Object.keys(findOperation(operationId).operation.responses ?? {}), `${operationId} declara ${status}`).toContain(status);
+      const enumName = CODE_ENUM[step.expect.status ?? 0];
+      if (enumName !== undefined) expect(DOCUMENT.components.schemas[enumName]?.enum, `${step.expect.code ?? ''} en ${enumName}`).toContain(step.expect.code);
+    }
   });
 });
 
