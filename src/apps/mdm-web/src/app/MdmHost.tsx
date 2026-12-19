@@ -27,7 +27,7 @@ import { useTenantBranding } from "../studio/useTenantBranding.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
 import { mdmGrantedProfile, withCurrentProfile } from "../session/mdm-session.ts";
 import { useSession } from "../session/SessionContext.tsx";
-import { volverAlLanzador } from "../session/salida-al-lanzador.ts";
+import { salirPorLaSuite } from "../session/salida-al-lanzador.ts";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -144,9 +144,9 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   );
   const openSiteChooser = useCallback(() => setChoosingSite(true), []);
   const systems = useMemo(() => [system ?? mdmModule], [system]);
-  // Cerrar sesión cierra solo MDM y vuelve al lanzador de la suite que lo abrió; el cierre global es del shell (D-031 de SSM).
+  // Cerrar sesión cierra MDM y va a la salida de la suite, que hace el cierre global (D-039 de SSM, reemplaza a D-031).
   const signOutToLauncher = useCallback(() => {
-    void signOut().finally(volverAlLanzador);
+    void signOut().finally(salirPorLaSuite);
   }, [signOut]);
   const header = useMemo(
     () =>
