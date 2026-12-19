@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { chooseOption, optionTexts } from '../../../testing/choose-option.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
-import { clearPartyTabs, forbiddenError, openPartySection, partyIdOf, storeWithoutLocation, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
+import { clearPartyTabs, forbiddenError, openPartySection, partyIdOf, storeWithoutLocation, PARTY_PAGE_PRELOAD_TIMEOUT, preloadPartyPage, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
 
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 beforeAll(() => {
@@ -16,6 +16,7 @@ beforeAll(() => {
 afterAll(() => {
   polyfill.uninstall();
 });
+beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 
 /**
  * Sin almacén propio, la organización se abre sin ubicación (D-1057): la sede nueva nace con la cascada vacía, que es lo

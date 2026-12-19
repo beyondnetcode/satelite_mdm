@@ -19,6 +19,20 @@ export interface OpenPartyOptions extends Omit<MdmRenderOptions, 'path'> {
   readonly section?: string;
 }
 
+/** Plazo del `beforeAll` que precarga la ficha: el mismo que `testTimeout` de `vitest.config.ts`. */
+export const PARTY_PAGE_PRELOAD_TIMEOUT = 20_000;
+
+/**
+ * Precarga el módulo de la ficha antes de la primera prueba del archivo (G-694, G-688). `MdmRoutes` carga `PartyPage`
+ * con `lazy`, y la primera ficha que se abre en cada proceso de Vitest transforma y evalúa todo su árbol dentro de la
+ * espera de `findByRole` del encabezado: en frío cuesta el doble que en caliente y, con lint, build y pruebas en
+ * paralelo, agotaba los 5 s de `asyncUtilTimeout`. Importado aquí, `lazy` resuelve sobre el módulo ya evaluado y la
+ * espera solo mide el pintado. Úsese como `beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT)`.
+ */
+export async function preloadPartyPage(): Promise<void> {
+  await import('../presentation/features/party/PartyPage.tsx');
+}
+
 /** Abre la ficha de `code` (con un almacén propio, o el dado) y espera a que cargue. */
 export async function openPartySection(code: string, options: OpenPartyOptions = {}) {
   const store = options.store ?? new MdmMockStore();

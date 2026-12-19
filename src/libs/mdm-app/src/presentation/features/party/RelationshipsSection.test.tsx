@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
-import { clearPartyTabs, forbiddenError, grantRole, openPartySection, partyIdOf, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
+import { clearPartyTabs, forbiddenError, grantRole, openPartySection, partyIdOf, PARTY_PAGE_PRELOAD_TIMEOUT, preloadPartyPage, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
 
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 beforeAll(() => {
@@ -14,6 +14,7 @@ beforeAll(() => {
 afterAll(() => {
   polyfill.uninstall();
 });
+beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 
 const openRelationships = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) => openPartySection(code, { ...options, section: 'relaciones' });
 

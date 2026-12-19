@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
-import { endGroupRole, forbiddenError, openPartySection, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
+import { endGroupRole, forbiddenError, openPartySection, PARTY_PAGE_PRELOAD_TIMEOUT, preloadPartyPage, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
 
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 beforeAll(() => {
@@ -14,6 +14,7 @@ beforeAll(() => {
 afterAll(() => {
   polyfill.uninstall();
 });
+beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 
 /** Pestaña «Unidades de negocio» de la ficha (PROP-MDM-006 §9.1 y §9.2, DA-11). */
 

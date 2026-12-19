@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { renderMdm, type MdmRenderOptions } from '../../../testing/mdm-harness.tsx';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
+import { PARTY_PAGE_PRELOAD_TIMEOUT, preloadPartyPage } from '../../../testing/party-fixtures.ts';
 
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 beforeAll(() => {
@@ -14,6 +15,7 @@ beforeAll(() => {
 afterAll(() => {
   polyfill.uninstall();
 });
+beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 
 function idOf(store: MdmMockStore, code: string): string {
   const party = [...store.parties.values()].find((item) => item.code === code);
