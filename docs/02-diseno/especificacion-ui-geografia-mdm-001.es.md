@@ -58,7 +58,7 @@ Todos los estados se pintan con `StatusTag` de `mdm-app` (`src/libs/mdm-app/src/
 
 **Regla de fila (heredada).** Solo `block`, `attention` y `progress` llevan contenedor de color; lo nominal (`ready`, `quiet`) calla con icono y texto, y lo terminal (`outline`) va delineado. Una fila muestra a lo sumo un contenedor de color salvo anomalía. En el **árbol** y en las **migas** el estado `Active` no se pinta (lo nominal calla del todo); en tablas y fichas, sí.
 
-Iconos: nombres de Material Symbols. Sin marca, ya existen en `Icon.tsx` de `ui-sil` o en `MdmIcon.tsx`; con † **no existen** y se añaden a `MdmIcon` (estado) o a `Icon` de `ui-sil` (destino del riel) ([G-638](#73-gaps-propuestos)).
+Iconos: nombres de Material Symbols. Sin marca, ya existen en `Icon.tsx` de `ui-sil` o en `MdmIcon.tsx`; con † **no existían** y se añadieron a `MdmIcon` (estado) o a `Icon` de `ui-sil` (destino del riel) ([G-638](#73-gaps-propuestos), cerrado).
 
 ### 2.1 Estado del lugar
 
@@ -465,7 +465,7 @@ Rutas relativas a la raíz del repositorio. Lo de `ui-sil` se importa desde `@si
 | Componente | Ruta | Uso en la geografía |
 | :--- | :--- | :--- |
 | `StatusTag` (`tone`, `icon`, `text`, `size`, `onSelected`) | `src/libs/mdm-app/src/presentation/common/StatusTag.tsx` | Todas las etiquetas de §2, a través de los mapas de §5.3 |
-| `MdmIcon` | `src/libs/mdm-app/src/presentation/common/MdmIcon.tsx` | Iconos locales; añadir `pending`, `add_circle`, `remove_circle`, `call_split` ([G-638](#73-gaps-propuestos)) |
+| `MdmIcon` | `src/libs/mdm-app/src/presentation/common/MdmIcon.tsx` | Iconos locales; incluye ya `pending`, `add_circle`, `remove_circle` y `call_split` ([G-638](#73-gaps-propuestos), cerrado) |
 | `AsyncCombobox` | `src/libs/mdm-app/src/presentation/common/AsyncCombobox.tsx` | Base de `PlacePicker` (§5.3) |
 | `SearchBar` | `src/libs/mdm-app/src/presentation/common/SearchBar.tsx` | Búsqueda de P-GEO-01 |
 | `Pagination` | `src/libs/mdm-app/src/presentation/common/Pagination.tsx` | Tablas de hijos y listas |
@@ -592,7 +592,7 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango **G-635 a G-639**. Este doc
 | G-635 | UX-MDM-002 y API-MDM-003 discrepan en lo que la UI pinta: ciclo del lote (seis estados frente a nueve, sin «Aplicado con errores» en UX), estado «Revisada» de la sucesión y «Dejar pendiente con nota» sin soporte en el contrato, diferencias que no exigen decisión, `geo.import.stale` (subir de nuevo frente a volver a pendiente), motivo al rechazar una diferencia sin campo, y quién resuelve direcciones afectadas (UX: analista y responsable; contrato: solo `geo.approve`) |
 | G-636 | El contrato marca `InternalOnly` todas las fuentes iniciales salvo `ORG` (también INEI, RENIEC, SUNAT y SERPOST), mientras UX limita «Uso interno» a UN/LOCODE e ISO 3166-2; con la marca en cada fila deja de distinguir. Falta decidir la regla de presentación y confirmar qué fuentes son realmente restringidas |
 | G-637 | La lista de direcciones afectadas (SU-06) solo trae identificadores; la UI necesita el nombre de la organización y el texto de la dirección de API-MDM-002 por fila, sin operación por lotes: N+1 lecturas por página de hasta 100 filas |
-| G-638 | Faltan iconos de estado: `pending`, `add_circle`, `remove_circle` y `call_split` en `MdmIcon`; el icono `public` del destino «Geografía» ya se incorporó a `Icon.tsx` de `ui-sil`. Sin los iconos pendientes, algunas etiquetas pierden el refuerzo de forma |
+| G-638 | **Cerrado (2026-12-18).** Los iconos de estado `pending`, `add_circle`, `remove_circle` y `call_split` ya están en `MdmIcon` y el icono `public` del destino «Geografía» en `Icon.tsx` de `ui-sil`; las etiquetas de estado conservan el refuerzo de forma |
 | G-639 | `mdm-app/common` mantiene copias locales de piezas que `ui-sil` ya exporta (`Tag` frente a `StatusTag`, `EmptyState`, `ErrorSummary`, `ConfirmDialog`; sus comentarios dicen que no existen en `ui-sil`), y `AsyncCombobox` no admite segunda línea en las opciones; la geografía multiplicaría el uso de ambas variantes si no se decide antes cuál es la canónica |
 
 Filas propuestas para [GAPS.md](../../GAPS.md) (enlaces desde la raíz):
