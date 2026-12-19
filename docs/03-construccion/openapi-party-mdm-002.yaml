@@ -1864,16 +1864,23 @@ components:
         allowedPartyTypes: [ORGANIZATION, PERSON]
         requiresFiscalIdentifier: false
     CreatePartyRoleTypeRequest:
-      allOf:
-        - $ref: '#/components/schemas/PartyRoleTypeInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta de un tipo de rol (C-05): code más lo editable de PartyRoleTypeInput. Se declara plano y no como allOf
+        porque additionalProperties false de PartyRoleTypeInput rechazaría code (G-578).
+      required: [code, name, allowedPartyTypes, requiresFiscalIdentifier]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/name' }
+        description: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/description' }
+        unEdifact3035Code: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/unEdifact3035Code' }
+        allowedPartyTypes: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/allowedPartyTypes' }
+        requiresFiscalIdentifier: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/requiresFiscalIdentifier' }
       example:
         code: consignee
         name: Consignatario

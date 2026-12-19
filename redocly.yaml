@@ -1,0 +1,4 @@
+# Lint de Redocly de los OpenAPI de Party (G-578), que ejecuta `scripts/verify-local.sh openapi`.
+# recommended-strict: los avisos del conjunto recomendado cuentan como errores y bloquean la puerta.
+extends:
+  - recommended-strict

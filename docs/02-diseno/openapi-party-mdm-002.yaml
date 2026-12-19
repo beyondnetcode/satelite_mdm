@@ -3956,12 +3956,26 @@ components:
         scheduleNotes: { type: [string, 'null'], maxLength: 500, description: Horario en texto (DA-07). }
         observations: { type: [string, 'null'], maxLength: 1000 }
     OpenFillingSiteRequest:
-      allOf:
-        - type: object
-          required: [code]
-          properties:
-            code: { $ref: '#/components/schemas/Code' }
-        - $ref: '#/components/schemas/FillingSiteInput'
+      type: object
+      description: >-
+        Alta: code más lo editable de FillingSiteInput. Se declara plano y no como allOf porque
+        additionalProperties false de FillingSiteInput rechazaría code (G-578).
+      required: [code, kindCode, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/Code' }
+        kindCode: { $ref: '#/components/schemas/FillingSiteInput/properties/kindCode' }
+        name: { $ref: '#/components/schemas/FillingSiteInput/properties/name' }
+        validFrom: { $ref: '#/components/schemas/FillingSiteInput/properties/validFrom' }
+        validTo: { $ref: '#/components/schemas/FillingSiteInput/properties/validTo' }
+        location: { $ref: '#/components/schemas/FillingSiteInput/properties/location' }
+        accessReference: { $ref: '#/components/schemas/FillingSiteInput/properties/accessReference' }
+        maxSimultaneousContainers: { $ref: '#/components/schemas/FillingSiteInput/properties/maxSimultaneousContainers' }
+        acceptsReefer: { $ref: '#/components/schemas/FillingSiteInput/properties/acceptsReefer' }
+        acceptsDangerousGoods: { $ref: '#/components/schemas/FillingSiteInput/properties/acceptsDangerousGoods' }
+        acceptedDangerousGoodsCodes: { $ref: '#/components/schemas/FillingSiteInput/properties/acceptedDangerousGoodsCodes' }
+        scheduleNotes: { $ref: '#/components/schemas/FillingSiteInput/properties/scheduleNotes' }
+        observations: { $ref: '#/components/schemas/FillingSiteInput/properties/observations' }
       example:
         code: PACKING-1
         kindCode: PACKING_PLANT
@@ -3986,12 +4000,17 @@ components:
         maxSimultaneousContainers: { type: [integer, 'null'], minimum: 1, maximum: 99, description: No supera la del lugar si este la declara (INV-PTY-26). }
         observations: { type: [string, 'null'], maxLength: 1000 }
     AddFillingZoneRequest:
-      allOf:
-        - type: object
-          required: [code]
-          properties:
-            code: { type: string, minLength: 1, maxLength: 50, description: 'Se normaliza como el código; único en el lugar, inmutable y no reutilizable.' }
-        - $ref: '#/components/schemas/FillingZoneInput'
+      type: object
+      description: >-
+        Alta: code más lo editable de FillingZoneInput. Se declara plano y no como allOf porque
+        additionalProperties false de FillingZoneInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 1, maxLength: 50, description: 'Se normaliza como el código; único en el lugar, inmutable y no reutilizable.' }
+        name: { $ref: '#/components/schemas/FillingZoneInput/properties/name' }
+        maxSimultaneousContainers: { $ref: '#/components/schemas/FillingZoneInput/properties/maxSimultaneousContainers' }
+        observations: { $ref: '#/components/schemas/FillingZoneInput/properties/observations' }
       example: { code: A, name: Andén A, maxSimultaneousContainers: 2, observations: null }
     FillingZone:
       type: object
@@ -4505,20 +4524,32 @@ components:
         formatHint: Once dígitos, sin guiones
         example: '20123456786'
     CreateIdentifierSchemeRequest:
-      allOf:
-        - $ref: '#/components/schemas/IdentifierSchemeInput'
-        - type: object
-          required: [code, countryCode]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios por _; el guion se conserva), cumple ^[A-Z]{2}-[A-Z0-9_]{1,46}$ y empieza por countryCode + "-" (422 identifier_scheme.code_invalid). Inmutable y no reutilizable.
-            countryCode:
-              allOf:
-                - $ref: '#/components/schemas/CountryCode'
-              description: País registrado y Active en Geografía (422 identifier_scheme.country_unknown). Inmutable.
+      type: object
+      description: >-
+        Alta: code, countryCode más lo editable de IdentifierSchemeInput. Se declara plano y no como allOf porque
+        additionalProperties false de IdentifierSchemeInput rechazaría code, countryCode (G-578).
+      required: [code, countryCode, name, minLength, maxLength, isFiscal, allowedPartyTypes]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios por _; el guion se conserva), cumple ^[A-Z]{2}-[A-Z0-9_]{1,46}$ y empieza por countryCode + "-" (422 identifier_scheme.code_invalid). Inmutable y no reutilizable.
+        countryCode:
+          allOf:
+            - $ref: '#/components/schemas/CountryCode'
+          description: País registrado y Active en Geografía (422 identifier_scheme.country_unknown). Inmutable.
+        name: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/name' }
+        issuingAuthority: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/issuingAuthority' }
+        pattern: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/pattern' }
+        minLength: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/minLength' }
+        maxLength: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/maxLength' }
+        isFiscal: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/isFiscal' }
+        allowedPartyTypes: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/allowedPartyTypes' }
+        formatHint: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/formatHint' }
+        example: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/example' }
+        iso6523Icd: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/iso6523Icd' }
       example:
         code: ar-cuit
         countryCode: AR
@@ -4603,16 +4634,23 @@ components:
         allowedPartyTypes: [ORGANIZATION, PERSON]
         requiresFiscalIdentifier: false
     CreatePartyRoleTypeRequest:
-      allOf:
-        - $ref: '#/components/schemas/PartyRoleTypeInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta: code más lo editable de PartyRoleTypeInput. Se declara plano y no como allOf porque
+        additionalProperties false de PartyRoleTypeInput rechazaría code (G-578).
+      required: [code, name, allowedPartyTypes, requiresFiscalIdentifier]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/name' }
+        description: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/description' }
+        unEdifact3035Code: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/unEdifact3035Code' }
+        allowedPartyTypes: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/allowedPartyTypes' }
+        requiresFiscalIdentifier: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/requiresFiscalIdentifier' }
       example:
         code: consignee
         name: Consignatario
@@ -4745,16 +4783,20 @@ components:
         description: { type: [string, 'null'], maxLength: 500 }
       example: { name: Cobranza, description: Contacto para facturación y cobranza. }
     CreateContactTypeRequest:
-      allOf:
-        - $ref: '#/components/schemas/ContactTypeInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 50
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 contact_type.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta: code más lo editable de ContactTypeInput. Se declara plano y no como allOf porque
+        additionalProperties false de ContactTypeInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 contact_type.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/ContactTypeInput/properties/name' }
+        description: { $ref: '#/components/schemas/ContactTypeInput/properties/description' }
       example: { code: legal, name: Legal, description: Contacto del área legal. }
     ContactType:
       type: object
@@ -4837,16 +4879,24 @@ components:
           - { code: ESTABLISHMENT, name: Sede, appliesTo: [ESTABLISHMENT] }
           - { code: SALES_SERVICE, name: Servicio de venta, appliesTo: [SERVICE] }
     CreateExternalSystemRequest:
-      allOf:
-        - $ref: '#/components/schemas/ExternalSystemInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 external_system.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta: code más lo editable de ExternalSystemInput. Se declara plano y no como allOf porque
+        additionalProperties false de ExternalSystemInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 external_system.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/ExternalSystemInput/properties/name' }
+        description: { $ref: '#/components/schemas/ExternalSystemInput/properties/description' }
+        instances: { $ref: '#/components/schemas/ExternalSystemInput/properties/instances' }
+        objectTypes: { $ref: '#/components/schemas/ExternalSystemInput/properties/objectTypes' }
+        origin: { $ref: '#/components/schemas/ExternalSystemInput/properties/origin' }
+        acceptsReferences: { $ref: '#/components/schemas/ExternalSystemInput/properties/acceptsReferences' }
       example:
         code: erp
         name: ERP corporativo
@@ -4947,16 +4997,20 @@ components:
         description: { type: [string, 'null'], maxLength: 500 }
       example: { name: Depósito, description: Depósito temporal y almacenamiento de carga. }
     CreateBusinessUnitRequest:
-      allOf:
-        - $ref: '#/components/schemas/BusinessUnitInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 business_unit.code_invalid). Inmutable y no reutilizable (409 business_unit.code_duplicate).
+      type: object
+      description: >-
+        Alta: code más lo editable de BusinessUnitInput. Se declara plano y no como allOf porque
+        additionalProperties false de BusinessUnitInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 business_unit.code_invalid). Inmutable y no reutilizable (409 business_unit.code_duplicate).
+        name: { $ref: '#/components/schemas/BusinessUnitInput/properties/name' }
+        description: { $ref: '#/components/schemas/BusinessUnitInput/properties/description' }
       example: { code: depot, name: Depósito, description: null }
     BusinessUnit:
       type: object

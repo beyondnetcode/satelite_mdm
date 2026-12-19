@@ -11,7 +11,7 @@
 #   scripts/verify-local.sh fast     # solución completa + build (rápido)
 #   scripts/verify-local.sh prepush  # lo que corre .husky/pre-push (paso 9)
 #   scripts/verify-local.sh full     # prepush + E2E de navegador (Playwright) del frontend
-#   scripts/verify-local.sh <gate>   # uno: secrets|deps|solucion|build|tests-dotnet|coverage|node|e2e
+#   scripts/verify-local.sh <gate>   # uno: secrets|deps|solucion|build|tests-dotnet|coverage|node|openapi|e2e
 #
 # Requisitos locales: dotnet (SDK 10), node 24, gitleaks. Para el gate `e2e`: los navegadores de
 # Playwright (`cd src && npx playwright install chromium`).
@@ -177,6 +177,17 @@ gate_node() {
   ( cd src && npx nx run-many -t typecheck lint test build --exclude='tag:runtime:dotnet' --output-style=static )
 }
 
+# OpenAPI de Party (G-578): lint de Redocly con recommended-strict (redocly.yaml). Se lintan las dos copias mientras
+# G-711 no decida cuál es la fuente. La conformidad de las respuestas del simulador con los esquemas la prueba
+# `libs/mdm-mock/src/openapi-conformance.test.ts` dentro del gate `node`.
+OPENAPI_PARTY=(docs/02-diseno/openapi-party-mdm-002.yaml docs/03-construccion/openapi-party-mdm-002.yaml)
+
+gate_openapi() {
+  instalar_node || return 1
+  REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true \
+    src/node_modules/.bin/redocly lint --config redocly.yaml "${OPENAPI_PARTY[@]}"
+}
+
 gate_e2e() {        # flujos y axe en tres tamaños de ventana; levanta el servidor de desarrollo
   sin_apps_node && return 0
   instalar_node || return 1
@@ -189,6 +200,7 @@ case "$MODE" in
   fast)
     run "solución completa"      gate_solucion_completa
     run "build .NET"             gate_build
+    run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
     ;;
   prepush)
@@ -198,6 +210,7 @@ case "$MODE" in
     run "build .NET"                gate_build
     run "pruebas .NET"              gate_tests_dotnet
     run "coverage (≥ 80 %)"         gate_coverage
+    run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
     ;;
   full)
@@ -207,6 +220,7 @@ case "$MODE" in
     run "build .NET"                gate_build
     run "pruebas .NET"              gate_tests_dotnet
     run "coverage"                  gate_coverage
+    run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
     run "E2E de navegador (Playwright + axe)" gate_e2e
     ;;
@@ -217,8 +231,9 @@ case "$MODE" in
   tests-dotnet) run "pruebas .NET" gate_tests_dotnet ;;
   coverage)     run "coverage" gate_coverage ;;
   node)         run "frontend (typecheck, lint, pruebas, build)" gate_node ;;
+  openapi)      run "OpenAPI (lint de Redocly)" gate_openapi ;;
   e2e)          run "E2E de navegador (Playwright + axe)" gate_e2e ;;
-  *) echo "modo desconocido: $MODE (fast|prepush|full|secrets|deps|solucion|build|tests-dotnet|coverage|node|e2e)"; exit 2 ;;
+  *) echo "modo desconocido: $MODE (fast|prepush|full|secrets|deps|solucion|build|tests-dotnet|coverage|node|openapi|e2e)"; exit 2 ;;
 esac
 
 if [ "$FAILED" -ne 0 ]; then
