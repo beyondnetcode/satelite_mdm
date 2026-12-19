@@ -43,7 +43,7 @@ MDM es el registro único de **quién es quién** en la suite —organizaciones 
 
 - **Identificador:** `PRD-MDM-001`
 - **Producto:** MDM — Datos Maestros de la suite (maestro de organizaciones y partes)
-- **Suite:** Suite ORG. MDM sirve a toda la suite; el catálogo lo sitúa en `organizacion-scm` y aquí vive provisionalmente ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+- **Suite:** Suite ORG. MDM sirve a toda la suite; vive en su repositorio propio, `satelite_mdm` ([D-051](../../DECISIONS.md#decisiones-locales), ADR-0099 D2; antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md) cerrado)
 - **Sistema:** MDM
 - **Versión:** 0.1.0
 - **Estado:** Borrador

@@ -9,7 +9,7 @@
 > **Código:** `DOM-MDM-002`
 > **Fase:** 2 — Diseño
 > **Deriva de:** [PRD-MDM-001](../01-concepcion/prd-mdm-001.es.md), elaborado a posteriori como referencia de negocio de MDM
-> **Sistema:** MDM (Datos Maestros), alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+> **Sistema:** MDM (Datos Maestros), con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
 > **Estado:** Borrador. Es el **modelo base y oficial de MDM** que fija [D-043](../../DECISIONS.md#decisiones-locales), respaldado por [ADR-0264](https://github.com/organizacion-peru/organizacion-arch/blob/develop/reference/architecture/adrs/core/0264-el-maestro-de-partes-es-party-con-roles-y-sigue-los-dos-ejes-del-erp.es.md) y [ADR-0265](https://github.com/organizacion-peru/organizacion-arch/blob/develop/reference/architecture/adrs/core/0265-mdm-es-dueno-de-la-organizacion-y-ums-del-tenant.es.md), aceptados el 2026-10-24. No hay código del nuevo agregado: se construye cuando el satélite vincule la versión del estándar que los incluya ([G-552](../../GAPS.md), [G-554](../../GAPS.md)).
 > **Sustituye como base a:** el agregado `Tenant`/`Branch` de [D-031](../../DECISIONS.md#decisiones-locales) (en revisión, [G-552](../../GAPS.md)). **Realinea a:** [DOM-MDM-001](./modelo-dominio-cliente-mdm-001.es.md), cuyo `Customer` pasa a ser el rol `CUSTOMER` de una Party.
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)

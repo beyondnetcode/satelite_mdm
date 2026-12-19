@@ -2,7 +2,7 @@
 
 Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, con Clean Architecture y Minimal APIs. Hoy implementa el CRUD del **maestro de organización (`Tenant`) y sede (`Branch`)**, autorizado por [D-031](../../../DECISIONS.md#decisiones-locales).
 
-> **Alojamiento provisional.** MDM es un sistema propio de la suite y el catálogo lo sitúa en `organizacion-scm`. Este satélite lo aloja por decisión del propietario ([D-027](../../../DECISIONS.md#decisiones-locales)) hasta que `organizacion_arch` decida la frontera ([G-257](../../../GAPS.md)). D-031 amplía ese alojamiento solo a Tenant y Branch; no añadas otra lógica de negocio antes de cerrarlo.
+> **Repositorio propio.** MDM es un sistema propio de la suite y desde [D-051](../../../DECISIONS.md#decisiones-locales) vive en su satélite, `satelite_mdm`, conforme a ADR-0099 D2; el alojamiento provisional de [D-027](../../../DECISIONS.md#decisiones-locales) terminó ([G-257](../../../GAPS.md), cerrado). D-031 cubre solo Tenant y Branch; otra lógica de negocio espera al ADR del modelo Party ([G-554](../../../GAPS.md), [G-552](../../../GAPS.md)).
 
 ## Estado
 
@@ -16,7 +16,7 @@ Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, co
 | [Especificación técnica](../../../docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño, decisiones de construcción, pruebas y riesgos |
 | [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | Modelo físico: esquema `mdm`, nombres, índices, `Version` como token |
 | [D-031](../../../DECISIONS.md#decisiones-locales) | Decisión que autoriza el CRUD |
-| [G-257](../../../GAPS.md) | Frontera de alojamiento de MDM pendiente en `organizacion_arch` |
+| [G-257](../../../GAPS.md) | Frontera de alojamiento de MDM, cerrada por [D-051](../../../DECISIONS.md#decisiones-locales) (repositorio propio) |
 
 ## Estructura
 

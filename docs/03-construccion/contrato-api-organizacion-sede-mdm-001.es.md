@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Versi%C3%B3n-0.4.0-042139?style=flat-square" alt="Versión">
 </p>
 
-> **Sistema:** MDM, alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+> **Sistema:** MDM, con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
 > **Decisión que lo autoriza:** [D-031](../../DECISIONS.md#decisiones-locales)
 > **Diseño:** [especificación técnica del maestro de organización y sede](./especificacion-tecnica-organizacion-sede-mdm-001.es.md) · [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`)
 > **Fase:** 3 — Construcción

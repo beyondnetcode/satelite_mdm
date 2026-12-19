@@ -8,7 +8,7 @@
 
 > **Código:** `API-MDM-002`
 > **Fase:** 3 — Construcción (diseño de contrato; **sin implementación**)
-> **Sistema:** MDM, alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+> **Sistema:** MDM, con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
 > **Decisiones que lo enmarcan:** [D-043](../../DECISIONS.md#decisiones-locales) (MDM centrado en Party), [D-044](../../DECISIONS.md#decisiones-locales) (interfaz web contra un mock de este contrato) y [D-046](../../DECISIONS.md#decisiones-locales) (mantenimiento del catálogo de tipos de rol)
 > **Diseño de dominio:** [DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)
 > **Documento máquina:** [OpenAPI 3.1](./openapi-party-mdm-002.yaml), fuente del mock `mdm-mock` del frontend
