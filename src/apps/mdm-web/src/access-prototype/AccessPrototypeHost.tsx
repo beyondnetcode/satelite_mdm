@@ -43,7 +43,7 @@ function usePrototypeSettings(): readonly [PrototypeSettings, (patch: Partial<Pr
 /** Lo que ve quien no tiene MDM en su nivel base (Diego): UMS no emite token, así que MDM no se monta. */
 function NoMdmAccess({ person, onOpen }: { readonly person: DemoPerson; readonly onOpen: (() => void) | null }) {
   return (
-    <main className="m-4 flex min-h-[calc(100dvh-2rem)] items-center justify-center rounded-xl bg-surface p-6">
+    <main className="flex min-h-dvh items-center justify-center bg-surface p-6">
       <div className="flex max-w-lg flex-col items-start gap-4">
         <Icon name="lock" className="size-10 text-on-surface-variant" />
         <h1 className="text-headline-small">{T.noAccessTitle(person.fullName)}</h1>

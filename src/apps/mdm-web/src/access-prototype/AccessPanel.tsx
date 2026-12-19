@@ -77,7 +77,7 @@ function TokenView({ person, token }: Pick<AccessPanelProps, 'person' | 'token'>
         </figure>
       )}
       <p className="flex items-start gap-2 text-body-small text-on-surface-variant">
-        <Icon name="lock" className="mt-0.5 size-4 shrink-0" />
+        <Icon name="lock" className="mt-1 size-4 shrink-0" />
         {T.tokenNote}
       </p>
     </Section>
@@ -126,7 +126,7 @@ function Grants({ token }: { readonly token: SimulatedToken }) {
           const on = granted.has(item.code);
           return (
             <li key={item.code} className="flex items-start gap-3 px-3 py-2">
-              <Icon name={on ? 'check_circle' : 'cancel'} className={joinClasses('mt-0.5 size-5 shrink-0', on ? 'text-success' : 'text-on-surface-variant')} />
+              <Icon name={on ? 'check_circle' : 'cancel'} className={joinClasses('mt-1 size-5 shrink-0', on ? 'text-success' : 'text-on-surface-variant')} />
               <div className="min-w-0 flex-1">
                 <p className={joinClasses('text-body-medium', !on && 'text-on-surface-variant')}>
                   {item.label} <span className="text-on-surface-variant">· {item.code}</span>

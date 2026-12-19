@@ -76,7 +76,10 @@ export function useLocale(): Locale {
 /**
  * Un juego de textos por idioma, leído con el idioma actual en cada acceso: los módulos de textos se siguen
  * importando como un objeto, sin hook. El inglés debe tener la misma forma que el español (lo exige el tipo).
+ * Sin efectos: si nadie usa un juego, el empaquetador descarta también la llamada; así los textos del acceso de prueba no
+ * llegan al build de producción (G-669, G-014).
  */
+/* @__NO_SIDE_EFFECTS__ */
 export function localized<T extends object>(byLocale: { readonly es: T; readonly en: NoInfer<T> }): T {
   return new Proxy(byLocale.es, {
     get: (_target, property) => Reflect.get(byLocale[current], property) as unknown,
