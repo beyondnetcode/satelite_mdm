@@ -6,7 +6,7 @@ import { recordarLanzador } from "./session/salida-al-lanzador.ts";
 import { watchSuiteSession } from "./session/session-broadcast.ts";
 import "./styles.css";
 
-// Recuerda el lanzador de la suite que abrió MDM: «Cerrar sesión» va a su salida (D-039 de SSM).
+// Recuerda el lanzador de la suite que abrió MDM: «Cerrar sesión» vuelve a él con la sesión de la suite viva (D-040 de SSM).
 recordarLanzador();
 
 // Cierre global sin restos (D-038 de SSM): bajo el gateway, MDM comparte origen con la suite; si se cierra la sesión en

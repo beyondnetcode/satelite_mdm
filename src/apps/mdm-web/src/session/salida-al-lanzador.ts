@@ -10,7 +10,7 @@
 
 declare global {
   interface ImportMetaEnv {
-    /** Lanzadores de la suite (shell de SSM) cuya salida (`<lanzador>salir`) se usa al cerrar sesión, separados por comas (D-039 de SSM). */
+    /** Lanzadores de la suite (shell de SSM) a los que se vuelve al cerrar sesión, separados por comas (D-040 de SSM). */
     readonly VITE_SUITE_URL?: string;
   }
 }
@@ -61,20 +61,6 @@ export function lanzadorDeVuelta(
     : (permitidos[0] ?? null);
 }
 
-/** Ruta de salida de la suite (D-039 de `satelite_ssm`): cierra la sesión de la suite y la de UMS. */
-export const RUTA_DE_SALIDA_DE_LA_SUITE = "salir";
-
-/** La salida de la suite del lanzador de vuelta (`<lanzador>salir`), o `null` si MDM no corre en la suite. */
-export function salidaDeLaSuite(
-  recordado: unknown,
-  permitidos: readonly string[],
-): string | null {
-  const lanzador = lanzadorDeVuelta(recordado, permitidos);
-  return lanzador === null
-    ? null
-    : new URL(RUTA_DE_SALIDA_DE_LA_SUITE, lanzador).href;
-}
-
 const permitidos = (): string[] =>
   lanzadoresPermitidos(import.meta.env.VITE_SUITE_URL);
 
@@ -107,10 +93,11 @@ export const navegacion = {
 };
 
 /**
- * Tras cerrar la sesión de MDM: si MDM corre en la suite, va a su salida, que hace el cierre global —gateway y
- * UMS— (D-039 de `satelite_ssm`, reemplaza a D-031); si no, se queda en su acceso.
+ * Tras cerrar la sesión de MDM (solo su subsesión en el gateway): si MDM corre en la suite, vuelve al lanzador con la
+ * sesión de la suite viva (D-040 de `satelite_ssm`, reemplaza a D-039); el cierre global solo se pide desde la suite.
+ * Si no, se queda en su acceso.
  */
-export function salirPorLaSuite(): void {
-  const destino = salidaDeLaSuite(leer(), permitidos());
+export function volverALaSuite(): void {
+  const destino = lanzadorDeVuelta(leer(), permitidos());
   if (destino !== null) navegacion.ir(destino);
 }

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   lanzadorDeVuelta,
   lanzadorDelReferrer,
-  salidaDeLaSuite,
   lanzadoresPermitidos,
 } from "./salida-al-lanzador.ts";
 
@@ -33,9 +32,10 @@ describe("salida de MDM al lanzador de la suite (D-031 de SSM)", () => {
     expect(lanzadorDeVuelta(null, [])).toBeNull();
   });
 
-  it("cerrar sesión va a la salida de la suite, que hace el cierre global (D-039)", () => {
-    expect(salidaDeLaSuite(PROTOTIPO, PERMITIDOS)).toBe(`${PROTOTIPO}salir`);
-    expect(salidaDeLaSuite("https://otro.example/", PERMITIDOS)).toBe(`${REAL}salir`);
-    expect(salidaDeLaSuite(null, [])).toBeNull();
+  it("cerrar sesión vuelve al lanzador con la sesión de la suite viva, no a su salida (D-040)", () => {
+    expect(lanzadorDeVuelta(PROTOTIPO, PERMITIDOS)).toBe(PROTOTIPO);
+    expect(lanzadorDeVuelta("https://otro.example/", PERMITIDOS)).toBe(REAL);
+    expect(lanzadorDeVuelta(PROTOTIPO, PERMITIDOS)).not.toContain("salir");
+    expect(lanzadorDeVuelta(null, [])).toBeNull();
   });
 });
