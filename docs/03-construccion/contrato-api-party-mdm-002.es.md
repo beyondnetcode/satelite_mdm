@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.1-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.2-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `API-MDM-002`
@@ -118,7 +118,7 @@ Un identificador **no se edita ni se borra**: se corrige venciéndolo y añadien
 
 | # | Método y ruta | Propósito | `If-Match` | Éxito | Errores |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| P-16 | `GET /parties/{partyId}/establishments?status=` | Establecimientos; `status` ∈ {`active`, `inactive`, `closed`}; ausente, todos | — | `200` + `ETag`; `304` | `400`, `404` |
+| P-16 | `GET /parties/{partyId}/establishments?status=` | Establecimientos; `status` ∈ {`active`, `inactive`, `closed`} (`EstablishmentStatus`, §5.3); ausente, todos | — | `200` + `ETag`; `304` | `400`, `404` |
 | P-17 | `GET /parties/{partyId}/establishments/{establishmentId}` | Un establecimiento | — | `200` + `ETag`; `304` | `404` |
 | P-18 | `POST /parties/{partyId}/establishments` | Abre; exige la Party `Active` | Party | `201` | `400`, `404`, `409`, `412`, `422`, `428` |
 | P-19 | `PUT /parties/{partyId}/establishments/{establishmentId}` | Cambia `name`, `kindCode`, `taxEstablishmentCode`, `isPrincipal` y `address` | Party | `204` | `400`, `404`, `409`, `412`, `422`, `428` |
@@ -313,6 +313,13 @@ La ficha incluye establecimientos porque una Party tiene pocos ([DOM-MDM-002 §8
 
 La lectura (C-02) devuelve además `isActive`, `version` y la auditoría (`createdAt`, `createdBy`, `updatedAt`, `updatedBy`). La respuesta de C-05 es `{ "code": "…", "version": 1 }` con `Location` y `ETag`.
 
+**Valores de estado de los subrecursos ([G-585](../../GAPS.md)).** Salen del ciclo de vida de [DOM-MDM-002 §4.4](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md#44-ciclo-de-vida); el [OpenAPI](./openapi-party-mdm-002.yaml) los fija en `RoleStatus` y `EstablishmentStatus`:
+
+| Subrecurso | Campo | Valores | Transiciones |
+| :--- | :--- | :--- | :--- |
+| Rol (P-11, ficha P-03) | `status` (`RoleStatus`) | `Active`, `Suspended`, `Terminated` | `Active` ⇄ `Suspended` (P-13, P-14); `Terminated` es terminal (P-15). La vigencia manda sobre el estado: un rol vencido no es vigente aunque esté `Active` |
+| Establecimiento (filtro de P-16) | `status` (`EstablishmentStatus`) | `active`, `inactive`, `closed` | Valor **derivado**, no guardado: la lectura publica los ejes independientes `isActive` e `isClosed` (`INV-PTY-10`). `closed` si `isClosed` (terminal, P-22); si no, `active` o `inactive` según `isActive` (reversible, P-20 y P-21). Un establecimiento cerrado se publica con `isActive: false` |
+
 Lectura de relación: `id`, `fromPartyId`, `toPartyId`, `kindCode`, `validFrom`, `validTo`, `isCurrent`, `status` (`Active` o `Ended`), `version` y auditoría. Lectura de referencia externa: los campos de X-02 más `id`, `partyId`, `syncStatus` (`Linked`, `PendingSync`, `SyncFailed`, `Unlinked`), `lastSyncedVersion`, `version` y auditoría.
 
 ## 6. Errores de negocio
@@ -506,6 +513,7 @@ ADR-0264 y ADR-0265 están aceptados en `develop` de `organizacion_arch` pero **
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
+| 0.2.2 | 2026-12-18 | Agente `organizacion-dev-frontend` | §5.3 enumera los valores de `status` del rol (`RoleStatus`) y del establecimiento (`EstablishmentStatus`, derivado de `isActive` e `isClosed`) según DOM-MDM-002 §4.4; el OpenAPI añade el esquema `EstablishmentStatus` y lo usa en el filtro de P-16. Sin cambio de comportamiento. Cierra [G-585](../../GAPS.md) |
 | 0.2.1 | 2026-12-18 | Agente `organizacion-dev-frontend` | P-01 se pagina por cursor ([ADR-0261](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0261-las-colecciones-sin-cota-se-paginan-por-cursor-con-ventana-acotada.es.md), `Aceptado` en `organizacion-core` 1.116.0): `limit` y `cursor`, respuesta con `nextCursor` y `hasMore` sin total; `page`/`pageSize` obsoletos con tope de profundidad (D6). §2.1 y §11 citan [ADR-0259](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0259-toda-escritura-sobre-un-recurso-versionado-exige-if-match.es.md). Cierra [G-571](../../GAPS.md); abre [G-709](../../GAPS.md) y [G-710](../../GAPS.md) |
 | 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | Mantenimiento del catálogo de tipos de rol ([D-046](../../DECISIONS.md#decisiones-locales)): §3.6 con C-05 a C-08 y versión propia por tipo, §5.4 con las reglas del tipo (`description`, `version` y auditoría en la lectura), códigos `party_role_type.*` en §6.1 y `party_role_type.inactive` al asignar un tipo desactivado; `party.role.type_unknown` queda para el tipo inexistente. OpenAPI 0.2.0 |
 | 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../DECISIONS.md#decisiones-locales), paso 4) |

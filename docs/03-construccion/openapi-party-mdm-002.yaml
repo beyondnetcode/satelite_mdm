@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.2.1
+  version: 0.2.2
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador, sin implementación).
@@ -464,9 +464,7 @@ paths:
         - name: status
           in: query
           description: Ausente, todos (incluidos los cerrados). active e inactive excluyen los cerrados.
-          schema:
-            type: string
-            enum: [active, inactive, closed]
+          schema: { $ref: '#/components/schemas/EstablishmentStatus' }
         - $ref: '#/components/parameters/IfNoneMatch'
       responses:
         '200':
@@ -1310,6 +1308,11 @@ components:
     RelationshipStatus:
       type: string
       enum: [Active, Ended]
+    EstablishmentStatus:
+      type: string
+      description: Estado derivado del establecimiento (G-585). No se guarda; sale de los ejes independientes isActive e isClosed
+        (INV-PTY-10 de DOM-MDM-002) - closed si isClosed (terminal); si no, active o inactive según isActive (reversible).
+      enum: [active, inactive, closed]
     SyncStatus:
       type: string
       enum: [Linked, PendingSync, SyncFailed, Unlinked]
