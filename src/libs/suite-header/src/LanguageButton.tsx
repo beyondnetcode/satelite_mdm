@@ -1,4 +1,4 @@
-import { Icon, IconButton, LOCALES, LOCALE_NAMES, parseLocale, setLocale, useDisclosure, useLocale } from '@suite/ui';
+import { Icon, IconButton, LOCALES, LOCALE_NAMES, RadioControl, parseLocale, setLocale, useDisclosure, useLocale } from '@suite/ui';
 import { useId } from 'react';
 
 const TEXTS = {
@@ -8,7 +8,7 @@ const TEXTS = {
 
 /**
  * «Idioma» de la cabecera (D-037 de satelite_ssm, G-703), igual que el del portal: abre un grupo de botones de opción
- * nativos y el cambio es inmediato. Cada idioma se nombra en su propio idioma. `Escape` cierra y devuelve el foco.
+ * nativos con la anatomía de M3 (`RadioControl`) y el cambio es inmediato. Cada idioma se nombra en su propio idioma. `Escape` cierra y devuelve el foco.
  */
 export function LanguageButton() {
   const locale = useLocale();
@@ -30,8 +30,8 @@ export function LanguageButton() {
                 lang={option}
                 className="state-layer flex min-h-12 cursor-pointer items-center gap-3 rounded-sm px-2 text-body-large text-on-surface has-checked:bg-secondary-container has-checked:text-on-secondary-container"
               >
-                <input
-                  type="radio"
+                <RadioControl
+                  halo={false}
                   name={name}
                   value={option}
                   checked={locale === option}
@@ -39,7 +39,6 @@ export function LanguageButton() {
                     const chosen = parseLocale(event.target.value);
                     if (chosen !== null) setLocale(chosen);
                   }}
-                  className="size-5 shrink-0 cursor-pointer accent-primary"
                 />
                 {LOCALE_NAMES[option]}
               </label>

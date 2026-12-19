@@ -5,6 +5,7 @@ import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import { useDisclosure } from './use-disclosure.ts';
 import { UI_TEXTS } from './ui-texts.ts';
+import { CheckboxControl } from './selection-control.tsx';
 
 interface MultiMasterDataFieldProps {
   readonly label: string;
@@ -91,11 +92,10 @@ export function MultiMasterDataField({ label, options, selection, onValueChange,
               const checked = selection.includes(option.id);
               return (
                 <label key={option.id} className="state-layer flex min-h-12 cursor-pointer items-center gap-3 px-4 text-body-large text-on-surface">
-                  <input
-                    type="checkbox"
+                  <CheckboxControl
+                    halo={false}
                     checked={checked}
                     onChange={() => onValueChange(checked ? selection.filter((v) => v !== option.id) : [...selection, option.id])}
-                    className="size-4.5 shrink-0 accent-primary"
                   />
                   {option.name}
                 </label>

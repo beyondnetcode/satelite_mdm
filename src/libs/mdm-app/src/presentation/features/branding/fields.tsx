@@ -1,5 +1,5 @@
 import { isHexColor } from '@sil/ui-tokens';
-import { Button, TextField } from '@suite/ui';
+import { Button, CheckboxControl, TextField } from '@suite/ui';
 import { useId, type ChangeEvent } from 'react';
 import { BRANDING_TEXTS as T } from './texts.ts';
 
@@ -118,13 +118,12 @@ export function SeedField({
   const swatch = own && isHexColor(value) ? value : fallback;
   return (
     <div className="flex flex-col gap-2 rounded-md border border-outline-variant p-4">
-      <label className="flex cursor-pointer items-start gap-3">
-        <input
-          type="checkbox"
+      <label className="flex cursor-pointer items-start gap-1">
+        <CheckboxControl
           checked={own}
           onChange={(event) => onChange(event.target.checked ? fallback : null)}
           aria-label={T.palette.useCustom(label)}
-          className="mt-1 size-5 shrink-0 cursor-pointer accent-primary"
+          className="-mt-2 -ms-2.5"
         />
         <span className="flex flex-col">
           <span className="text-title-small">{label}</span>

@@ -3,14 +3,14 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.1-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-001`
 > **Fase:** 2 — Diseño
 > **Estado:** Borrador. Paso 3 del orden de [D-044](../../DECISIONS.md#decisiones-locales): traduce la especificación UX a tokens, anatomía y componentes.
 > **Entrada UX:** [UX-MDM-001](./especificacion-ux-mdm-001.es.md) (§5 Pantallas, §6 Microcopy, §7 Accesibilidad).
-> **Sistema de diseño compartido:** [UI-SIL-001](especificacion-ui-sistema-diseno-sil-001.es.md), implementado en `src/libs/ui-tokens` y `src/libs/ui-sil`.
+> **Sistema de diseño compartido:** [UI-SIL-001](especificacion-ui-sistema-diseno-sil-001.es.md), implementado en `src/libs/ui-tokens` y `src/libs/ui-suite` (antes `ui-sil`).
 > **Contrato:** [contrato de la API de Party](../03-construccion/contrato-api-party-mdm-002.es.md) (solo los campos y estados que la UI pinta).
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
@@ -45,7 +45,7 @@ flowchart LR
 
 ## 2. Mapeo de tokens por elemento
 
-Todos los estados se pintan con el componente `Tag` de `ui-sil` (`src/libs/ui-sil/src/Tag.tsx`), que implementa los seis tonos de [UI-SIL-001 §4.8](especificacion-ui-sistema-diseno-sil-001.es.md#48-etiqueta-de-estado-y-semáforo) (`block`, `attention`, `progress`, `outline`, `ready`, `quiet`). Cada estado lleva **tono + icono + texto**: el significado va en el texto, el icono es decorativo (`aria-hidden`) y el tono refuerza (WCAG 1.4.1). Los iconos siguen [UX-MDM-001 §7](./especificacion-ux-mdm-001.es.md#7-accesibilidad) (activa = círculo, suspendida = pausa, archivada = caja, fusionada = flechas que se unen, cerrado y terminado = aspa, fuera de vigencia = reloj). Los nombres son de Material Symbols; los marcados con † **no existen** hoy en `Icon.tsx` y hay que añadirlos ([§5.3](#53-componentes-a-proponer-para-ui-sil), [G-581](../../GAPS.md)).
+Todos los estados se pintan con el componente `Tag` de `ui-sil` (`src/libs/ui-sil/src/Tag.tsx`), que implementa los seis tonos de [UI-SIL-001 §4.8](especificacion-ui-sistema-diseno-sil-001.es.md#48-etiqueta-de-estado-y-semáforo) (`block`, `attention`, `progress`, `outline`, `ready`, `quiet`). Cada estado lleva **tono + icono + texto**: el significado va en el texto, el icono es decorativo (`aria-hidden`) y el tono refuerza (WCAG 1.4.1). Los iconos siguen [UX-MDM-001 §7](./especificacion-ux-mdm-001.es.md#7-accesibilidad) (activa = círculo, suspendida = pausa, archivada = caja, fusionada = flechas que se unen, cerrado y terminado = aspa, fuera de vigencia = reloj). Los nombres son de Material Symbols; los marcados con † **no existen** hoy en `Icon.tsx` y hay que añadirlos ([§5.3](#53-componentes-a-proponer-para-ui-suite), [G-581](../../GAPS.md)).
 
 **Regla de fila (heredada).** Solo `block`, `attention` y `progress` llevan contenedor de color; lo nominal (`ready`, `quiet`) calla con icono y texto, y lo terminal (`outline`) va delineado. Así una fila de la tabla muestra a lo sumo un contenedor de color salvo anomalía.
 
@@ -178,7 +178,7 @@ flowchart TD
 
 | Pieza | Componente | Anatomía y tokens |
 | :--- | :--- | :--- |
-| Búsqueda por texto | _Search bar_ de M3 (56 dp, `surface-container-high`, `radius-full`) | Icono `search` inicial, campo `body-large`, botón de icono `close` para limpiar. `SearchBar` existe solo en `sil-app` ([§5.3](#53-componentes-a-proponer-para-ui-sil)) |
+| Búsqueda por texto | _Search bar_ de M3 (56 dp, `surface-container-high`, `radius-full`) | Icono `search` inicial, campo `body-large`, botón de icono `close` para limpiar. `SearchBar` existe solo en `sil-app` ([§5.3](#53-componentes-a-proponer-para-ui-suite)) |
 | Búsqueda por identificador | Botón de texto que despliega (`aria-expanded`) tres campos: `SelectField` País, `SelectField` Esquema (C-01), `TextField` Valor y un botón tonal «Buscar» | En `expanded` o más, en línea bajo la búsqueda con `gap-2`; en `compact` y `medium`, `ModalDialog` `bottom-sheet` |
 | Filtros | `FilterChip` «Rol vigente» y «Estado» (32 dp, `radius-sm`); `Switch` «Incluir archivadas»; botón de texto «Limpiar filtros» visible solo con filtros aplicados | Fila con `gap-2`; en `compact`, un chip «Filtros (n)» abre `bottom-sheet` con los mismos controles y los chips aplicados quedan visibles debajo |
 | Resultados | Tabla de datos como composición (`TABLE_STYLES`) | Cabecera `--table-header` (48 dp); filas de **una línea** en `expanded` (`--table-row-one-line`, 48 dp) y de **dos líneas** en `medium` (`--table-row-two-lines`, 56 dp: código y razón social debajo). Columnas de UX §5.3; estado con `Tag` `size="compact"` (24 dp); el código es el enlace que cubre la fila; orden con botón en la cabecera y `aria-sort` |
@@ -198,7 +198,7 @@ flowchart TD
 | Secciones | _Primary tabs_ (`Tabs`, desplazables) | Siete pestañas; indicador `primary` de 3 dp; etiqueta `title-small`; contador opcional («Roles (3)»). Cada panel `role="tabpanel"` con `h2` |
 | Datos generales | _List_ de pares etiqueta-valor (`dl`) | Etiqueta `body-small` `on-surface-variant`, valor `body-large`; dos columnas desde `expanded`; auditoría en `body-small` |
 | Identificadores, Roles, Relaciones, Referencias externas | Tabla de datos de una línea (48 dp) en `medium` o más; lista de tarjetas en `compact` | Barra de sección: interruptor (`Switch`) de filtro a la izquierda y botón tonal con la acción primaria a la derecha («Asignar rol»); `ActionMenu` de icono por fila con `aria-label` que nombra el objeto. Estado con `Tag` compacta (§2) |
-| Establecimientos | _Secondary tabs_ «Activos · Inactivos · Cerrados · Todos» + **lista-detalle** en `expanded` o más | Lista de 360 dp (`--mdm-establishment-list-width`) con elementos de dos líneas (nombre `body-large`; tipo · anexo · principal `body-medium`); detalle con `dl` de la dirección y las referencias externas del establecimiento. En `compact` y `medium`, lista de tarjetas y el detalle se abre como página o hoja. `Tabs` de `ui-sil` solo pinta pestañas primarias ([§5.3](#53-componentes-a-proponer-para-ui-sil)) |
+| Establecimientos | _Secondary tabs_ «Activos · Inactivos · Cerrados · Todos» + **lista-detalle** en `expanded` o más | Lista de 360 dp (`--mdm-establishment-list-width`) con elementos de dos líneas (nombre `body-large`; tipo · anexo · principal `body-medium`); detalle con `dl` de la dirección y las referencias externas del establecimiento. En `compact` y `medium`, lista de tarjetas y el detalle se abre como página o hoja. `Tabs` de `ui-sil` solo pinta pestañas primarias ([§5.3](#53-componentes-a-proponer-para-ui-suite)) |
 | Historial | _List_ en línea de tiempo | Elemento de 56 dp: icono `history` 24 dp `on-surface-variant`, texto `body-medium`, fecha `body-small` `tabular-nums`; solo lectura |
 | Acciones deshabilitadas por estado | Botón con `aria-disabled="true"` + texto de apoyo visible `body-small` | En suspendida, «Asignar rol» y «Abrir establecimiento» quedan deshabilitados con su explicación (UX §5.4); en el menú, `MenuItem.disabled` con `reason` |
 
@@ -209,7 +209,7 @@ flowchart TD
 | Pieza | Componente | Anatomía y tokens |
 | :--- | :--- | :--- |
 | Apoyo inicial | Párrafo `body-medium` con enlace `primary` «Buscar» | Sobre el formulario |
-| Resumen de errores | `InlineNotice` `error` enfocable, con lista de enlaces a los campos | Al inicio; recibe el foco al enviar con errores. `ErrorSummary` existe dos veces en `sil-app` y ninguna en `ui-sil` ([§5.3](#53-componentes-a-proponer-para-ui-sil)) |
+| Resumen de errores | `InlineNotice` `error` enfocable, con lista de enlaces a los campos | Al inicio; recibe el foco al enviar con errores. `ErrorSummary` existe dos veces en `sil-app` y ninguna en `ui-sil` ([§5.3](#53-componentes-a-proponer-para-ui-suite)) |
 | Grupos | `fieldset` + `legend` `title-medium` | «Datos», «Identificador primario», «Roles iniciales (opcional)»; `gap-6` entre grupos |
 | Campos | `TextField` (código, razón social, nombre comercial, valor), `SelectField` (país, esquema, tipo de rol), `DateField` (vigente desde, desde, hasta) | Delineados de 56 dp, `radius-xs`, etiqueta persistente, texto de apoyo o error `body-small` con icono `error`. Obligatorio en la etiqueta («(obligatorio)»); `DateField` con selector acoplado desde `medium` y modal en `compact` |
 | Filas de roles iniciales | Composición: tipo + desde + hasta + `IconButton` `close` «Quitar el rol {tipo}» | Botón de texto `add` «Agregar otro rol» |
@@ -317,31 +317,33 @@ Se derivan de las capas de [UI-SIL-001 §3.9](especificacion-ui-sistema-diseno-s
 
 ## 5. Inventario de componentes
 
-Rutas relativas a la raíz del repositorio; todos los de `ui-sil` se importan desde el índice de la lib (`src/libs/ui-sil/src/index.ts`). `mdm-app` no puede importar `sil-app` (frontera de [D-026](../../DECISIONS.md#decisiones-locales) aplicada por `@nx/enforce-module-boundaries`), así que lo que hoy vive en `sil-app` y MDM necesita se **promueve** a `ui-sil` o se rehace (§5.3).
+Rutas relativas a la raíz del repositorio. La antigua `ui-sil` ya no existe: sus componentes viven en `src/libs/ui-suite` (paquete `@suite/ui`) y todos se importan desde el índice de la lib (`src/libs/ui-suite/src/index.ts`). `mdm-app` no puede importar `sil-app` (frontera de [D-026](../../DECISIONS.md#decisiones-locales) aplicada por `@nx/enforce-module-boundaries`), así que lo que hoy vive en `sil-app` y MDM necesita se **promueve** a `ui-suite` o se rehace (§5.3).
 
-### 5.1 Reutilizados de `ui-sil`
+### 5.1 Reutilizados de `ui-suite`
 
 | Componente | Ruta | Uso en MDM | Props que usa MDM | ARIA ya resuelto |
 | :--- | :--- | :--- | :--- | :--- |
-| `Button`, `IconButton`, `fabStyles` | `src/libs/ui-sil/src/Button.tsx` | Acciones, botón de fila, FAB «Nueva organización» | `variant` (`filled`, `tonal`, `outlined`, `text`), `aria-label` en `IconButton` | Objetivo 48 dp por `::after`; `type="button"` por defecto |
-| `TextField`, `SelectField`, `TextAreaField` | `src/libs/ui-sil/src/Fields.tsx` | Formularios | `label`, `help`, `error`, `required`, `changed`, `max` | `label` asociada, `aria-invalid`, `aria-describedby` al apoyo o error |
-| `DateField` | `src/libs/ui-sil/src/DateField.tsx` | Vigencias, «Vence el», «Termina el» | `label`, `value`, `onValueChange`, `error`, `help` | Selector acoplado o modal; escritura `dd/mm/aaaa` |
-| `MasterDataField` | `src/libs/ui-sil/src/MasterDataField.tsx` | Catálogos largos (esquemas, tipos) si superan el `select` nativo | `options`, `loading`, `error` | Combobox del APG (ARIA 1.2) |
-| `Tag` | `src/libs/ui-sil/src/Tag.tsx` | Todas las etiquetas de §2 | `tone`, `icon`, `size` | Texto como significado; icono `aria-hidden` |
-| `InlineNotice` | `src/libs/ui-sil/src/InlineNotice.tsx` | Avisos de suspendida, archivada, duplicado, solape, `412` | `severity`, `title`, `actions`, `announce` | `role="alert"` con `announce`; palabra de gravedad |
-| `ModalDialog` | `src/libs/ui-sil/src/ModalDialog.tsx` | D-MDM-01 a 13; hojas inferiores de filtros | `variant` (`basic`, `side-sheet`, `full-screen`, `bottom-sheet`), `title`, `actions`, `focusTitle` | `<dialog>` nativo, `aria-labelledby`, foco atrapado, `Escape`, retorno |
-| `SnackbarProvider`, `useSnackbar` | `src/libs/ui-sil/src/Snackbar.tsx` | Éxitos de §5.6 de UX | `show({ text, action })` | Región `role="status"` siempre presente |
-| `EmptyState` | `src/libs/ui-sil/src/EmptyState.tsx` | Vacíos de UX §6.4 y sin permiso | `icon`, `title`, `action`, `placement`, `announce` | Icono decorativo; `role="status"` con `announce` |
-| `LoadingBar`, `Skeleton` | `src/libs/ui-sil/src/Loading.tsx` | Carga de página y de sección | `subject` | Texto de carga accesible |
-| `LoadError` | `src/libs/ui-sil/src/LoadError.tsx` | Errores de lectura | `subject`, `error`, `onRetry` | Aviso de error con reintento |
-| `ActionMenu`, `SelectionMenu` | `src/libs/ui-sil/src/ActionMenu.tsx` | «Acciones» de la cabecera, menú por fila, filas por página | `label`, `items` (`MenuItem` con `disabled` y `reason`), `triggerText` | Patrón de menú del APG; `Escape` devuelve el foco |
-| `FilterChip` | `src/libs/ui-sil/src/FilterChip.tsx` | «Rol vigente», «Estado» | `label`, `options`, `selection`, `noSelectionText` | `aria-expanded`; menú de casillas; `Escape` |
-| `Switch` | `src/libs/ui-sil/src/Switch.tsx` | «Incluir archivadas», «Mostrar vencidos», «Solo vigentes» | `label`, `description`, `active`, `onChange` | `role="switch"` con `aria-checked` |
-| `Tabs` | `src/libs/ui-sil/src/Tabs.tsx` | Siete pestañas de P-MDM-02 | `label`, `items` (con `count`), `value`, `baseId`; `tabId`, `panelId` | `tablist`/`tab`/`tabpanel`, flechas |
-| `Tooltip` | `src/libs/ui-sil/src/Tooltip.tsx` | Botones de icono | `text` | Aparece con foco y se cierra con `Escape` |
-| `Icon` | `src/libs/ui-sil/src/Icon.tsx` | Iconos de §2 | `name` | `aria-hidden` por defecto. Faltan ocho iconos († en §2) |
-| `TABLE_STYLES` | `src/libs/ui-sil/src/table-styles.ts` | Todas las tablas | `wrapper`, `table`, `headerRow`, `headerCell`, `row`, `cell`, `rowLink`, `secondaryLine` | Enlace que cubre la fila |
-| `useWindowSizeClass`, `useDisclosure`, `useDocumentTitle`, `formatCivilDate`, `formatDateTime` | `src/libs/ui-sil/src/use-window-size-class.ts`, `use-disclosure.ts`, `use-document-title.ts`, `format.ts` | Variante por tamaño, apertura de diálogos, título del documento, fechas `es-PE` | — | `useDocumentTitle` cumple WCAG 2.4.2 |
+| `Button`, `IconButton`, `fabStyles` | `src/libs/ui-suite/src/Button.tsx` | Acciones, botón de fila, FAB «Nueva organización» | `variant` (`filled`, `tonal`, `outlined`, `text`), `aria-label` en `IconButton` | Objetivo 48 dp por `::after`; `type="button"` por defecto |
+| `TextField`, `SelectField`, `TextAreaField` | `src/libs/ui-suite/src/Fields.tsx` | Formularios | `label`, `help`, `error`, `required`, `changed`, `max` | `label` asociada, `aria-invalid`, `aria-describedby` al apoyo o error |
+| `DateField` | `src/libs/ui-suite/src/DateField.tsx` | Vigencias, «Vence el», «Termina el» | `label`, `value`, `onValueChange`, `error`, `help` | Selector acoplado o modal; escritura `dd/mm/aaaa` |
+| `MasterDataField` | `src/libs/ui-suite/src/MasterDataField.tsx` | Catálogos largos (esquemas, tipos) si superan el `select` nativo, y catálogos que se buscan en el servidor | `options`, `loading`, `error`; `onTextChange`, `matchedIds`, `searchModal` para la búsqueda en el servidor (`master-data-combobox.tsx`) | Combobox del APG (ARIA 1.2) |
+| `Tag` | `src/libs/ui-suite/src/Tag.tsx` | Todas las etiquetas de §2 | `tone`, `icon`, `size` | Texto como significado; icono `aria-hidden` |
+| `InlineNotice` | `src/libs/ui-suite/src/InlineNotice.tsx` | Avisos de suspendida, archivada, duplicado, solape, `412` | `severity`, `title`, `actions`, `announce` | `role="alert"` con `announce`; palabra de gravedad |
+| `ModalDialog` | `src/libs/ui-suite/src/ModalDialog.tsx` | D-MDM-01 a 13; hojas inferiores de filtros | `variant` (`basic`, `side-sheet`, `full-screen`, `bottom-sheet`), `title`, `actions`, `focusTitle` | `<dialog>` nativo, `aria-labelledby`, foco atrapado, `Escape`, retorno |
+| `SnackbarProvider`, `useSnackbar` | `src/libs/ui-suite/src/Snackbar.tsx` | Éxitos de §5.6 de UX | `show({ text, action })` | Región `role="status"` siempre presente |
+| `EmptyState` | `src/libs/ui-suite/src/EmptyState.tsx` | Vacíos de UX §6.4 y sin permiso | `icon`, `title`, `action`, `placement`, `announce` | Icono decorativo; `role="status"` con `announce` |
+| `LoadingBar`, `Skeleton` | `src/libs/ui-suite/src/Loading.tsx` | Carga de página y de sección | `subject` | Texto de carga accesible |
+| `LoadError` | `src/libs/ui-suite/src/LoadError.tsx` | Errores de lectura | `subject`, `error`, `onRetry` | Aviso de error con reintento |
+| `ActionMenu`, `SelectionMenu` | `src/libs/ui-suite/src/ActionMenu.tsx` | «Acciones» de la cabecera, menú por fila, filas por página | `label`, `items` (`MenuItem` con `disabled` y `reason`), `triggerText` | Patrón de menú del APG; `Escape` devuelve el foco |
+| `FilterChip` | `src/libs/ui-suite/src/FilterChip.tsx` | «Rol vigente», «Estado» | `label`, `options`, `selection`, `noSelectionText` | `aria-expanded`; menú de casillas; `Escape` |
+| `Switch` | `src/libs/ui-suite/src/Switch.tsx` | «Incluir archivadas», «Mostrar vencidos», «Solo vigentes» | `label`, `description`, `active`, `onChange` | `role="switch"` con `aria-checked` |
+| `Tabs` | `src/libs/ui-suite/src/Tabs.tsx` | Siete pestañas de P-MDM-02 | `label`, `items` (con `count`), `value`, `baseId`; `tabId`, `panelId` | `tablist`/`tab`/`tabpanel`, flechas |
+| `SecondaryTabs` | `src/libs/ui-suite/src/SecondaryTabs.tsx` (`@suite/ui` 1.15.0) | Filtros segmentados de Establecimientos, Contactos, Unidades de negocio, Sedes de llenado y asignaciones de servicio | `label`, `items`, `value`, `onChange`, `panelId`, `baseId`; `secondaryTabId` | Igual que `Tabs`; indicador de 2 dp a todo el ancho de la pestaña |
+| `Checkbox`, `RadioGroup`, `CheckboxControl`, `RadioControl` | `src/libs/ui-suite/src/Checkbox.tsx`, `RadioGroup.tsx`, `selection-control.tsx` | Casillas y grupos de opción de los formularios (D-MDM-02, 05, 06 y 07) | `label`, `checked`, `onChange`, `description`, `error`; `legend`, `options`, `value`; `halo`, `invalid` | `input` nativo con `label` o `fieldset`/`legend`; anatomía de M3 (18 dp `xs`, círculo de 20 dp, capa de estado de 40 dp) |
+| `Tooltip` | `src/libs/ui-suite/src/Tooltip.tsx` | Botones de icono | `text` | Aparece con foco y se cierra con `Escape` |
+| `Icon` | `src/libs/ui-suite/src/Icon.tsx` | Iconos de §2 | `name` | `aria-hidden` por defecto. Faltan ocho iconos († en §2) |
+| `TABLE_STYLES` | `src/libs/ui-suite/src/table-styles.ts` | Todas las tablas | `wrapper`, `table`, `headerRow`, `headerCell`, `row`, `cell`, `rowLink`, `secondaryLine` | Enlace que cubre la fila |
+| `useWindowSizeClass`, `useDisclosure`, `useDocumentTitle`, `formatCivilDate`, `formatDateTime` | `src/libs/ui-suite/src/use-window-size-class.ts`, `use-disclosure.ts`, `use-document-title.ts`, `format.ts` | Variante por tamaño, apertura de diálogos, título del documento, fechas `es-PE` | — | `useDocumentTitle` cumple WCAG 2.4.2 |
 
 ### 5.2 Componentes nuevos en `mdm-app`
 
@@ -368,19 +370,19 @@ Composiciones de dominio en `src/libs/mdm-app/src/presentation` (identificadores
 | `TerminalConfirmDialog` | `title`, `effect`, `prerequisite?`, `dateField?`, `reasonField?`, `confirmLabel`, `onConfirm` | `ModalDialog` `basic`; foco inicial en «Cancelar»; botón de confirmar con `bg-error text-on-error` |
 | `VersionConflictNotice` (D-MDM-14) | `onReload`, `onDiscard` | `InlineNotice` `error` con `announce` |
 
-### 5.3 Componentes a proponer para `ui-sil`
+### 5.3 Componentes a proponer para `ui-suite`
 
-Genéricos, sin dominio de MDM ni de SIL. Mientras no existan en `ui-sil`, `mdm-app` no puede copiarlos de `sil-app` sin duplicar código ([G-580](../../GAPS.md)).
+Genéricos, sin dominio de MDM ni de SIL. Mientras no existan en `ui-suite`, `mdm-app` no puede copiarlos de `sil-app` sin duplicar código ([G-580](../../GAPS.md)).
 
 | Componente | Hoy | Props principales | ARIA |
 | :--- | :--- | :--- | :--- |
 | `SearchBar` | `src/libs/sil-app/src/presentation/features/inbox/SearchBar.tsx` | `label`, `value`, `onSearch`, `onClear` | `role="search"` en el contenedor; `input type="search"` con `label` (visualmente oculta si el texto de ayuda la repite) |
 | `Pagination` | `src/libs/sil-app/src/presentation/features/inbox/Pagination.tsx` | `page`, `pageSize`, `total`, `onPage`, `onPageSize` | `nav` con nombre «Paginación»; botones con nombre «Página anterior/siguiente»; rango en `role="status"` |
 | `ErrorSummary` | Dos versiones privadas en `sil-app` (`RegistrationPage.tsx`, `AmendmentNotices.tsx`) | `errors: { fieldId, message }[]`, `title` | `InlineNotice` `error` con `tabIndex={-1}` que recibe el foco; enlaces a cada `fieldId` |
-| `Checkbox` | No existe (solo casillas internas de `FilterChip`) | `label`, `checked`, `onChange`, `description`, `error` | `input type="checkbox"` nativo con `label`; objetivo 48 dp |
-| `RadioGroup` | No existe | `legend`, `options`, `value`, `onChange` | `fieldset`/`legend`, radios nativos |
-| `SecondaryTabs` (o variante `secondary` de `Tabs`) | `Tabs` solo pinta pestañas primarias | Las de `Tabs` + `variant: 'primary' \| 'secondary'` | Igual que `Tabs`; indicador de 2 dp a todo el ancho de la pestaña |
-| `AsyncComboboxField` (o `onQueryChange` en `MasterDataField`) | `MasterDataField` filtra en local una lista dada | `label`, `onQueryChange(text)`, `options`, `loading`, `error`, `minChars` | Combobox del APG con `aria-busy` y número de resultados anunciado |
+| `Checkbox` | Hecho: `src/libs/ui-suite/src/Checkbox.tsx` (§5.1) | `label`, `checked`, `onChange`, `description`, `error` | `input type="checkbox"` nativo con `label`; objetivo 48 dp |
+| `RadioGroup` | Hecho: `src/libs/ui-suite/src/RadioGroup.tsx` (§5.1) | `legend`, `options`, `value`, `onChange` | `fieldset`/`legend`, radios nativos |
+| `SecondaryTabs` | Hecho: `src/libs/ui-suite/src/SecondaryTabs.tsx` (§5.1), promovido de `mdm-app` en `@suite/ui` 1.15.0 | Las de `Tabs` + `panelId` | Igual que `Tabs`; indicador de 2 dp a todo el ancho de la pestaña |
+| `AsyncComboboxField` (o `onQueryChange` en `MasterDataField`) | Hecho como `onTextChange` y `matchedIds` del combobox de `MasterDataField` (`src/libs/ui-suite/src/master-data-combobox.tsx`) | `label`, `onTextChange(text)`, `matchedIds`, `options`, `loading`, `error` | Combobox del APG; la búsqueda ampliada «···» se ofrece siempre con búsqueda en el servidor |
 | Variante de `Tag` sobre selección | `Tag` `outline` usa siempre borde `outline` | `onSelected?: boolean` (borde `on-secondary-container`) | Sin cambios ([§2.6](#26-contraste-verificado), [G-582](../../GAPS.md)) |
 | Iconos `pause`, `inventory_2`, `merge`, `star`, `link`, `link_off`, `sync`, `sync_problem` | No están en `Icon.tsx` (41 trazos copiados) | — | Decorativos ([G-581](../../GAPS.md); el origen en sprite oficial es [G-234](../../GAPS.md)) |
 | `ListDetailLayout` | No existe en `ui-sil`; MDM lo necesita en dos sitios | `list`, `detail`, `listWidth`, `selectedLabel` | Dos `region` con nombre; en `compact` solo uno visible y «Atrás» al otro |
@@ -458,13 +460,14 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango G-580 a G-589 (este documen
 | [G-583](../../GAPS.md) | No hay regla sobre dónde viven los tokens de componente propios de un sistema (`mdm-app`) ni componente `ListDetailLayout` compartido para el _canonical layout_ lista-detalle de M3 |
 | [G-584](../../GAPS.md) | El shell de la suite no define la navegación de un sistema con un solo destino (sin barra inferior en `compact`, riel en `medium` o más); MDM y futuros sistemas dependen de ello |
 | [G-585](../../GAPS.md) | El contrato de Party no enumera los valores de `status` del rol (`Active`, `Suspended`, `Terminated`) ni del establecimiento; la UI los toma del modelo de dominio |
-| [G-586](../../GAPS.md) | `ui-sil` no tiene `Checkbox`, `RadioGroup`, pestañas secundarias ni combobox con búsqueda en el servidor, que los formularios y la ficha de MDM necesitan (D-MDM-02, 05, 06, 07 y Establecimientos) |
+| [G-586](../../GAPS-backlog.md) | `ui-sil` no tiene `Checkbox`, `RadioGroup`, pestañas secundarias ni combobox con búsqueda en el servidor, que los formularios y la ficha de MDM necesitan (D-MDM-02, 05, 06, 07 y Establecimientos). **Cerrado el 2026-12-18:** los cuatro están en `ui-suite` (§5.1) |
 | [G-587](../../GAPS.md) | Los criterios AC-01 a AC-29 no tienen pruebas automáticas ni plan de pruebas manuales en `mdm-app`; complementa [G-569](../../GAPS.md) con la parte automática (axe, contraste, foco) |
 
 ## 8. Historial de cambios
 
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
+| 0.2.1 | 2026-12-18 | Agente `organizacion-dev-frontend` | §5: `ui-sil` ya no existe y las rutas pasan a `src/libs/ui-suite`. §5.1 suma `SecondaryTabs` (promovido de `mdm-app` en `@suite/ui` 1.15.0), `Checkbox`, `RadioGroup` y los controles de selección de M3 `CheckboxControl` y `RadioControl` (G-365), y la búsqueda en el servidor de `MasterDataField`; §5.3 marca como hechos esos cuatro componentes y §7.3 cierra [G-586](../../GAPS-backlog.md) |
 | 0.2.0 | 2026-10-24 | Agente `organizacion-dev-frontend` | §3.1: el riel suma el destino «Tipos de rol» (`list_alt`). §3.7 nueva: anatomía de P-MDM-04 «Tipos de rol» (D-046) por tamaño de ventana, con tabla, tarjetas, etiqueta de estado activo e inactivo, formulario de alta y edición y confirmaciones de desactivar y reactivar; sin tokens ni componentes nuevos |
 | 0.1.2 | 2026-10-24 | aarroyo, con el agente `organizacion-dev-frontend` | §3.1, §3.2 y §3.6: MDM ya tiene riel. Usa el marco común `SystemFrame` de `suite-header`, el mismo que SIL (decisión del propietario dentro de ADR-0245 D4.1): riel con «Organizaciones» y el FAB «Nueva organización» solo para analista y responsable; P-MDM-01 deja de pintar su propio FAB. Sustituye a SU-UI-MDM-03 y cierra G-584 |
 | 0.1.1 | 2026-10-24 | aarroyo | Aprobada por el propietario como base de la implementación de `mdm-app` contra el mock ([D-044](../../DECISIONS.md#decisiones-locales), paso 4) |

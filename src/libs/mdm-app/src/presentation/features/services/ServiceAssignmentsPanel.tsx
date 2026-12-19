@@ -13,6 +13,8 @@ import {
   useWindowSizeClass,
   viewPreferenceKey,
   type CollectionColumn,
+  SecondaryTabs,
+  secondaryTabId,
 } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -21,7 +23,6 @@ import { mdmQueries } from '../../../application/queries.ts';
 import { serviceQueries, useServiceGateway } from '../../../application/service-queries.ts';
 import { assignmentView, canEndAssignment, type AssignmentView } from '../../../domain/usage-assignment.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
-import { SecondaryTabs, secondaryTabId } from '../../common/SecondaryTabs.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { StatusTag } from '../../common/StatusTag.tsx';
 import type { OpenServiceDialog } from './dialogs/service-dialog.ts';

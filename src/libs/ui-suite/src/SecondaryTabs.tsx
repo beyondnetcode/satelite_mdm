@@ -1,5 +1,5 @@
-import { joinClasses } from '@suite/ui';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { joinClasses } from './join-classes.ts';
 
 export interface SecondaryTab<T extends string> {
   readonly id: T;
@@ -23,8 +23,8 @@ export function secondaryTabId(baseId: string, id: string): string {
 
 /**
  * Pestañas secundarias de M3 (filtro segmentado de Establecimientos, UX-MDM-001 §5.4; UI-MDM-001 §3.3): etiqueta
- * `title-small`, indicador de 2 dp a todo el ancho, sin icono. `Tabs` de `ui-suite` solo pinta las primarias (G-586):
- * composición local hasta que se promueva. Mismo patrón de teclado del APG que `Tabs`: flechas, Inicio y Fin mueven y
+ * `title-small`, indicador de 2 dp a todo el ancho, sin icono. Complementa a `Tabs`, que pinta las primarias; se promovió
+ * de `mdm-app` a `ui-suite` en la 1.15.0 (G-586). Mismo patrón de teclado del APG que `Tabs`: flechas, Inicio y Fin mueven y
  * activan; solo la activa está en el orden de tabulación.
  */
 export function SecondaryTabs<T extends string>({ label, items, value, onChange, panelId, baseId }: Props<T>) {

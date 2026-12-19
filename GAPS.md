@@ -1,7 +1,7 @@
 # GAPS.md — organizacion-mdm
 
 > **Estado:** Activo | **Propietario:** Organización S.A. | **Regla:** S-20
-> **Pendientes:** 0 · **En curso:** 0 · **Cerrados:** 0 · **Total:** 0
+> **Pendientes:** 1 · **En curso:** 0 · **Cerrados:** 0 · **Total:** 1
 
 Registro único de gaps y oportunidades de este satélite. Los contadores de arriba los recalcula el validador; no se editan a mano.
 
@@ -46,6 +46,7 @@ Los **pendientes van siempre primero**. Después: criticidad, luego complejidad 
 
 | ID | Gap u Oportunidad | Criticidad | Complejidad | Estado | Dimensión | Evidencia | Apertura |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| G-718 | Fuera de §5, [UI-MDM-001](./docs/02-diseno/especificacion-ui-mdm-001.es.md) (§1 a §4 y §7) sigue citando `src/libs/ui-sil` y afirmaciones de cuando existía `sil-app` (p. ej. que `SearchBar` o `ErrorSummary` solo viven en `sil-app`, hoy en `ui-suite`); hay que revisarla entera contra `src/libs/ui-suite` y retirar lo obsoleto | Baja | Baja | Pendiente | SDLC-Diseno | — | 2026-12-18 |
 
 ---
 

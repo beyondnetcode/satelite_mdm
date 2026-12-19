@@ -470,7 +470,7 @@ Rutas relativas a la raíz del repositorio. Lo de `ui-sil` se importa desde `@si
 | `SearchBar` | `src/libs/mdm-app/src/presentation/common/SearchBar.tsx` | Búsqueda de P-GEO-01 |
 | `Pagination` | `src/libs/mdm-app/src/presentation/common/Pagination.tsx` | Tablas de hijos y listas |
 | `TableFrame`, `SECTION_TABLE` | `src/libs/mdm-app/src/presentation/common/TableFrame.tsx`, `table-styles.ts` | Tablas de sección de la ficha y de P-GEO-09 |
-| `SecondaryTabs` | `src/libs/mdm-app/src/presentation/common/SecondaryTabs.tsx` | Filtro segmentado «Pendientes · Decididas · Todas» de la lista de diferencias en `medium` (opcional frente a `FilterChip`) |
+| `SecondaryTabs` | `src/libs/ui-suite/src/SecondaryTabs.tsx` (`@suite/ui` 1.15.0) | Filtro segmentado «Pendientes · Decididas · Todas» de la lista de diferencias en `medium` (opcional frente a `FilterChip`) |
 | `SectionToolbar` | `src/libs/mdm-app/src/presentation/common/SectionToolbar.tsx` | Filtro + acción tonal de cada sección y lista; acción bloqueada con motivo visible |
 | `EmptyState` | `src/libs/mdm-app/src/presentation/common/EmptyState.tsx` | Vacíos de §4.2 |
 | `ErrorSummary` | `src/libs/mdm-app/src/presentation/common/ErrorSummary.tsx` | Formularios D-GEO |

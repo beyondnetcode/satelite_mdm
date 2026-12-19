@@ -35,10 +35,12 @@ export { Logo, versionForBackground, type LogoBackground, type LogoShape, type L
 export { LOGO_IS_PLACEHOLDER } from './brand/assets.tsx';
 export { BrandingContext, DEFAULT_BRANDING, brandInitials, useBranding, type Branding } from './brand/branding.tsx';
 export { Checkbox } from './Checkbox.tsx';
+export { CheckboxControl, RadioControl } from './selection-control.tsx';
 export { RadioGroup, type RadioOption } from './RadioGroup.tsx';
 export { useFocusOnTitle } from './use-focus-on-title.ts';
 export { Switch } from './Switch.tsx';
 export { Tabs, panelId, tabId, type TabItem } from './Tabs.tsx';
+export { SecondaryTabs, secondaryTabId, type SecondaryTab } from './SecondaryTabs.tsx';
 export { LinearProgress } from './LinearProgress.tsx';
 export { SnackbarProvider, useSnackbar } from './Snackbar.tsx';
 export { joinClasses } from './join-classes.ts';

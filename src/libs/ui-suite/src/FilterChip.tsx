@@ -2,6 +2,7 @@ import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import { useDisclosure } from './use-disclosure.ts';
 import { useKeepInViewport } from './use-keep-in-viewport.ts';
+import { CheckboxControl } from './selection-control.tsx';
 
 export interface FilterOption<T extends string> {
   readonly value: T;
@@ -100,14 +101,13 @@ export function FilterChip<T extends string>({ label, options, selection, onChan
                   option.disabled === true && !checked ? 'cursor-not-allowed text-on-surface/38' : 'cursor-pointer text-on-surface',
                 )}
               >
-                <input
-                  type="checkbox"
+                <CheckboxControl
+                  halo={false}
                   checked={checked}
                   disabled={option.disabled === true && !checked}
                   onChange={() =>
                     onChange(checked ? selection.filter((v) => v !== option.value) : [...selection, option.value])
                   }
-                  className="size-4.5 shrink-0 accent-primary"
                 />
                 {option.label}
               </label>

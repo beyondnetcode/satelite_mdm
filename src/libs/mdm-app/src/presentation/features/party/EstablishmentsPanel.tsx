@@ -1,5 +1,5 @@
 import type { Establishment } from '@mdm/contracts';
-import { EmptyState, ActionMenu, DetailsSheet, Icon, LoadError, LoadingBar, Skeleton, joinClasses, useWindowSizeClass } from '@suite/ui';
+import { EmptyState, ActionMenu, DetailsSheet, Icon, LoadError, LoadingBar, Skeleton, joinClasses, useWindowSizeClass, SecondaryTabs, secondaryTabId } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -13,7 +13,6 @@ import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
 import { placePath } from '../../mdm-roots.ts';
 import { SyncStatusTag } from '../../common/SyncStatusTag.tsx';
-import { SecondaryTabs, secondaryTabId } from '../../common/SecondaryTabs.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { useFocusRescue } from '../../common/use-focus-rescue.ts';
 import { EstablishmentStatusTags } from './EstablishmentStatusTags.tsx';

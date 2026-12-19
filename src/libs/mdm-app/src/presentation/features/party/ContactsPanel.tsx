@@ -12,6 +12,8 @@ import {
   viewPreferenceKey,
   type CollectionColumn,
   type MenuItem,
+  SecondaryTabs,
+  secondaryTabId,
 } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -20,7 +22,6 @@ import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
-import { SecondaryTabs, secondaryTabId } from '../../common/SecondaryTabs.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { StatusTag } from '../../common/StatusTag.tsx';
 import { CONTACT_TEXTS as T, contactName } from './contact-texts.ts';

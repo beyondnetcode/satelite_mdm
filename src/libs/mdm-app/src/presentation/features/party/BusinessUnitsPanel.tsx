@@ -13,6 +13,8 @@ import {
   useWindowSizeClass,
   type CollectionColumn,
   type MenuItem,
+  SecondaryTabs,
+  secondaryTabId,
 } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -23,7 +25,6 @@ import { isKeptWithWarning } from '../../../domain/business-unit-assignment.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { MdmIcon } from '../../common/MdmIcon.tsx';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
-import { SecondaryTabs, secondaryTabId } from '../../common/SecondaryTabs.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { StatusTag } from '../../common/StatusTag.tsx';
 import { BUSINESS_UNIT_TAB_TEXTS as T, UNIT_SERVICES_TEXTS as S } from './business-unit-texts.ts';
