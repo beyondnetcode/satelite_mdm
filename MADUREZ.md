@@ -3,7 +3,7 @@
 <!--madurez-mide:real-->
 
 > **Estado:** Activo | **Propietario:** Organización S.A. | **Regla:** S-19
-> **Arquitectónica:** 1.2 / 5.0 · **SDLC:** 1.4 / 5.0 · **Global:** 1.3 / 5.0 — Inicial (Ad-Hoc)
+> **Arquitectónica:** 1.2 / 5.0 · **SDLC:** 1.2 / 5.0 · **Global:** 1.2 / 5.0 — Inicial (Ad-Hoc)
 
 Medición de madurez de este satélite, en la escala TOGAF ACMM heredada de [organizacion_arch](https://github.com/organizacion-peru/organizacion_arch). Se valida y repuntúa en cada commit. El validador lo provee el plugin `organizacion-core`:
 
@@ -53,7 +53,7 @@ La columna **`Dim.`** es el token con el que cada casilla se enlaza a sus gaps. 
 | :--- | ---: | :--- | :--- | :--- |
 | 1. Concepción y Descubrimiento | 1 | — | Nivel 2: PRD de SIL redactado y aprobado | `SDLC-Concepcion` |
 | 2. Diseño y Arquitectura | 2 | [docs/02-diseno/blueprint-sil-001.es.md](./docs/02-diseno/blueprint-sil-001.es.md) (Borrador, trazado a ADR-0041, ADR-0047, ADR-0031, ADR-0051, ADR-0033, ADR-0036, ADR-0016, ADR-0097, ADR-0010 y ADR-0018 — todos `Aceptado` — y a ADR-SIL-001/ADR-SIL-002 en `Borrador`, explícitamente marcados como no vinculantes por SD-03) | Nivel 3: Blueprint aprobado por el Aprobador de Arquitectura en el gate «Baseline de Diseño Aprobado», con ADR-SIL-001 y ADR-SIL-002 en `Aceptado` | `SDLC-Diseno` |
-| 3. Construcción | 2 | [src/apps/mdm-api/Mdm.slnx](./src/apps/mdm-api/Mdm.slnx) · [src/apps/mdm-web](./src/apps/mdm-web/) · [scripts/verify-local.sh](./scripts/verify-local.sh) (`fast` en verde el 2026-12-18: solución completa, build .NET, OpenAPI y frontend) · [especificación técnica de organización y sede](./docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) (Borrador, estructura de historia técnica, origen del código de `mdm-api`) | Nivel 3: la especificación convertida en historia técnica con su historia funcional de origen (G-323) y trazabilidad US → TS → código verificable (G-716) | `SDLC-Construccion` |
+| 3. Construcción | 1 | — | Nivel 2: primer código en `src/` compilando bajo `scripts/verify-local.sh`, con la historia técnica que lo origina (G-014) | `SDLC-Construccion` |
 | 4. Validación y QA | 1 | — | Nivel 2: pruebas y coverage ≥ 80 % ejecutados por `scripts/verify-local.sh` sobre código real (G-015) | `SDLC-Validacion` |
 | 5. Entrega y Operaciones | 1 | — | Nivel 2: proceso de release y primera entrega documentados | `SDLC-Entrega` |
 
