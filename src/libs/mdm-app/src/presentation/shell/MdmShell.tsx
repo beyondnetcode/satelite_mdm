@@ -27,6 +27,7 @@ import { CODE_SCHEME_TEXTS, SOURCE_TEXTS } from '../features/geo-catalogs/texts.
 import { TENANT_TEXTS } from '../features/tenants/texts.ts';
 import { BRANDING_TEXTS } from '../features/branding/texts.ts';
 import { CONFIGURATION_TEXTS } from '../features/configuration/texts.ts';
+import { CONNECTIONS_TEXTS } from '../features/connections/texts.ts';
 import {
   BUSINESS_UNITS_PATH,
   CODE_SCHEMES_PATH,
@@ -53,6 +54,7 @@ import {
   TENANTS_PATH,
   BRANDING_PATH,
   CONFIGURATION_PATH,
+  CONNECTIONS_PATH,
   VESSELS_PATH,
   mdmScreenKey,
 } from '../mdm-roots.ts';
@@ -153,6 +155,10 @@ function destinations(): readonly SystemEntry[] {
       items: [
         { path: BRANDING_PATH, label: BRANDING_TEXTS.title, icon: 'palette' },
         { path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'settings' },
+        // «Conexiones»: prototipo, con la misma condición que su ruta en `MdmRoutes`.
+        ...(import.meta.env.DEV || import.meta.env.VITE_MDM_MOCK_ACCESS === 'true'
+          ? [{ path: CONNECTIONS_PATH, label: CONNECTIONS_TEXTS.title, icon: 'send' as const }]
+          : []),
       ],
     },
   ];

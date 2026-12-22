@@ -13,6 +13,10 @@ export const MDM_ACTIONS = [
   'partyCatalog.read',
   'branding.read',
   'configuration.read',
+  // Ver las conexiones de los sistemas del tenant; y crearlas, editarlas, probarlas y eliminarlas (prototipo, D-060). Tienen su
+  // propio permiso, aparte de la configuración: una conexión saca datos de MDM hacia otro sistema.
+  'connection.read',
+  'connection.maintain',
   'geography.read',
   'logistics.read',
   'vessel.read',
@@ -85,6 +89,9 @@ const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
   'partyCatalog.read': EVERY_AREA_READERS,
   'branding.read': STUDIO_READERS,
   'configuration.read': STUDIO_READERS,
+  'connection.read': STUDIO_READERS,
+  // Una conexión saca datos de MDM y da una credencial: no es de todo el que ve Studio. SUPUESTO (G-654); con sesión de UMS decide UMS.
+  'connection.maintain': ANALYST_AND_OWNER,
   // Geografía, puertos y sus catálogos (esquemas de código y fuentes): `geo.read`.
   'geography.read': EVERY_AREA_READERS,
   // Tipos de operación, contenedores, clases IMO, tipos de carga y puertos e instituciones: `logistics.read`.

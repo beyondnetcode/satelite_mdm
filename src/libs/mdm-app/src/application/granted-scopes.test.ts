@@ -39,6 +39,18 @@ describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => 
     }
   });
 
+  it('las conexiones tienen su propio permiso: gestionar la configuración de MDM no permite verlas ni crearlas (D-060)', () => {
+    const analyst = (scopes: readonly string[]) => gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), scopes);
+    const configuration = analyst(['mdm_ver_configuracion.view', 'mdm_gestionar_configuracion.manage']);
+    expect(configuration('connection.read')).toBe(false);
+    expect(configuration('connection.maintain')).toBe(false);
+    expect(analyst(['mdm_ver_conexiones.view'])('connection.read')).toBe(true);
+    expect(analyst(['mdm_ver_conexiones.view'])('connection.maintain')).toBe(false);
+    expect(analyst(['mdm_ver_conexiones.view', 'mdm_gestionar_conexiones.manage'])('connection.maintain')).toBe(true);
+    expect(analyst(['mdm_ver_conexiones.view', 'mdm_gestionar_conexiones.manage'])('configuration.read')).toBe(false);
+    expect(gateByScopes((action) => can('CONSULTOR', action), ['mdm_gestionar_conexiones.manage'])('connection.maintain')).toBe(false);
+  });
+
   it('el analista con todas las opciones de UMS recupera cada área que su rol permite (G-699)', () => {
     const todas = [...new Set(Object.values(UMS_SCOPE_OF))];
     const gated = gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), todas);

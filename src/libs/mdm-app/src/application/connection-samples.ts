@@ -1,0 +1,189 @@
+import { EMPTY_PLACE_QUERY, type MdmGateway, type PartyQuery, type PartySummary } from '@mdm/contracts';
+import type { Entity } from '../domain/connection-catalog.ts';
+import { datasetFields, hasOrganizationData, projectRecord, type ConnectionDraft, type EntitySample, type SourceRecord } from '../domain/data-connection.ts';
+
+/** Las organizaciones del tenant que ofrece el filtro y de las que sale la muestra de la prueba. */
+export const DATASET_PARTIES: PartyQuery = {
+  search: null,
+  roleTypeCode: null,
+  roleTypeCodes: [],
+  asOf: null,
+  status: null,
+  type: 'ORGANIZATION',
+  identifier: null,
+  sortBy: 'code',
+  sortOrder: 'asc',
+  page: 1,
+  pageSize: 50,
+};
+
+const SAMPLE_SIZE = 3;
+/** Cuántas organizaciones se miran a la vez para encontrar registros suyos. */
+const PARTY_BATCH = 10;
+/** Las búsquedas de MDM piden al menos un filtro (ADR-0283): la muestra de lugares, puertos, naves y tributos es la de este país. */
+const SAMPLE_COUNTRY = 'PE';
+
+interface Versioned {
+  readonly version: number;
+}
+type Items<T> = Promise<{ readonly items: readonly T[] }>;
+type PartySource = (gateway: MdmGateway, party: PartySummary) => Promise<readonly SourceRecord[]>;
+type CatalogSource = (gateway: MdmGateway) => Promise<readonly SourceRecord[]>;
+
+const record = (id: string, version: number, values: object): SourceRecord => ({ id, version, values });
+const byId = (item: Versioned & { readonly id: string }): SourceRecord => record(item.id, item.version, item);
+const byCode = (item: Versioned & { readonly code: string }): SourceRecord => record(item.code, item.version, item);
+/** Los tributos se numeran por país: su clave son los dos códigos. */
+const byCountryCode = (item: Versioned & { readonly countryCode: string; readonly code: string }): SourceRecord => record(`${item.countryCode}:${item.code}`, item.version, item);
+/** Estos dos catálogos son fijos, sin mantenimiento ni versión: la suya no cambia nunca. */
+const fixed = (item: { readonly code: string }): SourceRecord => record(item.code, 1, item);
+
+async function firstOf<T>(list: Items<T>, toRecord: (item: T) => SourceRecord | Promise<SourceRecord>): Promise<readonly SourceRecord[]> {
+  const { items } = await list;
+  return Promise.all(items.slice(0, SAMPLE_SIZE).map(async (item) => toRecord(item)));
+}
+
+const ALL = { includeInactive: true } as const;
+const FIRST_PAGE = { limit: SAMPLE_SIZE, cursor: null } as const;
+
+/** Entidades cuyos registros son de una organización: se leen de cada una, así el filtro de organizaciones las acota. */
+const PARTY_SOURCES: Readonly<Partial<Record<Entity, PartySource>>> = {
+  organization: async (gateway, { id, primaryIdentifier, currentRoleTypeCodes }) => {
+    const party = await gateway.getParty(id);
+    return [record(id, party.version, { ...party, primaryIdentifier, currentRoleTypeCodes })];
+  },
+  // La sede y el lugar de llenado no tienen versión propia: cambian con la de su organización.
+  site: async (gateway, { id }) => {
+    const party = await gateway.getParty(id);
+    return party.establishments.map((site) => record(site.id, party.version, site));
+  },
+  fillingSite: async (gateway, party) => {
+    const { items } = await gateway.searchFillingSites({ partyId: party.id, code: null, establishmentId: null, status: null, ...FIRST_PAGE });
+    return items.map((item) => record(item.id, party.version, item));
+  },
+  relationship: (gateway, party) => firstOf(gateway.listRelationships({ partyId: party.id, kindCode: null, currentOnly: false, page: 1, pageSize: SAMPLE_SIZE }), byId),
+  businessUnitAssignment: (gateway, party) =>
+    firstOf(
+      gateway.searchBusinessUnitAssignments({ partyId: party.id, businessUnitCode: null, systemCode: null, systemInstanceCode: null, status: null, effectiveOnly: false, asOf: null, ...FIRST_PAGE }),
+      (item) => record(item.id, item.partyVersion, item),
+    ),
+  externalReference: (gateway, party) =>
+    firstOf(gateway.listExternalReferences({ partyId: party.id, mdmObject: null, externalKey: null, syncStatus: null, page: 1, pageSize: SAMPLE_SIZE }), byId),
+  serviceAssignment: (gateway, party) =>
+    firstOf(
+      gateway.searchServiceUsageAssignments({ partyId: party.id, businessUnitCode: null, establishmentId: null, usageKind: null, status: null, asOf: null, ...FIRST_PAGE }),
+      (item) => record(item.id, item.serviceVersion, item),
+    ),
+};
+
+/** Las demás: del tenant entero. Donde la lista viene resumida, se lee la ficha para probar con todos sus campos. */
+const CATALOG_SOURCES: Readonly<Partial<Record<Entity, CatalogSource>>> = {
+  country: (gateway) =>
+    firstOf(gateway.listCountries({ search: null, status: null }), async ({ alpha2 }) => {
+      const country = await gateway.getCountry(alpha2);
+      return record(country.placeId, country.version, country);
+    }),
+  place: (gateway) => firstOf(gateway.searchPlaces({ ...EMPTY_PLACE_QUERY, countryCode: SAMPLE_COUNTRY, pageSize: SAMPLE_SIZE }), async ({ id }) => byId(await gateway.getPlace(id))),
+  port: (gateway) =>
+    firstOf(
+      gateway.searchTradeLocations({ countryCode: SAMPLE_COUNTRY, unLocode: null, name: null, functions: [], uneceStatus: null, usableInTradeDocuments: null, origin: null, includeSites: false, asOf: null, ...FIRST_PAGE }),
+      byId,
+    ),
+  correspondence: (gateway) => firstOf(gateway.listCorrespondences({ scheme: null, value: null, kind: null, currentOnly: false, page: 1, pageSize: SAMPLE_SIZE }), byId),
+  codeScheme: (gateway) => firstOf(gateway.listCodeSchemes({ countryCode: null, appliesTo: null, ...ALL }), byCode),
+  source: (gateway) => firstOf(gateway.listSources(), byCode),
+
+  operationType: (gateway) => firstOf(gateway.listOperationTypes({ ...ALL, asOf: null }), byCode),
+  operationRegime: (gateway) => firstOf(gateway.listOperationRegimes({ ...ALL, countryCode: null }), byCode),
+  containerType: (gateway) => firstOf(gateway.listContainerTypes(ALL), byCode),
+  containerSize: (gateway) => firstOf(gateway.listContainerSizes(ALL), byCode),
+  containerTechnology: (gateway) => firstOf(gateway.listContainerTechnologies(ALL), byCode),
+  dangerousGoodsClass: (gateway) => firstOf(gateway.listDangerousGoodsClasses(ALL), byCode),
+  dangerousGoodsDivision: (gateway) => firstOf(gateway.listDangerousGoodsDivisions({ ...ALL, classCode: null }), byCode),
+  productType: (gateway) => firstOf(gateway.listProductTypes(ALL), byCode),
+  shipmentType: (gateway) => firstOf(gateway.listShipmentTypes(ALL), byCode),
+  portInstitution: (gateway) =>
+    firstOf(gateway.listPortInstitutions({ search: null, unLocode: null, institutionPartyId: null, status: 'active', ...FIRST_PAGE }), async ({ code }) => byCode(await gateway.getPortInstitution(code))),
+  vessel: (gateway) =>
+    firstOf(gateway.listVessels({ search: null, imoNumber: null, shippingLinePartyId: null, flagCountryCode: SAMPLE_COUNTRY, shippingLineEligibility: null, status: 'active', ...FIRST_PAGE }), async ({ vesselId }) => {
+      const vessel = await gateway.getVessel(vesselId);
+      return record(vesselId, vessel.version, vessel);
+    }),
+  // Un producto tiene varios tipos: puede venir en más de una lista.
+  product: async (gateway) => {
+    const types = await gateway.listProductTypes(ALL);
+    const lists = types.items.map(({ code }) =>
+      gateway.listProducts({ search: null, productTypeCode: code, withoutProductTypes: null, hsCode: null, dangerousGoodsDivisionCode: null, status: 'active', ...FIRST_PAGE }),
+    );
+    const ids = new Set((await Promise.all(lists)).flatMap(({ items }) => items.map(({ productId }) => productId)));
+    const products = await Promise.all([...ids].slice(0, SAMPLE_SIZE).map((id) => gateway.getProduct(id)));
+    return products.map((product) => record(product.productId, product.version, product));
+  },
+
+  service: (gateway) =>
+    firstOf(
+      gateway.listServices({
+        search: null,
+        usageKind: null,
+        usableOnly: false,
+        status: 'Active',
+        activationPending: null,
+        categoryCode: null,
+        unitOfMeasureCode: null,
+        isIntegratedLogisticsService: null,
+        includeTaxTreatments: false,
+        sortBy: 'code',
+        sortOrder: 'asc',
+        page: 1,
+        pageSize: SAMPLE_SIZE,
+      }),
+      async ({ id }) => byId(await gateway.getService(id)),
+    ),
+  serviceCategory: (gateway) => firstOf(gateway.listServiceCategories(ALL), byCode),
+  unitOfMeasure: (gateway) => firstOf(gateway.listUnitsOfMeasure(ALL), byCode),
+  taxAffectationType: (gateway) => firstOf(gateway.listTaxAffectationTypes({ ...ALL, countryCode: SAMPLE_COUNTRY }), byCountryCode),
+  detractionCode: (gateway) => firstOf(gateway.listDetractionCodes({ ...ALL, countryCode: SAMPLE_COUNTRY }), byCountryCode),
+  additionalDataProfile: (gateway) => firstOf(gateway.listAdditionalDataProfiles(ALL), byCode),
+
+  roleType: (gateway) => firstOf(gateway.listRoleTypes({ ...ALL, partyType: null }), byCode),
+  relationshipKind: (gateway) => firstOf(gateway.listRelationshipKinds(), byCode),
+  identifierScheme: (gateway) => firstOf(gateway.listIdentifierSchemes({ ...ALL, countryCode: null, partyType: null }), byCode),
+  contactType: (gateway) => firstOf(gateway.listContactTypes(ALL), byCode),
+  businessUnit: (gateway) => firstOf(gateway.listBusinessUnits(ALL), byCode),
+  externalSystem: (gateway) => firstOf(gateway.listExternalSystems(ALL), byCode),
+  establishmentKind: (gateway) => firstOf(gateway.listEstablishmentKinds(), fixed),
+  fillingSiteKind: (gateway) => firstOf(gateway.listFillingSiteKinds(), fixed),
+};
+
+/** Recorre las organizaciones por tandas hasta juntar la muestra. */
+async function fromParties(gateway: MdmGateway, parties: readonly PartySummary[], source: PartySource): Promise<readonly SourceRecord[]> {
+  const found: SourceRecord[] = [];
+  for (let start = 0; start < parties.length && found.length < SAMPLE_SIZE; start += PARTY_BATCH) {
+    // Una tanda solo se pide si las anteriores no bastaron.
+    const batch = await Promise.all(parties.slice(start, start + PARTY_BATCH).map((party) => source(gateway, party)));
+    found.push(...batch.flat());
+  }
+  // Una relación sale en las dos organizaciones que une: cuenta una vez.
+  return [...new Map(found.map((item) => [item.id, item])).values()].slice(0, SAMPLE_SIZE);
+}
+
+async function visibleParties(gateway: MdmGateway, draft: ConnectionDraft): Promise<readonly PartySummary[]> {
+  if (!hasOrganizationData(draft)) return [];
+  const { items } = await gateway.listParties(DATASET_PARTIES);
+  const chosen = new Set(draft.organizations.map(({ id }) => id));
+  return draft.onlySome ? items.filter(({ id }) => chosen.has(id)) : items;
+}
+
+/** La muestra de cada entidad visible, leída de MDM con la sesión de quien prueba: el servidor la acota a su tenant, como cualquier lectura. */
+export async function readDataset(gateway: MdmGateway, draft: ConnectionDraft): Promise<readonly EntitySample[]> {
+  const parties = await visibleParties(gateway, draft);
+  return Promise.all(
+    draft.datasets.map(async (dataset) => {
+      const { entity } = dataset;
+      const partySource = PARTY_SOURCES[entity];
+      const records = partySource === undefined ? await CATALOG_SOURCES[entity]?.(gateway) : await fromParties(gateway, parties, partySource);
+      const fields = datasetFields(dataset);
+      return { entity, records: (records ?? []).map((item) => projectRecord(item, fields)) };
+    }),
+  );
+}

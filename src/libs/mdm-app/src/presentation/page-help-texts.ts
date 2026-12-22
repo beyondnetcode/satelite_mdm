@@ -12,6 +12,10 @@ const MDM_PAGE_HELP_ES = {
     summary:
       'Lo que MDM usa en este tenant: el nodo de comunicación con su backend y la simulación de red. Cada sección hereda de Studio, la configuración general del tenant, salvo que fijes aquí la propia de MDM. La marca se define en «Marca del tenant».',
   },
+  connections: {
+    summary:
+      'Los sistemas de este tenant que consumen datos de MDM, con una copia que se mantiene al día o con la API en línea. Crea la conexión, elige su dataset y prueba la respuesta: si sale bien, queda lista para consumir y puedes monitorearla.',
+  },
   branding: {
     summary:
       'La identidad visual con la que la suite se presenta a los usuarios de este tenant: logotipos, colores, tipografía y estilo. Prepárala como borrador, mírala en la vista previa y publícala cuando esté lista; los colores se ajustan solos para mantener el contraste accesible.',
@@ -115,6 +119,10 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
     configuration: {
       summary:
         "What MDM uses in this tenant: the communication node to its backend and the network simulation. Each section inherits from Studio, the tenant's general configuration, unless you set MDM's own here. The brand is defined in “Tenant brand”.",
+    },
+    connections: {
+      summary:
+        "This tenant's systems that consume MDM data, with a copy kept up to date or with the online API. Create the connection, choose its dataset and test the response: if it passes, it's ready to consume and you can monitor it.",
     },
     branding: {
       summary:

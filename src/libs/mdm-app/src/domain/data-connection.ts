@@ -1,0 +1,393 @@
+import { successResult } from './api-result.ts';
+import {
+  BROKERS,
+  EMPTY_BROKER,
+  MECHANISMS,
+  areServers,
+  destinationOf,
+  destinationsOf,
+  isDestination,
+  isPublicHost,
+  isVirtualHost,
+  normalizedBroker,
+  type Broker,
+  type BrokerTarget,
+} from './broker-target.ts';
+import { CATALOG, ENTITIES, entityEvent, entityFields, isEntity, type DatasetField, type Entity } from './connection-catalog.ts';
+
+/**
+ * PROTOTIPO de las conexiones de los sistemas del tenant con MDM (PADR-SSM-006 y 008 de satelite_ssm, sin efecto hasta que el
+ * núcleo los acepte). El administrador crea la conexión, define su dataset, prueba la respuesta y la monitorea; solo una prueba
+ * correcta la deja lista para consumir. Se conecta contra el bus de eventos (una proyección: copia que MDM mantiene al día con cada
+ * cambio) o contra la API en línea, y el dataset dice qué entidades se ven y con qué campos.
+ */
+export type Consumption = 'projection' | 'api';
+/**
+ * Cómo llega la proyección al sistema del cliente (PADR-SSM-008 v0.3.0). Con `kafka` y `rabbitmq` MDM deja cada cambio en el topic o
+ * la cola que indica el tenant, en su propio bróker: el Kafka de la suite mezcla a todos los tenants y no se abre a nadie de fuera.
+ */
+export const DELIVERIES = ['webhook', 'feed', ...BROKERS] as const;
+export type Delivery = (typeof DELIVERIES)[number];
+
+export interface OrganizationRef {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** Una entidad visible en la conexión: con todos sus campos o solo con los elegidos. */
+export interface EntityDataset {
+  readonly entity: Entity;
+  readonly allFields: boolean;
+  readonly fields: readonly DatasetField[];
+}
+
+/** Lo que elige el administrador. No hay tenant: sale de la sesión, nunca de un campo. */
+export interface ConnectionDraft {
+  readonly name: string;
+  readonly consumption: Consumption;
+  /** Las entidades visibles, sin repetir; las que no están aquí no se entregan. */
+  readonly datasets: readonly EntityDataset[];
+  /** Solo las organizaciones elegidas; si no, todas las del tenant. */
+  readonly onlySome: boolean;
+  readonly organizations: readonly OrganizationRef[];
+  readonly delivery: Delivery;
+  readonly url: string;
+  readonly broker: BrokerTarget;
+}
+
+export type TestState = 'untested' | 'passed' | 'failed';
+export type ConnectionStatus = TestState | 'paused';
+
+export interface DataConnection extends ConnectionDraft {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly paused: boolean;
+  readonly test: TestState;
+  /** Solo los últimos caracteres: la clave completa se muestra una vez y no se guarda. Vacía si la credencial es del tenant. */
+  readonly secretHint: string;
+}
+
+/** Una respuesta registrada en el monitoreo: solo sus medidas, nunca los datos que llevaba. */
+export interface ConnectionCall {
+  readonly id: string;
+  readonly connectionId: string;
+  readonly at: string;
+  readonly kind: 'test' | 'use';
+  readonly ok: boolean;
+  /** El código del Result, si fue el sistema del tenant quien preguntó. */
+  readonly code?: string;
+  readonly records: number;
+  readonly milliseconds: number;
+}
+
+export interface ConnectionBook {
+  readonly connections: readonly DataConnection[];
+  readonly calls: readonly ConnectionCall[];
+}
+
+export const EMPTY_BOOK: ConnectionBook = { connections: [], calls: [] };
+/** El prototipo guarda solo las últimas respuestas de cada conexión. */
+export const CALL_LIMIT = 20;
+export const NAME_MAX = 80;
+
+export const EMPTY_DRAFT: ConnectionDraft = {
+  name: '',
+  consumption: 'projection',
+  datasets: [],
+  onlySome: false,
+  organizations: [],
+  delivery: 'webhook',
+  url: '',
+  broker: EMPTY_BROKER,
+};
+
+export function usesWebhook(draft: Pick<ConnectionDraft, 'consumption' | 'delivery'>): boolean {
+  return draft.consumption === 'projection' && draft.delivery === 'webhook';
+}
+
+/** El bróker del tenant en el que MDM deja los cambios; `null` si llegan de otra forma. */
+export function brokerOf(draft: Pick<ConnectionDraft, 'consumption' | 'delivery'>): Broker | null {
+  if (draft.consumption === 'api') return null;
+  return BROKERS.find((broker) => broker === draft.delivery) ?? null;
+}
+
+const entitiesOf = (draft: Pick<ConnectionDraft, 'datasets'>): readonly Entity[] => draft.datasets.map(({ entity }) => entity);
+
+/** Los topics o colas del tenant que usa la conexión, sin repetir. */
+export function brokerDestinations(draft: Pick<ConnectionDraft, 'datasets' | 'broker'>): readonly string[] {
+  return destinationsOf(draft.broker, entitiesOf(draft));
+}
+
+/**
+ * Si hay que escribir la contraseña del bróker: al crear, y también al cambiar a dónde o con qué usuario se entra. Así, quien edita
+ * una conexión no puede mandar la contraseña ya guardada a otro servidor.
+ */
+export function needsPassword(current: ConnectionDraft | null, draft: ConnectionDraft): boolean {
+  const broker = brokerOf(draft);
+  if (broker === null) return false;
+  if (current === null || brokerOf(current) !== broker) return true;
+  const [before, after] = [current, draft].map((item) => normalizedBroker(broker, item.broker, []));
+  return (['servers', 'user', 'mechanism', 'virtualHost'] as const).some((key) => before?.[key] !== after?.[key]);
+}
+
+/** Los campos visibles de una entidad, en el orden del contrato. */
+export function datasetFields({ entity, allFields, fields }: EntityDataset): readonly DatasetField[] {
+  const all = entityFields(entity);
+  return allFields ? all : all.filter((field) => fields.includes(field));
+}
+
+/** El filtro de organizaciones solo acota las entidades cuyos registros son de una organización; los catálogos van completos. */
+export function hasOrganizationData(draft: Pick<ConnectionDraft, 'datasets'>): boolean {
+  return draft.datasets.some(({ entity }) => CATALOG[entity].ofOrganization);
+}
+
+/** Si la conexión se limita a unas organizaciones. */
+export function isLimited(draft: Pick<ConnectionDraft, 'datasets' | 'onlySome'>): boolean {
+  return draft.onlySome && hasOrganizationData(draft);
+}
+
+/** El borrador con una entidad visible (al principio, con todos sus campos) o sin ella. */
+export function withEntity(draft: ConnectionDraft, entity: Entity, visible: boolean): ConnectionDraft {
+  const others = draft.datasets.filter((dataset) => dataset.entity !== entity);
+  return { ...draft, datasets: visible ? [...others, { entity, allFields: true, fields: [] }] : others };
+}
+
+/** Un receptor público por HTTPS: sin credenciales en la dirección ni direcciones IP o nombres de red interna. */
+export function isReceiverUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return url.protocol === 'https:' && url.username === '' && url.password === '' && isPublicHost(url.hostname);
+}
+
+export type DraftProblem = 'name' | 'entities' | 'fields' | 'organizations' | 'url' | 'servers' | 'virtualHost' | 'user' | 'password' | 'destination';
+
+function brokerProblems(draft: ConnectionDraft, passwordMissing: boolean): ReadonlyArray<readonly [DraftProblem, boolean]> {
+  const broker = brokerOf(draft);
+  if (broker === null) return [];
+  const { servers, virtualHost, user } = draft.broker;
+  return [
+    ['servers', !areServers(broker, servers)],
+    ['virtualHost', broker === 'rabbitmq' && !isVirtualHost(virtualHost)],
+    ['user', user.trim() === ''],
+    ['password', passwordMissing],
+    ['destination', brokerDestinations(draft).some((name) => !isDestination(broker, name))],
+  ];
+}
+
+/** Lo que falta o está mal. La contraseña del bróker no va en el borrador: quien la pide dice si falta. */
+export function draftProblems(draft: ConnectionDraft, passwordMissing = false): readonly DraftProblem[] {
+  const checks: ReadonlyArray<readonly [DraftProblem, boolean]> = [
+    ['name', draft.name.trim() === '' || draft.name.trim().length > NAME_MAX],
+    ['entities', draft.datasets.length === 0],
+    ['fields', draft.datasets.some((dataset) => datasetFields(dataset).length === 0)],
+    ['organizations', isLimited(draft) && draft.organizations.length === 0],
+    ['url', usesWebhook(draft) && !isReceiverUrl(draft.url)],
+    ...brokerProblems(draft, passwordMissing),
+  ];
+  return checks.filter(([, wrong]) => wrong).map(([problem]) => problem);
+}
+
+/** Lo que se guarda, sin lo que ya no aplica a lo elegido. */
+export function normalizedDraft(draft: ConnectionDraft): ConnectionDraft {
+  const broker = brokerOf(draft);
+  return {
+    name: draft.name.trim(),
+    consumption: draft.consumption,
+    datasets: ENTITIES.flatMap((entity) => draft.datasets.filter((dataset) => dataset.entity === entity)).map((dataset) => ({
+      ...dataset,
+      fields: dataset.allFields ? [] : datasetFields(dataset),
+    })),
+    onlySome: isLimited(draft),
+    organizations: isLimited(draft) ? draft.organizations : [],
+    delivery: draft.delivery,
+    url: usesWebhook(draft) ? draft.url.trim() : '',
+    broker: broker === null ? EMPTY_BROKER : normalizedBroker(broker, draft.broker, entitiesOf(draft)),
+  };
+}
+
+export function statusOf(connection: Pick<DataConnection, 'paused' | 'test'>): ConnectionStatus {
+  return connection.paused ? 'paused' : connection.test;
+}
+
+export type DatasetRecord = Readonly<Record<string, unknown>>;
+
+/** Quién creó, cambió o solicitó algo: dato interno de MDM que ninguna conexión entrega, tampoco dentro de otro campo. */
+const isActor = (key: string): boolean => key.endsWith('By');
+
+function withoutActors(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutActors);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !isActor(key)).map(([key, inner]) => [key, withoutActors(inner)]));
+}
+
+/** Un registro leído de MDM, con la clave y la versión que lo identifican. */
+export interface SourceRecord {
+  readonly id: string;
+  readonly version: number;
+  readonly values: object;
+}
+
+/** Un registro con solo los campos elegidos. `id` y `version` van siempre: así el receptor sabe cuál es el último. */
+export function projectRecord({ id, version, values }: SourceRecord, fields: readonly DatasetField[]): DatasetRecord {
+  const source: DatasetRecord = { ...values };
+  return { id, version, ...Object.fromEntries(fields.map((field) => [field, withoutActors(source[field] ?? null)])) };
+}
+
+export const API_BASE = 'https://api.example.com/mdm/v1';
+
+/** La consulta en línea de una entidad: solo sus campos visibles. */
+export function datasetUrl(dataset: EntityDataset): string {
+  return `${API_BASE}/${CATALOG[dataset.entity].resource}?fields=${datasetFields(dataset).join(',')}`;
+}
+
+export function changesUrl(): string {
+  return `${API_BASE}/changes`;
+}
+
+/** Una conexión guardada, con el código del tenant de la sesión. */
+export type ConnectionTarget = ConnectionDraft & Pick<DataConnection, 'id'> & { readonly tenantCode: string };
+
+/** Cómo entrega MDM en el bróker del tenant: cifrado, con confirmación y con la clave del registro para conservar su orden. */
+function brokerText(draft: ConnectionDraft, broker: Broker): string {
+  const { servers, user, mechanism, virtualHost } = draft.broker;
+  const targets = draft.datasets.map(({ entity }) => `${entityEvent(entity)} → ${destinationOf(draft.broker, entity)}`);
+  const access =
+    broker === 'kafka'
+      ? [`bootstrap.servers: ${servers}`, 'security.protocol: SASL_SSL', `sasl.mechanisms: ${mechanism}`, `sasl.username: ${user}`, 'acks: all', 'key: <entidad>:<id>']
+      : [`amqps://${servers}`, `virtual host: ${virtualHost}`, `user: ${user}`, 'delivery mode: persistent', 'publisher confirms: on'];
+  return [...access, '', ...targets].join('\n');
+}
+
+/** La petición que haría cada forma de consumo (diseño propuesto; las direcciones de MDM son de ejemplo). */
+export function requestText(draft: ConnectionTarget): string {
+  const broker = brokerOf(draft);
+  if (broker !== null) return brokerText(draft, broker);
+  if (usesWebhook(draft)) return `POST ${draft.url}\nwebhook-id: msg_…\nwebhook-timestamp: …\nwebhook-signature: v1,…`;
+  const urls = draft.consumption === 'api' ? draft.datasets.map(datasetUrl) : [`${changesUrl()}?cursor=…`];
+  return urls.map((url) => `GET ${url}\nAuthorization: Bearer …`).join('\n\n');
+}
+
+/** Es el sistema del tenant quien pregunta a MDM, y recibe un Result; con webhook o en su bróker es MDM quien entrega. */
+export const asksMdm = (draft: ConnectionDraft): boolean => brokerOf(draft) === null && !usesWebhook(draft);
+
+/** La muestra leída de una entidad. */
+export interface EntitySample {
+  readonly entity: Entity;
+  readonly records: readonly DatasetRecord[];
+}
+
+export interface SampleResponse {
+  /** `null`: la respuesta mezcla todas las entidades de la conexión. */
+  readonly entity: Entity | null;
+  readonly body: object;
+}
+
+/**
+ * Lo que recibiría el sistema del tenant: con la API, la página de cada entidad; con webhook o en su bróker, el primer cambio de cada una;
+ * con la consulta de cambios, una página con los de todas.
+ */
+export function sampleResponses(draft: ConnectionDraft, samples: readonly EntitySample[], timestamp: string): readonly SampleResponse[] {
+  if (draft.consumption === 'api') return samples.map(({ entity, records }) => ({ entity, body: successResult(records) }));
+  const changes = samples.map(({ entity, records }) => ({ entity, items: records.map((data) => ({ type: entityEvent(entity), timestamp, data })) }));
+  if (draft.delivery === 'feed') return [{ entity: null, body: successResult(changes.flatMap(({ items }) => items)) }];
+  return changes.flatMap(({ entity, items }) => items.slice(0, 1).map((body) => ({ entity, body })));
+}
+
+export interface CallSummary {
+  readonly total: number;
+  readonly failed: number;
+  readonly averageMilliseconds: number | null;
+  readonly lastOkAt: string | null;
+}
+
+export function summarize(calls: readonly ConnectionCall[]): CallSummary {
+  const ok = calls.filter((call) => call.ok);
+  return {
+    total: calls.length,
+    failed: calls.length - ok.length,
+    averageMilliseconds: calls.length === 0 ? null : Math.round(calls.reduce((sum, call) => sum + call.milliseconds, 0) / calls.length),
+    lastOkAt: ok[0]?.at ?? null,
+  };
+}
+
+/** Añade una respuesta (la más reciente primero) y recorta solo las de su conexión. */
+export function withCall(book: ConnectionBook, call: ConnectionCall): ConnectionBook {
+  const own = [call, ...book.calls.filter((item) => item.connectionId === call.connectionId)].slice(0, CALL_LIMIT);
+  return { ...book, calls: [...own, ...book.calls.filter((item) => item.connectionId !== call.connectionId)] };
+}
+
+export function withoutConnection(book: ConnectionBook, id: string): ConnectionBook {
+  return { connections: book.connections.filter((item) => item.id !== id), calls: book.calls.filter((item) => item.connectionId !== id) };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isFlag = (value: unknown): value is boolean => typeof value === 'boolean';
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const isOneOf = (value: unknown, options: readonly string[]): boolean => isText(value) && options.includes(value);
+const isOrganization = (value: unknown): boolean => isRecord(value) && isText(value.id) && isText(value.name);
+
+function isDataset(value: unknown): value is EntityDataset {
+  if (!isRecord(value)) return false;
+  const { entity, fields } = value;
+  if (!isEntity(entity)) return false;
+  const known = entityFields(entity);
+  return isFlag(value.allFields) && Array.isArray(fields) && fields.every((field) => isOneOf(field, known));
+}
+
+/** Al menos una entidad y ninguna repetida. */
+function areDatasets(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0 && value.every(isDataset) && new Set(value.map(({ entity }) => entity)).size === value.length;
+}
+
+function isBrokerTarget(value: unknown): value is BrokerTarget {
+  if (!isRecord(value) || !isRecord(value.destinations)) return false;
+  return [
+    isText(value.servers),
+    isText(value.user),
+    isOneOf(value.mechanism, MECHANISMS),
+    isText(value.virtualHost),
+    isFlag(value.separate),
+    isText(value.destination),
+    Object.entries(value.destinations).every(([entity, name]) => isEntity(entity) && isText(name)),
+  ].every(Boolean);
+}
+
+/** Hasta el 2026-12-22 las conexiones no llevaban bróker. Las que leían de Kafka quedan sin destino, así que se descartan. */
+function withBroker(value: unknown): unknown {
+  return isRecord(value) && value.broker === undefined && value.delivery !== 'kafka' ? { ...value, broker: EMPTY_BROKER } : value;
+}
+
+function isDraft(value: Record<string, unknown>): boolean {
+  const { organizations } = value;
+  return [
+    isText(value.name),
+    isText(value.url),
+    isOneOf(value.consumption, ['projection', 'api']),
+    isOneOf(value.delivery, DELIVERIES),
+    areDatasets(value.datasets),
+    isBrokerTarget(value.broker),
+    isFlag(value.onlySome),
+    Array.isArray(organizations) && organizations.every(isOrganization),
+  ].every(Boolean);
+}
+
+function isConnection(value: unknown): value is DataConnection {
+  if (!isRecord(value) || !isDraft(value)) return false;
+  return isText(value.id) && isText(value.createdAt) && isText(value.secretHint) && isFlag(value.paused) && isOneOf(value.test, ['untested', 'passed', 'failed']);
+}
+
+function isCall(value: unknown): value is ConnectionCall {
+  if (!isRecord(value)) return false;
+  return [isText(value.id), isText(value.connectionId), isText(value.at), isOneOf(value.kind, ['test', 'use']), isFlag(value.ok), value.code === undefined || isText(value.code), isCount(value.records), isCount(value.milliseconds)].every(Boolean);
+}
+
+/** Lo guardado en el navegador puede ser viejo o ajeno: lo que no cumple la forma se descarta. */
+export function parseBook(value: unknown): ConnectionBook {
+  if (!isRecord(value)) return EMPTY_BOOK;
+  const { connections, calls } = value;
+  return {
+    connections: Array.isArray(connections) ? connections.map(withBroker).filter(isConnection) : [],
+    calls: Array.isArray(calls) ? calls.filter(isCall) : [],
+  };
+}

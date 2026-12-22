@@ -8,7 +8,7 @@ describe('qué direcciones abre cada acceso (G-163 de SSM)', () => {
     const gated = gateByScopes((action) => can('GESTOR_ORGANIZACIONES', action), ['mdm_ver_organizaciones.view', 'mdm_gestionar_organizaciones.manage']);
     expect(canOpen('/mdm/organizaciones', gated)).toBe(true);
     expect(canOpen('/mdm/organizaciones/nueva', gated)).toBe(true);
-    for (const path of ['/mdm/tipos-de-rol', '/mdm/sistemas-externos', '/mdm/configuracion', '/mdm/configuracion/marca', '/mdm/geografia', '/mdm/servicios']) {
+    for (const path of ['/mdm/tipos-de-rol', '/mdm/sistemas-externos', '/mdm/configuracion', '/mdm/configuracion/marca', '/mdm/configuracion/conexiones', '/mdm/geografia', '/mdm/servicios']) {
       expect(canOpen(path, gated), path).toBe(false);
     }
   });

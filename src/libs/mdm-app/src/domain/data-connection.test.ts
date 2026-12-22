@@ -1,0 +1,162 @@
+import { describe, expect, it } from 'vitest';
+import { EMPTY_BROKER, type BrokerTarget } from './broker-target.ts';
+import { CATALOG, ENTITIES, entityFields } from './connection-catalog.ts';
+import { successResult } from './api-result.ts';
+import {
+  CALL_LIMIT,
+  EMPTY_BOOK,
+  EMPTY_DRAFT,
+  datasetFields,
+  draftProblems,
+  isReceiverUrl,
+  needsPassword,
+  normalizedDraft,
+  parseBook,
+  projectRecord,
+  requestText,
+  sampleResponses,
+  statusOf,
+  summarize,
+  withCall,
+  withEntity,
+  type ConnectionCall,
+  type ConnectionDraft,
+  type EntityDataset,
+  type EntitySample,
+} from './data-connection.ts';
+
+const ORGANIZATIONS: EntityDataset = { entity: 'organization', allFields: false, fields: ['status', 'code'] };
+const SITES: EntityDataset = { entity: 'site', allFields: true, fields: [] };
+const VALID: ConnectionDraft = { ...EMPTY_DRAFT, name: 'ERP', datasets: [SITES], url: 'https://erp.example.com/mdm' };
+const BOTH: ConnectionDraft = { ...VALID, datasets: [ORGANIZATIONS, SITES] };
+const BROKER: BrokerTarget = { ...EMPTY_BROKER, servers: 'broker.example.com:9093', user: 'mdm', destination: 'erp.mdm' };
+const TARGET = { id: 'c', tenantCode: 'ORG' };
+const SAMPLES: readonly EntitySample[] = [
+  { entity: 'organization', records: [{ id: '1' }, { id: '2' }] },
+  { entity: 'site', records: [{ id: '9' }] },
+];
+const call = (id: string, changes: Partial<ConnectionCall> = {}): ConnectionCall => ({ id, connectionId: 'c', at: `T${id}`, kind: 'test', ok: true, records: 1, milliseconds: 10, ...changes });
+
+describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
+  it('el receptor es una dirección pública por HTTPS, sin credenciales, IP ni red interna', () => {
+    expect(isReceiverUrl('https://erp.example.com/mdm')).toBe(true);
+    for (const url of ['', 'erp.example.com', 'http://erp.example.com', 'https://localhost/x', 'https://10.0.0.1/x', 'https://[::1]/x', 'https://erp.internal', 'https://intranet/x', 'https://a:b@erp.example.com']) {
+      expect(isReceiverUrl(url), url).toBe(false);
+    }
+  });
+
+  it('dice qué falta; la dirección solo se pide con webhook', () => {
+    expect(draftProblems(VALID)).toEqual([]);
+    expect(draftProblems({ ...VALID, name: ' ', datasets: [], url: '' })).toEqual(['name', 'entities', 'url']);
+    expect(draftProblems({ ...VALID, onlySome: true })).toEqual(['organizations']);
+    expect(draftProblems({ ...VALID, datasets: [SITES, { ...ORGANIZATIONS, fields: [] }] })).toEqual(['fields']);
+    expect(draftProblems({ ...VALID, delivery: 'feed', url: '' })).toEqual([]);
+    expect(draftProblems({ ...VALID, consumption: 'api', url: '' })).toEqual([]);
+  });
+
+  it('cada entidad visible lleva todos sus campos o solo los elegidos, en el orden del contrato', () => {
+    expect(datasetFields(SITES)).toEqual(entityFields('site'));
+    expect(datasetFields(ORGANIZATIONS)).toEqual(['code', 'status']);
+    const added = withEntity(VALID, 'organization', true);
+    expect(added.datasets).toEqual([SITES, { entity: 'organization', allFields: true, fields: [] }]);
+    expect(withEntity(added, 'site', false).datasets).toHaveLength(1);
+  });
+
+  it('el registro lleva solo los campos elegidos, más id y versión', () => {
+    const source = { id: '1', version: 4, values: { code: 'A', legalName: 'Andes', secreto: 'x' } };
+    expect(projectRecord(source, ['code', 'tradeName'])).toEqual({ id: '1', version: 4, code: 'A', tradeName: null });
+  });
+
+  it('quién creó o cambió algo no sale nunca, tampoco dentro de otro campo', () => {
+    const values = { roles: [{ roleTypeCode: 'CLIENT', updatedBy: 'ana' }], location: { path: [{ closedBy: 'ana', code: '15' }] } };
+    expect(projectRecord({ id: '1', version: 1, values }, ['roles', 'location'])).toEqual({ id: '1', version: 1, roles: [{ roleTypeCode: 'CLIENT' }], location: { path: [{ code: '15' }] } });
+    for (const entity of ENTITIES) expect(entityFields(entity).filter((field) => field.endsWith('By')), entity).toEqual([]);
+  });
+
+  it('cada entidad del catálogo tiene su recurso, su topic y su modelo, sin repetirse', () => {
+    for (const key of ['resource', 'topic', 'model'] as const) expect(new Set(ENTITIES.map((entity) => CATALOG[entity][key])).size, key).toBe(ENTITIES.length);
+    for (const entity of ENTITIES) expect(CATALOG[entity].topic).toMatch(/^[a-z]+(-[a-z]+)*$/);
+  });
+
+  it('el filtro de organizaciones no cuenta si ninguna entidad es de una organización', () => {
+    const catalogs: ConnectionDraft = { ...VALID, datasets: [{ entity: 'country', allFields: true, fields: [] }], onlySome: true };
+    expect(draftProblems(catalogs)).toEqual([]);
+    expect(normalizedDraft(catalogs)).toMatchObject({ onlySome: false, organizations: [] });
+  });
+
+  it('contra la API, cada entidad visible tiene su consulta y su respuesta', () => {
+    const api: ConnectionDraft = { ...BOTH, consumption: 'api' };
+    expect(requestText({ ...api, ...TARGET })).toMatch(/\/parties\?fields=code,status\n[^]*\/establishments\?fields=partyId,code,name,/);
+    expect(sampleResponses(api, SAMPLES, 'T')).toEqual([
+      { entity: 'organization', body: successResult([{ id: '1' }, { id: '2' }]) },
+      { entity: 'site', body: successResult([{ id: '9' }]) },
+    ]);
+  });
+
+  it('contra el bus, webhook y bróker traen un cambio por mensaje; la consulta, todos en una página', () => {
+    const first = [
+      { entity: 'organization', body: { type: 'mdm.organizacion.estado', timestamp: 'T', data: { id: '1' } } },
+      { entity: 'site', body: { type: 'mdm.sede.estado', timestamp: 'T', data: { id: '9' } } },
+    ];
+    expect(requestText({ ...BOTH, ...TARGET })).toContain('POST https://erp.example.com/mdm');
+    expect(sampleResponses(BOTH, SAMPLES, 'T')).toEqual(first);
+    expect(sampleResponses({ ...BOTH, delivery: 'kafka', broker: BROKER }, SAMPLES, 'T')).toEqual(first);
+    expect(requestText({ ...BOTH, ...TARGET, delivery: 'feed' })).toContain('/changes?cursor=');
+    expect(sampleResponses({ ...BOTH, delivery: 'feed' }, SAMPLES, 'T')).toMatchObject([{ entity: null, body: { isSuccess: true, code: 'ok', items: [{ data: { id: '1' } }, { data: { id: '2' } }, { data: { id: '9' } }] } }]);
+  });
+
+  it('en el bróker del tenant, cada cambio va al destino que indicó', () => {
+    const kafka: ConnectionDraft = { ...BOTH, delivery: 'kafka', url: '', broker: BROKER };
+    expect(draftProblems(kafka)).toEqual([]);
+    expect(draftProblems(kafka, true)).toEqual(['password']);
+    expect(draftProblems({ ...kafka, broker: EMPTY_BROKER })).toEqual(['servers', 'user', 'destination']);
+    expect(draftProblems({ ...kafka, broker: { ...BROKER, separate: true, destinations: { organization: 'a' } } })).toEqual(['destination']);
+    expect(draftProblems({ ...kafka, delivery: 'rabbitmq', broker: { ...BROKER, virtualHost: '' } })).toEqual(['virtualHost']);
+    const text = requestText({ ...kafka, ...TARGET });
+    expect(text).toContain('mdm.organizacion.estado → erp.mdm\nmdm.sede.estado → erp.mdm');
+    expect(text).toContain('SASL_SSL');
+    expect(requestText({ ...kafka, ...TARGET, delivery: 'rabbitmq' })).toContain('amqps://broker.example.com:9093');
+  });
+
+  it('la contraseña del bróker se pide al crear y al cambiar de servidor o de usuario, no al cambiar el dataset', () => {
+    const kafka: ConnectionDraft = { ...BOTH, delivery: 'kafka', broker: BROKER };
+    expect(needsPassword(null, kafka)).toBe(true);
+    expect(needsPassword(null, BOTH)).toBe(false);
+    expect(needsPassword(kafka, { ...kafka, datasets: [SITES], broker: { ...BROKER, destination: 'otro' } })).toBe(false);
+    expect(needsPassword(kafka, { ...kafka, broker: { ...BROKER, servers: 'otro.example.com:9093' } })).toBe(true);
+    expect(needsPassword(kafka, { ...kafka, broker: { ...BROKER, user: 'otro' } })).toBe(true);
+    expect(needsPassword(kafka, { ...kafka, delivery: 'rabbitmq' })).toBe(true);
+    expect(needsPassword(BOTH, kafka)).toBe(true);
+  });
+
+  it('al guardar quita lo que ya no aplica y ordena las entidades', () => {
+    const draft: ConnectionDraft = { ...BOTH, consumption: 'api', datasets: [SITES, { ...ORGANIZATIONS, allFields: true }], organizations: [{ id: '1', name: 'A' }] };
+    expect(normalizedDraft(draft)).toMatchObject({ datasets: [{ entity: 'organization', fields: [] }, { entity: 'site' }], organizations: [], url: '' });
+  });
+
+  it('solo una prueba correcta y sin pausa la deja lista', () => {
+    expect(statusOf({ paused: false, test: 'passed' })).toBe('passed');
+    expect(statusOf({ paused: true, test: 'passed' })).toBe('paused');
+  });
+
+  it('resume las respuestas y guarda solo las últimas de cada conexión', () => {
+    expect(summarize([])).toEqual({ total: 0, failed: 0, averageMilliseconds: null, lastOkAt: null });
+    expect(summarize([call('2', { ok: false, milliseconds: 30 }), call('1')])).toEqual({ total: 2, failed: 1, averageMilliseconds: 20, lastOkAt: 'T1' });
+    let book = withCall(EMPTY_BOOK, call('otra', { connectionId: 'd' }));
+    for (let i = 0; i < CALL_LIMIT + 3; i += 1) book = withCall(book, call(String(i)));
+    expect(book.calls.filter((item) => item.connectionId === 'c')).toHaveLength(CALL_LIMIT);
+    expect(book.calls.filter((item) => item.connectionId === 'd')).toHaveLength(1);
+  });
+
+  it('descarta lo guardado que no cumple la forma', () => {
+    const good = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed' };
+    expect(parseBook('x')).toEqual(EMPTY_BOOK);
+    expect(parseBook({ connections: [good, { ...good, datasets: [] }, { ...good, datasets: [SITES, SITES] }, { ...good, datasets: [{ ...SITES, entity: 'otra' }] }, { ...good, datasets: [{ ...SITES, fields: ['secreto'] }] }, null], calls: [call('1'), {}] })).toEqual({ connections: [good], calls: [call('1')] });
+  });
+
+  it('conserva las conexiones de antes del bróker, salvo las que leían de Kafka, que no tienen destino', () => {
+    const { broker, ...before } = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed' };
+    expect(parseBook({ connections: [before, { ...before, delivery: 'kafka' }] }).connections).toEqual([{ ...before, broker }]);
+    expect(parseBook({ connections: [{ ...before, broker: { ...BROKER, mechanism: 'NINGUNO' } }] }).connections).toEqual([]);
+  });
+});

@@ -167,6 +167,9 @@ export const CONFIGURATION_PATH = `/${MDM_ROOT}/configuracion`;
 /** «Marca del tenant» (Studio, white labeling, D-054): la identidad visual del tenant, con borrador y publicación. */
 export const BRANDING_PATH = `/${MDM_ROOT}/configuracion/marca`;
 
+/** «Conexiones» (Studio, prototipo de PADR-SSM-006 y 008 de satelite_ssm): los sistemas del tenant que consumen MDM. */
+export const CONNECTIONS_PATH = `/${MDM_ROOT}/configuracion/conexiones`;
+
 /** Pestañas de la ficha del Tenant: forman parte de la URL (`/mdm/inquilinos/{id}/sedes`). */
 export const TENANT_TABS = ['datos', 'sedes'] as const;
 export type TenantTab = (typeof TENANT_TABS)[number];

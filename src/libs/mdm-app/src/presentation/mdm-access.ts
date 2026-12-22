@@ -19,6 +19,7 @@ const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
   'unidades-de-negocio': 'partyCatalog.read',
   // Studio: la marca del tenant (`configuracion/marca`, más específica) y la configuración de MDM.
   'configuracion/marca': 'branding.read',
+  'configuracion/conexiones': 'connection.read',
   configuracion: 'configuration.read',
   // Geografía, sus catálogos (esquemas de código y fuentes) y los puertos (UN/LOCODE): `geo.read`.
   geografia: 'geography.read',

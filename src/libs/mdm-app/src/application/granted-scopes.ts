@@ -42,6 +42,8 @@ export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'contactType.maintain': 'mdm_gestionar_catalogos_de_partes.manage',
   'businessUnit.maintain': 'mdm_gestionar_catalogos_de_partes.manage',
   'configuration.read': 'mdm_ver_configuracion.view',
+  'connection.read': 'mdm_ver_conexiones.view',
+  'connection.maintain': 'mdm_gestionar_conexiones.manage',
   'tenant.read': 'mdm_ver_inquilinos.view',
   'tenant.maintain': 'mdm_gestionar_inquilinos.manage',
   'branch.maintain': 'mdm_gestionar_inquilinos.manage',

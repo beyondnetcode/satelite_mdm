@@ -15,6 +15,15 @@ const ROUTES_TEXTS = localized({
   en: { notFound: 'The address you opened does not exist in MDM.' },
 });
 
+/**
+ * Prototipo «Conexiones» (PADR-SSM-006 y 008 de satelite_ssm): solo en desarrollo y en builds de demo. La condición va
+ * literal aquí para que el empaquetador descarte también el chunk en producción (misma razón que `AccessPrototypeHost`).
+ */
+const ConnectionsPage =
+  import.meta.env.DEV || import.meta.env.VITE_MDM_MOCK_ACCESS === 'true'
+    ? lazy(() => import('./features/connections/ConnectionsPage.tsx').then((m) => ({ default: m.ConnectionsPage })))
+    : null;
+
 // Organizaciones es la pantalla de entrada (LCP) y va en el chunk de la entrada; las demás se cargan al navegar a ellas.
 const PartyPage = lazy(() => import('./features/party/PartyPage.tsx').then((m) => ({ default: m.PartyPage })));
 const NewOrganizationPage = lazy(() => import('./features/registration/NewOrganizationPage.tsx').then((m) => ({ default: m.NewOrganizationPage })));
@@ -97,6 +106,7 @@ export function MdmRoutes() {
         <Route path="organizaciones" element={<OrganizationsPage />} />
         <Route path="configuracion" element={<ConfigurationPage />} />
         <Route path="configuracion/marca" element={<BrandingPage />} />
+        {ConnectionsPage !== null && <Route path="configuracion/conexiones" element={<ConnectionsPage />} />}
         <Route path="organizaciones/nueva" element={<NewOrganizationPage />} />
         <Route path="organizaciones/:partyId" element={<PartyPage />} />
         <Route path="organizaciones/:partyId/:section" element={<PartySectionRedirect />} />
