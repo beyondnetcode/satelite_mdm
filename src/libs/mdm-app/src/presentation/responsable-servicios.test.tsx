@@ -35,15 +35,15 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
     expect(screen.queryByRole('heading', { level: 1, name: 'Organizaciones' })).not.toBeInTheDocument();
   });
 
-  it('el riel solo tiene el grupo «Servicios», con sus catálogos y los tributarios, y Studio', async () => {
+  it('el riel solo tiene el grupo «Servicios», con sus catálogos y los tributarios, y la configuración', async () => {
     renderMdm({ path: '/mdm/servicios', role: ROLE });
     await screen.findByRole('heading', { level: 1, name: 'Servicios' });
     const services = within(rail()).getByRole('list', { name: 'Servicios' });
     expect(within(services).getAllByRole('link').map((link) => link.textContent)).toEqual(['Servicios', 'Categorías de servicio', 'Unidades de medida', 'Afectaciones IGV', 'Detracciones']);
-    for (const group of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Configuración']) expect(within(rail()).queryByRole('list', { name: group })).not.toBeInTheDocument();
-    // «Studio» (D-053, D-054) lo ven hoy todos los roles hasta que se decida el acceso (G-654).
-    expect(within(within(rail()).getByRole('list', { name: 'Studio' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['Marca del tenant', 'Configuración de MDM', 'Conexiones']);
-    expect(within(rail()).getAllByRole('link')).toHaveLength(8);
+    for (const group of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Catálogos']) expect(within(rail()).queryByRole('list', { name: group })).not.toBeInTheDocument();
+    // La configuración (Studio: D-053, D-054, D-061) la ven hoy todos los roles hasta que se decida el acceso (G-654).
+    expect(within(within(rail()).getByRole('list', { name: 'Configuración' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['Conexiones']);
+    expect(within(rail()).getAllByRole('link')).toHaveLength(6);
   });
 
   it.each([

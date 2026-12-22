@@ -5,13 +5,12 @@ import { UMS_SCOPE_OF, gateByScopes } from './granted-scopes.ts';
 const ORGANIZATIONS = ['mdm_ver_organizaciones.view', 'mdm_gestionar_organizaciones.manage'];
 
 describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => {
-  it('el analista con solo Organizaciones en UMS deja de ver Tipos de rol, Marca y lo que UMS no declara', () => {
+  it('el analista con solo Organizaciones en UMS deja de ver Tipos de rol y lo que UMS no declara', () => {
     const gated = gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), ORGANIZATIONS);
     expect(gated('party.read')).toBe(true);
     expect(gated('organization.register')).toBe(true);
     expect(gated('roleType.read')).toBe(false);
     expect(gated('roleType.maintain')).toBe(false);
-    expect(gated('branding.read')).toBe(false);
     // Geografía no está en la spec de UMS: UMS no la concede, así que no se ofrece (G-699).
     expect(gated('geography.read')).toBe(false);
     expect(gated('configuration.read')).toBe(false);
@@ -34,7 +33,7 @@ describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => 
     expect(gated('party.read')).toBe(true);
     expect(gated('roleType.read')).toBe(true);
     for (const area of ['partyCatalog.read', 'geography.read', 'logistics.read', 'vessel.read', 'product.read', 'service.read',
-      'tenant.read', 'branding.read', 'configuration.read'] as const) {
+      'tenant.read', 'configuration.read'] as const) {
       expect(gated(area), area).toBe(false);
     }
   });
@@ -55,7 +54,7 @@ describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => 
     const todas = [...new Set(Object.values(UMS_SCOPE_OF))];
     const gated = gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), todas);
     for (const area of ['party.read', 'roleType.read', 'partyCatalog.read', 'geography.read', 'logistics.read', 'vessel.read',
-      'product.read', 'service.read', 'branding.read', 'configuration.read'] as const) {
+      'product.read', 'service.read', 'configuration.read'] as const) {
       expect(gated(area), area).toBe(true);
     }
     expect(gated('geography.maintain')).toBe(can('ANALISTA_DATOS_MAESTROS', 'geography.maintain'));

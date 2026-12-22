@@ -44,9 +44,8 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['puertos/importaciones', '/mdm/puertos/importaciones', 'Importaciones de UN/LOCODE', 'portImports'],
   ['puertos-instituciones', '/mdm/puertos-instituciones', 'Puertos e instituciones', 'portInstitutions'],
   ['inquilinos', '/mdm/inquilinos', 'Inquilinos', 'tenants'],
-  ['configuracion', '/mdm/configuracion', 'Configuración de MDM', 'configuration'],
+  ['configuracion/comunicacion', '/mdm/configuracion/comunicacion', 'Comunicación y red', 'configuration'],
   ['configuracion/conexiones', '/mdm/configuracion/conexiones', 'Conexiones', 'connections'],
-  ['configuracion/marca', '/mdm/configuracion/marca', 'Marca del tenant', 'branding'],
 ];
 
 /**
@@ -57,6 +56,7 @@ const WITHOUT_HELP: Readonly<Record<string, string>> = {
   'organizaciones/nueva': 'formulario de alta; la ayuda está en Organizaciones',
   'organizaciones/:partyId': 'ficha; cada sección lleva su SectionHelp',
   'organizaciones/:partyId/:section': 'redirección a la sección de la ficha',
+  configuracion: 'redirección a la primera sección de la configuración',
   'servicios/nuevo': 'formulario de alta; la ayuda está en Servicios',
   'servicios/:serviceId': 'ficha; cada pestaña lleva su SectionHelp',
   'servicios/:serviceId/:tab': 'ficha; cada pestaña lleva su SectionHelp',

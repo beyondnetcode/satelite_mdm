@@ -4,7 +4,7 @@ import { useMdmSession } from '../application/session-context.ts';
 import { NoAccess } from './common/NoAccess.tsx';
 import { NotFound } from './common/NotFound.tsx';
 import { localized } from '@suite/ui';
-import { canOpen, mdmHomePath } from './mdm-access.ts';
+import { canOpen, configurationHomePath, mdmHomePath } from './mdm-access.ts';
 import { ORGANIZATIONS_PATH, organizationPath } from './mdm-roots.ts';
 import { OrganizationsPage } from './features/organizations/OrganizationsPage.tsx';
 import { isPartySection } from './features/party/party-sections.ts';
@@ -22,6 +22,12 @@ const ROUTES_TEXTS = localized({
 const ConnectionsPage =
   import.meta.env.DEV || import.meta.env.VITE_MDM_MOCK_ACCESS === 'true'
     ? lazy(() => import('./features/connections/ConnectionsPage.tsx').then((m) => ({ default: m.ConnectionsPage })))
+    : null;
+
+/** «Comunicación y red» (D-053): ajustes técnicos para probar el prototipo; mismas condiciones, y sin entrada en el menú (D-062). */
+const ConfigurationPage =
+  import.meta.env.DEV || import.meta.env.VITE_MDM_MOCK_ACCESS === 'true'
+    ? lazy(() => import('./features/configuration/ConfigurationPage.tsx').then((m) => ({ default: m.ConfigurationPage })))
     : null;
 
 // Organizaciones es la pantalla de entrada (LCP) y va en el chunk de la entrada; las demás se cargan al navegar a ellas.
@@ -59,8 +65,6 @@ const UnitsOfMeasurePage = lazy(() => import('./features/service-catalogs/UnitsO
 const TaxAffectationTypesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.TaxAffectationTypesPage })));
 const DetractionCodesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.DetractionCodesPage })));
 const TenantsPage = lazy(() => import('./features/tenants/TenantsPage.tsx').then((m) => ({ default: m.TenantsPage })));
-const BrandingPage = lazy(() => import('./features/branding/BrandingPage.tsx').then((m) => ({ default: m.BrandingPage })));
-const ConfigurationPage = lazy(() => import('./features/configuration/ConfigurationPage.tsx').then((m) => ({ default: m.ConfigurationPage })));
 const TenantPage = lazy(() => import('./features/tenants/TenantPage.tsx').then((m) => ({ default: m.TenantPage })));
 
 /**
@@ -92,6 +96,14 @@ function MdmHome() {
   return <Navigate to={mdmHomePath(session.can)} replace />;
 }
 
+/** `/mdm/configuracion` lleva a la primera sección de la configuración que la persona puede abrir (D-061). */
+function ConfigurationHome() {
+  const session = useMdmSession();
+  const { search } = useLocation();
+  const pathname = configurationHomePath(session.can);
+  return pathname === null ? <NoAccess /> : <Navigate to={{ pathname, search }} replace />;
+}
+
 /**
  * Rutas de MDM, relativas a `/mdm` (D-026, SU-MDM-13): `/mdm/organizaciones` (P-MDM-01),
  * `/mdm/organizaciones/nueva` (P-MDM-03), `/mdm/organizaciones/{id}` (P-MDM-02), `/mdm/tipos-de-rol` (P-MDM-04,
@@ -104,8 +116,8 @@ export function MdmRoutes() {
       <Route index element={<MdmHome />} />
       <Route element={<AreaGuard />}>
         <Route path="organizaciones" element={<OrganizationsPage />} />
-        <Route path="configuracion" element={<ConfigurationPage />} />
-        <Route path="configuracion/marca" element={<BrandingPage />} />
+        <Route path="configuracion" element={<ConfigurationHome />} />
+        {ConfigurationPage !== null && <Route path="configuracion/comunicacion" element={<ConfigurationPage />} />}
         {ConnectionsPage !== null && <Route path="configuracion/conexiones" element={<ConnectionsPage />} />}
         <Route path="organizaciones/nueva" element={<NewOrganizationPage />} />
         <Route path="organizaciones/:partyId" element={<PartyPage />} />

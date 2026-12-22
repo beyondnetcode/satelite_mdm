@@ -249,7 +249,7 @@ describe('Conexiones (prototipo de Studio)', () => {
     const { user } = await openPage();
     await createConnection(user, async () => {
       await withApi(user)();
-      for (const area of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Servicios', 'Configuración']) {
+      for (const area of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Servicios', 'Catálogos']) {
         if (area !== 'Partes') await user.click(button(new RegExp(`^${area}\\s*\\d+ de`)));
         await user.click(button(`Elegir todas las entidades de ${area}`));
       }

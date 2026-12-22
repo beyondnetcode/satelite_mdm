@@ -10,6 +10,7 @@ import {
   type NetworkSimulation,
   type StudioStore,
 } from '@suite/studio';
+import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
 
 /** Módulo y nodo de fábrica de MDM: el simulador por la base del gateway de MDM. */
 export const MDM_MODULE = 'MDM';
@@ -42,14 +43,18 @@ export function browserStudioStore(): StudioStore {
   }
 }
 
-/** El puerto de configuración de MDM en un tenant (D-053): lee del almacén y avisa con `onChange` al guardar. */
+/**
+ * El puerto de configuración de MDM en un tenant (D-053): lee del almacén y avisa con `onChange` al guardar. En producción no
+ * hay pantalla para cambiar lo propio de MDM (D-062), así que un ajuste guardado antes en el navegador no se aplica.
+ */
 export function configurationPort(
   store: StudioStore,
   tenant: { readonly code: string; readonly name: string },
   onChange: () => void,
 ): AppConfigurationPort {
   const general = store.readGeneral(tenant.code);
-  const app: AppConfig = store.readApp(tenant.code, MDM_MODULE) ?? defaultAppConfig(MDM_MODULE);
+  const saved = MOCK_ACCESS_ENABLED ? store.readApp(tenant.code, MDM_MODULE) : null;
+  const app: AppConfig = saved ?? defaultAppConfig(MDM_MODULE);
   return {
     tenant,
     general,

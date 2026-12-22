@@ -20,7 +20,6 @@ import {
 import { useSnackbar } from "@suite/ui";
 import { QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
-import { DraftPreviewBar } from "../studio/DraftPreviewBar.tsx";
 import { TenantTheme } from "../studio/TenantTheme.tsx";
 import { networkSettingsOf } from "../studio/tenant-configuration.ts";
 import { useTenantBranding } from "../studio/useTenantBranding.ts";
@@ -121,8 +120,8 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   const [choosingSite, setChoosingSite] = useState(false);
   // Toda la configuración es del tenant de la sesión (SaaS multi-tenant, D-053).
   const configuration = useTenantConfiguration(session.tenant);
-  // La marca también es del tenant de la sesión, nunca de uno elegido en pantalla (white labeling, D-054).
-  const branding = useTenantBranding(session.tenant);
+  // La marca también es del tenant de la sesión, nunca de uno elegido en pantalla; se edita en el Studio de la suite (D-054, D-063).
+  const brandKit = useTenantBranding(session.tenant);
   const [initialSearch] = useState(search);
   const network = configuration.resolved.network;
   const settings = useMemo(
@@ -182,9 +181,8 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
       networkSettings: settings,
       bffBase: configuration.resolved.node.baseUrl,
       configuration,
-      branding,
     };
-  }, [session, settings, configuration, branding, selectProfile, entryRole]);
+  }, [session, settings, configuration, selectProfile, entryRole]);
   if (context === null) {
     return (
       <p role="alert" className="p-8 text-body-large">
@@ -194,7 +192,7 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   }
   const Entry = mdmModule.Entry;
   return (
-    <TenantTheme kit={branding.inUse}>
+    <TenantTheme kit={brandKit}>
       <HeaderThemeContext value={theme}>
         <SuiteHeaderContext value={header}>
           {/* Con la sesión del gateway, los scopes que UMS concede acotan lo que el rol permite (G-163 de SSM). */}
@@ -225,9 +223,6 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
           />
         )}
       </HeaderThemeContext>
-      {branding.previewing && (
-        <DraftPreviewBar onExit={() => branding.setPreviewing(false)} />
-      )}
     </TenantTheme>
   );
 }

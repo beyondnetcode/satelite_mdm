@@ -5,7 +5,7 @@ import { LocaleBoundary, PageLoading } from '@suite/ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Suspense, use, useMemo, useState, type ReactNode } from 'react';
 import { MdmAccessOverrideContext } from './application/access-override.ts';
-import { MdmBrandingContext, MdmConfigurationContext } from './application/configuration-context.ts';
+import { MdmConfigurationContext } from './application/configuration-context.ts';
 import { MdmGrantedScopesContext } from './application/granted-scopes.ts';
 import { MdmSessionContext, createMdmSession, scopeOf, withAccessOverride, withGrantedScopes } from './application/session-context.ts';
 import { MdmGatewayProvider } from './infrastructure/MdmGatewayProvider.tsx';
@@ -45,7 +45,6 @@ export default function MdmEntry({ context }: SystemEntryProps) {
     <LocaleBoundary>
     <MdmSessionContext value={session}>
       <MdmConfigurationContext value={context.configuration ?? null}>
-      <MdmBrandingContext value={context.branding ?? null}>
       {/*
         El `key` por perfil, por alcance (tenant) y por nodo reinicia la caché de servidor al cambiar de perfil (ADR-0156 §2.6),
         de tenant —React Query nunca mezcla datos de dos tenants— o de origen de datos (D-053).
@@ -63,7 +62,6 @@ export default function MdmEntry({ context }: SystemEntryProps) {
           </Suspense>
         </MdmShell>
       </MdmProviders>
-      </MdmBrandingContext>
       </MdmConfigurationContext>
     </MdmSessionContext>
     </LocaleBoundary>

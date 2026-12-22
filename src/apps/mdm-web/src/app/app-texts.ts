@@ -82,16 +82,3 @@ export const ACCESS_ROUTE_TEXTS = localized({
     defaultReason: 'Access was not completed. Sign in again from the suite launcher.',
   },
 });
-
-export const DRAFT_PREVIEW_TEXTS = localized({
-  es: {
-    region: 'Vista previa de la marca',
-    notice: 'Vista previa del borrador de la marca: solo la ves tú.',
-    exit: 'Salir de la vista previa',
-  },
-  en: {
-    region: 'Brand preview',
-    notice: 'Preview of the brand draft: only you can see it.',
-    exit: 'Exit preview',
-  },
-});

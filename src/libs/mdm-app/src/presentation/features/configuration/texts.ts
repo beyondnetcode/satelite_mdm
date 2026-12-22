@@ -1,21 +1,17 @@
 import { localized } from '@suite/ui';
 
-/** Textos de «Configuración de MDM» (Studio, D-053). */
+/** Textos de «Comunicación y red» (Studio, D-053, D-061) y del acceso a la configuración de MDM. */
 export const CONFIGURATION_TEXTS = localized({
   es: {
-    title: 'Configuración de MDM',
-    /** Nombre del botón de la cabecera que abre esta pantalla. */
-    headerLink: 'Studio: configuración de MDM',
+    title: 'Comunicación y red',
+    /** Nombre del botón de la cabecera que abre la configuración de MDM. */
+    headerLink: 'Configuración de MDM',
     tenant: (name: string, code: string) => `Tenant: ${name} (${code}). Lo que configures aquí aplica solo a MDM en este tenant.`,
     unavailable: 'Este anfitrión no entrega la configuración del tenant: MDM usa sus valores de fábrica.',
     inherit: 'Heredar de Studio',
     own: 'Propia de MDM',
     origin: { app: 'propia de MDM', general: 'heredada de Studio', default: 'de fábrica' },
     inUse: (origin: string) => `En uso: ${origin}.`,
-    brandingLink: {
-      title: 'Marca del tenant',
-      description: 'Logotipos, colores, tipografía y estilo con los que MDM se presenta a tus usuarios: con borrador, vista previa y publicación.',
-    },
     node: {
       title: 'Nodo de comunicación',
       legend: 'Origen del nodo',
@@ -45,24 +41,20 @@ export const CONFIGURATION_TEXTS = localized({
     },
     save: 'Guardar',
     reset: 'Heredar todo de Studio',
-    saved: 'Configuración de MDM guardada.',
+    saved: 'Comunicación y red: cambios guardados.',
     resetDone: 'MDM vuelve a heredar la configuración de Studio.',
     invalid: 'Revisa los campos marcados.',
   },
   en: {
-    title: 'MDM settings',
-    /** Nombre del botón de la cabecera que abre esta pantalla. */
-    headerLink: 'Studio: MDM settings',
+    title: 'Communication and network',
+    /** Nombre del botón de la cabecera que abre la configuración de MDM. */
+    headerLink: 'MDM settings',
     tenant: (name: string, code: string) => `Tenant: ${name} (${code}). What you configure here applies only to MDM in this tenant.`,
     unavailable: 'This host doesn’t provide the tenant settings: MDM uses its default values.',
     inherit: 'Inherit from Studio',
     own: 'MDM-specific',
     origin: { app: 'MDM-specific', general: 'inherited from Studio', default: 'default' },
     inUse: (origin: string) => `In use: ${origin}.`,
-    brandingLink: {
-      title: 'Tenant branding',
-      description: 'Logos, colors, typography and style MDM presents to your users: with draft, preview and publishing.',
-    },
     node: {
       title: 'Communication node',
       legend: 'Node source',
@@ -92,7 +84,7 @@ export const CONFIGURATION_TEXTS = localized({
     },
     save: 'Save',
     reset: 'Inherit everything from Studio',
-    saved: 'MDM settings saved.',
+    saved: 'Communication and network: changes saved.',
     resetDone: 'MDM inherits the Studio settings again.',
     invalid: 'Check the highlighted fields.',
   },

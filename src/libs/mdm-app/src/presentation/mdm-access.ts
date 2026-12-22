@@ -1,5 +1,5 @@
 import type { MdmAction } from '../domain/permissions.ts';
-import { MDM_ROOT, ORGANIZATIONS_PATH, SERVICES_PATH, TENANTS_PATH } from './mdm-roots.ts';
+import { CONNECTIONS_PATH, MDM_ROOT, ORGANIZATIONS_PATH, SERVICES_PATH, TENANTS_PATH } from './mdm-roots.ts';
 
 type ReadAction = Extract<MdmAction, `${string}.read`>;
 
@@ -17,10 +17,9 @@ const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
   'tipos-de-relacion': 'partyCatalog.read',
   'tipos-de-contacto': 'partyCatalog.read',
   'unidades-de-negocio': 'partyCatalog.read',
-  // Studio: la marca del tenant (`configuracion/marca`, más específica) y la configuración de MDM.
-  'configuracion/marca': 'branding.read',
+  // Configuración (Studio, D-061): cada sección tiene su lectura; `configuracion` sola no es una pantalla, redirige.
   'configuracion/conexiones': 'connection.read',
-  configuracion: 'configuration.read',
+  'configuracion/comunicacion': 'configuration.read',
   // Geografía, sus catálogos (esquemas de código y fuentes) y los puertos (UN/LOCODE): `geo.read`.
   geografia: 'geography.read',
   puertos: 'geography.read',
@@ -53,6 +52,19 @@ function readActionOf(pathname: string): ReadAction | null {
 export function canOpen(pathname: string, can: (action: MdmAction) => boolean): boolean {
   const action = readActionOf(pathname);
   return action === null || can(action);
+}
+
+/**
+ * Secciones de la configuración de MDM (Studio, D-061), en el orden del riel. «Conexiones» es un prototipo: solo entra con la
+ * misma condición que su ruta en `MdmRoutes`. «Comunicación y red» no es del tenant
+ * (D-062) y la marca es de toda la suite: se administra en su Studio (D-063).
+ */
+export const CONFIGURATION_SECTIONS: readonly string[] =
+  import.meta.env.DEV || import.meta.env.VITE_MDM_MOCK_ACCESS === 'true' ? [CONNECTIONS_PATH] : [];
+
+/** La primera sección de la configuración que la persona puede abrir, o `null` si ninguna. */
+export function configurationHomePath(can: (action: MdmAction) => boolean): string | null {
+  return CONFIGURATION_SECTIONS.find((path) => canOpen(path, can)) ?? null;
 }
 
 /**

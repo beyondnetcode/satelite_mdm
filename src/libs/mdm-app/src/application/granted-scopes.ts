@@ -33,7 +33,6 @@ export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'businessUnit.assign': MANAGE_ORGANIZATIONS,
   'roleType.read': 'mdm_ver_tipos_de_rol.view',
   'roleType.maintain': 'mdm_gestionar_tipos_de_rol.manage',
-  'branding.read': 'mdm_ver_marca.view',
   // Las demás áreas, una opción de ver y otra de gestionar por área en la spec de MDM en UMS (G-699).
   'partyCatalog.read': 'mdm_ver_catalogos_de_partes.view',
   'externalSystem.maintain': 'mdm_gestionar_catalogos_de_partes.manage',

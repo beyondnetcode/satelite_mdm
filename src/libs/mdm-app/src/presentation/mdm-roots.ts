@@ -158,17 +158,17 @@ export function organizationEstablishmentsPath(partyId: string): string {
   return `${organizationPath(partyId)}?seccion=establecimientos`;
 }
 
-/** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes; grupo Configuración. */
+/** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Sin entrada en el menú: es de la plataforma, no del tenant (D-064). */
 export const TENANTS_PATH = `/${MDM_ROOT}/inquilinos`;
 
-/** «Configuración de MDM» (Studio, D-053): lo propio de MDM en el tenant vigente. */
+/** Entrada de la configuración de MDM (Studio, D-061): lleva a la primera sección que la persona puede abrir. */
 export const CONFIGURATION_PATH = `/${MDM_ROOT}/configuracion`;
 
-/** «Marca del tenant» (Studio, white labeling, D-054): la identidad visual del tenant, con borrador y publicación. */
-export const BRANDING_PATH = `/${MDM_ROOT}/configuracion/marca`;
+/** «Comunicación y red» (D-053): ajustes técnicos para probar el prototipo; fuera del menú y del build de producción (D-062). */
+export const COMMUNICATION_PATH = `${CONFIGURATION_PATH}/comunicacion`;
 
 /** «Conexiones» (Studio, prototipo de PADR-SSM-006 y 008 de satelite_ssm): los sistemas del tenant que consumen MDM. */
-export const CONNECTIONS_PATH = `/${MDM_ROOT}/configuracion/conexiones`;
+export const CONNECTIONS_PATH = `${CONFIGURATION_PATH}/conexiones`;
 
 /** Pestañas de la ficha del Tenant: forman parte de la URL (`/mdm/inquilinos/{id}/sedes`). */
 export const TENANT_TABS = ['datos', 'sedes'] as const;

@@ -443,8 +443,8 @@ const FIELDS_EN: Readonly<Record<DatasetField, string>> = {
   objectTypes: 'Object types',
   isSupported: 'Supported in MDM',
 };
-const AREAS_ES: Readonly<Record<Area, string>> = { parties: 'Partes', locations: 'Ubicaciones', trade: 'Comercio exterior', services: 'Servicios', settings: 'Configuración' };
-const AREAS_EN: Readonly<Record<Area, string>> = { parties: 'Parties', locations: 'Locations', trade: 'Foreign trade', services: 'Services', settings: 'Configuration' };
+const AREAS_ES: Readonly<Record<Area, string>> = { parties: 'Partes', locations: 'Ubicaciones', trade: 'Comercio exterior', services: 'Servicios', settings: 'Catálogos' };
+const AREAS_EN: Readonly<Record<Area, string>> = { parties: 'Parties', locations: 'Locations', trade: 'Foreign trade', services: 'Services', settings: 'Catalogs' };
 
 /** Cómo se llama cada área, entidad y campo del catálogo de conexiones. */
 export const CATALOG_TEXTS = localized({

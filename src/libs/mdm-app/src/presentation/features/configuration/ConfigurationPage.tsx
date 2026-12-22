@@ -10,11 +10,10 @@ import {
   type NetworkProfile,
   type NetworkSimulation,
 } from '@suite/studio';
-import { Button, Icon, InlineNotice, RadioGroup, Switch, TextField, useDocumentTitle, useSnackbar } from '@suite/ui';
+import { Button, InlineNotice, RadioGroup, Switch, TextField, useDocumentTitle, useSnackbar } from '@suite/ui';
 import { useId, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { useMdmConfiguration } from '../../../application/configuration-context.ts';
-import { BRANDING_PATH, MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
+import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { CONFIGURATION_TEXTS as T } from './texts.ts';
 
@@ -30,9 +29,9 @@ const errorOf = (problems: readonly FieldProblem[], field: string): string | und
   problems.find((problem) => problem.field === field)?.message;
 
 /**
- * «Configuración de MDM» (Studio, D-053): lo propio de MDM en el tenant vigente —nodo de comunicación y simulación de red—.
+ * «Comunicación y red» (Studio, D-053, D-061): lo propio de MDM en el tenant vigente —nodo de comunicación y simulación de red—.
  * Cada sección puede heredar de la configuración general (Studio, en la Shell) o fijar la suya. La marca no está aquí: es del
- * tenant y se administra en «Marca del tenant» (white labeling, D-054). Quién puede entrar se
+ * tenant y se administra en el Studio de la suite (D-063). Es para probar el prototipo: no va en el menú ni en producción (D-062). Quién puede entrar se
  * decidirá después (G-654): hoy la ve todo rol.
  */
 export function ConfigurationPage() {
@@ -41,7 +40,6 @@ export function ConfigurationPage() {
   return (
     <div className="flex flex-col gap-6 pb-12">
       <PageHeader title={T.title} help={MDM_PAGE_HELP.configuration} {...(port === null ? {} : { subtitle: T.tenant(port.tenant.name, port.tenant.code) })} />
-      <BrandingShortcut />
       {port === null ? (
         <InlineNotice severity="info">{T.unavailable}</InlineNotice>
       ) : (
@@ -258,23 +256,6 @@ function NetworkSection({
         </div>
       )}
     </Section>
-  );
-}
-
-/** Acceso a la marca del tenant, que vive en su propia pantalla (white labeling, D-054). */
-function BrandingShortcut() {
-  return (
-    <Link
-      to={BRANDING_PATH}
-      className="state-layer flex items-center gap-4 rounded-lg border border-outline-variant p-4 text-on-surface medium:p-6"
-    >
-      <Icon name="palette" />
-      <span className="flex flex-1 flex-col">
-        <span className="text-title-medium">{T.brandingLink.title}</span>
-        <span className="text-body-medium text-on-surface-variant">{T.brandingLink.description}</span>
-      </span>
-      <Icon name="navigate_next" />
-    </Link>
   );
 }
 

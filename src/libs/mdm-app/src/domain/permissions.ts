@@ -7,11 +7,10 @@ import type { MdmRole } from '@mdm/contracts';
  */
 export const MDM_ACTIONS = [
   'party.read',
-  // Lectura por pantalla de lo que UMS concede por menú (G-163 de SSM): «Tipos de rol», los demás catálogos de partes, la
-  // marca del tenant y la configuración de MDM. Antes colgaban de `party.read` o no pedían nada.
+  // Lectura por pantalla de lo que UMS concede por menú (G-163 de SSM): «Tipos de rol», los demás catálogos de partes y
+  // la configuración de MDM. La marca es de la suite, no de MDM (D-063). Antes colgaban de `party.read` o no pedían nada.
   'roleType.read',
   'partyCatalog.read',
-  'branding.read',
   'configuration.read',
   // Ver las conexiones de los sistemas del tenant; y crearlas, editarlas, probarlas y eliminarlas (prototipo, D-060). Tienen su
   // propio permiso, aparte de la configuración: una conexión saca datos de MDM hacia otro sistema.
@@ -79,7 +78,7 @@ const SERVICE_OWNER: MdmRole = 'RESPONSABLE_SERVICIOS';
  */
 const ORG_MANAGER: MdmRole = 'GESTOR_ORGANIZACIONES';
 const ORG_MAINTAINERS: readonly MdmRole[] = [...ANALYST_AND_OWNER, ORG_MANAGER];
-/** Quien ve Studio (marca y configuración de MDM): hoy todo rol salvo el gestor de organizaciones (G-654). */
+/** Quien ve la configuración de MDM (Studio): hoy todo rol salvo el gestor de organizaciones (G-654). */
 const STUDIO_READERS: readonly MdmRole[] = [...EVERY_AREA_READERS, SERVICE_OWNER];
 
 const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
@@ -87,7 +86,6 @@ const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
   'party.read': [...EVERY_AREA_READERS, ORG_MANAGER],
   'roleType.read': EVERY_AREA_READERS,
   'partyCatalog.read': EVERY_AREA_READERS,
-  'branding.read': STUDIO_READERS,
   'configuration.read': STUDIO_READERS,
   'connection.read': STUDIO_READERS,
   // Una conexión saca datos de MDM y da una credencial: no es de todo el que ve Studio. SUPUESTO (G-654); con sesión de UMS decide UMS.

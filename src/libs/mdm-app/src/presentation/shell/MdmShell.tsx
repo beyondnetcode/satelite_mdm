@@ -1,7 +1,7 @@
 import { FRAME_TEXTS, SystemFrame, type SystemEntry } from '@suite/header';
 import type { ReactNode } from 'react';
 import type { MdmAction } from '../../domain/permissions.ts';
-import { canOpen } from '../mdm-access.ts';
+import { canOpen, configurationHomePath, CONFIGURATION_SECTIONS } from '../mdm-access.ts';
 import { sessionRoleLabel } from '../role-label.ts';
 import { localized } from '@suite/ui';
 import { TAX_CATALOG_KIND_TEXTS } from '../features/tax-catalogs/texts.ts';
@@ -24,8 +24,6 @@ import { PORT_INSTITUTION_TEXTS } from '../features/port-institutions/texts.ts';
 import { VESSEL_TEXTS } from '../features/vessels/texts.ts';
 import { PRODUCT_TEXTS } from '../features/products/texts.ts';
 import { CODE_SCHEME_TEXTS, SOURCE_TEXTS } from '../features/geo-catalogs/texts.ts';
-import { TENANT_TEXTS } from '../features/tenants/texts.ts';
-import { BRANDING_TEXTS } from '../features/branding/texts.ts';
 import { CONFIGURATION_TEXTS } from '../features/configuration/texts.ts';
 import { CONNECTIONS_TEXTS } from '../features/connections/texts.ts';
 import {
@@ -51,8 +49,6 @@ import {
   SERVICES_PATH,
   UNITS_OF_MEASURE_PATH,
   TAX_AFFECTATION_TYPES_PATH,
-  TENANTS_PATH,
-  BRANDING_PATH,
   CONFIGURATION_PATH,
   CONNECTIONS_PATH,
   VESSELS_PATH,
@@ -61,14 +57,14 @@ import {
 
 /** Grupos y destinos del riel sin texto propio de su pantalla (G-703). */
 const SHELL_TEXTS = localized({
-  es: { parties: 'Partes', locations: 'Ubicaciones', geography: 'Geografía', foreignTrade: 'Comercio exterior', services: 'Servicios', configuration: 'Configuración' },
-  en: { parties: 'Parties', locations: 'Locations', geography: 'Geography', foreignTrade: 'Foreign trade', services: 'Services', configuration: 'Configuration' },
+  es: { parties: 'Partes', locations: 'Ubicaciones', geography: 'Geografía', foreignTrade: 'Comercio exterior', services: 'Servicios', catalogs: 'Catálogos', configuration: 'Configuración' },
+  en: { parties: 'Parties', locations: 'Locations', geography: 'Geography', foreignTrade: 'Foreign trade', services: 'Services', catalogs: 'Catalogs', configuration: 'Settings' },
 });
 
 /**
  * Destinos de MDM (UI-MDM-001 §3.1), agrupados por cómo piensa quien los usa: quién (Partes), dónde (Ubicaciones), con
- * qué se opera (Comercio exterior), qué se vende y cómo tributa (Servicios) y cómo se configura (Configuración, al final
- * porque se usa poco). Cada destino lleva un icono distinto del conjunto cerrado de `@suite/ui`. Qué destinos ve cada rol, en
+ * qué se opera (Comercio exterior), qué se vende y cómo tributa (Servicios), con qué se clasifica (Catálogos) y cómo se
+ * configura MDM para el tenant (Configuración, la zona Studio, al final porque se usa poco; D-061). Cada destino lleva un icono distinto del conjunto cerrado de `@suite/ui`. Qué destinos ve cada rol, en
  * `destinationsFor`. Orden aprobado por el propietario el 2026-11-04.
  */
 function destinations(): readonly SystemEntry[] {
@@ -126,8 +122,8 @@ function destinations(): readonly SystemEntry[] {
       ],
     },
     {
-      id: 'configuracion',
-      label: T.configuration,
+      id: 'catalogos',
+      label: T.catalogs,
       items: [
         // Catálogos de partes: «Tipos de rol» (P-MDM-04, D-046), «Tipos de relación» (P-MDM-07, 0.21.0) y «Tipos de
         // contacto» (P-MDM-09, 0.20.0), estos dos solo para quien administra los catálogos, «Tipos de documento» (P-MDM-06)
@@ -143,22 +139,18 @@ function destinations(): readonly SystemEntry[] {
         // Sus direcciones viven bajo Geografía; el riel marca activo el destino más específico.
         { path: CODE_SCHEMES_PATH, label: CODE_SCHEME_TEXTS.title, icon: 'view_column' },
         { path: GEO_SOURCES_PATH, label: SOURCE_TEXTS.title, icon: 'storage' },
-        // «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Leer es de todos (`tenant.read`).
-        { path: TENANTS_PATH, label: TENANT_TEXTS.title, icon: 'warehouse' },
       ],
     },
     {
-      id: 'studio',
-      label: 'Studio',
-      // Studio: «Marca del tenant» (white labeling, D-054) y «Configuración de MDM» (nodo de comunicación y red, D-053). Hoy los
-      // ve todo rol; quién puede entrar se decidirá después (G-654).
+      id: 'configuracion',
+      label: T.configuration,
+      // Todo lo que el tenant ajusta de MDM, cada cosa con su nombre (D-061): las conexiones de sus sistemas (D-060,
+      // prototipo). «Comunicación y red» es técnica (D-062), la marca es de toda la suite (D-063) e «Inquilinos» es el padrón
+      // de quienes la contratan, cosa de la plataforma (D-064): no van aquí. Hoy las ve todo rol; quién puede entrar, en G-654.
       items: [
-        { path: BRANDING_PATH, label: BRANDING_TEXTS.title, icon: 'palette' },
-        { path: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.title, icon: 'settings' },
-        // «Conexiones»: prototipo, con la misma condición que su ruta en `MdmRoutes`.
-        ...(import.meta.env.DEV || import.meta.env.VITE_MDM_MOCK_ACCESS === 'true'
-          ? [{ path: CONNECTIONS_PATH, label: CONNECTIONS_TEXTS.title, icon: 'send' as const }]
-          : []),
+        ...[
+          { path: CONNECTIONS_PATH, label: CONNECTIONS_TEXTS.title, icon: 'send' as const },
+        ].filter((section) => CONFIGURATION_SECTIONS.includes(section.path)),
       ],
     },
   ];
@@ -194,12 +186,12 @@ function destinationsFor(can: (action: MdmAction) => boolean): readonly SystemEn
 }
 
 /**
- * El acceso a Studio de la cabecera, solo para quien puede abrirlo (G-699): la configuración de MDM si la lee, si no la marca;
- * sin ninguna, no figura. Un enlace a una pantalla «Sin acceso» es enumerar lo que no se tiene.
+ * El acceso a la configuración (Studio) de la cabecera, solo para quien puede abrir alguna de sus secciones (G-699); sin
+ * ninguna, no figura. Un enlace a una pantalla «Sin acceso» es enumerar lo que no se tiene.
  */
 function studioLinkFor(can: (action: MdmAction) => boolean): { settingsLink?: { to: string; label: string } } {
-  const to = [CONFIGURATION_PATH, BRANDING_PATH].find((path) => canOpen(path, can));
-  return to === undefined ? {} : { settingsLink: { to, label: CONFIGURATION_TEXTS.headerLink } };
+  if (configurationHomePath(can) === null) return {};
+  return { settingsLink: { to: CONFIGURATION_PATH, label: CONFIGURATION_TEXTS.headerLink } };
 }
 
 /**
