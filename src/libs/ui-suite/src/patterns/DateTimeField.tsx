@@ -24,7 +24,7 @@ interface DateTimeFieldProps {
   readonly timeError?: string | undefined;
   readonly help?: string | undefined;
   /**
-   * Lo más temprano que se recomienda (p. ej. ahora, en Lima): una fecha anterior a `date` o, si la fecha elegida es ese
+   * Lo más temprano que se recomienda (p. ej. ahora): una fecha anterior a `date` o, si la fecha elegida es ese
    * día, una hora anterior a `time` se avisan al momento, debajo de los campos. Es solo un aviso: el calendario deja
    * elegir cualquier día y nada impide guardar (PROTOTIPO, pedido del SM del 2026-11-11).
    *
@@ -80,10 +80,10 @@ function afterMax(max: DateTimeFieldProps['max'], chosenDate: string, chosenTime
 
 /**
  * Composición de M3 (D-021): fecha y hora de un mismo dato con el selector de fecha y el de hora lado a lado
- * (US-SIL-001: «Selector de fecha y hora»). Se informan las dos o ninguna; la hora es la de Lima (UTC-5).
+ * (US-SIL-001: «Selector de fecha y hora»). Se informan las dos o ninguna; la hora es la local de quien la escribe; se guarda en UTC.
  */
 export function DateTimeField(props: DateTimeFieldProps) {
-  const { title, dateName, timeName, dateLabel, timeLabel, prefix, date, time, dateError, timeError, help, min, max, maxMessage, onChange, timeHelp = UI_TEXTS.time.limaHelp } = props;
+  const { title, dateName, timeName, dateLabel, timeLabel, prefix, date, time, dateError, timeError, help, min, max, maxMessage, onChange, timeHelp = UI_TEXTS.time.localHelp } = props;
   const named = props.named ?? true;
   const autofocus = (part: 'date' | 'time'): string | undefined => (props.dialogAutoFocus === part ? '' : undefined);
   // La fecha elegida decide si la hora tiene mínimo: solo cuando es el primer día admitido.

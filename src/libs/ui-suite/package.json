@@ -1,6 +1,6 @@
 {
   "name": "@suite/ui",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "private": true,
   "type": "module",
   "description": "Paquete compartido (singleton) de la composición de la suite (ADR-0246 D3): su versión es la que negocia Module Federation; sus peerDependencies ordenan la inicialización de los compartidos.",

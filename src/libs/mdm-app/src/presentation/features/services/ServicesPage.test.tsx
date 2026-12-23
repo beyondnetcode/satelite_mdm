@@ -228,7 +228,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
 
   it('otra persona aprueba la solicitud pendiente y el servicio queda activo', async () => {
     const { user } = renderMdm({ role: APPROVER, path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
-    await screen.findByText(/Solicitada por jorge.quispe/);
+    await screen.findByText(/Solicitada el .+ por jorge.quispe/);
     await user.click(screen.getByRole('button', { name: 'Aprobar activación' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Activar VB-DOCUMENTOS?' });
     expect(within(dialog).getByText(/Quedará disponible para la liquidación desde el 01\/11\/2026/)).toBeInTheDocument();
@@ -239,7 +239,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
 
   it('la analista no aprueba: ni bandeja ni «Aprobar activación»', async () => {
     renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
-    await screen.findByText(/Solicitada por jorge.quispe/);
+    await screen.findByText(/Solicitada el .+ por jorge.quispe/);
     expect(screen.queryByRole('button', { name: 'Aprobar activación' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument();
   });

@@ -32,9 +32,10 @@ export { SESSION_TEXTS } from './session/session-texts.ts';
 export {
   sessionOverview,
   homeChipText,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- sigue publicado hasta la siguiente versión mayor: es un singleton compartido con los remotos.
+  limaTime,
   systemChipText,
   workSiteText,
-  limaTime,
   type SessionOverview,
   type SystemSessionGroup,
   type ProfileOption,

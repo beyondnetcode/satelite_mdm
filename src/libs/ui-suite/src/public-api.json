@@ -1,6 +1,6 @@
 {
   "package": "@suite/ui",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "exports": {
     "ADVANCED_SEARCH_TEXTS": "1.3.0",
     "ActionMenu": "1.0.0",
@@ -121,12 +121,14 @@
     "formatInstant": "1.5.0",
     "formatRelativeDateTime": "1.0.0",
     "formatShortDateTime": "1.0.0",
+    "formatTime": "1.16.0",
     "formatTimeWithSeconds": "1.0.0",
     "getLocale": "1.14.0",
     "iconButtonStyles": "1.0.0",
     "intlLocale": "1.14.0",
     "isValidTime": "1.0.0",
     "joinClasses": "1.0.0",
+    "localDay": "1.16.0",
     "localized": "1.14.0",
     "matchesSearchText": "1.0.0",
     "mimeTypeOf": "1.0.0",

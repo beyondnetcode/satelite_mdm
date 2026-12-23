@@ -1,9 +1,10 @@
+import { DEFAULT_COUNTRY } from '../domain/service-form.ts';
 import { queryOptions } from '@tanstack/react-query';
 import { EMPTY_PLACE_QUERY, type MdmGateway, type PartyQuery, type PartySummary } from '@mdm/contracts';
-import type { Entity } from '../domain/connection-catalog.ts';
+import { CATALOG, type Entity } from '../domain/connection-catalog.ts';
 import { datasetFields, hasOrganizationData, projectRecord, type ConnectionDraft, type EntitySample, type SourceRecord } from '../domain/data-connection.ts';
 
-/** Las organizaciones del tenant que ofrece el filtro y de las que sale la muestra de la prueba. */
+/** Los socios de negocio del tenant que ofrece el filtro y de las que sale la muestra de la prueba. */
 export const DATASET_PARTIES: PartyQuery = {
   search: null,
   roleTypeCode: null,
@@ -22,7 +23,7 @@ const SAMPLE_SIZE = 3;
 /** Cuántas organizaciones se miran a la vez para encontrar registros suyos. */
 const PARTY_BATCH = 10;
 /** Las búsquedas de MDM piden al menos un filtro (ADR-0283): la muestra de lugares, puertos, naves y tributos es la de este país. */
-const SAMPLE_COUNTRY = 'PE';
+const SAMPLE_COUNTRY = DEFAULT_COUNTRY;
 
 interface Versioned {
   readonly version: number;
@@ -47,9 +48,9 @@ async function firstOf<T>(list: Items<T>, toRecord: (item: T) => SourceRecord | 
 const ALL = { includeInactive: true } as const;
 const FIRST_PAGE = { limit: SAMPLE_SIZE, cursor: null } as const;
 
-/** Entidades cuyos registros son de una organización: se leen de cada una, así el filtro de organizaciones las acota. */
+/** Entidades cuyos registros son de un socio de negocio: se leen de cada uno, así el filtro de socios las acota. */
 const PARTY_SOURCES: Readonly<Partial<Record<Entity, PartySource>>> = {
-  organization: async (gateway, { id, primaryIdentifier, currentRoleTypeCodes }) => {
+  businessPartner: async (gateway, { id, primaryIdentifier, currentRoleTypeCodes }) => {
     const party = await gateway.getParty(id);
     return [record(id, party.version, { ...party, primaryIdentifier, currentRoleTypeCodes })];
   },
@@ -77,6 +78,15 @@ const PARTY_SOURCES: Readonly<Partial<Record<Entity, PartySource>>> = {
     ),
 };
 
+/** La vista de un rol: el mismo socio de negocio, con su mismo identificador, y la vigencia de ese rol. */
+const roleSource =
+  (role: string): PartySource =>
+  async (gateway, { id, primaryIdentifier }) => {
+    const party = await gateway.getParty(id);
+    const current = party.roles.find(({ roleTypeCode, isCurrent }) => isCurrent && roleTypeCode === role);
+    return current === undefined ? [] : [record(id, party.version, { ...party, primaryIdentifier, roleValidFrom: current.validFrom, roleValidTo: current.validTo })];
+  };
+
 /** Las demás: del tenant entero. Donde la lista viene resumida, se lee la ficha para probar con todos sus campos. */
 const CATALOG_SOURCES: Readonly<Partial<Record<Entity, CatalogSource>>> = {
   country: (gateway) =>
@@ -91,6 +101,7 @@ const CATALOG_SOURCES: Readonly<Partial<Record<Entity, CatalogSource>>> = {
       byId,
     ),
   correspondence: (gateway) => firstOf(gateway.listCorrespondences({ scheme: null, value: null, kind: null, currentOnly: false, page: 1, pageSize: SAMPLE_SIZE }), byId),
+  currency: (gateway) => firstOf(gateway.listCurrencies(ALL), byCode),
   codeScheme: (gateway) => firstOf(gateway.listCodeSchemes({ countryCode: null, appliesTo: null, ...ALL }), byCode),
   source: (gateway) => firstOf(gateway.listSources(), byCode),
 
@@ -185,30 +196,34 @@ async function uidOf(entity: Entity, id: string): Promise<string> {
   return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
 }
 
-async function visibleParties(gateway: MdmGateway, draft: ConnectionDraft): Promise<readonly PartySummary[]> {
+async function visibleParties(gateway: MdmGateway, draft: ConnectionDraft, roleTypeCode: string | null = null): Promise<readonly PartySummary[]> {
   if (!hasOrganizationData(draft)) return [];
-  const { items } = await gateway.listParties(DATASET_PARTIES);
+  const { items } = await gateway.listParties({ ...DATASET_PARTIES, roleTypeCode });
   const chosen = new Set(draft.organizations.map(({ id }) => id));
   return draft.onlySome ? items.filter(({ id }) => chosen.has(id)) : items;
 }
 
 /** La muestra de cada entidad visible, leída de MDM con la sesión de quien prueba: el servidor la acota a su tenant, como cualquier lectura. */
 export async function readDataset(gateway: MdmGateway, draft: ConnectionDraft): Promise<readonly EntitySample[]> {
-  const parties = await visibleParties(gateway, draft);
+  const partners = visibleParties(gateway, draft);
+  const recordsOf = async (entity: Entity): Promise<readonly SourceRecord[]> => {
+    const { role } = CATALOG[entity];
+    if (role !== null) return fromParties(gateway, await visibleParties(gateway, draft, role), roleSource(role));
+    const partySource = PARTY_SOURCES[entity];
+    return partySource === undefined ? ((await CATALOG_SOURCES[entity]?.(gateway)) ?? []) : fromParties(gateway, await partners, partySource);
+  };
   return Promise.all(
     draft.datasets.map(async (dataset) => {
       const { entity } = dataset;
-      const partySource = PARTY_SOURCES[entity];
-      const records = partySource === undefined ? await CATALOG_SOURCES[entity]?.(gateway) : await fromParties(gateway, parties, partySource);
       const fields = datasetFields(dataset);
-      return { entity, records: await Promise.all((records ?? []).map(async (item) => projectRecord({ ...item, id: await uidOf(entity, item.id) }, fields))) };
+      return { entity, records: await Promise.all((await recordsOf(entity)).map(async (item) => projectRecord({ ...item, id: await uidOf(entity, item.id) }, fields))) };
     }),
   );
 }
 
 /**
  * La muestra de una entidad con todos sus campos, para la vista previa: al elegir o quitar un campo no hay que volver a leer. Mientras no
- * se haya elegido ninguna organización, enseña las del tenant.
+ * se haya elegido ningún socio de negocio, enseña los del tenant.
  */
 export function sampleQuery(gateway: MdmGateway, role: string, draft: ConnectionDraft, entity: Entity) {
   const onlySome = draft.onlySome && draft.organizations.length > 0;

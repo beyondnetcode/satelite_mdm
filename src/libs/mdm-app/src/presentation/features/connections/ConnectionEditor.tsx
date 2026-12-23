@@ -80,14 +80,14 @@ function DeliveryStep({ password, onPassword, kept, ...step }: DeliveryStepProps
   );
 }
 
-/** Las organizaciones del propio tenant, leídas del mismo gateway que el listado: el filtro nunca ofrece las de otro. */
+/** Los socios de negocio del propio tenant, leídos del mismo gateway que el listado: el filtro nunca ofrece los de otro. */
 function OrganizationsField({ draft, onDraft, error }: StepProps) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const parties = useQuery(mdmQueries.parties(gateway, role, DATASET_PARTIES));
   if (parties.isError) return <InlineNotice severity="error">{T.filterError}</InlineNotice>;
   const read = parties.data?.items.map((party) => ({ id: party.id, name: party.legalName })) ?? [];
-  // Al editar, una organización ya elegida que no venga en la página leída sigue en la lista.
+  // Al editar, un socio ya elegido que no venga en la página leída sigue en la lista.
   const options = [...read, ...draft.organizations.filter((chosen) => !read.some((option) => option.id === chosen.id))];
   return (
     <MultiMasterDataField

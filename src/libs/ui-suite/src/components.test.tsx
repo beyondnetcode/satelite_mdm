@@ -104,10 +104,13 @@ describe('Pestanas', () => {
   });
 });
 
+/** `Intl` separa «a. m.» con espacios duros: se comparan como espacios normales. */
+const plain = (text: string): string => text.replaceAll(/\s/g, ' ');
+
 describe('formato de fechas', () => {
-  it('muestra siempre la hora de Lima, aunque el instante venga en otra zona', () => {
-    expect(formatShortDateTime('2026-10-13T14:40:00Z')).toBe('13/10 09:40');
-    expect(formatDateTime('2026-10-13T09:12:00-05:00')).toBe('13/10/2026 09:12');
+  it('pinta el instante en la zona del navegador (aquí, Lima), venga en UTC o con otro desfase', () => {
+    expect(plain(formatShortDateTime('2026-10-13T14:40:00Z'))).toBe('13 oct., 09:40 a. m.');
+    expect(plain(formatDateTime('2026-10-13T09:12:00-05:00'))).toBe('13 oct. 2026, 9:12 a. m.');
   });
 
   it('no desplaza una fecha civil', () => {
@@ -282,12 +285,12 @@ describe('EstadoVacio (UI-11)', () => {
 describe('fechas relativas (R-13)', () => {
   const now = new Date('2026-10-14T15:00:00-05:00');
 
-  it('«hoy 09:40», «ayer 22:50» y desde el segundo día la fecha corta, por el día civil de Lima', () => {
-    expect(formatRelativeDateTime('2026-10-14T09:40:00-05:00', now)).toBe('hoy 09:40');
-    expect(formatRelativeDateTime('2026-10-13T22:50:00-05:00', now)).toBe('ayer 22:50');
-    expect(formatRelativeDateTime('2026-10-12T16:02:00-05:00', now)).toBe('12/10 16:02');
+  it('«hoy», «ayer» y desde el segundo día la fecha corta, por el día civil del navegador', () => {
+    expect(plain(formatRelativeDateTime('2026-10-14T09:40:00-05:00', now))).toBe('hoy 9:40 a. m.');
+    expect(plain(formatRelativeDateTime('2026-10-13T22:50:00-05:00', now))).toBe('ayer 10:50 p. m.');
+    expect(plain(formatRelativeDateTime('2026-10-12T16:02:00-05:00', now))).toBe('12 oct., 04:02 p. m.');
     // 23:30 de Lima del 13 ya es 04:30 UTC del 14: sigue siendo «ayer» en Lima.
-    expect(formatRelativeDateTime('2026-10-13T23:30:00-05:00', now)).toBe('ayer 23:30');
+    expect(plain(formatRelativeDateTime('2026-10-13T23:30:00-05:00', now))).toBe('ayer 11:30 p. m.');
   });
 
   it('la antigüedad de una lectura: ahora, minutos y horas', () => {

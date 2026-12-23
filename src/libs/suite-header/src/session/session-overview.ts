@@ -16,6 +16,7 @@ import {
   type SystemCode,
   type SystemDescriptor,
 } from '@suite/contracts';
+import { formatTime } from '@suite/ui';
 import { SESSION_TEXTS } from './session-texts.ts';
 
 /** Una opción del cambio de perfil: «{Rol} · {Sede o Todas las sedes} · {Unidad o Todas las unidades}» (§3.3). */
@@ -54,16 +55,12 @@ export interface SessionOverview {
   /** La persona tiene perfiles en más de una sede (D-030): se ofrece «Cambiar». */
   readonly canChangeSite: boolean;
   readonly systems: readonly SystemSessionGroup[];
-  /** «Sesión iniciada a las 08:00; vence a las 16:00.» en hora de Lima. */
+  /** «Sesión iniciada a las 08:00; vence a las 16:00» en la hora del navegador. */
   readonly validity: string;
 }
 
-const LIMA_TIME = new Intl.DateTimeFormat('es-PE', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-/** La hora de Lima de un instante RFC 3339 ya validado por `parseSession`. */
-export function limaTime(instant: string): string {
-  return LIMA_TIME.format(new Date(instant));
-}
+/** @deprecated La hora es la del navegador, ya no la de Lima: usa `formatTime` de `@suite/ui`. Se retira en la siguiente versión mayor. */
+export const limaTime = formatTime;
 
 /** La sede de trabajo como se nombra bajo el saludo de S-02 y en «Tu sesión»: con una sola sede, esa; sin elegir, todas. */
 export function workSiteText(session: SuiteSession): string {
@@ -116,7 +113,7 @@ export function sessionOverview(session: SuiteSession, systems: readonly SystemD
     workSite: workSiteText(session),
     canChangeSite: canChooseSite(session),
     systems: systemGroups(session, systems),
-    validity: SESSION_TEXTS.validity(limaTime(session.issuedAt), limaTime(session.expiresAt)),
+    validity: SESSION_TEXTS.validity(formatTime(session.issuedAt), formatTime(session.expiresAt)),
   };
 }
 

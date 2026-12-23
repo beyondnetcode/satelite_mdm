@@ -3,7 +3,7 @@ import { zipStore } from '@suite/zip';
 /**
  * Exportación de tablas sin dominio: cualquier pantalla con una tabla (bandeja, servicios planificados…) define
  * sus columnas como texto y obtiene un CSV o un libro de Excel. Los valores ya vienen formateados para leerse
- * (fechas en hora de Lima, estados con su nombre): el archivo muestra lo mismo que la tabla.
+ * (fechas en la hora del navegador, estados con su nombre): el archivo muestra lo mismo que la tabla.
  */
 export interface ExportColumn<T> {
   readonly label: string;

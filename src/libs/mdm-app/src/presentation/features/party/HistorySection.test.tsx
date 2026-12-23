@@ -49,7 +49,7 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
     await openPartySection('ANDINA-FOODS', { store, section: 'historial' });
     // La fecha va en su `<time>` (D-1072): la frase se lee entera en el párrafo, con segundos y sin el ISO.
     const sentence = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Solo consta el alta del '));
-    expect(sentence.textContent).toMatch(/^Solo consta el alta del .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)? por carga-inicial\.$/);
+    expect(sentence.textContent).toMatch(/^Solo consta el alta del .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)? por carga-inicial\.$/);
     expect(sentence.querySelector('time')?.getAttribute('datetime')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(screen.queryByRole('list', { name: 'Historial de ANDINA-FOODS' })).not.toBeInTheDocument();
   });

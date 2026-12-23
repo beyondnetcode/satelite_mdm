@@ -10,6 +10,9 @@ import { resolve } from 'node:path';
  */
 const proyecto = process.env.NX_TASK_TARGET_PROJECT ?? 'workspace';
 
+/** Los instantes se pintan en la zona del navegador (D-061 de `satelite_ssm`): las pruebas fijan una para no depender de la del equipo o del CI. */
+process.env.TZ = 'America/Lima';
+
 export default defineConfig({
   plugins: [react()],
   cacheDir: resolve(import.meta.dirname, 'node_modules/.vite/vitest', proyecto),

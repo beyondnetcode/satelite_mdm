@@ -152,6 +152,8 @@ import type {
   StartRelationshipRequest,
   TerritorialSchema,
   TerritorialSchemaInput,
+  CountryRegionInput,
+  CurrencyFilter,
   TradeLocationList,
   TradeLocationPage,
   TradeLocationQuery,
@@ -228,6 +230,7 @@ import * as roles from './role-writes.ts';
 import { MdmMockStore } from './store.ts';
 import { normalizedTenantCode } from './tenant-stores.ts';
 import * as bodies from './strict-body.ts';
+import * as regional from './regional.ts';
 import * as vesselProducts from './vessel-product-writes.ts';
 import { toLocation } from './party-location.ts';
 import { toParty } from './views.ts';
@@ -938,6 +941,14 @@ export class MockMdmGateway implements MdmGateway {
 
   changeTerritorialSchema(countryCode: string, input: TerritorialSchemaInput, ifMatch: number) {
     return this.write('CO-06', () => geoWrites.changeTerritorialSchema(this.context, countryCode, input, ifMatch));
+  }
+
+  listCurrencies(filter: CurrencyFilter, options?: ReadOptions) {
+    return this.run(() => regional.listCurrencies(this.context, filter), options);
+  }
+
+  saveCountryRegion(countryCode: string, input: CountryRegionInput, ifMatch: number | null) {
+    return this.write('CO-07', () => regional.saveCountryRegion(this.context, countryCode, input, ifMatch));
   }
 
   searchPlaces(query: PlaceQuery, options?: ReadOptions): Promise<PlacePage> {

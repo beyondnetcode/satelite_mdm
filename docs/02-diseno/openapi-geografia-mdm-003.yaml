@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.13.0
+  version: 0.14.0
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador; F3a y, desde 0.5.0, comercio exterior e importaciones construidos en mdm-api).
     La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.14.0 (aditiva, PROPUESTA; D-068, decisión del propietario del 2026-12-22): MDM multipaís. GET /catalogs/currencies (CU-01) lista las monedas
+    ISO 4217; PUT /geo/countries/{countryCode}/region (CO-07) declara o cambia la configuración regional del país, y la ficha del país
+    la trae en region (null si no se declaró). La sirve el mock; mdm-api aún no (G-729).
 
     0.13.0 (contrato 0.15.0, aditiva; D-1057 punto 6, decisión del propietario del 2026-11-26): las direcciones afectadas de SU-04 y SU-06
     incluyen la ubicación propia de las organizaciones (Party.location de API-MDM-002 0.32.0, D-1057) que apunta a un lugar afectado,
@@ -239,6 +243,51 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /geo/countries/{countryCode}/region:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+    put:
+      tags: [Countries]
+      operationId: putCountryRegion
+      summary: CO-07 Declara o cambia la configuración regional del país (A)
+      description: PROPUESTA (D-068). If-None-Match * declara (201); If-Match cambia (204). Sin ninguna → 428. 400 validation.unknown_currency, validation.unknown_time_zone o validation.unknown_locale en errors.
+      parameters:
+        - $ref: '#/components/parameters/IfMatchOptional'
+        - $ref: '#/components/parameters/IfNoneMatchCreate'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CountryRegionInput' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /catalogs/currencies:
+    get:
+      tags: [Countries]
+      operationId: listCurrencies
+      summary: CU-01 Monedas ISO 4217 (L)
+      description: PROPUESTA (D-068). Catálogo acotado, entero y sin paginar.
+      parameters:
+        - $ref: '#/components/parameters/IncludeInactive'
+      responses:
+        '200':
+          description: Monedas, por código.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrencyList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /geo/places:
@@ -2791,7 +2840,60 @@ components:
               type: array
               items: { $ref: '#/components/schemas/OfficialCode' }
             territorialSchema: { $ref: '#/components/schemas/TerritorialSchemaSummary' }
+            region:
+              description: 0.14.0. Configuración regional; null si no se declaró.
+              oneOf:
+                - $ref: '#/components/schemas/CountryRegion'
+                - type: 'null'
         - $ref: '#/components/schemas/Audit'
+    CountryRegionInput:
+      type: object
+      required: [currencyCodes, timeZones, formatLocale, measurementSystem, weekStart, clockCycle]
+      properties:
+        currencyCodes:
+          type: array
+          description: Monedas en uso; la primera es la principal.
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items: { type: string, pattern: '^[A-Z]{3}$' }
+        timeZones:
+          type: array
+          description: Zonas de la base IANA; la primera es la principal.
+          minItems: 1
+          maxItems: 40
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 64 }
+        formatLocale: { type: string, minLength: 2, maxLength: 35, description: Etiqueta BCP 47 para números y fechas. }
+        measurementSystem: { type: string, enum: [metric, imperial] }
+        weekStart: { type: integer, enum: [1, 6, 7], description: 'ISO 8601: 1 lunes, 6 sábado, 7 domingo.' }
+        clockCycle: { type: string, enum: [h23, h12] }
+      example: { currencyCodes: [CLP, USD], timeZones: [America/Santiago, Pacific/Easter], formatLocale: es-CL, measurementSystem: metric, weekStart: 1, clockCycle: h23 }
+    CountryRegion:
+      allOf:
+        - $ref: '#/components/schemas/CountryRegionInput'
+        - type: object
+          required: [version]
+          properties:
+            version: { $ref: '#/components/schemas/Version' }
+        - $ref: '#/components/schemas/Audit'
+    Currency:
+      type: object
+      required: [code, numericCode, name, minorUnits, isActive, version]
+      properties:
+        code: { type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 alfabético. }
+        numericCode: { type: string, pattern: '^[0-9]{3}$', description: ISO 4217 numérico. }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        minorUnits: { type: integer, minimum: 0, maximum: 4, description: Decimales de la moneda. }
+        isActive: { type: boolean }
+        version: { $ref: '#/components/schemas/Version' }
+    CurrencyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Currency' }
     RegisterCountryRequest:
       type: object
       required: [alpha2, alpha3, numeric, officialName, sourceCode]

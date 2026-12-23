@@ -1,4 +1,5 @@
-import type { BusinessUnitSystemStatus, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
+import { CURRENCIES } from './regional-seed.ts';
+import type { BusinessUnitSystemStatus, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
 import type { AddressRecord } from './address-places.ts';
 import { isoInstant } from './clock.ts';
 import { BUSINESS_UNITS, CONTACT_TYPES, EXTERNAL_SYSTEMS, FILLING_SITE_KINDS, IDENTIFIER_SCHEMES, RELATIONSHIP_KINDS, ROLE_TYPES } from './catalogs.ts';
@@ -372,6 +373,7 @@ export class MdmMockStore {
   readonly businessUnitAssignments = new Map<string, PartyBusinessUnitRecord>();
   readonly geoPlaces = new Map<string, GeoPlaceRecord>();
   readonly geoCountries = new Map<string, GeoCountryRecord>();
+  readonly currencies = new Map<string, Currency>();
   readonly geoCorrespondences = new Map<string, GeoCorrespondenceRecord>();
   /** Lotes de importación (API-MDM-003 §3.8), por id. Existen también con `seed: 'empty'`: son de la geografía. */
   readonly geoImports = new Map<string, ImportBatchRecord>();
@@ -475,6 +477,7 @@ export class MdmMockStore {
   private loadGeography(geography: GeoSeedData): void {
     for (const place of geography.places) this.geoPlaces.set(place.id, place);
     for (const country of geography.countries) this.geoCountries.set(country.alpha2, country);
+    for (const item of CURRENCIES) this.currencies.set(item.code, { ...item });
     for (const correspondence of geography.correspondences) this.geoCorrespondences.set(correspondence.id, correspondence);
     for (const scheme of geography.schemes) this.codeSchemes.set(scheme.code, { ...scheme });
     for (const source of geography.sources) this.sources.set(source.code, { ...source });

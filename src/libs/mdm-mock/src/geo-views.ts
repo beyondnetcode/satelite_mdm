@@ -207,5 +207,6 @@ export function toCountry(store: MdmMockStore, countryCode: string, today: strin
       usesPostalCode: schema?.usesPostalCode ?? null,
       version: schema?.version ?? null,
     },
+    region: country.region === null ? null : { ...country.region },
   };
 }

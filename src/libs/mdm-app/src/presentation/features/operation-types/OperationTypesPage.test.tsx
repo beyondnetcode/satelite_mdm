@@ -452,7 +452,7 @@ describe('P-CEX-01: validar lo sembrado (US-CEX-027)', () => {
     expect(screen.getByRole('button', { name: 'Pendientes de validar (7)' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pendientes de validar (7)' }));
     expect(within(rowOf('EXPO')).getByText('Activo')).toBeInTheDocument();
-    expect(within(rowOf('EXPO')).getByText(/^Validado por .+ el .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)?$/)).toBeInTheDocument();
+    expect(within(rowOf('EXPO')).getByText(/^Validado por .+ el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?$/)).toBeInTheDocument();
   });
 });
 

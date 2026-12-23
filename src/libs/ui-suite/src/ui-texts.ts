@@ -72,7 +72,7 @@ export const UI_TEXTS = localized({
       chosen: (date: string) => `Elegiste ${date}.`,
       beforeDate: (date: string) => `Ten en cuenta que estás colocando una fecha anterior al ${date}.`,
       beforeToday: 'Ten en cuenta que estás colocando una fecha anterior a la fecha actual.',
-      beforeNow: (time: string) => `Ten en cuenta que estás colocando una hora menor a la hora actual (${time}, hora de Lima).`,
+      beforeNow: (time: string) => `Ten en cuenta que estás colocando una hora menor a la hora actual (${time}, tu hora local).`,
       today: (time: string) => `hoy ${time}`,
       yesterday: (time: string) => `ayer ${time}`,
       now: 'ahora',
@@ -81,8 +81,8 @@ export const UI_TEXTS = localized({
     },
     time: {
       impossible: 'Escribe una hora válida, de 00:00 a 23:59.',
-      help: 'Hora de Lima, de 00:00 a 23:59.',
-      limaHelp: 'Hora de Lima.',
+      help: 'Tu hora local, de 00:00 a 23:59.',
+      localHelp: 'Tu hora local.',
     },
   },
   en: {
@@ -151,7 +151,7 @@ export const UI_TEXTS = localized({
       chosen: (date: string) => `You chose ${date}.`,
       beforeDate: (date: string) => `Note that you are entering a date before ${date}.`,
       beforeToday: 'Note that you are entering a date before today.',
-      beforeNow: (time: string) => `Note that you are entering a time earlier than the current time (${time}, Lima time).`,
+      beforeNow: (time: string) => `Note that you are entering a time earlier than the current time (${time}, your local time).`,
       today: (time: string) => `today ${time}`,
       yesterday: (time: string) => `yesterday ${time}`,
       now: 'now',
@@ -160,8 +160,8 @@ export const UI_TEXTS = localized({
     },
     time: {
       impossible: 'Enter a valid time, from 00:00 to 23:59.',
-      help: 'Lima time, from 00:00 to 23:59.',
-      limaHelp: 'Lima time.',
+      help: 'Your local time, from 00:00 to 23:59.',
+      localHelp: 'Your local time.',
     },
   },
 });

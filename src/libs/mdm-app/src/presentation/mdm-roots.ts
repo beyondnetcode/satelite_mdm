@@ -37,6 +37,9 @@ export const SERVICE_CATEGORIES_PATH = `/${MDM_ROOT}/categorias-de-servicio`;
 /** P-SRV-05 «Unidades de medida» (UI-MDM-003 §6): mantenimiento de SC-02. */
 export const UNITS_OF_MEASURE_PATH = `/${MDM_ROOT}/unidades-de-medida`;
 
+/** «Monedas» (D-068): el catálogo ISO 4217 con que cada país declara las suyas. */
+export const CURRENCIES_PATH = `/${MDM_ROOT}/monedas`;
+
 /** P-SRV-06 «Afectaciones IGV» y P-SRV-07 «Detracciones» (UI-MDM-003 §7, API-MDM-004 0.10.0 §3.10). */
 export const TAX_AFFECTATION_TYPES_PATH = `/${MDM_ROOT}/afectaciones-igv`;
 export const DETRACTION_CODES_PATH = `/${MDM_ROOT}/detracciones`;

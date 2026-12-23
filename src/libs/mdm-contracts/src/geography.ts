@@ -4,6 +4,7 @@
  * resolver un ubigeo contra la API real fallaba el contrato y la interfaz lo ocultaba (sin cascada preseleccionada).
  */
 import { absentAs, absentAsNull as nullable, array, boolean, civilDate, failure, integer, object, oneOf, success, text, uuid, type Parser } from './parse.ts';
+import { parseCountryRegion, type CountryRegion } from './regional.ts';
 import { auditShape, pageInfoShape, pageOf, type Audit, type PageInfo } from './party.ts';
 
 /**
@@ -292,6 +293,8 @@ export interface Country extends CountrySummary, Audit {
   readonly validTo: string | null;
   readonly codes: readonly OfficialCode[];
   readonly territorialSchema: TerritorialSchemaSummary;
+  /** Monedas, zonas horarias, formato y medidas del país (D-068); `null` si aún no se declaró. */
+  readonly region: CountryRegion | null;
 }
 
 /** Nivel de la escalera tal como se declara (CO-06). */
@@ -591,6 +594,7 @@ export const parseCountry: Parser<Country> = object<Country>({
     usesPostalCode: nullable(boolean),
     version: nullable(version),
   }),
+  region: nullable(parseCountryRegion),
 });
 
 const parseTerritorialLevel = object<TerritorialLevel>({

@@ -100,6 +100,7 @@ function ListStatus({ area, none, ...step }: StepProps & { readonly area: Area |
         {none ? T.searchNone : T.chosenTotal(step.draft.datasets.length, ENTITIES.length)}
       </p>
       {area !== null && <AreaToggle area={area} {...step} />}
+      {area === 'roles' && <p className="w-full text-body-medium text-on-surface-variant">{M.rolesHelp}</p>}
     </div>
   );
 }

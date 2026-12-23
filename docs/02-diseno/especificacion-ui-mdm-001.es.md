@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.4-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.5-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-001`
@@ -479,6 +479,7 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango G-580 a G-589 (este documen
 
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
+| 0.2.5 | 2026-12-22 | aarroyo, con Claude Code | §3.1: el grupo «Catálogos» suma «Monedas» (`receipt_long`, `/mdm/monedas`); la ficha del país suma su configuración regional; «Unidades de medida», la columna «Equivale a»; y «Conexiones» ofrece el socio de negocio con un rol por entidad ([D-067 y D-068](../../DECISIONS.md#decisiones-locales)). Las fechas con hora se ven según el navegador |
 | 0.2.4 | 2026-12-22 | aarroyo, con Claude Code | §3.1: grupos del riel. «Studio» pasa a «Configuración» y queda con «Conexiones» (la marca y los inquilinos se administran en el Studio de la suite); el antiguo «Configuración» pasa a «Catálogos», y «Comunicación y red» sale del menú ([D-061 a D-064](../../DECISIONS.md#decisiones-locales)) |
 | 0.2.3 | 2026-12-18 | Agente `organizacion-dev-frontend` | §4.1 suma los tokens del selector de fecha acoplado de M3 (`surface-container-high`, `corner-large`, `level3`); el panel de `DateField` pasa de `rounded-xl` y `shadow-level-2` a `rounded-lg` y `shadow-level-3`; cierra [G-366](../../GAPS-backlog.md) y registra [G-719](../../GAPS.md) por el tamaño del contenedor |
 | 0.2.2 | 2026-12-18 | Agente `organizacion-dev-frontend` | §7.1 suma DV-05: el paso de 2 dp del interruptor como excepción declarada a la escala de 4 dp, acotada por `GRID_EXCEPTIONS` de `hygiene.test.ts`; cierra [G-600](../../GAPS-backlog.md) |

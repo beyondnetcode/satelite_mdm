@@ -26,13 +26,13 @@ describe('bróker del tenant (PADR-SSM-008 v0.3.0)', () => {
   });
 
   it('un destino para todo o uno por entidad, sin repetir', () => {
-    expect(destinationsOf(TARGET, ['organization', 'site'])).toEqual(['erp.mdm']);
-    expect(destinationsOf({ ...TARGET, separate: true, destinations: { organization: 'a', site: 'b' } }, ['organization', 'site'])).toEqual(['a', 'b']);
-    expect(destinationsOf({ ...TARGET, separate: true, destinations: { organization: 'a', site: 'a' } }, ['organization', 'site'])).toEqual(['a']);
+    expect(destinationsOf(TARGET, ['businessPartner', 'site'])).toEqual(['erp.mdm']);
+    expect(destinationsOf({ ...TARGET, separate: true, destinations: { businessPartner: 'a', site: 'b' } }, ['businessPartner', 'site'])).toEqual(['a', 'b']);
+    expect(destinationsOf({ ...TARGET, separate: true, destinations: { businessPartner: 'a', site: 'a' } }, ['businessPartner', 'site'])).toEqual(['a']);
   });
 
   it('al guardar quita lo del otro bróker y los destinos de entidades que ya no se ven', () => {
-    const separate: BrokerTarget = { ...TARGET, virtualHost: 'erp', separate: true, destinations: { organization: 'a', site: 'b' } };
+    const separate: BrokerTarget = { ...TARGET, virtualHost: 'erp', separate: true, destinations: { businessPartner: 'a', site: 'b' } };
     expect(normalizedBroker('kafka', separate, ['site'])).toEqual({ ...EMPTY_BROKER, servers: 'k1.example.com:9093,k2.example.com:9093', user: 'mdm', separate: true, destinations: { site: 'b' } });
     expect(normalizedBroker('rabbitmq', { ...separate, mechanism: 'PLAIN' }, []).mechanism).toBe('SCRAM-SHA-512');
   });

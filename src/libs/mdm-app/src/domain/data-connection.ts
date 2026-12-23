@@ -48,7 +48,7 @@ export interface ConnectionDraft {
   readonly consumption: Consumption;
   /** Las entidades visibles, sin repetir; las que no están aquí no se entregan. */
   readonly datasets: readonly EntityDataset[];
-  /** Solo las organizaciones elegidas; si no, todas las del tenant. */
+  /** Solo los socios de negocio elegidos; si no, todos los del tenant. */
   readonly onlySome: boolean;
   readonly organizations: readonly OrganizationRef[];
   readonly delivery: Delivery;
@@ -139,12 +139,12 @@ export function datasetFields({ entity, allFields, fields }: EntityDataset): rea
   return allFields ? all : all.filter((field) => fields.includes(field));
 }
 
-/** El filtro de organizaciones solo acota las entidades cuyos registros son de una organización; los catálogos van completos. */
+/** El filtro de socios de negocio solo acota las entidades cuyos registros son de uno; los catálogos van completos. */
 export function hasOrganizationData(draft: Pick<ConnectionDraft, 'datasets'>): boolean {
   return draft.datasets.some(({ entity }) => CATALOG[entity].ofOrganization);
 }
 
-/** Si la conexión se limita a unas organizaciones. */
+/** Si la conexión se limita a unos socios de negocio. */
 export function isLimited(draft: Pick<ConnectionDraft, 'datasets' | 'onlySome'>): boolean {
   return draft.onlySome && hasOrganizationData(draft);
 }
@@ -258,7 +258,8 @@ export const API_BASE = 'https://api.example.com/mdm/v1';
 
 /** La consulta en línea de una entidad: solo sus campos visibles. */
 export function datasetUrl(dataset: EntityDataset): string {
-  return `${API_BASE}/${CATALOG[dataset.entity].resource}?fields=${datasetFields(dataset).join(',')}`;
+  const { resource } = CATALOG[dataset.entity];
+  return `${API_BASE}/${resource}${resource.includes('?') ? '&' : '?'}fields=${datasetFields(dataset).join(',')}`;
 }
 
 export function changesUrl(): string {
@@ -385,9 +386,27 @@ function isBrokerTarget(value: unknown): value is BrokerTarget {
   ].every(Boolean);
 }
 
+/** Hasta D-067 el socio de negocio se entregaba como `organization`. */
+const renamed = (entity: unknown): unknown => (entity === 'organization' ? 'businessPartner' : entity);
+
+/** La misma conexión con el nombre de ahora; sus tablas tienen otro nombre, así que hay que volver a crearlas. */
+function withBusinessPartner(value: Record<string, unknown>): Record<string, unknown> {
+  const { broker, tables } = value;
+  const datasets: readonly unknown[] = Array.isArray(value.datasets) ? value.datasets : [];
+  if (!datasets.some((dataset) => isRecord(dataset) && dataset.entity === 'organization')) return value;
+  const destinations = isRecord(broker) && isRecord(broker.destinations) ? broker.destinations : null;
+  return {
+    ...value,
+    datasets: datasets.map((dataset) => (isRecord(dataset) ? { ...dataset, entity: renamed(dataset.entity) } : dataset)),
+    ...(isRecord(broker) && destinations !== null ? { broker: { ...broker, destinations: Object.fromEntries<unknown>(Object.entries(destinations).map(([entity, name]) => [String(renamed(entity)), name] as const)) } } : {}),
+    ...(isRecord(tables) ? { tables: { ...tables, createdAt: null } } : {}),
+  };
+}
+
 /** Hasta el 2026-12-22 las conexiones no llevaban bróker ni tablas. Las que leían de Kafka quedan sin destino, así que se descartan. */
-function withDefaults(value: unknown): unknown {
-  if (!isRecord(value)) return value;
+function withDefaults(saved: unknown): unknown {
+  if (!isRecord(saved)) return saved;
+  const value = withBusinessPartner(saved);
   const broker = value.broker === undefined && value.delivery !== 'kafka' ? { broker: EMPTY_BROKER } : {};
   return { ...value, ...broker, tables: isProjectionTables(value.tables) ? value.tables : null };
 }

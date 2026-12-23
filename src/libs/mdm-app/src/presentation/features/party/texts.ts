@@ -45,7 +45,7 @@ export const PARTY_TEXTS = localized({
     // Avisos de estado (§5.4).
     suspendedTitle: 'Organización suspendida.',
     suspendedBody: 'No se pueden asignar ni reactivar roles, ni abrir ni reactivar establecimientos.',
-    archived: (instant: string) => `Organización archivada el ${formatInstant(instant)}. Se muestra en solo lectura.`,
+    archived: (instant: string) => `Organización archivada el ${formatInstant(instant)}; se muestra en solo lectura.`,
     merged: 'Organización fusionada. Se muestra en solo lectura.',
     activate: 'Activar',
     activated: (code: string) => `${code} activada.`,
@@ -69,7 +69,7 @@ export const PARTY_TEXTS = localized({
     roles: (names: string) => `Roles: ${names}`,
     suspendedTitle: 'Organization suspended.',
     suspendedBody: "Roles can't be assigned or reactivated, and establishments can't be opened or reactivated.",
-    archived: (instant: string) => `Organization archived on ${formatInstant(instant)}. Shown as read-only.`,
+    archived: (instant: string) => `Organization archived on ${formatInstant(instant)}; shown as read-only.`,
     merged: 'Organization merged. Shown as read-only.',
     activate: 'Activate',
     activated: (code: string) => `${code} activated.`,

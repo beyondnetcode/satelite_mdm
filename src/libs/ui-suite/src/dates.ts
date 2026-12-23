@@ -42,10 +42,9 @@ export function sameDay(a: CivilDay | null, b: CivilDay | null): boolean {
   return a !== null && b !== null && a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
-/** Hoy en Lima; `now` se inyecta (el reloj de la pantalla) y por omisión es el del navegador. */
-export function todayInLima(now: Date = new Date()): CivilDay {
-  const [year = '1970', month = '01', day = '01'] = new Intl.DateTimeFormat('en-CA', { timeZone: LIMA }).format(now).split('-');
-  return { year: Number(year), month: Number(month), day: Number(day) };
+/** Hoy según el reloj y la zona del navegador. */
+export function today(now: Date = new Date()): CivilDay {
+  return { year: now.getFullYear(), month: now.getMonth() + 1, day: now.getDate() };
 }
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;

@@ -1,6 +1,6 @@
 import { MdmMockStore, MockMdmGateway } from '@mdm/mock';
 import { describe, expect, it } from 'vitest';
-import { ENTITIES, entityFields, fieldKind, textFormat, type Entity, type FieldKind } from '../domain/connection-catalog.ts';
+import { CATALOG, ENTITIES, entityFields, fieldKind, textFormat, type Entity, type FieldKind } from '../domain/connection-catalog.ts';
 import { EMPTY_DRAFT, type ConnectionDraft } from '../domain/data-connection.ts';
 import { DATASET_PARTIES, readDataset } from './connection-samples.ts';
 
@@ -50,13 +50,32 @@ describe('muestra de las entidades de una conexión', () => {
     }
   });
 
-  it('con organizaciones elegidas, lo que es de una organización es solo de ellas', async () => {
+  it('con socios de negocio elegidos, lo que es de un socio es solo de ellos', async () => {
     const { items } = await gateway.listParties(DATASET_PARTIES);
     for (const party of items.slice(0, 5)) {
-      const draft: ConnectionDraft = { ...draftOf(['organization', 'site', 'fillingSite', 'externalReference']), onlySome: true, organizations: [{ id: party.id, name: party.legalName }] };
+      const draft: ConnectionDraft = { ...draftOf(['businessPartner', 'site', 'fillingSite', 'externalReference']), onlySome: true, organizations: [{ id: party.id, name: party.legalName }] };
       const [organizations, ...others] = await readDataset(gateway, draft);
       expect(organizations?.records.map(({ id }) => id)).toEqual([party.id]);
       for (const { records } of others) for (const record of records) expect(record.partyId).toBe(party.id);
     }
+  });
+
+  it('cada rol entrega solo a los socios que lo tienen vigente, con el identificador del socio', async () => {
+    for (const entity of ENTITIES) {
+      const { role } = CATALOG[entity];
+      if (role === null) continue;
+      const [sample] = await readDataset(gateway, draftOf([entity]));
+      for (const { id, roleValidFrom } of sample?.records ?? []) {
+        const party = await gateway.getParty(String(id));
+        expect(party.roles.some((item) => item.isCurrent && item.roleTypeCode === role && item.validFrom === roleValidFrom), `${entity} ${String(id)}`).toBe(true);
+      }
+    }
+  });
+
+  it('todo rol de la carga inicial tiene su entidad, salvo la institución portuaria, que ya es una', async () => {
+    const { items } = await gateway.listRoleTypes({ partyType: null, includeInactive: true });
+    const roles = ENTITIES.flatMap((entity) => CATALOG[entity].role ?? []);
+    const seeded = items.filter(({ createdBy }) => createdBy === 'carga-inicial').map(({ code }) => code);
+    expect(seeded.filter((code) => !roles.some((role) => role === code))).toEqual(['PORT_INSTITUTION']);
   });
 });

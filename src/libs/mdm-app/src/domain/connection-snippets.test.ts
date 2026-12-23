@@ -11,7 +11,7 @@ const WEBHOOK: ConnectionTarget = {
   name: 'ERP',
   url: 'https://erp.example.com/avisos/mdm',
   datasets: [
-    { entity: 'organization', allFields: false, fields: ['code', 'status'] },
+    { entity: 'businessPartner', allFields: false, fields: ['code', 'status'] },
     { entity: 'site', allFields: false, fields: ['name'] },
   ],
 };
@@ -21,7 +21,7 @@ const KAFKA: ConnectionTarget = { ...WEBHOOK, delivery: 'kafka', broker: { ...EM
 const RABBIT: ConnectionTarget = {
   ...WEBHOOK,
   delivery: 'rabbitmq',
-  broker: { ...EMPTY_BROKER, servers: 'rabbit.example.com:5671', user: 'mdm', virtualHost: 'erp', separate: true, destinations: { organization: 'erp.org', site: 'erp.sites' } },
+  broker: { ...EMPTY_BROKER, servers: 'rabbit.example.com:5671', user: 'mdm', virtualHost: 'erp', separate: true, destinations: { businessPartner: 'erp.org', site: 'erp.sites' } },
 };
 const API: ConnectionTarget = { ...WEBHOOK, consumption: 'api' };
 const all = (draft: ConnectionTarget) => languagesFor(draft).map((language) => snippet(draft, language));
@@ -57,7 +57,7 @@ describe('ejemplos de uso de una conexión por lenguaje', () => {
       expect(code).toContain('/establishments?fields=name"');
     }
     expect(snippet(API, 'csharp')).toContain('record Site(string Id, long Version, string Name);');
-    expect(snippet(API, 'csharp')).toContain('record Organization(string Id, long Version, string Code, string Status);');
+    expect(snippet(API, 'csharp')).toContain('record BusinessPartner(string Id, long Version, string Code, string Status);');
     expect(snippet(API, 'typescript')).toContain('  status: string;');
     expect(snippet(API, 'typescript')).not.toContain('legalName');
   });

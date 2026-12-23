@@ -10,7 +10,7 @@ import {
   toIsoDate,
   dayOfWeek,
   daysOfMonth,
-  todayInLima,
+  today,
   editTypedDate,
   readIsoDate,
   sameDay,
@@ -53,7 +53,7 @@ interface CalendarProps {
  */
 function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
   const [focus, setFocus] = useState<CivilDay>(selected ?? initial);
-  const today = todayInLima();
+  const current = today();
   const grid = useRef<HTMLDivElement>(null);
   const [moved, setMoved] = useState(false);
   const first: CivilDay = { year: focus.year, month: focus.month, day: 1 };
@@ -118,7 +118,7 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
                 tabIndex={focusable ? 0 : -1}
                 aria-label={longDayName().format(new Date(Date.UTC(day.year, day.month - 1, day.day)))}
                 aria-pressed={chosen}
-                aria-current={sameDay(day, today) ? 'date' : undefined}
+                aria-current={sameDay(day, current) ? 'date' : undefined}
                 aria-disabled={blocked ? true : undefined}
                 onClick={() => {
                   if (!blocked) onChoose(day);
@@ -129,7 +129,7 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
                     ? 'bg-primary text-on-primary'
                     : blocked
                       ? 'cursor-not-allowed text-on-surface/38'
-                      : sameDay(day, today)
+                      : sameDay(day, current)
                         ? 'border border-primary text-primary'
                         : 'text-on-surface',
                 )}
@@ -287,7 +287,7 @@ export function DateField({
               label={label}
               min={min}
               selected={selected}
-              initial={todayInLima()}
+              initial={today()}
               onChoose={(date) => {
                 change(toIsoDate(date));
                 close();
@@ -321,7 +321,7 @@ export function DateField({
             </>
           }
         >
-          {dialog && <Calendar label={label} min={min} selected={tentative} initial={todayInLima()} onChoose={setTentative} />}
+          {dialog && <Calendar label={label} min={min} selected={tentative} initial={today()} onChoose={setTentative} />}
           <p className="mt-2 text-body-small text-on-surface-variant" aria-live="polite">
             {tentative === null ? UI_TEXTS.date.noneChosen : UI_TEXTS.date.chosen(displayDate(toIsoDate(tentative)))}
           </p>

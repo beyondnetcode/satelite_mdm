@@ -147,6 +147,11 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     declareTerritorialSchema: async (countryCode, input) =>
       writeResult('CO-06', await transport.request('PUT', `${country(countryCode)}/territorial-schema`, { body: lean(input), createOnly: true })),
     changeTerritorialSchema: (countryCode, input, ifMatch) => write('PUT', `${country(countryCode)}/territorial-schema`, ifMatch, lean(input)),
+    listCurrencies: (filter, options) => get('/catalogs/currencies', { includeInactive: filter.includeInactive ? true : null }, options?.signal),
+    saveCountryRegion: async (countryCode, input, ifMatch) =>
+      ifMatch === null
+        ? writeResult('CO-07', await transport.request('PUT', `${country(countryCode)}/region`, { body: input, createOnly: true }))
+        : write('PUT', `${country(countryCode)}/region`, ifMatch, input),
     searchPlaces: (query, options) =>
       get(
         '/geo/places',

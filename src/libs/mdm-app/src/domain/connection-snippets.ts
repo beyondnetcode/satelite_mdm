@@ -82,7 +82,7 @@ const eventOf = ({ entity }: EntityDataset): string => entityEvent(entity);
 const removalOf = ({ entity }: EntityDataset): string => entityRemoval(entity);
 /** La dirección de su RabbitMQ, que es una sola. */
 const rabbitAddress = (draft: ConnectionDraft): ServerAddress => serverAddresses(draft.broker.servers)?.[0] ?? { host: '', port: 0 };
-/** Nombre de la lista de una entidad en el código: `organizationList`. */
+/** Nombre de la lista de una entidad en el código: `businessPartnerList`. */
 const listOf = (dataset: EntityDataset): string => `${modelOf(dataset).charAt(0).toLowerCase()}${modelOf(dataset).slice(1)}List`;
 /** Nombre de una entidad en Python: `filling_site`. */
 const snakeOf = (dataset: EntityDataset): string => modelOf(dataset).replaceAll(/(?<!^)[A-Z]/g, '_$&').toLowerCase();

@@ -2,6 +2,7 @@ export { MockMdmGateway, type MdmSimulationMode, type MockMdmGatewayOptions } fr
 export { MdmMockTenantStores } from './tenant-stores.ts';
 export { MdmMockStore, mockUuid, type ConcurrentChange, type ContactTypeRecord, type ExternalSystemRecord, type PartyContactRecord, type IdentifierSchemeRecord, type RoleTypeRecord, type SeedData, type TenantRecord } from './store.ts';
 export { CONTACT_READERS, MOCK_WRITE_OPERATIONS, SERVICE_APPROVERS, SERVICE_MAINTAINERS, canApproveServices, canReadContacts, isGranted, type MockWriteOperation } from './authorization.ts';
+export { COUNTRY_REGIONS, CURRENCIES } from './regional-seed.ts';
 export { UNILOG_PARTY_ID, ORG_PARTY_ID, ORG_TRANSPORTES_PARTY_ID, createSeed } from './seed.ts';
 export { UNILOG_TENANT_ID, ORG_TENANT_ID, ORG_TRANSPORTES_TENANT_ID, createTenantSeed } from './tenant-seed.ts';
 export { fixedClock, limaDate, systemClock, type MockClock } from './clock.ts';

@@ -87,7 +87,7 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
 
   it('archivada: solo lectura total, con su aviso y sin acciones (INV-PTY-11)', async () => {
     const { user } = await openParty('IMPORTADORA-ORIENTE', { role: 'RESPONSABLE_MDM' });
-    expect(screen.getByText(/^Organización archivada el .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)?\. Se muestra en solo lectura\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Organización archivada el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?; se muestra en solo lectura\.$/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Identificadores/ }));
     expect(screen.queryByRole('button', { name: 'Agregar identificador' })).not.toBeInTheDocument();
@@ -267,7 +267,7 @@ describe('D-MDM-13 Suspender y D-MDM-08 Archivar (US-MDM-005)', () => {
     );
     await user.click(within(dialog).getByRole('button', { name: 'Archivar' }));
     expect(await screen.findByText('ORG archivada.')).toBeInTheDocument();
-    expect(await screen.findByText(/Se muestra en solo lectura\./)).toBeInTheDocument();
+    expect(await screen.findByText(/se muestra en solo lectura\./)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument();
   });
 });

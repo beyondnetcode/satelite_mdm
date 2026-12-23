@@ -54,7 +54,10 @@ const MDM_PAGE_HELP_ES = {
     summary: 'Agrupan los servicios por lo que se presta, como Aduanas o Almacenaje. Cada servicio tiene una categoría; desactivarla solo impide elegirla en servicios nuevos o editados.',
   },
   unitsOfMeasure: {
-    summary: 'Cómo se cuenta un servicio: por contenedor, por día, por tonelada… Cada unidad lleva su equivalencia SUNAT para el comprobante.',
+    summary: 'Cómo se cuenta un servicio: por contenedor, por día, por tonelada… Cada unidad dice si es métrica o imperial, a cuánto equivale y su código para el comprobante.',
+  },
+  currencies: {
+    summary: 'Las monedas de la norma ISO 4217, con sus decimales. Cada país elige las suyas en su ficha, en «Configuración regional». Los tipos de cambio no van aquí: son de cada sistema.',
   },
   taxAffectationTypes: {
     summary: 'Cómo afecta el IGV a un servicio, por país (en Perú, el catálogo 07 de SUNAT). Cada servicio elige uno en su tributación.',
@@ -158,7 +161,10 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
       summary: 'They group services by what is provided, such as Customs or Storage. Each service has a category; deactivating one only prevents choosing it in new or edited services.',
     },
     unitsOfMeasure: {
-      summary: 'How a service is counted: per container, per day, per ton… Each unit carries its SUNAT equivalent for the invoice.',
+      summary: 'How a service is counted: per container, per day, per ton… Each unit says whether it is metric or imperial, what it equals and its code for the invoice.',
+    },
+    currencies: {
+      summary: 'The ISO 4217 currencies, with their decimals. Each country chooses its own on its page, under “Regional settings”. Exchange rates are not here: they belong to each system.',
     },
     taxAffectationTypes: {
       summary: 'How VAT (IGV) applies to a service, by country (in Peru, SUNAT catalog 07). Each service chooses one in its taxation.',

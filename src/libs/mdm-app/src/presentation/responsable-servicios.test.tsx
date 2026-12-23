@@ -85,7 +85,7 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
 
   it('aprueba la solicitud de activación que pidió otra persona', async () => {
     const { user } = renderMdm({ role: ROLE, path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
-    await screen.findByText(/Solicitada por jorge.quispe/);
+    await screen.findByText(/Solicitada el .+ por jorge.quispe/);
     await user.click(screen.getByRole('button', { name: 'Aprobar activación' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Activar VB-DOCUMENTOS?' });
     await user.click(within(dialog).getByRole('button', { name: 'Aprobar activación' }));

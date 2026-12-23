@@ -228,6 +228,7 @@ export const SERVICE_CATALOG_COLUMNS = localized({
   es: {
     code: 'Código',
     name: 'Nombre',
+    equivalence: 'Equivale a',
     unEce20Code: 'UN/ECE',
     sunatCode: 'SUNAT',
     status: 'Estado',
@@ -235,6 +236,7 @@ export const SERVICE_CATALOG_COLUMNS = localized({
   en: {
     code: 'Code',
     name: 'Name',
+    equivalence: 'Equals',
     unEce20Code: 'UN/ECE',
     sunatCode: 'SUNAT',
     status: 'Status',
@@ -246,10 +248,14 @@ export const SERVICE_CATALOG_STATE_TEXTS = localized({
   es: {
     active: 'Activa',
     inactive: 'Inactiva',
+    systems: { metric: 'Métrico', imperial: 'Imperial' },
+    noEquivalence: 'No se convierte',
   },
   en: {
     active: 'Active',
     inactive: 'Inactive',
+    systems: { metric: 'Metric', imperial: 'Imperial' },
+    noEquivalence: 'Not converted',
   },
 });
 

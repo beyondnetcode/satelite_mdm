@@ -1,3 +1,4 @@
+import { unitMeasureShape, type UnitMeasure } from './regional.ts';
 import { absentAs, array, boolean, civilDate, instant, integer, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
 import { actor, auditShape, catalogCode, countryCode, pageInfoShape, pageOf, version, type Audit, type PageInfo } from './party.ts';
 import { SYNC_STATUSES, type SyncStatus } from './vocabulary.ts';
@@ -188,7 +189,7 @@ export interface ServiceCatalogEntry {
   readonly version: number;
 }
 
-export interface UnitOfMeasure extends ServiceCatalogEntry {
+export interface UnitOfMeasure extends ServiceCatalogEntry, UnitMeasure {
   /** UN/ECE Recomendación 20 (`SU-SRV-05`). */
   readonly unEce20Code: string | null;
   /** SUNAT catálogo 03 (`SU-SRV-05`). */
@@ -400,6 +401,7 @@ export const parseUnitOfMeasure: Parser<UnitOfMeasure> = object<UnitOfMeasure>({
   ...catalogEntryShape,
   unEce20Code: nullable(text({ max: 3 })),
   sunatCode: nullable(text({ max: 3 })),
+  ...unitMeasureShape,
 });
 
 const taxRecordShape = {

@@ -646,6 +646,17 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(new Headers(calls[1]?.init.headers).get('If-Match')).toBe('"1"');
   });
 
+  it('declara lo regional del país con If-None-Match, lo cambia con If-Match y pide las monedas inactivas (D-068)', async () => {
+    const { calls, gateway } = harness(({ url }) => (url.includes('currencies') ? json({ items: [] }) : noContent('"1"')));
+    const region = { currencyCodes: ['CLP'], timeZones: ['America/Santiago'], formatLocale: 'es-CL', measurementSystem: 'metric', weekStart: 1, clockCycle: 'h23' } as const;
+    await gateway.saveCountryRegion('CL', region, null);
+    await gateway.saveCountryRegion('CL', region, 1);
+    await gateway.listCurrencies({ includeInactive: true });
+    expect(calls.map((call) => call.url)).toEqual(['/api/mdm/geo/countries/CL/region', '/api/mdm/geo/countries/CL/region', '/api/mdm/catalogs/currencies?includeInactive=true']);
+    expect(new Headers(calls[0]?.init.headers).get('If-None-Match')).toBe('*');
+    expect(new Headers(calls[1]?.init.headers).get('If-Match')).toBe('"1"');
+  });
+
   it('CO-04, SC-02 a SC-06 y SL-02 a SL-04: rutas por código codificado, If-Match en lo que cambia y sin nulos en el cuerpo', async () => {
     const { calls, gateway } = harness((call) => (call.init.method === 'POST' && !call.url.includes('activate') ? json({ id: '90000000-0000-4000-8000-000000000001', version: 1 }, { status: 201 }) : noContent('"4"')));
     const input = { name: 'Ubigeo INEI', authority: 'INEI', countryCode: null, appliesTo: ['AdministrativeDivision'] as const, valuePattern: '^[0-9]{6}$', maxLength: 6, prefixRule: 'ParentValue' as const, isCanonical: true, defaultSourceCode: 'INEI' };

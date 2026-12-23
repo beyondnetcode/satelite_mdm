@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENTITIES } from './connection-catalog.ts';
+import { CATALOG, ENTITIES } from './connection-catalog.ts';
 import type { EntityDataset } from './data-connection.ts';
 import { EMPTY_DATABASE, ENGINES, databaseProblems } from './database-target.ts';
 import { applyScript, projectionScript, removeScript, tableColumns, tableName, tableScript } from './projection-tables.ts';
@@ -11,7 +11,7 @@ describe('tablas de una proyección', () => {
   it('cada tabla lleva su Id propio, la referencia Parent<Entidad>MdmId y nombres en inglés sin repetir', () => {
     for (const entity of ENTITIES) {
       const names = tableColumns(all(entity)).map(({ name }) => name);
-      expect(names.slice(0, 3)).toEqual(['Id', `Parent${tableName(entity).replace('Projection', '')}MdmId`, 'SourceVersion']);
+      expect(names.slice(0, 3)).toEqual(['Id', `Parent${CATALOG[entity].role === null ? CATALOG[entity].model : 'BusinessPartner'}MdmId`, 'SourceVersion']);
       expect(new Set(names.map((name) => name.toLowerCase())).size, entity).toBe(names.length);
       for (const name of names) expect(name).toMatch(/^[A-Z][A-Za-z\d]{0,62}$/);
     }
@@ -34,6 +34,13 @@ describe('tablas de una proyección', () => {
 );`);
     expect(tableScript('sqlserver', 'mdm', site)).toContain('[Address] nvarchar(max) not null check (isjson([Address]) = 1)');
     expect(tableScript('oracle', 'MDM', site)).toContain('"Name" varchar2(4000) null');
+  });
+
+  it('cada rol del socio de negocio tiene su tabla, y todas llevan la misma referencia para cruzarse', () => {
+    const [customer, supplier] = [tableScript('postgresql', 'mdm', all('customer')), tableScript('postgresql', 'mdm', all('supplier'))];
+    expect(customer).toContain('"mdm"."CustomerProjection"');
+    expect(supplier).toContain('"mdm"."SupplierProjection"');
+    for (const script of [customer, supplier]) expect(script).toMatch(/"ParentBusinessPartnerMdmId" uuid not null[^]*"RoleValidFrom" date not null,\n {2}"RoleValidTo" date null/);
   });
 
   it('crea el esquema donde el motor lo permite', () => {

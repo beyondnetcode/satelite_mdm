@@ -1,4 +1,4 @@
-import { CATALOG, fieldKind, textFormat, type DatasetField, type Entity } from './connection-catalog.ts';
+import { CATALOG, fieldKind, parentModel, textFormat, type DatasetField, type Entity } from './connection-catalog.ts';
 import { datasetFields, type EntityDataset } from './data-connection.ts';
 import type { Engine } from './database-target.ts';
 
@@ -35,8 +35,11 @@ function columnOf(entity: Entity, field: DatasetField): TableColumn {
   return { name: `${field.charAt(0).toUpperCase()}${field.slice(1)}`, source: field, kind: simple === 'text' ? (textFormat(field) ?? 'text') : simple, nullable: kind.endsWith('?') };
 }
 
-/** La referencia al registro de MDM que lleva toda tabla de proyección: `Parent<Entidad>MdmId`. «Parent» es el origen, no una jerarquía. */
-export const parentColumn = (entity: Entity): string => `Parent${CATALOG[entity].model}MdmId`;
+/**
+ * La referencia al registro de MDM que lleva toda tabla de proyección: `Parent<Entidad>MdmId`. «Parent» es el origen, no una jerarquía. Las
+ * tablas de rol llevan todas la del socio de negocio (`ParentBusinessPartnerMdmId`): con ella se cruzan entre sí.
+ */
+export const parentColumn = (entity: Entity): string => `Parent${parentModel(entity)}MdmId`;
 
 /** `RemovedAt` marca lo que salió del dataset en vez de borrarlo: así un cambio viejo que llegue tarde no lo resucita. */
 const REMOVED = 'RemovedAt';

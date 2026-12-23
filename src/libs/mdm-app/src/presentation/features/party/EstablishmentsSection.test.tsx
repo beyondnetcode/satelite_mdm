@@ -544,7 +544,7 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Establecimientos de ORG' })).toHaveFocus());
     await user.click(screen.getByRole('tab', { name: 'Cerrados' }));
     const detail = await screen.findByRole('region', { name: 'Establecimiento CALLAO' });
-    expect(within(detail).getByText(/^Cerrado el .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)?$/)).toBeInTheDocument();
+    expect(within(detail).getByText(/^Cerrado el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?$/)).toBeInTheDocument();
     expect(within(detail).queryByText('Principal')).not.toBeInTheDocument();
     expect(within(detail).queryByRole('button', { name: /Más acciones/ })).not.toBeInTheDocument();
   });

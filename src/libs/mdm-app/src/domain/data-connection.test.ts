@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_BROKER, type BrokerTarget } from './broker-target.ts';
 import { CATALOG, ENTITIES, entityFields, entityTopic } from './connection-catalog.ts';
+import { EMPTY_DATABASE } from './database-target.ts';
 import { successResult } from './api-result.ts';
 import {
   CALL_LIMIT,
@@ -25,14 +26,14 @@ import {
   type EntitySample,
 } from './data-connection.ts';
 
-const ORGANIZATIONS: EntityDataset = { entity: 'organization', allFields: false, fields: ['status', 'code'] };
+const PARTNERS: EntityDataset = { entity: 'businessPartner', allFields: false, fields: ['status', 'code'] };
 const SITES: EntityDataset = { entity: 'site', allFields: true, fields: [] };
 const VALID: ConnectionDraft = { ...EMPTY_DRAFT, name: 'ERP', datasets: [SITES], url: 'https://erp.example.com/mdm' };
-const BOTH: ConnectionDraft = { ...VALID, datasets: [ORGANIZATIONS, SITES] };
+const BOTH: ConnectionDraft = { ...VALID, datasets: [PARTNERS, SITES] };
 const BROKER: BrokerTarget = { ...EMPTY_BROKER, servers: 'broker.example.com:9093', user: 'mdm', destination: 'erp.mdm' };
 const TARGET = { id: 'c', tenantCode: 'ORG' };
 const SAMPLES: readonly EntitySample[] = [
-  { entity: 'organization', records: [{ id: '1' }, { id: '2' }] },
+  { entity: 'businessPartner', records: [{ id: '1' }, { id: '2' }] },
   { entity: 'site', records: [{ id: '9' }] },
 ];
 const call = (id: string, changes: Partial<ConnectionCall> = {}): ConnectionCall => ({ id, connectionId: 'c', at: `T${id}`, kind: 'test', ok: true, records: 1, milliseconds: 10, ...changes });
@@ -49,16 +50,16 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
     expect(draftProblems(VALID)).toEqual([]);
     expect(draftProblems({ ...VALID, name: ' ', datasets: [], url: '' })).toEqual(['name', 'entities', 'url']);
     expect(draftProblems({ ...VALID, onlySome: true })).toEqual(['organizations']);
-    expect(draftProblems({ ...VALID, datasets: [SITES, { ...ORGANIZATIONS, fields: [] }] })).toEqual(['fields']);
+    expect(draftProblems({ ...VALID, datasets: [SITES, { ...PARTNERS, fields: [] }] })).toEqual(['fields']);
     expect(draftProblems({ ...VALID, delivery: 'feed', url: '' })).toEqual([]);
     expect(draftProblems({ ...VALID, consumption: 'api', url: '' })).toEqual([]);
   });
 
   it('cada entidad visible lleva todos sus campos o solo los elegidos, en el orden del contrato', () => {
     expect(datasetFields(SITES)).toEqual(entityFields('site'));
-    expect(datasetFields(ORGANIZATIONS)).toEqual(['code', 'status']);
-    const added = withEntity(VALID, 'organization', true);
-    expect(added.datasets).toEqual([SITES, { entity: 'organization', allFields: true, fields: [] }]);
+    expect(datasetFields(PARTNERS)).toEqual(['code', 'status']);
+    const added = withEntity(VALID, 'businessPartner', true);
+    expect(added.datasets).toEqual([SITES, { entity: 'businessPartner', allFields: true, fields: [] }]);
     expect(withEntity(added, 'site', false).datasets).toHaveLength(1);
   });
 
@@ -88,14 +89,14 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
     const api: ConnectionDraft = { ...BOTH, consumption: 'api' };
     expect(requestText({ ...api, ...TARGET })).toMatch(/\/parties\?fields=code,status\n[^]*\/establishments\?fields=partyId,code,name,/);
     expect(sampleResponses(api, SAMPLES, 'T')).toEqual([
-      { entity: 'organization', body: successResult([{ id: '1' }, { id: '2' }]) },
+      { entity: 'businessPartner', body: successResult([{ id: '1' }, { id: '2' }]) },
       { entity: 'site', body: successResult([{ id: '9' }]) },
     ]);
   });
 
   it('contra el bus, webhook y bróker traen un cambio por mensaje; la consulta, todos en una página', () => {
     const first = [
-      { entity: 'organization', body: { type: 'mdm.organization.state', timestamp: 'T', data: { id: '1' } } },
+      { entity: 'businessPartner', body: { type: 'mdm.business-partner.state', timestamp: 'T', data: { id: '1' } } },
       { entity: 'site', body: { type: 'mdm.site.state', timestamp: 'T', data: { id: '9' } } },
     ];
     expect(requestText({ ...BOTH, ...TARGET })).toContain('POST https://erp.example.com/mdm');
@@ -110,10 +111,10 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
     expect(draftProblems(kafka)).toEqual([]);
     expect(draftProblems(kafka, true)).toEqual(['password']);
     expect(draftProblems({ ...kafka, broker: EMPTY_BROKER })).toEqual(['servers', 'user', 'destination']);
-    expect(draftProblems({ ...kafka, broker: { ...BROKER, separate: true, destinations: { organization: 'a' } } })).toEqual(['destination']);
+    expect(draftProblems({ ...kafka, broker: { ...BROKER, separate: true, destinations: { businessPartner: 'a' } } })).toEqual(['destination']);
     expect(draftProblems({ ...kafka, delivery: 'rabbitmq', broker: { ...BROKER, virtualHost: '' } })).toEqual(['virtualHost']);
     const text = requestText({ ...kafka, ...TARGET });
-    expect(text).toContain('mdm.organization.state → erp.mdm\nmdm.site.state → erp.mdm');
+    expect(text).toContain('mdm.business-partner.state → erp.mdm\nmdm.site.state → erp.mdm');
     expect(text).toContain('SASL_SSL');
     expect(requestText({ ...kafka, ...TARGET, delivery: 'rabbitmq' })).toContain('amqps://broker.example.com:9093');
   });
@@ -130,8 +131,8 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
   });
 
   it('al guardar quita lo que ya no aplica y ordena las entidades', () => {
-    const draft: ConnectionDraft = { ...BOTH, consumption: 'api', datasets: [SITES, { ...ORGANIZATIONS, allFields: true }], organizations: [{ id: '1', name: 'A' }] };
-    expect(normalizedDraft(draft)).toMatchObject({ datasets: [{ entity: 'organization', fields: [] }, { entity: 'site' }], organizations: [], url: '' });
+    const draft: ConnectionDraft = { ...BOTH, consumption: 'api', datasets: [SITES, { ...PARTNERS, allFields: true }], organizations: [{ id: '1', name: 'A' }] };
+    expect(normalizedDraft(draft)).toMatchObject({ datasets: [{ entity: 'businessPartner', fields: [] }, { entity: 'site' }], organizations: [], url: '' });
   });
 
   it('solo una prueba correcta y sin pausa la deja lista', () => {
@@ -157,6 +158,9 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
   it('conserva las conexiones de antes del bróker y de las tablas, salvo las que leían de Kafka, que no tienen destino', () => {
     const { broker, ...before } = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed' };
     expect(parseBook({ connections: [before, { ...before, delivery: 'kafka' }] }).connections).toEqual([{ ...before, broker, tables: null }]);
+    // El socio de negocio se llamaba organización: conserva sus campos y su destino, pero sus tablas hay que volver a crearlas.
+    const old = { ...before, datasets: [{ ...PARTNERS, entity: 'organization' }, SITES], broker: { ...BROKER, separate: true, destinations: { organization: 'a', site: 'b' } }, tables: { target: EMPTY_DATABASE, createdAt: 'T' } };
+    expect(parseBook({ connections: [old] }).connections).toEqual([{ ...old, datasets: [PARTNERS, SITES], broker: { ...old.broker, destinations: { businessPartner: 'a', site: 'b' } }, tables: { target: EMPTY_DATABASE, createdAt: null } }]);
     // Unas tablas que no cumplen la forma se olvidan; la conexión sigue.
     expect(parseBook({ connections: [{ ...before, broker, tables: { target: 'x' } }] }).connections[0]?.tables).toBeNull();
     expect(parseBook({ connections: [{ ...before, broker: { ...BROKER, mechanism: 'NINGUNO' } }] }).connections).toEqual([]);

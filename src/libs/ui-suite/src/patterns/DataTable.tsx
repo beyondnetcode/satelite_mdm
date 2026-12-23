@@ -143,7 +143,7 @@ export function EmptyCell() {
   );
 }
 
-/** Fecha y hora en una sola línea, «dd/mm/aaaa hh:mm», sin partir y con cifras tabulares: la fila mide 48 dp (D-994 §4). */
+/** Fecha y hora en una sola línea, en la región y la zona del navegador, sin partir y con cifras tabulares: la fila mide 48 dp (D-994 §4). */
 export function DateTimeCell({ instant }: { readonly instant: string }) {
   return <span className="whitespace-nowrap tabular-nums">{formatDateTime(instant)}</span>;
 }

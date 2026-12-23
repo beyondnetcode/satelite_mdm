@@ -348,7 +348,7 @@ describe('P-MDM-02 y rutas de MDM', () => {
     // IMPORTADORA-ORIENTE: la archivada de los datos de ejemplo.
     renderMdm({ path: `/mdm/organizaciones/${mockUuid('b0000000', 24)}` });
     expect(await screen.findByRole('heading', { level: 1, name: 'IMPORTADORA-ORIENTE' })).toBeInTheDocument();
-    expect(screen.getByText(/^Organización archivada el .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)?\. Se muestra en solo lectura\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Organización archivada el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?; se muestra en solo lectura\.$/)).toBeInTheDocument();
   });
 
   it('/mdm lleva a Organizaciones y una dirección desconocida es el 404 de MDM', async () => {

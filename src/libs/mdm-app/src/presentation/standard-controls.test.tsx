@@ -32,6 +32,7 @@ const LISTS: ReadonlyArray<readonly [path: string, title: string, label: string]
   ['/mdm/sistemas-externos', 'Sistemas', LOCAL],
   ['/mdm/categorias-de-servicio', 'Categorías de servicio', LOCAL],
   ['/mdm/unidades-de-medida', 'Unidades de medida', LOCAL],
+  ['/mdm/monedas', 'Monedas', LOCAL],
   ['/mdm/afectaciones-igv', 'Afectaciones IGV', LOCAL],
   ['/mdm/detracciones', 'Detracciones', LOCAL],
   ['/mdm/tipos-de-operacion', 'Tipos de operación', LOCAL],

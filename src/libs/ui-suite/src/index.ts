@@ -57,6 +57,8 @@ export {
   formatShortDateTime,
   formatDateTimeWithSeconds,
   formatTimeWithSeconds,
+  formatTime,
+  localDay,
   formatInstant,
   INVALID_INSTANT_TEXT,
   type InstantFormatOptions,

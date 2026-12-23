@@ -8,6 +8,7 @@ import type {
   ContainerType,
   Correspondence,
   Country,
+  Currency,
   DangerousGoodsClass,
   DangerousGoodsDivision,
   DetractionCode,
@@ -22,6 +23,7 @@ import type {
   OperationType,
   Party,
   PartyRelationship,
+  PartyRole,
   PartyRoleType,
   PartySummary,
   Place,
@@ -66,7 +68,7 @@ export type FieldKind = `${'text' | 'number' | 'flag' | 'texts' | 'objects' | 'o
 type Hidden = 'id' | 'version' | 'redactedFields' | 'redactedSchemes' | `${string}By`;
 type FieldsOf<T> = { readonly [K in Exclude<keyof T & string, Hidden>]: KindOf<T[K]> };
 
-export const AREAS = ['parties', 'locations', 'trade', 'services', 'settings'] as const;
+export const AREAS = ['parties', 'roles', 'locations', 'trade', 'services', 'settings'] as const;
 export type Area = (typeof AREAS)[number];
 
 interface EntityDefinition<T> {
@@ -75,14 +77,16 @@ interface EntityDefinition<T> {
   readonly resource: string;
   /** Nombre de su modelo en los ejemplos de código; de él salen el nombre de su evento y el de su tabla. */
   readonly model: string;
-  /** Sus registros pertenecen a una organización: el filtro de organizaciones la acota. */
+  /** Sus registros pertenecen a un socio de negocio: el filtro de socios la acota. */
   readonly ofOrganization: boolean;
+  /** Código del rol cuyos titulares vigentes entrega; `null` si no es la vista de un rol. */
+  readonly role: string | null;
   readonly fields: FieldsOf<T>;
 }
 
 type Names = readonly [area: Area, resource: string, model: string];
 
-const entity = <T>([area, resource, model]: Names, fields: FieldsOf<T>, ofOrganization = false): EntityDefinition<T> => ({ area, resource, model, ofOrganization, fields });
+const entity = <T>([area, resource, model]: Names, fields: FieldsOf<T>, ofOrganization = false): EntityDefinition<T> => ({ area, resource, model, ofOrganization, role: null, fields });
 
 const CREATED = { createdAt: 'text', updatedAt: 'text?' } as const;
 const CREATED_OPTIONAL = { createdAt: 'text?', updatedAt: 'text?' } as const;
@@ -90,22 +94,36 @@ const CATALOG_ITEM = { code: 'text', name: 'text', description: 'text?', isActiv
 const LOGISTICS_ITEM = { code: 'text', name: 'text', validFrom: 'text?', validTo: 'text?', status: 'text', seeded: 'flag', firstActivatedAt: 'text?' } as const;
 const TAX_ITEM = { ...CATALOG_ITEM, countryCode: 'text', officialCode: 'text', seeded: 'flag', firstActivatedAt: 'text?' } as const;
 
-/** Las sedes son una entidad propia: no se repiten dentro de la organización. */
-type Organization = Omit<Party, 'establishments'> & Pick<PartySummary, 'primaryIdentifier' | 'currentRoleTypeCodes'>;
+/** Las sedes son una entidad propia: no se repiten dentro del socio de negocio. */
+type BusinessPartner = Omit<Party, 'establishments'> & Pick<PartySummary, 'primaryIdentifier' | 'currentRoleTypeCodes'>;
+
+/** Un socio de negocio visto desde uno de sus roles: sus datos y la vigencia de ese rol, sin los demás. */
+type PartnerInRole = Omit<BusinessPartner, 'roles' | 'currentRoleTypeCodes' | 'businessUnits'> & {
+  readonly roleValidFrom: PartyRole['validFrom'];
+  readonly roleValidTo: PartyRole['validTo'];
+};
+
+const PARTNER = { code: 'text', type: 'text', legalName: 'text', tradeName: 'text?', status: 'text', primaryIdentifier: 'object?', identifiers: 'objects', location: 'object?' } as const;
+
+/**
+ * Cada rol del socio de negocio se entrega como una entidad propia (D-067), con su evento y su tabla. Es una vista, no otro maestro
+ * (ADR-0264): su identificador es el del socio, así que quien es cliente y proveedor lleva el mismo en las dos.
+ */
+const partnerRole = (role: string, model: string): EntityDefinition<PartnerInRole> => ({
+  area: 'roles',
+  resource: `parties?roleTypeCode=${role}`,
+  model,
+  ofOrganization: true,
+  role,
+  fields: { ...PARTNER, roleValidFrom: 'text', roleValidTo: 'text?', ...CREATED },
+});
 
 export const CATALOG = {
-  organization: entity<Organization>(['parties', 'parties', 'Organization'], {
-    code: 'text',
-    type: 'text',
-    legalName: 'text',
-    tradeName: 'text?',
-    status: 'text',
-    primaryIdentifier: 'object?',
-    identifiers: 'objects',
+  businessPartner: entity<BusinessPartner>(['parties', 'parties', 'BusinessPartner'], {
+    ...PARTNER,
     currentRoleTypeCodes: 'texts',
     roles: 'objects',
     businessUnits: 'objects',
-    location: 'object?',
     ...CREATED,
   }, true),
   site: entity<Establishment>(['parties', 'establishments', 'Site'], {
@@ -191,6 +209,23 @@ export const CATALOG = {
     ...CREATED,
   }, true),
 
+  // Los roles de la carga inicial de MDM. La institución portuaria ya es una entidad, con su puerto; los roles que cree un tenant viajan en
+  // `currentRoleTypeCodes` del socio de negocio (G-728).
+  customer: partnerRole('CUSTOMER', 'Customer'),
+  supplier: partnerRole('SUPPLIER', 'Supplier'),
+  carrier: partnerRole('CARRIER', 'Carrier'),
+  customsBroker: partnerRole('CUSTOMS_BROKER', 'CustomsBroker'),
+  shippingAgent: partnerRole('SHIPPING_AGENT', 'ShippingAgent'),
+  internalCompany: partnerRole('INTERNAL_COMPANY', 'InternalCompany'),
+  freightForwarder: partnerRole('FREIGHT_FORWARDER', 'FreightForwarder'),
+  consignee: partnerRole('CONSIGNEE', 'Consignee'),
+  consignor: partnerRole('CONSIGNOR', 'Consignor'),
+  notifyParty: partnerRole('NOTIFY_PARTY', 'NotifyParty'),
+  exporter: partnerRole('EXPORTER', 'Exporter'),
+  importer: partnerRole('IMPORTER', 'Importer'),
+  warehouseKeeper: partnerRole('WAREHOUSE_KEEPER', 'WarehouseKeeper'),
+  shippingLine: partnerRole('SHIPPING_LINE', 'ShippingLine'),
+
   country: entity<Omit<Country, 'placeId'>>(['locations', 'geo/countries', 'Country'], {
     alpha2: 'text',
     alpha3: 'text',
@@ -203,6 +238,7 @@ export const CATALOG = {
     validTo: 'text?',
     codes: 'objects',
     territorialSchema: 'object',
+    region: 'object?',
     ...CREATED,
   }),
   place: entity<Place>(['locations', 'geo/places', 'Place'], {
@@ -379,11 +415,12 @@ export const CATALOG = {
     createdAt: 'text',
   }, true),
   serviceCategory: entity<ServiceCatalogEntry>(['services', 'catalogs/service-categories', 'ServiceCategory'], CATALOG_ITEM),
-  unitOfMeasure: entity<UnitOfMeasure>(['services', 'catalogs/units-of-measure', 'UnitOfMeasure'], { ...CATALOG_ITEM, unEce20Code: 'text?', sunatCode: 'text?' }),
+  unitOfMeasure: entity<UnitOfMeasure>(['services', 'catalogs/units-of-measure', 'UnitOfMeasure'], { ...CATALOG_ITEM, unEce20Code: 'text?', sunatCode: 'text?', dimension: 'text?', measurementSystem: 'text?', conversion: 'object?' }),
   taxAffectationType: entity<TaxAffectationType>(['services', 'catalogs/tax-affectation-types', 'TaxAffectationType'], TAX_ITEM),
   detractionCode: entity<DetractionCode>(['services', 'catalogs/detraction-codes', 'DetractionCode'], { ...TAX_ITEM, ratePercent: 'number?', rates: 'objects' }),
   additionalDataProfile: entity<ServiceCatalogEntry>(['services', 'catalogs/additional-data-profiles', 'AdditionalDataProfile'], CATALOG_ITEM),
 
+  currency: entity<Currency>(['settings', 'catalogs/currencies', 'Currency'], { code: 'text', numericCode: 'text', name: 'text', minorUnits: 'number', isActive: 'flag' }),
   roleType: entity<PartyRoleType>(['settings', 'catalogs/party-role-types', 'RoleType'], {
     ...CATALOG_ITEM,
     unEdifact3035Code: 'text?',
@@ -456,15 +493,20 @@ export function fieldKind(id: Entity, field: DatasetField): FieldKind {
 /** Qué es un texto con forma propia: un instante (`2026-12-22T10:00:00Z`) o una fecha civil (`2026-12-22`). */
 export type TextFormat = 'instant' | 'date';
 
-/** Sale del nombre del campo, como lo fija el contrato: `…At` es un instante; `validFrom`, `validTo` y `…On`, fechas. */
+/** Sale del nombre del campo, como lo fija el contrato: `…At` es un instante; `validFrom`, `validTo` (también los del rol) y `…On`, fechas. */
 export function textFormat(field: DatasetField): TextFormat | null {
   if (field.endsWith('At')) return 'instant';
-  return /^valid(From|To)$|On$|^asOf$/.test(field) ? 'date' : null;
+  return /^(valid|roleValid)(From|To)$|On$|^asOf$/.test(field) ? 'date' : null;
 }
 
 /** Su nombre en topics y colas, siempre en inglés: el de su modelo en minúsculas y con guiones (`filling-site`). */
 export function entityTopic(id: Entity): string {
   return CATALOG[id].model.replaceAll(/(?<=[a-z\d])(?=[A-Z])/g, '-').toLowerCase();
+}
+
+/** El modelo de MDM del que sale cada registro y cuyo identificador lleva: el de un rol es el socio de negocio. */
+export function parentModel(id: Entity): string {
+  return CATALOG[id].role === null ? CATALOG[id].model : CATALOG.businessPartner.model;
 }
 
 /** El tipo de su evento: el estado completo del registro tras cada cambio (PADR-SSM-008). */

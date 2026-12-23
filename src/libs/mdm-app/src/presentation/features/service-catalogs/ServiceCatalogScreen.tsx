@@ -15,6 +15,7 @@ import {
   useDocumentTitle,
   useSnackbar,
   useWindowSizeClass,
+  intlLocale,
   viewPreferenceKey,
   type CollectionColumn,
   type MenuItem,
@@ -26,6 +27,7 @@ import { useCallback, useRef, useState } from 'react';
 import type { ServiceCatalogCache } from '../../../application/service-catalog-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { toggleOf, type ServiceCatalogItem, type ServiceCatalogKind, type ServiceCatalogToggle } from '../../../domain/service-catalog-form.ts';
+import { equivalenceOf } from '../../../domain/unit-measure.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
 import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
@@ -53,6 +55,13 @@ function menuSelector(kind: ServiceCatalogKind, code: string): string {
 /** Los códigos UN/ECE y SUNAT de una unidad; `null` en una categoría. */
 function unitCodes(item: ServiceCatalogItem): { readonly unEce20Code: string | null; readonly sunatCode: string | null } | null {
   return 'unEce20Code' in item ? { unEce20Code: item.unEce20Code, sunatCode: item.sunatCode } : null;
+}
+
+/** «0,45359237 kg · Imperial»: a cuánto equivale la unidad y de qué sistema es (D-068); `null` en una categoría. */
+function unitEquivalence(item: ServiceCatalogItem): string | null {
+  if (!('conversion' in item)) return null;
+  const system = item.measurementSystem === null ? null : STATE.systems[item.measurementSystem];
+  return [equivalenceOf(item, intlLocale()), system].filter((part) => part !== null).join(' · ') || STATE.noEquivalence;
 }
 
 const toggleLabel = (): Readonly<Record<ServiceCatalogToggle, string>> => ({ activate: C.activate, deactivate: C.deactivate });
@@ -113,6 +122,7 @@ function ServiceCatalogTable<T extends ServiceCatalogItem>({
     { id: 'name', label: COLUMNS.name, primary: true, render: (item) => item.name },
     ...(units
       ? [
+          { id: 'equivalence', label: COLUMNS.equivalence, cellClassName: 'whitespace-nowrap', render: (item: T) => unitEquivalence(item) },
           { id: 'unEce20Code', label: COLUMNS.unEce20Code, cellClassName: 'whitespace-nowrap', render: (item: T) => unitCodes(item)?.unEce20Code ?? C.noCode },
           { id: 'sunatCode', label: COLUMNS.sunatCode, cellClassName: 'whitespace-nowrap', render: (item: T) => unitCodes(item)?.sunatCode ?? C.noCode },
         ]
@@ -153,7 +163,7 @@ function ServiceCatalogCards<T extends ServiceCatalogItem>({ items, kind, texts,
               </span>
               {codes !== null && (
                 <span className="text-body-medium text-on-surface-variant">
-                  {`${COLUMNS.unEce20Code} ${codes.unEce20Code ?? C.noCode} · ${COLUMNS.sunatCode} ${codes.sunatCode ?? C.noCode}`}
+                  {`${COLUMNS.equivalence} ${unitEquivalence(item) ?? STATE.noEquivalence} · ${COLUMNS.unEce20Code} ${codes.unEce20Code ?? C.noCode} · ${COLUMNS.sunatCode} ${codes.sunatCode ?? C.noCode}`}
                 </span>
               )}
               <ServiceCatalogStatusTag isActive={item.isActive} />
@@ -207,6 +217,7 @@ function ServiceCatalogDetails({ item, kind, onClose }: { readonly item: Service
     ...(codes === null
       ? []
       : [
+          { label: COLUMNS.equivalence, value: unitEquivalence(item) ?? STATE.noEquivalence },
           { label: COLUMNS.unEce20Code, value: codes.unEce20Code ?? C.noCode },
           { label: COLUMNS.sunatCode, value: codes.sunatCode ?? C.noCode },
         ]),

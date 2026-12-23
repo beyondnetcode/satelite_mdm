@@ -26,6 +26,7 @@ const COUNTRY: Country = {
   validTo: null,
   codes: [],
   territorialSchema: { declared: true, levelCount: 3, usesPostalCode: true, version: 1 },
+  region: null,
 };
 
 const SCHEMA: TerritorialSchema = {

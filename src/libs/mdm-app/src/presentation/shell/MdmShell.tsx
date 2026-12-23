@@ -14,6 +14,7 @@ import { ROLE_TYPE_TEXTS } from '../features/role-types/texts.ts';
 import { CONTACT_TYPE_TEXTS } from '../features/contact-types/texts.ts';
 import { BUSINESS_UNIT_TEXTS } from '../features/business-units/texts.ts';
 import { RELATIONSHIP_KIND_TEXTS } from '../features/relationship-kinds/texts.ts';
+import { CURRENCY_TEXTS } from '../features/currencies/texts.ts';
 import { SERVICE_CATALOG_TEXTS } from '../features/service-catalogs/texts.ts';
 import { OPERATION_TYPE_PAGE_TEXTS } from '../features/operation-types/texts.ts';
 import { CONTAINER_PAGE_TEXTS } from '../features/containers/texts.ts';
@@ -48,6 +49,7 @@ import {
   SERVICE_CATEGORIES_PATH,
   SERVICES_PATH,
   UNITS_OF_MEASURE_PATH,
+  CURRENCIES_PATH,
   TAX_AFFECTATION_TYPES_PATH,
   CONFIGURATION_PATH,
   CONNECTIONS_PATH,
@@ -137,6 +139,8 @@ function destinations(): readonly SystemEntry[] {
         { path: EXTERNAL_SYSTEMS_PATH, label: EXTERNAL_SYSTEM_TEXTS.title, icon: 'apps' },
         // Catálogos de geografía: «Esquemas de código» y «Fuentes y licencias» (P-GEO-14 y P-GEO-15, UX-MDM-002 §4.1).
         // Sus direcciones viven bajo Geografía; el riel marca activo el destino más específico.
+        // «Monedas» (D-068): dato maestro multipaís; cada país declara las suyas en su ficha.
+        { path: CURRENCIES_PATH, label: CURRENCY_TEXTS.title, icon: 'receipt_long' },
         { path: CODE_SCHEMES_PATH, label: CODE_SCHEME_TEXTS.title, icon: 'view_column' },
         { path: GEO_SOURCES_PATH, label: SOURCE_TEXTS.title, icon: 'storage' },
       ],
