@@ -13,4 +13,6 @@ public static class AuditActions
     public const string BranchDeactivated = "branch.deactivated";
     public const string BranchReactivated = "branch.reactivated";
     public const string BranchClosed = "branch.closed";
+    public const string CountryRegionDeclared = "country_region.declared";
+    public const string CountryRegionChanged = "country_region.changed";
 }

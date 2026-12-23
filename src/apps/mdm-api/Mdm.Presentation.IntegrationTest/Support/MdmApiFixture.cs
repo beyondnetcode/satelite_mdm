@@ -48,7 +48,7 @@ public sealed class MdmApiFixture : IAsyncLifetime
             sequence = Interlocked.Increment(ref _sequence),
             code = "T" + tenant.ToString("N")[..12].ToUpperInvariant(),
             name = "Tenant " + tenant,
-            type = "EXTERNAL",
+            type = OperativeTenantDirectory.TypeOf(tenant),
             status,
             entitlements = entitlements.Length == 0 ? ["MDM"] : entitlements,
         });
@@ -67,6 +67,7 @@ public sealed class MdmApiFixture : IAsyncLifetime
             await MdmDatabaseMigrator.MigrateAsync(_factory.Services);
             await ProjectTenantAsync(TestJwtIssuer.TenantA);
             await ProjectTenantAsync(TestJwtIssuer.TenantB);
+            await ProjectTenantAsync(TestJwtIssuer.InternalTenant);
             IsAvailable = true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

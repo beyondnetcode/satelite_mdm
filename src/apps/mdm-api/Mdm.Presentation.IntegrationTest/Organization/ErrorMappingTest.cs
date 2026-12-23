@@ -18,6 +18,8 @@ public sealed class ErrorMappingTest
         { ApplicationErrors.UserRequired, 401, "auth.user_required" },
         { DomainErrors.Tenant.NotFound, 404, "common.not_found" },
         { DomainErrors.Tenant.BranchNotFound, 404, "common.not_found" },
+        { DomainErrors.Geography.CountryNotFound, 404, "common.not_found" },
+        { DomainErrors.Validation.UnknownCurrency, 400, "validation.failed" },
         { DomainErrors.Tenant.CodeNotUnique, 409, "tenant.code_not_unique" },
         { DomainErrors.Tenant.BranchCodeNotUnique, 409, "branch.code_not_unique" },
         { DomainErrors.Tenant.ParentArchived, 409, "tenant.parent_archived" },
@@ -58,6 +60,9 @@ public sealed class ErrorMappingTest
     [Theory]
     [InlineData("validation.name_required", "name")]
     [InlineData("validation.page_size_invalid", "pageSize")]
+    [InlineData("validation.unknown_currency", "currencyCodes")]
+    [InlineData("validation.unknown_time_zone", "timeZones")]
+    [InlineData("validation.unknown_locale", "formatLocale")]
     [InlineData("validation.regla_futura", "request")]
     public void El_campo_de_validacion_sale_de_una_tabla(string error, string field)
     {

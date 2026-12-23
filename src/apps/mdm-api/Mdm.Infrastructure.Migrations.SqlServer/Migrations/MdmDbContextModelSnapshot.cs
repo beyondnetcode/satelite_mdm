@@ -102,10 +102,13 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<Guid?>("BranchId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("datetimeoffset(3)");
 
-                    b.Property<Guid>("OrganizationId")
+                    b.Property<Guid?>("OrganizationId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Reason")
@@ -118,10 +121,17 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("PK_AuditEntries");
 
+                    b.HasIndex("CountryId", "OccurredAt")
+                        .HasDatabaseName("IX_AuditEntries_CountryId_OccurredAt")
+                        .HasFilter("[CountryId] IS NOT NULL");
+
                     b.HasIndex("TenantId", "OrganizationId", "OccurredAt")
                         .HasDatabaseName("IX_AuditEntries_TenantId_OrganizationId_OccurredAt");
 
-                    b.ToTable("AuditEntries", "mdm");
+                    b.ToTable("AuditEntries", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_AuditEntries_Subject", "([OrganizationId] IS NOT NULL AND [CountryId] IS NULL) OR ([OrganizationId] IS NULL AND [CountryId] IS NOT NULL AND [BranchId] IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.BranchLifecycleEntryRecord", b =>
@@ -167,6 +177,282 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.ToTable("BranchLifecycleEntries", "mdm", t =>
                         {
                             t.HasCheckConstraint("CK_BranchLifecycleEntries_EpisodeId", "[EpisodeId] IN (1, 2, 3, 4)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Alpha2")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Alpha3")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EnglishName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("NumericCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("OfficialName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Countries");
+
+                    b.HasIndex("Alpha2")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Countries_Alpha2");
+
+                    b.HasIndex("Alpha3")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Countries_Alpha3");
+
+                    b.HasIndex("NumericCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Countries_NumericCode");
+
+                    b.ToTable("Countries", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_Countries_StatusId", "[StatusId] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_Countries_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
+
+                            t.HasCheckConstraint("CK_Countries_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRegionCurrencyRecord", b =>
+                {
+                    b.Property<Guid>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CurrencyCode")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("Position")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("CountryId", "CurrencyCode")
+                        .HasName("PK_CountryRegionCurrencies");
+
+                    b.HasIndex("CurrencyCode")
+                        .HasDatabaseName("IX_CountryRegionCurrencies_CurrencyCode");
+
+                    b.ToTable("CountryRegionCurrencies", "mdm_geo");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRegionRecord", b =>
+                {
+                    b.Property<Guid>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte>("ClockCycleId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FormatLocale")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(35)");
+
+                    b.Property<byte>("MeasurementSystemId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("WeekStart")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("CountryId")
+                        .HasName("PK_CountryRegions");
+
+                    b.ToTable("CountryRegions", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_CountryRegions_ClockCycleId", "[ClockCycleId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_CountryRegions_MeasurementSystemId", "[MeasurementSystemId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_CountryRegions_Version", "[Version] >= 1");
+
+                            t.HasCheckConstraint("CK_CountryRegions_WeekStart", "[WeekStart] IN (1, 6, 7)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRegionTimeZoneRecord", b =>
+                {
+                    b.Property<Guid>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TimeZone")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("Position")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("CountryId", "TimeZone")
+                        .HasName("PK_CountryRegionTimeZones");
+
+                    b.ToTable("CountryRegionTimeZones", "mdm_geo");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CurrencyRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("MinorUnits")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("NumericCode")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Currencies");
+
+                    b.HasAlternateKey("Code")
+                        .HasName("AK_Currencies_Code");
+
+                    b.HasIndex("NumericCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Currencies_NumericCode");
+
+                    b.ToTable("Currencies", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_Currencies_MinorUnits", "[MinorUnits] <= 4");
+
+                            t.HasCheckConstraint("CK_Currencies_Version", "[Version] >= 1");
                         });
                 });
 
@@ -327,6 +613,92 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.UnitOfMeasureRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte?>("DimensionId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal?>("Factor")
+                        .HasPrecision(28, 15)
+                        .HasColumnType("decimal(28,15)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<byte?>("MeasurementSystemId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("ReferenceUnEce20Code")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("SunatCode")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<string>("UnEce20Code")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_UnitsOfMeasure");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_UnitsOfMeasure_Code");
+
+                    b.ToTable("UnitsOfMeasure", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_UnitsOfMeasure_Conversion", "([Factor] IS NULL AND [ReferenceUnEce20Code] IS NULL) OR ([Factor] > 0 AND [ReferenceUnEce20Code] IS NOT NULL AND [DimensionId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_UnitsOfMeasure_DimensionId", "[DimensionId] IS NULL OR [DimensionId] IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_UnitsOfMeasure_MeasurementSystemId", "[MeasurementSystemId] IS NULL OR [MeasurementSystemId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_UnitsOfMeasure_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.BranchLifecycleEntryRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", null)
@@ -342,6 +714,44 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_BranchLifecycleEntries_TenantId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRegionCurrencyRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CountryRegionRecord", null)
+                        .WithMany("Currencies")
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CountryRegionCurrencies_CountryId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CurrencyRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CurrencyCode")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CountryRegionCurrencies_CurrencyCode");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRegionRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CountryRecord", null)
+                        .WithOne("Region")
+                        .HasForeignKey("Mdm.Infrastructure.Persistence.Records.CountryRegionRecord", "CountryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CountryRegions_CountryId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRegionTimeZoneRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CountryRegionRecord", null)
+                        .WithMany("TimeZones")
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CountryRegionTimeZones_CountryId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", b =>
@@ -371,6 +781,18 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Tenants_tenant_TenantId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRecord", b =>
+                {
+                    b.Navigation("Region");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRegionRecord", b =>
+                {
+                    b.Navigation("Currencies");
+
+                    b.Navigation("TimeZones");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>

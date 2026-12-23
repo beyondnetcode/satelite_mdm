@@ -64,6 +64,35 @@ public sealed class AislamientoYAuditoriaTest
     }
 
     [Fact]
+    public void Una_tabla_sin_filtro_de_tenant_solo_puede_ser_de_la_plataforma_o_de_la_proyeccion()
+    {
+        // D-069: quien añada una tabla con datos de un tenant y olvide el filtro lo descubre aquí.
+        using var context = ContextFor(TenantA);
+
+        var unfiltered = context.GetService<IDesignTimeModel>().Model.GetEntityTypes()
+            .Where(e => e.GetDeclaredQueryFilters().Count == 0)
+            .Select(e => e.ClrType)
+            .Where(t => t.Namespace == typeof(TenantRecord).Namespace)
+            .ToList();
+
+        unfiltered.Should().NotBeEmpty().And.OnlyContain(t => typeof(IPlatformRecord).IsAssignableFrom(t));
+    }
+
+    [Theory]
+    [InlineData(typeof(CurrencyRecord))]
+    [InlineData(typeof(CountryRecord))]
+    [InlineData(typeof(CountryRegionRecord))]
+    [InlineData(typeof(UnitOfMeasureRecord))]
+    public void Los_datos_de_la_plataforma_no_llevan_tenant(Type record)
+    {
+        using var context = ContextFor(TenantA);
+        var entity = context.GetService<IDesignTimeModel>().Model.FindEntityType(record)!;
+
+        entity.FindProperty("TenantId").Should().BeNull();
+        entity.GetDeclaredQueryFilters().Should().BeEmpty();
+    }
+
+    [Fact]
     public void El_filtro_de_organizaciones_se_traduce_a_un_where_por_el_tenant_del_llamante()
     {
         using var context = ContextFor(TenantA);

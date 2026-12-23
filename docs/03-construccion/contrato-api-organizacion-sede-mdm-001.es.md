@@ -189,9 +189,9 @@ Content-Type: application/problem+json
 
 {
   "type": "https://httpwg.org/specs/rfc9110.html#status.412",
-  "title": "La versión de la organización cambió",
+  "title": "La versión cambió",
   "status": 412,
-  "detail": "La versión vigente no es la indicada en If-Match. Vuelve a leer la organización y reintenta.",
+  "detail": "La versión vigente no es la que indica la precondición. Vuelve a leer el recurso y reintenta.",
   "instance": "/api/v1/tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11",
   "code": "precondition.failed"
 }

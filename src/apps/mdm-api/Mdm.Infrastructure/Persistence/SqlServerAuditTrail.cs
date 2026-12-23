@@ -20,6 +20,7 @@ internal sealed class SqlServerAuditTrail(MdmDbContext dbContext, TimeProvider c
             Action = entry.Action,
             OrganizationId = entry.OrganizationId,
             BranchId = entry.BranchId,
+            CountryId = entry.CountryId,
             ActorId = entry.ActorId,
             Reason = entry.Reason,
             // datetimeoffset(3): se trunca aquí para que lo leído sea igual a lo escrito.

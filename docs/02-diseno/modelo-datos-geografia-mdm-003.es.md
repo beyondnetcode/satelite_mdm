@@ -3,14 +3,14 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Artefacto:** Modelo de Datos (lógico y físico)
 > **Identificador:** `MD-MDM-003`
 > **Fase:** 2 — Diseño y Arquitectura
 > **Alcance:** local
-> **Estado:** Borrador — modelo lógico y físico redactados; falta la migración de EF Core (Fase 3), la medición de índices y la aprobación del gate
+> **Estado:** Borrador — modelo lógico y físico redactados; construido lo multipaís (§5.2 y §5.10, [D-069](../../DECISIONS.md#decisiones-locales)); falta la migración del resto (Fase 3), la medición de índices y la aprobación del gate
 > **Deriva de:** [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) · [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local) · [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, núcleo)
 > **Contrato que lo usa:** [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) · [OpenAPI](../03-construccion/openapi-geografia-mdm-003.yaml)
 > **Normas que aplica:** [ADR-0229](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md) (`Aceptado`; un modelo por PRD, §3.6; conceptos no portables, §3.5) · [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) (`Aceptado`; esquema por contexto) · [ADR-0054](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0054-estandares-diseno-normalizacion-base-datos.es.md) (`Aceptado`; `PascalCase`, `Id`) · [ADR-0051](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0051-estrategia-motor-base-datos-empresarial.es.md) (`Aceptado`; SQL Server en .NET) · [ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md) (`Aceptado`; un agregado por transacción)
@@ -19,14 +19,14 @@
 
 ---
 
-Este modelo describe **lo que el contexto `Geography` de MDM persiste** para servir el contrato [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md). Es el modelo de datos de PRD-MDM-002 (un modelo por PRD, ADR-0229 §3.6). **Solo diseño:** la autoridad del esquema físico serán las migraciones versionadas de EF Core cuando se construya, y no se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales)).
+Este modelo describe **lo que el contexto `Geography` de MDM persiste** para servir el contrato [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md). Es el modelo de datos de PRD-MDM-002 (un modelo por PRD, ADR-0229 §3.6). **Qué está construido:** `Countries`, `Currencies`, `CountryRegions` y sus dos listas, y `mdm.UnitsOfMeasure`, por orden del propietario ([D-069](../../DECISIONS.md#decisiones-locales)); su autoridad es la migración `DatosDeReferenciaMultipais`. **El resto es solo diseño** y no se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales)).
 
 ## 1. Metadatos
 
 | Campo | Valor |
 | :--- | :--- |
 | Identificador | `MD-MDM-003` |
-| Versión | 0.1.0 |
+| Versión | 0.2.0 |
 | Estado | Borrador |
 | PRD | [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) |
 | Motor | SQL Server ([D-008](../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../GAPS.md)) |
@@ -41,7 +41,10 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 | Agregado (ADR-0098) | Tablas | Raíz y token |
 | :--- | :--- | :--- |
 | `GeoPlace` | `GeoPlaces`, `GeoPlaceNames`, `OfficialCodes`, `TradeLocationFunctions`, `GeoPlaceHistoryEntries` | `GeoPlaces.Version` |
-| `CountryTerritorialSchema` | `Countries`, `CountryTerritorialLevels` | `Countries.Version` |
+| `Country` (identidad ISO) | `Countries` | `Countries.Version` |
+| `CountryRegion` | `CountryRegions`, `CountryRegionCurrencies`, `CountryRegionTimeZones` | `CountryRegions.Version` |
+| `Currency` | `Currencies` | `Currencies.Version` |
+| `CountryTerritorialSchema` | `CountryTerritorialSchemas`, `CountryTerritorialLevels` | `CountryTerritorialSchemas.Version` |
 | `CodeScheme` | `CodeSchemes` | `CodeSchemes.Version` |
 | `CodeCorrespondence` | `CodeCorrespondences` | `CodeCorrespondences.Version` |
 | `Succession` | `Successions`, `SuccessionParticipants`, `SuccessionAddressReviews` | `Successions.Version` |
@@ -71,8 +74,13 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 
 ```mermaid
 erDiagram
-    GeoPlaces ||--o| Countries : "política del país"
-    Countries ||--o{ CountryTerritorialLevels : "escalera"
+    GeoPlaces ||--o| Countries : "es el país"
+    Countries ||--o| CountryTerritorialSchemas : "política territorial"
+    CountryTerritorialSchemas ||--o{ CountryTerritorialLevels : "escalera"
+    Countries ||--o| CountryRegions : "configuración regional"
+    CountryRegions ||--|{ CountryRegionCurrencies : "monedas en uso"
+    Currencies ||--o{ CountryRegionCurrencies : "moneda"
+    CountryRegions ||--|{ CountryRegionTimeZones : "zonas horarias"
     CodeSchemes ||--o{ CountryTerritorialLevels : "esquema canónico del nivel"
     GeoPlaces ||--o{ GeoPlaces : "padre de"
     GeoPlaces ||--o{ GeoPlaceNames : "nombres"
@@ -113,9 +121,42 @@ erDiagram
     }
     Countries {
         uniqueidentifier Id PK
-        char Alpha2
+        char Alpha2 UK
+        char Alpha3 UK
+        char NumericCode UK
+        nvarchar OfficialName
+        bigint Version
+    }
+    CountryTerritorialSchemas {
+        uniqueidentifier CountryId PK
         bit UsesPostalCode
         nvarchar PostalCodePattern
+        bigint Version
+    }
+    CountryRegions {
+        uniqueidentifier CountryId PK
+        varchar FormatLocale
+        tinyint MeasurementSystemId
+        tinyint WeekStart
+        tinyint ClockCycleId
+        bigint Version
+    }
+    CountryRegionCurrencies {
+        uniqueidentifier CountryId PK
+        char CurrencyCode PK
+        tinyint Position
+    }
+    CountryRegionTimeZones {
+        uniqueidentifier CountryId PK
+        varchar TimeZone PK
+        tinyint Position
+    }
+    Currencies {
+        uniqueidentifier Id PK
+        char Code UK
+        char NumericCode UK
+        tinyint MinorUnits
+        bit IsActive
         bigint Version
     }
     CountryTerritorialLevels {
@@ -234,7 +275,11 @@ erDiagram
 | Tabla | Propósito | Clave de negocio | Clave técnica |
 | :--- | :--- | :--- | :--- |
 | `GeoPlaces` | Un lugar por unidad territorial: país, división, localidad o lugar de comercio (MDM-002 D3, D7) | Código canónico vigente; `Path` | `Id` |
-| `Countries` | Política territorial del país: raíz del agregado `CountryTerritorialSchema` (MDM-002 D2, D8) | `Alpha2` | `Id` = `GeoPlaces.Id` del país (1:1) |
+| `Countries` | Identidad ISO 3166-1 del país | `Alpha2`; `Alpha3`; `NumericCode` | `Id` = `GeoPlaces.Id` del país (1:1) cuando exista `GeoPlaces` |
+| `CountryRegions` | Configuración regional del país: formato, medidas, semana y reloj (D-068) | — | `CountryId` (1:1) |
+| `CountryRegionCurrencies` · `CountryRegionTimeZones` | Monedas y zonas horarias del país, en orden de preferencia | (`CountryId`, `CurrencyCode`) · (`CountryId`, `TimeZone`) | Compuesta |
+| `Currencies` | Monedas de ISO 4217 (D-068) | `Code` | `Id` |
+| `CountryTerritorialSchemas` | Política territorial del país (MDM-002 D2, D8) | — | `CountryId` (1:1) |
 | `CountryTerritorialLevels` | Niveles de la escalera del país | (`CountryId`, `LevelOrder`) | `Id` |
 | `GeoPlaceNames` | Nombres oficiales, alternativos, transliterados e históricos por idioma (RF-GEO-018) | (`GeoPlaceId`, `LanguageCode`, `Kind`, `NormalizedName`) vigente | `Id` |
 | `CodeSchemes` | Catálogo de esquemas de código (MDM-002 D4) | `Code` | `Id` |
@@ -286,24 +331,31 @@ Todas las tablas en `mdm_geo`. **Columnas transversales** (se omiten en cada tab
 
 `UsableInTradeDocuments` **no** se guarda: se deriva de `Status`, `UneceStatus` y las funciones (contrato §3.6), para que no diverja.
 
-### 5.2 `Countries` y `CountryTerritorialLevels`
+### 5.2 `Countries`, `CountryTerritorialSchemas` y `CountryTerritorialLevels`
+
+`Countries` está construida; las otras dos, no.
 
 | Tabla | Columna | Tipo | Nulo | Regla |
 | :--- | :--- | :--- | :--- | :--- |
-| `Countries` | `Id` | `uniqueidentifier` | No | PK y FK a `GeoPlaces(Id)` de tipo `Country` |
-| | `Alpha2` | `char(2)` BIN2 | No | Copia del código `ISO-3166-1-A2` canónico, para la ruta `/countries/{countryCode}` |
+| `Countries` | `Id` | `uniqueidentifier` | No | PK. Será FK a `GeoPlaces(Id)` de tipo `Country` cuando exista esa tabla: el lugar tomará el mismo `Id` |
+| | `Alpha2` · `Alpha3` · `NumericCode` | `char(2)` · `char(3)` · `char(3)` BIN2 | No | ISO 3166-1, cada uno único. `Alpha2` es el de la ruta `/countries/{countryCode}` |
+| | `OfficialName` · `EnglishName` | `nvarchar(200)` CI_AS | No · Sí | — |
+| | `StatusId` | `tinyint` | No | 1 `Active`, 2 `Inactive`, 3 `Historical` (`CK_Countries_StatusId`) |
+| | `ValidFrom` · `ValidTo` | `date` | Sí | `CK_Countries_Validity`. Nulo si no se conoce: no se inventa |
+| | `Version` | `bigint` | No | Token de concurrencia (`CK_Countries_Version`) |
+| `CountryTerritorialSchemas` | `CountryId` | `uniqueidentifier` | No | PK y FK a `Countries(Id)` |
 | | `UsesPostalCode` | `bit` | No | — |
-| | `PostalCodePattern` | `nvarchar(200)` | Sí | Obligatorio si `UsesPostalCode = 1` (`CK_Countries_PostalPattern`) |
+| | `PostalCodePattern` | `nvarchar(200)` | Sí | Obligatorio si `UsesPostalCode = 1` (`CK_CountryTerritorialSchemas_PostalPattern`) |
 | | `Version` | `bigint` | No | Token del agregado `CountryTerritorialSchema` |
 | `CountryTerritorialLevels` | `Id` | `uniqueidentifier` | No | PK |
-| | `CountryId` | `uniqueidentifier` | No | FK a `Countries(Id)` |
+| | `CountryId` | `uniqueidentifier` | No | FK a `CountryTerritorialSchemas(CountryId)` |
 | | `LevelOrder` | `tinyint` | No | 1 a 6 (`CK_CountryTerritorialLevels_LevelOrder`) |
 | | `CanonicalLabel` | `char(4)` | No | `ADM1` … `ADM6`; coherente con `LevelOrder` (`CK_..._CanonicalLabel`) |
 | | `LocalLabel` | `nvarchar(100)` | No | `Departamento`, `Provincia`, `Distrito` |
 | | `CanonicalSchemeId` | `uniqueidentifier` | No | FK a `CodeSchemes(Id)` |
 | | `IsAddressLevel` | `bit` | No | A lo sumo uno por país (índice único filtrado, §6) |
 
-Una fila en `Countries` existe solo cuando la escalera se declaró (CO-06 con `If-None-Match: *`); su ausencia es `geo.country.schema_not_declared`.
+En la 0.1.0 `Countries` era la política territorial y solo tenía fila si se había declarado la escalera. Un país tiene moneda y zona horaria aunque no tenga escalera, así que `Countries` pasa a ser su identidad y la política va aparte. Una fila en `CountryTerritorialSchemas` existe solo cuando la escalera se declaró (CO-06 con `If-None-Match: *`); su ausencia es `geo.country.schema_not_declared`.
 
 ### 5.3 `GeoPlaceNames`
 
@@ -448,6 +500,46 @@ Una fila en `Countries` existe solo cuando la escalera se declaró (CO-06 con `I
 
 Solo recibe `INSERT` desde el agregado; como en MDM-001 D6, la garantía es de la aplicación en esta versión.
 
+### 5.10 `Currencies`, `CountryRegions` y sus listas (construidas)
+
+| Tabla | Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- | :--- |
+| `Currencies` | `Id` | `uniqueidentifier` | No | PK |
+| | `Code` · `NumericCode` | `char(3)` BIN2 | No | ISO 4217, cada uno único. `Code` es la clave alterna `AK_Currencies_Code`, a la que apunta la configuración regional |
+| | `Name` | `nvarchar(200)` CI_AS | No | — |
+| | `MinorUnits` | `tinyint` | No | Decimales, 0 a 4 (`CK_Currencies_MinorUnits`) |
+| | `IsActive` · `Version` | `bit` · `bigint` | No | Una moneda inactiva no se ofrece, pero un país puede conservarla |
+| `CountryRegions` | `CountryId` | `uniqueidentifier` | No | PK y FK a `Countries(Id)`: como mucho una por país |
+| | `FormatLocale` | `varchar(35)` | No | Etiqueta BCP 47; la forma la comprueba el dominio |
+| | `MeasurementSystemId` | `tinyint` | No | 1 `metric`, 2 `imperial` (`CK_CountryRegions_MeasurementSystemId`) |
+| | `WeekStart` | `tinyint` | No | ISO 8601: 1 lunes, 6 sábado, 7 domingo (`CK_CountryRegions_WeekStart`) |
+| | `ClockCycleId` | `tinyint` | No | 1 `h23`, 2 `h12` (`CK_CountryRegions_ClockCycleId`) |
+| | `Version` | `bigint` | No | Token del agregado `CountryRegion`, aparte del del país |
+| `CountryRegionCurrencies` | `CountryId`, `CurrencyCode` | `uniqueidentifier`, `char(3)` BIN2 | No | PK; FK a `CountryRegions` y a `Currencies(Code)` |
+| | `Position` | `tinyint` | No | 0 es la principal |
+| `CountryRegionTimeZones` | `CountryId`, `TimeZone` | `uniqueidentifier`, `varchar(64)` BIN2 | No | PK; FK a `CountryRegions`. Nombre de la base IANA, comprobado por el dominio |
+| | `Position` | `tinyint` | No | 0 es la que se propone |
+
+- **Son datos de la plataforma** ([D-069](../../DECISIONS.md#decisiones-locales)): no llevan `TenantId` ni filtro por tenant. Los protege la autorización.
+- **`Position` no tiene índice único:** reordenar intercambia posiciones y el motor las vería repetidas a medio camino. El orden sin huecos lo garantiza el agregado, que reemplaza la lista entera.
+- **Auditoría:** cada cambio deja un asiento en `mdm.AuditEntries` con `CountryId`, en la misma transacción. `OrganizationId` pasa a admitir nulo y `CK_AuditEntries_Subject` exige exactamente uno de los dos.
+- **Carga inicial:** 14 monedas y nueve países con su configuración, insertados una sola vez por la migración con el autor `carga-inicial`. Los valores de cada país están sin confirmar ([G-729](../../GAPS.md)).
+
+### 5.11 `mdm.UnitsOfMeasure` (construida)
+
+Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contexto aún no tiene modelo de datos y nació con lo multipaís (D-068).
+
+| Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- |
+| `Id` | `uniqueidentifier` | No | PK |
+| `Code` · `Name` · `Description` | `nvarchar(50)` · `nvarchar(200)` · `nvarchar(500)` | No · No · Sí | `UX_UnitsOfMeasure_Code` |
+| `UnEce20Code` · `SunatCode` | `varchar(3)` | Sí | UN/ECE Rec. 20 y catálogo 03 de SUNAT; nulo si no hay o no se verificó |
+| `DimensionId` | `tinyint` | Sí | 1 `mass`, 2 `volume`, 3 `length`, 4 `time`, 5 `count` |
+| `MeasurementSystemId` | `tinyint` | Sí | 1 `metric`, 2 `imperial`; nulo si no es de ninguno |
+| `ReferenceUnEce20Code` · `Factor` | `varchar(3)` · `decimal(28,15)` | Sí | Van juntos o no van (`CK_UnitsOfMeasure_Conversion`). Decimal exacto; la API lo publica como texto |
+| `IsActive` · `Version` | `bit` · `bigint` | No | — |
+| `CreatedAt` · `CreatedBy` · `UpdatedAt` · `UpdatedBy` | Como las demás | **Sí** | Nulos en la carga inicial: el contrato pide no inventar la auditoría |
+
 ## 6. Índices
 
 Las PK son `PK_<Tabla>`, agrupadas sobre el `Guid` como acepta MDM-001 D3 a esta escala, salvo `GeoPlaces`, `OfficialCodes`, `GeoPlaceNames` e `ImportDiffs`, que superan las 10 000 filas con UN/LOCODE: ahí la PK es **no agrupada** y el índice agrupado va sobre la ruta de lectura (concepto no portable, §7). Todo choque con un `UX_` lo traduce la infraestructura (errores 2601 y 2627) al `code` del contrato.
@@ -460,7 +552,9 @@ Las PK son `PK_<Tabla>`, agrupadas sobre el `Guid` como acepta MDM-001 D3 a esta
 | `UX_OfficialCodes_GeoPlaceId_SchemeId_Open` | `GeoPlaceId`, `SchemeId` | `WHERE ValidTo IS NULL` | Un código abierto por esquema y lugar: `geo.code.current_exists` |
 | `UX_GeoPlaces_Path` | `Path` | — | Ruta única; es además el índice **agrupado** de `GeoPlaces` |
 | `UX_GeoPlaces_ParentId_PathSegment` | `ParentId`, `PathSegment` | `WHERE ParentId IS NOT NULL` | Segmento único entre hermanos |
-| `UX_Countries_Alpha2` | `Alpha2` | — | — |
+| `UX_Countries_Alpha2` · `UX_Countries_Alpha3` · `UX_Countries_NumericCode` | El código | — | — |
+| `AK_Currencies_Code` · `UX_Currencies_NumericCode` | El código | — | — |
+| `PK_CountryRegions` | `CountryId` | — | Dos primeras declaraciones a la vez: `precondition.failed` (412) |
 | `UX_CountryTerritorialLevels_CountryId_LevelOrder` | `CountryId`, `LevelOrder` | — | `geo.country.level_order_invalid` |
 | `UX_CountryTerritorialLevels_CountryId_AddressLevel` | `CountryId` | `WHERE IsAddressLevel = 1` | Un nivel de dirección por país |
 | `UX_GeoPlaceNames_GeoPlaceId_Language_Official_Open` | `GeoPlaceId`, `LanguageCode` | `WHERE Kind = 1 AND ValidTo IS NULL` | Un nombre oficial vigente por idioma |
@@ -492,6 +586,8 @@ Los únicos filtrados usan «abierto» (`ValidTo IS NULL`) y no «vigente hoy»:
 | `IX_PostalZonePlaces_GeoPlaceId` | `GeoPlaceId` | PZ-01 `placeId` |
 | `IX_ImportDiffs_Batch_Kind_Decision` (agrupado de la tabla: `ImportBatchId`, `Id`) | `ImportBatchId`, `DiffKind`, `RequiresDecision`, `Decision` | IM-04; `geo.import.not_reviewed` |
 | `IX_GeoPlaceHistoryEntries_Place_OccurredAt` | `GeoPlaceId`, `OccurredAt` | PL-11 |
+| `IX_CountryRegionCurrencies_CurrencyCode` | `CurrencyCode` | Países que usan una moneda |
+| `IX_AuditEntries_CountryId_OccurredAt` (en `mdm.AuditEntries`) | `CountryId`, `OccurredAt` `WHERE CountryId IS NOT NULL` | Historia de la configuración de un país |
 | `SIX_GeoPlaces_Point` | Espacial sobre `Point` | Proximidad, **etapa posterior**; se crea cuando exista esa consulta (§7) |
 
 **Prefijo de ruta.** `UX_GeoPlaces_Path` en BIN2 resuelve `WHERE Path LIKE 'PE/15/%'` con una búsqueda por rango; el parámetro se escapa (`%`, `_`, `[`) en la aplicación. **Búsqueda `contains`.** `LIKE '%ACO%'` no usa índice: el contrato la exige acotada por país o padre (`validation.search_too_broad`), lo que limita el recorrido a unos 2 100 lugares peruanos o a los UN/LOCODE de un país. El rendimiento sobre el catálogo completo está sin medir ([G-626](../../GAPS.md)).
@@ -547,6 +643,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
 | 0.1.0 | 2026-10-25 | Agente `organizacion-dev-backend-dotnet` | Versión inicial en `Borrador`: esquema `mdm_geo` con 17 tablas en ocho agregados, ruta materializada por segmento inmutable, unicidad no filtrada de `(esquema, valor)` y únicos filtrados por «abierto», nombre normalizado en BIN2 para buscar sin tildes, `geography` como copia no portable de latitud y longitud, diagrama ER y volúmenes orientativos. Deriva de PRD-MDM-002, ADR-MDM-002 y ADR-0266; sirve a API-MDM-003 |
+| 0.2.0 | 2026-12-23 | aarroyo, con Claude Code | Lo multipaís, construido en `mdm-api` ([D-069](../../DECISIONS.md#decisiones-locales)): `Countries` pasa a ser la identidad ISO del país y su política territorial va a `CountryTerritorialSchemas` (§5.2); se añaden `Currencies`, `CountryRegions` y sus dos listas (§5.10) y `mdm.UnitsOfMeasure` (§5.11). La pista de auditoría admite asientos de un país |
 
 ---
 

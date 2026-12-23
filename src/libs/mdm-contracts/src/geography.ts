@@ -289,7 +289,8 @@ export interface TerritorialSchemaSummary {
 }
 
 export interface Country extends CountrySummary, Audit {
-  readonly validFrom: string;
+  /** `null` si `mdm-api` no la conoce: el contrato la omite en vez de inventarla. */
+  readonly validFrom: string | null;
   readonly validTo: string | null;
   readonly codes: readonly OfficialCode[];
   readonly territorialSchema: TerritorialSchemaSummary;
@@ -585,7 +586,7 @@ export const parseCountryList: Parser<CountryList> = object<CountryList>({ items
 export const parseCountry: Parser<Country> = object<Country>({
   ...countrySummaryShape,
   ...auditShape,
-  validFrom: civilDate,
+  validFrom: nullable(civilDate),
   validTo: nullable(civilDate),
   codes: array(parseOfficialCode),
   territorialSchema: object<TerritorialSchemaSummary>({

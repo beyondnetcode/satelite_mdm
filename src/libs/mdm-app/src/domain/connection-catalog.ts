@@ -234,7 +234,7 @@ export const CATALOG = {
     englishName: 'text?',
     status: 'text',
     levelCount: 'number',
-    validFrom: 'text',
+    validFrom: 'text?',
     validTo: 'text?',
     codes: 'objects',
     territorialSchema: 'object',

@@ -37,6 +37,10 @@ internal static class PersistenceErrors
         DuplicateKeyConflictException.TenantCode => DomainErrors.Tenant.CodeNotUnique,
         DuplicateKeyConflictException.TenantCompanyReference => DomainErrors.Tenant.CompanyReferenceNotUnique,
         DuplicateKeyConflictException.TenantBranchCode => DomainErrors.Tenant.BranchCodeNotUnique,
+        // Otra persona guardó primero la configuración del país: es una versión que cambió, no un duplicado (CO-07 → 412).
+        DuplicateKeyConflictException.CountryRegion
+            or DuplicateKeyConflictException.CountryRegionCurrency
+            or DuplicateKeyConflictException.CountryRegionTimeZone => ApplicationErrors.VersionMismatch,
         _ => null,
     };
 }

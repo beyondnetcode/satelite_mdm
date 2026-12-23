@@ -21,4 +21,19 @@ public static class MdmPolicies
 
     /// <summary>Suspender, activar y archivar organizaciones; desactivar, reactivar y cerrar sedes.</summary>
     public const string Lifecycle = "mdm.organizacion.ciclo-vida";
+
+    /// <summary>Leer países y monedas (<c>geo.read</c> de API-MDM-003).</summary>
+    public const string GeographyRead = "mdm.geografia.leer";
+
+    /// <summary>
+    /// Cambiar un dato de geografía (<c>geo.approve</c>). Es de la plataforma y afecta a todos los tenants: además del
+    /// scope exige ser el tenant interno (D-069, <see cref="InternalTenantRequirement"/>).
+    /// </summary>
+    public const string GeographyApprove = "mdm.geografia.aprobar";
+
+    /// <summary>Leer las unidades de medida (<c>service.read</c> de API-MDM-004).</summary>
+    public const string ServicesRead = "mdm.servicios.leer";
+
+    /// <summary>Todas las políticas que se registran.</summary>
+    internal static readonly string[] All = [Tenant, Read, Create, Update, Lifecycle, GeographyRead, GeographyApprove, ServicesRead];
 }

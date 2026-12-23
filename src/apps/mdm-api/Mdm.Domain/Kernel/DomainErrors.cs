@@ -19,6 +19,27 @@ public static class DomainErrors
         public const string ActorTooLong = "validation.actor_too_long";
         public const string IdRequired = "validation.id_required";
         public const string ReasonTooLong = "validation.reason_too_long";
+
+        // Configuración regional del país (D-068, CO-07 de API-MDM-003).
+        public const string CurrenciesRequired = "validation.currencies_required";
+
+        /// <summary>Moneda que no es de ISO 4217, no está en el catálogo o se repite.</summary>
+        public const string UnknownCurrency = "validation.unknown_currency";
+        public const string TimeZonesRequired = "validation.time_zones_required";
+
+        /// <summary>Zona que no está en la base IANA o se repite.</summary>
+        public const string UnknownTimeZone = "validation.unknown_time_zone";
+        public const string UnknownLocale = "validation.unknown_locale";
+        public const string MeasurementSystemInvalid = "validation.measurement_system_invalid";
+        public const string WeekStartInvalid = "validation.week_start_invalid";
+        public const string ClockCycleInvalid = "validation.clock_cycle_invalid";
+    }
+
+    /// <summary>Reglas del contexto de geografía.</summary>
+    public static class Geography
+    {
+        /// <summary>MDM no tiene un país con ese código ISO 3166-1 alfa-2.</summary>
+        public const string CountryNotFound = "geo.country.not_found";
     }
 
     /// <summary>Reglas del agregado organización (Tenant) y de sus sedes (Branch).</summary>

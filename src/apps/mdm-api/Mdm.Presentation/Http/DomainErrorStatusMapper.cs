@@ -24,8 +24,9 @@ public static class DomainErrorStatusMapper
 
     private static readonly FrozenDictionary<string, ProblemSpec> Specs = new Dictionary<string, ProblemSpec>
     {
-        [DomainErrors.Tenant.NotFound] = NotFound(),
-        [DomainErrors.Tenant.BranchNotFound] = NotFound(),
+        [DomainErrors.Tenant.NotFound] = NotFound("La organización o la sede indicada no existe."),
+        [DomainErrors.Tenant.BranchNotFound] = NotFound("La organización o la sede indicada no existe."),
+        [DomainErrors.Geography.CountryNotFound] = NotFound("El país indicado no está en el maestro."),
         [DomainErrors.Tenant.CodeNotUnique] = Conflict(
             DomainErrors.Tenant.CodeNotUnique,
             "El código de la organización ya está en uso",
@@ -82,13 +83,13 @@ public static class DomainErrorStatusMapper
         [ApplicationErrors.VersionMismatch] = new(
             StatusCodes.Status412PreconditionFailed,
             "precondition.failed",
-            "La versión de la organización cambió",
-            "La versión vigente no es la indicada en If-Match. Vuelve a leer la organización y reintenta."),
+            "La versión cambió",
+            "La versión vigente no es la que indica la precondición. Vuelve a leer el recurso y reintenta."),
         [PreconditionRequired] = new(
             StatusCodes.Status428PreconditionRequired,
             PreconditionRequired,
             "Falta la precondición If-Match",
-            "La escritura exige If-Match con el ETag vigente de la organización; If-Match: * no se acepta."),
+            "La escritura exige If-Match con el ETag vigente del recurso; If-Match: * no se acepta."),
         [ApplicationErrors.UserRequired] = new(
             StatusCodes.Status401Unauthorized,
             ApplicationErrors.UserRequired,
@@ -109,6 +110,15 @@ public static class DomainErrorStatusMapper
         [DomainErrors.Validation.ActorTooLong] = "actor",
         [DomainErrors.Validation.IdRequired] = "id",
         [DomainErrors.Validation.ReasonTooLong] = "reason",
+        [DomainErrors.Validation.CurrenciesRequired] = "currencyCodes",
+        [DomainErrors.Validation.UnknownCurrency] = "currencyCodes",
+        [DomainErrors.Validation.TimeZonesRequired] = "timeZones",
+        [DomainErrors.Validation.UnknownTimeZone] = "timeZones",
+        [DomainErrors.Validation.UnknownLocale] = "formatLocale",
+        [DomainErrors.Validation.MeasurementSystemInvalid] = "measurementSystem",
+        [DomainErrors.Validation.WeekStartInvalid] = "weekStart",
+        [DomainErrors.Validation.ClockCycleInvalid] = "clockCycle",
+        [ApplicationErrors.Validation.IncludeInactiveInvalid] = "includeInactive",
         [ApplicationErrors.Validation.PageInvalid] = "page",
         [ApplicationErrors.Validation.PageSizeInvalid] = "pageSize",
         [ApplicationErrors.Validation.SortByInvalid] = "sortBy",
@@ -146,11 +156,11 @@ public static class DomainErrorStatusMapper
         return ValidationFields.GetValueOrDefault(validationCode, UnknownField);
     }
 
-    private static ProblemSpec NotFound() => new(
+    private static ProblemSpec NotFound(string detail) => new(
         StatusCodes.Status404NotFound,
         "common.not_found",
         "Recurso no encontrado",
-        "La organización o la sede indicada no existe.");
+        detail);
 
     private static ProblemSpec Conflict(string code, string title, string detail) =>
         new(StatusCodes.Status409Conflict, code, title, detail);

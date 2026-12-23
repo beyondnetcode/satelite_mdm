@@ -43,12 +43,13 @@ public static class AuthenticationExtensions
             .Validate(s => s.IsValid(), "Falta el scope de alguna operación en 'Authorization:Scopes:*'.")
             .ValidateOnStart();
         services.AddSingleton<IAuthorizationHandler, TenantScopeAuthorizationHandler>();
+        services.AddScoped<IAuthorizationHandler, InternalTenantAuthorizationHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, SecurityEventsAuthorizationResultHandler>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
         var authorization = services.AddAuthorizationBuilder()
             .SetFallbackPolicy(PolicyFor(MdmPolicies.Tenant));
-        foreach (var policy in new[] { MdmPolicies.Tenant, MdmPolicies.Read, MdmPolicies.Create, MdmPolicies.Update, MdmPolicies.Lifecycle })
+        foreach (var policy in MdmPolicies.All)
         {
             authorization.AddPolicy(policy, PolicyFor(policy));
         }
@@ -59,11 +60,18 @@ public static class AuthenticationExtensions
         return services;
     }
 
-    private static AuthorizationPolicy PolicyFor(string policy) =>
-        new AuthorizationPolicyBuilder()
+    private static AuthorizationPolicy PolicyFor(string policy)
+    {
+        var builder = new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
-            .AddRequirements(new TenantScopeRequirement(policy))
-            .Build();
+            .AddRequirements(new TenantScopeRequirement(policy));
+        if (policy == MdmPolicies.GeographyApprove)
+        {
+            builder.AddRequirements(new InternalTenantRequirement());
+        }
+
+        return builder.Build();
+    }
 
     private static ConfigurationManager<JsonWebKeySet> CreateJwksManager(JwksSettings settings, bool allowHttp) =>
         new(settings.Url, new JwksConfigurationRetriever(), new HttpDocumentRetriever { RequireHttps = !allowHttp })

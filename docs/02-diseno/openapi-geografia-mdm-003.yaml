@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.14.0
+  version: 0.14.1
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador; F3a y, desde 0.5.0, comercio exterior e importaciones construidos en mdm-api).
@@ -9,9 +9,15 @@ info:
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
 
+    0.14.1 (sin cambio de forma; D-069, 2026-12-23): mdm-api sirve CO-01, CO-03, CO-07 y CU-01. Son datos de la plataforma, iguales para todos
+    los tenants: CO-07 exige geo.approve y además que el portador sea del tenant interno; un tenant cliente recibe 403. CO-07 con If-Match e
+    If-None-Match a la vez, o con un If-None-Match distinto de *, responde 400. Mientras no se construyan los lugares, CO-03 omite validFrom,
+    trae codes vacío y territorialSchema sin declarar, y responde siempre 200: la región tiene su propia versión y el ETag del país no la
+    cubre. El ETag de CO-01 es un entero que resume el contenido de la lista. El resto de las operaciones sigue sin servidor (G-732).
+
     0.14.0 (aditiva, PROPUESTA; D-068, decisión del propietario del 2026-12-22): MDM multipaís. GET /catalogs/currencies (CU-01) lista las monedas
     ISO 4217; PUT /geo/countries/{countryCode}/region (CO-07) declara o cambia la configuración regional del país, y la ficha del país
-    la trae en region (null si no se declaró). La sirve el mock; mdm-api aún no (G-729).
+    la trae en region (null si no se declaró).
 
     0.13.0 (contrato 0.15.0, aditiva; D-1057 punto 6, decisión del propietario del 2026-11-26): las direcciones afectadas de SU-04 y SU-06
     incluyen la ubicación propia de las organizaciones (Party.location de API-MDM-002 0.32.0, D-1057) que apunta a un lugar afectado,
@@ -252,7 +258,7 @@ paths:
       tags: [Countries]
       operationId: putCountryRegion
       summary: CO-07 Declara o cambia la configuración regional del país (A)
-      description: PROPUESTA (D-068). If-None-Match * declara (201); If-Match cambia (204). Sin ninguna → 428. 400 validation.unknown_currency, validation.unknown_time_zone o validation.unknown_locale en errors.
+      description: D-068 y D-069. Dato de la plataforma; además del permiso, solo el tenant interno (403). If-None-Match * declara (201); If-Match cambia (204). Sin ninguna → 428. 400 validation.unknown_currency, validation.unknown_time_zone o validation.unknown_locale en errors.
       parameters:
         - $ref: '#/components/parameters/IfMatchOptional'
         - $ref: '#/components/parameters/IfNoneMatchCreate'
@@ -277,7 +283,7 @@ paths:
       tags: [Countries]
       operationId: listCurrencies
       summary: CU-01 Monedas ISO 4217 (L)
-      description: PROPUESTA (D-068). Catálogo acotado, entero y sin paginar.
+      description: D-068. Catálogo acotado, entero y sin paginar.
       parameters:
         - $ref: '#/components/parameters/IncludeInactive'
       responses:

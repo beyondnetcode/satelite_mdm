@@ -1,0 +1,166 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Mdm.Domain.Geography;
+using Mdm.Infrastructure.Persistence.Records;
+using Unimar.Shells.Net.Ddd;
+
+namespace Mdm.Infrastructure.Persistence.Configurations;
+
+/// <summary>Lo común de las tablas de referencia (MD-MDM-003 §5): códigos binarios, enumeraciones y versión.</summary>
+internal static class ReferenceColumns
+{
+    /// <summary>Códigos ya normalizados: la comparación binaria hace exacta la unicidad (MD-MDM-003 §5).</summary>
+    internal const string BinaryCollation = "Latin1_General_100_BIN2";
+
+    internal static PropertyBuilder<string> IsFixedCode(this PropertyBuilder<string> property, int length) =>
+        property.HasMaxLength(length).IsFixedLength().IsUnicode(false).UseCollation(BinaryCollation).IsRequired();
+
+    internal static string IdsOf<T>()
+        where T : DomainEnumeration =>
+        string.Join(", ", DomainEnumeration.GetAll<T>().Select(e => e.Id).Order());
+}
+
+/// <summary>Esquema físico de <c>mdm_geo.Currencies</c> (D-068).</summary>
+internal sealed class CurrencyConfiguration : IEntityTypeConfiguration<CurrencyRecord>
+{
+    public void Configure(EntityTypeBuilder<CurrencyRecord> builder)
+    {
+        builder.ToTable("Currencies", MdmDbContext.GeographySchema, table =>
+        {
+            table.HasCheckConstraint("CK_Currencies_MinorUnits", "[MinorUnits] <= 4");
+            table.HasCheckConstraint("CK_Currencies_Version", "[Version] >= 1");
+        });
+        builder.HasKey(x => x.Id).HasName("PK_Currencies");
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Code).IsFixedCode(3);
+        builder.HasAlternateKey(x => x.Code).HasName("AK_Currencies_Code");
+        builder.Property(x => x.NumericCode).IsFixedCode(3);
+        builder.HasIndex(x => x.NumericCode).IsUnique().HasDatabaseName("UX_Currencies_NumericCode");
+        builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
+        builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
+        builder.ConfigureAudit();
+    }
+}
+
+/// <summary>Esquema físico de <c>mdm_geo.Countries</c> (MD-MDM-003 §5.2).</summary>
+internal sealed class CountryConfiguration : IEntityTypeConfiguration<CountryRecord>
+{
+    public void Configure(EntityTypeBuilder<CountryRecord> builder)
+    {
+        builder.ToTable("Countries", MdmDbContext.GeographySchema, table =>
+        {
+            table.HasCheckConstraint("CK_Countries_StatusId", "[StatusId] IN (1, 2, 3)");
+            table.HasCheckConstraint("CK_Countries_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
+            table.HasCheckConstraint("CK_Countries_Version", "[Version] >= 1");
+        });
+        builder.HasKey(x => x.Id).HasName("PK_Countries");
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Alpha2).IsFixedCode(2);
+        builder.HasIndex(x => x.Alpha2).IsUnique().HasDatabaseName("UX_Countries_Alpha2");
+        builder.Property(x => x.Alpha3).IsFixedCode(3);
+        builder.HasIndex(x => x.Alpha3).IsUnique().HasDatabaseName("UX_Countries_Alpha3");
+        builder.Property(x => x.NumericCode).IsFixedCode(3);
+        builder.HasIndex(x => x.NumericCode).IsUnique().HasDatabaseName("UX_Countries_NumericCode");
+        builder.Property(x => x.OfficialName).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
+        builder.Property(x => x.EnglishName).HasMaxLength(200).UseCollation(MdmDbContext.Collation);
+        builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
+        builder.ConfigureAudit();
+    }
+}
+
+/// <summary>Esquema físico de <c>mdm_geo.CountryRegions</c> y sus dos listas (D-068).</summary>
+internal sealed class CountryRegionConfiguration :
+    IEntityTypeConfiguration<CountryRegionRecord>,
+    IEntityTypeConfiguration<CountryRegionCurrencyRecord>,
+    IEntityTypeConfiguration<CountryRegionTimeZoneRecord>
+{
+    public void Configure(EntityTypeBuilder<CountryRegionRecord> builder)
+    {
+        builder.ToTable("CountryRegions", MdmDbContext.GeographySchema, table =>
+        {
+            table.HasCheckConstraint("CK_CountryRegions_MeasurementSystemId", $"[MeasurementSystemId] IN ({ReferenceColumns.IdsOf<MeasurementSystem>()})");
+            table.HasCheckConstraint("CK_CountryRegions_ClockCycleId", $"[ClockCycleId] IN ({ReferenceColumns.IdsOf<ClockCycle>()})");
+            table.HasCheckConstraint("CK_CountryRegions_WeekStart", $"[WeekStart] IN ({string.Join(", ", RegionalSettings.WeekStarts)})");
+            table.HasCheckConstraint("CK_CountryRegions_Version", "[Version] >= 1");
+        });
+
+        // La clave primaria es el país: un país tiene como mucho una configuración.
+        builder.HasKey(x => x.CountryId).HasName("PK_CountryRegions");
+        builder.Property(x => x.CountryId).ValueGeneratedNever();
+        builder.Property(x => x.FormatLocale).HasMaxLength(RegionalSettings.LocaleMaxLength).IsUnicode(false).IsRequired();
+        builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
+        builder.ConfigureAudit();
+        builder.HasOne<CountryRecord>()
+            .WithOne(x => x.Region)
+            .HasForeignKey<CountryRegionRecord>(x => x.CountryId)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_CountryRegions_CountryId");
+    }
+
+    public void Configure(EntityTypeBuilder<CountryRegionCurrencyRecord> builder)
+    {
+        // Sin unicidad por posición: reordenar las monedas intercambia posiciones y el motor las vería repetidas a medio camino.
+        builder.ToTable("CountryRegionCurrencies", MdmDbContext.GeographySchema);
+        builder.HasKey(x => new { x.CountryId, x.CurrencyCode }).HasName("PK_CountryRegionCurrencies");
+        builder.Property(x => x.CurrencyCode).IsFixedCode(3);
+        builder.HasIndex(x => x.CurrencyCode).HasDatabaseName("IX_CountryRegionCurrencies_CurrencyCode");
+        builder.HasOne<CountryRegionRecord>()
+            .WithMany(x => x.Currencies)
+            .HasForeignKey(x => x.CountryId)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_CountryRegionCurrencies_CountryId");
+        builder.HasOne<CurrencyRecord>()
+            .WithMany()
+            .HasForeignKey(x => x.CurrencyCode)
+            .HasPrincipalKey(x => x.Code)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_CountryRegionCurrencies_CurrencyCode");
+    }
+
+    public void Configure(EntityTypeBuilder<CountryRegionTimeZoneRecord> builder)
+    {
+        builder.ToTable("CountryRegionTimeZones", MdmDbContext.GeographySchema);
+        builder.HasKey(x => new { x.CountryId, x.TimeZone }).HasName("PK_CountryRegionTimeZones");
+        builder.Property(x => x.TimeZone).HasMaxLength(RegionalSettings.TimeZoneMaxLength).IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation);
+        builder.HasOne<CountryRegionRecord>()
+            .WithMany(x => x.TimeZones)
+            .HasForeignKey(x => x.CountryId)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_CountryRegionTimeZones_CountryId");
+    }
+}
+
+/// <summary>Esquema físico de <c>mdm.UnitsOfMeasure</c> (SC-02 de API-MDM-004, D-068).</summary>
+internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<UnitOfMeasureRecord>
+{
+    public void Configure(EntityTypeBuilder<UnitOfMeasureRecord> builder)
+    {
+        builder.ToTable("UnitsOfMeasure", MdmDbContext.Schema, table =>
+        {
+            table.HasCheckConstraint("CK_UnitsOfMeasure_DimensionId", $"[DimensionId] IS NULL OR [DimensionId] IN ({ReferenceColumns.IdsOf<UnitDimension>()})");
+            table.HasCheckConstraint("CK_UnitsOfMeasure_MeasurementSystemId", $"[MeasurementSystemId] IS NULL OR [MeasurementSystemId] IN ({ReferenceColumns.IdsOf<MeasurementSystem>()})");
+
+            // La equivalencia va completa o no va, y solo si se sabe qué magnitud mide.
+            table.HasCheckConstraint(
+                "CK_UnitsOfMeasure_Conversion",
+                "([Factor] IS NULL AND [ReferenceUnEce20Code] IS NULL)"
+                + " OR ([Factor] > 0 AND [ReferenceUnEce20Code] IS NOT NULL AND [DimensionId] IS NOT NULL)");
+            table.HasCheckConstraint("CK_UnitsOfMeasure_Version", "[Version] >= 1");
+        });
+        builder.HasKey(x => x.Id).HasName("PK_UnitsOfMeasure");
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Code).HasMaxLength(50).UseCollation(MdmDbContext.Collation).IsRequired();
+        builder.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UX_UnitsOfMeasure_Code");
+        builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(500);
+        builder.Property(x => x.UnEce20Code).HasMaxLength(3).IsUnicode(false);
+        builder.Property(x => x.SunatCode).HasMaxLength(3).IsUnicode(false);
+        builder.Property(x => x.ReferenceUnEce20Code).HasMaxLength(3).IsUnicode(false);
+        builder.Property(x => x.Factor).HasPrecision(28, 15);
+        builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
+        builder.Property(x => x.CreatedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.CreatedBy).HasMaxLength(AuditColumns.ActorLength);
+        builder.Property(x => x.UpdatedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.UpdatedBy).HasMaxLength(AuditColumns.ActorLength);
+    }
+}

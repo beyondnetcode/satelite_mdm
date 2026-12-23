@@ -38,6 +38,40 @@ public sealed class MdmModelTest : IDisposable
         entity.GetTableName().Should().Be(table);
     }
 
+    [Theory]
+    [InlineData(typeof(CurrencyRecord), "mdm_geo", "Currencies")]
+    [InlineData(typeof(CountryRecord), "mdm_geo", "Countries")]
+    [InlineData(typeof(CountryRegionRecord), "mdm_geo", "CountryRegions")]
+    [InlineData(typeof(CountryRegionCurrencyRecord), "mdm_geo", "CountryRegionCurrencies")]
+    [InlineData(typeof(CountryRegionTimeZoneRecord), "mdm_geo", "CountryRegionTimeZones")]
+    [InlineData(typeof(UnitOfMeasureRecord), "mdm", "UnitsOfMeasure")]
+    public void Los_datos_de_referencia_viven_en_su_esquema(Type record, string schema, string table)
+    {
+        var entity = Model.FindEntityType(record)!;
+
+        entity.GetSchema().Should().Be(schema);
+        entity.GetTableName().Should().Be(table);
+    }
+
+    [Theory]
+    [InlineData(typeof(CurrencyRecord))]
+    [InlineData(typeof(CountryRecord))]
+    [InlineData(typeof(CountryRegionRecord))]
+    [InlineData(typeof(UnitOfMeasureRecord))]
+    public void Los_datos_de_referencia_llevan_version_bigint_como_token_de_concurrencia(Type record)
+    {
+        var entity = Model.FindEntityType(record)!;
+
+        entity.GetProperties().Where(p => p.IsConcurrencyToken).Select(p => p.Name).Should().Equal("Version");
+        entity.FindProperty("Version")!.GetColumnType().Should().Be("bigint");
+    }
+
+    [Fact]
+    public void El_factor_de_una_unidad_es_decimal_exacto()
+    {
+        Entity<UnitOfMeasureRecord>().FindProperty("Factor")!.GetColumnType().Should().Be("decimal(28,15)");
+    }
+
     [Fact]
     public void Version_es_bigint_y_el_unico_token_de_concurrencia()
     {
@@ -103,12 +137,14 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(5);
+        foreignKeys.Should().HaveCount(9);
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
-            "FK_Tenants_tenant_TenantId");
+            "FK_Tenants_tenant_TenantId",
+            "FK_CountryRegions_CountryId", "FK_CountryRegionCurrencies_CountryId", "FK_CountryRegionCurrencies_CurrencyCode",
+            "FK_CountryRegionTimeZones_CountryId");
     }
 
     [Fact]

@@ -1,0 +1,52 @@
+namespace Mdm.Application.Reference.Queries;
+
+using System.Globalization;
+using Mdm.Application.Abstractions.Messaging;
+using Mdm.Application.Reference.Abstractions;
+using Mdm.Application.Reference.DTOs;
+using Mdm.Domain.Kernel;
+
+internal sealed class ListCurrenciesQueryHandler(IReferenceReadStore store) : IQueryHandler<ListCurrenciesQuery, IReadOnlyList<CurrencyDto>>
+{
+    public async Task<Result<IReadOnlyList<CurrencyDto>>> Handle(ListCurrenciesQuery request, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<CurrencyDto>>.Success(await store.ListCurrenciesAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
+}
+
+internal sealed class ListUnitsOfMeasureQueryHandler(IReferenceReadStore store) : IQueryHandler<ListUnitsOfMeasureQuery, IReadOnlyList<UnitOfMeasureDto>>
+{
+    public async Task<Result<IReadOnlyList<UnitOfMeasureDto>>> Handle(ListUnitsOfMeasureQuery request, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<UnitOfMeasureDto>>.Success(await store.ListUnitsOfMeasureAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
+}
+
+internal sealed class GetCountryQueryHandler(IReferenceReadStore store) : IQueryHandler<GetCountryQuery, CountryDto>
+{
+    public async Task<Result<CountryDto>> Handle(GetCountryQuery request, CancellationToken cancellationToken)
+    {
+        var country = await store.GetCountryAsync(request.Alpha2, cancellationToken).ConfigureAwait(false);
+        return country is null
+            ? Result<CountryDto>.Failure(DomainErrors.Geography.CountryNotFound)
+            : Result<CountryDto>.Success(country);
+    }
+}
+
+/// <summary>
+/// Los países son unos 250 como mucho: se filtran aquí, sin tildes ni mayúsculas («peru» encuentra «Perú»), y así el
+/// resultado no depende de la intercalación del motor.
+/// </summary>
+internal sealed class ListCountriesQueryHandler(IReferenceReadStore store) : IQueryHandler<ListCountriesQuery, IReadOnlyList<CountrySummaryDto>>
+{
+    private const CompareOptions Loose = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+
+    public async Task<Result<IReadOnlyList<CountrySummaryDto>>> Handle(ListCountriesQuery request, CancellationToken cancellationToken)
+    {
+        var countries = await store.ListCountriesAsync(cancellationToken).ConfigureAwait(false);
+        var term = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
+        return Result<IReadOnlyList<CountrySummaryDto>>.Success([.. countries
+            .Where(c => request.Status is null || c.Status == request.Status)
+            .Where(c => term is null || Matches(c, term))]);
+    }
+
+    private static bool Matches(CountrySummaryDto country, string term) =>
+        new[] { country.Alpha2, country.Alpha3, country.NumericCode }.Any(code => string.Equals(code, term, StringComparison.OrdinalIgnoreCase))
+        || new[] { country.OfficialName, country.EnglishName }.OfType<string>().Any(name => CultureInfo.InvariantCulture.CompareInfo.IndexOf(name, term, Loose) >= 0);
+}

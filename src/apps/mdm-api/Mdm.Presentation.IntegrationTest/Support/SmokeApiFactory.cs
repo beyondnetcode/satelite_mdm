@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mdm.Application.Organization.Abstractions;
+using Mdm.Application.Reference.Abstractions;
 
 namespace Mdm.Presentation.IntegrationTest.Support;
 
@@ -23,6 +24,8 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
             services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();
             services.AddScoped<ITenantReadStore, FakeTenantReadStore>();
+            services.RemoveAll<IReferenceReadStore>();
+            services.AddScoped<IReferenceReadStore, FakeReferenceReadStore>();
             services.AddAuthentication(options =>
                 {
                     options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;

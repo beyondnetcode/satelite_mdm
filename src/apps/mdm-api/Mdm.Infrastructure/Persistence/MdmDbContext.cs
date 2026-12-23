@@ -7,7 +7,7 @@ using Mdm.Infrastructure.Persistence.Records;
 namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
-/// Contexto de EF Core de <c>mdm-api</c>: esquema <c>mdm</c> (MDM-001 D1). Es una frontera de
+/// Contexto de EF Core de <c>mdm-api</c>: esquema <c>mdm</c> (MDM-001 D1) y <c>mdm_geo</c> (MD-MDM-003). Es una frontera de
 /// persistencia: el dominio nunca ve estos tipos.
 ///
 /// <para><b>Aislamiento por tenant (ADR-0010, capa 1).</b> Toda consulta lleva un filtro global por el
@@ -23,13 +23,20 @@ namespace Mdm.Infrastructure.Persistence;
 /// consumidor de <c>ssm.tenant.state</c>, que trabaja sin tenant de petición. Una petición con tenant no las puede modificar.
 /// <c>Tenants.TenantId</c> es clave foránea a <c>tenant.SsmTenantParentId</c>.</para>
 ///
+/// <para><b>Datos de la plataforma (D-069).</b> Las filas <see cref="IPlatformRecord"/> (monedas, países, configuración
+/// regional y unidades) son iguales para todos los tenants y no llevan filtro. Las protege la autorización: leerlas pide
+/// su scope y cambiarlas, además, ser el tenant interno.</para>
+///
 /// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> o de
 /// <c>BranchLifecycleEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de llegar al motor.</para>
 /// </summary>
 public sealed class MdmDbContext : DbContext
 {
-    /// <summary>Esquema de todas las tablas, incluida la historia de migraciones.</summary>
+    /// <summary>Esquema del maestro, incluida la historia de migraciones.</summary>
     public const string Schema = "mdm";
+
+    /// <summary>Esquema del contexto de geografía (MD-MDM-003).</summary>
+    public const string GeographySchema = "mdm_geo";
 
     /// <summary>
     /// Intercalación fijada por columna (<c>Code</c>, <c>Name</c>, <c>CompanyReference</c>) y no
@@ -39,7 +46,7 @@ public sealed class MdmDbContext : DbContext
     /// </summary>
     public const string Collation = "Latin1_General_100_CI_AS";
 
-    /// <summary>Nombre del filtro global por tenant (ADR-0010, capa 1), presente en toda tabla.</summary>
+    /// <summary>Nombre del filtro global por tenant (ADR-0010, capa 1), presente en toda tabla que no es de la plataforma.</summary>
     public const string TenantFilter = "Tenant";
 
     private readonly ITenantContext? _tenantContext;
@@ -64,6 +71,14 @@ public sealed class MdmDbContext : DbContext
     public DbSet<BranchLifecycleEntryRecord> BranchLifecycleEntries => Set<BranchLifecycleEntryRecord>();
 
     public DbSet<AuditEntryRecord> AuditEntries => Set<AuditEntryRecord>();
+
+    public DbSet<CurrencyRecord> Currencies => Set<CurrencyRecord>();
+
+    public DbSet<CountryRecord> Countries => Set<CountryRecord>();
+
+    public DbSet<CountryRegionRecord> CountryRegions => Set<CountryRegionRecord>();
+
+    public DbSet<UnitOfMeasureRecord> UnitsOfMeasure => Set<UnitOfMeasureRecord>();
 
     /// <summary>
     /// Tenant de la petición para el filtro global; <see cref="Guid.Empty"/> si no hay. EF lo evalúa por
@@ -91,6 +106,12 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration(new TenantBranchConfiguration());
         modelBuilder.ApplyConfiguration(new BranchLifecycleEntryConfiguration());
         modelBuilder.ApplyConfiguration(new AuditEntryConfiguration());
+        modelBuilder.ApplyConfiguration(new CurrencyConfiguration());
+        modelBuilder.ApplyConfiguration(new CountryConfiguration());
+        modelBuilder.ApplyConfiguration<CountryRegionRecord>(new CountryRegionConfiguration());
+        modelBuilder.ApplyConfiguration<CountryRegionCurrencyRecord>(new CountryRegionConfiguration());
+        modelBuilder.ApplyConfiguration<CountryRegionTimeZoneRecord>(new CountryRegionConfiguration());
+        modelBuilder.ApplyConfiguration(new UnitOfMeasureConfiguration());
         modelBuilder.ApplyTenantProjection(Schema);
 
         // D-033: la organización solo existe para un tenant que la suite conoce. Sin borrado en cascada: SSM nunca
@@ -103,7 +124,7 @@ public sealed class MdmDbContext : DbContext
             .HasConstraintName("FK_Tenants_tenant_TenantId")
             .OnDelete(DeleteBehavior.NoAction);
 
-        // ADR-0010 capa 1: el mismo filtro en toda tabla, por la columna propia o por la organización.
+        // ADR-0010 capa 1: el mismo filtro en toda tabla con datos de un tenant, por la columna propia o por la organización.
         modelBuilder.Entity<TenantRecord>().HasQueryFilter(TenantFilter, t => t.TenantId == CurrentTenantId);
         modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(TenantFilter, b => b.Tenant!.TenantId == CurrentTenantId);
         modelBuilder.Entity<BranchLifecycleEntryRecord>().HasQueryFilter(TenantFilter, e => Tenants.Any(t => t.Id == e.TenantId));

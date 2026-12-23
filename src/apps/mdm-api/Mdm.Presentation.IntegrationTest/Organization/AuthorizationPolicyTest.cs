@@ -13,6 +13,8 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string TenantUrl = "/api/v1/tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11";
     private const string BranchUrl = TenantUrl + "/branches/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c12";
 
+    private const string RegionUrl = "/api/v1/geo/countries/PE/region";
+
     private readonly SmokeApiFactory _factory;
 
     public AuthorizationPolicyTest(SmokeApiFactory factory)
@@ -36,6 +38,11 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "POST", BranchUrl + "/deactivate", TestJwtIssuer.LifecycleScope },
         { "POST", BranchUrl + "/reactivate", TestJwtIssuer.LifecycleScope },
         { "DELETE", BranchUrl, TestJwtIssuer.LifecycleScope },
+        { "GET", "/api/v1/geo/countries", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/geo/countries/PE", TestJwtIssuer.GeographyReadScope },
+        { "PUT", RegionUrl, TestJwtIssuer.GeographyApproveScope },
+        { "GET", "/api/v1/catalogs/currencies", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/catalogs/units-of-measure", TestJwtIssuer.ServicesReadScope },
     };
 
     [Theory]
@@ -63,10 +70,20 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [MemberData(nameof(Operaciones))]
     public async Task Con_el_scope_y_el_tenant_pasa_la_autorizacion(string method, string url, string required)
     {
-        using var response = await SendAsync(method, url, new Principal(required));
+        // Lo de la plataforma solo lo cambia el tenant interno (D-069); lo demás, cualquiera.
+        var tenant = url == RegionUrl ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
+        using var response = await SendAsync(method, url, new Principal(required, tenant.ToString()));
 
         // Pasa la autorización: lo que responda después (200, 404, 428, 400) ya no es 401 ni 403.
         response.StatusCode.Should().NotBe(HttpStatusCode.Forbidden).And.NotBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Un_tenant_cliente_no_cambia_un_dato_de_la_plataforma_aunque_tenga_el_scope()
+    {
+        using var response = await SendAsync("PUT", RegionUrl, new Principal(TestJwtIssuer.GeographyApproveScope));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     private async Task<HttpResponseMessage> SendAsync(string method, string url, Principal principal)

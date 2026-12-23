@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Mdm.Application.Common;
 using Mdm.Application.Organization.Abstractions;
+using Mdm.Application.Reference.Abstractions;
+using Mdm.Domain.Geography;
 using Mdm.Domain.Organization.Tenant;
 using Mdm.Infrastructure.Persistence;
 
@@ -55,6 +57,10 @@ public static class DependencyInjection
         services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<SqlServerTenantRepository>());
         services.AddScoped<ITenantReadStore, TenantReadStore>();
         services.AddScoped<IAuditTrail, SqlServerAuditTrail>();
+
+        // Datos de la plataforma (D-069). El repositorio confirma con la misma unidad de trabajo: comparten DbContext.
+        services.AddScoped<IReferenceReadStore, ReferenceReadStore>();
+        services.AddScoped<ICountryRegionRepository, CountryRegionRepository>();
         services.TryAddSingleton(TimeProvider.System);
 
         // Proyección del tenant de SSM (D-033): lectura siempre; consumidor solo con TenantProjection:BootstrapServers.

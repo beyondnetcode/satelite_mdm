@@ -17,6 +17,12 @@ public sealed class AuthorizationScopeSettings
 
     public string Lifecycle { get; set; } = string.Empty;
 
+    public string GeographyRead { get; set; } = string.Empty;
+
+    public string GeographyApprove { get; set; } = string.Empty;
+
+    public string ServicesRead { get; set; } = string.Empty;
+
     /// <summary>Scope exigido por la política, o <c>null</c> si la política no exige scope.</summary>
     public string? ScopeFor(string policy) => policy switch
     {
@@ -24,9 +30,12 @@ public sealed class AuthorizationScopeSettings
         MdmPolicies.Create => Create,
         MdmPolicies.Update => Update,
         MdmPolicies.Lifecycle => Lifecycle,
+        MdmPolicies.GeographyRead => GeographyRead,
+        MdmPolicies.GeographyApprove => GeographyApprove,
+        MdmPolicies.ServicesRead => ServicesRead,
         _ => null,
     };
 
     public bool IsValid() =>
-        new[] { Read, Create, Update, Lifecycle }.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
+        new[] { Read, Create, Update, Lifecycle, GeographyRead, GeographyApprove, ServicesRead }.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
 }

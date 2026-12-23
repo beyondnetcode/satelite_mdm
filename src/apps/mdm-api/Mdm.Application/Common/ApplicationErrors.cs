@@ -21,6 +21,7 @@ public static class ApplicationErrors
         public const string SortOrderInvalid = "validation.sort_order_invalid";
         public const string StatusInvalid = "validation.status_invalid";
         public const string SearchTooLong = "validation.search_too_long";
+        public const string IncludeInactiveInvalid = "validation.include_inactive_invalid";
         public const string OrganizationTypeInvalid = "validation.organization_type_invalid";
         public const string ExpectedVersionInvalid = "validation.expected_version_invalid";
     }

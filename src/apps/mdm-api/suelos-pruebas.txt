@@ -2,14 +2,15 @@
 # Se revisa AL ALZA con el recuento medido; a la baja, solo con ficha en GAPS.md.
 # 2026-12-18: baja por retirar el filtro por sede (decisión del propietario, deja sin efecto D-058).
 # 2026-12-18: Presentation.IntegrationTest sube a 200, el total medido con Docker (198 pasan, 2 omitidas por G-686; G-328).
+# 2026-12-23: suben los cinco por los datos de referencia multipaís (D-069); siguen las 2 omitidas de G-686.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 62
-Mdm.Application.Test 170
-Mdm.Infrastructure.Test 39
-Mdm.Infrastructure.IntegrationTest 32
-Mdm.Presentation.IntegrationTest 200
+Mdm.Domain.Test 97
+Mdm.Application.Test 195
+Mdm.Infrastructure.Test 55
+Mdm.Infrastructure.IntegrationTest 39
+Mdm.Presentation.IntegrationTest 233
