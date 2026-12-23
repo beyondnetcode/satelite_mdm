@@ -1,7 +1,7 @@
 # GAPS.md — organizacion-mdm
 
 > **Estado:** Activo | **Propietario:** Organización S.A. | **Regla:** S-20
-> **Pendientes:** 6 · **En curso:** 0 · **Cerrados:** 1 · **Total:** 7
+> **Pendientes:** 7 · **En curso:** 0 · **Cerrados:** 1 · **Total:** 8
 
 Registro único de gaps y oportunidades de este satélite. Los contadores de arriba los recalcula el validador; no se editan a mano.
 
@@ -52,6 +52,7 @@ Los **pendientes van siempre primero**. Después: criticidad, luego complejidad 
 | G-718 | Fuera de §5, [UI-MDM-001](./docs/02-diseno/especificacion-ui-mdm-001.es.md) (§1 a §4 y §7) sigue citando `src/libs/ui-sil` y afirmaciones de cuando existía `sil-app` (p. ej. que `SearchBar` o `ErrorSummary` solo viven en `sil-app`, hoy en `ui-suite`); hay que revisarla entera contra `src/libs/ui-suite` y retirar lo obsoleto | Baja | Baja | Pendiente | SDLC-Diseno | — | 2026-12-18 |
 | G-719 | El selector de fecha acoplado de [`DateField.tsx`](./src/libs/ui-suite/src/DateField.tsx) mide 320 dp de ancho (`w-80`) con días de 40 dp (`size-10`), y el contenedor de M3 (`md.comp.date-picker.docked`) es de 360 × 456 dp con días de 48 dp; ajustar el tamaño del calendario y su prueba, o declarar la desviación en [UI-MDM-001 §7.1](./docs/02-diseno/especificacion-ui-mdm-001.es.md#71-desviaciones) | Baja | Baja | Pendiente | SDLC-Construccion | — | 2026-12-18 |
 | G-722 | **Una prueba de «Naves» falla a veces con la máquina cargada.** «“Corregir el IMO” solo lo ofrece al Responsable de MDM y exige motivo» no encontró la descripción del error una vez, con la suite, el lint, los tipos y las pruebas de `mdm-web` corriendo a la vez; repetida, pasó 3 de 3 sola y 2 de 2 con la suite completa. Causa probable, sin confirmar: comprueba el mensaje sin esperar a que se pinte | Baja | Baja | Pendiente | SDLC-Validacion | `src/libs/mdm-app/src/presentation/features/vessels/VesselsPage.test.tsx:336` | 2026-12-22 |
+| G-725 | **Quien entra directo a MDM puede no ver la marca vigente.** La marca se pide a `ssm-api` por el gateway ([D-065](./DECISIONS.md#decisiones-locales)), y el gateway solo tiene el acceso a SSM de la sesión si la persona pasó por la suite; si no, responde `401` y MDM usa la copia del navegador o, sin copia, el aspecto de la plataforma. No impide trabajar. Falta decidir si el gateway obtiene ese acceso al entrar por cualquier aplicación o si `mdm-api` pide la marca, como hace UMS | Baja | Media | Pendiente | SDLC-Diseno | `src/apps/mdm-web/src/studio/suite-brand.ts` (`fetchSuiteBrand`); prueba en `suite-brand.test.tsx` | 2026-12-22 |
 | G-720 | **Cerrar sesión en MDM cerraba también la sesión de la suite** (salía por `/salir`, D-039 de `satelite_ssm`). **Corregido (2026-12-19):** conforme a D-040 de `satelite_ssm`, MDM cierra solo su subsesión en el gateway y vuelve al lanzador con la sesión de la suite viva | Alta | Baja | Cerrado | Arq-Seguridad | `src/apps/mdm-web/src/session/salida-al-lanzador.ts` (`volverALaSuite`); `MdmHost.tsx`; `salida-al-lanzador.test.ts` («cerrar sesión vuelve al lanzador … (D-040)»); `nx run-many -t test typecheck lint -p mdm-web` en verde | 2026-12-19 |
 
 ---

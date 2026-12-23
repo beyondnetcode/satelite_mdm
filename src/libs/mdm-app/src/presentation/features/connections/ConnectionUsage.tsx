@@ -57,7 +57,9 @@ function ResultCodes() {
       <dl className="flex flex-col">
         {codes.map(({ code, status, action }) => (
           <div key={code} className="flex flex-col border-t border-outline-variant py-2">
-            <dt className="font-mono text-body-medium wrap-anywhere">{`${String(status)} · ${code}`}</dt>
+            <dt className="text-body-medium wrap-anywhere">
+              <code translate="no">{`${String(status)} · ${code}`}</code>
+            </dt>
             <dd className="text-body-medium text-on-surface-variant">{action}</dd>
           </div>
         ))}
