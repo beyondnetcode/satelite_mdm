@@ -57,12 +57,26 @@ async function createConnection(user: User, { name = 'ERP de finanzas', way, dat
 }
 
 const withWebhook = (user: User): Steps => ({ delivery: () => user.type(screen.getByRole('textbox', { name: /^Dirección que recibe/ }), 'https://erp.example.com/mdm') });
+const chooseBus = (user: User) => user.click(screen.getByRole('radio', { name: /^Bus de eventos/ }));
 const withApi = (user: User): Steps => ({ way: () => user.click(screen.getByRole('radio', { name: /^API en línea/ })) });
 /** Deja una entidad solo con un campo. */
 const onlyField = async (user: User, field: string) => {
   await user.click(button('Ninguno'));
   await user.click(screen.getByRole('checkbox', { name: field }));
 };
+const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Un webhook ya probado, con el monitoreo a la vista. Devuelve su clave. */
+async function createReadyWebhook(user: User): Promise<string> {
+  const secret = await createConnection(user, withWebhook(user));
+  await user.click(button('Probar conexión'));
+  await screen.findByText(/^La prueba salió bien/);
+  await tab(user, 'Monitoreo');
+  return secret;
+}
+async function simulate(user: User, outcome: string) {
+  await user.selectOptions(screen.getByRole('combobox', { name: '¿Qué pasa con el envío?' }), outcome);
+  await user.click(button('Simular un cambio'));
+}
 /** Los filtros del catálogo: el menú de MDM tiene áreas con el mismo nombre. */
 const showArea = (user: User, area: string) => user.click(within(screen.getByRole('group', { name: 'Mostrar' })).getByRole('button', { name: area }));
 const preview = () => within(screen.getByRole('complementary', { name: 'Vista previa' }));
@@ -98,7 +112,7 @@ describe('Conexiones (prototipo de Studio)', () => {
     expect(window.localStorage.getItem(connectionsKey('ORG'))).toBeNull();
   });
 
-  it('contra el bus, con todos los campos: se crea sin probar, se prueba con datos de MDM y queda lista', async () => {
+  it('por webhook, con todos los campos: se crea sin probar, se prueba con datos de MDM y queda lista', async () => {
     const { user } = await openPage();
     const secret = await createConnection(user, withWebhook(user));
     expect(secret).toMatch(/^whsec_/);
@@ -113,7 +127,9 @@ describe('Conexiones (prototipo de Studio)', () => {
     expect(screen.queryByRole('list', { name: 'Avance de la conexión' })).not.toBeInTheDocument();
     await tab(user, 'Monitoreo');
     await user.click(button('Simular un cambio'));
-    expect(within(screen.getByRole('list', { name: 'Monitoreo' })).getAllByRole('listitem')).toHaveLength(2);
+    const monitor = within(screen.getByRole('list', { name: 'Monitoreo' }));
+    expect([monitor.getAllByText('Prueba').length, monitor.getAllByText('Consumo simulado').length]).toEqual([1, 1]);
+    expect(monitor.getByText('1 intento')).toBeInTheDocument();
     const stored = window.localStorage.getItem(connectionsKey('ORG')) ?? '';
     expect(stored).toContain('ERP de finanzas');
     expect(stored).not.toContain(secret);
@@ -232,6 +248,7 @@ describe('Conexiones (prototipo de Studio)', () => {
     const { user } = await openPage();
     await user.click(button('Crear conexión'));
     await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'ERP de finanzas');
+    await chooseBus(user);
     await user.click(screen.getByRole('radio', { name: /^Tu Kafka/ }));
     await next(user);
     await user.click(entity('Socios de negocio'));
@@ -275,6 +292,7 @@ describe('Conexiones (prototipo de Studio)', () => {
     const { user } = await openPage();
     await user.click(button('Crear conexión'));
     await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'WMS');
+    await chooseBus(user);
     await user.click(screen.getByRole('radio', { name: /^Tu RabbitMQ/ }));
     await next(user);
     await user.click(entity('Socios de negocio'));
@@ -436,6 +454,98 @@ describe('Conexiones (prototipo de Studio)', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Eliminar' }));
     await user.click(within(await screen.findByRole('dialog', { name: '¿Eliminar la conexión?' })).getByRole('button', { name: 'Eliminar' }));
     expect(screen.getByText('Aún no hay conexiones')).toBeInTheDocument();
+  });
+
+  it('el webhook se elige al mismo nivel que el bus y la API, y dice qué pasa si el sistema no responde', async () => {
+    const { user } = await openPage();
+    await user.click(button('Crear conexión'));
+    const ways = within(screen.getByRole('group', { name: 'Conexión' })).getAllByRole('radio');
+    expect(ways).toHaveLength(3);
+    expect(screen.getByRole('radio', { name: /^Webhook/ })).toBeChecked();
+    expect(screen.queryByRole('radio', { name: /^Consulta de cambios/ })).not.toBeInTheDocument();
+    await chooseBus(user);
+    expect(screen.getByRole('radio', { name: /^Consulta de cambios/ })).toBeChecked();
+    expect(screen.queryByRole('button', { name: /Entrega/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /^Webhook/ }));
+    await user.click(button(/Entrega/));
+    expect(screen.getByText('MDM reintenta durante 24 horas, cada vez más espaciado.')).toBeInTheDocument();
+  });
+
+  it('un cambio que no llega en 24 horas queda sin entregar, con sus intentos, y se reenvía', async () => {
+    const { user } = await openPage();
+    await createReadyWebhook(user);
+    await simulate(user, 'Falla y llega en un reintento');
+    expect(screen.getByText('3 intentos')).toBeInTheDocument();
+    expect(screen.queryByText(/sin entregar$/)).not.toBeInTheDocument();
+    await simulate(user, 'Tu sistema lo rechaza (400)');
+    expect(screen.getByText('Tu sistema lo rechazó: no se reintentó.')).toBeInTheDocument();
+    await simulate(user, 'No llega en 24 horas');
+    expect(screen.getByText('2 cambios sin entregar')).toBeInTheDocument();
+    expect(screen.getByText('8 intentos')).toBeInTheDocument();
+    const [latest] = screen.getAllByRole('button', { name: 'Reenviar mdm.business-partner.state' });
+    if (latest !== undefined) await user.click(latest);
+    expect(screen.getByText('9 intentos')).toBeInTheDocument();
+    await user.click(button('Reenviar todos'));
+    expect(screen.queryByText(/cambios? sin entregar$/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Sin entregar')).not.toBeInTheDocument();
+  });
+
+  it('tras 5 días fallando se pausa sola y lo avisa; al reanudarla se reenvía lo pendiente', async () => {
+    const { user } = await openPage();
+    await createReadyWebhook(user);
+    await simulate(user, 'Falla 5 días seguidos');
+    expect(screen.getByRole('alert')).toHaveTextContent('MDM pausó esta conexión');
+    expect(screen.getByText('Reanuda la conexión para reenviarlos.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reenviar todos' })).not.toBeInTheDocument();
+    await user.click(button('Volver a mis conexiones'));
+    expect(screen.getByText('Pausada por MDM: 5 días sin entregar')).toBeInTheDocument();
+    await user.click(button('Abrir ERP de finanzas'));
+    await user.click(button('Reanudar'));
+    expect(screen.queryByText('MDM pausó esta conexión')).not.toBeInTheDocument();
+    expect(screen.getByText('Lista para consumir')).toBeInTheDocument();
+    await tab(user, 'Monitoreo');
+    expect(screen.getByText('5 cambios sin entregar')).toBeInTheDocument();
+    // Un fallo más no la vuelve a pausar: los días empiezan de cero al reanudarla.
+    await simulate(user, 'No llega en 24 horas');
+    expect(screen.queryByText('MDM pausó esta conexión')).not.toBeInTheDocument();
+    await user.click(button('Reenviar todos'));
+    expect(screen.queryByText(/cambios? sin entregar$/)).not.toBeInTheDocument();
+  });
+
+  it('al cambiar la clave del webhook valen las dos sin volver a probar, y la anterior se puede anular ya', async () => {
+    const { user } = await openPage();
+    const first = await createReadyWebhook(user);
+    await user.click(button('Volver a mis conexiones'));
+    await user.click(button('Acciones de ERP de finanzas'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Cambiar clave' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Guarda la clave' });
+    expect(within(dialog).getByText(/^La clave anterior seguirá valiendo 24 horas/)).toBeInTheDocument();
+    const second = within(dialog).getByText(/^whsec_/).textContent;
+    expect(second).not.toBe(first);
+    await user.click(within(dialog).getByRole('button', { name: 'Ya la guardé' }));
+    expect(screen.getByText('Lista para consumir')).toBeInTheDocument();
+    await user.click(button('Abrir ERP de finanzas'));
+    expect(screen.getByText(new RegExp(`^La clave anterior \\(terminada en ${escaped(first.slice(-4))}\\)`))).toBeInTheDocument();
+    expect(screen.getByText(/webhook-signature: v1,… v1,…/)).toBeInTheDocument();
+    const stored = window.localStorage.getItem(connectionsKey('ORG')) ?? '';
+    for (const secret of [first, second]) expect(stored).not.toContain(secret);
+    await user.click(button('Anular la anterior ya'));
+    expect(screen.queryByText('Hay dos claves válidas')).not.toBeInTheDocument();
+    expect(screen.queryByText(/v1,… v1,…/)).not.toBeInTheDocument();
+  });
+
+  it('cambiar la clave de la API sí obliga a probar de nuevo', async () => {
+    const { user } = await openPage();
+    await createConnection(user, withApi(user));
+    await user.click(button('Probar conexión'));
+    await screen.findByText(/^La prueba salió bien/);
+    await user.click(button('Volver a mis conexiones'));
+    await user.click(button('Acciones de ERP de finanzas'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Cambiar clave' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Guarda la clave' });
+    expect(within(dialog).queryByText(/seguirá valiendo/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Ya la guardé' }));
+    expect(screen.getByText('Sin probar')).toBeInTheDocument();
   });
 
   it('otro tenant no ve las conexiones del primero', async () => {

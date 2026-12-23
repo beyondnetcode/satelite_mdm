@@ -5,7 +5,7 @@ import { useMdmConfiguration } from '../../../application/configuration-context.
 import { useDataConnections, type DataConnections, type SavedConnection } from '../../../application/data-connections.ts';
 import { useMdmScope, useMdmSession } from '../../../application/session-context.ts';
 import { AREAS, CATALOG, ENTITIES, entityEvent } from '../../../domain/connection-catalog.ts';
-import { brokerOf, usesWebhook, type ConnectionDraft, type DataConnection } from '../../../domain/data-connection.ts';
+import { brokerOf, usesWebhook, wayOf, type ConnectionDraft, type Way, type DataConnection } from '../../../domain/data-connection.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
@@ -14,6 +14,7 @@ import { ConnectionEditor } from './ConnectionEditor.tsx';
 import { ConnectionStatusTag } from './ConnectionStatusTag.tsx';
 import { datasetsText, deliveryText, wayText } from './summary-text.ts';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
+import { WEBHOOK_TEXTS as W } from './webhook-texts.ts';
 
 const TAB_IDS = ['connections', 'events'] as const;
 type TabId = (typeof TAB_IDS)[number];
@@ -45,6 +46,8 @@ export function ConnectionsPage() {
 interface NewSecret {
   readonly secret: string;
   readonly webhook: boolean;
+  /** La clave de firma anterior sigue valiendo un tiempo. */
+  readonly overlap: boolean;
 }
 
 function Workspace({ tenantCode, canMaintain }: { readonly tenantCode: string; readonly canMaintain: boolean }) {
@@ -54,8 +57,9 @@ function Workspace({ tenantCode, canMaintain }: { readonly tenantCode: string; r
   const [secret, setSecret] = useState<NewSecret | null>(null);
   const current = view.kind === 'list' ? null : (store.book.connections.find((item) => item.id === view.id) ?? null);
   const list = () => setView({ kind: 'list' });
-  const showSecret = (saved: SavedConnection, draft: ConnectionDraft) => {
-    if (saved.secret !== null) setSecret({ secret: saved.secret, webhook: usesWebhook(draft) });
+  const showSecret = (saved: SavedConnection, draft: ConnectionDraft, rotated = false) => {
+    const webhook = usesWebhook(draft);
+    if (saved.secret !== null) setSecret({ secret: saved.secret, webhook, overlap: rotated && webhook });
   };
 
   const save = (draft: ConnectionDraft) => {
@@ -70,7 +74,7 @@ function Workspace({ tenantCode, canMaintain }: { readonly tenantCode: string; r
     <>
       {view.kind === 'edit' && <ConnectionEditor current={current} onSave={save} onCancel={list} />}
       {view.kind === 'detail' && current !== null && <ConnectionDetail connection={current} store={store} tenantCode={tenantCode} canMaintain={canMaintain} onBack={list} onEdit={() => setView({ kind: 'edit', id: current.id })} />}
-      {view.kind === 'list' && <Overview store={store} canMaintain={canMaintain} onView={setView} onRotate={(item) => showSecret(store.rotate(item), item)} />}
+      {view.kind === 'list' && <Overview store={store} canMaintain={canMaintain} onView={setView} onRotate={(item) => showSecret(store.rotate(item), item, true)} />}
       {secret !== null && <SecretDialog {...secret} onClose={() => setSecret(null)} />}
     </>
   );
@@ -199,13 +203,13 @@ function ConnectionsPanel({ store, canMaintain, onView, onRotate }: OverviewProp
 /** Con qué clave entra el sistema del tenant o, si MDM escribe en un destino suyo, cuál es. */
 const accessText = (connection: DataConnection): string => (brokerOf(connection) === null ? T.secretHint(connection.secretHint) : (deliveryText(connection) ?? ''));
 
-const wayIcon = (connection: DataConnection): IconName => (connection.consumption === 'api' ? 'public' : 'storage');
+const WAY_ICONS: Readonly<Record<Way, IconName>> = { webhook: 'send', bus: 'storage', api: 'public' };
 
 function ConnectionSummary({ connection, onOpen }: { readonly connection: DataConnection; readonly onOpen: () => void }) {
   return (
     <div className="flex min-w-0 flex-1 flex-wrap items-start gap-4 medium:items-center">
       <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-surface-container-high text-primary">
-        <Icon name={wayIcon(connection)} />
+        <Icon name={WAY_ICONS[wayOf(connection)]} />
       </span>
       <div className="flex min-w-48 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -215,6 +219,7 @@ function ConnectionSummary({ connection, onOpen }: { readonly connection: DataCo
         <p className="text-body-medium">{wayText(connection)}</p>
         <p className="text-body-medium text-on-surface-variant">{datasetsText(connection)}</p>
         <p className="text-body-small wrap-anywhere text-on-surface-variant">{accessText(connection)}</p>
+        {connection.autoPaused && <p className="text-body-small text-error">{W.autoPausedShort}</p>}
       </div>
       <Button variant="outlined" aria-label={T.open(connection.name)} onClick={onOpen}>
         {T.openShort}
@@ -224,7 +229,7 @@ function ConnectionSummary({ connection, onOpen }: { readonly connection: DataCo
 }
 
 /** La clave se ve una sola vez: el diálogo no se cierra con un clic fuera, para no perderla sin querer. */
-function SecretDialog({ secret, webhook, onClose }: NewSecret & { readonly onClose: () => void }) {
+function SecretDialog({ secret, webhook, overlap, onClose }: NewSecret & { readonly onClose: () => void }) {
   const snackbar = useSnackbar();
   const copy = async () => {
     try {
@@ -250,6 +255,7 @@ function SecretDialog({ secret, webhook, onClose }: NewSecret & { readonly onClo
     >
       <div className="flex flex-col gap-4">
         <p className="text-body-medium">{webhook ? T.secretWebhook : T.secretClient}</p>
+        {overlap && <p className="text-body-medium">{W.secretOverlap}</p>}
         <code aria-label={T.secretLabel} translate="no" className="rounded-sm bg-surface-container-highest p-3 text-body-medium break-all">
           {secret}
         </code>

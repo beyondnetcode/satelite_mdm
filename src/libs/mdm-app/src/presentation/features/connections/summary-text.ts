@@ -1,5 +1,6 @@
 import { brokerDestinations, brokerOf, hasOrganizationData, usesWebhook, type ConnectionDraft, type EntityDataset } from '../../../domain/data-connection.ts';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
+import { COMPOSER_TEXTS as M } from './composer-texts.ts';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
 
 /** Con muchas entidades o destinos, el resumen nombra los primeros y dice cuántos quedan. */
@@ -8,7 +9,8 @@ const LIMIT = 4;
 const shortened = (names: readonly string[]): readonly string[] => [...names.slice(0, LIMIT), ...(names.length > LIMIT ? [T.moreEntities(names.length - LIMIT)] : [])];
 
 export function wayText(draft: ConnectionDraft): string {
-  return draft.consumption === 'api' ? T.consumption.api : `${T.consumption.projection} (${T.delivery[draft.delivery]})`;
+  if (draft.consumption === 'api') return M.option.api.title;
+  return draft.delivery === 'webhook' ? M.option.webhook.title : `${M.option.bus.title} (${T.delivery[draft.delivery]})`;
 }
 
 function datasetText({ entity, allFields, fields }: EntityDataset): string {

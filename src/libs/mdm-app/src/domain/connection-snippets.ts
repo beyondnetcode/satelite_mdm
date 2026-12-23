@@ -292,8 +292,13 @@ function nodeWebhook(draft: ConnectionDraft, typed: boolean, models: string): st
     '    response.writeHead(401).end();',
     '    return;',
     '  }',
-    `  await apply(JSON.parse(body)${t(' as Change')});`,
-    '  response.writeHead(204).end();',
+    '  try {',
+    `    await apply(JSON.parse(body)${t(' as Change')});`,
+    '    response.writeHead(204).end();',
+    '  } catch (error) {',
+    '    console.error(error);',
+    '    response.writeHead(500).end();',
+    '  }',
     '}).listen(8080);',
   );
 }

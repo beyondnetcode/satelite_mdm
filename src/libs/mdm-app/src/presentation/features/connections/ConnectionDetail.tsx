@@ -1,10 +1,11 @@
-import { Button, Icon, InlineNotice, SectionCard, SelectField, Tabs, Tag, formatDateTime, panelId, tabId } from '@suite/ui';
+import { Button, Icon, InlineNotice, SectionCard, SelectField, Tabs, Tag, formatDateTime, panelId, tabId, useSnackbar } from '@suite/ui';
 import { useId, useState } from 'react';
 import { readDataset } from '../../../application/connection-samples.ts';
 import type { DataConnections } from '../../../application/data-connections.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { RESULT_ERRORS, RESULT_OK, errorStatus, failureResult, type ResultError } from '../../../domain/api-result.ts';
-import { asksMdm, brokerDestinations, brokerOf, requestText, sampleResponses, statusOf, summarize, type ConnectionCall, type DataConnection, type SampleResponse } from '../../../domain/data-connection.ts';
+import { asksMdm, brokerDestinations, brokerOf, requestText, sampleResponses, statusOf, type DataConnection, type SampleResponse } from '../../../domain/data-connection.ts';
+import { activeKey } from '../../../domain/webhook-delivery.ts';
 import { problemSentence } from '../../common/problem-text.ts';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
 import { CodeBlock } from './CodeBlock.tsx';
@@ -13,8 +14,10 @@ import { ConnectionStatusTag } from './ConnectionStatusTag.tsx';
 import { ConnectionUsage } from './ConnectionUsage.tsx';
 import { DataPanel } from './DataPanel.tsx';
 import { DataRoute } from './DataRoute.tsx';
+import { MonitorPanel } from './MonitorPanel.tsx';
 import { TablesPanel } from './TablesPanel.tsx';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
+import { WEBHOOK_TEXTS as W } from './webhook-texts.ts';
 
 const CHECKS = ['credential', 'data', 'delivery'] as const;
 type CheckId = (typeof CHECKS)[number];
@@ -62,6 +65,7 @@ export function ConnectionDetail({ onBack, onEdit, ...panel }: ConnectionDetailP
         )}
       </div>
       <DataRoute draft={connection} />
+      <WebhookNotices {...panel} />
       {statusOf(connection) !== 'passed' && <Progress connection={connection} />}
       <Tabs label={M.detail.sections} baseId={baseId} value={tab} onChange={(id) => setTab(tabs.find((candidate) => candidate === id) ?? 'test')} items={tabs.map((id) => ({ id, label: M.detail[id] }))} />
       <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, tab)} className="flex min-w-0 flex-col gap-4">
@@ -75,6 +79,35 @@ export function ConnectionDetail({ onBack, onEdit, ...panel }: ConnectionDetailP
         {tab === 'monitor' && <MonitorPanel {...panel} />}
       </div>
     </div>
+  );
+}
+
+/** Lo que el administrador debe saber al entrar: que MDM la pausó, o que hay dos claves valiendo a la vez. */
+function WebhookNotices({ connection, store, canMaintain }: PanelProps) {
+  const snackbar = useSnackbar();
+  const [openedAt] = useState(() => Date.now());
+  const previous = activeKey(connection.previousKey, openedAt);
+  const resume = () => {
+    store.setPaused(connection, false);
+    snackbar.show({ text: T.resumed });
+  };
+  const retire = () => {
+    store.retirePreviousKey(connection);
+    snackbar.show({ text: W.retired });
+  };
+  return (
+    <>
+      {connection.autoPaused && (
+        <InlineNotice announce severity="error" title={W.autoPausedTitle} {...(canMaintain ? { actions: <Button variant="text-inherit" onClick={resume}>{W.resume}</Button> } : {})}>
+          {W.autoPaused}
+        </InlineNotice>
+      )}
+      {previous !== null && (
+        <InlineNotice severity="info" title={W.keysTitle} {...(canMaintain ? { actions: <Button variant="text-inherit" onClick={retire}>{W.retire}</Button> } : {})}>
+          {W.keys(previous.hint, formatDateTime(previous.validUntil))}
+        </InlineNotice>
+      )}
+    </>
   );
 }
 
@@ -224,60 +257,4 @@ function CheckTag({ position }: { readonly position: number }) {
   if (position < 0) return <Tag size="compact" tone="success">{T.checkOk}</Tag>;
   if (position === 0) return <Tag size="compact" tone="block">{T.checkFailed}</Tag>;
   return <Tag size="compact" tone="outline">{T.checkSkipped}</Tag>;
-}
-
-function MonitorPanel({ connection, store, canMaintain }: PanelProps) {
-  const calls = store.book.calls.filter((call) => call.connectionId === connection.id);
-  const summary = summarize(calls);
-  const ready = connection.test === 'passed' && !connection.paused;
-  const metrics = [
-    { label: T.metrics.total, value: String(summary.total) },
-    { label: T.metrics.failed, value: String(summary.failed) },
-    { label: T.metrics.average, value: summary.averageMilliseconds === null ? T.noValue : T.milliseconds(summary.averageMilliseconds) },
-    { label: T.metrics.lastOk, value: summary.lastOkAt === null ? T.noValue : formatDateTime(summary.lastOkAt) },
-  ];
-  return (
-    <SectionCard title={T.monitorTitle}>
-      <dl className="grid grid-cols-2 gap-4">
-        {metrics.map(({ label, value }) => (
-          <div key={label} className="flex min-w-0 flex-col">
-            <dt className="text-body-small text-on-surface-variant">{label}</dt>
-            <dd className="text-title-medium tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {canMaintain && (
-        <div>
-          <Button
-            variant="outlined"
-            disabled={!ready}
-            // Las cifras del consumo simulado son inventadas: la lista lo dice en cada una.
-            onClick={() => store.record(connection, { kind: 'use', ok: true, ...(asksMdm(connection) ? { code: RESULT_OK } : {}), records: 1, milliseconds: 80 })}
-          >
-            {T.simulateUse[connection.consumption]}
-          </Button>
-        </div>
-      )}
-      {canMaintain && !ready && <p className="text-body-small text-on-surface-variant">{T.simulateUseHelp}</p>}
-      {calls.length === 0 ? <p className="text-body-medium">{T.monitorNone}</p> : <Calls calls={calls} />}
-    </SectionCard>
-  );
-}
-
-function Calls({ calls }: { readonly calls: readonly ConnectionCall[] }) {
-  return (
-    <ul aria-label={T.monitorTitle} className="flex max-h-96 flex-col overflow-y-auto">
-      {calls.map((call) => (
-        <li key={call.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant py-2">
-          <div className="flex flex-col">
-            <span className="text-body-large">{T.callKind[call.kind]}</span>
-            <span className="text-body-small text-on-surface-variant tabular-nums">{[formatDateTime(call.at), ...(call.code === undefined ? [] : [call.code]), T.records(call.records), T.milliseconds(call.milliseconds)].join(' · ')}</span>
-          </div>
-          <Tag size="compact" tone={call.ok ? 'success' : 'block'}>
-            {call.ok ? T.callOk : T.callFailed}
-          </Tag>
-        </li>
-      ))}
-    </ul>
-  );
 }

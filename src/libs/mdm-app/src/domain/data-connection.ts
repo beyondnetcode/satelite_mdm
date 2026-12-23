@@ -15,6 +15,7 @@ import {
 } from './broker-target.ts';
 import { isProjectionTables, type ProjectionTables } from './database-target.ts';
 import { CATALOG, ENTITIES, entityEvent, entityFields, fieldKind, isEntity, type DatasetField, type Entity } from './connection-catalog.ts';
+import { activeKey, isDelivery, isPreviousKey, savedHealth, type DeliveryHealth, type PreviousKey, type WebhookDelivery } from './webhook-delivery.ts';
 
 /**
  * PROTOTIPO de las conexiones de los sistemas del tenant con MDM (PADR-SSM-006 y 008 de satelite_ssm, sin efecto hasta que el
@@ -29,6 +30,9 @@ export type Consumption = 'projection' | 'api';
  */
 export const DELIVERIES = ['webhook', 'feed', ...BROKERS] as const;
 export type Delivery = (typeof DELIVERIES)[number];
+/** Lo que se elige primero: que MDM avise a una dirección, un bus (o la consulta de sus cambios) o preguntar a la API. */
+export type Way = 'webhook' | 'bus' | 'api';
+export const BUS_DELIVERIES = ['feed', ...BROKERS] as const satisfies readonly Delivery[];
 
 export interface OrganizationRef {
   readonly id: string;
@@ -59,13 +63,14 @@ export interface ConnectionDraft {
 export type TestState = 'untested' | 'passed' | 'failed';
 export type ConnectionStatus = TestState | 'paused';
 
-export interface DataConnection extends ConnectionDraft {
+export interface DataConnection extends ConnectionDraft, DeliveryHealth {
   readonly id: string;
   readonly createdAt: string;
-  readonly paused: boolean;
   readonly test: TestState;
   /** Solo los últimos caracteres: la clave completa se muestra una vez y no se guarda. Vacía si la credencial es del tenant. */
   readonly secretHint: string;
+  /** La clave de firma anterior, si se cambió: sigue valiendo un tiempo. Solo con webhook. */
+  readonly previousKey: PreviousKey | null;
   /** Las tablas de su proyección en la base del tenant; `null` si no se ha pedido crearlas. */
   readonly tables: ProjectionTables | null;
 }
@@ -79,6 +84,8 @@ export interface ConnectionCall {
   readonly ok: boolean;
   /** El código del Result, si fue el sistema del tenant quien preguntó. */
   readonly code?: string;
+  /** Los intentos, si MDM entregó un cambio por webhook. El `id` de la respuesta es su `webhook-id`, el mismo en cada intento. */
+  readonly delivery?: WebhookDelivery;
   readonly records: number;
   readonly milliseconds: number;
 }
@@ -106,6 +113,17 @@ export const EMPTY_DRAFT: ConnectionDraft = {
 
 export function usesWebhook(draft: Pick<ConnectionDraft, 'consumption' | 'delivery'>): boolean {
   return draft.consumption === 'projection' && draft.delivery === 'webhook';
+}
+
+export function wayOf(draft: Pick<ConnectionDraft, 'consumption' | 'delivery'>): Way {
+  if (draft.consumption === 'api') return 'api';
+  return draft.delivery === 'webhook' ? 'webhook' : 'bus';
+}
+
+export function withWay(draft: ConnectionDraft, way: Way): ConnectionDraft {
+  if (way === 'api') return { ...draft, consumption: 'api' };
+  if (way === 'webhook') return { ...draft, consumption: 'projection', delivery: 'webhook' };
+  return { ...draft, consumption: 'projection', delivery: draft.delivery === 'webhook' ? 'feed' : draft.delivery };
 }
 
 /** El bróker del tenant en el que MDM deja los cambios; `null` si llegan de otra forma. */
@@ -267,7 +285,7 @@ export function changesUrl(): string {
 }
 
 /** Una conexión guardada, con el código del tenant de la sesión. */
-export type ConnectionTarget = ConnectionDraft & Pick<DataConnection, 'id'> & { readonly tenantCode: string };
+export type ConnectionTarget = ConnectionDraft & Pick<DataConnection, 'id'> & { readonly tenantCode: string; readonly previousKey?: PreviousKey | null };
 
 /** Cómo entrega MDM en el bróker del tenant: cifrado, con confirmación y con la clave del registro para conservar su orden. */
 function brokerText(draft: ConnectionDraft, broker: Broker): string {
@@ -281,10 +299,14 @@ function brokerText(draft: ConnectionDraft, broker: Broker): string {
 }
 
 /** La petición que haría cada forma de consumo (diseño propuesto; las direcciones de MDM son de ejemplo). */
-export function requestText(draft: ConnectionTarget): string {
+export function requestText(draft: ConnectionTarget, now = Date.now()): string {
   const broker = brokerOf(draft);
   if (broker !== null) return brokerText(draft, broker);
-  if (usesWebhook(draft)) return `POST ${draft.url}\nwebhook-id: msg_…\nwebhook-timestamp: …\nwebhook-signature: v1,…`;
+  if (usesWebhook(draft)) {
+    // Mientras vale la clave anterior van las dos firmas, separadas por un espacio: el receptor acepta la que conozca.
+    const signatures = activeKey(draft.previousKey ?? null, now) === null ? 'v1,…' : 'v1,… v1,…';
+    return `POST ${draft.url}\nwebhook-id: msg_…\nwebhook-timestamp: …\nwebhook-signature: ${signatures}`;
+  }
   const urls = draft.consumption === 'api' ? draft.datasets.map(datasetUrl) : [`${changesUrl()}?cursor=…`];
   return urls.map((url) => `GET ${url}\nAuthorization: Bearer …`).join('\n\n');
 }
@@ -349,6 +371,21 @@ export function withCall(book: ConnectionBook, call: ConnectionCall): Connection
   return { ...book, calls: [...own, ...book.calls.filter((item) => item.connectionId !== call.connectionId)] };
 }
 
+/** Un cambio que no llegó por webhook y que el tenant puede reenviar. */
+export const isUndelivered = (call: ConnectionCall): boolean => call.delivery !== undefined && !call.ok;
+
+/** Reenvía esos cambios: un intento más en cada uno, con el mismo `webhook-id`. */
+export function withResent(book: ConnectionBook, ids: readonly string[], at: string, status: number): ConnectionBook {
+  return {
+    ...book,
+    calls: book.calls.map((call) => {
+      if (call.delivery === undefined || !ids.includes(call.id) || !isUndelivered(call)) return call;
+      const delivery = { ...call.delivery, attempts: [...call.delivery.attempts, { at, status }] };
+      return { ...call, at, ok: status >= 200 && status < 300, delivery };
+    }),
+  };
+}
+
 export function withoutConnection(book: ConnectionBook, id: string): ConnectionBook {
   return { connections: book.connections.filter((item) => item.id !== id), calls: book.calls.filter((item) => item.connectionId !== id) };
 }
@@ -403,12 +440,12 @@ function withBusinessPartner(value: Record<string, unknown>): Record<string, unk
   };
 }
 
-/** Hasta el 2026-12-22 las conexiones no llevaban bróker ni tablas. Las que leían de Kafka quedan sin destino, así que se descartan. */
+/** Hasta el 2026-12-22 las conexiones no llevaban bróker ni tablas, y hasta el 23, ni entregas ni clave anterior. Las que leían de Kafka quedan sin destino, así que se descartan. */
 function withDefaults(saved: unknown): unknown {
   if (!isRecord(saved)) return saved;
   const value = withBusinessPartner(saved);
   const broker = value.broker === undefined && value.delivery !== 'kafka' ? { broker: EMPTY_BROKER } : {};
-  return { ...value, ...broker, tables: isProjectionTables(value.tables) ? value.tables : null };
+  return { ...value, ...broker, tables: isProjectionTables(value.tables) ? value.tables : null, previousKey: isPreviousKey(value.previousKey) ? value.previousKey : null, ...savedHealth(value) };
 }
 
 function isDraft(value: Record<string, unknown>): boolean {
@@ -432,7 +469,7 @@ function isConnection(value: unknown): value is DataConnection {
 
 function isCall(value: unknown): value is ConnectionCall {
   if (!isRecord(value)) return false;
-  return [isText(value.id), isText(value.connectionId), isText(value.at), isOneOf(value.kind, ['test', 'use']), isFlag(value.ok), value.code === undefined || isText(value.code), isCount(value.records), isCount(value.milliseconds)].every(Boolean);
+  return [isText(value.id), isText(value.connectionId), isText(value.at), isOneOf(value.kind, ['test', 'use']), isFlag(value.ok), value.code === undefined || isText(value.code), value.delivery === undefined || isDelivery(value.delivery), isCount(value.records), isCount(value.milliseconds)].every(Boolean);
 }
 
 /** Lo guardado en el navegador puede ser viejo o ajeno: lo que no cumple la forma se descarta. */

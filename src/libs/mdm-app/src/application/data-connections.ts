@@ -6,12 +6,14 @@ import {
   parseBook,
   usesWebhook,
   withCall,
+  withResent,
   withoutConnection,
   type ConnectionBook,
   type ConnectionCall,
   type ConnectionDraft,
   type DataConnection,
 } from '../domain/data-connection.ts';
+import { HEALTHY, healthAfter, overlappingKey, wasDelivered, type DeliveryHealth, type WebhookDelivery } from '../domain/webhook-delivery.ts';
 
 /** Una clave por tenant, como el resto de Studio (D-053): dos tenants nunca comparten conexiones. */
 export function connectionsKey(tenantCode: string): string {
@@ -73,13 +75,28 @@ export interface DataConnections {
   readonly create: (draft: ConnectionDraft) => SavedConnection;
   /** Guarda los cambios y vuelve a pedir la prueba. Si cambia el tipo de clave, da una nueva. */
   readonly change: (current: DataConnection, draft: ConnectionDraft) => SavedConnection;
+  /** Da una clave nueva. Con webhook la anterior sigue valiendo un tiempo y no hay que probar de nuevo; si no, deja de valer ya. */
   readonly rotate: (current: DataConnection) => SavedConnection;
+  /** La clave anterior deja de valer ya, sin esperar (p. ej., si se filtró). */
+  readonly retirePreviousKey: (current: DataConnection) => void;
   readonly setPaused: (current: DataConnection, paused: boolean) => void;
   readonly remove: (id: string) => void;
   /** Da por creadas las tablas de la proyección en esa base (simulado). La contraseña no llega hasta aquí. */
   readonly createTables: (current: DataConnection, target: DatabaseTarget) => void;
   /** Registra una respuesta; la de una prueba decide además si la conexión está lista. */
   readonly record: (current: DataConnection, call: Pick<ConnectionCall, 'kind' | 'ok' | 'code' | 'records' | 'milliseconds'>) => void;
+  /** Registra cambios enviados por webhook, del más antiguo al más reciente. Si llevan días sin llegar, la conexión se pausa sola. */
+  readonly deliver: (current: DataConnection, deliveries: readonly WebhookDelivery[]) => void;
+  /** Reenvía cambios que no llegaron (simulado: ahora sí llegan). */
+  readonly resend: (current: DataConnection, ids: readonly string[]) => void;
+}
+
+/** El libro tras una entrega: la respuesta en el monitoreo y cómo queda la conexión. */
+function withDelivery(book: ConnectionBook, id: string, delivery: WebhookDelivery): ConnectionBook {
+  const at = delivery.attempts.at(-1)?.at ?? new Date().toISOString();
+  // El tiempo es inventado, como el resto del consumo simulado.
+  const next = withCall(book, { id: newId('msg'), connectionId: id, at, kind: 'use', ok: wasDelivered(delivery), delivery, records: 1, milliseconds: 80 });
+  return { ...next, connections: next.connections.map((item) => (item.id === id ? { ...item, ...healthAfter(item, delivery) } : item)) };
 }
 
 /** Conexiones del tenant en el navegador (prototipo): sin API propia y sin otra persona que las vea. */
@@ -105,7 +122,7 @@ export function useDataConnections(tenantCode: string): DataConnections {
     create: (draft) => {
       const secret = newSecret(draft);
       const id = newId('con');
-      const created: DataConnection = { ...normalizedDraft(draft), id, createdAt: new Date().toISOString(), paused: false, test: 'untested', secretHint: hintOf(secret), tables: null };
+      const created: DataConnection = { ...normalizedDraft(draft), id, createdAt: new Date().toISOString(), ...HEALTHY, test: 'untested', secretHint: hintOf(secret), previousKey: null, tables: null };
       save((current) => ({ ...current, connections: [...current.connections, created] }));
       return { id, secret };
     },
@@ -113,20 +130,29 @@ export function useDataConnections(tenantCode: string): DataConnections {
       const sameKey = keyKind(current) === keyKind(draft);
       const secret = sameKey ? null : newSecret(draft);
       const next = normalizedDraft(draft);
-      patch(current.id, { ...next, tables: tablesAfter(current, next), test: 'untested', ...(sameKey ? {} : { secretHint: hintOf(secret) }) });
+      // Otra dirección es otro receptor: los fallos del anterior no cuentan para pausarla.
+      const health: Partial<DeliveryHealth> = next.url === current.url ? {} : { failingSince: null };
+      patch(current.id, { ...next, ...health, tables: tablesAfter(current, next), test: 'untested', ...(sameKey ? {} : { secretHint: hintOf(secret), previousKey: null }) });
       return { id: current.id, secret };
     },
     rotate: (current) => {
       const secret = newSecret(current);
-      patch(current.id, { secretHint: hintOf(secret), test: 'untested' });
+      patch(current.id, usesWebhook(current) ? { secretHint: hintOf(secret), previousKey: overlappingKey(current.secretHint, Date.now()) } : { secretHint: hintOf(secret), test: 'untested' });
       return { id: current.id, secret };
     },
-    setPaused: (current, paused) => patch(current.id, { paused }),
+    retirePreviousKey: (current) => patch(current.id, { previousKey: null }),
+    // Al reanudarla los días de fallos empiezan de cero; si no, se volvería a pausar con el primero.
+    setPaused: (current, paused) => patch(current.id, { paused, autoPaused: false, failingSince: null }),
     createTables: (current, target) => patch(current.id, { tables: { target, createdAt: new Date().toISOString() } }),
     remove: (id) => save((current) => withoutConnection(current, id)),
     record: (connection, call) => {
       save((current) => withCall(current, { ...call, id: newId('msg'), connectionId: connection.id, at: new Date().toISOString() }));
       if (call.kind === 'test') patch(connection.id, { test: call.ok ? 'passed' : 'failed' });
+    },
+    deliver: (connection, deliveries) => save((current) => deliveries.reduce((book, delivery) => withDelivery(book, connection.id, delivery), current)),
+    resend: (connection, ids) => {
+      save((current) => withResent(current, ids, new Date().toISOString(), 204));
+      patch(connection.id, { failingSince: null });
     },
   };
 }

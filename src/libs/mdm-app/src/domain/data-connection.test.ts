@@ -10,6 +10,7 @@ import {
   datasetFields,
   draftProblems,
   isReceiverUrl,
+  isUndelivered,
   needsPassword,
   normalizedDraft,
   parseBook,
@@ -20,6 +21,9 @@ import {
   summarize,
   withCall,
   withEntity,
+  withResent,
+  withWay,
+  wayOf,
   type ConnectionCall,
   type ConnectionDraft,
   type EntityDataset,
@@ -32,6 +36,7 @@ const VALID: ConnectionDraft = { ...EMPTY_DRAFT, name: 'ERP', datasets: [SITES],
 const BOTH: ConnectionDraft = { ...VALID, datasets: [PARTNERS, SITES] };
 const BROKER: BrokerTarget = { ...EMPTY_BROKER, servers: 'broker.example.com:9093', user: 'mdm', destination: 'erp.mdm' };
 const TARGET = { id: 'c', tenantCode: 'ORG' };
+const NEVER_DELIVERED = { previousKey: null, autoPaused: false, failingSince: null };
 const SAMPLES: readonly EntitySample[] = [
   { entity: 'businessPartner', records: [{ id: '1' }, { id: '2' }] },
   { entity: 'site', records: [{ id: '9' }] },
@@ -149,18 +154,43 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
     expect(book.calls.filter((item) => item.connectionId === 'd')).toHaveLength(1);
   });
 
+  it('se elige entre webhook, bus y API; al pasar al bus desde el webhook, la consulta de cambios', () => {
+    expect(wayOf(EMPTY_DRAFT)).toBe('webhook');
+    const bus = withWay(EMPTY_DRAFT, 'bus');
+    expect([wayOf(bus), bus.delivery]).toEqual(['bus', 'feed']);
+    expect(withWay({ ...bus, delivery: 'kafka' }, 'bus').delivery).toBe('kafka');
+    const api = withWay(EMPTY_DRAFT, 'api');
+    expect([wayOf(api), wayOf(withWay(api, 'bus')), wayOf(withWay(api, 'webhook'))]).toEqual(['api', 'bus', 'webhook']);
+  });
+
+  it('mientras vale la clave anterior, cada cambio lleva las dos firmas', () => {
+    const now = Date.parse('2026-12-23T12:00:00.000Z');
+    const previousKey = { hint: 'abcd', validUntil: '2026-12-24T12:00:00.000Z' };
+    expect(requestText({ ...VALID, ...TARGET, previousKey }, now)).toContain('webhook-signature: v1,… v1,…');
+    expect(requestText({ ...VALID, ...TARGET, previousKey }, now + 86_400_000)).toMatch(/webhook-signature: v1,…$/);
+  });
+
+  it('reenviar añade un intento a los cambios que no llegaron, con el mismo identificador, y no toca lo demás', () => {
+    const failed = call('msg_1', { kind: 'use', ok: false, delivery: { event: 'mdm.site.state', attempts: [{ at: 'T1', status: 503 }] } });
+    const book = { connections: [], calls: [failed, { ...failed, id: 'msg_2' }, call('3', { ok: false })] };
+    expect(book.calls.map(isUndelivered)).toEqual([true, true, false]);
+    const [resent, ...others] = withResent(book, ['msg_1', '3'], 'T9', 204).calls;
+    expect(resent).toEqual({ ...failed, at: 'T9', ok: true, delivery: { event: 'mdm.site.state', attempts: [{ at: 'T1', status: 503 }, { at: 'T9', status: 204 }] } });
+    expect(others).toEqual(book.calls.slice(1));
+  });
+
   it('descarta lo guardado que no cumple la forma', () => {
-    const good = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed', tables: null };
+    const good = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed', tables: null, previousKey: null, autoPaused: false, failingSince: null };
     expect(parseBook('x')).toEqual(EMPTY_BOOK);
     expect(parseBook({ connections: [good, { ...good, datasets: [] }, { ...good, datasets: [SITES, SITES] }, { ...good, datasets: [{ ...SITES, entity: 'otra' }] }, { ...good, datasets: [{ ...SITES, fields: ['secreto'] }] }, null], calls: [call('1'), {}] })).toEqual({ connections: [good], calls: [call('1')] });
   });
 
   it('conserva las conexiones de antes del bróker y de las tablas, salvo las que leían de Kafka, que no tienen destino', () => {
     const { broker, ...before } = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed' };
-    expect(parseBook({ connections: [before, { ...before, delivery: 'kafka' }] }).connections).toEqual([{ ...before, broker, tables: null }]);
+    expect(parseBook({ connections: [before, { ...before, delivery: 'kafka' }] }).connections).toEqual([{ ...before, ...NEVER_DELIVERED, broker, tables: null }]);
     // El socio de negocio se llamaba organización: conserva sus campos y su destino, pero sus tablas hay que volver a crearlas.
     const old = { ...before, datasets: [{ ...PARTNERS, entity: 'organization' }, SITES], broker: { ...BROKER, separate: true, destinations: { organization: 'a', site: 'b' } }, tables: { target: EMPTY_DATABASE, createdAt: 'T' } };
-    expect(parseBook({ connections: [old] }).connections).toEqual([{ ...old, datasets: [PARTNERS, SITES], broker: { ...old.broker, destinations: { businessPartner: 'a', site: 'b' } }, tables: { target: EMPTY_DATABASE, createdAt: null } }]);
+    expect(parseBook({ connections: [old] }).connections).toEqual([{ ...old, ...NEVER_DELIVERED, datasets: [PARTNERS, SITES], broker: { ...old.broker, destinations: { businessPartner: 'a', site: 'b' } }, tables: { target: EMPTY_DATABASE, createdAt: null } }]);
     // Unas tablas que no cumplen la forma se olvidan; la conexión sigue.
     expect(parseBook({ connections: [{ ...before, broker, tables: { target: 'x' } }] }).connections[0]?.tables).toBeNull();
     expect(parseBook({ connections: [{ ...before, broker: { ...BROKER, mechanism: 'NINGUNO' } }] }).connections).toEqual([]);

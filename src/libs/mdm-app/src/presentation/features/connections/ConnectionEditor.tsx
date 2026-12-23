@@ -1,4 +1,4 @@
-import { Button, DockedActionBar, InlineNotice, MultiMasterDataField, RadioGroup, TextField, useSnackbar } from '@suite/ui';
+import { Button, DockedActionBar, InlineNotice, MultiMasterDataField, RadioGroup, TextField, useSnackbar, type IconName } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { DATASET_PARTIES } from '../../../application/connection-samples.ts';
@@ -6,40 +6,44 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { CATALOG } from '../../../domain/connection-catalog.ts';
-import { DELIVERIES, EMPTY_DRAFT, brokerOf, draftProblems, hasOrganizationData, needsPassword, usesWebhook, type ConnectionDraft, type DataConnection, type Delivery, type DraftProblem } from '../../../domain/data-connection.ts';
+import { BUS_DELIVERIES, EMPTY_DRAFT, brokerOf, draftProblems, hasOrganizationData, needsPassword, usesWebhook, wayOf, withWay, type ConnectionDraft, type DataConnection, type DraftProblem, type Way } from '../../../domain/data-connection.ts';
 import { BrokerAccess, DestinationStep } from './BrokerSteps.tsx';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
 import { COMPOSER_TEXTS as M } from './composer-texts.ts';
 import { DatasetStep } from './DatasetStep.tsx';
 import type { StepProps } from './editor-step.ts';
-import { OptionCards, type CardOption } from './OptionCards.tsx';
+import { OptionCards } from './OptionCards.tsx';
 import { ReviewStep } from './ReviewStep.tsx';
 import { STEP_IDS, StepNavigation, type StepId, type StepState } from './StepNavigation.tsx';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
+import { WEBHOOK_TEXTS as W } from './webhook-texts.ts';
 
-const DELIVERY_ICONS: Readonly<Record<Delivery, CardOption<Delivery>['icon']>> = { webhook: 'send', feed: 'refresh', kafka: 'table_rows', rabbitmq: 'list_alt' };
-const isBroker = (delivery: Delivery): boolean => delivery === 'kafka' || delivery === 'rabbitmq';
+type BusDelivery = (typeof BUS_DELIVERIES)[number];
+const WAYS: ReadonlyArray<{ readonly value: Way; readonly icon: IconName }> = [
+  { value: 'webhook', icon: 'send' },
+  { value: 'bus', icon: 'storage' },
+  { value: 'api', icon: 'public' },
+];
+const BUS_ICONS: Readonly<Record<BusDelivery, IconName>> = { feed: 'refresh', kafka: 'table_rows', rabbitmq: 'list_alt' };
 
-/** El nombre y cómo se conecta: si guarda una copia, además cómo le llegan los cambios. */
+/** El nombre y cómo se conecta: con el bus, además cómo le llegan los cambios. */
 function ConnectionStep({ draft, onDraft, error }: StepProps) {
+  const way = wayOf(draft);
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <TextField label={T.name} required help={T.nameHelp} value={draft.name} onChange={(event) => onDraft({ ...draft, name: event.target.value })} error={error('name')} />
       <OptionCards
         legend={T.consumptionLegend}
         hideLegend
-        options={[
-          { value: 'projection', icon: 'storage', ...M.option.projection },
-          { value: 'api', icon: 'public', ...M.option.api },
-        ]}
-        value={draft.consumption}
-        onChange={(consumption) => onDraft({ ...draft, consumption })}
+        options={WAYS.map((option) => ({ ...option, ...M.option[option.value] }))}
+        value={way}
+        onChange={(chosen) => onDraft(withWay(draft, chosen))}
       />
-      {draft.consumption === 'projection' && (
-        <OptionCards
+      {way === 'bus' && (
+        <OptionCards<BusDelivery>
           legend={T.deliveryLegend}
-          options={DELIVERIES.map((value) => ({ value, icon: DELIVERY_ICONS[value], ...M.option[value], ...(isBroker(value) ? { note: M.higherPlans } : {}) }))}
-          value={draft.delivery}
+          options={BUS_DELIVERIES.map((value) => ({ value, icon: BUS_ICONS[value], ...M.option[value], ...(value === 'feed' ? {} : { note: M.higherPlans }) }))}
+          value={BUS_DELIVERIES.find((value) => value === draft.delivery) ?? 'feed'}
           onChange={(delivery) => onDraft({ ...draft, delivery })}
         />
       )}
@@ -60,16 +64,26 @@ function DeliveryStep({ password, onPassword, kept, ...step }: DeliveryStepProps
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       {broker === null ? (
-        <TextField
-          label={T.url}
-          type="url"
-          required
-          help={T.urlHelp}
-          placeholder="https://erp.example.com/mdm"
-          value={draft.url}
-          onChange={(event) => onDraft({ ...draft, url: event.target.value.trim() })}
-          error={error('url')}
-        />
+        <>
+          <TextField
+            label={T.url}
+            type="url"
+            required
+            help={T.urlHelp}
+            placeholder="https://erp.example.com/mdm"
+            value={draft.url}
+            onChange={(event) => onDraft({ ...draft, url: event.target.value.trim() })}
+            error={error('url')}
+          />
+          <InlineNotice severity="neutral" title={W.promiseTitle}>
+            <ul className="flex list-disc flex-col gap-1 ps-4">
+              {W.promise.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <p className="pt-2">{W.promiseOk}</p>
+          </InlineNotice>
+        </>
       ) : (
         <>
           <BrokerAccess {...step} broker={broker} password={password} onPassword={onPassword} kept={kept} />

@@ -40,9 +40,9 @@ export const COMPOSER_TEXTS = localized({
     changeShort: 'Cambiar',
     higherPlans: 'Planes superiores',
     option: {
-      projection: { title: 'Bus de eventos', text: 'Tu sistema guarda una copia y recibe cada cambio. Para consultar sin depender de MDM.' },
+      webhook: { title: 'Webhook', text: 'MDM envía cada cambio a una dirección de tu sistema, que guarda su copia.' },
+      bus: { title: 'Bus de eventos', text: 'Tu sistema mantiene su copia con los cambios que pide a MDM o que lee de tu Kafka o RabbitMQ.' },
       api: { title: 'API en línea', text: 'Tu sistema pregunta a MDM cuando lo necesita. Sin copia que mantener.' },
-      webhook: { title: 'Webhook', text: 'MDM envía cada cambio a una dirección de tu sistema.' },
       feed: { title: 'Consulta de cambios', text: 'Tu sistema pide los cambios nuevos a su ritmo.' },
       kafka: { title: 'Tu Kafka', text: 'MDM deja cada cambio en el topic que indiques.' },
       rabbitmq: { title: 'Tu RabbitMQ', text: 'MDM deja cada cambio en la cola que indiques.' },
@@ -154,9 +154,9 @@ export const COMPOSER_TEXTS = localized({
     changeShort: 'Change',
     higherPlans: 'Higher plans',
     option: {
-      projection: { title: 'Event bus', text: 'Your system keeps a copy and receives each change. To query without depending on MDM.' },
+      webhook: { title: 'Webhook', text: 'MDM sends each change to an address in your system, which keeps its copy.' },
+      bus: { title: 'Event bus', text: 'Your system keeps its copy with the changes it requests from MDM or reads from your Kafka or RabbitMQ.' },
       api: { title: 'Online API', text: 'Your system asks MDM when it needs to. No copy to maintain.' },
-      webhook: { title: 'Webhook', text: 'MDM sends each change to an address in your system.' },
       feed: { title: 'Change query', text: 'Your system asks for new changes at its own pace.' },
       kafka: { title: 'Your Kafka', text: 'MDM leaves each change in the topic you choose.' },
       rabbitmq: { title: 'Your RabbitMQ', text: 'MDM leaves each change in the queue you choose.' },
