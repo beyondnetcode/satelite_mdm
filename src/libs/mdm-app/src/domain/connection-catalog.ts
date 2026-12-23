@@ -73,18 +73,16 @@ interface EntityDefinition<T> {
   readonly area: Area;
   /** Recurso de la API: el del contrato de MDM. */
   readonly resource: string;
-  /** Final de su topic y centro del tipo de su evento. */
-  readonly topic: string;
-  /** Nombre de su modelo en los ejemplos de código. */
+  /** Nombre de su modelo en los ejemplos de código; de él salen el nombre de su evento y el de su tabla. */
   readonly model: string;
   /** Sus registros pertenecen a una organización: el filtro de organizaciones la acota. */
   readonly ofOrganization: boolean;
   readonly fields: FieldsOf<T>;
 }
 
-type Names = readonly [area: Area, resource: string, topic: string, model: string];
+type Names = readonly [area: Area, resource: string, model: string];
 
-const entity = <T>([area, resource, topic, model]: Names, fields: FieldsOf<T>, ofOrganization = false): EntityDefinition<T> => ({ area, resource, topic, model, ofOrganization, fields });
+const entity = <T>([area, resource, model]: Names, fields: FieldsOf<T>, ofOrganization = false): EntityDefinition<T> => ({ area, resource, model, ofOrganization, fields });
 
 const CREATED = { createdAt: 'text', updatedAt: 'text?' } as const;
 const CREATED_OPTIONAL = { createdAt: 'text?', updatedAt: 'text?' } as const;
@@ -96,7 +94,7 @@ const TAX_ITEM = { ...CATALOG_ITEM, countryCode: 'text', officialCode: 'text', s
 type Organization = Omit<Party, 'establishments'> & Pick<PartySummary, 'primaryIdentifier' | 'currentRoleTypeCodes'>;
 
 export const CATALOG = {
-  organization: entity<Organization>(['parties', 'parties', 'organizacion', 'Organization'], {
+  organization: entity<Organization>(['parties', 'parties', 'Organization'], {
     code: 'text',
     type: 'text',
     legalName: 'text',
@@ -110,7 +108,7 @@ export const CATALOG = {
     location: 'object?',
     ...CREATED,
   }, true),
-  site: entity<Establishment>(['parties', 'establishments', 'sede', 'Site'], {
+  site: entity<Establishment>(['parties', 'establishments', 'Site'], {
     partyId: 'text',
     code: 'text',
     name: 'text',
@@ -122,7 +120,7 @@ export const CATALOG = {
     closedAt: 'text?',
     address: 'object',
   }, true),
-  fillingSite: entity<FillingSite>(['parties', 'filling-sites', 'lugar-llenado', 'FillingSite'], {
+  fillingSite: entity<FillingSite>(['parties', 'filling-sites', 'FillingSite'], {
     partyId: 'text',
     establishmentId: 'text',
     code: 'text',
@@ -144,7 +142,7 @@ export const CATALOG = {
     zones: 'objects',
     ...CREATED,
   }, true),
-  relationship: entity<PartyRelationship>(['parties', 'party-relationships', 'relacion', 'Relationship'], {
+  relationship: entity<PartyRelationship>(['parties', 'party-relationships', 'Relationship'], {
     fromPartyId: 'text',
     toPartyId: 'text',
     fromParty: 'object',
@@ -156,7 +154,7 @@ export const CATALOG = {
     status: 'text',
     ...CREATED,
   }, true),
-  businessUnitAssignment: entity<BusinessUnitAssignment>(['parties', 'business-unit-assignments', 'asignacion-unidad-negocio', 'BusinessUnitAssignment'], {
+  businessUnitAssignment: entity<BusinessUnitAssignment>(['parties', 'business-unit-assignments', 'BusinessUnitAssignment'], {
     partyId: 'text',
     partyCode: 'text',
     partyLegalName: 'text',
@@ -179,7 +177,7 @@ export const CATALOG = {
     endedAt: 'text?',
     ...CREATED,
   }, true),
-  externalReference: entity<ExternalReference>(['parties', 'external-references', 'referencia-externa', 'ExternalReference'], {
+  externalReference: entity<ExternalReference>(['parties', 'external-references', 'ExternalReference'], {
     systemCode: 'text',
     systemInstance: 'text?',
     externalObjectType: 'text',
@@ -193,7 +191,7 @@ export const CATALOG = {
     ...CREATED,
   }, true),
 
-  country: entity<Omit<Country, 'placeId'>>(['locations', 'geo/countries', 'pais', 'Country'], {
+  country: entity<Omit<Country, 'placeId'>>(['locations', 'geo/countries', 'Country'], {
     alpha2: 'text',
     alpha3: 'text',
     numeric: 'text',
@@ -207,7 +205,7 @@ export const CATALOG = {
     territorialSchema: 'object',
     ...CREATED,
   }),
-  place: entity<Place>(['locations', 'geo/places', 'lugar', 'Place'], {
+  place: entity<Place>(['locations', 'geo/places', 'Place'], {
     type: 'text',
     status: 'text',
     countryCode: 'text',
@@ -231,7 +229,7 @@ export const CATALOG = {
     license: 'object',
     ...CREATED,
   }),
-  port: entity<Omit<TradeLocationSummary, 'matchedName'>>(['locations', 'geo/trade-locations', 'puerto', 'Port'], {
+  port: entity<Omit<TradeLocationSummary, 'matchedName'>>(['locations', 'geo/trade-locations', 'Port'], {
     type: 'text',
     status: 'text',
     countryCode: 'text',
@@ -243,7 +241,7 @@ export const CATALOG = {
     displayPath: 'text',
     tradeLocation: 'object',
   }),
-  portInstitution: entity<PortInstitutionDetail>(['locations', 'logistics/port-institutions', 'institucion-portuaria', 'PortInstitution'], {
+  portInstitution: entity<PortInstitutionDetail>(['locations', 'logistics/port-institutions', 'PortInstitution'], {
     code: 'text',
     description: 'text',
     port: 'object',
@@ -252,7 +250,7 @@ export const CATALOG = {
     status: 'text',
     ...CREATED_OPTIONAL,
   }),
-  correspondence: entity<Correspondence>(['locations', 'geo/code-correspondences', 'correspondencia-codigo', 'CodeCorrespondence'], {
+  correspondence: entity<Correspondence>(['locations', 'geo/code-correspondences', 'CodeCorrespondence'], {
     from: 'object',
     to: 'object',
     kind: 'text',
@@ -263,7 +261,7 @@ export const CATALOG = {
     source: 'object',
     ...CREATED,
   }),
-  codeScheme: entity<CodeScheme>(['locations', 'geo/code-schemes', 'esquema-codigo', 'CodeScheme'], {
+  codeScheme: entity<CodeScheme>(['locations', 'geo/code-schemes', 'CodeScheme'], {
     code: 'text',
     name: 'text',
     authority: 'text',
@@ -278,7 +276,7 @@ export const CATALOG = {
     isActive: 'flag',
     codeCount: 'number',
   }),
-  source: entity<Source>(['locations', 'geo/sources', 'fuente', 'DataSource'], {
+  source: entity<Source>(['locations', 'geo/sources', 'DataSource'], {
     code: 'text',
     authority: 'text',
     licenseName: 'text',
@@ -289,12 +287,12 @@ export const CATALOG = {
     evidenceRef: 'text?',
   }),
 
-  operationType: entity<OperationType>(['trade', 'logistics/operation-types', 'tipo-operacion', 'OperationType'], { ...LOGISTICS_ITEM, regimeCode: 'text?', sunatCode: 'text?' }),
-  operationRegime: entity<OperationRegime>(['trade', 'logistics/operation-regimes', 'regimen-operacion', 'OperationRegime'], { ...LOGISTICS_ITEM, countryCode: 'text', axis: 'text' }),
-  containerType: entity<ContainerType>(['trade', 'logistics/container-types', 'tipo-contenedor', 'ContainerType'], { ...LOGISTICS_ITEM, isReefer: 'flag' }),
-  containerSize: entity<ContainerSize>(['trade', 'logistics/container-sizes', 'tamano-contenedor', 'ContainerSize'], { ...LOGISTICS_ITEM, feet: 'number', teu: 'number' }),
-  containerTechnology: entity<ContainerTechnology>(['trade', 'logistics/container-technologies', 'tecnologia-contenedor', 'ContainerTechnology'], LOGISTICS_ITEM),
-  dangerousGoodsClass: entity<DangerousGoodsClass>(['trade', 'logistics/dangerous-goods-classes', 'clase-imo', 'DangerousGoodsClass'], {
+  operationType: entity<OperationType>(['trade', 'logistics/operation-types', 'OperationType'], { ...LOGISTICS_ITEM, regimeCode: 'text?', sunatCode: 'text?' }),
+  operationRegime: entity<OperationRegime>(['trade', 'logistics/operation-regimes', 'OperationRegime'], { ...LOGISTICS_ITEM, countryCode: 'text', axis: 'text' }),
+  containerType: entity<ContainerType>(['trade', 'logistics/container-types', 'ContainerType'], { ...LOGISTICS_ITEM, isReefer: 'flag' }),
+  containerSize: entity<ContainerSize>(['trade', 'logistics/container-sizes', 'ContainerSize'], { ...LOGISTICS_ITEM, feet: 'number', teu: 'number' }),
+  containerTechnology: entity<ContainerTechnology>(['trade', 'logistics/container-technologies', 'ContainerTechnology'], LOGISTICS_ITEM),
+  dangerousGoodsClass: entity<DangerousGoodsClass>(['trade', 'logistics/dangerous-goods-classes', 'DangerousGoodsClass'], {
     ...LOGISTICS_ITEM,
     ...CREATED_OPTIONAL,
     description: 'text?',
@@ -303,16 +301,16 @@ export const CATALOG = {
     activeDivisionCount: 'number',
     deactivationReason: 'text?',
   }),
-  dangerousGoodsDivision: entity<DangerousGoodsDivision>(['trade', 'logistics/dangerous-goods-divisions', 'division-imo', 'DangerousGoodsDivision'], {
+  dangerousGoodsDivision: entity<DangerousGoodsDivision>(['trade', 'logistics/dangerous-goods-divisions', 'DangerousGoodsDivision'], {
     ...LOGISTICS_ITEM,
     ...CREATED_OPTIONAL,
     classCode: 'text',
     description: 'text?',
     deactivationReason: 'text?',
   }),
-  productType: entity<ProductType>(['trade', 'logistics/product-types', 'tipo-producto', 'ProductType'], LOGISTICS_ITEM),
-  shipmentType: entity<ShipmentType>(['trade', 'logistics/shipment-types', 'tipo-embarque', 'ShipmentType'], { ...LOGISTICS_ITEM, modality: 'text' }),
-  vessel: entity<Omit<VesselDetail, 'vesselId'>>(['trade', 'logistics/vessels', 'nave', 'Vessel'], {
+  productType: entity<ProductType>(['trade', 'logistics/product-types', 'ProductType'], LOGISTICS_ITEM),
+  shipmentType: entity<ShipmentType>(['trade', 'logistics/shipment-types', 'ShipmentType'], { ...LOGISTICS_ITEM, modality: 'text' }),
+  vessel: entity<Omit<VesselDetail, 'vesselId'>>(['trade', 'logistics/vessels', 'Vessel'], {
     imoNumber: 'text',
     name: 'text',
     flag: 'object',
@@ -325,7 +323,7 @@ export const CATALOG = {
     imoCorrections: 'objects',
     ...CREATED_OPTIONAL,
   }),
-  product: entity<Omit<ProductDetail, 'productId'>>(['trade', 'logistics/products', 'producto', 'Product'], {
+  product: entity<Omit<ProductDetail, 'productId'>>(['trade', 'logistics/products', 'Product'], {
     code: 'text',
     name: 'text',
     technicalDescription: 'text?',
@@ -342,7 +340,7 @@ export const CATALOG = {
     ...CREATED_OPTIONAL,
   }),
 
-  service: entity<Service>(['services', 'services', 'servicio', 'Service'], {
+  service: entity<Service>(['services', 'services', 'Service'], {
     code: 'text',
     name: 'text',
     invoiceDescription: 'text?',
@@ -359,7 +357,7 @@ export const CATALOG = {
     firstActivatedAt: 'text?',
     ...CREATED,
   }),
-  serviceAssignment: entity<ServiceUsageAssignmentSearchItem>(['services', 'service-usage-assignments', 'asignacion-servicio', 'ServiceAssignment'], {
+  serviceAssignment: entity<ServiceUsageAssignmentSearchItem>(['services', 'service-usage-assignments', 'ServiceAssignment'], {
     serviceId: 'text',
     serviceCode: 'text',
     serviceStatus: 'text',
@@ -380,13 +378,13 @@ export const CATALOG = {
     endReason: 'text?',
     createdAt: 'text',
   }, true),
-  serviceCategory: entity<ServiceCatalogEntry>(['services', 'catalogs/service-categories', 'categoria-servicio', 'ServiceCategory'], CATALOG_ITEM),
-  unitOfMeasure: entity<UnitOfMeasure>(['services', 'catalogs/units-of-measure', 'unidad-medida', 'UnitOfMeasure'], { ...CATALOG_ITEM, unEce20Code: 'text?', sunatCode: 'text?' }),
-  taxAffectationType: entity<TaxAffectationType>(['services', 'catalogs/tax-affectation-types', 'tipo-afectacion', 'TaxAffectationType'], TAX_ITEM),
-  detractionCode: entity<DetractionCode>(['services', 'catalogs/detraction-codes', 'codigo-detraccion', 'DetractionCode'], { ...TAX_ITEM, ratePercent: 'number?', rates: 'objects' }),
-  additionalDataProfile: entity<ServiceCatalogEntry>(['services', 'catalogs/additional-data-profiles', 'perfil-datos-adicionales', 'AdditionalDataProfile'], CATALOG_ITEM),
+  serviceCategory: entity<ServiceCatalogEntry>(['services', 'catalogs/service-categories', 'ServiceCategory'], CATALOG_ITEM),
+  unitOfMeasure: entity<UnitOfMeasure>(['services', 'catalogs/units-of-measure', 'UnitOfMeasure'], { ...CATALOG_ITEM, unEce20Code: 'text?', sunatCode: 'text?' }),
+  taxAffectationType: entity<TaxAffectationType>(['services', 'catalogs/tax-affectation-types', 'TaxAffectationType'], TAX_ITEM),
+  detractionCode: entity<DetractionCode>(['services', 'catalogs/detraction-codes', 'DetractionCode'], { ...TAX_ITEM, ratePercent: 'number?', rates: 'objects' }),
+  additionalDataProfile: entity<ServiceCatalogEntry>(['services', 'catalogs/additional-data-profiles', 'AdditionalDataProfile'], CATALOG_ITEM),
 
-  roleType: entity<PartyRoleType>(['settings', 'catalogs/party-role-types', 'tipo-rol', 'RoleType'], {
+  roleType: entity<PartyRoleType>(['settings', 'catalogs/party-role-types', 'RoleType'], {
     ...CATALOG_ITEM,
     unEdifact3035Code: 'text?',
     allowedPartyTypes: 'texts',
@@ -394,7 +392,7 @@ export const CATALOG = {
     allowsBusinessUnits: 'flag',
     ...CREATED,
   }),
-  relationshipKind: entity<RelationshipKind>(['settings', 'catalogs/relationship-kinds', 'tipo-relacion', 'RelationshipKind'], {
+  relationshipKind: entity<RelationshipKind>(['settings', 'catalogs/relationship-kinds', 'RelationshipKind'], {
     code: 'text',
     name: 'text',
     fromLabel: 'text',
@@ -406,7 +404,7 @@ export const CATALOG = {
     toRoleRequired: 'flag',
     updatedAt: 'text?',
   }),
-  identifierScheme: entity<IdentifierScheme>(['settings', 'catalogs/identifier-schemes', 'tipo-documento', 'IdentifierScheme'], {
+  identifierScheme: entity<IdentifierScheme>(['settings', 'catalogs/identifier-schemes', 'IdentifierScheme'], {
     code: 'text',
     countryCode: 'text',
     name: 'text',
@@ -422,9 +420,9 @@ export const CATALOG = {
     isActive: 'flag',
     ...CREATED,
   }),
-  contactType: entity<ContactType>(['settings', 'catalogs/contact-types', 'tipo-contacto', 'ContactType'], { ...CATALOG_ITEM, ...CREATED }),
-  businessUnit: entity<BusinessUnit>(['settings', 'catalogs/business-units', 'unidad-negocio', 'BusinessUnit'], { ...CATALOG_ITEM, ...CREATED }),
-  externalSystem: entity<ExternalSystem>(['settings', 'catalogs/external-systems', 'sistema-externo', 'ExternalSystem'], {
+  contactType: entity<ContactType>(['settings', 'catalogs/contact-types', 'ContactType'], { ...CATALOG_ITEM, ...CREATED }),
+  businessUnit: entity<BusinessUnit>(['settings', 'catalogs/business-units', 'BusinessUnit'], { ...CATALOG_ITEM, ...CREATED }),
+  externalSystem: entity<ExternalSystem>(['settings', 'catalogs/external-systems', 'ExternalSystem'], {
     ...CATALOG_ITEM,
     origin: 'text',
     acceptsReferences: 'flag',
@@ -432,8 +430,8 @@ export const CATALOG = {
     objectTypes: 'objects',
     ...CREATED,
   }),
-  establishmentKind: entity<EstablishmentKind>(['settings', 'catalogs/establishment-kinds', 'tipo-sede', 'SiteKind'], { code: 'text', name: 'text', isSupported: 'flag', isActive: 'flag' }),
-  fillingSiteKind: entity<FillingSiteKind>(['settings', 'catalogs/filling-site-kinds', 'tipo-lugar-llenado', 'FillingSiteKind'], { code: 'text', name: 'text', isActive: 'flag' }),
+  establishmentKind: entity<EstablishmentKind>(['settings', 'catalogs/establishment-kinds', 'SiteKind'], { code: 'text', name: 'text', isSupported: 'flag', isActive: 'flag' }),
+  fillingSiteKind: entity<FillingSiteKind>(['settings', 'catalogs/filling-site-kinds', 'FillingSiteKind'], { code: 'text', name: 'text', isActive: 'flag' }),
 } as const satisfies Readonly<Record<string, Omit<EntityDefinition<object>, 'fields'> & { readonly fields: Readonly<Record<string, FieldKind>> }>>;
 
 export type Entity = keyof typeof CATALOG;
@@ -455,12 +453,26 @@ export function fieldKind(id: Entity, field: DatasetField): FieldKind {
   return kinds[field] ?? 'text?';
 }
 
+/** Qué es un texto con forma propia: un instante (`2026-12-22T10:00:00Z`) o una fecha civil (`2026-12-22`). */
+export type TextFormat = 'instant' | 'date';
+
+/** Sale del nombre del campo, como lo fija el contrato: `…At` es un instante; `validFrom`, `validTo` y `…On`, fechas. */
+export function textFormat(field: DatasetField): TextFormat | null {
+  if (field.endsWith('At')) return 'instant';
+  return /^valid(From|To)$|On$|^asOf$/.test(field) ? 'date' : null;
+}
+
+/** Su nombre en topics y colas, siempre en inglés: el de su modelo en minúsculas y con guiones (`filling-site`). */
+export function entityTopic(id: Entity): string {
+  return CATALOG[id].model.replaceAll(/(?<=[a-z\d])(?=[A-Z])/g, '-').toLowerCase();
+}
+
 /** El tipo de su evento: el estado completo del registro tras cada cambio (PADR-SSM-008). */
 export function entityEvent(id: Entity): string {
-  return `mdm.${CATALOG[id].topic}.estado`;
+  return `mdm.${entityTopic(id)}.state`;
 }
 
 /** El tipo del aviso de que un registro ya no está en el dataset: solo lleva su identificador y su versión. */
 export function entityRemoval(id: Entity): string {
-  return `mdm.${CATALOG[id].topic}.retirado`;
+  return `mdm.${entityTopic(id)}.removed`;
 }

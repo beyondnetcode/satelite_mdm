@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import { EMPTY_PLACE_QUERY, type MdmGateway, type PartyQuery, type PartySummary } from '@mdm/contracts';
 import type { Entity } from '../domain/connection-catalog.ts';
 import { datasetFields, hasOrganizationData, projectRecord, type ConnectionDraft, type EntitySample, type SourceRecord } from '../domain/data-connection.ts';
@@ -167,6 +168,23 @@ async function fromParties(gateway: MdmGateway, parties: readonly PartySummary[]
   return [...new Map(found.map((item) => [item.id, item])).values()].slice(0, SAMPLE_SIZE);
 }
 
+const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
+/** Solo para la muestra: el espacio de nombres de verdad lo fija MDM para cada catálogo. */
+const SAMPLE_NAMESPACE = 'prototype.mdm.example';
+
+/**
+ * El identificador que viaja es siempre un UUID, que es lo que referencia toda proyección (`Parent<Entidad>MdmId`). Los catálogos que el
+ * contrato aún identifica por su código reciben uno que sale de él, siempre el mismo.
+ */
+async function uidOf(entity: Entity, id: string): Promise<string> {
+  if (UUID.test(id)) return id;
+  const name = new TextEncoder().encode(`${SAMPLE_NAMESPACE}/${entity}/${id}`);
+  const digest = [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', name))].slice(0, 16);
+  // Versión 8 (RFC 9562): un UUID con contenido propio.
+  const hex = digest.map((byte, index) => (index === 6 ? (byte % 16) + 0x80 : index === 8 ? (byte % 64) + 0x80 : byte).toString(16).padStart(2, '0')).join('');
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+}
+
 async function visibleParties(gateway: MdmGateway, draft: ConnectionDraft): Promise<readonly PartySummary[]> {
   if (!hasOrganizationData(draft)) return [];
   const { items } = await gateway.listParties(DATASET_PARTIES);
@@ -183,7 +201,19 @@ export async function readDataset(gateway: MdmGateway, draft: ConnectionDraft): 
       const partySource = PARTY_SOURCES[entity];
       const records = partySource === undefined ? await CATALOG_SOURCES[entity]?.(gateway) : await fromParties(gateway, parties, partySource);
       const fields = datasetFields(dataset);
-      return { entity, records: (records ?? []).map((item) => projectRecord(item, fields)) };
+      return { entity, records: await Promise.all((records ?? []).map(async (item) => projectRecord({ ...item, id: await uidOf(entity, item.id) }, fields))) };
     }),
   );
+}
+
+/**
+ * La muestra de una entidad con todos sus campos, para la vista previa: al elegir o quitar un campo no hay que volver a leer. Mientras no
+ * se haya elegido ninguna organización, enseña las del tenant.
+ */
+export function sampleQuery(gateway: MdmGateway, role: string, draft: ConnectionDraft, entity: Entity) {
+  const onlySome = draft.onlySome && draft.organizations.length > 0;
+  return queryOptions({
+    queryKey: ['mdm', role, 'connection-sample', entity, onlySome ? draft.organizations.map(({ id }) => id) : null],
+    queryFn: async () => (await readDataset(gateway, { ...draft, onlySome, datasets: [{ entity, allFields: true, fields: [] }] }))[0]?.records ?? [],
+  });
 }

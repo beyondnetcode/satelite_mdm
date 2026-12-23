@@ -1,17 +1,18 @@
 import { PageHeader } from '@suite/header';
-import { ActionMenu, Button, ConfirmDialog, EmptyState, InlineNotice, ModalDialog, SectionCard, Tabs, panelId, tabId, useDocumentTitle, useSnackbar, type MenuItem } from '@suite/ui';
+import { ActionMenu, Button, ConfirmDialog, EmptyState, Icon, InlineNotice, ModalDialog, SectionCard, Tabs, panelId, tabId, useDocumentTitle, useSnackbar, type IconName, type MenuItem } from '@suite/ui';
 import { useId, useState } from 'react';
 import { useMdmConfiguration } from '../../../application/configuration-context.ts';
 import { useDataConnections, type DataConnections, type SavedConnection } from '../../../application/data-connections.ts';
 import { useMdmScope, useMdmSession } from '../../../application/session-context.ts';
 import { AREAS, CATALOG, ENTITIES, entityEvent } from '../../../domain/connection-catalog.ts';
-import { brokerDestinations, brokerOf, hasOrganizationData, usesWebhook, type ConnectionDraft, type DataConnection, type EntityDataset } from '../../../domain/data-connection.ts';
+import { brokerOf, usesWebhook, type ConnectionDraft, type DataConnection } from '../../../domain/data-connection.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
 import { ConnectionDetail } from './ConnectionDetail.tsx';
 import { ConnectionEditor } from './ConnectionEditor.tsx';
 import { ConnectionStatusTag } from './ConnectionStatusTag.tsx';
+import { datasetsText, deliveryText, wayText } from './summary-text.ts';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
 
 const TAB_IDS = ['connections', 'events'] as const;
@@ -34,9 +35,7 @@ export function ConnectionsPage() {
   return (
     <div className="flex flex-col gap-6 pb-12">
       <PageHeader title={T.title} help={MDM_PAGE_HELP.connections} subtitle={T.tenant(tenantName)} />
-      <InlineNotice severity="info" title={T.prototypeTitle}>
-        {T.prototype}
-      </InlineNotice>
+      <InlineNotice severity="neutral">{T.prototype}</InlineNotice>
       {!canMaintain && <InlineNotice severity="info">{T.readOnly}</InlineNotice>}
       <Workspace key={tenantCode} tenantCode={tenantCode} canMaintain={canMaintain} />
     </div>
@@ -70,7 +69,7 @@ function Workspace({ tenantCode, canMaintain }: { readonly tenantCode: string; r
   return (
     <>
       {view.kind === 'edit' && <ConnectionEditor current={current} onSave={save} onCancel={list} />}
-      {view.kind === 'detail' && current !== null && <ConnectionDetail connection={current} store={store} tenantCode={tenantCode} canMaintain={canMaintain} onBack={list} />}
+      {view.kind === 'detail' && current !== null && <ConnectionDetail connection={current} store={store} tenantCode={tenantCode} canMaintain={canMaintain} onBack={list} onEdit={() => setView({ kind: 'edit', id: current.id })} />}
       {view.kind === 'list' && <Overview store={store} canMaintain={canMaintain} onView={setView} onRotate={(item) => showSecret(store.rotate(item), item)} />}
       {secret !== null && <SecretDialog {...secret} onClose={() => setSecret(null)} />}
     </>
@@ -166,7 +165,7 @@ function ConnectionsPanel({ store, canMaintain, onView, onRotate }: OverviewProp
       {canMaintain && <div>{create}</div>}
       <ul aria-label={T.tabs.connections} className="flex flex-col gap-2">
         {connections.map((item) => (
-          <li key={item.id} className="flex items-start gap-2 rounded-lg border border-outline-variant p-4">
+          <li key={item.id} className="flex items-start gap-2 rounded-md border border-outline-variant p-4 transition-colors hover:border-outline">
             <ConnectionSummary connection={item} onOpen={() => onView({ kind: 'detail', id: item.id })} />
             {canMaintain && <ActionMenu scrollable label={T.actions(item.name)} items={actionsOf(item)} />}
           </li>
@@ -197,45 +196,29 @@ function ConnectionsPanel({ store, canMaintain, onView, onRotate }: OverviewProp
   );
 }
 
-function datasetText({ entity, allFields, fields }: EntityDataset): string {
-  return `${C.entities[entity]} (${allFields ? T.allFields : T.fieldCount(fields.length)})`;
-}
+/** Con qué clave entra el sistema del tenant o, si MDM escribe en un destino suyo, cuál es. */
+const accessText = (connection: DataConnection): string => (brokerOf(connection) === null ? T.secretHint(connection.secretHint) : (deliveryText(connection) ?? ''));
 
-/** Con muchas entidades, el resumen nombra las primeras y dice cuántas quedan. */
-const SUMMARY_LIMIT = 4;
-
-function summaryParts(connection: DataConnection): readonly string[] {
-  const { datasets } = connection;
-  const rest = datasets.length - SUMMARY_LIMIT;
-  const scope = connection.onlySome ? T.someOrganizations(connection.organizations.length) : T.allOrganizations;
-  return [...datasets.slice(0, SUMMARY_LIMIT).map(datasetText), ...(rest > 0 ? [T.moreEntities(rest)] : []), ...(hasOrganizationData(connection) ? [scope] : [])];
-}
-
-/** Con qué clave entra el sistema del tenant o, con su bróker, dónde deja MDM los mensajes. */
-function accessText(connection: DataConnection): string {
-  if (brokerOf(connection) === null) return T.secretHint(connection.secretHint);
-  const destinations = brokerDestinations(connection);
-  const rest = destinations.length - SUMMARY_LIMIT;
-  const names = [...destinations.slice(0, SUMMARY_LIMIT), ...(rest > 0 ? [T.moreEntities(rest)] : [])];
-  return T.deliversTo(names.join(', '), connection.broker.servers.replaceAll(',', ', '));
-}
+const wayIcon = (connection: DataConnection): IconName => (connection.consumption === 'api' ? 'public' : 'storage');
 
 function ConnectionSummary({ connection, onOpen }: { readonly connection: DataConnection; readonly onOpen: () => void }) {
-  const way = connection.consumption === 'api' ? T.consumption.api : `${T.consumption.projection} (${T.delivery[connection.delivery]})`;
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-title-medium break-words">{connection.name}</h2>
-        <ConnectionStatusTag connection={connection} />
+    <div className="flex min-w-0 flex-1 flex-wrap items-start gap-4 medium:items-center">
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-md bg-surface-container-high text-primary">
+        <Icon name={wayIcon(connection)} />
+      </span>
+      <div className="flex min-w-48 flex-1 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-title-medium break-words">{connection.name}</h2>
+          <ConnectionStatusTag connection={connection} />
+        </div>
+        <p className="text-body-medium">{wayText(connection)}</p>
+        <p className="text-body-medium text-on-surface-variant">{datasetsText(connection)}</p>
+        <p className="text-body-small wrap-anywhere text-on-surface-variant">{accessText(connection)}</p>
       </div>
-      <p className="text-body-medium">{way}</p>
-      <p className="text-body-medium text-on-surface-variant">{summaryParts(connection).join(' · ')}</p>
-      <p className="text-body-small wrap-anywhere text-on-surface-variant">{accessText(connection)}</p>
-      <div className="pt-2">
-        <Button variant="outlined" aria-label={T.open(connection.name)} onClick={onOpen}>
-          {T.openShort}
-        </Button>
-      </div>
+      <Button variant="outlined" aria-label={T.open(connection.name)} onClick={onOpen}>
+        {T.openShort}
+      </Button>
     </div>
   );
 }

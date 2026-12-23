@@ -17,7 +17,7 @@ describe('bróker del tenant (PADR-SSM-008 v0.3.0)', () => {
   });
 
   it('el destino es un nombre que se puede escribir sin riesgo en el código', () => {
-    expect(isDestination('kafka', 'erp.mdm_organizacion-1')).toBe(true);
+    expect(isDestination('kafka', 'erp.mdm_organization-1')).toBe(true);
     for (const name of ['', '.', '..', 'a b', 'a/b', 'a"b', 'x'.repeat(250)]) expect(isDestination('kafka', name), name).toBe(false);
     expect(isDestination('rabbitmq', 'erp/mdm:sedes')).toBe(true);
     for (const name of ['', 'amq.gen-1', 'a b', 'a"b', 'a\nb']) expect(isDestination('rabbitmq', name), name).toBe(false);

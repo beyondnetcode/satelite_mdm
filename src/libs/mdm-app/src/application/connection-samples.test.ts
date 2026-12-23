@@ -1,6 +1,6 @@
 import { MdmMockStore, MockMdmGateway } from '@mdm/mock';
 import { describe, expect, it } from 'vitest';
-import { ENTITIES, entityFields, fieldKind, type Entity, type FieldKind } from '../domain/connection-catalog.ts';
+import { ENTITIES, entityFields, fieldKind, textFormat, type Entity, type FieldKind } from '../domain/connection-catalog.ts';
 import { EMPTY_DRAFT, type ConnectionDraft } from '../domain/data-connection.ts';
 import { DATASET_PARTIES, readDataset } from './connection-samples.ts';
 
@@ -29,6 +29,8 @@ function isOfKind(value: unknown, kind: FieldKind): boolean {
   }
 }
 
+const FORMATS = { instant: /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/, date: /^\d{4}-\d{2}-\d{2}$/ };
+
 describe('muestra de las entidades de una conexión', () => {
   it.each(ENTITIES)('%s: da registros con su clave, su versión y todos sus campos, del tipo que declara el catálogo', async (entity) => {
     const [sample] = await readDataset(gateway, draftOf([entity]));
@@ -36,10 +38,15 @@ describe('muestra de las entidades de una conexión', () => {
     else expect(sample?.records.length).toBeGreaterThan(0);
     for (const record of sample?.records ?? []) {
       expect(Object.keys(record)).toEqual(['id', 'version', ...entityFields(entity)]);
-      expect(record.id).toEqual(expect.any(String));
+      expect(record.id).toMatch(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i);
       expect(record.version).toEqual(expect.any(Number));
       for (const field of entityFields(entity)) expect(isOfKind(record[field], fieldKind(entity, field)), `${entity}.${field} = ${JSON.stringify(record[field])}`).toBe(true);
       expect(JSON.stringify(record)).not.toMatch(/"\w+By":/);
+      for (const field of entityFields(entity)) {
+        const format = textFormat(field);
+        const value = record[field];
+        if (format !== null && typeof value === 'string') expect(value, `${entity}.${field}`).toMatch(FORMATS[format]);
+      }
     }
   });
 

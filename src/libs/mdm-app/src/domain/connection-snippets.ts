@@ -22,7 +22,7 @@ export type Language = (typeof LANGUAGES)[number];
 
 const TOKEN_URL = 'https://auth.example.com/oauth/token';
 /** El grupo con el que el sistema del tenant lee de su Kafka: es suyo y lo puede cambiar. */
-const READER_GROUP = 'copia-mdm';
+const READER_GROUP = 'mdm-projection';
 
 /** cURL no recibe webhooks ni habla el protocolo de un bróker. */
 export function languagesFor(draft: ConnectionDraft): readonly Language[] {

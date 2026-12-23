@@ -1,15 +1,19 @@
-import { Button, Icon, InlineNotice, SectionCard, SelectField, Tag, formatDateTime } from '@suite/ui';
-import { useState } from 'react';
+import { Button, Icon, InlineNotice, SectionCard, SelectField, Tabs, Tag, formatDateTime, panelId, tabId } from '@suite/ui';
+import { useId, useState } from 'react';
 import { readDataset } from '../../../application/connection-samples.ts';
 import type { DataConnections } from '../../../application/data-connections.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { RESULT_ERRORS, RESULT_OK, errorStatus, failureResult, type ResultError } from '../../../domain/api-result.ts';
-import { asksMdm, brokerDestinations, brokerOf, requestText, sampleResponses, summarize, type ConnectionCall, type DataConnection, type SampleResponse } from '../../../domain/data-connection.ts';
+import { asksMdm, brokerDestinations, brokerOf, requestText, sampleResponses, statusOf, summarize, type ConnectionCall, type DataConnection, type SampleResponse } from '../../../domain/data-connection.ts';
 import { problemSentence } from '../../common/problem-text.ts';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
 import { CodeBlock } from './CodeBlock.tsx';
+import { COMPOSER_TEXTS as M } from './composer-texts.ts';
 import { ConnectionStatusTag } from './ConnectionStatusTag.tsx';
 import { ConnectionUsage } from './ConnectionUsage.tsx';
+import { DataPanel } from './DataPanel.tsx';
+import { DataRoute } from './DataRoute.tsx';
+import { TablesPanel } from './TablesPanel.tsx';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
 
 const CHECKS = ['credential', 'data', 'delivery'] as const;
@@ -29,11 +33,18 @@ interface ConnectionDetailProps {
   /** Puede probarla y cambiarla; si no, solo la consulta. */
   readonly canMaintain: boolean;
   readonly onBack: () => void;
+  readonly onEdit: () => void;
 }
 
-/** Una conexión por dentro: su avance hasta «lista para consumir», la prueba de la respuesta y el monitoreo. */
-export function ConnectionDetail({ onBack, ...panel }: ConnectionDetailProps) {
-  const { connection, tenantCode } = panel;
+const TAB_IDS = ['test', 'data', 'tables', 'usage', 'monitor'] as const;
+type TabId = (typeof TAB_IDS)[number];
+
+/** Una conexión por dentro: por dónde van sus datos, qué le falta para estar lista y, en pestañas, cada cosa que se puede hacer con ella. */
+export function ConnectionDetail({ onBack, onEdit, ...panel }: ConnectionDetailProps) {
+  const { connection, tenantCode, canMaintain } = panel;
+  const baseId = useId();
+  const [tab, setTab] = useState<TabId>('test');
+  const tabs = TAB_IDS.filter((id) => id !== 'tables' || connection.consumption === 'projection');
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -44,13 +55,25 @@ export function ConnectionDetail({ onBack, ...panel }: ConnectionDetailProps) {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-headline-small break-words">{connection.name}</h2>
         <ConnectionStatusTag connection={connection} />
+        {canMaintain && (
+          <Button variant="outlined" className="ms-auto" onClick={onEdit}>
+            {T.edit}
+          </Button>
+        )}
       </div>
-      <Progress connection={connection} />
-      <div className="grid items-start gap-4 large:grid-cols-2">
-        <TestPanel {...panel} />
-        <MonitorPanel {...panel} />
+      <DataRoute draft={connection} />
+      {statusOf(connection) !== 'passed' && <Progress connection={connection} />}
+      <Tabs label={M.detail.sections} baseId={baseId} value={tab} onChange={(id) => setTab(tabs.find((candidate) => candidate === id) ?? 'test')} items={tabs.map((id) => ({ id, label: M.detail[id] }))} />
+      <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, tab)} className="flex min-w-0 flex-col gap-4">
+        {/* La prueba se conserva al mirar otra pestaña: no hay que repetirla para volver a ver su respuesta. */}
+        <div hidden={tab !== 'test'}>
+          <TestPanel {...panel} />
+        </div>
+        {tab === 'data' && <DataPanel connection={connection} />}
+        {tab === 'tables' && <TablesPanel connection={connection} store={panel.store} canMaintain={canMaintain} />}
+        {tab === 'usage' && <ConnectionUsage connection={{ ...connection, tenantCode }} />}
+        {tab === 'monitor' && <MonitorPanel {...panel} />}
       </div>
-      <ConnectionUsage connection={{ ...connection, tenantCode }} />
     </div>
   );
 }
@@ -76,7 +99,7 @@ function Progress({ connection }: { readonly connection: DataConnection }) {
   );
 }
 
-type PanelProps = Omit<ConnectionDetailProps, 'onBack'>;
+type PanelProps = Omit<ConnectionDetailProps, 'onBack' | 'onEdit'>;
 
 function TestPanel({ connection, store, tenantCode, canMaintain }: PanelProps) {
   const gateway = useMdmGateway();

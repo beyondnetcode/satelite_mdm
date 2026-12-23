@@ -21,7 +21,7 @@ const KAFKA: ConnectionTarget = { ...WEBHOOK, delivery: 'kafka', broker: { ...EM
 const RABBIT: ConnectionTarget = {
   ...WEBHOOK,
   delivery: 'rabbitmq',
-  broker: { ...EMPTY_BROKER, servers: 'rabbit.example.com:5671', user: 'mdm', virtualHost: 'erp', separate: true, destinations: { organization: 'erp.org', site: 'erp.sedes' } },
+  broker: { ...EMPTY_BROKER, servers: 'rabbit.example.com:5671', user: 'mdm', virtualHost: 'erp', separate: true, destinations: { organization: 'erp.org', site: 'erp.sites' } },
 };
 const API: ConnectionTarget = { ...WEBHOOK, consumption: 'api' };
 const all = (draft: ConnectionTarget) => languagesFor(draft).map((language) => snippet(draft, language));
@@ -100,7 +100,7 @@ describe('ejemplos de uso de una conexión por lenguaje', () => {
       expect(code).toContain('5671');
       expect(code).toContain('"erp"');
       expect(code).toContain('"erp.org"');
-      expect(code).toContain('"erp.sedes"');
+      expect(code).toContain('"erp.sites"');
       expect(code).toMatch(/"amqps"|Enabled = true|create_default_context/);
       expect(code).toMatch(/[aA]pply(Async)?\([^]*(channel\.ack|BasicAckAsync|basic_ack)/);
     }
@@ -109,7 +109,7 @@ describe('ejemplos de uso de una conexión por lenguaje', () => {
   it('todo consumidor de cambios retira el registro que sale del dataset', () => {
     for (const draft of [WEBHOOK, FEED, KAFKA, RABBIT]) {
       for (const code of all(draft).filter((text) => !text.startsWith('TOKEN='))) {
-        expect(code).toContain('mdm.sede.retirado');
+        expect(code).toContain('mdm.site.removed');
         expect(code).toMatch(/removeSite|RemoveSiteAsync|remove_site/);
       }
     }

@@ -26,12 +26,29 @@ type User = Awaited<ReturnType<typeof openPage>>['user'];
 const entity = (name: string) => screen.getByRole('checkbox', { name });
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
-/** Rellena una conexión con lo que cambie `choose`, la guarda y devuelve la clave que se muestra una vez. */
-async function createConnection(user: User, choose: () => Promise<void>): Promise<string> {
+const next = (user: User) => user.click(button('Continuar'));
+const tab = (user: User, name: string) => user.click(screen.getByRole('tab', { name }));
+
+/** Los pasos de una conexión: nombre y forma, datos y, si MDM entrega, dónde. Lo que no se dice queda como viene. */
+interface Steps {
+  readonly name?: string;
+  readonly way?: () => Promise<void>;
+  readonly data?: () => Promise<void>;
+  readonly delivery?: () => Promise<void>;
+}
+
+/** Crea una conexión hasta el final y devuelve la clave que se muestra una vez. */
+async function createConnection(user: User, { name = 'ERP de finanzas', way, data, delivery }: Steps): Promise<string> {
   await user.click(button('Crear conexión'));
-  await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'ERP de finanzas');
-  await user.click(entity('Organizaciones'));
-  await choose();
+  await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), name);
+  await way?.();
+  await next(user);
+  await (data?.() ?? user.click(entity('Organizaciones')));
+  await next(user);
+  if (delivery !== undefined) {
+    await delivery();
+    await next(user);
+  }
   await user.click(button('Crear conexión'));
   const dialog = await screen.findByRole('dialog', { name: 'Guarda la clave' });
   const secret = within(dialog).getByText(/^(whsec|demo)_/).textContent;
@@ -39,28 +56,44 @@ async function createConnection(user: User, choose: () => Promise<void>): Promis
   return secret;
 }
 
-const withWebhook = (user: User) => () => user.type(screen.getByRole('textbox', { name: /^Dirección que recibe/ }), 'https://erp.example.com/mdm');
-const withApi = (user: User) => () => user.click(screen.getByRole('radio', { name: /^API en línea/ }));
+const withWebhook = (user: User): Steps => ({ delivery: () => user.type(screen.getByRole('textbox', { name: /^Dirección que recibe/ }), 'https://erp.example.com/mdm') });
+const withApi = (user: User): Steps => ({ way: () => user.click(screen.getByRole('radio', { name: /^API en línea/ })) });
+/** Deja una entidad solo con un campo. */
+const onlyField = async (user: User, field: string) => {
+  await user.click(button('Ninguno'));
+  await user.click(screen.getByRole('checkbox', { name: field }));
+};
+/** Los filtros del catálogo: el menú de MDM tiene áreas con el mismo nombre. */
+const showArea = (user: User, area: string) => user.click(within(screen.getByRole('group', { name: 'Mostrar' })).getByRole('button', { name: area }));
+const preview = () => within(screen.getByRole('complementary', { name: 'Vista previa' }));
 
 describe('Conexiones (prototipo de Studio)', () => {
   it('avisa de lo que es simulado y dice qué cambios actualizan una proyección', async () => {
     const { user } = await openPage();
     expect(screen.getByText(/las credenciales y el envío a tu sistema son simulados/)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Qué actualiza una proyección' }));
-    expect(screen.getByText('mdm.organizacion.estado')).toBeInTheDocument();
-    expect(screen.getByText('mdm.nave.estado')).toBeInTheDocument();
+    expect(screen.getByText('mdm.organization.state')).toBeInTheDocument();
+    expect(screen.getByText('mdm.vessel.state')).toBeInTheDocument();
     expect(screen.getByText(/MDM aún no publica estos cambios/)).toBeInTheDocument();
   });
 
-  it('no guarda una conexión incompleta y dice qué falta', async () => {
+  it('no deja seguir con un paso incompleto y dice qué falta; el repaso no se guarda con algo pendiente', async () => {
     const { user } = await openPage();
     await user.click(button('Crear conexión'));
-    await user.click(button('Crear conexión'));
+    await next(user);
+    expect(screen.getByText('Escribe un nombre de hasta 80 caracteres.')).toBeInTheDocument();
+    await user.click(button(/^2.*Datos/));
+    await next(user);
     expect(screen.getByText('Elige al menos una entidad.')).toBeInTheDocument();
     await user.click(entity('Sedes'));
-    await user.click(screen.getByRole('radio', { name: 'Solo los que elija' }));
-    expect(screen.getByText('Escribe un nombre de hasta 80 caracteres.')).toBeInTheDocument();
+    await user.click(button('Ninguno'));
     expect(screen.getByText('Elige al menos un campo.')).toBeInTheDocument();
+    await user.click(button(/Revisión/));
+    await user.click(button('Crear conexión'));
+    // Abre el primer paso por corregir, con su error a la vista.
+    expect(screen.getByRole('heading', { name: '¿Cómo se conecta tu sistema?' })).toBeInTheDocument();
+    expect(screen.getByText('Escribe un nombre de hasta 80 caracteres.')).toBeInTheDocument();
+    await user.click(button(/Entrega/));
     expect(screen.getByText('Escribe una dirección pública que empiece por https://.')).toBeInTheDocument();
     expect(window.localStorage.getItem(connectionsKey('ORG'))).toBeNull();
   });
@@ -70,11 +103,15 @@ describe('Conexiones (prototipo de Studio)', () => {
     const secret = await createConnection(user, withWebhook(user));
     expect(secret).toMatch(/^whsec_/);
     expect(screen.getByText('Sin probar')).toBeInTheDocument();
+    await tab(user, 'Monitoreo');
     expect(button('Simular un cambio')).toBeDisabled();
+    await tab(user, 'Probar');
     await user.click(button('Probar conexión'));
     expect(await screen.findByText(/^La prueba salió bien: 3 registros/)).toBeInTheDocument();
-    expect(screen.getByText(/"type": "mdm.organizacion.estado"/)).toHaveTextContent('"legalName"');
-    expect(screen.getAllByText('Lista para consumir').length).toBeGreaterThan(1);
+    expect(screen.getByText(/"type": "mdm.organization.state"/)).toHaveTextContent('"legalName"');
+    expect(screen.getByText('Lista para consumir')).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Avance de la conexión' })).not.toBeInTheDocument();
+    await tab(user, 'Monitoreo');
     await user.click(button('Simular un cambio'));
     expect(within(screen.getByRole('list', { name: 'Monitoreo' })).getAllByRole('listitem')).toHaveLength(2);
     const stored = window.localStorage.getItem(connectionsKey('ORG')) ?? '';
@@ -85,21 +122,103 @@ describe('Conexiones (prototipo de Studio)', () => {
 
   it('la API en línea devuelve solo los campos elegidos', async () => {
     const { user } = await openPage();
-    await createConnection(user, async () => {
-      await withApi(user)();
-      await user.click(screen.getByRole('radio', { name: 'Solo los que elija' }));
-      await user.click(screen.getByRole('checkbox', { name: 'Código' }));
+    await createConnection(user, {
+      ...withApi(user),
+      data: async () => {
+        await user.click(entity('Organizaciones'));
+        await onlyField(user, 'Código');
+      },
     });
-    expect(screen.getAllByText(/parties\?fields=code/)).toHaveLength(2);
+    expect(screen.getByText(/parties\?fields=code/)).toBeInTheDocument();
     await user.click(button('Probar conexión'));
     const response = await screen.findByText(/"nextCursor": null/);
     expect(response).toHaveTextContent('"isSuccess": true, "code": "ok"');
     expect(response).not.toHaveTextContent('"legalName"');
   });
 
+  it('la vista previa enseña el mensaje, el esquema y la tabla con lo elegido, y cambia al quitar un campo', async () => {
+    const { user } = await openPage();
+    await user.click(button('Crear conexión'));
+    await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'ERP');
+    await next(user);
+    expect(screen.getByText(/^Elige una entidad para ver aquí el mensaje/)).toBeInTheDocument();
+    await user.click(entity('Organizaciones'));
+    expect(await preview().findByText(/"type": "mdm.organization.state"/)).toHaveTextContent('"legalName"');
+    await onlyField(user, 'Código');
+    expect(preview().getByText(/"type": "mdm.organization.state"/)).not.toHaveTextContent('"legalName"');
+    expect(preview().getByText('1 + 2 fijos')).toBeInTheDocument();
+    await user.click(preview().getByRole('tab', { name: 'Esquema' }));
+    expect(preview().getByText(/json-schema\.org/)).toHaveTextContent('"format": "uuid"');
+    await user.click(preview().getByRole('tab', { name: 'Tabla SQL' }));
+    expect(preview().getByText(/^create table/)).toHaveTextContent('"ParentOrganizationMdmId" uuid not null');
+    await user.selectOptions(preview().getByRole('combobox', { name: 'Motor de base de datos' }), 'SQL Server');
+    expect(preview().getByText(/^if object_id/)).toHaveTextContent('[ParentOrganizationMdmId] uniqueidentifier not null');
+    expect(window.localStorage.getItem(connectionsKey('ORG'))).toBeNull();
+  });
+
+  it('con la API en línea no hay entrega ni tablas que configurar', async () => {
+    const { user } = await openPage();
+    await user.click(button('Crear conexión'));
+    expect(button(/Entrega/)).toBeInTheDocument();
+    await withApi(user).way?.();
+    expect(screen.queryByRole('button', { name: /Entrega/ })).not.toBeInTheDocument();
+    await user.click(button(/Datos/));
+    await user.click(entity('Organizaciones'));
+    expect(preview().queryByRole('tab', { name: 'Tabla SQL' })).not.toBeInTheDocument();
+    expect(await preview().findByText('GET /parties')).toBeInTheDocument();
+  });
+
+  it('crea las tablas en la base que indique el tenant (simulado) sin guardar la contraseña; si cambia el dataset, lo avisa', async () => {
+    const { user } = await openPage();
+    await createConnection(user, withWebhook(user));
+    await tab(user, 'Tablas');
+    await user.click(button('Crear tablas'));
+    expect(screen.getByText(/^Escribe un servidor público con su puerto/)).toBeInTheDocument();
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Motor de base de datos/ }), 'SQL Server');
+    await user.type(screen.getByRole('textbox', { name: /^Servidor/ }), 'db.example.com:1433');
+    await user.type(screen.getByRole('textbox', { name: /^Base de datos/ }), 'erp');
+    await user.type(screen.getByRole('textbox', { name: /^Usuario para MDM/ }), 'mdm');
+    await user.type(screen.getByLabelText(/^Contraseña/), 'inventada-123');
+    await user.click(button('Crear tablas'));
+    expect(screen.getByText(/^1 tabla creada en db\.example\.com:1433\/erp \(mdm\)/)).toBeInTheDocument();
+    const stored = window.localStorage.getItem(connectionsKey('ORG')) ?? '';
+    expect(stored).toContain('db.example.com:1433');
+    expect(stored).not.toContain('inventada-123');
+    await user.click(button('Editar'));
+    await user.click(button(/Datos/));
+    await user.click(entity('Organizaciones'));
+    await showArea(user, 'Partes');
+    await user.click(entity('Sedes'));
+    await user.click(button(/Revisión/));
+    await user.click(button('Guardar cambios'));
+    await tab(user, 'Tablas');
+    expect(screen.getByText(/^El dataset cambió después de crear las tablas/)).toBeInTheDocument();
+  });
+
+  it('o da el SQL del motor elegido para crearlas a mano, y con qué guardar y retirar un cambio', async () => {
+    const { user } = await openPage();
+    await createConnection(user, withWebhook(user));
+    await tab(user, 'Tablas');
+    await user.click(screen.getByRole('radio', { name: /^Tú, con el SQL/ }));
+    expect(screen.queryByRole('button', { name: 'Crear tablas' })).not.toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /^ParentOrganizationMdmId uuid id/ })).toBeInTheDocument();
+    await tab(user, 'Crear');
+    expect(screen.getByText(/^create schema/)).toHaveTextContent('create table if not exists "mdm"."OrganizationProjection"');
+    await user.click(button('Copiar'));
+    expect(await navigator.clipboard.readText()).toContain('"ParentOrganizationMdmId" uuid not null');
+    await tab(user, 'Guardar un cambio');
+    expect(screen.getByText(/^insert into/)).toHaveTextContent('where target."SourceVersion" < excluded."SourceVersion"');
+    await tab(user, 'Retirar');
+    expect(screen.getByText(/^update "mdm"/)).toHaveTextContent('"RemovedAt"');
+    // Con un esquema que no vale no se da un SQL que no serviría.
+    await user.type(screen.getByRole('textbox', { name: /^Esquema/ }), '; drop');
+    expect(screen.queryByText(/^update/)).not.toBeInTheDocument();
+  });
+
   it('enseña cómo usarla en cada lenguaje, sin la clave', async () => {
     const { user } = await openPage();
     const secret = await createConnection(user, withApi(user));
+    await tab(user, 'Código');
     expect(screen.getByText(/^MDM_CLIENT_ID=con_/)).toHaveTextContent('<la clave que guardaste>');
     expect(screen.getByText(/using System\.Net\.Http/)).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Python' }));
@@ -114,8 +233,10 @@ describe('Conexiones (prototipo de Studio)', () => {
     await user.click(button('Crear conexión'));
     await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'ERP de finanzas');
     await user.click(screen.getByRole('radio', { name: /^Tu Kafka/ }));
+    await next(user);
     await user.click(entity('Organizaciones'));
-    await user.click(button('Crear conexión'));
+    await next(user);
+    await next(user);
     expect(screen.getByText(/^Escribe un servidor público con su puerto/)).toBeInTheDocument();
     expect(screen.getByText('Escribe la contraseña de este usuario.')).toBeInTheDocument();
     expect(screen.getByText('Escribe un nombre válido, sin espacios.')).toBeInTheDocument();
@@ -123,58 +244,70 @@ describe('Conexiones (prototipo de Studio)', () => {
     await user.type(screen.getByRole('textbox', { name: /^Usuario para MDM/ }), 'mdm-escritor');
     await user.type(screen.getByLabelText(/^Contraseña/), 'inventada-123');
     await user.type(screen.getByRole('textbox', { name: /^Topic/ }), 'erp.mdm');
+    await next(user);
     await user.click(button('Crear conexión'));
     expect(screen.queryByRole('dialog', { name: 'Guarda la clave' })).not.toBeInTheDocument();
-    expect(screen.getByText(/^bootstrap\.servers/)).toHaveTextContent('mdm.organizacion.estado → erp.mdm');
-    expect(screen.queryByRole('tab', { name: 'cURL' })).not.toBeInTheDocument();
+    expect(screen.getByText(/^bootstrap\.servers/)).toHaveTextContent('mdm.organization.state → erp.mdm');
     await user.click(button('Simular un fallo'));
     expect(await screen.findByText(/^No se pudo dejar el mensaje en erp\.mdm/)).toBeInTheDocument();
     await user.click(button('Volver a probar'));
-    expect(await screen.findByText(/"type": "mdm.organizacion.estado"/)).toBeInTheDocument();
+    expect(await screen.findByText(/"type": "mdm.organization.state"/)).toBeInTheDocument();
     expect(screen.getByText(/^Mensaje de prueba dejado en su destino/)).toBeInTheDocument();
+    await tab(user, 'Código');
+    expect(screen.queryByRole('tab', { name: 'cURL' })).not.toBeInTheDocument();
     expect(window.localStorage.getItem(connectionsKey('ORG'))).not.toContain('inventada-123');
     await user.click(button('Volver a mis conexiones'));
     expect(screen.getByText('Entrega en erp.mdm (kafka.example.com:9093)')).toBeInTheDocument();
     await user.click(button('Acciones de ERP de finanzas'));
     expect(screen.queryByRole('menuitem', { name: 'Cambiar clave' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+    await user.click(button(/Entrega/));
     // Con el mismo servidor vale la contraseña que había; con otro, hay que escribirla.
     expect(screen.getByText('Déjala vacía para mantener la actual.')).toBeInTheDocument();
     const servers = screen.getByRole('textbox', { name: /^Servidores de tu Kafka/ });
     await user.clear(servers);
     await user.type(servers, 'otro.example.com:9093');
-    await user.click(button('Guardar cambios'));
+    await next(user);
     expect(screen.getByText('Escribe la contraseña de este usuario.')).toBeInTheDocument();
   });
 
-  it('en su RabbitMQ, una cola por entidad: solo se marca la que falta', async () => {
+  it('en su RabbitMQ, una cola por entidad: solo se marca la que falta, y puede usar los nombres sugeridos', async () => {
     const { user } = await openPage();
     await user.click(button('Crear conexión'));
     await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'WMS');
     await user.click(screen.getByRole('radio', { name: /^Tu RabbitMQ/ }));
+    await next(user);
+    await user.click(entity('Organizaciones'));
+    await user.click(entity('Sedes'));
+    await next(user);
     await user.type(screen.getByRole('textbox', { name: /^Servidor de tu RabbitMQ/ }), 'rabbit.example.com:5671');
     expect(screen.getByRole('textbox', { name: /^Virtual host/ })).toHaveValue('/');
     await user.type(screen.getByRole('textbox', { name: /^Usuario para MDM/ }), 'mdm');
     await user.type(screen.getByLabelText(/^Contraseña/), 'inventada-123');
-    await user.click(entity('Organizaciones'));
-    await user.click(entity('Sedes'));
     await user.click(screen.getByRole('radio', { name: 'Una cola por entidad' }));
-    await user.type(screen.getByRole('textbox', { name: /^Cola de Organizaciones/ }), 'wms.organizaciones');
-    await user.click(button('Crear conexión'));
+    await user.type(screen.getByRole('textbox', { name: /^Cola de Organizaciones/ }), 'wms.organizations');
+    await next(user);
     expect(screen.getAllByText('Escribe un nombre válido, sin espacios.')).toHaveLength(1);
-    await user.type(screen.getByRole('textbox', { name: /^Cola de Sedes/ }), 'wms.sedes');
+    await user.click(button('Usar nombres sugeridos'));
+    expect(screen.getByRole('textbox', { name: /^Cola de Sedes/ })).toHaveValue('mdm.site.state');
+    await user.clear(screen.getByRole('textbox', { name: /^Cola de Sedes/ }));
+    await user.type(screen.getByRole('textbox', { name: /^Cola de Sedes/ }), 'wms.sites');
+    await next(user);
     await user.click(button('Crear conexión'));
-    expect(screen.getByText(/^amqps:/)).toHaveTextContent('mdm.sede.estado → wms.sedes');
+    expect(screen.getByText(/^amqps:/)).toHaveTextContent('mdm.site.state → wms.sites');
+    await tab(user, 'Código');
     expect(screen.getByText(/using RabbitMQ\.Client;/)).toBeInTheDocument();
   });
 
   it('con varias entidades, cada una da su respuesta con sus propios campos', async () => {
     const { user } = await openPage();
-    await createConnection(user, async () => {
-      await withApi(user)();
-      await user.click(screen.getByRole('radio', { name: 'Solo los que elija' }));
-      await user.click(within(screen.getByRole('group', { name: 'Campos elegidos de Organizaciones' })).getByRole('checkbox', { name: 'Código' }));
-      await user.click(entity('Sedes'));
+    await createConnection(user, {
+      ...withApi(user),
+      data: async () => {
+        await user.click(entity('Organizaciones'));
+        await onlyField(user, 'Código');
+        await user.click(entity('Sedes'));
+      },
     });
     await user.click(button('Probar conexión'));
     expect(await screen.findByText('Respuesta de Organizaciones')).toBeInTheDocument();
@@ -193,8 +326,12 @@ describe('Conexiones (prototipo de Studio)', () => {
     expect(screen.getByText(/^Solo puedes consultar las conexiones/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Crear conexión' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acciones de ERP de finanzas' })).not.toBeInTheDocument();
-    await user.click(button('Probar y monitorear ERP de finanzas'));
+    await user.click(button('Abrir ERP de finanzas'));
     expect(screen.queryByRole('button', { name: 'Probar conexión' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+    await tab(user, 'Datos');
+    for (const field of screen.getAllByRole('checkbox')) expect(field).toBeDisabled();
+    await tab(user, 'Monitoreo');
     expect(screen.queryByRole('button', { name: 'Simular una consulta' })).not.toBeInTheDocument();
   });
 
@@ -207,13 +344,16 @@ describe('Conexiones (prototipo de Studio)', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Error que se simula' }), '422 · validation.limit_out_of_range');
     await user.click(button('Simular un fallo'));
     expect(screen.getByText(/"isSuccess": false/)).toHaveTextContent('"property": "limit"');
-    expect(within(screen.getByRole('list', { name: 'Monitoreo' })).getByText(/validation\.limit_out_of_range/)).toBeInTheDocument();
     expect(screen.getByText('La prueba falló')).toBeInTheDocument();
+    await tab(user, 'Monitoreo');
+    expect(within(screen.getByRole('list', { name: 'Monitoreo' })).getByText(/validation\.limit_out_of_range/)).toBeInTheDocument();
+    await tab(user, 'Probar');
     await user.click(button('Volver a probar'));
     await screen.findByText(/^La prueba salió bien/);
     await user.click(button('Volver a mis conexiones'));
     await user.click(button('Acciones de ERP de finanzas'));
     await user.click(await screen.findByRole('menuitem', { name: 'Editar' }));
+    await user.click(button(/Revisión/));
     await user.click(button('Guardar cambios'));
     expect(screen.getByText('Sin probar')).toBeInTheDocument();
   });
@@ -229,9 +369,10 @@ describe('Conexiones (prototipo de Studio)', () => {
   it('ofrece todas las entidades de MDM por área, y se encuentran por su nombre o por un campo', async () => {
     const { user } = await openPage();
     await user.click(button('Crear conexión'));
+    await user.click(button(/Datos/));
     expect(screen.getByText(`0 de ${String(ENTITIES.length)} entidades elegidas`)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Naves' })).not.toBeInTheDocument();
-    await user.click(button(/^Comercio exterior\s*\d+ de/));
+    await showArea(user, 'Comercio exterior');
     expect(entity('Naves')).toBeInTheDocument();
     await user.type(screen.getByRole('searchbox', { name: 'Buscar una entidad o un campo' }), 'ubigeo');
     expect(entity('Lugares y ubigeos')).toBeInTheDocument();
@@ -240,19 +381,23 @@ describe('Conexiones (prototipo de Studio)', () => {
     await user.type(screen.getByRole('searchbox'), 'mmsi');
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
     await user.click(entity('Naves'));
-    expect(screen.getByRole('radio', { name: `Todos los campos (${String(entityFields('vessel').length)})` })).toBeChecked();
+    const total = String(entityFields('vessel').length);
+    expect(button(`Todos (${total})`)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(`${total} de ${total} campos`)).toBeInTheDocument();
     // Los catálogos van completos: sin datos de una organización no hay filtro que elegir.
-    expect(screen.queryByText('3. De qué organizaciones')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '¿De qué organizaciones?' })).not.toBeInTheDocument();
   });
 
   it('se prueban todas a la vez; la que aún no tiene registros se dice y no hace fallar la prueba', async () => {
     const { user } = await openPage();
-    await createConnection(user, async () => {
-      await withApi(user)();
-      for (const area of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Servicios', 'Catálogos']) {
-        if (area !== 'Partes') await user.click(button(new RegExp(`^${area}\\s*\\d+ de`)));
-        await user.click(button(`Elegir todas las entidades de ${area}`));
-      }
+    await createConnection(user, {
+      ...withApi(user),
+      data: async () => {
+        for (const area of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Servicios', 'Catálogos']) {
+          await showArea(user, area);
+          await user.click(button(`Elegir todas las entidades de ${area}`));
+        }
+      },
     });
     await user.click(button('Probar conexión'));
     expect(await screen.findByText(/^La prueba salió bien: .*Todavía sin registros: Correspondencias de códigos\.$/)).toBeInTheDocument();
@@ -263,6 +408,7 @@ describe('Conexiones (prototipo de Studio)', () => {
   it('elige o quita de una vez las entidades de un área', async () => {
     const { user } = await openPage();
     await user.click(button('Crear conexión'));
+    await user.click(button(/Datos/));
     await user.click(button('Elegir todas las entidades de Partes'));
     expect(screen.getByText(`6 de ${String(ENTITIES.length)} entidades elegidas`)).toBeInTheDocument();
     await user.click(button('Quitar todas las entidades de Partes'));
@@ -272,6 +418,7 @@ describe('Conexiones (prototipo de Studio)', () => {
   it('el filtro ofrece las organizaciones del tenant', async () => {
     const { user } = await openPage();
     await user.click(button('Crear conexión'));
+    await user.click(button(/Datos/));
     await user.click(entity('Organizaciones'));
     await user.click(screen.getByRole('radio', { name: 'Solo algunas' }));
     await user.click(await screen.findByRole('button', { name: /^Elige las organizaciones/, busy: false }));

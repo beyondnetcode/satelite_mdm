@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { DatabaseTarget } from '../domain/database-target.ts';
 import {
   brokerOf,
   normalizedDraft,
@@ -52,6 +53,12 @@ function newSecret(draft: ConnectionDraft): string | null {
   return `${kind === 'signature' ? 'whsec' : 'demo'}_${random}`;
 }
 
+/** Si cambian las entidades o sus campos, las tablas creadas ya no sirven tal cual; la API en línea no tiene. */
+function tablesAfter({ tables, datasets }: DataConnection, next: ConnectionDraft): DataConnection['tables'] {
+  if (tables === null || next.consumption === 'api') return null;
+  return JSON.stringify(datasets) === JSON.stringify(next.datasets) ? tables : { ...tables, createdAt: null };
+}
+
 const newId = (prefix: string): string => `${prefix}_${globalThis.crypto.randomUUID()}`;
 const hintOf = (secret: string | null): string => secret?.slice(-4) ?? '';
 
@@ -69,6 +76,8 @@ export interface DataConnections {
   readonly rotate: (current: DataConnection) => SavedConnection;
   readonly setPaused: (current: DataConnection, paused: boolean) => void;
   readonly remove: (id: string) => void;
+  /** Da por creadas las tablas de la proyección en esa base (simulado). La contraseña no llega hasta aquí. */
+  readonly createTables: (current: DataConnection, target: DatabaseTarget) => void;
   /** Registra una respuesta; la de una prueba decide además si la conexión está lista. */
   readonly record: (current: DataConnection, call: Pick<ConnectionCall, 'kind' | 'ok' | 'code' | 'records' | 'milliseconds'>) => void;
 }
@@ -96,14 +105,15 @@ export function useDataConnections(tenantCode: string): DataConnections {
     create: (draft) => {
       const secret = newSecret(draft);
       const id = newId('con');
-      const created: DataConnection = { ...normalizedDraft(draft), id, createdAt: new Date().toISOString(), paused: false, test: 'untested', secretHint: hintOf(secret) };
+      const created: DataConnection = { ...normalizedDraft(draft), id, createdAt: new Date().toISOString(), paused: false, test: 'untested', secretHint: hintOf(secret), tables: null };
       save((current) => ({ ...current, connections: [...current.connections, created] }));
       return { id, secret };
     },
     change: (current, draft) => {
       const sameKey = keyKind(current) === keyKind(draft);
       const secret = sameKey ? null : newSecret(draft);
-      patch(current.id, { ...normalizedDraft(draft), test: 'untested', ...(sameKey ? {} : { secretHint: hintOf(secret) }) });
+      const next = normalizedDraft(draft);
+      patch(current.id, { ...next, tables: tablesAfter(current, next), test: 'untested', ...(sameKey ? {} : { secretHint: hintOf(secret) }) });
       return { id: current.id, secret };
     },
     rotate: (current) => {
@@ -112,6 +122,7 @@ export function useDataConnections(tenantCode: string): DataConnections {
       return { id: current.id, secret };
     },
     setPaused: (current, paused) => patch(current.id, { paused }),
+    createTables: (current, target) => patch(current.id, { tables: { target, createdAt: new Date().toISOString() } }),
     remove: (id) => save((current) => withoutConnection(current, id)),
     record: (connection, call) => {
       save((current) => withCall(current, { ...call, id: newId('msg'), connectionId: connection.id, at: new Date().toISOString() }));

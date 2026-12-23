@@ -74,7 +74,7 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
 
     private long _sequence;
 
-    /// <summary>Aplica un estado de <c>ssm.tenant.estado</c> como lo haría el consumidor (sin tenant de petición).</summary>
+    /// <summary>Aplica un estado de <c>ssm.tenant.state</c> como lo haría el consumidor (sin tenant de petición).</summary>
     public async Task<ProjectionOutcome> ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements)
     {
         var payload = JsonSerializer.Serialize(new

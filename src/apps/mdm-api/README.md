@@ -107,7 +107,7 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 
 ### Proyección del tenant de SSM
 
-SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una copia de solo lectura en `mdm.tenant`, que alimenta el consumidor de `ssm.tenant.estado` del paquete `Doukast.Tenancy.Projection`.
+SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una copia de solo lectura en `mdm.tenant`, que alimenta el consumidor de `ssm.tenant.state` del paquete `Doukast.Tenancy.Projection`.
 
 - `Tenants.TenantId` (antes `OwnerTenantId`) es clave foránea a `tenant.SsmTenantParentId`: no hay organización de un tenant que la suite no conozca.
 - Una petición cuyo tenant no está activo o en prueba, o no tiene MDM contratado, recibe `403` con `code: tenant-not-operative`. El guardia va después de la autenticación.

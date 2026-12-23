@@ -37,7 +37,7 @@ public sealed class MdmApiFixture : IAsyncLifetime
     private long _sequence;
 
     /// <summary>
-    /// Aplica un estado de <c>ssm.tenant.estado</c> a la proyección real, como lo haría el consumidor (D-033): sin él, el
+    /// Aplica un estado de <c>ssm.tenant.state</c> a la proyección real, como lo haría el consumidor (D-033): sin él, el
     /// guardia responde 403 a todo portador.
     /// </summary>
     public async Task ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements)

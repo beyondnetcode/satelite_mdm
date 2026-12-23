@@ -1,4 +1,4 @@
-import { Button, SectionCard, Tabs, panelId, tabId, useSnackbar } from '@suite/ui';
+import { Button, SectionCard, SecondaryTabs, secondaryTabId, useSnackbar } from '@suite/ui';
 import { useId, useState } from 'react';
 import { environmentText, languagesFor, snippet, type Language } from '../../../domain/connection-snippets.ts';
 import { RESULT_ERRORS, RESULT_OK, errorStatus } from '../../../domain/api-result.ts';
@@ -31,14 +31,15 @@ export function ConnectionUsage({ connection }: { readonly connection: Connectio
     <SectionCard title={T.usageTitle}>
       <p className="text-body-medium text-on-surface-variant">{broker === null ? T.usageAddresses : T.usageBroker[broker]}</p>
       <CodeBlock title={T.configure} text={environmentText(connection, T.placeholders)} />
-      <Tabs
+      <SecondaryTabs
         label={T.language}
         baseId={baseId}
         value={language}
-        onChange={(id) => setLanguage(languages.find((candidate) => candidate === id) ?? 'csharp')}
+        panelId={`${baseId}-panel`}
+        onChange={setLanguage}
         items={languages.map((id) => ({ id, label: T.languages[id] }))}
       />
-      <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, language)} className="flex flex-col gap-2">
+      <div role="tabpanel" id={`${baseId}-panel`} aria-labelledby={secondaryTabId(baseId, language)} className="flex flex-col gap-2">
         <CodeBlock full title={T.use[way]} text={code} action={<Button onClick={() => void copy()}>{T.copyCode}</Button>} />
         <p className="text-body-medium text-on-surface-variant">{T.useHelp[way]}</p>
       </div>

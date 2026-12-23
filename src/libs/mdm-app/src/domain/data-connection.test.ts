@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EMPTY_BROKER, type BrokerTarget } from './broker-target.ts';
-import { CATALOG, ENTITIES, entityFields } from './connection-catalog.ts';
+import { CATALOG, ENTITIES, entityFields, entityTopic } from './connection-catalog.ts';
 import { successResult } from './api-result.ts';
 import {
   CALL_LIMIT,
@@ -74,8 +74,8 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
   });
 
   it('cada entidad del catálogo tiene su recurso, su topic y su modelo, sin repetirse', () => {
-    for (const key of ['resource', 'topic', 'model'] as const) expect(new Set(ENTITIES.map((entity) => CATALOG[entity][key])).size, key).toBe(ENTITIES.length);
-    for (const entity of ENTITIES) expect(CATALOG[entity].topic).toMatch(/^[a-z]+(-[a-z]+)*$/);
+    for (const key of ['resource', 'model'] as const) expect(new Set(ENTITIES.map((entity) => CATALOG[entity][key])).size, key).toBe(ENTITIES.length);
+    for (const entity of ENTITIES) expect(entityTopic(entity)).toMatch(/^[a-z]+(-[a-z]+)*$/);
   });
 
   it('el filtro de organizaciones no cuenta si ninguna entidad es de una organización', () => {
@@ -95,8 +95,8 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
 
   it('contra el bus, webhook y bróker traen un cambio por mensaje; la consulta, todos en una página', () => {
     const first = [
-      { entity: 'organization', body: { type: 'mdm.organizacion.estado', timestamp: 'T', data: { id: '1' } } },
-      { entity: 'site', body: { type: 'mdm.sede.estado', timestamp: 'T', data: { id: '9' } } },
+      { entity: 'organization', body: { type: 'mdm.organization.state', timestamp: 'T', data: { id: '1' } } },
+      { entity: 'site', body: { type: 'mdm.site.state', timestamp: 'T', data: { id: '9' } } },
     ];
     expect(requestText({ ...BOTH, ...TARGET })).toContain('POST https://erp.example.com/mdm');
     expect(sampleResponses(BOTH, SAMPLES, 'T')).toEqual(first);
@@ -113,7 +113,7 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
     expect(draftProblems({ ...kafka, broker: { ...BROKER, separate: true, destinations: { organization: 'a' } } })).toEqual(['destination']);
     expect(draftProblems({ ...kafka, delivery: 'rabbitmq', broker: { ...BROKER, virtualHost: '' } })).toEqual(['virtualHost']);
     const text = requestText({ ...kafka, ...TARGET });
-    expect(text).toContain('mdm.organizacion.estado → erp.mdm\nmdm.sede.estado → erp.mdm');
+    expect(text).toContain('mdm.organization.state → erp.mdm\nmdm.site.state → erp.mdm');
     expect(text).toContain('SASL_SSL');
     expect(requestText({ ...kafka, ...TARGET, delivery: 'rabbitmq' })).toContain('amqps://broker.example.com:9093');
   });
@@ -149,14 +149,16 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
   });
 
   it('descarta lo guardado que no cumple la forma', () => {
-    const good = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed' };
+    const good = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed', tables: null };
     expect(parseBook('x')).toEqual(EMPTY_BOOK);
     expect(parseBook({ connections: [good, { ...good, datasets: [] }, { ...good, datasets: [SITES, SITES] }, { ...good, datasets: [{ ...SITES, entity: 'otra' }] }, { ...good, datasets: [{ ...SITES, fields: ['secreto'] }] }, null], calls: [call('1'), {}] })).toEqual({ connections: [good], calls: [call('1')] });
   });
 
-  it('conserva las conexiones de antes del bróker, salvo las que leían de Kafka, que no tienen destino', () => {
+  it('conserva las conexiones de antes del bróker y de las tablas, salvo las que leían de Kafka, que no tienen destino', () => {
     const { broker, ...before } = { ...VALID, id: 'c', createdAt: 'T', secretHint: 'abcd', paused: false, test: 'passed' };
-    expect(parseBook({ connections: [before, { ...before, delivery: 'kafka' }] }).connections).toEqual([{ ...before, broker }]);
+    expect(parseBook({ connections: [before, { ...before, delivery: 'kafka' }] }).connections).toEqual([{ ...before, broker, tables: null }]);
+    // Unas tablas que no cumplen la forma se olvidan; la conexión sigue.
+    expect(parseBook({ connections: [{ ...before, broker, tables: { target: 'x' } }] }).connections[0]?.tables).toBeNull();
     expect(parseBook({ connections: [{ ...before, broker: { ...BROKER, mechanism: 'NINGUNO' } }] }).connections).toEqual([]);
   });
 });

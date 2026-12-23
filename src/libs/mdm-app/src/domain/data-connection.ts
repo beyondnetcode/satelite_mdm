@@ -13,7 +13,8 @@ import {
   type Broker,
   type BrokerTarget,
 } from './broker-target.ts';
-import { CATALOG, ENTITIES, entityEvent, entityFields, isEntity, type DatasetField, type Entity } from './connection-catalog.ts';
+import { isProjectionTables, type ProjectionTables } from './database-target.ts';
+import { CATALOG, ENTITIES, entityEvent, entityFields, fieldKind, isEntity, type DatasetField, type Entity } from './connection-catalog.ts';
 
 /**
  * PROTOTIPO de las conexiones de los sistemas del tenant con MDM (PADR-SSM-006 y 008 de satelite_ssm, sin efecto hasta que el
@@ -65,6 +66,8 @@ export interface DataConnection extends ConnectionDraft {
   readonly test: TestState;
   /** Solo los últimos caracteres: la clave completa se muestra una vez y no se guarda. Vacía si la credencial es del tenant. */
   readonly secretHint: string;
+  /** Las tablas de su proyección en la base del tenant; `null` si no se ha pedido crearlas. */
+  readonly tables: ProjectionTables | null;
 }
 
 /** Una respuesta registrada en el monitoreo: solo sus medidas, nunca los datos que llevaba. */
@@ -144,6 +147,24 @@ export function hasOrganizationData(draft: Pick<ConnectionDraft, 'datasets'>): b
 /** Si la conexión se limita a unas organizaciones. */
 export function isLimited(draft: Pick<ConnectionDraft, 'datasets' | 'onlySome'>): boolean {
   return draft.onlySome && hasOrganizationData(draft);
+}
+
+/** Los campos con los que casi siempre basta: datos simples que nunca vienen vacíos. */
+export function essentialFields(entity: Entity): readonly DatasetField[] {
+  return entityFields(entity).filter((field) => ['text', 'number', 'flag'].includes(fieldKind(entity, field)) && !field.endsWith('At'));
+}
+
+/** Una entidad con estos campos; si son todos, queda como «todos los campos». */
+export function datasetOf(entity: Entity, fields: readonly DatasetField[]): EntityDataset {
+  const all = entityFields(entity);
+  const allFields = all.every((field) => fields.includes(field));
+  return { entity, allFields, fields: allFields ? [] : all.filter((field) => fields.includes(field)) };
+}
+
+/** El borrador con ese dataset en lugar del que tuviera la entidad, o añadido si no estaba. */
+export function withDataset(draft: ConnectionDraft, dataset: EntityDataset): ConnectionDraft {
+  const known = draft.datasets.some(({ entity }) => entity === dataset.entity);
+  return { ...draft, datasets: known ? draft.datasets.map((item) => (item.entity === dataset.entity ? dataset : item)) : [...draft.datasets, dataset] };
 }
 
 /** El borrador con una entidad visible (al principio, con todos sus campos) o sin ella. */
@@ -293,6 +314,17 @@ export function sampleResponses(draft: ConnectionDraft, samples: readonly Entity
   return changes.flatMap(({ entity, items }) => items.slice(0, 1).map((body) => ({ entity, body })));
 }
 
+/** De un registro leído con todos sus campos, solo lo que entrega el dataset. */
+export function visibleRecord(record: DatasetRecord, dataset: EntityDataset): DatasetRecord {
+  return Object.fromEntries(['id', 'version', ...datasetFields(dataset)].map((key) => [key, record[key] ?? null]));
+}
+
+/** El primer mensaje o la respuesta de una entidad tal como llegaría con lo elegido en el borrador; `null` si no hay registros. */
+export function previewBody(draft: ConnectionDraft, dataset: EntityDataset, records: readonly DatasetRecord[], timestamp: string): object | null {
+  const visible = records.slice(0, 1).map((record) => visibleRecord(record, dataset));
+  return visible.length === 0 ? null : (sampleResponses(draft, [{ entity: dataset.entity, records: visible }], timestamp)[0]?.body ?? null);
+}
+
 export interface CallSummary {
   readonly total: number;
   readonly failed: number;
@@ -353,9 +385,11 @@ function isBrokerTarget(value: unknown): value is BrokerTarget {
   ].every(Boolean);
 }
 
-/** Hasta el 2026-12-22 las conexiones no llevaban bróker. Las que leían de Kafka quedan sin destino, así que se descartan. */
-function withBroker(value: unknown): unknown {
-  return isRecord(value) && value.broker === undefined && value.delivery !== 'kafka' ? { ...value, broker: EMPTY_BROKER } : value;
+/** Hasta el 2026-12-22 las conexiones no llevaban bróker ni tablas. Las que leían de Kafka quedan sin destino, así que se descartan. */
+function withDefaults(value: unknown): unknown {
+  if (!isRecord(value)) return value;
+  const broker = value.broker === undefined && value.delivery !== 'kafka' ? { broker: EMPTY_BROKER } : {};
+  return { ...value, ...broker, tables: isProjectionTables(value.tables) ? value.tables : null };
 }
 
 function isDraft(value: Record<string, unknown>): boolean {
@@ -387,7 +421,7 @@ export function parseBook(value: unknown): ConnectionBook {
   if (!isRecord(value)) return EMPTY_BOOK;
   const { connections, calls } = value;
   return {
-    connections: Array.isArray(connections) ? connections.map(withBroker).filter(isConnection) : [],
+    connections: Array.isArray(connections) ? connections.map(withDefaults).filter(isConnection) : [],
     calls: Array.isArray(calls) ? calls.filter(isCall) : [],
   };
 }

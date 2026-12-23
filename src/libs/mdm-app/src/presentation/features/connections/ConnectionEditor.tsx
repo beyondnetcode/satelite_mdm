@@ -1,52 +1,65 @@
-import { Button, InlineNotice, MultiMasterDataField, RadioGroup, SectionCard, TextField, useSnackbar } from '@suite/ui';
+import { Button, DockedActionBar, InlineNotice, MultiMasterDataField, RadioGroup, TextField, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DATASET_PARTIES } from '../../../application/connection-samples.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { CATALOG } from '../../../domain/connection-catalog.ts';
-import { EMPTY_DRAFT, brokerOf, draftProblems, hasOrganizationData, needsPassword, usesWebhook, type ConnectionDraft, type DataConnection, type DraftProblem } from '../../../domain/data-connection.ts';
+import { DELIVERIES, EMPTY_DRAFT, brokerOf, draftProblems, hasOrganizationData, needsPassword, usesWebhook, type ConnectionDraft, type DataConnection, type Delivery, type DraftProblem } from '../../../domain/data-connection.ts';
 import { BrokerAccess, DestinationStep } from './BrokerSteps.tsx';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
+import { COMPOSER_TEXTS as M } from './composer-texts.ts';
 import { DatasetStep } from './DatasetStep.tsx';
 import type { StepProps } from './editor-step.ts';
+import { OptionCards, type CardOption } from './OptionCards.tsx';
+import { ReviewStep } from './ReviewStep.tsx';
+import { STEP_IDS, StepNavigation, type StepId, type StepState } from './StepNavigation.tsx';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
 
-interface ConsumptionStepProps extends StepProps {
-  readonly password: string;
-  readonly onPassword: (password: string) => void;
-  readonly kept: boolean;
-}
+const DELIVERY_ICONS: Readonly<Record<Delivery, CardOption<Delivery>['icon']>> = { webhook: 'send', feed: 'refresh', kafka: 'table_rows', rabbitmq: 'list_alt' };
+const isBroker = (delivery: Delivery): boolean => delivery === 'kafka' || delivery === 'rabbitmq';
 
-function ConsumptionStep({ password, onPassword, kept, ...step }: ConsumptionStepProps) {
-  const { draft, onDraft, error } = step;
-  const broker = brokerOf(draft);
+/** El nombre y cómo se conecta: si guarda una copia, además cómo le llegan los cambios. */
+function ConnectionStep({ draft, onDraft, error }: StepProps) {
   return (
-    <SectionCard title={T.step.consumption}>
-      <RadioGroup
+    <div className="flex max-w-3xl flex-col gap-6">
+      <TextField label={T.name} required help={T.nameHelp} value={draft.name} onChange={(event) => onDraft({ ...draft, name: event.target.value })} error={error('name')} />
+      <OptionCards
         legend={T.consumptionLegend}
+        hideLegend
         options={[
-          { value: 'projection', label: T.projectionOption },
-          { value: 'api', label: T.apiOption },
+          { value: 'projection', icon: 'storage', ...M.option.projection },
+          { value: 'api', icon: 'public', ...M.option.api },
         ]}
         value={draft.consumption}
         onChange={(consumption) => onDraft({ ...draft, consumption })}
       />
       {draft.consumption === 'projection' && (
-        <RadioGroup
+        <OptionCards
           legend={T.deliveryLegend}
-          options={[
-            { value: 'webhook', label: T.webhookOption },
-            { value: 'feed', label: T.feedOption },
-            { value: 'kafka', label: T.kafkaOption },
-            { value: 'rabbitmq', label: T.rabbitOption },
-          ]}
+          options={DELIVERIES.map((value) => ({ value, icon: DELIVERY_ICONS[value], ...M.option[value], ...(isBroker(value) ? { note: M.higherPlans } : {}) }))}
           value={draft.delivery}
           onChange={(delivery) => onDraft({ ...draft, delivery })}
         />
       )}
-      {usesWebhook(draft) && (
+    </div>
+  );
+}
+
+interface DeliveryStepProps extends StepProps {
+  readonly password: string;
+  readonly onPassword: (password: string) => void;
+  readonly kept: boolean;
+}
+
+/** A dónde manda MDM los cambios: la dirección del webhook, o el bróker del tenant y sus topics o colas. */
+function DeliveryStep({ password, onPassword, kept, ...step }: DeliveryStepProps) {
+  const { draft, onDraft, error } = step;
+  const broker = brokerOf(draft);
+  return (
+    <div className="flex max-w-3xl flex-col gap-4">
+      {broker === null ? (
         <TextField
           label={T.url}
           type="url"
@@ -57,9 +70,13 @@ function ConsumptionStep({ password, onPassword, kept, ...step }: ConsumptionSte
           onChange={(event) => onDraft({ ...draft, url: event.target.value.trim() })}
           error={error('url')}
         />
+      ) : (
+        <>
+          <BrokerAccess {...step} broker={broker} password={password} onPassword={onPassword} kept={kept} />
+          <DestinationStep {...step} broker={broker} />
+        </>
       )}
-      {broker !== null && <BrokerAccess {...step} broker={broker} password={password} onPassword={onPassword} kept={kept} />}
-    </SectionCard>
+    </div>
   );
 }
 
@@ -89,7 +106,8 @@ function FilterStep(props: StepProps) {
   const { draft, onDraft } = props;
   const limited = draft.datasets.filter(({ entity }) => CATALOG[entity].ofOrganization).map(({ entity }) => C.entities[entity]);
   return (
-    <SectionCard title={T.step.filter}>
+    <section aria-label={M.filterTitle} className="flex max-w-3xl flex-col gap-3 border-t border-outline-variant pt-6">
+      <h3 className="text-title-medium">{M.filterTitle}</h3>
       <p className="text-body-medium text-on-surface-variant">{T.filterHelp(limited.join(', '))}</p>
       <RadioGroup
         legend={T.filterLegend}
@@ -101,9 +119,25 @@ function FilterStep(props: StepProps) {
         onChange={(value) => onDraft({ ...draft, onlySome: value === 'some' })}
       />
       {draft.onlySome && <OrganizationsField {...props} />}
-    </SectionCard>
+    </section>
   );
 }
+
+/** Con la API en línea y la consulta de cambios es el sistema del tenant quien pregunta: no hay entrega que configurar. */
+const stepsOf = (draft: ConnectionDraft): readonly StepId[] => STEP_IDS.filter((id) => id !== 'delivery' || usesWebhook(draft) || brokerOf(draft) !== null);
+
+const STEP_OF: Readonly<Record<DraftProblem, StepId>> = {
+  name: 'connection',
+  entities: 'dataset',
+  fields: 'dataset',
+  organizations: 'dataset',
+  url: 'delivery',
+  servers: 'delivery',
+  virtualHost: 'delivery',
+  user: 'delivery',
+  password: 'delivery',
+  destination: 'delivery',
+};
 
 interface ConnectionEditorProps {
   /** La conexión que se edita; `null` al crear. */
@@ -113,44 +147,103 @@ interface ConnectionEditorProps {
 }
 
 /**
- * Alta y edición de una conexión: contra qué se conecta, qué entidades y campos se ven, de qué organizaciones y, con el bróker del
- * tenant, dónde se deja cada mensaje. La contraseña del bróker se pide pero no sale de aquí: el prototipo no la envía ni la guarda.
+ * Alta y edición de una conexión, una pregunta por paso: cómo se conecta, qué datos recibe, dónde se entregan y un repaso final. Lo que
+ * falta se marca al salir de un paso, no antes. La contraseña del bróker se pide pero no sale de aquí: el prototipo no la envía ni la guarda.
  */
 export function ConnectionEditor({ current, onSave, onCancel }: ConnectionEditorProps) {
   const snackbar = useSnackbar();
   const [draft, setDraft] = useState<ConnectionDraft>(current ?? EMPTY_DRAFT);
   const [password, setPassword] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [step, setStep] = useState<StepId>('connection');
+  /** Los pasos de los que ya se salió: solo en ellos se marca lo que falta. */
+  const [left, setLeft] = useState<ReadonlySet<StepId>>(new Set());
+  const steps = stepsOf(draft);
   const passwordNeeded = needsPassword(current, draft);
   const problems = draftProblems(draft, passwordNeeded && password === '');
-  const broker = brokerOf(draft);
-  const error = (problem: DraftProblem) => (submitted && problems.includes(problem) ? T.problems[problem] : undefined);
-  const step: StepProps = { draft, onDraft: setDraft, error };
+  const isWrong = (id: StepId) => problems.some((problem) => STEP_OF[problem] === id);
+  const error = (problem: DraftProblem) => (left.has(STEP_OF[problem]) && problems.includes(problem) ? T.problems[problem] : undefined);
+  const props: StepProps = { draft, onDraft: setDraft, error };
   const title = current === null ? T.editor.create : T.editor.edit;
+  const position = steps.indexOf(step);
+  const last = step === 'review';
+  const stateOf = (id: StepId): StepState => {
+    if (!left.has(id)) return 'pending';
+    return isWrong(id) ? 'wrong' : 'done';
+  };
+  const go = (next: StepId) => {
+    setLeft((before) => new Set([...before, step]));
+    setStep(next);
+  };
+  const forward = () => {
+    if (isWrong(step)) {
+      setLeft((before) => new Set([...before, step]));
+      snackbar.show({ text: T.invalid });
+    } else go(steps[position + 1] ?? 'review');
+  };
+  /** Con algo pendiente se abre el primer paso por corregir, con sus errores a la vista. */
+  const save = () => {
+    const wrong = steps.find(isWrong);
+    if (wrong === undefined) {
+      onSave(draft);
+      return;
+    }
+    setLeft(new Set(steps));
+    setStep(wrong);
+    snackbar.show({ text: T.invalid });
+  };
   return (
     <form
       noValidate
       aria-label={title}
-      className="flex max-w-3xl flex-col gap-4"
+      className="flex flex-col gap-6"
       onSubmit={(event) => {
         event.preventDefault();
-        setSubmitted(true);
-        if (problems.length === 0) onSave(draft);
-        else snackbar.show({ text: T.invalid });
+        if (last) save();
+        else forward();
       }}
     >
-      <h2 className="text-headline-small">{title}</h2>
-      <TextField label={T.name} required help={T.nameHelp} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} error={error('name')} />
-      <ConsumptionStep {...step} password={password} onPassword={setPassword} kept={!passwordNeeded} />
-      <DatasetStep {...step} />
-      {hasOrganizationData(draft) && <FilterStep {...step} />}
-      {broker !== null && draft.datasets.length > 0 && <DestinationStep {...step} broker={broker} position={hasOrganizationData(draft) ? 4 : 3} />}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="filled" type="submit">
-          {current === null ? T.create : T.save}
-        </Button>
-        <Button onClick={onCancel}>{T.cancel}</Button>
+      <div className="flex flex-col gap-2">
+        <p className="eyebrow text-on-surface-variant">{title}</p>
+        <StepNavigation steps={steps.map((id) => ({ id, state: stateOf(id) }))} current={step} onStep={go} />
       </div>
+      <StepHeading key={step} step={step} first={left.size === 0} />
+      {step === 'connection' && <ConnectionStep {...props} />}
+      {step === 'dataset' && (
+        <>
+          <DatasetStep {...props} />
+          {hasOrganizationData(draft) && <FilterStep {...props} />}
+        </>
+      )}
+      {step === 'delivery' && <DeliveryStep {...props} password={password} onPassword={setPassword} kept={!passwordNeeded} />}
+      {last && <ReviewStep draft={draft} onStep={go} />}
+      <DockedActionBar note={<Button onClick={onCancel}>{T.cancel}</Button>} className="rounded-md">
+        {position > 0 && (
+          <Button variant="outlined" onClick={() => go(steps[position - 1] ?? 'connection')}>
+            {M.previous}
+          </Button>
+        )}
+        <Button variant="filled" type="submit">
+          {last ? (current === null ? T.create : T.save) : M.next}
+        </Button>
+      </DockedActionBar>
     </form>
+  );
+}
+
+/** Al cambiar de paso el foco va a su pregunta, para que el teclado y el lector de pantalla empiecen por ella. */
+function StepHeading({ step, first }: { readonly step: StepId; readonly first: boolean }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!first) heading.current?.focus();
+    // Solo al montar: cada paso trae su propio título.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `first` decide solo la primera vez
+  }, []);
+  return (
+    <div className="flex max-w-3xl flex-col gap-1">
+      <h2 ref={heading} tabIndex={-1} className="text-headline-small outline-none">
+        {M.question[step]}
+      </h2>
+      <p className="text-body-medium text-on-surface-variant">{M.hint[step]}</p>
+    </div>
   );
 }

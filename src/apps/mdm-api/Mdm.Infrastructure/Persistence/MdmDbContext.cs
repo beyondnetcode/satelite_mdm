@@ -20,7 +20,7 @@ namespace Mdm.Infrastructure.Persistence;
 /// no acotan las consultas (decisión del propietario 2026-12-18, deja sin efecto D-058).</para>
 ///
 /// <para><b>Proyección del tenant de SSM (D-033).</b> Las tablas <c>tenant</c> y <c>tenant_inbox</c> las escribe solo el
-/// consumidor de <c>ssm.tenant.estado</c>, que trabaja sin tenant de petición. Una petición con tenant no las puede modificar.
+/// consumidor de <c>ssm.tenant.state</c>, que trabaja sin tenant de petición. Una petición con tenant no las puede modificar.
 /// <c>Tenants.TenantId</c> es clave foránea a <c>tenant.SsmTenantParentId</c>.</para>
 ///
 /// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> o de

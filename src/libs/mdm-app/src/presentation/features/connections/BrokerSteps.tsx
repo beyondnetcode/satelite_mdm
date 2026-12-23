@@ -1,6 +1,8 @@
-import { RadioGroup, SectionCard, SelectField, TextField } from '@suite/ui';
+import { Button, RadioGroup, SelectField, TextField } from '@suite/ui';
 import { EMPTY_BROKER, MECHANISMS, isDestination, type Broker, type BrokerTarget } from '../../../domain/broker-target.ts';
+import { entityEvent } from '../../../domain/connection-catalog.ts';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
+import { COMPOSER_TEXTS as M } from './composer-texts.ts';
 import type { StepProps } from './editor-step.ts';
 import { CONNECTIONS_TEXTS as T } from './texts.ts';
 
@@ -57,13 +59,16 @@ export function BrokerAccess({ broker, draft, onDraft, error, password, onPasswo
 }
 
 /** En qué topic o cola se deja cada mensaje: uno para todo o uno por entidad visible. */
-export function DestinationStep({ broker, position, draft, onDraft, error }: BrokerStepProps & { readonly position: number }) {
+export function DestinationStep({ broker, draft, onDraft, error }: BrokerStepProps) {
   const target = draft.broker;
   const change = (changes: Partial<BrokerTarget>) => onDraft({ ...draft, broker: { ...target, ...changes } });
   /** Con varios destinos, solo se marca el que está mal. */
   const errorOf = (name: string) => (isDestination(broker, name) ? undefined : error('destination'));
+  /** Los nombres que tendrían en la suite; el tenant puede poner los suyos. */
+  const suggest = () => change(target.separate ? { destinations: Object.fromEntries(draft.datasets.map(({ entity }) => [entity, entityEvent(entity)])) } : { destination: 'mdm.events' });
   return (
-    <SectionCard title={T.destinationStep(position, broker)}>
+    <section aria-label={T.destinationStep(broker)} className="flex flex-col gap-3">
+      <h3 className="text-title-medium">{T.destinationStep(broker)}</h3>
       <p className="text-body-medium text-on-surface-variant">{T.destinationHelp[broker]}</p>
       <RadioGroup
         legend={T.destinationLegend}
@@ -74,6 +79,12 @@ export function DestinationStep({ broker, position, draft, onDraft, error }: Bro
         value={target.separate ? 'each' : 'one'}
         onChange={(value) => change({ separate: value === 'each' })}
       />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="xs" variant="outlined" onClick={suggest}>
+          {M.suggest}
+        </Button>
+        <p className="text-body-small text-on-surface-variant">{M.suggestHelp}</p>
+      </div>
       {!target.separate && (
         <TextField label={T.destination[broker]} required value={target.destination} onChange={(event) => change({ destination: event.target.value.trim() })} error={errorOf(target.destination)} />
       )}
@@ -91,6 +102,6 @@ export function DestinationStep({ broker, position, draft, onDraft, error }: Bro
             />
           );
         })}
-    </SectionCard>
+    </section>
   );
 }
