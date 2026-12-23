@@ -152,7 +152,7 @@ import type {
   StartRelationshipRequest,
   TerritorialSchema,
   TerritorialSchemaInput,
-  CountryRegionInput,
+  CountrySettingsInput,
   CurrencyFilter,
   TradeLocationList,
   TradeLocationPage,
@@ -947,8 +947,16 @@ export class MockMdmGateway implements MdmGateway {
     return this.run(() => regional.listCurrencies(this.context, filter), options);
   }
 
-  saveCountryRegion(countryCode: string, input: CountryRegionInput, ifMatch: number | null) {
-    return this.write('CO-07', () => regional.saveCountryRegion(this.context, countryCode, input, ifMatch));
+  listCountrySettings(options?: ReadOptions) {
+    return this.run(() => regional.listCountrySettings(this.context), options);
+  }
+
+  getCountrySettings(countryCode: string, options?: ReadOptions) {
+    return this.run(() => regional.getCountrySettings(this.context, countryCode), options);
+  }
+
+  saveCountrySettings(countryCode: string, input: CountrySettingsInput, ifMatch: number | null) {
+    return this.write('RS-03', () => regional.saveCountrySettings(this.context, countryCode, input, ifMatch));
   }
 
   searchPlaces(query: PlaceQuery, options?: ReadOptions): Promise<PlacePage> {

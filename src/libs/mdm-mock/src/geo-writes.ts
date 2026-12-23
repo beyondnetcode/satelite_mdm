@@ -211,7 +211,7 @@ export function registerCountry(context: MockContext, request: RegisterCountryRe
     updatedBy: null,
   };
   context.store.geoPlaces.set(id, place);
-  context.store.geoCountries.set(alpha2, { alpha2, alpha3, numeric, englishName, placeId: id, schema: null, region: null });
+  context.store.geoCountries.set(alpha2, { alpha2, alpha3, numeric, englishName, placeId: id, schema: null });
   return { id, version: 1 };
 }
 

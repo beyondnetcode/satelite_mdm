@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Mdm.Domain.Geography;
+using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
 using Unimar.Shells.Net.Ddd;
 
@@ -20,12 +20,12 @@ internal static class ReferenceColumns
         string.Join(", ", DomainEnumeration.GetAll<T>().Select(e => e.Id).Order());
 }
 
-/// <summary>Esquema físico de <c>mdm_geo.Currencies</c> (D-068).</summary>
+/// <summary>Esquema físico de <c>mdm_regional.Currencies</c> (D-068).</summary>
 internal sealed class CurrencyConfiguration : IEntityTypeConfiguration<CurrencyRecord>
 {
     public void Configure(EntityTypeBuilder<CurrencyRecord> builder)
     {
-        builder.ToTable("Currencies", MdmDbContext.GeographySchema, table =>
+        builder.ToTable("Currencies", MdmDbContext.RegionalSchema, table =>
         {
             table.HasCheckConstraint("CK_Currencies_MinorUnits", "[MinorUnits] <= 4");
             table.HasCheckConstraint("CK_Currencies_Version", "[Version] >= 1");
@@ -68,65 +68,62 @@ internal sealed class CountryConfiguration : IEntityTypeConfiguration<CountryRec
     }
 }
 
-/// <summary>Esquema físico de <c>mdm_geo.CountryRegions</c> y sus dos listas (D-068).</summary>
-internal sealed class CountryRegionConfiguration :
-    IEntityTypeConfiguration<CountryRegionRecord>,
-    IEntityTypeConfiguration<CountryRegionCurrencyRecord>,
-    IEntityTypeConfiguration<CountryRegionTimeZoneRecord>
+/// <summary>Esquema físico de <c>mdm_regional.CountrySettings</c> y sus dos listas (D-068).</summary>
+internal sealed class CountrySettingsConfiguration :
+    IEntityTypeConfiguration<CountrySettingsRecord>,
+    IEntityTypeConfiguration<CountrySettingsCurrencyRecord>,
+    IEntityTypeConfiguration<CountrySettingsTimeZoneRecord>
 {
-    public void Configure(EntityTypeBuilder<CountryRegionRecord> builder)
+    public void Configure(EntityTypeBuilder<CountrySettingsRecord> builder)
     {
-        builder.ToTable("CountryRegions", MdmDbContext.GeographySchema, table =>
+        builder.ToTable("CountrySettings", MdmDbContext.RegionalSchema, table =>
         {
-            table.HasCheckConstraint("CK_CountryRegions_MeasurementSystemId", $"[MeasurementSystemId] IN ({ReferenceColumns.IdsOf<MeasurementSystem>()})");
-            table.HasCheckConstraint("CK_CountryRegions_ClockCycleId", $"[ClockCycleId] IN ({ReferenceColumns.IdsOf<ClockCycle>()})");
-            table.HasCheckConstraint("CK_CountryRegions_WeekStart", $"[WeekStart] IN ({string.Join(", ", RegionalSettings.WeekStarts)})");
-            table.HasCheckConstraint("CK_CountryRegions_Version", "[Version] >= 1");
+            table.HasCheckConstraint("CK_CountrySettings_MeasurementSystemId", $"[MeasurementSystemId] IN ({ReferenceColumns.IdsOf<MeasurementSystem>()})");
+            table.HasCheckConstraint("CK_CountrySettings_ClockCycleId", $"[ClockCycleId] IN ({ReferenceColumns.IdsOf<ClockCycle>()})");
+            table.HasCheckConstraint("CK_CountrySettings_WeekStart", $"[WeekStart] IN ({string.Join(", ", RegionalSettings.WeekStarts)})");
+            table.HasCheckConstraint("CK_CountrySettings_Version", "[Version] >= 1");
         });
 
         // La clave primaria es el país: un país tiene como mucho una configuración.
-        builder.HasKey(x => x.CountryId).HasName("PK_CountryRegions");
-        builder.Property(x => x.CountryId).ValueGeneratedNever();
+        builder.HasKey(x => x.CountryCode).HasName("PK_CountrySettings");
+        builder.Property(x => x.CountryCode).IsFixedCode(CountryCode.Length);
         builder.Property(x => x.FormatLocale).HasMaxLength(RegionalSettings.LocaleMaxLength).IsUnicode(false).IsRequired();
         builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
         builder.ConfigureAudit();
-        builder.HasOne<CountryRecord>()
-            .WithOne(x => x.Region)
-            .HasForeignKey<CountryRegionRecord>(x => x.CountryId)
-            .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("FK_CountryRegions_CountryId");
     }
 
-    public void Configure(EntityTypeBuilder<CountryRegionCurrencyRecord> builder)
+    public void Configure(EntityTypeBuilder<CountrySettingsCurrencyRecord> builder)
     {
         // Sin unicidad por posición: reordenar las monedas intercambia posiciones y el motor las vería repetidas a medio camino.
-        builder.ToTable("CountryRegionCurrencies", MdmDbContext.GeographySchema);
-        builder.HasKey(x => new { x.CountryId, x.CurrencyCode }).HasName("PK_CountryRegionCurrencies");
+        builder.ToTable("CountrySettingsCurrencies", MdmDbContext.RegionalSchema);
+        builder.HasKey(x => new { x.CountryCode, x.CurrencyCode }).HasName("PK_CountrySettingsCurrencies");
+        builder.Property(x => x.CountryCode).IsFixedCode(CountryCode.Length);
         builder.Property(x => x.CurrencyCode).IsFixedCode(3);
-        builder.HasIndex(x => x.CurrencyCode).HasDatabaseName("IX_CountryRegionCurrencies_CurrencyCode");
-        builder.HasOne<CountryRegionRecord>()
+        builder.HasIndex(x => x.CurrencyCode).HasDatabaseName("IX_CountrySettingsCurrencies_CurrencyCode");
+        builder.HasOne<CountrySettingsRecord>()
             .WithMany(x => x.Currencies)
-            .HasForeignKey(x => x.CountryId)
+            .HasForeignKey(x => x.CountryCode)
             .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("FK_CountryRegionCurrencies_CountryId");
+            .HasConstraintName("FK_CountrySettingsCurrencies_CountryCode");
         builder.HasOne<CurrencyRecord>()
             .WithMany()
             .HasForeignKey(x => x.CurrencyCode)
             .HasPrincipalKey(x => x.Code)
             .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("FK_CountryRegionCurrencies_CurrencyCode");
+            .HasConstraintName("FK_CountrySettingsCurrencies_CurrencyCode");
     }
 
-    public void Configure(EntityTypeBuilder<CountryRegionTimeZoneRecord> builder)
+    public void Configure(EntityTypeBuilder<CountrySettingsTimeZoneRecord> builder)
     {
-        builder.ToTable("CountryRegionTimeZones", MdmDbContext.GeographySchema);
-        builder.HasKey(x => new { x.CountryId, x.TimeZone }).HasName("PK_CountryRegionTimeZones");
+        builder.ToTable("CountrySettingsTimeZones", MdmDbContext.RegionalSchema);
+        builder.HasKey(x => new { x.CountryCode, x.TimeZone }).HasName("PK_CountrySettingsTimeZones");
+        builder.Property(x => x.CountryCode).IsFixedCode(CountryCode.Length);
         builder.Property(x => x.TimeZone).HasMaxLength(RegionalSettings.TimeZoneMaxLength).IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation);
-        builder.HasOne<CountryRegionRecord>()
+        builder.HasOne<CountrySettingsRecord>()
             .WithMany(x => x.TimeZones)
-            .HasForeignKey(x => x.CountryId)
+            .HasForeignKey(x => x.CountryCode)
             .OnDelete(DeleteBehavior.NoAction)
-            .HasConstraintName("FK_CountryRegionTimeZones_CountryId");
+            .HasConstraintName("FK_CountrySettingsTimeZones_CountryCode");
     }
 }
 

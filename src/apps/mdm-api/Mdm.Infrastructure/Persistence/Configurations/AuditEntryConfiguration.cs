@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Mdm.Domain.Organization.Tenant.Branch;
+using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
 
 namespace Mdm.Infrastructure.Persistence.Configurations;
@@ -19,8 +20,8 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         // Cada asiento describe una organización o un país, nunca los dos ni ninguno.
         builder.ToTable(TableName, MdmDbContext.Schema, table => table.HasCheckConstraint(
             "CK_AuditEntries_Subject",
-            "([OrganizationId] IS NOT NULL AND [CountryId] IS NULL)"
-            + " OR ([OrganizationId] IS NULL AND [CountryId] IS NOT NULL AND [BranchId] IS NULL)"));
+            "([OrganizationId] IS NOT NULL AND [CountryCode] IS NULL)"
+            + " OR ([OrganizationId] IS NULL AND [CountryCode] IS NOT NULL AND [BranchId] IS NULL)"));
 
         builder.HasKey(x => x.Id).HasName("PK_AuditEntries");
         builder.Property(x => x.Id).ValueGeneratedNever();
@@ -29,6 +30,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(x => x.Action).HasMaxLength(ActionLength).IsRequired();
         builder.Property(x => x.ActorId).HasMaxLength(AuditColumns.ActorLength).IsRequired();
         builder.Property(x => x.Reason).HasMaxLength(BranchLifecycleEntry.ReasonMaxLength);
+        builder.Property(x => x.CountryCode).HasMaxLength(CountryCode.Length).IsFixedLength().IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation);
         builder.Property(x => x.OccurredAt).HasColumnType(AuditColumns.InstantType).IsRequired();
 
         // Historia de una organización dentro de su tenant, en orden cronológico.
@@ -36,8 +38,8 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
             .HasDatabaseName("IX_AuditEntries_TenantId_OrganizationId_OccurredAt");
 
         // Historia de la configuración regional de un país.
-        builder.HasIndex(x => new { x.CountryId, x.OccurredAt })
-            .HasFilter("[CountryId] IS NOT NULL")
-            .HasDatabaseName("IX_AuditEntries_CountryId_OccurredAt");
+        builder.HasIndex(x => new { x.CountryCode, x.OccurredAt })
+            .HasFilter("[CountryCode] IS NOT NULL")
+            .HasDatabaseName("IX_AuditEntries_CountryCode_OccurredAt");
     }
 }

@@ -1422,7 +1422,7 @@ const ES_VALIDATION_DETAIL = {
   'validation.too_many_systems': { message: 'Una unidad de negocio usa como mucho 20 sistemas a la vez.', hint: 'Quita alguno.' },
   'validation.valid_to_required': { message: 'Escribe la fecha de fin: el rol Empresa del grupo tiene fecha de fin.' },
   'validation.valid_to_after_current_valid_to': { message: 'La fecha de término no puede ser posterior a la fecha de fin actual.' },
-  // CO-07 (D-068): la moneda y la zona salen de una lista, así que solo fallan si la lista cambió con el formulario abierto.
+  // RS-03 (API-MDM-006): la moneda y la zona salen de una lista, así que solo fallan si la lista cambió con el formulario abierto.
   'validation.unknown_currency': { message: 'Una de las monedas ya no está en el catálogo o está repetida.', hint: 'Elige otra moneda.' },
   'validation.unknown_time_zone': { message: 'Una de las zonas horarias no existe o está repetida.', hint: 'Elige otra zona horaria.' },
   'validation.unknown_locale': { message: 'El formato regional no es válido.', hint: 'Escribe el idioma y el país, por ejemplo es-PE.' },

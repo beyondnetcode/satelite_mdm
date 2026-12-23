@@ -151,6 +151,13 @@ describe('Inquilinos: ficha (T-03 a T-11)', () => {
     expect(screen.getByRole('button', { name: 'Más acciones de la sede CALLAO' })).toBeInTheDocument();
   });
 
+  it('una sede nueva nace en el país que el tenant eligió en la suite, no siempre en Perú (D-070)', async () => {
+    const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}/sedes`, 'UNILOG', { store: await storeWithManual(UNILOG_TENANT_ID), tenantRegion: { countryCode: 'CL' } });
+    await user.click(await screen.findByRole('button', { name: 'Abrir sede' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Abrir sede' });
+    expect(await within(dialog).findByText(/Chile \(CL\)/)).toBeInTheDocument();
+  });
+
   it('vincular un manual con sedes abiertas avisa de la propuesta; confirmarla deja las sedes de la organización', async () => {
     const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}`, 'UNILOG', { store: await storeWithManual(UNILOG_TENANT_ID) });
     await menuAction(user, 'Más acciones del inquilino', 'Vincular a organización');

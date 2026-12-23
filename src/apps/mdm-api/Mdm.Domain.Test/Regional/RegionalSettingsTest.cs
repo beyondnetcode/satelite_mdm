@@ -1,8 +1,8 @@
 using FluentAssertions;
-using Mdm.Domain.Geography;
+using Mdm.Domain.Regional;
 using Mdm.Domain.Kernel;
 
-namespace Mdm.Domain.Test.Geography;
+namespace Mdm.Domain.Test.Regional;
 
 public sealed class RegionalSettingsTest
 {

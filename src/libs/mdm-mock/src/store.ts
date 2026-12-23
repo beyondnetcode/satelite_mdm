@@ -1,5 +1,5 @@
-import { CURRENCIES } from './regional-seed.ts';
-import type { BusinessUnitSystemStatus, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
+import { COUNTRY_SETTINGS, CURRENCIES } from './regional-seed.ts';
+import type { BusinessUnitSystemStatus, CountrySettings, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
 import type { AddressRecord } from './address-places.ts';
 import { isoInstant } from './clock.ts';
 import { BUSINESS_UNITS, CONTACT_TYPES, EXTERNAL_SYSTEMS, FILLING_SITE_KINDS, IDENTIFIER_SCHEMES, RELATIONSHIP_KINDS, ROLE_TYPES } from './catalogs.ts';
@@ -343,6 +343,9 @@ export function mockUuid(prefix: string, sequence: number): string {
   return `${prefix.padStart(8, '0').slice(0, 8)}-0000-4000-8000-${String(sequence).padStart(12, '0')}`;
 }
 
+/** Cuándo se cargó la configuración regional inicial. */
+const REGIONAL_LOADED_AT = '2024-03-01T14:00:00.000+00:00';
+
 /**
  * Almacén en memoria del mock. Cada prueba crea el suyo; la aplicación comparte uno durante la sesión del
  * navegador. `seed: 'empty'` parte sin organizaciones (estado vacío inicial de P-MDM-01).
@@ -373,6 +376,8 @@ export class MdmMockStore {
   readonly businessUnitAssignments = new Map<string, PartyBusinessUnitRecord>();
   readonly geoPlaces = new Map<string, GeoPlaceRecord>();
   readonly geoCountries = new Map<string, GeoCountryRecord>();
+  /** Configuración regional por país (API-MDM-006), por código ISO. No es de la geografía (D-070). */
+  readonly countrySettings = new Map<string, CountrySettings>();
   readonly currencies = new Map<string, Currency>();
   readonly geoCorrespondences = new Map<string, GeoCorrespondenceRecord>();
   /** Lotes de importación (API-MDM-003 §3.8), por id. Existen también con `seed: 'empty'`: son de la geografía. */
@@ -423,6 +428,7 @@ export class MdmMockStore {
     this.loadPartyCatalogs();
     const geography = seed === 'empty' ? createGeoSeed() : seed.geography ?? createGeoSeed();
     this.loadGeography(geography);
+    this.loadRegional();
     seedImports(this);
     this.loadServiceCatalogs();
     this.loadLogisticsCatalogs();
@@ -474,10 +480,16 @@ export class MdmMockStore {
     for (const reference of seed.references) this.serviceReferences.set(reference.id, reference);
   }
 
+  private loadRegional(): void {
+    for (const item of CURRENCIES) this.currencies.set(item.code, { ...item });
+    for (const [countryCode, input] of Object.entries(COUNTRY_SETTINGS)) {
+      this.countrySettings.set(countryCode, { ...input, countryCode, version: 1, createdAt: REGIONAL_LOADED_AT, createdBy: 'carga-inicial', updatedAt: null, updatedBy: null });
+    }
+  }
+
   private loadGeography(geography: GeoSeedData): void {
     for (const place of geography.places) this.geoPlaces.set(place.id, place);
     for (const country of geography.countries) this.geoCountries.set(country.alpha2, country);
-    for (const item of CURRENCIES) this.currencies.set(item.code, { ...item });
     for (const correspondence of geography.correspondences) this.geoCorrespondences.set(correspondence.id, correspondence);
     for (const scheme of geography.schemes) this.codeSchemes.set(scheme.code, { ...scheme });
     for (const source of geography.sources) this.sources.set(source.code, { ...source });

@@ -19,6 +19,8 @@ public sealed class ErrorMappingTest
         { DomainErrors.Tenant.NotFound, 404, "common.not_found" },
         { DomainErrors.Tenant.BranchNotFound, 404, "common.not_found" },
         { DomainErrors.Geography.CountryNotFound, 404, "common.not_found" },
+        { DomainErrors.Regional.CountryUnknown, 404, "common.not_found" },
+        { DomainErrors.Regional.SettingsNotFound, 404, "common.not_found" },
         { DomainErrors.Validation.UnknownCurrency, 400, "validation.failed" },
         { DomainErrors.Tenant.CodeNotUnique, 409, "tenant.code_not_unique" },
         { DomainErrors.Tenant.BranchCodeNotUnique, 409, "branch.code_not_unique" },

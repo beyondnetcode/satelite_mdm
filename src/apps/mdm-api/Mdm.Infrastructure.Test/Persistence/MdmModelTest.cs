@@ -39,11 +39,11 @@ public sealed class MdmModelTest : IDisposable
     }
 
     [Theory]
-    [InlineData(typeof(CurrencyRecord), "mdm_geo", "Currencies")]
+    [InlineData(typeof(CurrencyRecord), "mdm_regional", "Currencies")]
     [InlineData(typeof(CountryRecord), "mdm_geo", "Countries")]
-    [InlineData(typeof(CountryRegionRecord), "mdm_geo", "CountryRegions")]
-    [InlineData(typeof(CountryRegionCurrencyRecord), "mdm_geo", "CountryRegionCurrencies")]
-    [InlineData(typeof(CountryRegionTimeZoneRecord), "mdm_geo", "CountryRegionTimeZones")]
+    [InlineData(typeof(CountrySettingsRecord), "mdm_regional", "CountrySettings")]
+    [InlineData(typeof(CountrySettingsCurrencyRecord), "mdm_regional", "CountrySettingsCurrencies")]
+    [InlineData(typeof(CountrySettingsTimeZoneRecord), "mdm_regional", "CountrySettingsTimeZones")]
     [InlineData(typeof(UnitOfMeasureRecord), "mdm", "UnitsOfMeasure")]
     public void Los_datos_de_referencia_viven_en_su_esquema(Type record, string schema, string table)
     {
@@ -56,7 +56,7 @@ public sealed class MdmModelTest : IDisposable
     [Theory]
     [InlineData(typeof(CurrencyRecord))]
     [InlineData(typeof(CountryRecord))]
-    [InlineData(typeof(CountryRegionRecord))]
+    [InlineData(typeof(CountrySettingsRecord))]
     [InlineData(typeof(UnitOfMeasureRecord))]
     public void Los_datos_de_referencia_llevan_version_bigint_como_token_de_concurrencia(Type record)
     {
@@ -137,14 +137,23 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(9);
+        foreignKeys.Should().HaveCount(8);
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
             "FK_Tenants_tenant_TenantId",
-            "FK_CountryRegions_CountryId", "FK_CountryRegionCurrencies_CountryId", "FK_CountryRegionCurrencies_CurrencyCode",
-            "FK_CountryRegionTimeZones_CountryId");
+            "FK_CountrySettingsCurrencies_CountryCode", "FK_CountrySettingsCurrencies_CurrencyCode",
+            "FK_CountrySettingsTimeZones_CountryCode");
+    }
+
+    [Fact]
+    public void La_configuracion_regional_no_apunta_a_geografia_ni_al_reves()
+    {
+        var links = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys())
+            .Select(fk => (From: fk.DeclaringEntityType.GetSchema(), To: fk.PrincipalEntityType.GetSchema()));
+
+        links.Should().NotContain(l => l.From != l.To && (l.From == MdmDbContext.RegionalSchema || l.To == MdmDbContext.RegionalSchema));
     }
 
     [Fact]

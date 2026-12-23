@@ -62,6 +62,7 @@ const ProductsPage = lazy(() => import('./features/products/ProductsPage.tsx').t
 const PortInstitutionsPage = lazy(() => import('./features/port-institutions/PortInstitutionsPage.tsx').then((m) => ({ default: m.PortInstitutionsPage })));
 const ServiceCategoriesPage = lazy(() => import('./features/service-catalogs/ServiceCategoriesPage.tsx').then((m) => ({ default: m.ServiceCategoriesPage })));
 const UnitsOfMeasurePage = lazy(() => import('./features/service-catalogs/UnitsOfMeasurePage.tsx').then((m) => ({ default: m.UnitsOfMeasurePage })));
+const CountrySettingsPage = lazy(() => import('./features/country-settings/CountrySettingsPage.tsx').then((m) => ({ default: m.CountrySettingsPage })));
 const CurrenciesPage = lazy(() => import('./features/currencies/CurrenciesPage.tsx').then((m) => ({ default: m.CurrenciesPage })));
 const TaxAffectationTypesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.TaxAffectationTypesPage })));
 const DetractionCodesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.DetractionCodesPage })));
@@ -135,6 +136,7 @@ export function MdmRoutes() {
         <Route path="servicios/:serviceId/:tab" element={<ServicePage />} />
         <Route path="categorias-de-servicio" element={<ServiceCategoriesPage />} />
         <Route path="unidades-de-medida" element={<UnitsOfMeasurePage />} />
+        <Route path="configuracion-regional" element={<CountrySettingsPage />} />
         <Route path="monedas" element={<CurrenciesPage />} />
         <Route path="afectaciones-igv" element={<TaxAffectationTypesPage />} />
         <Route path="detracciones" element={<DetractionCodesPage />} />

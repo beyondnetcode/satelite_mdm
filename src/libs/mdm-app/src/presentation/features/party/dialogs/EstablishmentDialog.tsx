@@ -7,10 +7,10 @@ import { attemptWrite, useLoadedVersion } from '../../../../application/party-wr
 import { useLadder } from '../../../../application/place-ladder.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
+import { useTenantCountry } from '../../../../application/tenant-region.ts';
 import {
   ESTABLISHMENT_DRAFT_FIELDS,
   draftFromEstablishment,
-  FALLBACK_COUNTRY_CODE,
   emptyEstablishmentDraft,
   establishmentRulesFor,
   findActivePrincipal,
@@ -334,10 +334,11 @@ export function SiteDialog({ owner, mode, onClose }: { readonly owner: SiteOwner
 /** D-MDM-05 sobre la organización de la ficha (P-18, P-19). */
 export function EstablishmentDialog({ party, cache, onClose, mode }: PartyDialogProps & { readonly mode: EstablishmentDialogMode }) {
   const gateway = useMdmGateway();
+  const tenantCountry = useTenantCountry();
   const owner = useMemo<SiteOwner>(
     () => ({
       // D-1056 y D-1057: la sede nace en el país de la organización y, si tiene ubicación, con su cascada precargada.
-      ...siteDefaultsOf(party),
+      ...siteDefaultsOf(party, tenantCountry),
       version: party.version,
       sites: party.establishments,
       reload: async () => {
@@ -351,18 +352,18 @@ export function EstablishmentDialog({ party, cache, onClose, mode }: PartyDialog
       conflicts: { codeNotUnique: 'establishment.code_not_unique', principalExists: 'establishment.principal_exists' },
       texts: ESTABLISHMENT_DIALOG_TEXTS,
     }),
-    [party, cache, gateway],
+    [party, cache, gateway, tenantCountry],
   );
   return <SiteDialog owner={owner} mode={mode} onClose={onClose} />;
 }
 
 /**
  * País y lugar con los que nace una sede nueva de la organización: el país de su ubicación (D-1057) o el del primario
- * vigente (D-1056), y el lugar de su ubicación si lo tiene; sin país, el de omisión y la cascada vacía.
+ * vigente (D-1056), y el lugar de su ubicación si lo tiene; sin país, el del tenant (D-070) y la cascada vacía.
  */
-function siteDefaultsOf(party: PartyDialogProps['party']): Pick<SiteOwner, 'defaultCountryCode' | 'defaultCountryOrigin' | 'defaultPlace'> {
+function siteDefaultsOf(party: PartyDialogProps['party'], tenantCountry: string): Pick<SiteOwner, 'defaultCountryCode' | 'defaultCountryOrigin' | 'defaultPlace'> {
   const country = organizationCountryOf(party);
-  if (country === null) return { defaultCountryCode: FALLBACK_COUNTRY_CODE, defaultCountryOrigin: 'fallback', defaultPlace: null };
+  if (country === null) return { defaultCountryCode: tenantCountry, defaultCountryOrigin: 'fallback', defaultPlace: null };
   const place = placeSelectionOf(party.location);
   return {
     defaultCountryCode: country.code,

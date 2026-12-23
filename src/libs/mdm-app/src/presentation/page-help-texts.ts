@@ -56,8 +56,11 @@ const MDM_PAGE_HELP_ES = {
   unitsOfMeasure: {
     summary: 'Cómo se cuenta un servicio: por contenedor, por día, por tonelada… Cada unidad dice si es métrica o imperial, a cuánto equivale y su código para el comprobante.',
   },
+  countrySettings: {
+    summary: 'La moneda, la hora, el formato y las medidas que se proponen en cada país. Es para personalizar, no para ubicar: los lugares y direcciones están en Geografía. Cada tenant elige lo suyo en el Studio de la suite.',
+  },
   currencies: {
-    summary: 'Las monedas de la norma ISO 4217, con sus decimales. Cada país elige las suyas en su ficha, en «Configuración regional». Los tipos de cambio no van aquí: son de cada sistema.',
+    summary: 'Las monedas de la norma ISO 4217, con sus decimales. Cada país elige las suyas en «Configuración regional». Los tipos de cambio no van aquí: son de cada sistema.',
   },
   taxAffectationTypes: {
     summary: 'Cómo afecta el IGV a un servicio, por país (en Perú, el catálogo 07 de SUNAT). Cada servicio elige uno en su tributación.',
@@ -163,8 +166,11 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
     unitsOfMeasure: {
       summary: 'How a service is counted: per container, per day, per ton… Each unit says whether it is metric or imperial, what it equals and its code for the invoice.',
     },
+    countrySettings: {
+      summary: 'The currency, time, format and units proposed in each country. They are for personalization, not for locating: places and addresses are in Geography. Each tenant chooses its own in the suite’s Studio.',
+    },
     currencies: {
-      summary: 'The ISO 4217 currencies, with their decimals. Each country chooses its own on its page, under “Regional settings”. Exchange rates are not here: they belong to each system.',
+      summary: 'The ISO 4217 currencies, with their decimals. Each country chooses its own under “Regional settings”. Exchange rates are not here: they belong to each system.',
     },
     taxAffectationTypes: {
       summary: 'How VAT (IGV) applies to a service, by country (in Peru, SUNAT catalog 07). Each service chooses one in its taxation.',

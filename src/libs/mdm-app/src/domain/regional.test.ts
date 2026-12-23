@@ -1,6 +1,6 @@
 import { UNITS_OF_MEASURE } from '@mdm/mock';
 import { describe, expect, it } from 'vitest';
-import { draftOfRegion, regionIssues, regionSample, toCountryRegionInput } from './country-region-form.ts';
+import { draftOfSettings, settingsIssues, settingsSample, toCountrySettingsInput } from './country-settings-form.ts';
 import { convert, equivalenceOf, isUsualIn } from './unit-measure.ts';
 
 const unit = (code: string) => UNITS_OF_MEASURE.find((item) => item.code === code)!;
@@ -28,23 +28,23 @@ describe('Unidades métricas e imperiales (D-068)', () => {
 
 describe('Configuración regional de un país (D-068)', () => {
   it('sin declarar no supone un país: pide moneda, zona y formato', () => {
-    expect(regionIssues(draftOfRegion(null))).toEqual({ currency: 'required', timeZone: 'required', formatLocale: 'required' });
+    expect(settingsIssues(draftOfSettings(null))).toEqual({ currency: 'required', timeZone: 'required', formatLocale: 'required' });
   });
 
   it('la moneda y la zona principales van primero y no se repiten', () => {
-    const input = toCountryRegionInput({ ...draftOfRegion(null), currency: 'CLP', otherCurrencies: ['USD', 'CLP'], timeZone: 'America/Santiago', otherTimeZones: ['Pacific/Easter'], formatLocale: ' es-cl ' });
+    const input = toCountrySettingsInput({ ...draftOfSettings(null), currency: 'CLP', otherCurrencies: ['USD', 'CLP'], timeZone: 'America/Santiago', otherTimeZones: ['Pacific/Easter'], formatLocale: ' es-cl ' });
     expect(input).toMatchObject({ currencyCodes: ['CLP', 'USD'], timeZones: ['America/Santiago', 'Pacific/Easter'], formatLocale: 'es-CL' });
   });
 
   it('rechaza un formato que no es una etiqueta BCP 47', () => {
-    expect(regionIssues({ ...draftOfRegion(null), currency: 'CLP', timeZone: 'America/Santiago', formatLocale: 'chile!' })).toEqual({ formatLocale: 'locale' });
+    expect(settingsIssues({ ...draftOfSettings(null), currency: 'CLP', timeZone: 'America/Santiago', formatLocale: 'chile!' })).toEqual({ formatLocale: 'locale' });
   });
 
   it('la muestra usa los decimales de la moneda y la hora del país', () => {
     const at = new Date('2026-12-17T03:00:00Z');
-    const base = { ...toCountryRegionInput({ ...draftOfRegion(null), currency: 'USD', timeZone: 'America/New_York', formatLocale: 'en-US' }), clockCycle: 'h12' as const };
-    expect(plain(regionSample(base, 2, at).date)).toBe('12/16/26, 10:00 PM');
-    expect(regionSample(base, 2, at).money).toBe('$1,234,567.89');
-    expect(regionSample({ ...base, currencyCodes: ['CLP'], formatLocale: 'es-CL' }, 0, at).money).toBe('$1.234.568');
+    const base = { ...toCountrySettingsInput({ ...draftOfSettings(null), currency: 'USD', timeZone: 'America/New_York', formatLocale: 'en-US' }), clockCycle: 'h12' as const };
+    expect(plain(settingsSample(base, 2, at).date)).toBe('12/16/26, 10:00 PM');
+    expect(settingsSample(base, 2, at).money).toBe('$1,234,567.89');
+    expect(settingsSample({ ...base, currencyCodes: ['CLP'], formatLocale: 'es-CL' }, 0, at).money).toBe('$1.234.568');
   });
 });

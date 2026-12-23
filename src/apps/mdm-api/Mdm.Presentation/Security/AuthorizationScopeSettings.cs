@@ -19,7 +19,9 @@ public sealed class AuthorizationScopeSettings
 
     public string GeographyRead { get; set; } = string.Empty;
 
-    public string GeographyApprove { get; set; } = string.Empty;
+    public string RegionalRead { get; set; } = string.Empty;
+
+    public string RegionalApprove { get; set; } = string.Empty;
 
     public string ServicesRead { get; set; } = string.Empty;
 
@@ -31,11 +33,12 @@ public sealed class AuthorizationScopeSettings
         MdmPolicies.Update => Update,
         MdmPolicies.Lifecycle => Lifecycle,
         MdmPolicies.GeographyRead => GeographyRead,
-        MdmPolicies.GeographyApprove => GeographyApprove,
+        MdmPolicies.RegionalRead => RegionalRead,
+        MdmPolicies.RegionalApprove => RegionalApprove,
         MdmPolicies.ServicesRead => ServicesRead,
         _ => null,
     };
 
     public bool IsValid() =>
-        new[] { Read, Create, Update, Lifecycle, GeographyRead, GeographyApprove, ServicesRead }.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
+        new[] { Read, Create, Update, Lifecycle, GeographyRead, RegionalRead, RegionalApprove, ServicesRead }.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
 }

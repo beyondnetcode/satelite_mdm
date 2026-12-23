@@ -646,13 +646,13 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(new Headers(calls[1]?.init.headers).get('If-Match')).toBe('"1"');
   });
 
-  it('declara lo regional del país con If-None-Match, lo cambia con If-Match y pide las monedas inactivas (D-068)', async () => {
+  it('declara lo regional del país con If-None-Match, lo cambia con If-Match y pide las monedas inactivas (API-MDM-006)', async () => {
     const { calls, gateway } = harness(({ url }) => (url.includes('currencies') ? json({ items: [] }) : noContent('"1"')));
-    const region = { currencyCodes: ['CLP'], timeZones: ['America/Santiago'], formatLocale: 'es-CL', measurementSystem: 'metric', weekStart: 1, clockCycle: 'h23' } as const;
-    await gateway.saveCountryRegion('CL', region, null);
-    await gateway.saveCountryRegion('CL', region, 1);
+    const settings = { currencyCodes: ['CLP'], timeZones: ['America/Santiago'], formatLocale: 'es-CL', measurementSystem: 'metric', weekStart: 1, clockCycle: 'h23' } as const;
+    await gateway.saveCountrySettings('CL', settings, null);
+    await gateway.saveCountrySettings('CL', settings, 1);
     await gateway.listCurrencies({ includeInactive: true });
-    expect(calls.map((call) => call.url)).toEqual(['/api/mdm/geo/countries/CL/region', '/api/mdm/geo/countries/CL/region', '/api/mdm/catalogs/currencies?includeInactive=true']);
+    expect(calls.map((call) => call.url)).toEqual(['/api/mdm/catalogs/regional-settings/CL', '/api/mdm/catalogs/regional-settings/CL', '/api/mdm/catalogs/currencies?includeInactive=true']);
     expect(new Headers(calls[0]?.init.headers).get('If-None-Match')).toBe('*');
     expect(new Headers(calls[1]?.init.headers).get('If-Match')).toBe('"1"');
   });

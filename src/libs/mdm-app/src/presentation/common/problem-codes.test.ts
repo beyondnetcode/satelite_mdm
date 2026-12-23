@@ -13,7 +13,7 @@ import { GENERIC_BY_DESIGN, PROBLEM_TEXT_CODES } from './problem-text.ts';
  */
 
 const DOCS = resolve(import.meta.dirname, '../../../../../../docs/02-diseno');
-const OPENAPIS = ['openapi-party-mdm-002.yaml', 'openapi-geografia-mdm-003.yaml', 'openapi-servicios-mdm-004.yaml', 'openapi-tenants-mdm-001.yaml'] as const;
+const OPENAPIS = ['openapi-party-mdm-002.yaml', 'openapi-geografia-mdm-003.yaml', 'openapi-servicios-mdm-004.yaml', 'openapi-tenants-mdm-001.yaml', 'openapi-regional-mdm-006.yaml'] as const;
 
 /**
  * Funciones de F3b (sucesiones con revisión de direcciones, zonas postales; las importaciones ya tienen la de UN/LOCODE): su interfaz aún no
@@ -93,8 +93,8 @@ describe('cobertura de los códigos de error publicados (G-590, G-675)', () => {
   const all = published();
   const unique = [...new Set(all.map((entry) => entry.code))].sort();
 
-  it('lee los cuatro OpenAPI y encuentra los códigos', () => {
-    expect(new Set(all.map((entry) => entry.file)).size).toBe(4);
+  it('lee los cinco OpenAPI y encuentra los códigos', () => {
+    expect(new Set(all.map((entry) => entry.file)).size).toBe(5);
     expect(unique.length).toBeGreaterThan(150);
     expect(unique).toContain('party.role.overlap');
     expect(unique).toContain('geo.place.has_children');

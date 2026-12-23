@@ -32,13 +32,14 @@ public sealed class TestJwtIssuer : IDisposable
     public const string UpdateScope = "mdm_organizacion.modificar";
     public const string LifecycleScope = "mdm_organizacion.ciclo_vida";
     public const string GeographyReadScope = "mdm_geografia.leer";
-    public const string GeographyApproveScope = "mdm_geografia.aprobar";
+    public const string RegionalReadScope = "mdm_regional.leer";
+    public const string RegionalApproveScope = "mdm_regional.aprobar";
     public const string ServicesReadScope = "mdm_servicios.leer";
 
     /// <summary>Los scopes de <c>appsettings.json</c>: con todos, el portador puede todo dentro de su tenant.</summary>
     public static readonly string[] AllScopes =
     [
-        ReadScope, CreateScope, UpdateScope, LifecycleScope, GeographyReadScope, GeographyApproveScope, ServicesReadScope,
+        ReadScope, CreateScope, UpdateScope, LifecycleScope, GeographyReadScope, RegionalReadScope, RegionalApproveScope, ServicesReadScope,
     ];
 
     private readonly RSA _rsa = RSA.Create(2048);

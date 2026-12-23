@@ -14,6 +14,7 @@ import { ROLE_TYPE_TEXTS } from '../features/role-types/texts.ts';
 import { CONTACT_TYPE_TEXTS } from '../features/contact-types/texts.ts';
 import { BUSINESS_UNIT_TEXTS } from '../features/business-units/texts.ts';
 import { RELATIONSHIP_KIND_TEXTS } from '../features/relationship-kinds/texts.ts';
+import { COUNTRY_SETTINGS_TEXTS } from '../features/country-settings/texts.ts';
 import { CURRENCY_TEXTS } from '../features/currencies/texts.ts';
 import { SERVICE_CATALOG_TEXTS } from '../features/service-catalogs/texts.ts';
 import { OPERATION_TYPE_PAGE_TEXTS } from '../features/operation-types/texts.ts';
@@ -49,6 +50,7 @@ import {
   SERVICE_CATEGORIES_PATH,
   SERVICES_PATH,
   UNITS_OF_MEASURE_PATH,
+  COUNTRY_SETTINGS_PATH,
   CURRENCIES_PATH,
   TAX_AFFECTATION_TYPES_PATH,
   CONFIGURATION_PATH,
@@ -137,10 +139,11 @@ function destinations(): readonly SystemEntry[] {
         // «Unidades de negocio» (P-MDM-10, PROP-MDM-006 §9.3): sigue a P-MDM-09; solo para quien administra los catálogos.
         { path: BUSINESS_UNITS_PATH, label: BUSINESS_UNIT_TEXTS.title, icon: 'account_tree' },
         { path: EXTERNAL_SYSTEMS_PATH, label: EXTERNAL_SYSTEM_TEXTS.title, icon: 'apps' },
+        // «Configuración regional» por país y «Monedas» (D-070): personalización, no lugares; por eso no van en «Ubicaciones».
+        { path: COUNTRY_SETTINGS_PATH, label: COUNTRY_SETTINGS_TEXTS.title, icon: 'schedule' },
+        { path: CURRENCIES_PATH, label: CURRENCY_TEXTS.title, icon: 'receipt_long' },
         // Catálogos de geografía: «Esquemas de código» y «Fuentes y licencias» (P-GEO-14 y P-GEO-15, UX-MDM-002 §4.1).
         // Sus direcciones viven bajo Geografía; el riel marca activo el destino más específico.
-        // «Monedas» (D-068): dato maestro multipaís; cada país declara las suyas en su ficha.
-        { path: CURRENCIES_PATH, label: CURRENCY_TEXTS.title, icon: 'receipt_long' },
         { path: CODE_SCHEMES_PATH, label: CODE_SCHEME_TEXTS.title, icon: 'view_column' },
         { path: GEO_SOURCES_PATH, label: SOURCE_TEXTS.title, icon: 'storage' },
       ],

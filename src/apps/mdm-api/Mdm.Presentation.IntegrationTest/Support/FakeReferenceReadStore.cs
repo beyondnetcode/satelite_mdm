@@ -9,6 +9,11 @@ internal sealed class FakeReferenceReadStore : IReferenceReadStore
     public Task<IReadOnlyList<CurrencyDto>> ListCurrenciesAsync(bool includeInactive, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<CurrencyDto>>([]);
 
+    public Task<IReadOnlyList<CountrySettingsDto>> ListCountrySettingsAsync(CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CountrySettingsDto>>([]);
+
+    public Task<CountrySettingsDto?> GetCountrySettingsAsync(string countryCode, CancellationToken ct) => Task.FromResult<CountrySettingsDto?>(null);
+
     public Task<IReadOnlyList<CountrySummaryDto>> ListCountriesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<CountrySummaryDto>>([]);
 

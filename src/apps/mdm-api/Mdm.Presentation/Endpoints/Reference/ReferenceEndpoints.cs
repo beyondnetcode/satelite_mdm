@@ -17,12 +17,12 @@ public readonly record struct CountryCall(string CountryCode, HttpContext Http, 
 }
 
 /// <summary>
-/// Datos de referencia multipaís bajo <c>/api/v1</c> (D-068): CO-01, CO-03, CO-07 y CU-01 de API-MDM-003 y SC-02 de
-/// API-MDM-004. Son de la plataforma (D-069): los lee cualquier tenant con su scope y solo los cambia el tenant interno.
+/// Datos de referencia multipaís bajo <c>/api/v1</c> (D-068): CO-01 y CO-03 de API-MDM-003 (países, como lugares), RS-01 a
+/// RS-04 de API-MDM-006 (configuración regional y monedas, D-070) y SC-02 de API-MDM-004. Son de la plataforma (D-069): los lee cualquier tenant con su scope y solo los cambia el tenant interno.
 /// </summary>
 public static class ReferenceEndpoints
 {
-    private const string CountriesPath = "/api/v1/geo/countries";
+    private const string SettingsPath = "/api/v1/catalogs/regional-settings";
 
     public static IEndpointRouteBuilder MapReferenceEndpoints(this IEndpointRouteBuilder app)
     {
@@ -34,10 +34,13 @@ public static class ReferenceEndpoints
         var countries = api.MapGroup("/geo/countries").WithTags("Countries");
         countries.MapGet("/", ListCountriesAsync).RequireAuthorization(MdmPolicies.GeographyRead);
         countries.MapGet(Country, GetCountryAsync).RequireAuthorization(MdmPolicies.GeographyRead);
-        countries.MapPut(Country + "/region", PutRegionAsync).RequireAuthorization(MdmPolicies.GeographyApprove);
 
         var catalogs = api.MapGroup("/catalogs");
-        catalogs.MapGet("/currencies", ListCurrenciesAsync).WithTags("Countries").RequireAuthorization(MdmPolicies.GeographyRead);
+        var settings = catalogs.MapGroup("/regional-settings").WithTags("RegionalSettings");
+        settings.MapGet("/", ListSettingsAsync).RequireAuthorization(MdmPolicies.RegionalRead);
+        settings.MapGet(Country, GetSettingsAsync).RequireAuthorization(MdmPolicies.RegionalRead);
+        settings.MapPut(Country, PutSettingsAsync).RequireAuthorization(MdmPolicies.RegionalApprove);
+        catalogs.MapGet("/currencies", ListCurrenciesAsync).WithTags("RegionalSettings").RequireAuthorization(MdmPolicies.RegionalRead);
         catalogs.MapGet("/units-of-measure", ListUnitsAsync).WithTags("ServiceCatalogs").RequireAuthorization(MdmPolicies.ServicesRead);
         return app;
     }
@@ -52,8 +55,7 @@ public static class ReferenceEndpoints
         return ToList(countries, c.Http, CountrySummaryResponse.From);
     }
 
-    // CO-03. Siempre 200: la ficha trae la configuración regional, que tiene su propia versión, así que el ETag del país no
-    // dice si la ficha entera cambió y un 304 podría ocultar un cambio.
+    // CO-03
     private static async Task<IResult> GetCountryAsync([AsParameters] CountryCall c)
     {
         var country = await c.Sender.Send(new GetCountryQuery(c.CountryCode), c.Ct).ConfigureAwait(false);
@@ -62,12 +64,24 @@ public static class ReferenceEndpoints
             return country.ToProblem(c.Http);
         }
 
-        ETags.Set(c.Http, country.Value.Summary.Version);
-        return TypedResults.Ok(CountryResponse.From(country.Value));
+        return ETags.OkOrNotModified(c.Http, country.Value.Summary.Version, CountryResponse.From(country.Value));
     }
 
-    // CO-07
-    private static async Task<IResult> PutRegionAsync([AsParameters] CountryCall c, [FromBody] CountryRegionRequest? body)
+    // RS-01
+    private static async Task<IResult> ListSettingsAsync([AsParameters] RootCall c) =>
+        ToList(await c.Sender.Send(new ListCountrySettingsQuery(), c.Ct).ConfigureAwait(false), c.Http, CountrySettingsResponse.From);
+
+    // RS-02
+    private static async Task<IResult> GetSettingsAsync([AsParameters] CountryCall c)
+    {
+        var settings = await c.Sender.Send(new GetCountrySettingsQuery(c.CountryCode), c.Ct).ConfigureAwait(false);
+        return settings.IsFailure
+            ? settings.ToProblem(c.Http)
+            : ETags.OkOrNotModified(c.Http, settings.Value.Version, CountrySettingsResponse.From(settings.Value));
+    }
+
+    // RS-03
+    private static async Task<IResult> PutSettingsAsync([AsParameters] CountryCall c, [FromBody] CountrySettingsRequest? body)
     {
         var precondition = ETags.ReadDeclareOrMatch(c.Http);
         if (precondition?.Failure is { } failure)
@@ -75,7 +89,7 @@ public static class ReferenceEndpoints
             return failure;
         }
 
-        var command = new SaveCountryRegionCommand(c.CountryCode, precondition?.Version, (body ?? new CountryRegionRequest()).ToInput());
+        var command = new SaveCountrySettingsCommand(c.CountryCode, precondition?.Version, (body ?? new CountrySettingsRequest()).ToInput());
         var saved = await c.Sender.Send(command, c.Ct).ConfigureAwait(false);
         if (saved is { IsSuccess: true, Value.Declared: false })
         {
@@ -83,10 +97,10 @@ public static class ReferenceEndpoints
         }
 
         return saved.ToCreated(c.Http, r => new CreatedResource(
-            $"{CountriesPath}/{c.CountryCode}", r.Version, new CreatedResponse(r.CountryId, r.Version)));
+            $"{SettingsPath}/{c.CountryCode}", r.Version, new DeclaredSettingsResponse(r.CountryCode, r.Version)));
     }
 
-    // CU-01
+    // RS-04
     private static async Task<IResult> ListCurrenciesAsync([AsParameters] RootCall c)
     {
         var includeInactive = ReadIncludeInactive(c.Http.Request.Query);

@@ -55,4 +55,12 @@ public sealed class ReferenceQueriesTest
 
         result.Error.Should().Be(DomainErrors.Geography.CountryNotFound);
     }
+
+    [Fact]
+    public async Task Un_pais_sin_configuracion_regional_es_settings_not_found()
+    {
+        var result = await new GetCountrySettingsQueryHandler(_store.Object).Handle(new GetCountrySettingsQuery("ES"), CancellationToken.None);
+
+        result.Error.Should().Be(DomainErrors.Regional.SettingsNotFound);
+    }
 }

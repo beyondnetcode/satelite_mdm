@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
-using Mdm.Domain.Geography;
+using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
 
 namespace Mdm.Infrastructure.Persistence;
@@ -23,6 +23,18 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<CountrySettingsDto>> ListCountrySettingsAsync(CancellationToken ct)
+    {
+        var rows = await Settings().OrderBy(s => s.CountryCode).ToListAsync(ct).ConfigureAwait(false);
+        return [.. rows.Select(ToSettings)];
+    }
+
+    public async Task<CountrySettingsDto?> GetCountrySettingsAsync(string countryCode, CancellationToken ct)
+    {
+        var row = await Settings().FirstOrDefaultAsync(s => s.CountryCode == countryCode, ct).ConfigureAwait(false);
+        return row is null ? null : ToSettings(row);
+    }
+
     public async Task<IReadOnlyList<CountrySummaryDto>> ListCountriesAsync(CancellationToken ct)
     {
         var rows = await dbContext.Countries.AsNoTracking().OrderBy(c => c.Alpha2).ToListAsync(ct).ConfigureAwait(false);
@@ -32,14 +44,11 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
     public async Task<CountryDto?> GetCountryAsync(string alpha2, CancellationToken ct)
     {
         var country = await dbContext.Countries.AsNoTracking()
-            .Include(c => c.Region!.Currencies)
-            .Include(c => c.Region!.TimeZones)
-            .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Alpha2 == alpha2, ct)
             .ConfigureAwait(false);
         return country is null
             ? null
-            : new CountryDto(ToSummary(country), country.ValidFrom, country.ValidTo, ToRegion(country.Region), ToAudit(country));
+            : new CountryDto(ToSummary(country), country.ValidFrom, country.ValidTo, ToAudit(country));
     }
 
     public async Task<IReadOnlyList<UnitOfMeasureDto>> ListUnitsOfMeasureAsync(bool includeInactive, CancellationToken ct)
@@ -55,17 +64,21 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
     private static CountrySummaryDto ToSummary(CountryRecord row) => new(
         row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, StatusNames[row.StatusId - 1], row.Version);
 
-    private static CountryRegionDto? ToRegion(CountryRegionRecord? row) => row is null
-        ? null
-        : new CountryRegionDto(
-            [.. row.Currencies.OrderBy(c => c.Position).Select(c => c.CurrencyCode)],
-            [.. row.TimeZones.OrderBy(z => z.Position).Select(z => z.TimeZone)],
-            row.FormatLocale,
-            ReferenceNames.Of<MeasurementSystem>(row.MeasurementSystemId),
-            row.WeekStart,
-            ReferenceNames.Of<ClockCycle>(row.ClockCycleId),
-            row.Version,
-            ToAudit(row));
+    private IQueryable<CountrySettingsRecord> Settings() => dbContext.CountrySettings.AsNoTracking()
+        .Include(s => s.Currencies)
+        .Include(s => s.TimeZones)
+        .AsSplitQuery();
+
+    private static CountrySettingsDto ToSettings(CountrySettingsRecord row) => new(
+        row.CountryCode,
+        [.. row.Currencies.OrderBy(c => c.Position).Select(c => c.CurrencyCode)],
+        [.. row.TimeZones.OrderBy(z => z.Position).Select(z => z.TimeZone)],
+        row.FormatLocale,
+        ReferenceNames.Of<MeasurementSystem>(row.MeasurementSystemId),
+        row.WeekStart,
+        ReferenceNames.Of<ClockCycle>(row.ClockCycleId),
+        row.Version,
+        ToAudit(row));
 
     private static UnitOfMeasureDto ToUnit(UnitOfMeasureRecord row) => new(
         row.Code,

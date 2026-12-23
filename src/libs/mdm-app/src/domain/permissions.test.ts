@@ -59,7 +59,7 @@ describe('matriz rol × acción (SUPUESTO, G-622)', () => {
   });
 
   it('leer cada área sigue siendo de todos los demás roles; el responsable de servicios solo lee Servicios', () => {
-    const areas = ['party.read', 'geography.read', 'logistics.read', 'vessel.read', 'product.read', 'tenant.read'] as const;
+    const areas = ['party.read', 'geography.read', 'regional.read', 'logistics.read', 'vessel.read', 'product.read', 'tenant.read'] as const;
     for (const role of ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'INTEGRADOR_ERP', 'CONSULTOR', 'RESPONSABLE_GEOGRAFIA'] as const) {
       expect([...areas, 'service.read' as const].every((action) => can(role, action))).toBe(true);
     }

@@ -50,6 +50,9 @@ export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'geography.maintain': 'mdm_gestionar_geografia.manage',
   'geography.approve': 'mdm_gestionar_geografia.manage',
   'port.approve': 'mdm_gestionar_geografia.manage',
+  // Lo regional de cada país no es Geografía: tiene sus propias opciones (D-070).
+  'regional.read': 'mdm_ver_configuracion_regional.view',
+  'regional.approve': 'mdm_gestionar_configuracion_regional.manage',
   'logistics.read': 'mdm_ver_comercio_exterior.view',
   'logistics.maintain': 'mdm_gestionar_comercio_exterior.manage',
   'logistics.approve': 'mdm_gestionar_comercio_exterior.manage',

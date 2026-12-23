@@ -23,7 +23,9 @@ const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
   // Geografía, sus catálogos (esquemas de código y fuentes) y los puertos (UN/LOCODE): `geo.read`.
   geografia: 'geography.read',
   puertos: 'geography.read',
-  monedas: 'geography.read',
+  // Configuración regional por país y monedas (API-MDM-006, D-070): lectura propia, aparte de Geografía.
+  'configuracion-regional': 'regional.read',
+  monedas: 'regional.read',
   'puertos-instituciones': 'logistics.read',
   'tipos-de-operacion': 'logistics.read',
   contenedores: 'logistics.read',

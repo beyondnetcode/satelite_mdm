@@ -3,12 +3,16 @@ namespace Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 
 /// <summary>
-/// Puerto de LECTURA (CQRS) de los datos de referencia de la plataforma: monedas, países y unidades. Son los mismos para
+/// Puerto de LECTURA (CQRS) de los datos de referencia de la plataforma: monedas, configuración regional, países y unidades. Son los mismos para
 /// todos los tenants (D-069). Los catálogos son cortos: se leen enteros, por código.
 /// </summary>
 public interface IReferenceReadStore
 {
     Task<IReadOnlyList<CurrencyDto>> ListCurrenciesAsync(bool includeInactive, CancellationToken ct);
+
+    Task<IReadOnlyList<CountrySettingsDto>> ListCountrySettingsAsync(CancellationToken ct);
+
+    Task<CountrySettingsDto?> GetCountrySettingsAsync(string countryCode, CancellationToken ct);
 
     Task<IReadOnlyList<CountrySummaryDto>> ListCountriesAsync(CancellationToken ct);
 

@@ -1,4 +1,8 @@
-import { MdmGrantedScopesContext, mdmModule } from "@mdm/app";
+import {
+  MdmGrantedScopesContext,
+  MdmTenantRegionContext,
+  mdmModule,
+} from "@mdm/app";
 import {
   currentProfileOf,
   type SuiteSession,
@@ -23,6 +27,7 @@ import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { TenantTheme } from "../studio/TenantTheme.tsx";
 import { networkSettingsOf } from "../studio/tenant-configuration.ts";
 import { useTenantBranding } from "../studio/useTenantBranding.ts";
+import { useTenantRegion } from "../studio/useTenantRegion.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
 import { mdmGrantedProfile, withCurrentProfile } from "../session/mdm-session.ts";
 import { useSession } from "../session/SessionContext.tsx";
@@ -122,6 +127,8 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   const configuration = useTenantConfiguration(session.tenant);
   // La marca también es del tenant de la sesión, nunca de uno elegido en pantalla; se edita en el Studio de la suite (D-054, D-063).
   const brandKit = useTenantBranding(session.tenant);
+  // La región que el tenant eligió en el Studio de la suite (D-070): MDM solo la aplica.
+  const region = useTenantRegion(session.tenant.code);
   const [initialSearch] = useState(search);
   const network = configuration.resolved.network;
   const settings = useMemo(
@@ -197,7 +204,9 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
         <SuiteHeaderContext value={header}>
           {/* Con la sesión del gateway, los scopes que UMS concede acotan lo que el rol permite (G-163 de SSM). */}
           <MdmGrantedScopesContext value={scopes}>
-            <Entry key={context.currentProfile.profileId} context={context} />
+            <MdmTenantRegionContext value={region}>
+              <Entry key={context.currentProfile.profileId} context={context} />
+            </MdmTenantRegionContext>
           </MdmGrantedScopesContext>
         </SuiteHeaderContext>
         {sites !== null && (

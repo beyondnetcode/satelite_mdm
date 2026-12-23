@@ -38,6 +38,9 @@ public sealed class MdmDbContext : DbContext
     /// <summary>Esquema del contexto de geografía (MD-MDM-003).</summary>
     public const string GeographySchema = "mdm_geo";
 
+    /// <summary>Esquema de la configuración regional por país y las monedas (D-070): sin claves foráneas hacia geografía.</summary>
+    public const string RegionalSchema = "mdm_regional";
+
     /// <summary>
     /// Intercalación fijada por columna (<c>Code</c>, <c>Name</c>, <c>CompanyReference</c>) y no
     /// heredada de la instancia: el default de una instancia Linux y el de una Windows no
@@ -76,7 +79,7 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<CountryRecord> Countries => Set<CountryRecord>();
 
-    public DbSet<CountryRegionRecord> CountryRegions => Set<CountryRegionRecord>();
+    public DbSet<CountrySettingsRecord> CountrySettings => Set<CountrySettingsRecord>();
 
     public DbSet<UnitOfMeasureRecord> UnitsOfMeasure => Set<UnitOfMeasureRecord>();
 
@@ -108,9 +111,9 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration(new AuditEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CurrencyConfiguration());
         modelBuilder.ApplyConfiguration(new CountryConfiguration());
-        modelBuilder.ApplyConfiguration<CountryRegionRecord>(new CountryRegionConfiguration());
-        modelBuilder.ApplyConfiguration<CountryRegionCurrencyRecord>(new CountryRegionConfiguration());
-        modelBuilder.ApplyConfiguration<CountryRegionTimeZoneRecord>(new CountryRegionConfiguration());
+        modelBuilder.ApplyConfiguration<CountrySettingsRecord>(new CountrySettingsConfiguration());
+        modelBuilder.ApplyConfiguration<CountrySettingsCurrencyRecord>(new CountrySettingsConfiguration());
+        modelBuilder.ApplyConfiguration<CountrySettingsTimeZoneRecord>(new CountrySettingsConfiguration());
         modelBuilder.ApplyConfiguration(new UnitOfMeasureConfiguration());
         modelBuilder.ApplyTenantProjection(Schema);
 

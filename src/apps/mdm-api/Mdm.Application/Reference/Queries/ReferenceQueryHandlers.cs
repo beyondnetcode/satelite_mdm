@@ -12,6 +12,23 @@ internal sealed class ListCurrenciesQueryHandler(IReferenceReadStore store) : IQ
         Result<IReadOnlyList<CurrencyDto>>.Success(await store.ListCurrenciesAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
 }
 
+internal sealed class ListCountrySettingsQueryHandler(IReferenceReadStore store) : IQueryHandler<ListCountrySettingsQuery, IReadOnlyList<CountrySettingsDto>>
+{
+    public async Task<Result<IReadOnlyList<CountrySettingsDto>>> Handle(ListCountrySettingsQuery request, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<CountrySettingsDto>>.Success(await store.ListCountrySettingsAsync(cancellationToken).ConfigureAwait(false));
+}
+
+internal sealed class GetCountrySettingsQueryHandler(IReferenceReadStore store) : IQueryHandler<GetCountrySettingsQuery, CountrySettingsDto>
+{
+    public async Task<Result<CountrySettingsDto>> Handle(GetCountrySettingsQuery request, CancellationToken cancellationToken)
+    {
+        var settings = await store.GetCountrySettingsAsync(request.CountryCode, cancellationToken).ConfigureAwait(false);
+        return settings is null
+            ? Result<CountrySettingsDto>.Failure(DomainErrors.Regional.SettingsNotFound)
+            : Result<CountrySettingsDto>.Success(settings);
+    }
+}
+
 internal sealed class ListUnitsOfMeasureQueryHandler(IReferenceReadStore store) : IQueryHandler<ListUnitsOfMeasureQuery, IReadOnlyList<UnitOfMeasureDto>>
 {
     public async Task<Result<IReadOnlyList<UnitOfMeasureDto>>> Handle(ListUnitsOfMeasureQuery request, CancellationToken cancellationToken) =>

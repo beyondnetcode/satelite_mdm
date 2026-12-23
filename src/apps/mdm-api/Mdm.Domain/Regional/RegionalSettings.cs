@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Mdm.Domain.Geography;
+namespace Mdm.Domain.Regional;
 
 /// <summary>Lo que se declara de un país, en los literales del contrato y sin validar.</summary>
 public sealed record RegionalSettingsInput(

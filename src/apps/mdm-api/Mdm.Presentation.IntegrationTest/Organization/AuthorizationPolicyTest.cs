@@ -13,7 +13,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string TenantUrl = "/api/v1/tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11";
     private const string BranchUrl = TenantUrl + "/branches/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c12";
 
-    private const string RegionUrl = "/api/v1/geo/countries/PE/region";
+    private const string RegionUrl = "/api/v1/catalogs/regional-settings/PE";
 
     private readonly SmokeApiFactory _factory;
 
@@ -40,8 +40,10 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "DELETE", BranchUrl, TestJwtIssuer.LifecycleScope },
         { "GET", "/api/v1/geo/countries", TestJwtIssuer.GeographyReadScope },
         { "GET", "/api/v1/geo/countries/PE", TestJwtIssuer.GeographyReadScope },
-        { "PUT", RegionUrl, TestJwtIssuer.GeographyApproveScope },
-        { "GET", "/api/v1/catalogs/currencies", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/catalogs/regional-settings", TestJwtIssuer.RegionalReadScope },
+        { "GET", RegionUrl, TestJwtIssuer.RegionalReadScope },
+        { "PUT", RegionUrl, TestJwtIssuer.RegionalApproveScope },
+        { "GET", "/api/v1/catalogs/currencies", TestJwtIssuer.RegionalReadScope },
         { "GET", "/api/v1/catalogs/units-of-measure", TestJwtIssuer.ServicesReadScope },
     };
 
@@ -81,7 +83,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [Fact]
     public async Task Un_tenant_cliente_no_cambia_un_dato_de_la_plataforma_aunque_tenga_el_scope()
     {
-        using var response = await SendAsync("PUT", RegionUrl, new Principal(TestJwtIssuer.GeographyApproveScope));
+        using var response = await SendAsync("PUT", RegionUrl, new Principal(TestJwtIssuer.RegionalApproveScope));
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }

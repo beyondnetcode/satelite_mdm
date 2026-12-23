@@ -12,7 +12,6 @@ import { GEOGRAPHY_PATH, MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { describePostalCodePattern, useSchemeName } from './place-display.ts';
 import { COUNTRY_EDIT_TEXTS as E, GEOGRAPHY_FICHA_TEXTS as F, PLACE_STATUS_TEXTS, TERRITORIAL_CHANGE_TEXTS as C } from './texts.ts';
 import { TerritorialSchemaSheet } from './TerritorialSchemaSheet.tsx';
-import { CountryRegionSection } from './CountryRegion.tsx';
 import { CountryStatusDialog, RenameCountrySheet } from './CountryEditDialogs.tsx';
 
 /** Estado del país (UI-MDM-002 §2.1): para `Country`, `Historical` se dice «Retirado». El texto lleva el significado. */
@@ -155,7 +154,6 @@ export function CountryDetailPage() {
             schema.data !== undefined ? <SchemaDetails schema={schema.data} /> :
             <p className="text-body-medium text-on-surface-variant">{F.noSchema}</p>}
       </section>
-      <CountryRegionSection country={item} />
       <section aria-labelledby="country-place-heading" className="flex flex-col gap-2 rounded-md border border-outline-variant p-4">
         <h2 id="country-place-heading" className="text-title-large">{F.catalog}</h2>
         <p className="text-body-medium text-on-surface-variant">{F.catalogIntro}</p>

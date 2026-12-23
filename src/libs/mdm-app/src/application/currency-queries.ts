@@ -1,7 +1,7 @@
 import type { MdmGateway } from '@mdm/contracts';
 import { queryOptions } from '@tanstack/react-query';
 
-/** CU-01 (D-068): las monedas son pocas y cambian poco; se leen enteras, con las inactivas, y cada pantalla filtra. */
+/** RS-04 (API-MDM-006): las monedas son pocas y cambian poco; se leen enteras, con las inactivas, y cada pantalla filtra. */
 export const currencyQueries = {
   all: (gateway: MdmGateway) =>
     queryOptions({

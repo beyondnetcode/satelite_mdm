@@ -65,7 +65,7 @@ public static class AuthenticationExtensions
         var builder = new AuthorizationPolicyBuilder()
             .RequireAuthenticatedUser()
             .AddRequirements(new TenantScopeRequirement(policy));
-        if (policy == MdmPolicies.GeographyApprove)
+        if (policy == MdmPolicies.RegionalApprove)
         {
             builder.AddRequirements(new InternalTenantRequirement());
         }

@@ -77,7 +77,7 @@ public static partial class ETags
     }
 
     /// <summary>
-    /// Precondición de un recurso que se declara o se cambia con el mismo <c>PUT</c> (CO-07): <c>If-None-Match: *</c> lo
+    /// Precondición de un recurso que se declara o se cambia con el mismo <c>PUT</c> (RS-03): <c>If-None-Match: *</c> lo
     /// declara (versión nula) e <c>If-Match</c> lo cambia. Las dos a la vez, o un <c>If-None-Match</c> que no es <c>*</c>,
     /// son 400; ninguna, 428.
     /// </summary>

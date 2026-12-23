@@ -40,6 +40,7 @@ import type { TenantGateway } from './tenants.ts';
 export interface ReadOptions {
   readonly signal?: AbortSignal;
 }
+import type { RegionalGateway } from './regional-gateway.ts';
 
 /**
  * Versión que se envía en `If-Match` (API-MDM-002 §2.1): la del agregado que se escribe. Para la Party y sus
@@ -91,7 +92,7 @@ export const parseWriteResult: Parser<WriteResult> = object<WriteResult>({ versi
  * de llenado del establecimiento (`FillingSiteGateway`, PROP-MDM-005) y las unidades de negocio de las empresas del grupo
  * (`BusinessUnitGateway`, PROP-MDM-006): un solo puerto para MDM.
  */
-export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, BusinessUnitGateway {
+export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, BusinessUnitGateway, RegionalGateway {
   // Party (P-01 a P-07)
   /** P-01 por desplazamiento: en migración (ADR-0261 D6), con `Deprecation` y tope `page × pageSize ≤ 10 000`. */
   listParties(query: PartyQuery, options?: ReadOptions): Promise<PartyPage>;

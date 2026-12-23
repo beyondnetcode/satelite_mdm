@@ -18,8 +18,8 @@ public sealed class AuditEntryRecord
 
     public Guid? BranchId { get; set; }
 
-    /// <summary>País cuya configuración regional cambió (D-069); nulo si el asiento es de una organización.</summary>
-    public Guid? CountryId { get; set; }
+    /// <summary>Código ISO del país cuya configuración regional cambió (D-069); nulo si el asiento es de una organización.</summary>
+    public string? CountryCode { get; set; }
 
     public string ActorId { get; set; } = string.Empty;
 

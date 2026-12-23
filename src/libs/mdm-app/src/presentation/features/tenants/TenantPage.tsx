@@ -6,8 +6,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import type { AccessBlock } from '../../../application/access-override.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useActorLabel, useMdmSession, type MdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { tenantQueries, useTenantCache, type TenantCache } from '../../../application/tenant-queries.ts';
-import { FALLBACK_COUNTRY_CODE, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
+import type { EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
 import { tenantCapabilities, type TenantCapabilities } from '../../../domain/tenant-form.ts';
 import { AuditStamp } from '../../common/AuditStamp.tsx';
 import { BackLink } from '../../common/BackLink.tsx';
@@ -42,6 +43,7 @@ function backTarget(state: unknown): string {
 /** El Tenant como contenedor de sedes propias para el formulario del establecimiento (T-14, T-16). */
 function useBranchOwner(tenant: Tenant, cache: TenantCache): SiteOwner {
   const gateway = useMdmGateway();
+  const tenantCountry = useTenantCountry();
   return useMemo<SiteOwner>(
     () => ({
       version: tenant.version,
@@ -56,12 +58,12 @@ function useBranchOwner(tenant: Tenant, cache: TenantCache): SiteOwner {
       operations: { open: 'T-14', change: 'T-16' },
       conflicts: { codeNotUnique: 'tenant.branch.code_not_unique', principalExists: 'tenant.branch.principal_exists' },
       texts: { openTitle: B.openTitle, editTitle: B.editTitle, opened: B.opened, codeHelp: B.codeHelp, principalHelp: B.principalHelp },
-      // D-1056: el Tenant aún no tiene país propio; sus sedes nacen en el de omisión, sin aviso de sede fuera del país.
-      defaultCountryCode: FALLBACK_COUNTRY_CODE,
+      // D-1056 y D-070: sus sedes nacen en el país que el tenant eligió en la suite (o el de omisión), sin aviso de sede fuera del país.
+      defaultCountryCode: tenantCountry,
       defaultCountryOrigin: 'fallback',
       defaultPlace: null,
     }),
-    [tenant, cache, gateway],
+    [tenant, cache, gateway, tenantCountry],
   );
 }
 

@@ -29,6 +29,7 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['servicios', '/mdm/servicios', 'Servicios', 'services'],
   ['categorias-de-servicio', '/mdm/categorias-de-servicio', 'Categorías de servicio', 'serviceCategories'],
   ['unidades-de-medida', '/mdm/unidades-de-medida', 'Unidades de medida', 'unitsOfMeasure'],
+  ['configuracion-regional', '/mdm/configuracion-regional', 'Configuración regional', 'countrySettings'],
   ['monedas', '/mdm/monedas', 'Monedas', 'currencies'],
   ['afectaciones-igv', '/mdm/afectaciones-igv', 'Afectaciones IGV', 'taxAffectationTypes'],
   ['detracciones', '/mdm/detracciones', 'Detracciones', 'detractionCodes'],

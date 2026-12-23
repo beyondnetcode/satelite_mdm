@@ -1,8 +1,8 @@
-import type { CountryRegionInput, Currency } from '@mdm/contracts';
+import type { CountrySettingsInput, Currency } from '@mdm/contracts';
 
 /*
  * MDM multipaís (D-068). Monedas: códigos y decimales de ISO 4217. Lo regional de cada país son los mismos valores que propone la «Región»
- * de SSM (`suite-studio/src/admin/region.ts`), más China; los confirma el responsable de Geografía (G-729).
+ * de SSM (`suite-studio/src/admin/region.ts`), más China; los confirma el responsable de MDM (G-729).
  */
 
 const currency = (code: string, numericCode: string, name: string, minorUnits = 2): Currency => ({ code, numericCode, name, minorUnits, isActive: true, version: 1 });
@@ -27,7 +27,7 @@ export const CURRENCIES: readonly Currency[] = [
 
 const METRIC = { measurementSystem: 'metric', weekStart: 1, clockCycle: 'h23' } as const;
 
-export const COUNTRY_REGIONS: Readonly<Record<string, CountryRegionInput>> = {
+export const COUNTRY_SETTINGS: Readonly<Record<string, CountrySettingsInput>> = {
   AR: { ...METRIC, currencyCodes: ['ARS', 'USD'], timeZones: ['America/Argentina/Buenos_Aires', 'America/Argentina/Cordoba', 'America/Argentina/Mendoza', 'America/Argentina/Salta', 'America/Argentina/Ushuaia'], formatLocale: 'es-AR' },
   BO: { ...METRIC, currencyCodes: ['BOB', 'USD'], timeZones: ['America/La_Paz'], formatLocale: 'es-BO' },
   BR: { ...METRIC, weekStart: 7, currencyCodes: ['BRL', 'USD'], timeZones: ['America/Sao_Paulo', 'America/Manaus', 'America/Fortaleza', 'America/Recife', 'America/Belem', 'America/Cuiaba', 'America/Porto_Velho', 'America/Rio_Branco', 'America/Noronha'], formatLocale: 'pt-BR' },

@@ -20,7 +20,7 @@ public static class DomainErrors
         public const string IdRequired = "validation.id_required";
         public const string ReasonTooLong = "validation.reason_too_long";
 
-        // Configuración regional del país (D-068, CO-07 de API-MDM-003).
+        // Configuración regional del país (D-070, RS-03 de API-MDM-006).
         public const string CurrenciesRequired = "validation.currencies_required";
 
         /// <summary>Moneda que no es de ISO 4217, no está en el catálogo o se repite.</summary>
@@ -40,6 +40,16 @@ public static class DomainErrors
     {
         /// <summary>MDM no tiene un país con ese código ISO 3166-1 alfa-2.</summary>
         public const string CountryNotFound = "geo.country.not_found";
+    }
+
+    /// <summary>Reglas de la configuración regional por país (D-070).</summary>
+    public static class Regional
+    {
+        /// <summary>ISO 3166-1 no asigna ese código a ningún país.</summary>
+        public const string CountryUnknown = "regional.country_unknown";
+
+        /// <summary>Nadie declaró la configuración regional de ese país.</summary>
+        public const string SettingsNotFound = "regional.settings_not_found";
     }
 
     /// <summary>Reglas del agregado organización (Tenant) y de sus sedes (Branch).</summary>

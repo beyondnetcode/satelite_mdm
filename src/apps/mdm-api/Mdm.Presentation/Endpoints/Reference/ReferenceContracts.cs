@@ -1,14 +1,14 @@
 using System.Globalization;
 using System.Text.Json.Serialization;
 using Mdm.Application.Reference.DTOs;
-using Mdm.Domain.Geography;
+using Mdm.Domain.Regional;
 
 namespace Mdm.Presentation.Endpoints.Reference;
 
 /// <summary>Una lista entera, sin paginar.</summary>
 public sealed record ListResponse<T>(IReadOnlyList<T> Items);
 
-/// <summary>Moneda publicada (<c>Currency</c> de API-MDM-003).</summary>
+/// <summary>Moneda publicada (<c>Currency</c> de API-MDM-006).</summary>
 public sealed record CurrencyResponse(string Code, string NumericCode, string Name, int MinorUnits, bool IsActive, long Version)
 {
     public static CurrencyResponse From(CurrencyDto dto)
@@ -47,8 +47,9 @@ public sealed record TerritorialSchemaResponse(bool Declared, int LevelCount, bo
     internal static readonly TerritorialSchemaResponse NotDeclared = new(false, 0, null, null);
 }
 
-/// <summary>Configuración regional publicada (<c>CountryRegion</c>).</summary>
-public sealed record CountryRegionResponse(
+/// <summary>Configuración regional publicada (<c>CountrySettings</c> de API-MDM-006).</summary>
+public sealed record CountrySettingsResponse(
+    string CountryCode,
     IReadOnlyList<string> CurrencyCodes,
     IReadOnlyList<string> TimeZones,
     string FormatLocale,
@@ -61,11 +62,13 @@ public sealed record CountryRegionResponse(
     DateTimeOffset? UpdatedAt,
     string? UpdatedBy)
 {
-    public static CountryRegionResponse? From(CountryRegionDto? dto) => dto is null
-        ? null
-        : new CountryRegionResponse(
-            dto.CurrencyCodes, dto.TimeZones, dto.FormatLocale, dto.MeasurementSystem, dto.WeekStart, dto.ClockCycle, dto.Version,
+    public static CountrySettingsResponse From(CountrySettingsDto dto)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        return new CountrySettingsResponse(
+            dto.CountryCode, dto.CurrencyCodes, dto.TimeZones, dto.FormatLocale, dto.MeasurementSystem, dto.WeekStart, dto.ClockCycle, dto.Version,
             dto.Audit.CreatedAt, dto.Audit.CreatedBy, dto.Audit.UpdatedAt, dto.Audit.UpdatedBy);
+    }
 }
 
 /// <summary>Ficha del país (<c>Country</c>).</summary>
@@ -87,8 +90,6 @@ public sealed record CountryResponse : CountrySummaryResponse
 
     public TerritorialSchemaResponse TerritorialSchema { get; init; } = TerritorialSchemaResponse.NotDeclared;
 
-    public CountryRegionResponse? Region { get; init; }
-
     public DateTimeOffset? CreatedAt { get; init; }
 
     public string? CreatedBy { get; init; }
@@ -104,7 +105,6 @@ public sealed record CountryResponse : CountrySummaryResponse
         {
             ValidFrom = dto.ValidFrom,
             ValidTo = dto.ValidTo,
-            Region = CountryRegionResponse.From(dto.Region),
             CreatedAt = dto.Audit.CreatedAt,
             CreatedBy = dto.Audit.CreatedBy,
             UpdatedAt = dto.Audit.UpdatedAt,
@@ -148,8 +148,11 @@ public sealed record UnitOfMeasureResponse(
     }
 }
 
-/// <summary>Cuerpo de CO-07. Un campo ausente llega vacío al caso de uso, que lo rechaza.</summary>
-public sealed class CountryRegionRequest
+/// <summary>Resultado de declarar la configuración regional de un país.</summary>
+public sealed record DeclaredSettingsResponse(string CountryCode, long Version);
+
+/// <summary>Cuerpo de RS-03. Un campo ausente llega vacío al caso de uso, que lo rechaza.</summary>
+public sealed class CountrySettingsRequest
 {
     public IReadOnlyList<string>? CurrencyCodes { get; init; }
 

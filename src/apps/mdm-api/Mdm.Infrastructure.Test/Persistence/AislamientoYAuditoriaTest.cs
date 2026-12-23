@@ -81,7 +81,7 @@ public sealed class AislamientoYAuditoriaTest
     [Theory]
     [InlineData(typeof(CurrencyRecord))]
     [InlineData(typeof(CountryRecord))]
-    [InlineData(typeof(CountryRegionRecord))]
+    [InlineData(typeof(CountrySettingsRecord))]
     [InlineData(typeof(UnitOfMeasureRecord))]
     public void Los_datos_de_la_plataforma_no_llevan_tenant(Type record)
     {

@@ -2,7 +2,7 @@ namespace Mdm.Application.Common;
 
 /// <summary>
 /// Una acción de escritura: qué se hizo, sobre qué, quién y por qué. Afecta a una organización del tenant o, si es un
-/// dato de la plataforma, a un país (<see cref="CountryId"/>); siempre a una de las dos.
+/// dato de la plataforma, a un país (<see cref="CountryCode"/>); siempre a una de las dos.
 /// El tenant del llamante y el instante los sella la persistencia, no el llamador.
 /// </summary>
 /// <param name="Action">Acción estable, p. ej. <c>tenant.suspended</c>.</param>
@@ -12,8 +12,8 @@ namespace Mdm.Application.Common;
 /// <param name="Reason">Motivo declarado por el usuario, si lo dio.</param>
 public sealed record AuditEntry(string Action, Guid? OrganizationId, Guid? BranchId, string ActorId, string? Reason)
 {
-    /// <summary>País afectado (D-069), si la acción es sobre su configuración regional.</summary>
-    public Guid? CountryId { get; init; }
+    /// <summary>Código ISO del país afectado (D-069), si la acción es sobre su configuración regional.</summary>
+    public string? CountryCode { get; init; }
 }
 
 /// <summary>

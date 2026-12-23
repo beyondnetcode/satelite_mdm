@@ -27,6 +27,8 @@ public static class DomainErrorStatusMapper
         [DomainErrors.Tenant.NotFound] = NotFound("La organización o la sede indicada no existe."),
         [DomainErrors.Tenant.BranchNotFound] = NotFound("La organización o la sede indicada no existe."),
         [DomainErrors.Geography.CountryNotFound] = NotFound("El país indicado no está en el maestro."),
+        [DomainErrors.Regional.CountryUnknown] = NotFound("Ese código no es de ningún país de ISO 3166-1."),
+        [DomainErrors.Regional.SettingsNotFound] = NotFound("Ese país aún no tiene configuración regional."),
         [DomainErrors.Tenant.CodeNotUnique] = Conflict(
             DomainErrors.Tenant.CodeNotUnique,
             "El código de la organización ya está en uso",

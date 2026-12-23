@@ -114,6 +114,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
   const fillingZone = (ref: FillingZoneRef): string => `${fillingSite(ref)}/zones/${segment(ref.zoneId)}`;
   const place = (placeId: string): string => `/geo/places/${segment(placeId)}`;
   const country = (countryCode: string): string => `/geo/countries/${segment(countryCode)}`;
+  const countrySettings = (countryCode: string): string => `/catalogs/regional-settings/${segment(countryCode)}`;
   const importPath = (importId: string): string => `/geo/imports/${segment(importId)}`;
   const codeScheme = (schemeCode: string): string => `/geo/code-schemes/${segment(schemeCode)}`;
   const source = (sourceCode: string): string => `/geo/sources/${segment(sourceCode)}`;
@@ -148,10 +149,12 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
       writeResult('CO-06', await transport.request('PUT', `${country(countryCode)}/territorial-schema`, { body: lean(input), createOnly: true })),
     changeTerritorialSchema: (countryCode, input, ifMatch) => write('PUT', `${country(countryCode)}/territorial-schema`, ifMatch, lean(input)),
     listCurrencies: (filter, options) => get('/catalogs/currencies', { includeInactive: filter.includeInactive ? true : null }, options?.signal),
-    saveCountryRegion: async (countryCode, input, ifMatch) =>
+    listCountrySettings: (options) => get('/catalogs/regional-settings', undefined, options?.signal),
+    getCountrySettings: (countryCode, options) => get(countrySettings(countryCode), undefined, options?.signal),
+    saveCountrySettings: async (countryCode, input, ifMatch) =>
       ifMatch === null
-        ? writeResult('CO-07', await transport.request('PUT', `${country(countryCode)}/region`, { body: input, createOnly: true }))
-        : write('PUT', `${country(countryCode)}/region`, ifMatch, input),
+        ? writeResult('RS-03', await transport.request('PUT', countrySettings(countryCode), { body: input, createOnly: true }))
+        : write('PUT', countrySettings(countryCode), ifMatch, input),
     searchPlaces: (query, options) =>
       get(
         '/geo/places',

@@ -50,10 +50,18 @@ describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => 
     expect(gateByScopes((action) => can('CONSULTOR', action), ['mdm_gestionar_conexiones.manage'])('connection.maintain')).toBe(false);
   });
 
+  it('lo regional de cada país no viaja con Geografía: ni la una abre la otra (D-070)', () => {
+    const analyst = (scopes: readonly string[]) => gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), scopes);
+    const geography = analyst(['mdm_ver_geografia.view', 'mdm_gestionar_geografia.manage']);
+    expect([geography('geography.approve'), geography('regional.read'), geography('regional.approve')]).toEqual([true, false, false]);
+    const regional = analyst(['mdm_ver_configuracion_regional.view', 'mdm_gestionar_configuracion_regional.manage']);
+    expect([regional('regional.read'), regional('regional.approve'), regional('geography.read')]).toEqual([true, true, false]);
+  });
+
   it('el analista con todas las opciones de UMS recupera cada área que su rol permite (G-699)', () => {
     const todas = [...new Set(Object.values(UMS_SCOPE_OF))];
     const gated = gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), todas);
-    for (const area of ['party.read', 'roleType.read', 'partyCatalog.read', 'geography.read', 'logistics.read', 'vessel.read',
+    for (const area of ['party.read', 'roleType.read', 'partyCatalog.read', 'geography.read', 'regional.read', 'logistics.read', 'vessel.read',
       'product.read', 'service.read', 'configuration.read'] as const) {
       expect(gated(area), area).toBe(true);
     }

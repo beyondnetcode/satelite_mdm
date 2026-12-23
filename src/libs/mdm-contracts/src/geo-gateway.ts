@@ -38,7 +38,6 @@ import type {
   TradeLocationList,
   TradeLocationPage,
 } from './geography.ts';
-import type { CountryRegionInput, CurrencyFilter, CurrencyList } from './regional.ts';
 import type { CatalogPage } from './catalogs.ts';
 import type { CreatedResponse, ExpectedVersion, ReadOptions, WriteResult } from './gateway.ts';
 import type { EndValidityRequest, ReasonRequest } from './requests.ts';
@@ -55,7 +54,7 @@ import type { RequiredReasonRequest } from './service-requests.ts';
  * TL-03 (la pantalla de Puertos lee la ficha `full` de PL-04, que la contiene) e historial (PL-11).
  */
 export interface GeoGateway {
-  // Países y política territorial (CO-01 a CO-07).
+  // Países y política territorial (CO-01 a CO-06).
   listCountries(filter: CountryFilter, options?: ReadOptions): Promise<CountryList>;
   getCountry(countryCode: string, options?: ReadOptions): Promise<Country>;
   registerCountry(request: RegisterCountryRequest): Promise<CreatedResponse>;
@@ -67,14 +66,6 @@ export interface GeoGateway {
   declareTerritorialSchema(countryCode: string, input: TerritorialSchemaInput): Promise<WriteResult>;
   /** Cambio con la versión de la escalera, no la del lugar país. */
   changeTerritorialSchema(countryCode: string, input: TerritorialSchemaInput, ifMatch: ExpectedVersion): Promise<WriteResult>;
-
-  /** Monedas del maestro (CU-01, PROPUESTA D-068): catálogo pequeño, entero. */
-  listCurrencies(filter: CurrencyFilter, options?: ReadOptions): Promise<CurrencyList>;
-  /**
-   * Configuración regional del país (CO-07, PROPUESTA D-068), con su propia versión. `ifMatch` nulo es la primera declaración
-   * (`If-None-Match: *`): `412` si ya la tenía.
-   */
-  saveCountryRegion(countryCode: string, input: CountryRegionInput, ifMatch: ExpectedVersion | null): Promise<WriteResult>;
 
   // Lugares (PL-01 a PL-05, PL-09, PL-10, PL-12 y PL-13).
   searchPlaces(query: PlaceQuery, options?: ReadOptions): Promise<PlacePage>;

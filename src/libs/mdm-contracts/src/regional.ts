@@ -2,10 +2,21 @@ import { absentAsNull as nullable, array, boolean, failure, integer, object, one
 import { auditShape, version, type Audit } from './party.ts';
 
 /*
- * MDM multipaís (D-068): las monedas y lo regional de cada país son dato maestro, no una constante del código. Todo se apoya en normas
- * abiertas —ISO 4217, ISO 3166-1, base de zonas IANA, BCP 47 y UN/ECE Rec. 20— y ninguna lista supone un país.
- * PROPUESTA de contrato: el prototipo la sirve; `mdm-api` aún no (G-729).
+ * Configuración regional por país y monedas (API-MDM-006, D-068 y D-070): dato maestro, no una constante del código. Todo se apoya en
+ * normas abiertas —ISO 4217, ISO 3166-1, base de zonas IANA, BCP 47 y UN/ECE Rec. 20— y ninguna lista supone un país.
+ * No es Geografía: allí un país es un lugar, con sus divisiones y direcciones. Lo único en común es el código ISO del país.
  */
+
+/** Los 249 países de ISO 3166-1 alfa-2; los mismos que comprueba `mdm-api`. */
+export const COUNTRY_CODES: readonly string[] = (
+  'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ ' +
+  'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR ' +
+  'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP ' +
+  'KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT ' +
+  'MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW ' +
+  'SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ ' +
+  'UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
+).split(' ');
 
 /** Sistema de medidas de uso corriente. Los mismos valores que la «Región» del tenant en SSM. */
 export const MEASUREMENT_SYSTEMS = ['metric', 'imperial'] as const;
@@ -41,7 +52,7 @@ export interface CurrencyFilter {
   readonly includeInactive: boolean;
 }
 
-export interface CountryRegionInput {
+export interface CountrySettingsInput {
   /** Monedas que se usan en el país; la primera es la principal. */
   readonly currencyCodes: readonly string[];
   /** Zonas IANA del país; la primera es la que se propone. */
@@ -53,8 +64,10 @@ export interface CountryRegionInput {
   readonly clockCycle: ClockCycle;
 }
 
-/** Configuración regional de un país: agregado propio, con su versión, como la escalera territorial. */
-export interface CountryRegion extends CountryRegionInput, Audit {
+/** Configuración regional de un país: lo que se propone a quien opera allí. Agregado propio, con su versión. */
+export interface CountrySettings extends CountrySettingsInput, Audit {
+  /** ISO 3166-1 alfa-2. */
+  readonly countryCode: string;
   readonly version: number;
 }
 
@@ -94,8 +107,13 @@ const nonEmpty = <T>(parser: Parser<readonly T[]>): Parser<readonly T[]> => (inp
   return result.ok && result.value.length === 0 ? failure(path, 'al menos un elemento') : result;
 };
 
-export const parseCountryRegion: Parser<CountryRegion> = object<CountryRegion>({
+export interface CountrySettingsList {
+  readonly items: readonly CountrySettings[];
+}
+
+export const parseCountrySettings: Parser<CountrySettings> = object<CountrySettings>({
   ...auditShape,
+  countryCode: text({ pattern: /^[A-Z]{2}$/ }),
   currencyCodes: nonEmpty(array(currencyCode, 10)),
   timeZones: nonEmpty(array(text({ min: 1, max: 64 }), 40)),
   formatLocale: text({ min: 2, max: 35 }),
@@ -104,6 +122,8 @@ export const parseCountryRegion: Parser<CountryRegion> = object<CountryRegion>({
   clockCycle: oneOf(CLOCK_CYCLES),
   version,
 });
+
+export const parseCountrySettingsList: Parser<CountrySettingsList> = object<CountrySettingsList>({ items: array(parseCountrySettings) });
 
 /** Lo que mide una unidad (D-068). Un servidor anterior no lo envía: vale como «sin dato». */
 export const unitMeasureShape = {

@@ -68,7 +68,7 @@ export const MOCK_WRITE_OPERATIONS = [
   'CO-02',
   'CO-04',
   'CO-06',
-  'CO-07',
+  'RS-03',
   'PL-03',
   'PL-05',
   'PL-09',
@@ -328,8 +328,8 @@ const GRANTS: Readonly<Record<MockWriteOperation, readonly MdmRole[]>> = {
   // mismo supuesto provisional que el árbol manual (G-622).
   'CO-04': GEO_APPROVERS,
   'CO-06': GEO_APPROVERS,
-  // Configuración regional del país (D-068): la misma persona que su escalera territorial.
-  'CO-07': GEO_APPROVERS,
+  // Configuración regional por país (API-MDM-006, D-070): permiso propio, no el de Geografía.
+  'RS-03': ANALYST_AND_OWNER,
   'PL-03': GEO_MAINTAINERS,
   'PL-05': GEO_MAINTAINERS,
   'PL-09': GEO_MAINTAINERS,

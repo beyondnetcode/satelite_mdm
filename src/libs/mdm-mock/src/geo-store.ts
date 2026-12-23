@@ -10,7 +10,6 @@ import type {
   Source,
   SuccessionRef,
   TerritorialSchema,
-  CountryRegion,
   TradeFunction,
   TradeLocationInfo,
 } from '@mdm/contracts';
@@ -66,8 +65,6 @@ export interface GeoCountryRecord {
   englishName: string | null;
   readonly placeId: string;
   schema: TerritorialSchema | null;
-  /** Configuración regional (D-068); `null` si aún no se declaró. */
-  region: CountryRegion | null;
 }
 
 export interface GeoCorrespondenceRecord extends GeoAuditRecord {

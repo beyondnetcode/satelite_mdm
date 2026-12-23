@@ -6,12 +6,13 @@ namespace Mdm.Infrastructure.Migrations.SqlServer;
 /// Carga inicial de los datos de la plataforma (D-069). La inserta una sola vez la migración
 /// <c>DatosDeReferenciaMultipais</c>: no es <c>HasData</c>, que en una migración posterior pisaría lo que alguien haya
 /// cambiado. Son los mismos valores del prototipo (<c>libs/mdm-mock</c>): ISO 4217, ISO 3166-1, UN/ECE Rec. 20 y la
-/// «Región» de SSM; el responsable de Geografía aún debe confirmar los de cada país (G-729).
+/// «Región» de SSM; falta confirmar los de cada país (G-729).
 /// </summary>
 internal static class ReferenceSeed
 {
     private const string Mdm = "mdm";
     private const string Geography = "mdm_geo";
+    private const string Regional = "mdm_regional";
     private const string Actor = "carga-inicial";
     private const byte Active = 1;
 
@@ -25,7 +26,7 @@ internal static class ReferenceSeed
                 "Currencies",
                 ["Id", "Code", "NumericCode", "Name", "MinorUnits", "IsActive", "Version", "CreatedBy", "CreatedAt", "AuditTimeSpan"],
                 [Guid.Parse(id), code, numeric, name, minorUnits, isActive, 1L, Actor, LoadedAt, string.Empty],
-                Geography);
+                Regional);
         }
 
         foreach (var (id, alpha2, alpha3, numeric, name, englishName) in Countries)
@@ -55,22 +56,21 @@ internal static class ReferenceSeed
 
     private static void InsertRegion(MigrationBuilder migrationBuilder, Region region)
     {
-        var countryId = Guid.Parse(Countries.Single(c => c.Alpha2 == region.Alpha2).Id);
         migrationBuilder.InsertData(
-            "CountryRegions",
-            ["CountryId", "FormatLocale", "MeasurementSystemId", "WeekStart", "ClockCycleId", "Version", "CreatedBy", "CreatedAt", "AuditTimeSpan"],
-            [countryId, region.Locale, region.MeasurementSystem, region.WeekStart, region.ClockCycle, 1L, Actor, LoadedAt, string.Empty],
-            Geography);
+            "CountrySettings",
+            ["CountryCode", "FormatLocale", "MeasurementSystemId", "WeekStart", "ClockCycleId", "Version", "CreatedBy", "CreatedAt", "AuditTimeSpan"],
+            [region.CountryCode, region.Locale, region.MeasurementSystem, region.WeekStart, region.ClockCycle, 1L, Actor, LoadedAt, string.Empty],
+            Regional);
         for (var i = 0; i < region.CurrencyCodes.Length; i++)
         {
             migrationBuilder.InsertData(
-                "CountryRegionCurrencies", ["CountryId", "CurrencyCode", "Position"], [countryId, region.CurrencyCodes[i], (byte)i], Geography);
+                "CountrySettingsCurrencies", ["CountryCode", "CurrencyCode", "Position"], [region.CountryCode, region.CurrencyCodes[i], (byte)i], Regional);
         }
 
         for (var i = 0; i < region.TimeZones.Length; i++)
         {
             migrationBuilder.InsertData(
-                "CountryRegionTimeZones", ["CountryId", "TimeZone", "Position"], [countryId, region.TimeZones[i], (byte)i], Geography);
+                "CountrySettingsTimeZones", ["CountryCode", "TimeZone", "Position"], [region.CountryCode, region.TimeZones[i], (byte)i], Regional);
         }
     }
 
@@ -159,5 +159,5 @@ internal static class ReferenceSeed
     };
 
     private sealed record Region(
-        string Alpha2, string Locale, byte MeasurementSystem, byte WeekStart, byte ClockCycle, string[] CurrencyCodes, string[] TimeZones);
+        string CountryCode, string Locale, byte MeasurementSystem, byte WeekStart, byte ClockCycle, string[] CurrencyCodes, string[] TimeZones);
 }

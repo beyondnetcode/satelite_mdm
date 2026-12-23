@@ -1,18 +1,18 @@
-using Mdm.Domain.Geography.Events;
+using Mdm.Domain.Regional.Events;
 
-namespace Mdm.Domain.Geography;
+namespace Mdm.Domain.Regional;
 
 /// <summary>
-/// Raíz del agregado «configuración regional de un país» (D-068): monedas, zonas horarias, formato y medidas. Tiene su
-/// propia versión, aparte de la del país: cambiarla no toca su nombre ni sus códigos.
+/// Raíz del agregado «configuración regional de un país» (D-068, D-070): los valores que se sugieren a quien opera en él —
+/// monedas, zonas horarias, formato y medidas—. No es un lugar: con Geografía solo comparte el código ISO del país.
 ///
 /// <para><b>Dato de la plataforma.</b> Hay una por país para toda la suite, no una por tenant (D-069).</para>
 /// </summary>
-public sealed class CountryRegion : AggregateRoot<CountryRegion, CountryRegionProps>
+public sealed class CountrySettings : AggregateRoot<CountrySettings, CountrySettingsProps>
 {
-    private CountryRegion(CountryRegionProps props, long version) : base(props)
+    private CountrySettings(CountrySettingsProps props, long version) : base(props)
     {
-        SetId(props.CountryId.GetValue().ToString());
+        // La identidad es el código del país; el Id de la shell solo admite un Guid y aquí no se usa.
         Version = version;
         PersistedVersion = version;
     }
@@ -23,40 +23,40 @@ public sealed class CountryRegion : AggregateRoot<CountryRegion, CountryRegionPr
     /// <summary>Versión con la que se leyó (0 si es nuevo): el valor esperado del <c>UPDATE</c>.</summary>
     public long PersistedVersion { get; }
 
-    public CountryId CountryId => Props.CountryId;
+    public CountryCode CountryCode => Props.CountryCode;
 
     public RegionalSettings Settings => Props.Settings;
 
     public AuditValueObject Audit => Props.Audit;
 
     /// <summary>Primera declaración de un país que no la tenía. Nace con versión 1.</summary>
-    public static Result<CountryRegion> Declare(CountryId countryId, RegionalSettings settings, ActorId createdBy)
+    public static Result<CountrySettings> Declare(CountryCode countryCode, RegionalSettings settings, ActorId createdBy)
     {
-        ArgumentNullException.ThrowIfNull(countryId);
+        ArgumentNullException.ThrowIfNull(countryCode);
         ArgumentNullException.ThrowIfNull(settings);
-        var region = new CountryRegion(CountryRegionProps.New(countryId, settings, createdBy), version: 0);
-        region.BrokenRules.AddBrokenRulesOf(countryId);
+        var region = new CountrySettings(CountrySettingsProps.New(countryCode, settings, createdBy), version: 0);
+        region.BrokenRules.AddBrokenRulesOf(countryCode);
         region.BrokenRules.AddBrokenRulesOf(createdBy);
         if (!region.IsValid())
         {
-            return Result<CountryRegion>.Failure(region.BrokenRules.FirstErrorCode());
+            return Result<CountrySettings>.Failure(region.BrokenRules.FirstErrorCode());
         }
 
         region.Version = 1;
-        region.DomainEvents.RaiseEvent(new CountryRegionChangedEvent(countryId.GetValue(), region.Version));
-        return Result<CountryRegion>.Success(region);
+        region.DomainEvents.RaiseEvent(new CountrySettingsChangedEvent(countryCode.GetValue(), region.Version));
+        return Result<CountrySettings>.Success(region);
     }
 
     /// <summary>
     /// Reconstruye el agregado desde su foto, sin emitir eventos. Unos valores que ya no son válidos (p. ej. una zona que
     /// la base IANA retiró) son un problema de datos: se falla en vez de servir una configuración a medias.
     /// </summary>
-    public static CountryRegion Load(CountryRegionSnapshot snapshot)
+    public static CountrySettings Load(CountrySettingsSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var settings = RegionalSettings.Create(snapshot.Settings);
         return settings.IsSuccess
-            ? new CountryRegion(CountryRegionProps.From(snapshot, settings.Value), snapshot.Version)
+            ? new CountrySettings(CountrySettingsProps.From(snapshot, settings.Value), snapshot.Version)
             : throw new InvalidOperationException($"Configuración regional persistida inválida ({settings.Error}).");
     }
 
@@ -75,7 +75,7 @@ public sealed class CountryRegion : AggregateRoot<CountryRegion, CountryRegionPr
         Version++;
         Props.Audit.Update(updatedBy.GetValue());
         TrackingState.MarkAsDirty();
-        DomainEvents.RaiseEvent(new CountryRegionChangedEvent(CountryId.GetValue(), Version));
+        DomainEvents.RaiseEvent(new CountrySettingsChangedEvent(CountryCode.GetValue(), Version));
         return Result.Success();
     }
 }

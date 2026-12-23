@@ -1,5 +1,3 @@
-import { COUNTRY_REGIONS } from './regional-seed.ts';
-import type { CountryRegion } from '@mdm/contracts';
 import { localitySegment, type CodeScheme, type Source, type TradeLocationInfo } from '@mdm/contracts';
 import type { GeoCodeRecord, GeoNameRecord, GeoPlaceRecord, GeoSeedData } from './geo-store.ts';
 import { UBIGEO_INEI } from './ubigeo-inei.ts';
@@ -342,11 +340,6 @@ function otherCountryPlaces(): readonly GeoPlaceRecord[] {
   );
 }
 
-function regionOf(countryCode: string): CountryRegion | null {
-  const region = COUNTRY_REGIONS[countryCode];
-  return region === undefined ? null : { ...region, version: 1, createdAt: LOADED_AT, createdBy: ACTOR, updatedAt: null, updatedBy: null };
-}
-
 export function createGeoSeed(): GeoSeedData {
   const peruId = id('90000000', 1);
   const limaDepartmentId = id('90000000', 2);
@@ -407,8 +400,8 @@ export function createGeoSeed(): GeoSeedData {
   return {
     places,
     countries: [
-      { alpha2: 'PE', alpha3: 'PER', numeric: '604', englishName: 'Peru', placeId: peruId, schema, region: regionOf('PE') },
-      ...OTHER_COUNTRIES.map((country) => ({ alpha2: country.alpha2, alpha3: country.alpha3, numeric: country.numeric, englishName: country.englishName, placeId: country.placeId, schema: null, region: regionOf(country.alpha2) })),
+      { alpha2: 'PE', alpha3: 'PER', numeric: '604', englishName: 'Peru', placeId: peruId, schema },
+      ...OTHER_COUNTRIES.map((country) => ({ alpha2: country.alpha2, alpha3: country.alpha3, numeric: country.numeric, englishName: country.englishName, placeId: country.placeId, schema: null })),
     ],
     schemes: SCHEMES.map((scheme) => (scheme.code === 'UBIGEO-INEI' ? { ...scheme, codeCount: places.filter((item) => item.canonicalCode?.schemeCode === 'UBIGEO-INEI').length } : scheme)),
     sources: [

@@ -1,4 +1,4 @@
-namespace Mdm.Domain.Geography;
+namespace Mdm.Domain.Regional;
 
 /// <summary>
 /// Sistema de medidas de uso corriente (D-068). El nombre es el literal del contrato. Los identificadores se

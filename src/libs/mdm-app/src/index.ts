@@ -3,3 +3,5 @@
 export { mdmModule } from './mdm-module.ts';
 // Los scopes del token que el anfitrión entrega (G-163 de SSM): solo un contexto de React, no arrastra la entrada.
 export { MdmGrantedScopesContext } from './application/granted-scopes.ts';
+// La región del tenant que el anfitrión entrega (D-070): también solo un contexto.
+export { MdmTenantRegionContext, type TenantRegion } from './application/tenant-region.ts';

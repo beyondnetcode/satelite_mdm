@@ -12,11 +12,11 @@ public sealed class DuplicateKeyConflictException : Exception
     public const string TenantBranchCode = "UX_TenantBranches_TenantId_Code";
 
     /// <summary>Un país tiene una sola configuración regional: dos primeras declaraciones a la vez chocan aquí.</summary>
-    public const string CountryRegion = "PK_CountryRegions";
+    public const string CountrySettings = "PK_CountrySettings";
 
     /// <summary>Dos cambios a la vez que añaden la misma moneda o la misma zona al país.</summary>
-    public const string CountryRegionCurrency = "PK_CountryRegionCurrencies";
-    public const string CountryRegionTimeZone = "PK_CountryRegionTimeZones";
+    public const string CountrySettingsCurrency = "PK_CountrySettingsCurrencies";
+    public const string CountrySettingsTimeZone = "PK_CountrySettingsTimeZones";
 
     public DuplicateKeyConflictException(string constraint)
         : base($"Violación de unicidad en '{constraint}'.")

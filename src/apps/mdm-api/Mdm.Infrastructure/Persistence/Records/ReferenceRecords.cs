@@ -6,7 +6,7 @@ namespace Mdm.Infrastructure.Persistence.Records;
 /// </summary>
 public interface IPlatformRecord;
 
-/// <summary>Fila de <c>mdm_geo.Currencies</c>: una moneda de ISO 4217.</summary>
+/// <summary>Fila de <c>mdm_regional.Currencies</c>: una moneda de ISO 4217.</summary>
 public sealed class CurrencyRecord : AuditedRecord, IPlatformRecord
 {
     public Guid Id { get; set; }
@@ -49,14 +49,12 @@ public sealed class CountryRecord : AuditedRecord, IPlatformRecord
     public DateOnly? ValidTo { get; set; }
 
     public long Version { get; set; }
-
-    public CountryRegionRecord? Region { get; set; }
 }
 
-/// <summary>Fila de <c>mdm_geo.CountryRegions</c>: configuración regional de un país, 1:1 con él y con su propia versión.</summary>
-public sealed class CountryRegionRecord : AuditedRecord, IPlatformRecord
+/// <summary>Fila de <c>mdm_regional.CountrySettings</c>: configuración regional sugerida para un país, por su código ISO. No apunta a <c>mdm_geo</c> (D-070).</summary>
+public sealed class CountrySettingsRecord : AuditedRecord, IPlatformRecord
 {
-    public Guid CountryId { get; set; }
+    public string CountryCode { get; set; } = string.Empty;
 
     public string FormatLocale { get; set; } = string.Empty;
 
@@ -69,9 +67,9 @@ public sealed class CountryRegionRecord : AuditedRecord, IPlatformRecord
 
     public long Version { get; set; }
 
-    public List<CountryRegionCurrencyRecord> Currencies { get; set; } = [];
+    public List<CountrySettingsCurrencyRecord> Currencies { get; set; } = [];
 
-    public List<CountryRegionTimeZoneRecord> TimeZones { get; set; } = [];
+    public List<CountrySettingsTimeZoneRecord> TimeZones { get; set; } = [];
 }
 
 /// <summary>Fila de una lista corta y ordenada: un valor y su lugar.</summary>
@@ -82,10 +80,10 @@ internal interface IOrderedValueRecord
     byte Position { get; set; }
 }
 
-/// <summary>Fila de <c>mdm_geo.CountryRegionCurrencies</c>: una moneda en uso en el país; la de posición 0 es la principal.</summary>
-public sealed class CountryRegionCurrencyRecord : IPlatformRecord, IOrderedValueRecord
+/// <summary>Fila de <c>mdm_regional.CountrySettingsCurrencies</c>: una moneda en uso en el país; la de posición 0 es la principal.</summary>
+public sealed class CountrySettingsCurrencyRecord : IPlatformRecord, IOrderedValueRecord
 {
-    public Guid CountryId { get; set; }
+    public string CountryCode { get; set; } = string.Empty;
 
     public string CurrencyCode { get; set; } = string.Empty;
 
@@ -94,10 +92,10 @@ public sealed class CountryRegionCurrencyRecord : IPlatformRecord, IOrderedValue
     string IOrderedValueRecord.Value => CurrencyCode;
 }
 
-/// <summary>Fila de <c>mdm_geo.CountryRegionTimeZones</c>: una zona IANA del país; la de posición 0 es la que se propone.</summary>
-public sealed class CountryRegionTimeZoneRecord : IPlatformRecord, IOrderedValueRecord
+/// <summary>Fila de <c>mdm_regional.CountrySettingsTimeZones</c>: una zona IANA del país; la de posición 0 es la que se propone.</summary>
+public sealed class CountrySettingsTimeZoneRecord : IPlatformRecord, IOrderedValueRecord
 {
-    public Guid CountryId { get; set; }
+    public string CountryCode { get; set; } = string.Empty;
 
     public string TimeZone { get; set; } = string.Empty;
 

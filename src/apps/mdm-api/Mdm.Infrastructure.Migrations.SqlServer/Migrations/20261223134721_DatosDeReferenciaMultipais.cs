@@ -6,8 +6,8 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 {
     /// <summary>
-    /// Monedas, países, configuración regional y unidades (D-068, D-069), con su carga inicial. La pista de auditoría
-    /// admite además asientos de un país.
+    /// Países, configuración regional por país con sus monedas (esquema propio, D-070) y unidades (D-068, D-069), con su
+    /// carga inicial. La pista de auditoría admite además asientos de un país, y la proyección del tenant, su región.
     /// </summary>
     public partial class DatosDeReferenciaMultipais : Migration
     {
@@ -16,6 +16,72 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
         {
             migrationBuilder.EnsureSchema(
                 name: "mdm_geo");
+
+            migrationBuilder.EnsureSchema(
+                name: "mdm_regional");
+
+            migrationBuilder.AddColumn<string>(
+                name: "RegionClockCycle",
+                schema: "mdm",
+                table: "tenant",
+                type: "nvarchar(10)",
+                maxLength: 10,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "RegionCountryCode",
+                schema: "mdm",
+                table: "tenant",
+                type: "nvarchar(2)",
+                maxLength: 2,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "RegionCurrencyCode",
+                schema: "mdm",
+                table: "tenant",
+                type: "nvarchar(3)",
+                maxLength: 3,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "RegionDateFormat",
+                schema: "mdm",
+                table: "tenant",
+                type: "nvarchar(10)",
+                maxLength: 10,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "RegionFormatLocale",
+                schema: "mdm",
+                table: "tenant",
+                type: "nvarchar(35)",
+                maxLength: 35,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "RegionMeasurementSystem",
+                schema: "mdm",
+                table: "tenant",
+                type: "nvarchar(10)",
+                maxLength: 10,
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "RegionTimeZone",
+                schema: "mdm",
+                table: "tenant",
+                type: "nvarchar(64)",
+                maxLength: 64,
+                nullable: true);
+
+            migrationBuilder.AddColumn<int>(
+                name: "RegionWeekStart",
+                schema: "mdm",
+                table: "tenant",
+                type: "int",
+                nullable: true);
 
             migrationBuilder.AlterColumn<Guid>(
                 name: "OrganizationId",
@@ -26,12 +92,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                 oldClrType: typeof(Guid),
                 oldType: "uniqueidentifier");
 
-            migrationBuilder.AddColumn<Guid>(
-                name: "CountryId",
+            migrationBuilder.AddColumn<string>(
+                name: "CountryCode",
                 schema: "mdm",
                 table: "AuditEntries",
-                type: "uniqueidentifier",
-                nullable: true);
+                type: "char(2)",
+                unicode: false,
+                fixedLength: true,
+                maxLength: 2,
+                nullable: true,
+                collation: "Latin1_General_100_BIN2");
 
             migrationBuilder.CreateTable(
                 name: "Countries",
@@ -63,8 +133,34 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "CountrySettings",
+                schema: "mdm_regional",
+                columns: table => new
+                {
+                    CountryCode = table.Column<string>(type: "char(2)", unicode: false, fixedLength: true, maxLength: 2, nullable: false, collation: "Latin1_General_100_BIN2"),
+                    FormatLocale = table.Column<string>(type: "varchar(35)", unicode: false, maxLength: 35, nullable: false),
+                    MeasurementSystemId = table.Column<byte>(type: "tinyint", nullable: false),
+                    WeekStart = table.Column<byte>(type: "tinyint", nullable: false),
+                    ClockCycleId = table.Column<byte>(type: "tinyint", nullable: false),
+                    Version = table.Column<long>(type: "bigint", nullable: false),
+                    CreatedBy = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
+                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", nullable: false),
+                    UpdatedBy = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
+                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", nullable: true),
+                    AuditTimeSpan = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CountrySettings", x => x.CountryCode);
+                    table.CheckConstraint("CK_CountrySettings_ClockCycleId", "[ClockCycleId] IN (1, 2)");
+                    table.CheckConstraint("CK_CountrySettings_MeasurementSystemId", "[MeasurementSystemId] IN (1, 2)");
+                    table.CheckConstraint("CK_CountrySettings_Version", "[Version] >= 1");
+                    table.CheckConstraint("CK_CountrySettings_WeekStart", "[WeekStart] IN (1, 6, 7)");
+                });
+
+            migrationBuilder.CreateTable(
                 name: "Currencies",
-                schema: "mdm_geo",
+                schema: "mdm_regional",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -120,95 +216,63 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "CountryRegions",
-                schema: "mdm_geo",
+                name: "CountrySettingsTimeZones",
+                schema: "mdm_regional",
                 columns: table => new
                 {
-                    CountryId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    FormatLocale = table.Column<string>(type: "varchar(35)", unicode: false, maxLength: 35, nullable: false),
-                    MeasurementSystemId = table.Column<byte>(type: "tinyint", nullable: false),
-                    WeekStart = table.Column<byte>(type: "tinyint", nullable: false),
-                    ClockCycleId = table.Column<byte>(type: "tinyint", nullable: false),
-                    Version = table.Column<long>(type: "bigint", nullable: false),
-                    CreatedBy = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: false),
-                    CreatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", nullable: false),
-                    UpdatedBy = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true),
-                    UpdatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset(3)", nullable: true),
-                    AuditTimeSpan = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_CountryRegions", x => x.CountryId);
-                    table.CheckConstraint("CK_CountryRegions_ClockCycleId", "[ClockCycleId] IN (1, 2)");
-                    table.CheckConstraint("CK_CountryRegions_MeasurementSystemId", "[MeasurementSystemId] IN (1, 2)");
-                    table.CheckConstraint("CK_CountryRegions_Version", "[Version] >= 1");
-                    table.CheckConstraint("CK_CountryRegions_WeekStart", "[WeekStart] IN (1, 6, 7)");
-                    table.ForeignKey(
-                        name: "FK_CountryRegions_CountryId",
-                        column: x => x.CountryId,
-                        principalSchema: "mdm_geo",
-                        principalTable: "Countries",
-                        principalColumn: "Id");
-                });
-
-            migrationBuilder.CreateTable(
-                name: "CountryRegionCurrencies",
-                schema: "mdm_geo",
-                columns: table => new
-                {
-                    CountryId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
-                    CurrencyCode = table.Column<string>(type: "char(3)", unicode: false, fixedLength: true, maxLength: 3, nullable: false, collation: "Latin1_General_100_BIN2"),
-                    Position = table.Column<byte>(type: "tinyint", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_CountryRegionCurrencies", x => new { x.CountryId, x.CurrencyCode });
-                    table.ForeignKey(
-                        name: "FK_CountryRegionCurrencies_CountryId",
-                        column: x => x.CountryId,
-                        principalSchema: "mdm_geo",
-                        principalTable: "CountryRegions",
-                        principalColumn: "CountryId");
-                    table.ForeignKey(
-                        name: "FK_CountryRegionCurrencies_CurrencyCode",
-                        column: x => x.CurrencyCode,
-                        principalSchema: "mdm_geo",
-                        principalTable: "Currencies",
-                        principalColumn: "Code");
-                });
-
-            migrationBuilder.CreateTable(
-                name: "CountryRegionTimeZones",
-                schema: "mdm_geo",
-                columns: table => new
-                {
-                    CountryId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    CountryCode = table.Column<string>(type: "char(2)", unicode: false, fixedLength: true, maxLength: 2, nullable: false, collation: "Latin1_General_100_BIN2"),
                     TimeZone = table.Column<string>(type: "varchar(64)", unicode: false, maxLength: 64, nullable: false, collation: "Latin1_General_100_BIN2"),
                     Position = table.Column<byte>(type: "tinyint", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_CountryRegionTimeZones", x => new { x.CountryId, x.TimeZone });
+                    table.PrimaryKey("PK_CountrySettingsTimeZones", x => new { x.CountryCode, x.TimeZone });
                     table.ForeignKey(
-                        name: "FK_CountryRegionTimeZones_CountryId",
-                        column: x => x.CountryId,
-                        principalSchema: "mdm_geo",
-                        principalTable: "CountryRegions",
-                        principalColumn: "CountryId");
+                        name: "FK_CountrySettingsTimeZones_CountryCode",
+                        column: x => x.CountryCode,
+                        principalSchema: "mdm_regional",
+                        principalTable: "CountrySettings",
+                        principalColumn: "CountryCode");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "CountrySettingsCurrencies",
+                schema: "mdm_regional",
+                columns: table => new
+                {
+                    CountryCode = table.Column<string>(type: "char(2)", unicode: false, fixedLength: true, maxLength: 2, nullable: false, collation: "Latin1_General_100_BIN2"),
+                    CurrencyCode = table.Column<string>(type: "char(3)", unicode: false, fixedLength: true, maxLength: 3, nullable: false, collation: "Latin1_General_100_BIN2"),
+                    Position = table.Column<byte>(type: "tinyint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_CountrySettingsCurrencies", x => new { x.CountryCode, x.CurrencyCode });
+                    table.ForeignKey(
+                        name: "FK_CountrySettingsCurrencies_CountryCode",
+                        column: x => x.CountryCode,
+                        principalSchema: "mdm_regional",
+                        principalTable: "CountrySettings",
+                        principalColumn: "CountryCode");
+                    table.ForeignKey(
+                        name: "FK_CountrySettingsCurrencies_CurrencyCode",
+                        column: x => x.CurrencyCode,
+                        principalSchema: "mdm_regional",
+                        principalTable: "Currencies",
+                        principalColumn: "Code");
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_AuditEntries_CountryId_OccurredAt",
+                name: "IX_AuditEntries_CountryCode_OccurredAt",
                 schema: "mdm",
                 table: "AuditEntries",
-                columns: new[] { "CountryId", "OccurredAt" },
-                filter: "[CountryId] IS NOT NULL");
+                columns: new[] { "CountryCode", "OccurredAt" },
+                filter: "[CountryCode] IS NOT NULL");
 
             migrationBuilder.AddCheckConstraint(
                 name: "CK_AuditEntries_Subject",
                 schema: "mdm",
                 table: "AuditEntries",
-                sql: "([OrganizationId] IS NOT NULL AND [CountryId] IS NULL) OR ([OrganizationId] IS NULL AND [CountryId] IS NOT NULL AND [BranchId] IS NULL)");
+                sql: "([OrganizationId] IS NOT NULL AND [CountryCode] IS NULL) OR ([OrganizationId] IS NULL AND [CountryCode] IS NOT NULL AND [BranchId] IS NULL)");
 
             migrationBuilder.CreateIndex(
                 name: "UX_Countries_Alpha2",
@@ -232,14 +296,14 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_CountryRegionCurrencies_CurrencyCode",
-                schema: "mdm_geo",
-                table: "CountryRegionCurrencies",
+                name: "IX_CountrySettingsCurrencies_CurrencyCode",
+                schema: "mdm_regional",
+                table: "CountrySettingsCurrencies",
                 column: "CurrencyCode");
 
             migrationBuilder.CreateIndex(
                 name: "UX_Currencies_NumericCode",
-                schema: "mdm_geo",
+                schema: "mdm_regional",
                 table: "Currencies",
                 column: "NumericCode",
                 unique: true);
@@ -258,12 +322,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "CountryRegionCurrencies",
+                name: "Countries",
                 schema: "mdm_geo");
 
             migrationBuilder.DropTable(
-                name: "CountryRegionTimeZones",
-                schema: "mdm_geo");
+                name: "CountrySettingsCurrencies",
+                schema: "mdm_regional");
+
+            migrationBuilder.DropTable(
+                name: "CountrySettingsTimeZones",
+                schema: "mdm_regional");
 
             migrationBuilder.DropTable(
                 name: "UnitsOfMeasure",
@@ -271,18 +339,14 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
             migrationBuilder.DropTable(
                 name: "Currencies",
-                schema: "mdm_geo");
+                schema: "mdm_regional");
 
             migrationBuilder.DropTable(
-                name: "CountryRegions",
-                schema: "mdm_geo");
-
-            migrationBuilder.DropTable(
-                name: "Countries",
-                schema: "mdm_geo");
+                name: "CountrySettings",
+                schema: "mdm_regional");
 
             migrationBuilder.DropIndex(
-                name: "IX_AuditEntries_CountryId_OccurredAt",
+                name: "IX_AuditEntries_CountryCode_OccurredAt",
                 schema: "mdm",
                 table: "AuditEntries");
 
@@ -292,7 +356,47 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                 table: "AuditEntries");
 
             migrationBuilder.DropColumn(
-                name: "CountryId",
+                name: "RegionClockCycle",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "RegionCountryCode",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "RegionCurrencyCode",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "RegionDateFormat",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "RegionFormatLocale",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "RegionMeasurementSystem",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "RegionTimeZone",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "RegionWeekStart",
+                schema: "mdm",
+                table: "tenant");
+
+            migrationBuilder.DropColumn(
+                name: "CountryCode",
                 schema: "mdm",
                 table: "AuditEntries");
 

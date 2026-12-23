@@ -17,6 +17,7 @@ export const MDM_ACTIONS = [
   'connection.read',
   'connection.maintain',
   'geography.read',
+  'regional.read',
   'logistics.read',
   'vessel.read',
   'product.read',
@@ -46,6 +47,7 @@ export const MDM_ACTIONS = [
   'businessUnit.maintain',
   'geography.maintain',
   'geography.approve',
+  'regional.approve',
   'port.approve',
   'service.maintain',
   'service.approve',
@@ -92,6 +94,8 @@ const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
   'connection.maintain': ANALYST_AND_OWNER,
   // Geografía, puertos y sus catálogos (esquemas de código y fuentes): `geo.read`.
   'geography.read': EVERY_AREA_READERS,
+  // Configuración regional por país y monedas (API-MDM-006, D-070): dato de personalización, no un lugar.
+  'regional.read': EVERY_AREA_READERS,
   // Tipos de operación, contenedores, clases IMO, tipos de carga y puertos e instituciones: `logistics.read`.
   'logistics.read': EVERY_AREA_READERS,
   'vessel.read': EVERY_AREA_READERS,
@@ -144,6 +148,9 @@ const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
   'geography.maintain': ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'],
   // Permiso provisional para que el analista mantenga el árbol geográfico manual; G-622 sigue abierto.
   'geography.approve': ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'],
+  // Configuración regional por país (RS-03): permiso propio; quien aprueba en Geografía no la cambia por eso (D-070). El servidor exige
+  // además el tenant interno (D-069).
+  'regional.approve': ANALYST_AND_OWNER,
   // Puertos (UX-MDM-005 §2.2, SU-CEX-02): alta y corrección puntual (TL-02, TL-04) y decidir, aprobar o rechazar una
   // importación de UN/LOCODE (IM-05 a IM-07) son de `geo.approve` del responsable; el analista sube el lote y desactiva.
   'port.approve': ['RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'],

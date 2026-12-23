@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import './register-mock.ts';
+import { MdmTenantRegionContext, type TenantRegion } from '../application/tenant-region.ts';
 import { MdmTestDataContext, type MdmTestData } from '../infrastructure/MockMdmGatewayProvider.tsx';
 import MdmEntry from '../mdm-entry.tsx';
 import { MDM_ROUTE_ROOTS } from '../presentation/mdm-roots.ts';
@@ -80,6 +81,8 @@ export interface MdmRenderOptions {
    * sin `siteRef`: un perfil de todas las sedes (`OrgWide`).
    */
   readonly site?: Site | null;
+  /** La región que el tenant eligió en la suite (D-070); sin ella, ninguna. */
+  readonly tenantRegion?: TenantRegion;
   /** `sub` y nombre del usuario de la sesión, para probar cómo se nombra a quien hizo algo (G-565). */
   readonly user?: { readonly id: string; readonly fullName: string };
 }
@@ -140,9 +143,11 @@ export function renderMdm(options: MdmRenderOptions = {}) {
     <SnackbarProvider>
       <HeaderThemeContext value={TEST_THEME}>
         <MdmTestDataContext value={testDataOf(fixed, options)}>
-          <MemoryRouter initialEntries={[options.path ?? '/mdm/organizaciones']}>
-            <TestHost session={session} settings={settings} />
-          </MemoryRouter>
+          <MdmTenantRegionContext value={options.tenantRegion ?? null}>
+            <MemoryRouter initialEntries={[options.path ?? '/mdm/organizaciones']}>
+              <TestHost session={session} settings={settings} />
+            </MemoryRouter>
+          </MdmTenantRegionContext>
         </MdmTestDataContext>
       </HeaderThemeContext>
     </SnackbarProvider>,

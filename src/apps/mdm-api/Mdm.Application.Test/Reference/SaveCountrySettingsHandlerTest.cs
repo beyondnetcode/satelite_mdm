@@ -5,20 +5,19 @@ using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Reference.Commands;
 using Mdm.Application.Test.Support;
-using Mdm.Domain.Geography;
+using Mdm.Domain.Regional;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 
-public sealed class SaveCountryRegionHandlerTest : HandlerFixture
+public sealed class SaveCountrySettingsHandlerTest : HandlerFixture
 {
-    private static readonly CountryId Chile = CountryId.Load(Guid.Parse("c1c1c1c1-0000-4000-8000-000000000001"));
+    private static readonly CountryCode Chile = CountryCode.Find("CL")!;
     private static readonly RegionalSettingsInput Input = new(["CLP", "USD"], ["America/Santiago"], "es-CL", "metric", 1, "h23");
 
-    private readonly Mock<ICountryRegionRepository> _regions = new();
+    private readonly Mock<ICountrySettingsRepository> _regions = new();
 
-    public SaveCountryRegionHandlerTest()
+    public SaveCountrySettingsHandlerTest()
     {
-        _regions.Setup(r => r.FindCountryAsync("CL", It.IsAny<CancellationToken>())).ReturnsAsync(Chile);
         _regions.Setup(r => r.CurrenciesExistAsync(It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
     }
 
@@ -27,11 +26,11 @@ public sealed class SaveCountryRegionHandlerTest : HandlerFixture
     {
         var result = await SendAsync(expected: null);
 
-        result.Value.Should().Be(new SavedCountryRegion(Chile.GetValue(), 1, Declared: true));
-        _regions.Verify(r => r.AddAsync(It.IsAny<CountryRegion>(), It.IsAny<CancellationToken>()), Times.Once);
+        result.Value.Should().Be(new SavedCountrySettings(Chile.GetValue(), 1, Declared: true));
+        _regions.Verify(r => r.AddAsync(It.IsAny<CountrySettings>(), It.IsAny<CancellationToken>()), Times.Once);
         var entry = Appended.Should().ContainSingle().Subject;
-        entry.Action.Should().Be(AuditActions.CountryRegionDeclared);
-        entry.CountryId.Should().Be(Chile.GetValue());
+        entry.Action.Should().Be(AuditActions.CountrySettingsDeclared);
+        entry.CountryCode.Should().Be(Chile.GetValue());
         entry.OrganizationId.Should().BeNull();
         entry.ActorId.Should().Be(TenantMother.ActorName);
     }
@@ -43,9 +42,9 @@ public sealed class SaveCountryRegionHandlerTest : HandlerFixture
 
         var result = await SendAsync(expected: 1);
 
-        result.Value.Should().Be(new SavedCountryRegion(Chile.GetValue(), 2, Declared: false));
-        _regions.Verify(r => r.UpdateAsync(It.IsAny<CountryRegion>(), It.IsAny<CancellationToken>()), Times.Once);
-        Appended.Should().ContainSingle().Which.Action.Should().Be(AuditActions.CountryRegionChanged);
+        result.Value.Should().Be(new SavedCountrySettings(Chile.GetValue(), 2, Declared: false));
+        _regions.Verify(r => r.UpdateAsync(It.IsAny<CountrySettings>(), It.IsAny<CancellationToken>()), Times.Once);
+        Appended.Should().ContainSingle().Which.Action.Should().Be(AuditActions.CountrySettingsChanged);
     }
 
     [Theory]
@@ -66,11 +65,11 @@ public sealed class SaveCountryRegionHandlerTest : HandlerFixture
     }
 
     [Fact]
-    public async Task Un_pais_que_MDM_no_tiene_es_country_not_found()
+    public async Task Un_codigo_que_no_es_de_un_pais_es_country_unknown()
     {
-        var result = await SendAsync(null, Input, "XX");
+        var result = await SendAsync(null, Input, "ZZ");
 
-        result.Error.Should().Be(DomainErrors.Geography.CountryNotFound);
+        result.Error.Should().Be(DomainErrors.Regional.CountryUnknown);
         VerifyNotSaved();
     }
 
@@ -104,9 +103,9 @@ public sealed class SaveCountryRegionHandlerTest : HandlerFixture
     }
 
     [Theory]
-    [InlineData(DuplicateKeyConflictException.CountryRegion)]
-    [InlineData(DuplicateKeyConflictException.CountryRegionCurrency)]
-    [InlineData(DuplicateKeyConflictException.CountryRegionTimeZone)]
+    [InlineData(DuplicateKeyConflictException.CountrySettings)]
+    [InlineData(DuplicateKeyConflictException.CountrySettingsCurrency)]
+    [InlineData(DuplicateKeyConflictException.CountrySettingsTimeZone)]
     public async Task Si_otra_persona_guardo_a_la_vez_es_version_mismatch(string constraint)
     {
         SaveThrows(new DuplicateKeyConflictException(constraint));
@@ -116,15 +115,15 @@ public sealed class SaveCountryRegionHandlerTest : HandlerFixture
 
     private void HasRegion()
     {
-        var region = CountryRegion.Declare(Chile, RegionalSettings.Create(Input).Value, ActorId.Create("carga-inicial")).Value;
-        _regions.Setup(r => r.GetAsync(Chile, It.IsAny<CancellationToken>())).ReturnsAsync(region);
+        var region = CountrySettings.Declare(Chile, RegionalSettings.Create(Input).Value, ActorId.Create("carga-inicial")).Value;
+        _regions.Setup(r => r.GetAsync(It.Is<CountryCode>(c => c.GetValue() == "CL"), It.IsAny<CancellationToken>())).ReturnsAsync(region);
     }
 
-    private Task<Result<SavedCountryRegion>> SendAsync(long? expected) => SendAsync(expected, Input);
+    private Task<Result<SavedCountrySettings>> SendAsync(long? expected) => SendAsync(expected, Input);
 
-    private Task<Result<SavedCountryRegion>> SendAsync(long? expected, RegionalSettingsInput input, string alpha2 = "CL") =>
-        new SaveCountryRegionCommandHandler(_regions.Object, UnitOfWork.Object, Audit)
-            .Handle(new SaveCountryRegionCommand(alpha2, expected, input), CancellationToken.None);
+    private Task<Result<SavedCountrySettings>> SendAsync(long? expected, RegionalSettingsInput input, string country = "CL") =>
+        new SaveCountrySettingsCommandHandler(_regions.Object, UnitOfWork.Object, Audit)
+            .Handle(new SaveCountrySettingsCommand(country, expected, input), CancellationToken.None);
 
     private void VerifyNotSaved()
     {

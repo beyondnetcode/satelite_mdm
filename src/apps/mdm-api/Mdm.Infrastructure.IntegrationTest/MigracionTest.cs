@@ -44,20 +44,20 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         var indexes = await context.Database.SqlQueryRaw<string>(
             "SELECT i.name AS [Value] FROM sys.indexes i JOIN sys.objects o ON o.object_id = i.object_id "
-            + "WHERE SCHEMA_NAME(o.schema_id) IN (N'mdm', N'mdm_geo') AND i.name IS NOT NULL").ToListAsync();
+            + "WHERE SCHEMA_NAME(o.schema_id) IN (N'mdm', N'mdm_geo', N'mdm_regional') AND i.name IS NOT NULL").ToListAsync();
         var constraints = await context.Database.SqlQueryRaw<string>(
-            "SELECT name AS [Value] FROM sys.objects WHERE SCHEMA_NAME(schema_id) IN (N'mdm', N'mdm_geo') "
+            "SELECT name AS [Value] FROM sys.objects WHERE SCHEMA_NAME(schema_id) IN (N'mdm', N'mdm_geo', N'mdm_regional') "
             + "AND type IN ('C', 'F')").ToListAsync();
 
         indexes.Should().Contain(
             "UX_Tenants_Code", "UX_Tenants_CompanyReference", "UX_TenantBranches_TenantId_Code",
             "IX_Tenants_StatusId_Code", "IX_BranchLifecycleEntries_BranchId_OccurredAt",
             "IX_Tenants_TenantId_Code", "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code",
-            "IX_AuditEntries_CountryId_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code");
+            "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code");
         constraints.Should().Contain(
             "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
-            "FK_Tenants_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountryRegions_WeekStart", "CK_UnitsOfMeasure_Conversion",
-            "FK_CountryRegions_CountryId", "FK_CountryRegionCurrencies_CurrencyCode");
+            "FK_Tenants_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
+            "FK_CountrySettingsCurrencies_CurrencyCode");
     }
 
     [Fact]

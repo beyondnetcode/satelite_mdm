@@ -101,6 +101,7 @@ const CATALOG_SOURCES: Readonly<Partial<Record<Entity, CatalogSource>>> = {
       byId,
     ),
   correspondence: (gateway) => firstOf(gateway.listCorrespondences({ scheme: null, value: null, kind: null, currentOnly: false, page: 1, pageSize: SAMPLE_SIZE }), byId),
+  countrySettings: (gateway) => firstOf(gateway.listCountrySettings(), (item) => record(item.countryCode, item.version, item)),
   currency: (gateway) => firstOf(gateway.listCurrencies(ALL), byCode),
   codeScheme: (gateway) => firstOf(gateway.listCodeSchemes({ countryCode: null, appliesTo: null, ...ALL }), byCode),
   source: (gateway) => firstOf(gateway.listSources(), byCode),

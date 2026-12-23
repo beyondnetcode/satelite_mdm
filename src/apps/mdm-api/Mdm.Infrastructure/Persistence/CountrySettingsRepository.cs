@@ -1,27 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Common.Exceptions;
-using Mdm.Domain.Geography;
+using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
 using Unimar.Shells.Net.Ddd;
 
 namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
-/// Repositorio de la configuración regional sobre <c>mdm_geo.CountryRegions</c> y sus dos listas. Lee rastreado y escribe
+/// Repositorio de la configuración regional sobre <c>mdm_regional.CountrySettings</c> y sus dos listas. Lee rastreado y escribe
 /// por diferencias; la versión esperada del <c>UPDATE</c> es la que tenía el agregado al leerse.
 /// </summary>
-internal sealed class CountryRegionRepository(MdmDbContext dbContext) : ICountryRegionRepository
+internal sealed class CountrySettingsRepository(MdmDbContext dbContext) : ICountrySettingsRepository
 {
-    public async Task<CountryId?> FindCountryAsync(string alpha2, CancellationToken cancellationToken = default)
-    {
-        var id = await dbContext.Countries.AsNoTracking()
-            .Where(c => c.Alpha2 == alpha2)
-            .Select(c => (Guid?)c.Id)
-            .FirstOrDefaultAsync(cancellationToken)
-            .ConfigureAwait(false);
-        return id is { } value ? CountryId.Load(value) : null;
-    }
-
     public async Task<bool> CurrenciesExistAsync(IReadOnlyList<string> codes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(codes);
@@ -31,53 +21,53 @@ internal sealed class CountryRegionRepository(MdmDbContext dbContext) : ICountry
         return found == codes.Count;
     }
 
-    public async Task<CountryRegion?> GetAsync(CountryId countryId, CancellationToken cancellationToken = default)
+    public async Task<CountrySettings?> GetAsync(CountryCode countryCode, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(countryId);
-        var record = await FindAsync(countryId.GetValue(), cancellationToken).ConfigureAwait(false);
-        return record is null ? null : CountryRegion.Load(ToSnapshot(record));
+        ArgumentNullException.ThrowIfNull(countryCode);
+        var record = await FindAsync(countryCode.GetValue(), cancellationToken).ConfigureAwait(false);
+        return record is null ? null : CountrySettings.Load(ToSnapshot(record));
     }
 
-    public Task AddAsync(CountryRegion region, CancellationToken cancellationToken = default)
+    public Task AddAsync(CountrySettings countrySettings, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(region);
+        ArgumentNullException.ThrowIfNull(countrySettings);
         cancellationToken.ThrowIfCancellationRequested();
-        var record = new CountryRegionRecord { CountryId = region.CountryId.GetValue() };
-        Apply(region, record);
-        dbContext.CountryRegions.Add(record);
+        var record = new CountrySettingsRecord { CountryCode = countrySettings.CountryCode.GetValue() };
+        Apply(countrySettings, record);
+        dbContext.CountrySettings.Add(record);
         return Task.CompletedTask;
     }
 
-    public async Task UpdateAsync(CountryRegion region, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(CountrySettings countrySettings, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(region);
-        var record = await FindAsync(region.CountryId.GetValue(), cancellationToken).ConfigureAwait(false)
+        ArgumentNullException.ThrowIfNull(countrySettings);
+        var record = await FindAsync(countrySettings.CountryCode.GetValue(), cancellationToken).ConfigureAwait(false)
             ?? throw new ConcurrencyConflictException("El país ya no tiene configuración regional.");
-        Apply(region, record);
-        dbContext.Entry(record).Property(r => r.Version).OriginalValue = region.PersistedVersion;
+        Apply(countrySettings, record);
+        dbContext.Entry(record).Property(r => r.Version).OriginalValue = countrySettings.PersistedVersion;
     }
 
-    private async Task<CountryRegionRecord?> FindAsync(Guid countryId, CancellationToken ct) =>
-        dbContext.CountryRegions.Local.FirstOrDefault(r => r.CountryId == countryId)
-        ?? await dbContext.CountryRegions
+    private async Task<CountrySettingsRecord?> FindAsync(string countryCode, CancellationToken ct) =>
+        dbContext.CountrySettings.Local.FirstOrDefault(r => string.Equals(r.CountryCode, countryCode, StringComparison.Ordinal))
+        ?? await dbContext.CountrySettings
             .Include(r => r.Currencies)
             .Include(r => r.TimeZones)
             .AsSplitQuery()
-            .FirstOrDefaultAsync(r => r.CountryId == countryId, ct)
+            .FirstOrDefaultAsync(r => r.CountryCode == countryCode, ct)
             .ConfigureAwait(false);
 
-    private static void Apply(CountryRegion region, CountryRegionRecord record)
+    private static void Apply(CountrySettings countrySettings, CountrySettingsRecord record)
     {
-        var settings = region.Settings;
+        var settings = countrySettings.Settings;
         record.FormatLocale = settings.FormatLocale;
         record.MeasurementSystemId = (byte)settings.MeasurementSystem.Id;
         record.WeekStart = (byte)settings.WeekStart;
         record.ClockCycleId = (byte)settings.ClockCycle.Id;
-        record.Version = region.Version;
-        AuditMapper.Apply(region.Audit.GetValue(), record);
+        record.Version = countrySettings.Version;
+        AuditMapper.Apply(countrySettings.Audit.GetValue(), record);
 
-        Arrange(record.Currencies, settings.CurrencyCodes, code => new() { CountryId = record.CountryId, CurrencyCode = code });
-        Arrange(record.TimeZones, settings.TimeZones, zone => new() { CountryId = record.CountryId, TimeZone = zone });
+        Arrange(record.Currencies, settings.CurrencyCodes, code => new() { CountryCode = record.CountryCode, CurrencyCode = code });
+        Arrange(record.TimeZones, settings.TimeZones, zone => new() { CountryCode = record.CountryCode, TimeZone = zone });
     }
 
     /// <summary>Deja la lista con esos valores y en ese orden, conservando las filas que ya estaban.</summary>
@@ -98,8 +88,8 @@ internal sealed class CountryRegionRepository(MdmDbContext dbContext) : ICountry
         }
     }
 
-    private static CountryRegionSnapshot ToSnapshot(CountryRegionRecord record) => new(
-        record.CountryId,
+    private static CountrySettingsSnapshot ToSnapshot(CountrySettingsRecord record) => new(
+        record.CountryCode,
         new RegionalSettingsInput(
             [.. record.Currencies.OrderBy(c => c.Position).Select(c => c.CurrencyCode)],
             [.. record.TimeZones.OrderBy(z => z.Position).Select(z => z.TimeZone)],

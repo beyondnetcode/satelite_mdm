@@ -9,8 +9,8 @@
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 97
-Mdm.Application.Test 195
-Mdm.Infrastructure.Test 55
+Mdm.Domain.Test 98
+Mdm.Application.Test 196
+Mdm.Infrastructure.Test 56
 Mdm.Infrastructure.IntegrationTest 39
-Mdm.Presentation.IntegrationTest 233
+Mdm.Presentation.IntegrationTest 243

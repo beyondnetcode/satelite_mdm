@@ -16,6 +16,7 @@ export * from './profile.ts';
 export * from './place-link.ts';
 export * from './gateway.ts';
 export * from './regional.ts';
+export * from './regional-gateway.ts';
 export * from './geography.ts';
 export * from './geo-requests.ts';
 export * from './geo-rules.ts';

@@ -8,6 +8,7 @@ import type {
   ContainerType,
   Correspondence,
   Country,
+  CountrySettings,
   Currency,
   DangerousGoodsClass,
   DangerousGoodsDivision,
@@ -238,7 +239,6 @@ export const CATALOG = {
     validTo: 'text?',
     codes: 'objects',
     territorialSchema: 'object',
-    region: 'object?',
     ...CREATED,
   }),
   place: entity<Place>(['locations', 'geo/places', 'Place'], {
@@ -420,6 +420,16 @@ export const CATALOG = {
   detractionCode: entity<DetractionCode>(['services', 'catalogs/detraction-codes', 'DetractionCode'], { ...TAX_ITEM, ratePercent: 'number?', rates: 'objects' }),
   additionalDataProfile: entity<ServiceCatalogEntry>(['services', 'catalogs/additional-data-profiles', 'AdditionalDataProfile'], CATALOG_ITEM),
 
+  countrySettings: entity<CountrySettings>(['settings', 'catalogs/regional-settings', 'CountrySettings'], {
+    countryCode: 'text',
+    currencyCodes: 'texts',
+    timeZones: 'texts',
+    formatLocale: 'text',
+    measurementSystem: 'text',
+    weekStart: 'number',
+    clockCycle: 'text',
+    ...CREATED,
+  }),
   currency: entity<Currency>(['settings', 'catalogs/currencies', 'Currency'], { code: 'text', numericCode: 'text', name: 'text', minorUnits: 'number', isActive: 'flag' }),
   roleType: entity<PartyRoleType>(['settings', 'catalogs/party-role-types', 'RoleType'], {
     ...CATALOG_ITEM,

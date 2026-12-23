@@ -1,7 +1,7 @@
-import { CLOCK_CYCLES, MEASUREMENT_SYSTEMS, WEEK_STARTS, isKnownLocale, isKnownTimeZone, type CountryRegion, type CountryRegionInput } from '@mdm/contracts';
+import { CLOCK_CYCLES, MEASUREMENT_SYSTEMS, WEEK_STARTS, isKnownLocale, isKnownTimeZone, type CountrySettings, type CountrySettingsInput } from '@mdm/contracts';
 
-/** Borrador de la configuración regional de un país (D-068): lo que se elige, en texto. */
-export interface CountryRegionDraft {
+/** Borrador de la configuración settingsal de un país (D-068): lo que se elige, en texto. */
+export interface CountrySettingsDraft {
   readonly currency: string;
   readonly otherCurrencies: readonly string[];
   readonly timeZone: string;
@@ -12,23 +12,23 @@ export interface CountryRegionDraft {
   readonly clockCycle: string;
 }
 
-export type CountryRegionField = keyof CountryRegionDraft;
-export type CountryRegionIssue = 'required' | 'locale';
+export type CountrySettingsField = keyof CountrySettingsDraft;
+export type CountrySettingsIssue = 'required' | 'locale';
 /** Los campos que se revisan, en el orden del formulario. */
-export const CHECKED_REGION_FIELDS = ['currency', 'timeZone', 'formatLocale'] as const satisfies readonly CountryRegionField[];
+export const CHECKED_SETTINGS_FIELDS = ['currency', 'timeZone', 'formatLocale'] as const satisfies readonly CountrySettingsField[];
 
 /** Sin declarar, se parte de lo que es igual casi en todas partes; la moneda, la zona y el formato los dice quien conoce el país. */
-const UNDECLARED: CountryRegionDraft = { currency: '', otherCurrencies: [], timeZone: '', otherTimeZones: [], formatLocale: '', measurementSystem: 'metric', weekStart: '1', clockCycle: 'h23' };
+const UNDECLARED: CountrySettingsDraft = { currency: '', otherCurrencies: [], timeZone: '', otherTimeZones: [], formatLocale: '', measurementSystem: 'metric', weekStart: '1', clockCycle: 'h23' };
 
-export function draftOfRegion(region: CountryRegion | null): CountryRegionDraft {
-  if (region === null) return UNDECLARED;
-  const [currency = '', ...otherCurrencies] = region.currencyCodes;
-  const [timeZone = '', ...otherTimeZones] = region.timeZones;
-  const { formatLocale, measurementSystem, weekStart, clockCycle } = region;
+export function draftOfSettings(settings: CountrySettings | null): CountrySettingsDraft {
+  if (settings === null) return UNDECLARED;
+  const [currency = '', ...otherCurrencies] = settings.currencyCodes;
+  const [timeZone = '', ...otherTimeZones] = settings.timeZones;
+  const { formatLocale, measurementSystem, weekStart, clockCycle } = settings;
   return { currency, otherCurrencies, timeZone, otherTimeZones, formatLocale, measurementSystem, weekStart: String(weekStart), clockCycle };
 }
 
-export function regionIssues(draft: CountryRegionDraft): Partial<Record<CountryRegionField, CountryRegionIssue>> {
+export function settingsIssues(draft: CountrySettingsDraft): Partial<Record<CountrySettingsField, CountrySettingsIssue>> {
   const locale = draft.formatLocale.trim();
   return {
     ...(draft.currency === '' ? { currency: 'required' as const } : {}),
@@ -40,7 +40,7 @@ export function regionIssues(draft: CountryRegionDraft): Partial<Record<CountryR
 /** La principal va primera y no se repite entre las demás. */
 const principalFirst = (principal: string, others: readonly string[]): readonly string[] => [...new Set([principal, ...others])];
 
-export function toCountryRegionInput(draft: CountryRegionDraft): CountryRegionInput {
+export function toCountrySettingsInput(draft: CountrySettingsDraft): CountrySettingsInput {
   return {
     currencyCodes: principalFirst(draft.currency, draft.otherCurrencies),
     timeZones: principalFirst(draft.timeZone, draft.otherTimeZones),
@@ -58,11 +58,11 @@ export function timeZoneOptions(current: readonly string[]): readonly string[] {
 }
 
 /** Cómo se escriben una fecha y un importe en el país: la muestra que acompaña a lo elegido. */
-export function regionSample(region: CountryRegionInput, minorUnits: number, instant: Date): { readonly date: string; readonly money: string } {
-  const [currency = 'USD'] = region.currencyCodes;
-  const [timeZone = 'UTC'] = region.timeZones;
+export function settingsSample(settings: CountrySettingsInput, minorUnits: number, instant: Date): { readonly date: string; readonly money: string } {
+  const [currency = 'USD'] = settings.currencyCodes;
+  const [timeZone = 'UTC'] = settings.timeZones;
   return {
-    date: new Intl.DateTimeFormat(region.formatLocale, { dateStyle: 'short', timeStyle: 'short', timeZone, hourCycle: region.clockCycle }).format(instant),
-    money: new Intl.NumberFormat(region.formatLocale, { style: 'currency', currency, minimumFractionDigits: minorUnits, maximumFractionDigits: minorUnits }).format(1234567.89),
+    date: new Intl.DateTimeFormat(settings.formatLocale, { dateStyle: 'short', timeStyle: 'short', timeZone, hourCycle: settings.clockCycle }).format(instant),
+    money: new Intl.NumberFormat(settings.formatLocale, { style: 'currency', currency, minimumFractionDigits: minorUnits, maximumFractionDigits: minorUnits }).format(1234567.89),
   };
 }

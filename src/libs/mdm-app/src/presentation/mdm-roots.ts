@@ -37,6 +37,9 @@ export const SERVICE_CATEGORIES_PATH = `/${MDM_ROOT}/categorias-de-servicio`;
 /** P-SRV-05 «Unidades de medida» (UI-MDM-003 §6): mantenimiento de SC-02. */
 export const UNITS_OF_MEASURE_PATH = `/${MDM_ROOT}/unidades-de-medida`;
 
+/** «Configuración regional» por país (D-070): moneda, hora, formato y medidas que se proponen en cada país. No es Geografía. */
+export const COUNTRY_SETTINGS_PATH = `/${MDM_ROOT}/configuracion-regional`;
+
 /** «Monedas» (D-068): el catálogo ISO 4217 con que cada país declara las suyas. */
 export const CURRENCIES_PATH = `/${MDM_ROOT}/monedas`;
 

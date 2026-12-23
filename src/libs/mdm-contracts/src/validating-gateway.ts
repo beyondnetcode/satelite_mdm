@@ -32,7 +32,7 @@ import {
   parseTradeLocationList,
   parseTradeLocationPage,
 } from './geography.ts';
-import { parseCurrencyList } from './regional.ts';
+import { parseCountrySettings, parseCountrySettingsList, parseCurrencyList } from './regional.ts';
 import { parseImportAccepted, parseImportBatch, parseImportBatchPage, parseImportDiffPage } from './geo-imports.ts';
 import {
   parseDetractionCode,
@@ -107,8 +107,10 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
       checked('CO-06', written, base.declareTerritorialSchema(countryCode, input)),
     changeTerritorialSchema: (countryCode, input, ifMatch) =>
       checked('CO-06', written, base.changeTerritorialSchema(countryCode, input, ifMatch)),
-    listCurrencies: (filter, options) => checked('CU-01', parseCurrencyList, base.listCurrencies(filter, options)),
-    saveCountryRegion: (countryCode, input, ifMatch) => checked('CO-07', written, base.saveCountryRegion(countryCode, input, ifMatch)),
+    listCountrySettings: (options) => checked('RS-01', parseCountrySettingsList, base.listCountrySettings(options)),
+    getCountrySettings: (countryCode, options) => checked('RS-02', parseCountrySettings, base.getCountrySettings(countryCode, options)),
+    saveCountrySettings: (countryCode, input, ifMatch) => checked('RS-03', written, base.saveCountrySettings(countryCode, input, ifMatch)),
+    listCurrencies: (filter, options) => checked('RS-04', parseCurrencyList, base.listCurrencies(filter, options)),
     searchPlaces: (query, options) => checked('PL-01', parsePlacePage, base.searchPlaces(query, options)),
     searchPlacesByCursor: (query, options) => checked('PL-01', parsePlaceCursorPage, base.searchPlacesByCursor(query, options)),
     resolvePlace: (query, options) => checked('PL-02', parsePlaceResolution, base.resolvePlace(query, options)),
