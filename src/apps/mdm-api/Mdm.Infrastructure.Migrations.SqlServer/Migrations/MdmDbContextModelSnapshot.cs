@@ -47,6 +47,9 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<DateTimeOffset?>("DataResetAt")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<bool>("IsEntitled")
                         .HasColumnType("bit");
 

@@ -3,6 +3,7 @@
 # 2026-12-18: baja por retirar el filtro por sede (decisión del propietario, deja sin efecto D-058).
 # 2026-12-18: Presentation.IntegrationTest sube a 200, el total medido con Docker (198 pasan, 2 omitidas por G-686; G-328).
 # 2026-12-23: suben los cinco por los datos de referencia multipaís (D-069); siguen las 2 omitidas de G-686.
+# 2026-12-24: Infrastructure.IntegrationTest sube a 44, el total medido con Docker, por el borrado de datos del tenant.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -12,5 +13,5 @@
 Mdm.Domain.Test 98
 Mdm.Application.Test 196
 Mdm.Infrastructure.Test 56
-Mdm.Infrastructure.IntegrationTest 39
+Mdm.Infrastructure.IntegrationTest 44
 Mdm.Presentation.IntegrationTest 243

@@ -4,9 +4,9 @@
     "net10.0": {
       "Doukast.Tenancy.Projection": {
         "type": "Direct",
-        "requested": "[0.3.0, )",
-        "resolved": "0.3.0",
-        "contentHash": "pQRr5/6CW1bmMbc4Ehd38m6+zUdpZSe3o5LO976LD88lmylPHK9sOJLrov6BX1QFndS6IdxzZqxgybEhLtSNTA==",
+        "requested": "[0.4.0, )",
+        "resolved": "0.4.0",
+        "contentHash": "/npXHtIyRj5+RpW7Us1WeNVKQBNUaUuRiHGoD7Trv2E+AWfcLeOJIA+/1lvbA8ZOfumtJmml9MkYSF7CmRB45w==",
         "dependencies": {
           "Confluent.Kafka": "2.16.0",
           "Microsoft.EntityFrameworkCore": "10.0.7",

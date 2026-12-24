@@ -113,6 +113,7 @@ SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una co
 - Una petición cuyo tenant no está activo o en prueba, o no tiene MDM contratado, recibe `403` con `code: tenant-not-operative`. El guardia va después de la autenticación.
 - Solo el consumidor escribe la proyección. El `DbContext` rechaza esa escritura desde una petición.
 - La migración `ProyeccionDelTenantDeSsm` deja una fila provisional `PENDING` por cada tenant con organizaciones; no opera hasta el primer estado de SSM.
+- Cuando SSM pide borrar los datos de un tenant (`dataResetAt`: empieza de cero o se elimina), `SqlServerTenantDataEraser` borra sus organizaciones, sus sedes y la bitácora de estas, en la misma transacción que la proyección. Si se elimina, borra todo. Si empieza de cero, borra las organizaciones creadas hasta `dataResetAt`, con todas sus sedes, y conserva las posteriores; una filial nueva de una matriz borrada se queda sin matriz y sube de versión. Los asientos de `AuditEntries` se conservan (ADR-0016) y los datos de la plataforma no se tocan. Necesita la migración `BorradoDeDatosDelTenant`.
 
 ## Migraciones
 

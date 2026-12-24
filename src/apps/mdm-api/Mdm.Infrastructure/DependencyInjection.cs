@@ -65,6 +65,9 @@ public static class DependencyInjection
 
         // Proyección del tenant de SSM (D-033): lectura siempre; consumidor solo con TenantProjection:BootstrapServers.
         services.AddTenantProjection<MdmDbContext>(configuration);
+
+        // Borrado de los datos de un tenant cuando SSM lo pide: usa el mismo DbContext del alcance que el consumidor.
+        services.AddScoped<ITenantDataEraser, SqlServerTenantDataEraser>();
         return services;
     }
 }

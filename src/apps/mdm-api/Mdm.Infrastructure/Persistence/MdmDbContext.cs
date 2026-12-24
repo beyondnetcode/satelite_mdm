@@ -28,7 +28,9 @@ namespace Mdm.Infrastructure.Persistence;
 /// su scope y cambiarlas, además, ser el tenant interno.</para>
 ///
 /// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> o de
-/// <c>BranchLifecycleEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de llegar al motor.</para>
+/// <c>BranchLifecycleEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de llegar al motor. La única excepción
+/// es la bitácora de las sedes de un tenant cuyos datos pide borrar SSM (<see cref="SqlServerTenantDataEraser"/>); los
+/// asientos de <c>AuditEntries</c> se conservan también entonces.</para>
 /// </summary>
 public sealed class MdmDbContext : DbContext
 {
@@ -117,8 +119,8 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration(new UnitOfMeasureConfiguration());
         modelBuilder.ApplyTenantProjection(Schema);
 
-        // D-033: la organización solo existe para un tenant que la suite conoce. Sin borrado en cascada: SSM nunca
-        // borra un tenant, lo cancela.
+        // D-033: la organización solo existe para un tenant que la suite conoce. Sin borrado en cascada: la proyección
+        // de un tenant eliminado se queda con estado DELETED, y sus datos los borra SqlServerTenantDataEraser.
         modelBuilder.Entity<TenantRecord>()
             .HasOne<TenantProjection>()
             .WithMany()
