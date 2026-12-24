@@ -21,9 +21,11 @@ const DAY = 24 * HOUR;
 
 /** Cuándo se intenta, contado desde el primer envío: cada vez más espaciado y hasta las 24 horas. En el servidor llevará además una variación al azar. */
 export const ATTEMPT_OFFSETS: readonly number[] = [0, MINUTE, 5 * MINUTE, 30 * MINUTE, 2 * HOUR, 6 * HOUR, 12 * HOUR, DAY];
+/** Cuánto se espera una respuesta antes de dar el intento por fallido (D-063 de satelite_ssm). */
+export const RESPONSE_TIMEOUT_SECONDS = 15;
 /** Tras estos días sin entregar nada, la conexión se pausa sola. */
 export const FAILING_DAYS = 5;
-/** Lo que sigue valiendo la clave anterior al cambiarla. PADR-SSM-008 pide una ventana sin decir cuánto dura: es una propuesta (G-733). */
+/** Lo que sigue valiendo la clave anterior al cambiarla. (D-063 de satelite_ssm). */
 export const KEY_OVERLAP_HOURS = 24;
 
 const isDelivered = (status: number | null): boolean => status !== null && status >= 200 && status < 300;

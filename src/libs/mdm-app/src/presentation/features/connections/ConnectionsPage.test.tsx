@@ -468,7 +468,7 @@ describe('Conexiones (prototipo de Studio)', () => {
     expect(screen.queryByRole('button', { name: /Entrega/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: /^Webhook/ }));
     await user.click(button(/Entrega/));
-    expect(screen.getByText('MDM reintenta durante 24 horas, cada vez más espaciado.')).toBeInTheDocument();
+    expect(screen.getByText('MDM espera 15 segundos y, si no respondes, reintenta durante 24 horas, cada vez más espaciado.')).toBeInTheDocument();
   });
 
   it('un cambio que no llega en 24 horas queda sin entregar, con sus intentos, y se reenvía', async () => {

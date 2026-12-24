@@ -1,14 +1,14 @@
 import { localized } from '@suite/ui';
-import { FAILING_DAYS, KEY_OVERLAP_HOURS, type Outcome } from '../../../domain/webhook-delivery.ts';
+import { FAILING_DAYS, KEY_OVERLAP_HOURS, RESPONSE_TIMEOUT_SECONDS, type Outcome } from '../../../domain/webhook-delivery.ts';
 
 /** Textos de la entrega por webhook: intentos, cambios sin entregar, pausa automática y claves (Studio de MDM, prototipo). */
 export const WEBHOOK_TEXTS = localized({
   es: {
     promiseTitle: 'Si tu sistema no responde',
     promise: [
-      'MDM reintenta durante 24 horas, cada vez más espaciado.',
+      `MDM espera ${String(RESPONSE_TIMEOUT_SECONDS)} segundos y, si no respondes, reintenta durante 24 horas, cada vez más espaciado.`,
       'Si aun así no llega, el cambio queda en Monitoreo para que lo reenvíes.',
-      `Tras ${String(FAILING_DAYS)} días sin recibir nada, la conexión se pausa sola y te avisamos.`,
+      `Tras ${String(FAILING_DAYS)} días sin recibir nada, la conexión se pausa sola y te avisamos por correo y aquí.`,
     ],
     promiseOk: 'Responde con un código 2xx solo cuando hayas guardado el cambio. Si lo rechazas con un 4xx, no se reintenta, salvo 408 y 429.',
     autoPausedTitle: 'MDM pausó esta conexión',
@@ -46,9 +46,9 @@ export const WEBHOOK_TEXTS = localized({
   en: {
     promiseTitle: 'If your system doesn’t respond',
     promise: [
-      'MDM retries for 24 hours, less and less often.',
+      `MDM waits ${String(RESPONSE_TIMEOUT_SECONDS)} seconds and, if you don’t respond, retries for 24 hours, less and less often.`,
       'If it still doesn’t arrive, the change stays in Monitoring so you can resend it.',
-      `After ${String(FAILING_DAYS)} days without receiving anything, the connection pauses itself and we let you know.`,
+      `After ${String(FAILING_DAYS)} days without receiving anything, the connection pauses itself and we let you know by email and here.`,
     ],
     promiseOk: 'Respond with a 2xx code only once you’ve saved the change. If you reject it with a 4xx, it isn’t retried, except for 408 and 429.',
     autoPausedTitle: 'MDM paused this connection',
