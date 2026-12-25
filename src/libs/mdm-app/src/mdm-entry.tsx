@@ -9,6 +9,7 @@ import { MdmConfigurationContext } from './application/configuration-context.ts'
 import { MdmGrantedScopesContext } from './application/granted-scopes.ts';
 import { MdmSessionContext, createMdmSession, scopeOf, withAccessOverride, withGrantedScopes } from './application/session-context.ts';
 import { MdmGatewayProvider } from './infrastructure/MdmGatewayProvider.tsx';
+import { PartyApiProvider } from './infrastructure/PartyApiProvider.tsx';
 import { createMdmQueryClient } from './infrastructure/query-client.ts';
 import { MdmRoutes } from './presentation/MdmRoutes.tsx';
 import { MdmShell } from './presentation/shell/MdmShell.tsx';
@@ -93,7 +94,7 @@ function MdmProviders({
   return (
     <QueryClientProvider client={queryClient}>
       <MdmGatewayProvider settings={settings} actor={actor} node={node} scope={scope}>
-        {children}
+        <PartyApiProvider node={node}>{children}</PartyApiProvider>
       </MdmGatewayProvider>
     </QueryClientProvider>
   );

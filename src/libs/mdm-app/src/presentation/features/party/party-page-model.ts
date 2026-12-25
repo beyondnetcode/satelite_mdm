@@ -1,6 +1,7 @@
-import type { Establishment, ExternalReference, MdmGateway, Party, PartyBusinessUnit, PartyClassification, PartyContact, PartyIdentifier, PartyRelationship, PartyRole } from '@mdm/contracts';
+import type { Establishment, ExternalReference, MdmGateway, Party, PartyBusinessUnit, PartyClassification, PartyContact, PartyIdentifier, PartyRelationship, PartyRole, PartyRoleType } from '@mdm/contracts';
 import type { MenuItem } from '@suite/ui';
-import type { AssignmentDraft, BusinessUnitTab } from '../../../domain/business-unit-assignment.ts';
+import { businessUnitTab, enablingRoleTypeCodes, type AssignmentDraft, type BusinessUnitTab } from '../../../domain/business-unit-assignment.ts';
+import { limaToday } from '../../../domain/field-rules.ts';
 import type { PartyCommand } from '../../../domain/party-policy.ts';
 import type { MdmAction } from '../../../domain/permissions.ts';
 import type { RoleNames } from '../../common/field-messages.ts';
@@ -174,10 +175,16 @@ export function canSeeContacts(party: Party, can: (action: MdmAction) => boolean
  * «Referencias externas» ya no figura (G-1799, 2026-12-03): el mapeo de códigos con terceros pasa a XMS. Un enlace antiguo a
  * `?seccion=referencias` cae en «Datos generales». La API no cambia hasta el ADR (expand/contract).
  */
-export function shownSection(requested: Section, contactsVisible: boolean, unitsVisible: boolean): Section {
+export function shownSection(requested: Section, contactsVisible: boolean, unitsVisible: boolean, relationshipsVisible = true): Section {
+  if (requested === 'relaciones' && !relationshipsVisible) return 'datos';
   if (requested === 'referencias') return 'datos';
   if (requested === 'contactos' && !contactsVisible) return 'datos';
   return requested === 'unidades-negocio' && !unitsVisible ? 'datos' : requested;
+}
+
+/** Estado de «Unidades de negocio»; `served: false`, sin pestaña: el servidor aún no las sirve (G-741). */
+export function businessUnitTabOf(party: Party, roleTypes: readonly PartyRoleType[], served: boolean): BusinessUnitTab {
+  return served ? businessUnitTab(party, enablingRoleTypeCodes(roleTypes), limaToday()) : { kind: 'hidden' };
 }
 
 /** «Unidades de negocio» tras «Roles» (§9.1), con el contador de las vigentes; solo si la pestaña existe (DA-11). */
@@ -197,6 +204,11 @@ export function businessUnitNotice(tab: BusinessUnitTab, party: Party, roleNames
 /** La pestaña «Contactos» si se ve (sin contador: se cargan al abrirla, P-26). */
 export function contactTab(visible: boolean): ReadonlyArray<{ readonly id: Section; readonly label: string }> {
   return visible ? [{ id: 'contactos', label: S.contacts }] : [];
+}
+
+/** La pestaña «Relaciones» si el servidor las sirve (sin contador: se cargan al abrirla). */
+export function relationshipsTab(visible: boolean): ReadonlyArray<{ readonly id: Section; readonly label: string }> {
+  return visible ? [{ id: 'relaciones', label: S.relationships }] : [];
 }
 
 export const SECTION_HEADINGS: Readonly<Record<Section, (code: string) => string>> = {

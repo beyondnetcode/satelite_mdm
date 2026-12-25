@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
 import { establishmentRowCommands, type EstablishmentFilter, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
@@ -235,6 +236,7 @@ function Detail({
 
 /** Datos del establecimiento y sus referencias externas. */
 function DataList({ partyId, establishment, pairs }: { readonly partyId: string; readonly establishment: Establishment; readonly pairs: ReadonlyArray<readonly [string, ReactNode]> }) {
+  const inPartyApi = useInPartyApiArea();
   return (
       <dl className="grid gap-x-6 gap-y-3 large:grid-cols-2">
         {pairs.map(([term, value]) => (
@@ -243,12 +245,14 @@ function DataList({ partyId, establishment, pairs }: { readonly partyId: string;
             <dd className="text-body-large break-words tabular-nums">{value}</dd>
           </div>
         ))}
-        <div className="flex flex-col gap-1 large:col-span-2">
-          <dt className="text-body-small text-on-surface-variant">{R.establishmentReferences}</dt>
-          <dd>
-            <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />
-          </dd>
-        </div>
+        {!inPartyApi && (
+          <div className="flex flex-col gap-1 large:col-span-2">
+            <dt className="text-body-small text-on-surface-variant">{R.establishmentReferences}</dt>
+            <dd>
+              <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />
+            </dd>
+          </div>
+        )}
       </dl>
   );
 }
@@ -320,6 +324,7 @@ function Cards({
   onOpen,
   ...menu
 }: { readonly partyId: string; readonly items: readonly Establishment[]; readonly kinds: KindNames; readonly onOpen: OpenEstablishment } & Pick<Props, 'availability' | 'onCommand' | 'fillingSites'>) {
+  const inPartyApi = useInPartyApiArea();
   const countryNameOf = useCountryName();
   const [shown, setShown] = useState<string | null>(null);
   return (
@@ -336,7 +341,7 @@ function Cards({
             <span className="text-body-medium text-on-surface-variant tabular-nums">{summaryLine(establishment, kinds)}</span>
             <EstablishmentStatusTags establishment={establishment} />
             <span className="text-body-medium text-on-surface-variant break-words">{addressLine(establishment, countryNameOf)}</span>
-            <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />
+            {!inPartyApi && <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />}
             {fillingSites !== undefined && (
               <>
                 <button

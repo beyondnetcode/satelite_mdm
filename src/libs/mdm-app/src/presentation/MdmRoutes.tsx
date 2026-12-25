@@ -4,6 +4,7 @@ import { useMdmSession } from '../application/session-context.ts';
 import { NoAccess } from './common/NoAccess.tsx';
 import { NotFound } from './common/NotFound.tsx';
 import { localized } from '@suite/ui';
+import { PartyArea } from './PartyArea.tsx';
 import { canOpen, configurationHomePath, mdmHomePath } from './mdm-access.ts';
 import { NEW_ORGANIZATION_PATH, ORGANIZATIONS_PATH, organizationPath } from './mdm-roots.ts';
 import { OrganizationsPage } from './features/organizations/OrganizationsPage.tsx';
@@ -126,16 +127,19 @@ export function MdmRoutes() {
       <Route index element={<MdmHome />} />
       <Route path="organizaciones/*" element={<FormerOrganizationsRedirect />} />
       <Route element={<AreaGuard />}>
-        <Route path="socios-de-negocio" element={<OrganizationsPage />} />
+        {/* Socios de negocio y sus catálogos: con `mdm-api` detrás, leen y escriben en ella (D-074). */}
+        <Route element={<PartyArea />}>
+          <Route path="socios-de-negocio" element={<OrganizationsPage />} />
+          <Route path="socios-de-negocio/nuevo" element={<NewOrganizationPage />} />
+          <Route path="socios-de-negocio/:partyId" element={<PartyPage />} />
+          <Route path="socios-de-negocio/:partyId/:section" element={<PartySectionRedirect />} />
+          <Route path="tipos-de-rol" element={<RoleTypesPage />} />
+          <Route path="tipos-de-documento" element={<IdentifierSchemesPage />} />
+        </Route>
         <Route path="configuracion" element={<ConfigurationHome />} />
         {ConfigurationPage !== null && <Route path="configuracion/comunicacion" element={<ConfigurationPage />} />}
         {ConnectionsPage !== null && <Route path="configuracion/conexiones" element={<ConnectionsPage />} />}
-        <Route path="socios-de-negocio/nuevo" element={<NewOrganizationPage />} />
-        <Route path="socios-de-negocio/:partyId" element={<PartyPage />} />
-        <Route path="socios-de-negocio/:partyId/:section" element={<PartySectionRedirect />} />
-        <Route path="tipos-de-rol" element={<RoleTypesPage />} />
         <Route path="sistemas-externos" element={<ExternalSystemsPage />} />
-        <Route path="tipos-de-documento" element={<IdentifierSchemesPage />} />
         <Route path="tipos-de-relacion" element={<RelationshipKindsPage />} />
         <Route path="tipos-de-contacto" element={<ContactTypesPage />} />
         <Route path="unidades-de-negocio" element={<BusinessUnitsPage />} />

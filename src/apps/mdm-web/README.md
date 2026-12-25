@@ -82,6 +82,15 @@ MDM lo aplica en vivo. Sin `PARTIES_EDIT`, «Nueva organización» queda deshabi
 
 Los datos son los de la especificación común a SSM, UMS y MDM (`src/access-prototype/access-data.ts`). MDM real aún autoriza por sus seis roles fijos, no por funciones de manifiesto ([G-695](../../../GAPS.md)).
 
+## De dónde salen los datos
+
+| Cómo se abre | Socios de negocio, tipos de rol y tipos de documento | Resto de MDM |
+| :--- | :--- | :--- |
+| Con la sesión del gateway (`VITE_MDM_SESSION=gateway`, el entorno local de la suite) | `mdm-api`, por `/api/mdm` | Simulador |
+| Autónomo, con el acceso de prueba o sin credenciales | Simulador | Simulador |
+
+El corte es por área: esas pantallas tienen su propio cliente y su propia caché ([`party-api.ts`](../../libs/mdm-app/src/application/party-api.ts)), así que nunca se juntan datos reales y de ejemplo. Con `mdm-api` no se pinta lo que aún no guarda: contactos, relaciones, unidades de negocio, lugares de llenado, referencias externas y ubicación propia. La ciudad y la región de un establecimiento se escriben como texto, y los dos catálogos son de solo lectura ([G-741](../../../GAPS.md)).
+
 ## Estructura
 
 | Archivo | Qué hace |

@@ -2,6 +2,7 @@ import type { ExternalReference, Party, PartyRelationship } from '@mdm/contracts
 import { DateTime, InlineNotice, LoadError, LoadingBar, Skeleton } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
 import { isKnownActor } from '../../../domain/actor-label.ts';
@@ -95,7 +96,29 @@ function Timeline({ party, events, ...rest }: Omit<Describe, 'party'> & { readon
  * cerrados, relaciones terminadas (R-01) y referencias desvinculadas (X-01) — con un aviso de que el historial
  * completo no está disponible (SU-MDM-11, G-565). No se inventan eventos.
  */
-export function HistoryPanel({ party, roleNames, today }: Props) {
+export function HistoryPanel(props: Props) {
+  // `mdm-api` aún no sirve relaciones ni referencias (G-741): la línea de tiempo sale solo de la ficha.
+  return useInPartyApiArea() ? (
+    <div className="flex flex-col gap-4">
+      <PartialNotice />
+      <HistoryBody {...props} kinds={NO_KINDS} relationships={[]} references={[]} />
+    </div>
+  ) : (
+    <FullHistory {...props} />
+  );
+}
+
+const NO_KINDS: RelationshipKinds = new Map();
+
+function PartialNotice() {
+  return (
+    <InlineNotice severity="info" title={T.partialTitle}>
+      {T.partialBody}
+    </InlineNotice>
+  );
+}
+
+function FullHistory({ party, roleNames, today }: Props) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const relationships = useQuery(mdmQueries.relationships(gateway, role, party.id, false));
@@ -106,9 +129,7 @@ export function HistoryPanel({ party, roleNames, today }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <InlineNotice severity="info" title={T.partialTitle}>
-        {T.partialBody}
-      </InlineNotice>
+      <PartialNotice />
       {failed !== null && (
         // Sin una de las fuentes, la línea de tiempo no se presenta como completa.
         <LoadError subject={T.loadingSubject} error={failed.error} onRetry={() => void Promise.all([relationships.refetch(), references.refetch()])} />

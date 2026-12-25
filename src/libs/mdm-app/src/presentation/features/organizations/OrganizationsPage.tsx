@@ -24,6 +24,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import type { AccessBlock } from '../../../application/access-override.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { MAX_ROLE_FILTER, PAGE_SIZES, appliedOptionsCount, hasFilters, identifierCandidates, nextSort, normalizeRoleFilter, toPartyQuery, toSearchParams, type OrganizationSearch } from '../../../domain/organization-search.ts';
@@ -233,13 +234,14 @@ export function OrganizationsPage() {
   const session = useMdmSession();
   const sizeClass = useWindowSizeClass();
   const compact = sizeClass === 'compact';
-  const { search, update, clear } = useOrganizationSearch();
+  const inPartyApi = useInPartyApiArea();
+  const { search, update, clear } = useOrganizationSearch({ byBusinessUnit: !inPartyApi });
   const roles = useRoleNames();
   // Con los desactivados: una organización puede tener registrado un documento de un tipo ya desactivado (0.7.0).
   const schemes = useQuery(mdmQueries.identifierSchemeNames(gateway));
   const schemeItems = schemes.data?.items ?? [];
-  const units = useQuery(mdmQueries.businessUnits(gateway));
-  const businessUnitOptions = (units.data?.items ?? []).map((unit) => ({ id: unit.code, name: unit.name }));
+  const units = useQuery({ ...mdmQueries.businessUnits(gateway), enabled: !inPartyApi });
+  const businessUnitOptions = inPartyApi ? null : (units.data?.items ?? []).map((unit) => ({ id: unit.code, name: unit.name }));
   // `seq` vuelve a montar el panel en cada apertura: su borrador parte de la búsqueda vigente.
   const [options, setOptions] = useState({ open: false, focusIdentifier: false, seq: 0 });
   const applied = appliedOptionsCount(search);

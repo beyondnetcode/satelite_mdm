@@ -1,5 +1,6 @@
 import {
   MdmGrantedScopesContext,
+  MdmPartyApiContext,
   MdmTenantRegionContext,
   mdmModule,
 } from "@mdm/app";
@@ -29,6 +30,7 @@ import { networkSettingsOf } from "../studio/tenant-configuration.ts";
 import { useTenantBranding } from "../studio/useTenantBranding.ts";
 import { useTenantRegion } from "../studio/useTenantRegion.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
+import { GATEWAY_SESSION_ENABLED } from "../session/gateway-session.ts";
 import { mdmGrantedProfile, withCurrentProfile } from "../session/mdm-session.ts";
 import { useSession } from "../session/SessionContext.tsx";
 import { volverALaSuite } from "../session/salida-al-lanzador.ts";
@@ -205,7 +207,10 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
           {/* Con la sesión del gateway, los scopes que UMS concede acotan lo que el rol permite (G-163 de SSM). */}
           <MdmGrantedScopesContext value={scopes}>
             <MdmTenantRegionContext value={region}>
-              <Entry key={context.currentProfile.profileId} context={context} />
+              {/* Detrás del gateway está `mdm-api`: los socios de negocio son los reales (D-074). */}
+              <MdmPartyApiContext value={GATEWAY_SESSION_ENABLED}>
+                <Entry key={context.currentProfile.profileId} context={context} />
+              </MdmPartyApiContext>
             </MdmTenantRegionContext>
           </MdmGrantedScopesContext>
         </SuiteHeaderContext>

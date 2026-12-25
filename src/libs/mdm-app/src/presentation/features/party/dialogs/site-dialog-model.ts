@@ -1,6 +1,7 @@
 import { hasProblemCode, type EstablishmentInput, type EstablishmentKind, type MdmErrorCode, type OpenEstablishmentRequest, type Place } from '@mdm/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../../application/party-api.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
 import {
   ESTABLISHMENT_DRAFT_FIELDS,
@@ -137,7 +138,9 @@ function legacyUbigeo(address: SiteRecord['address']): string | null {
 export function useLegacySuggestion(mode: EstablishmentDialogMode): { readonly suggestion: LegacySuggestion; readonly pending: boolean } {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
-  const ubigeo = mode.kind === 'edit' ? legacyUbigeo(mode.establishment.address) : null;
+  // En el área de `mdm-api` no se propone un lugar: aún no lo guarda (G-741).
+  const inPartyApi = useInPartyApiArea();
+  const ubigeo = mode.kind === 'edit' && !inPartyApi ? legacyUbigeo(mode.establishment.address) : null;
   const resolved = useQuery({
     queryKey: ['mdm', role, 'geo', 'resolve', UBIGEO_SCHEME, ubigeo],
     queryFn: ({ signal }) => gateway.resolvePlace({ scheme: UBIGEO_SCHEME, value: ubigeo ?? '', asOf: null }, { signal }),

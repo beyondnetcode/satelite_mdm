@@ -2,6 +2,7 @@ import type { Establishment, Party, PartyClassification } from '@mdm/contracts';
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { findActivePrincipal } from '../../../domain/establishment-form.ts';
 import { locationPathText } from '../../../domain/location-form.ts';
 import { organizationCountryOf } from '../../../domain/party-policy.ts';
@@ -139,6 +140,7 @@ export function GeneralDataPanel({
   readonly classify?: SectionAction | null;
   readonly onEndClassification?: ((classification: PartyClassification, trigger: HTMLElement) => void) | null;
 }) {
+  const inPartyApi = useInPartyApiArea();
   return (
     <div className="flex flex-col gap-6">
       <dl className="grid max-w-210 gap-4 expanded:grid-cols-2">
@@ -165,7 +167,7 @@ export function GeneralDataPanel({
         </Field>
       </dl>
       <ClassificationSection classifications={party.classifications} classify={classify} onEnd={onEndClassification} />
-      <LocationSection location={party.location} edit={editLocation} />
+      {!inPartyApi && <LocationSection location={party.location} edit={editLocation} />}
     </div>
   );
 }

@@ -1,0 +1,55 @@
+import type { MdmGateway } from '@mdm/contracts';
+import type { QueryClient } from '@tanstack/react-query';
+import { createContext, use } from 'react';
+import type { MdmAction } from '../domain/permissions.ts';
+import type { MdmSession } from './session-context.ts';
+
+/*
+ * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio; el resto de MDM sigue en el simulador.
+ * El corte es por ÁREA, no por operación: las pantallas de socios y sus dos catálogos (tipos de rol y de documento) hablan solo
+ * con la API, con su propia caché, y las demás solo con el simulador. Así ninguna pantalla junta datos reales y de ejemplo.
+ */
+
+/** Lo entrega el anfitrión: hay sesión del gateway de la suite y, detrás, `mdm-api`. */
+export const MdmPartyApiContext = createContext(false);
+
+/** Con qué se atiende el área de socios: el cliente de `mdm-api` y su caché, aparte de la del simulador. */
+export interface PartyAreaData {
+  readonly gateway: MdmGateway;
+  readonly queryClient: QueryClient;
+}
+
+/** `null`: los socios salen del mismo origen que el resto de MDM. */
+export const PartyAreaDataContext = createContext<PartyAreaData | null>(null);
+
+/** `true` solo dentro del área de socios atendida por `mdm-api`. */
+export const InPartyApiAreaContext = createContext(false);
+
+/**
+ * ¿Esta pantalla lee de `mdm-api`? Entonces no pinta lo que la API aún no guarda (G-741): contactos, relaciones, unidades de
+ * negocio, lugares de llenado, referencias externas, ubicación propia y el lugar de Geografía de una dirección.
+ */
+export function useInPartyApiArea(): boolean {
+  return use(InPartyApiAreaContext);
+}
+
+/** Acciones cuya operación `mdm-api` aún no sirve: en el área de socios no se ofrecen, tenga el rol que tenga la persona. */
+const NOT_SERVED: ReadonlySet<MdmAction> = new Set<MdmAction>([
+  'contact.read',
+  'contact.maintain',
+  'relationship.maintain',
+  'externalReference.maintain',
+  'businessUnit.assign',
+  'fillingSite.maintain',
+  'roleType.maintain',
+  'identifierScheme.maintain',
+]);
+
+/** La misma sesión, sin las acciones que `mdm-api` aún no sirve. */
+export function withServedActions(session: MdmSession): MdmSession {
+  return {
+    ...session,
+    can: (action) => !NOT_SERVED.has(action) && session.can(action),
+    blockOf: (action) => (NOT_SERVED.has(action) ? null : session.blockOf(action)),
+  };
+}
