@@ -13,6 +13,7 @@
     "typecheck:all": "nx run-many -t typecheck",
     "lint:all": "nx run-many -t lint",
     "dev:mdm-web": "nx run mdm-web:serve",
+    "dev:mdm-web:directo": "VITE_MDM_DEV_USER=${VITE_MDM_DEV_USER:-jorge.paredes} nx run mdm-web:serve",
     "tokens:generate": "node libs/ui-tokens/scripts/build-tokens.mjs",
     "tokens:check": "node libs/ui-tokens/scripts/build-tokens.mjs --check",
     "bundle:check": "node ../scripts/presupuesto-bundle.mjs",

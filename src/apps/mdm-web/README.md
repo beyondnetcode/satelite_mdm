@@ -39,6 +39,15 @@ Cada persona es de un tenant, con el mismo usuario que en la suite ([D-056](../.
 | `GLORIA` | `elena.castro`, `miguel.flores`, `martin.quispe` | Ídem | Ídem |
 | `RANSA` | `natalia.cruz` | Como `gabriela.rios` | Callao |
 
+### Entrar sin pantalla de acceso (desarrollo)
+
+```bash
+npm run dev:mdm-web:directo                                  # entra como jorge.paredes (Responsable de MDM, DOUKAST)
+VITE_MDM_DEV_USER=carlos.vega npm run dev:mdm-web:directo    # o como otra persona de la tabla
+```
+
+Solo funciona en el servidor de desarrollo; ningún build lo incluye. Al cerrar sesión se ve el acceso de siempre, para cambiar de persona; al recargar sin haber elegido otra, vuelve a entrar solo.
+
 ## Organización desde la suite y sede
 
 El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/organizaciones?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas en el acceso (`DEMO` solo tiene las del [prototipo de niveles de acceso](#prototipo-niveles-de-acceso-con-ums)). No es un inicio de sesión único ([G-663](../../../GAPS.md)).

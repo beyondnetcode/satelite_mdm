@@ -1,5 +1,6 @@
 import type { SignInTenant, SuiteSession } from '@suite/contracts';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { devSession } from './dev-entry.ts';
 import { GATEWAY_SESSION_ENABLED, readGatewaySession, signOutOfGateway } from './gateway-session.ts';
 import { createMdmSession, readSession, withCurrentProfile, writeSession, type MdmTestUser } from './mdm-session.ts';
 import { MOCK_ACCESS_ENABLED } from './mock-access.ts';
@@ -36,7 +37,7 @@ const Context = createContext<Session | null>(null);
 export function SessionProvider({ children }: { readonly children: ReactNode }) {
   // Sin acceso de prueba en el build (G-669), una sesión mock guardada no se acepta: nadie la pudo emitir.
   const [session, setSession] = useState(() =>
-    !GATEWAY_SESSION_ENABLED && MOCK_ACCESS_ENABLED ? readSession(globalThis.sessionStorage) : null,
+    !GATEWAY_SESSION_ENABLED && MOCK_ACCESS_ENABLED ? (readSession(globalThis.sessionStorage) ?? devSession()) : null,
   );
   const [status, setStatus] = useState<SessionStatus>(GATEWAY_SESSION_ENABLED ? 'loading' : 'ready');
   const [scopes, setScopes] = useState<readonly string[] | null>(null);
