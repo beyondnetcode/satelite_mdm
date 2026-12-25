@@ -20,7 +20,7 @@ async function toggleUms(user: User, panel: HTMLElement) {
   await user.click(within(panel).getByRole('switch', { name: 'UMS contratado' }));
 }
 
-describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token', () => {
+describe('prototipo «niveles de acceso»: MDM consulta al UMS del tenant y suma los roles en la sede del filtro', () => {
   beforeEach(() => {
     globalThis.sessionStorage.clear();
     globalThis.localStorage.clear();
@@ -30,43 +30,39 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
     globalThis.history.replaceState(null, '', '/');
   });
 
-  it('Bruno en Callao sin UMS: el token trae VIEWER, sin permisos, y «Nuevo socio de negocio» queda deshabilitada con el motivo', async () => {
+  it('Ana en «Todas las sedes» sin UMS: el token no lleva rol ni sede, MDM no consulta y le abre todo', async () => {
     const user = userEvent.setup();
     const panel = await startPrototype(user);
 
-    expect(JSON.parse(tokenText(panel))).toEqual({
-      aud: 'mdm-api',
-      tenant_id: '4b7e2c1a-9d3f-4e8b-a6c5-1f2e3d4c5b6a',
-      sub: 'u-bruno',
-      name: 'Bruno Díaz',
-      role: 'VIEWER',
-      branch_id: 'sede-callao',
-    });
+    expect(JSON.parse(tokenText(panel))).toEqual({ aud: 'mdm-api', tenant_id: '4b7e2c1a-9d3f-4e8b-a6c5-1f2e3d4c5b6a', sub: 'u-ana', name: 'Ana Torres' });
     expect(within(panel).getByRole('switch', { name: 'UMS contratado' })).toHaveAttribute('aria-checked', 'false');
-    expect(within(panel).getByRole('list', { name: 'Funciones del manifiesto de MDM' })).toHaveTextContent(/Consultar Parties/u);
+    expect(within(panel).getByRole('combobox', { name: 'Sede' })).toHaveValue('todas');
+    expect(within(panel).getByText('Sin UMS contratado, MDM no consulta: aplica el rol predeterminado.')).toBeInTheDocument();
+    expect(within(panel).getByRole('heading', { name: 'Lo que MDM concede en Todas las sedes' })).toBeInTheDocument();
 
-    const register = await screen.findByRole('button', { name: 'Nuevo socio de negocio' });
-    expect(register).toHaveAttribute('aria-disabled', 'true');
-    expect(register).toHaveAccessibleDescription(/^Tu rol en Callao, Consulta \(VIEWER\), no incluye «Crear y editar Parties» \(PARTIES_EDIT\)\./u);
+    await user.click(within(panel).getByRole('link', { name: 'Ir a las sedes de Demo Logística' }));
+    expect(await screen.findByRole('button', { name: 'Abrir sede' })).not.toHaveAttribute('aria-disabled');
   });
 
-  it('Bruno con UMS edita las sedes (Analista de sedes); sin UMS, «Abrir sede» queda deshabilitada con el motivo', async () => {
+  it('Bruno: sin UMS, MDM suspendido; con UMS, suma Consulta y Analista de sedes y edita sedes en Callao, no en «Todas»', async () => {
     const user = userEvent.setup();
     const panel = await startPrototype(user);
+    await user.selectOptions(within(panel).getByRole('combobox', { name: 'Persona' }), 'u-bruno');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Bruno Díaz no tiene acceso a MDM' })).toBeInTheDocument();
+    expect(screen.getByText(/sus asignaciones de MDM quedaron suspendidas/u)).toBeInTheDocument();
+    expect(within(panel).getAllByText('Suspendida')).toHaveLength(2);
 
     await toggleUms(user, panel);
-    expect(JSON.parse(tokenText(panel))).toMatchObject({ role: 'tr-analista-sedes', branch_id: 'sede-callao' });
-    expect(within(panel).getByText('Rol propio del tenant, proyectado desde UMS')).toBeInTheDocument();
+    expect(JSON.parse(tokenText(panel))).toEqual(expect.not.objectContaining({ role: expect.anything() as unknown }));
+    expect(within(panel).getByText('MDM pregunta: asignaciones de (DEMO, u-bruno, MDM)')).toBeInTheDocument();
+    expect(within(panel).getByText('Consulta + Analista de sedes', { selector: 'p' })).toBeInTheDocument();
 
     await user.click(within(panel).getByRole('link', { name: 'Ir a las sedes de Demo Logística' }));
     const open = await screen.findByRole('button', { name: 'Abrir sede' });
-    expect(open).not.toHaveAttribute('aria-disabled');
-    expect(await screen.findByText('Lima Centro', { selector: 'td *, td, th *, th, p, span' })).toBeInTheDocument();
+    await waitFor(() => expect(open).toHaveAccessibleDescription(/^Tus roles en Todas las sedes \(Consulta \+ Analista de sedes\) no incluyen «Editar sedes»/u));
 
-    await toggleUms(user, panel);
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir sede' })).toHaveAttribute('aria-disabled', 'true'));
-    expect(screen.getByRole('button', { name: 'Abrir sede' })).toHaveAccessibleDescription(/no incluye «Editar sedes» \(BRANCHES_EDIT\)/u);
-    expect(within(panel).getByText('Suspendida')).toBeInTheDocument();
+    await user.selectOptions(within(panel).getByRole('combobox', { name: 'Sede' }), 'sede-callao');
+    expect(await screen.findByRole('button', { name: 'Abrir sede' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('Carla en Paita con UMS es Auditor: consulta Parties sin poder crearlas', async () => {
@@ -75,12 +71,19 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
 
     await user.selectOptions(within(panel).getByRole('combobox', { name: 'Persona' }), 'u-carla');
     await user.selectOptions(within(panel).getByRole('combobox', { name: 'Sede' }), 'sede-paita');
-    expect(JSON.parse(tokenText(panel))).toMatchObject({ sub: 'u-carla', role: 'VIEWER', branch_id: 'sede-paita' });
-
     await toggleUms(user, panel);
-    expect(JSON.parse(tokenText(panel))).toMatchObject({ role: 'tr-auditor', branch_id: 'sede-paita' });
+    expect(JSON.parse(tokenText(panel))).toEqual({ aud: 'mdm-api', tenant_id: '4b7e2c1a-9d3f-4e8b-a6c5-1f2e3d4c5b6a', sub: 'u-carla', name: 'Carla Ruiz' });
     const register = await screen.findByRole('button', { name: 'Nuevo socio de negocio' });
-    await waitFor(() => expect(register).toHaveAccessibleDescription(/^Tu rol en Paita, Auditor \(tr-auditor\), no incluye «Crear y editar Parties»/u));
+    await waitFor(() => expect(register).toHaveAccessibleDescription(/^Tus roles en Paita \(Auditor\) no incluyen «Crear y editar Parties»/u));
+  });
+
+  it('si el UMS del tenant no responde, MDM deniega', async () => {
+    const user = userEvent.setup();
+    const panel = await startPrototype(user);
+    await toggleUms(user, panel);
+    await user.click(within(panel).getByRole('switch', { name: 'El UMS del tenant no responde (simulado)' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ana Torres no tiene acceso a MDM' })).toBeInTheDocument();
+    expect(screen.getByText(/El UMS del tenant no responde y no hay caché vigente/u)).toBeInTheDocument();
   });
 
   it('Diego no tiene acceso a MDM: no hay token y MDM no se monta', async () => {
@@ -89,7 +92,7 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
 
     await user.selectOptions(within(panel).getByRole('combobox', { name: 'Persona' }), 'u-diego');
     expect(await screen.findByRole('heading', { level: 1, name: 'Diego Paz no tiene acceso a MDM' })).toBeInTheDocument();
-    expect(within(panel).getByText(/UMS no emite token de MDM para Diego Paz/u)).toBeInTheDocument();
+    expect(within(panel).getByText(/no emite token de MDM para Diego Paz/u)).toBeInTheDocument();
     expect(within(panel).getByRole('combobox', { name: 'Sede' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Nuevo socio de negocio' })).not.toBeInTheDocument();
   });

@@ -58,27 +58,30 @@ Quien tiene perfil en varias sedes elige la sede en el acceso y la cambia despu�
 
 ## Prototipo: niveles de acceso con UMS
 
-Simula cómo MDM aplica el **rol y la sede del token** en el modelo de acceso en dos niveles de la suite (PADR-SSM-005 y PADR-SSM-002, borradores de `satelite_ssm`): el nivel base, que se administra desde la consola de SSM con la UMS de plataforma incluida para todo tenant, y el granular, que se contrata como la aplicación UMS. Es solo front y todo simulado. Solo existe con el acceso de prueba: el build de producción no lo incluye y `scripts/build-seguro.mjs` lo comprueba en `dist/`.
+Simula cómo MDM aplica el modelo final de acceso de la suite (`AA-SSM-004` v1.0.0, D-030 de `satelite_ssm`): el token solo dice quién es la persona y de qué tenant; los roles los responde el UMS del tenant, si lo contrató. Es solo front y todo simulado. Solo existe con el acceso de prueba: el build de producción no lo incluye y `scripts/build-seguro.mjs` lo comprueba en `dist/`.
 
 ```bash
 npm run dev:mdm-web -- --port 4233        # http://127.0.0.1:4233/acceso → «Probar el prototipo»
 ```
 
-«Probar el prototipo» entra al tenant `DEMO` (Demo Logística) como Bruno Díaz en Callao, sin UMS. El panel «Mi acceso en MDM (simulado)», a la derecha (en pantallas compactas, un diálogo), elige persona y sede, activa «UMS contratado» y muestra:
+«Probar el prototipo» entra al tenant `DEMO` (Demo Logística) como Ana Torres en «Todas las sedes», sin UMS. El panel «Mi acceso en MDM (simulado)», a la derecha (en pantallas compactas, un diálogo), elige persona y sede, activa «UMS contratado» o simula que el UMS del tenant no responde, y muestra:
 
-- el token simulado (`aud`, `tenant_id`, `sub`, `name`, `role` y `branch_id`), sin permisos;
-- las funciones que MDM concede a ese rol, con los roles de serie del manifiesto (`VIEWER`, `EDITOR` y `ADMIN`) y los propios del tenant (`tr-analista-sedes` y `tr-auditor`);
-- el rol del token en cada sede y las asignaciones del nivel granular, suspendidas sin UMS.
+- el token simulado (`aud`, `tenant_id`, `sub` y `name`), sin rol, sede ni permisos;
+- la consulta al UMS del tenant y lo que responde;
+- las funciones que MDM concede con la suma de roles, y los roles que valen en cada sede. La sede no filtra los datos: MDM segmenta solo por tenant (D-059).
 
-MDM lo aplica en vivo. Sin `PARTIES_EDIT`, «Nueva organización» queda deshabilitado; sin `BRANCHES_EDIT`, también «Abrir sede» y las órdenes de cada sede de Demo Logística. El motivo y qué hacer van en el tooltip. El menú solo ofrece lo que el rol deja leer.
+MDM lo aplica en vivo. Sin `PARTIES_EDIT`, «Nuevo socio de negocio» queda deshabilitado; sin `BRANCHES_EDIT`, también «Abrir sede» y las órdenes de cada sede de Demo Logística. El motivo y qué hacer van en el tooltip. El menú solo ofrece lo que el rol deja leer.
 
-| Persona · sede | Sin UMS | Con UMS |
+| Persona | Sin UMS | Con UMS |
 | :--- | :--- | :--- |
-| Bruno · Callao | `VIEWER` | `tr-analista-sedes` |
-| Carla · Lima Centro | `VIEWER` | `EDITOR` |
-| Carla · Paita | `VIEWER` | `tr-auditor` |
-| Ana · cualquier sede | `VIEWER` | `ADMIN` |
-| Diego | sin acceso | sin acceso |
+| Ana | Todo MDM (`OPERATOR`, el predeterminado) | Todo MDM: no tiene asignaciones |
+| Bruno | Suspendido | `VIEWER` en todo el tenant y `tr-analista-sedes` en Callao |
+| Carla | Suspendida | `EDITOR` en Lima Centro y `tr-auditor` en Paita |
+| Diego | Sin acceso | Sin acceso |
+
+Sin UMS, quien tenía asignaciones queda suspendido: el rol predeterminado le daría más de lo que tenía. Con UMS, si no responde, MDM deniega.
+
+Si el servidor de desarrollo de la shell de SSM responde, los roles, las asignaciones y la contratación salen de su consola de UMS. La dirección se cambia con `VITE_PROTO_UMS_TENANT_URL`.
 
 Los datos son los de la especificación común a SSM, UMS y MDM (`src/access-prototype/access-data.ts`). MDM real aún autoriza por sus seis roles fijos, no por funciones de manifiesto ([G-695](../../../GAPS.md)).
 

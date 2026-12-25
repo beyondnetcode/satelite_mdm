@@ -5,15 +5,16 @@ import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { MdmHost } from '../app/MdmHost.tsx';
 import { useSession } from '../session/SessionContext.tsx';
 import type { DemoPerson } from './access-data.ts';
-import { accessFor } from './access-model.ts';
+import { accessFor, entryOf, opensMdm, type MdmEntry } from './access-model.ts';
+import { useTenantUms } from './tenant-ums-feed.ts';
 import { AccessPanel } from './AccessPanel.tsx';
 import { demoStore } from './demo-store.ts';
 import {
   PROTOTYPE_SYSTEM,
+  branchFilterOf,
   prototypePersonOf,
   prototypeSession,
   readSettings,
-  tokenOf,
   writeSettings,
   type PrototypeChoice,
   type PrototypeSettings,
@@ -22,7 +23,7 @@ import { ACCESS_TEXTS as T } from './texts.ts';
 
 /**
  * Rol de MDM con el que se monta la entrada: el que el simulador deja escribir. Lo que cada pantalla OFRECE lo decide el acceso
- * simulado (rol del token → funciones → acciones), no este rol.
+ * simulado (roles del UMS del tenant o predeterminado → funciones → acciones), no este rol.
  */
 const ENTRY_ROLE = 'RESPONSABLE_MDM';
 
@@ -40,14 +41,14 @@ function usePrototypeSettings(): readonly [PrototypeSettings, (patch: Partial<Pr
   return [settings, update];
 }
 
-/** Lo que ve quien no tiene MDM en su nivel base (Diego): UMS no emite token, así que MDM no se monta. */
-function NoMdmAccess({ person, onOpen }: { readonly person: DemoPerson; readonly onOpen: (() => void) | null }) {
+/** Lo que ve quien no entra a MDM: sin MDM en el nivel base (Diego), MDM suspendido al dejar UMS o el UMS del tenant caído. */
+function NoMdmAccess({ person, entry, onOpen }: { readonly person: DemoPerson; readonly entry: Exclude<MdmEntry, { kind: 'open' | 'roles' }>; readonly onOpen: (() => void) | null }) {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-surface p-6">
       <div className="flex max-w-lg flex-col items-start gap-4">
         <Icon name="lock" className="size-10 text-on-surface-variant" />
         <h1 className="text-headline-small">{T.noAccessTitle(person.fullName)}</h1>
-        <p className="text-body-large text-on-surface-variant">{T.noAccessBody}</p>
+        <p className="text-body-large text-on-surface-variant">{T.noAccessBody[entry.kind]}</p>
         <p className="text-body-medium">{T.noAccessExit}</p>
         {onOpen !== null && (
           <Button variant="tonal" icon="tune" onClick={onOpen}>
@@ -103,31 +104,37 @@ function CompactPanel({ open, onToggle, children }: { readonly open: boolean; re
 }
 
 /**
- * ANFITRIÓN DEL PROTOTIPO «niveles de acceso» (PADR-SSM-005, borrador). Solo en modo simulado y en un chunk perezoso: ningún build
- * de producción lo incluye. Monta MDM como siempre (`MdmHost`) con tres añadidos: el acceso simulado deducido del token de la sesión
- * (rol y sede → funciones → acciones de las pantallas), el almacén del tenant DEMO y el panel «Mi acceso en MDM (simulado)».
+ * ANFITRIÓN DEL PROTOTIPO «niveles de acceso» (AA-SSM-004 v1.0.0). Solo en modo simulado y en un chunk perezoso: ningún build de
+ * producción lo incluye. Monta MDM como siempre (`MdmHost`) con tres añadidos: el acceso simulado (contratación de UMS → consulta al
+ * UMS del tenant → suma de roles en la sede del filtro → acciones de las pantallas), el almacén del tenant DEMO y el panel «Mi acceso
+ * en MDM (simulado)».
  */
 export default function AccessPrototypeHost({ session, search }: { readonly session: SuiteSession; readonly search: string }) {
   const { openSession, signOut } = useSession();
   const [settings, update] = usePrototypeSettings();
   const compact = useWindowSizeClass() === 'compact';
   const titleId = useId();
-  const token = useMemo(() => tokenOf(session), [session]);
-  const access = useMemo(() => (token === null ? null : accessFor(token)), [token]);
-  const [testData] = useState(() => ({ store: demoStore() }));
   const person = prototypePersonOf(session);
+  const branchId = branchFilterOf(session);
+  // Con la consola de UMS de SSM conectada, la contratación de UMS es la que decidió SSM; sin ella, el interruptor del panel.
+  const ums = useTenantUms();
+  const umsContracted = ums.umsContracted ?? settings.umsContracted;
+  const { umsDown } = settings;
+  const entry = useMemo<MdmEntry>(() => (person === undefined ? { kind: 'noLaunch' } : entryOf(person, { umsContracted, umsDown, ums })), [person, umsContracted, umsDown, ums]);
+  const access = useMemo(() => (opensMdm(entry) ? accessFor(entry, branchId, ums.roles) : null), [entry, branchId, ums]);
+  const [testData] = useState(() => ({ store: demoStore() }));
   if (person === undefined) return null;
   const setOpen = (panelOpen: boolean) => update({ panelOpen });
-  const choose = (choice: PrototypeChoice) => {
-    if (choice.umsContracted !== settings.umsContracted) update({ umsContracted: choice.umsContracted });
-    openSession(prototypeSession(choice));
-  };
+  const choose = (choice: PrototypeChoice) => openSession(prototypeSession(choice));
   const panel = (
     <AccessPanel
       person={person}
-      token={token}
-      umsContracted={settings.umsContracted}
+      entry={entry}
+      branchId={branchId}
+      settings={{ ...settings, umsContracted }}
+      ums={ums}
       onChoose={choose}
+      onSettings={update}
       onClose={() => setOpen(false)}
       onSignOut={() => void signOut()}
       titleId={titleId}
@@ -139,10 +146,11 @@ export default function AccessPrototypeHost({ session, search }: { readonly sess
       <MdmAccessOverrideContext value={access}>
         <div className="flex min-h-dvh bg-surface-container">
           <div className="min-w-0 flex-1">
-            {access === null ? (
-              <NoMdmAccess person={person} onOpen={settings.panelOpen ? null : () => setOpen(true)} />
+            {opensMdm(entry) ? (
+              // `key`: MDM vuelve a montarse cuando cambian los roles que aplica, igual que al cambiar de sede.
+              <MdmHost key={`${entry.kind}|${String(umsContracted)}|${ums.publishedAt ?? 'seed'}`} session={session} search={search} system={PROTOTYPE_SYSTEM} entryRole={ENTRY_ROLE} />
             ) : (
-              <MdmHost session={session} search={search} system={PROTOTYPE_SYSTEM} entryRole={ENTRY_ROLE} />
+              <NoMdmAccess person={person} entry={entry} onOpen={settings.panelOpen ? null : () => setOpen(true)} />
             )}
           </div>
           {!compact && (
