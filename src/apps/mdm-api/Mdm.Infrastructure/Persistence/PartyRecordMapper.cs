@@ -1,0 +1,146 @@
+using Mdm.Domain.Parties;
+using Mdm.Infrastructure.Persistence.Records;
+using Unimar.Shells.Net.Ddd;
+
+namespace Mdm.Infrastructure.Persistence;
+
+/// <summary>Traducción entre el agregado Party y sus filas.</summary>
+internal static class PartyRecordMapper
+{
+    public static Party ToParty(PartyRecord record) => Party.Load(new PartySnapshot(
+        record.Id, Of<PartyType>(record.TypeId), record.Code, new PartyNames(record.LegalName, record.TradeName), Of<PartyStatus>(record.StatusId))
+    {
+        Audit = AuditMapper.ToProps(record),
+        Version = record.Version,
+        Identifiers = [.. record.Identifiers.OrderByDescending(i => i.IsPrimary).ThenBy(i => i.ValidFrom).ThenBy(i => i.Id)
+            .Select(i => new PartyIdentifier(i.Id, new IdentifierKey(i.CountryCode, i.SchemeCode, i.Value), i.IsPrimary, ValidityOf(i)))],
+        Roles = [.. record.Roles.OrderBy(r => r.ValidFrom).ThenBy(r => r.RoleTypeCode, StringComparer.Ordinal).ThenBy(r => r.Id)
+            .Select(r => new PartyRole(r.Id, r.RoleTypeCode, Of<PartyRoleStatus>(r.StatusId), ValidityOf(r), r.CompanyPartyId))],
+        Classifications = [.. record.Classifications.OrderBy(c => c.SchemeCode, StringComparer.Ordinal).ThenBy(c => c.ValidFrom)
+            .Select(c => new PartyClassification(c.Id, c.SchemeCode, c.ValueCode, ValidityOf(c)))],
+        Establishments = [.. record.Establishments.OrderBy(e => e.Code, StringComparer.Ordinal).Select(ToEstablishment)],
+    });
+
+    /// <summary>Vuelca el agregado sobre su fila, nueva o rastreada: EF emite solo lo que cambió.</summary>
+    public static void Apply(Party party, PartyRecord record)
+    {
+        record.TypeId = (byte)party.Type.Id;
+        record.Code = party.Code.GetValue();
+        record.LegalName = party.Names.LegalName;
+        record.TradeName = party.Names.TradeName;
+        record.StatusId = (byte)party.Status.Id;
+        record.Version = party.Version;
+        AuditMapper.Apply(party.Audit.GetValue(), record);
+
+        foreach (var item in party.Identifiers)
+        {
+            var row = RowOf(record.Identifiers, item.Id, record);
+            (row.CountryCode, row.SchemeCode, row.Value) = item.Key;
+            row.IsPrimary = item.IsPrimary;
+            SetValidity(row, item.Validity);
+        }
+
+        foreach (var item in party.Roles)
+        {
+            var row = RowOf(record.Roles, item.Id, record);
+            row.RoleTypeCode = item.RoleTypeCode;
+            row.StatusId = (byte)item.Status.Id;
+            row.CompanyPartyId = item.CompanyPartyId;
+            SetValidity(row, item.Validity);
+        }
+
+        foreach (var item in party.Classifications)
+        {
+            var row = RowOf(record.Classifications, item.Id, record);
+            row.SchemeCode = item.SchemeCode;
+            row.ValueCode = item.Value;
+            SetValidity(row, item.Validity);
+        }
+
+        foreach (var item in party.Establishments)
+        {
+            Apply(item, RowOf(record.Establishments, item.Id, record));
+        }
+    }
+
+    private static void Apply(Establishment item, EstablishmentRecord row)
+    {
+        var (kind, name, address) = item.Data;
+        row.Code = item.Code;
+        row.KindCode = kind;
+        row.Name = name;
+        row.TaxEstablishmentCode = item.Data.TaxEstablishmentCode;
+        row.IsPrincipal = item.Data.IsPrincipal;
+        row.IsActive = item.IsActive;
+        row.IsClosed = item.IsClosed;
+        row.ClosedAt = item.Closure?.At;
+        row.ClosedBy = item.Closure?.By;
+        row.AddressLine1 = address.Line1;
+        row.AddressLine2 = address.Line2;
+        row.AddressCountryCode = address.CountryCode;
+        row.Ubigeo = address.Ubigeo;
+        row.Department = address.Department;
+        row.Province = address.Province;
+        row.District = address.District;
+        row.PostalCode = address.PostalCode;
+        row.AddressReference = address.Reference;
+
+        row.Purposes.RemoveAll(p => item.Purposes.All(kept => kept.Purpose.Id != p.PurposeId));
+        foreach (var purpose in item.Purposes)
+        {
+            var current = row.Purposes.Find(p => p.PurposeId == purpose.Purpose.Id);
+            if (current is null)
+            {
+                current = new EstablishmentPurposeRecord { EstablishmentId = row.Id, PurposeId = (byte)purpose.Purpose.Id, TenantId = row.TenantId };
+                row.Purposes.Add(current);
+            }
+
+            current.IsDefault = purpose.IsDefault;
+        }
+    }
+
+    private static Establishment ToEstablishment(EstablishmentRecord row) => new(
+        row.Id,
+        row.Code,
+        new EstablishmentData(row.KindCode, row.Name, new PostalAddress(row.AddressLine1, row.AddressCountryCode)
+        {
+            Line2 = row.AddressLine2,
+            Ubigeo = row.Ubigeo,
+            Department = row.Department,
+            Province = row.Province,
+            District = row.District,
+            PostalCode = row.PostalCode,
+            Reference = row.AddressReference,
+        })
+        {
+            TaxEstablishmentCode = row.TaxEstablishmentCode,
+            IsPrincipal = row.IsPrincipal,
+            Purposes = [.. row.Purposes.OrderBy(p => p.PurposeId).Select(p => new EstablishmentPurpose(Of<AddressPurpose>(p.PurposeId), p.IsDefault))],
+        },
+        row.IsActive)
+    {
+        Closure = row.IsClosed ? new EstablishmentClosure(row.ClosedAt!.Value, row.ClosedBy ?? string.Empty) : null,
+    };
+
+    /// <summary>La fila de esa parte; si no existe, la crea con el mismo tenant que su Party.</summary>
+    private static T RowOf<T>(List<T> rows, Guid id, PartyRecord owner)
+        where T : PartyPartRecord, new()
+    {
+        var row = rows.Find(r => r.Id == id);
+        if (row is null)
+        {
+            row = new T { Id = id, TenantId = owner.TenantId, PartyId = owner.Id };
+            rows.Add(row);
+        }
+
+        return row;
+    }
+
+    private static Validity ValidityOf(DatedPartRecord row) => new(row.ValidFrom, row.ValidTo);
+
+    private static void SetValidity(DatedPartRecord row, Validity validity) => (row.ValidFrom, row.ValidTo) = validity;
+
+    private static T Of<T>(byte id)
+        where T : DomainEnumeration =>
+        DomainEnumeration.FromValue<T>(id) ?? throw new InvalidOperationException($"Identificador {id} desconocido en {typeof(T).Name}.");
+}

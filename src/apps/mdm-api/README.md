@@ -1,12 +1,13 @@
 # mdm-api — servicio .NET de MDM
 
-Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, con Clean Architecture y Minimal APIs. Hoy implementa el CRUD del **maestro de organización (`Tenant`) y sede (`Branch`)**, autorizado por [D-031](../../../DECISIONS.md#decisiones-locales).
+Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, con Clean Architecture y Minimal APIs. Hoy implementa el CRUD del **maestro de organización (`Tenant`) y sede (`Branch`)**, autorizado por [D-031](../../../DECISIONS.md#decisiones-locales), y el núcleo del **socio de negocio (`Party`)**, autorizado por [D-074](../../../DECISIONS.md#decisiones-locales).
 
-> **Repositorio propio.** MDM es un sistema propio de la suite y desde [D-051](../../../DECISIONS.md#decisiones-locales) vive en su satélite, `satelite_mdm`, conforme a ADR-0099 D2; el alojamiento provisional de [D-027](../../../DECISIONS.md#decisiones-locales) terminó ([G-257](../../../GAPS.md), cerrado). D-031 cubre solo Tenant y Branch; otra lógica de negocio espera al ADR del modelo Party ([G-554](../../../GAPS.md), [G-552](../../../GAPS.md)).
+> **Repositorio propio.** MDM es un sistema propio de la suite y desde [D-051](../../../DECISIONS.md#decisiones-locales) vive en su satélite, `satelite_mdm`, conforme a ADR-0099 D2; el alojamiento provisional de [D-027](../../../DECISIONS.md#decisiones-locales) terminó ([G-257](../../../GAPS.md), cerrado). `Party` convive con `Tenant` y `Branch`, sin enlace entre ellos, hasta que estos se retiren ([G-552](../../../GAPS-backlog.md)).
 
 ## Estado
 
 - **Hecho:** catorce endpoints de organización y sede bajo `/api/v1` (alta, consulta, listado, modificación, suspensión, reactivación, archivado; sedes con desactivación, reactivación y cierre), concurrencia optimista con `ETag` e `If-Match`, errores como Problem Details con `code`, autenticación por portador RS256 contra el JWKS de UMS y persistencia en SQL Server con EF Core (esquema `mdm`, migración `InitialCreate`).
+- **Socios de negocio (2026-12-25):** 28 operaciones de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml) bajo `/api/v1/parties` y `/api/v1/catalogs`: alta, identificadores, roles por empresa del grupo, clasificación, sedes con propósito y catálogos en lectura. Migración `SociosDeNegocio`, probada con SQL Server en contenedor. Lo que falta está en [G-741](../../../GAPS.md) y [G-742](../../../GAPS.md).
 - **Sin validar:** las 73 pruebas que usan SQL Server real (21 en `Mdm.Infrastructure.IntegrationTest` y 52 E2E en `Mdm.Presentation.IntegrationTest`) **no se han ejecutado nunca** ([G-328](../../../GAPS.md)).
 - **Pendiente:** publicación de `TenantEvent` ([G-312](../../../GAPS.md)), carga inicial desde UMS ([G-313](../../../GAPS.md)), autorización por permiso ([G-314](../../../GAPS.md)), emisor real del portador ([G-315](../../../GAPS.md)). No lo despliegues con datos reales antes.
 
@@ -22,7 +23,7 @@ Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, co
 
 | Proyecto | Capa | Depende de |
 | :--- | :--- | :--- |
-| `Mdm.Domain` | Dominio: agregado `Tenant` con sus `Branch` | `Unimar.Shells.Net.Ddd` ([G-318](../../../GAPS.md)) |
+| `Mdm.Domain` | Dominio: agregado `Tenant` con sus `Branch`, y agregado `Party` con identificadores, roles, clasificaciones y sedes | `Unimar.Shells.Net.Ddd` ([G-318](../../../GAPS.md)) |
 | `Mdm.Application` | Casos de uso (MediatR, FluentValidation) y puertos | Domain |
 | `Mdm.Infrastructure` | EF Core sobre SQL Server: repositorio, unidad de trabajo, almacén de lectura | Application |
 | `Mdm.Infrastructure.Migrations.SqlServer` | Migraciones de EF Core | Infrastructure |
@@ -138,6 +139,16 @@ Resumen; el contrato completo está [aquí](../../../docs/03-construccion/contra
 | `GET` · `POST` | `/api/v1/tenants/{id}/branches` | Sedes de la organización · alta de sede |
 | `GET` · `PUT` · `DELETE` | `/api/v1/tenants/{id}/branches/{branchId}` | Consulta · modificación · cierre |
 | `POST` | `…/branches/{branchId}/deactivate` · `/reactivate` | Desactiva · reactiva |
+| `GET` · `POST` | `/api/v1/parties` | Lista de socios por cursor (exige un filtro) · alta |
+| `GET` · `PUT` · `DELETE` | `/api/v1/parties/{id}` | Ficha con todas sus partes · cambio de nombre · archivado |
+| `POST` | `/api/v1/parties/{id}/suspend` · `/activate` | Suspende · reactiva |
+| `GET` · `POST` | `…/identifiers` · `…/roles` · `…/establishments` | Partes del socio · alta de cada una |
+| `POST` | `…/classifications` | Clasifica al socio |
+| `POST` | `…/identifiers/{id}/expire` · `…/roles/{id}/terminate` · `…/classifications/{id}/end` | Terminan en una fecha |
+| `POST` | `…/roles/{id}/suspend` · `/activate` | Suspende · reactiva el rol |
+| `GET` · `PUT` · `DELETE` | `…/establishments/{id}` | Consulta · modificación · cierre |
+| `POST` | `…/establishments/{id}/deactivate` · `/reactivate` | Desactiva · reactiva la sede |
+| `GET` | `/api/v1/catalogs/identifier-schemes` · `party-role-types` · `party-classification-schemes` · `establishment-kinds` | Catálogos, solo lectura |
 
 Todo lo demás exige portador válido (`401` sin él). Los errores son `application/problem+json` (RFC 9457) con la extensión `code`. No hay documento OpenAPI todavía ([G-258](../../../GAPS.md)).
 

@@ -6,8 +6,8 @@ namespace Mdm.Application.Common;
 /// El tenant del llamante y el instante los sella la persistencia, no el llamador.
 /// </summary>
 /// <param name="Action">Acción estable, p. ej. <c>tenant.suspended</c>.</param>
-/// <param name="OrganizationId">Organización afectada, o <c>null</c> si la acción es sobre un país.</param>
-/// <param name="BranchId">Sede afectada, si la acción es de una sede.</param>
+/// <param name="OrganizationId">Organización o socio de negocio (<c>party.*</c>, <c>establishment.*</c>) afectado, o <c>null</c> si la acción es sobre un país.</param>
+/// <param name="BranchId">Sede afectada; en un socio, la parte afectada: identificador, rol, clasificación o sede.</param>
 /// <param name="ActorId">Sujeto autenticado (<c>sub</c> del portador).</param>
 /// <param name="Reason">Motivo declarado por el usuario, si lo dio.</param>
 public sealed record AuditEntry(string Action, Guid? OrganizationId, Guid? BranchId, string ActorId, string? Reason)

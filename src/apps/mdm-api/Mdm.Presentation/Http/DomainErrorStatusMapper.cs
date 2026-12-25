@@ -136,7 +136,7 @@ public static class DomainErrorStatusMapper
     public static bool TryMap(string error, out ProblemSpec spec)
     {
         ArgumentNullException.ThrowIfNull(error);
-        if (Specs.TryGetValue(error, out spec))
+        if (Specs.TryGetValue(error, out spec) || PartyErrorSpecs.All.TryGetValue(error, out spec))
         {
             return true;
         }
@@ -155,7 +155,7 @@ public static class DomainErrorStatusMapper
     public static string FieldOf(string validationCode)
     {
         ArgumentNullException.ThrowIfNull(validationCode);
-        return ValidationFields.GetValueOrDefault(validationCode, UnknownField);
+        return ValidationFields.GetValueOrDefault(validationCode) ?? PartyErrorSpecs.Fields.GetValueOrDefault(validationCode, UnknownField);
     }
 
     private static ProblemSpec NotFound(string detail) => new(

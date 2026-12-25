@@ -3,6 +3,7 @@ using Mdm.Application;
 using Mdm.Infrastructure;
 using Mdm.Presentation.Endpoints.Health;
 using Mdm.Presentation.Endpoints.Organization;
+using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Endpoints.Reference;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
@@ -37,6 +38,7 @@ app.UseAuthorization();
 app.MapHealthEndpoints();
 app.MapOrganizationEndpoints();
 app.MapReferenceEndpoints();
+app.MapPartyEndpoints();
 
 await app.RunAsync();
 

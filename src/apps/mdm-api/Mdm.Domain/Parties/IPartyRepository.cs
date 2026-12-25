@@ -1,0 +1,22 @@
+namespace Mdm.Domain.Parties;
+
+/// <summary>Puerto de persistencia del agregado Party. Solo ve las del tenant de la petición (ADR-0010).</summary>
+public interface IPartyRepository
+{
+    Task<Party?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<PartyCatalogs> GetCatalogsAsync(CancellationToken cancellationToken = default);
+
+    Task<bool> CodeExistsAsync(Code code, CancellationToken cancellationToken = default);
+
+    /// <summary>¿Alguna Party del tenant, en cualquier estado, tiene o tuvo ese identificador?</summary>
+    Task<bool> IdentifierExistsAsync(IdentifierKey key, CancellationToken cancellationToken = default);
+
+    /// <summary>De las Parties indicadas, las que ese día tienen vigente el rol de empresa del grupo.</summary>
+    Task<IReadOnlySet<Guid>> CurrentCompaniesAsync(IReadOnlyCollection<Guid> ids, DateOnly day, CancellationToken cancellationToken = default);
+
+    Task AddAsync(Party party, CancellationToken cancellationToken = default);
+
+    /// <summary>Guarda con concurrencia optimista sobre <see cref="Party.PersistedVersion"/>.</summary>
+    Task UpdateAsync(Party party, CancellationToken cancellationToken = default);
+}

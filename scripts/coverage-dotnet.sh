@@ -63,7 +63,9 @@ dotnet tool run reportgenerator \
 echo "Informe → $REPORT_DIR/index.html"
 
 if $CI_MODE; then
-  TASA=$(grep -oE 'line-rate="[0-9.]+"' "$REPORT_DIR/Cobertura.xml" | head -1 | grep -oE '[0-9.]+')
+  # Sin tubería: con `pipefail`, un `head -1` corta al `grep` en un informe grande y la puerta cae sin mirar la cobertura.
+  TASA=$(awk 'match($0, /line-rate="[0-9.]+"/) { print substr($0, RSTART + 11, RLENGTH - 12); exit }' "$REPORT_DIR/Cobertura.xml")
+  [ -n "$TASA" ] || { echo "✘ $PREFIJO: el informe no trae la cobertura." >&2; exit 1; }
   PCT=$(awk -v t="$TASA" 'BEGIN { printf "%.1f", t * 100 }')
   if awk -v p="$PCT" -v u="$UMBRAL" 'BEGIN { exit !(p < u) }'; then
     echo "✘ $PREFIJO: cobertura combinada ${PCT} % < ${UMBRAL} %." >&2

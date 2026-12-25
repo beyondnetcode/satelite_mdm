@@ -85,6 +85,26 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<UnitOfMeasureRecord> UnitsOfMeasure => Set<UnitOfMeasureRecord>();
 
+    public DbSet<PartyRecord> Parties => Set<PartyRecord>();
+
+    public DbSet<PartyIdentifierRecord> PartyIdentifiers => Set<PartyIdentifierRecord>();
+
+    public DbSet<PartyRoleRecord> PartyRoles => Set<PartyRoleRecord>();
+
+    public DbSet<PartyClassificationRecord> PartyClassifications => Set<PartyClassificationRecord>();
+
+    public DbSet<EstablishmentRecord> Establishments => Set<EstablishmentRecord>();
+
+    public DbSet<EstablishmentPurposeRecord> EstablishmentPurposes => Set<EstablishmentPurposeRecord>();
+
+    public DbSet<IdentifierSchemeRecord> IdentifierSchemes => Set<IdentifierSchemeRecord>();
+
+    public DbSet<PartyRoleTypeRecord> PartyRoleTypes => Set<PartyRoleTypeRecord>();
+
+    public DbSet<PartyClassificationSchemeRecord> PartyClassificationSchemes => Set<PartyClassificationSchemeRecord>();
+
+    public DbSet<EstablishmentKindRecord> EstablishmentKinds => Set<EstablishmentKindRecord>();
+
     /// <summary>
     /// Tenant de la petición para el filtro global; <see cref="Guid.Empty"/> si no hay. EF lo evalúa por
     /// consulta y por instancia del contexto, como parámetro.
@@ -118,6 +138,7 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<CountrySettingsTimeZoneRecord>(new CountrySettingsConfiguration());
         modelBuilder.ApplyConfiguration(new UnitOfMeasureConfiguration());
         modelBuilder.ApplyTenantProjection(Schema);
+        ConfigureParties(modelBuilder);
 
         // D-033: la organización solo existe para un tenant que la suite conoce. Sin borrado en cascada: la proyección
         // de un tenant eliminado se queda con estado DELETED, y sus datos los borra SqlServerTenantDataEraser.
@@ -134,6 +155,33 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(TenantFilter, b => b.Tenant!.TenantId == CurrentTenantId);
         modelBuilder.Entity<BranchLifecycleEntryRecord>().HasQueryFilter(TenantFilter, e => Tenants.Any(t => t.Id == e.TenantId));
         modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(TenantFilter, a => a.TenantId == CurrentTenantId);
+    }
+
+    /// <summary>El agregado Party (D-074): cada tabla lleva su tenant y el mismo filtro; sus catálogos son de la plataforma.</summary>
+    private void ConfigureParties(ModelBuilder modelBuilder)
+    {
+        // Los catálogos primero: las claves foráneas de Party apuntan a su código.
+        var catalogs = new PartyCatalogConfiguration();
+        modelBuilder.ApplyConfiguration<IdentifierSchemeRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<PartyRoleTypeRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<PartyClassificationSchemeRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<PartyClassificationValueRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<EstablishmentKindRecord>(catalogs);
+
+        var parties = new PartyConfiguration();
+        modelBuilder.ApplyConfiguration<PartyRecord>(parties);
+        modelBuilder.ApplyConfiguration<PartyIdentifierRecord>(parties);
+        modelBuilder.ApplyConfiguration<PartyRoleRecord>(parties);
+        modelBuilder.ApplyConfiguration<PartyClassificationRecord>(parties);
+        modelBuilder.ApplyConfiguration<EstablishmentRecord>(parties);
+        modelBuilder.ApplyConfiguration<EstablishmentPurposeRecord>(parties);
+
+        modelBuilder.Entity<PartyRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PartyIdentifierRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PartyRoleRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PartyClassificationRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<EstablishmentRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<EstablishmentPurposeRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
     /// <summary>
@@ -176,6 +224,9 @@ public sealed class MdmDbContext : DbContext
             case AuditEntryRecord audit:
                 audit.TenantId = Stamp(entry.State, audit.TenantId, tenant);
                 break;
+            case ITenantOwnedRecord owned when owned.TenantId != tenant:
+                // El tenant de Party es parte de sus claves: lo fija el repositorio al crearla y aquí solo se comprueba.
+                throw new InvalidOperationException("La fila pertenece a otro tenant: no se escribe.");
             default:
                 break;
         }

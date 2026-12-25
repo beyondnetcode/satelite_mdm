@@ -36,7 +36,7 @@ Satélite de [`organizacion_arch`](https://github.com/organizacion-peru/organiza
 | Anfitrión de MDM | SPA autónoma: acceso mock propio, sesión y montaje de MDM en `/mdm/*` | `src/apps/mdm-web` |
 | Interfaz de MDM | Organizaciones, tipos de rol y geografía; adaptador `mdmModule` del contrato de la suite | `src/libs/mdm-app` |
 | Contratos y mock | Tipos del gateway de MDM y almacén de prueba | `src/libs/mdm-contracts`, `src/libs/mdm-mock` |
-| API de MDM | Backend .NET (Clean Architecture), en revisión hacia el modelo Party | `src/apps/mdm-api` |
+| API de MDM | Backend .NET (Clean Architecture): organizaciones y sedes, y el núcleo del socio de negocio (`Party`) | `src/apps/mdm-api` |
 | Contrato, marco y diseño | Copias de `suite-contracts`, `suite-header`, `suite-http`, `suite-zip`, `suite-locale`, `ui-suite` y `ui-tokens`, sincronizadas desde el frontend SCM de origen ([D-052](./DECISIONS.md#decisiones-locales), [G-648](./GAPS.md)) | `src/libs/suite-*`, `src/libs/ui-*` |
 
 ```bash

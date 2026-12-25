@@ -1,0 +1,377 @@
+using System.Globalization;
+using System.Net;
+using System.Text.Json;
+using FluentAssertions;
+using Mdm.Presentation.IntegrationTest.Support;
+
+namespace Mdm.Presentation.IntegrationTest.EndToEnd;
+
+/// <summary>Socios de negocio (API-MDM-002, D-074) por HTTP real: rol por empresa, clasificación, propósitos, catálogos y listado.</summary>
+[Collection(MdmApiCollection.Name)]
+public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixture)
+{
+    private const string Parties = "/api/v1/parties";
+
+    private static int _sequence = Random.Shared.Next(10_000_000, 80_000_000);
+
+    private string TokenOfB => Fixture.Issue(new TokenSpec { TenantClaim = TestJwtIssuer.TenantB.ToString(), Subject = "adversario-b" });
+
+    /// <summary>Un socio creado por la prueba y su última versión conocida.</summary>
+    private sealed class Partner(Guid id, string ruc)
+    {
+        public Guid Id { get; } = id;
+
+        public string Ruc { get; } = ruc;
+
+        public long Version { get; set; } = 1;
+
+        public string Url => $"{Parties}/{Id}";
+    }
+
+    /// <summary>Un RUC con dígito verificador correcto, distinto en cada llamada.</summary>
+    private static string NewRuc()
+    {
+        int[] weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+        var body = "20" + Interlocked.Increment(ref _sequence).ToString("D8", CultureInfo.InvariantCulture);
+        var digit = (11 - (weights.Select((w, i) => w * (body[i] - '0')).Sum() % 11)) % 10;
+        return body + digit.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private object Body(string suffix, string ruc, params object[] roles) => new
+    {
+        type = "ORGANIZATION",
+        code = Unique + suffix,
+        legalName = $"Compañía {Unique} {suffix}",
+        primaryIdentifier = new { countryCode = "PE", schemeCode = "PE-RUC", value = ruc, validFrom = "2020-01-01" },
+        roles,
+    };
+
+    private async Task<Partner> RegisterAsync(string suffix, params object[] roles)
+    {
+        var ruc = NewRuc();
+        using var response = await SendAsync(new Call(HttpMethod.Post, Parties) { Body = Body(suffix, ruc, roles) });
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        var id = (await JsonOf(response)).GetProperty("id").GetGuid();
+        response.Headers.Location!.ToString().Should().Be($"{Parties}/{id}");
+        return new Partner(id, ruc);
+    }
+
+    private async Task<HttpResponseMessage> WriteAsync(Partner partner, Step step)
+    {
+        var response = await SendAsync(new Call(step.Method, partner.Url + step.Suffix) { Body = step.Body, IfMatch = Quote(partner.Version) });
+        if (response.IsSuccessStatusCode)
+        {
+            VersionOf(response).Should().Be(partner.Version + 1);
+            partner.Version++;
+        }
+
+        return response;
+    }
+
+    private async Task DoneAsync(Partner partner, HttpMethod method, string suffix)
+    {
+        using var response = await WriteAsync(partner, new Step(method, suffix));
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
+    }
+
+    private async Task<Guid> AddAsync(Partner partner, string collection, object body)
+    {
+        using var response = await WriteAsync(partner, new Step(HttpMethod.Post, "/" + collection, body));
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await JsonOf(response)).GetProperty("id").GetGuid();
+    }
+
+    private async Task RejectedAsync(Partner partner, Step step, string code)
+    {
+        using var response = await WriteAsync(partner, step);
+        var status = (await JsonOf(response)).GetProperty("status").GetInt32();
+        await ShouldBeProblemAsync(response, (HttpStatusCode)status, code);
+        status.Should().BeOneOf(409, 422);
+    }
+
+    private async Task<JsonElement> GetAsync(string url)
+    {
+        using var response = await SendAsync(new Call(HttpMethod.Get, url));
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        return await JsonOf(response);
+    }
+
+    private static IEnumerable<string?> Codes(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("code").GetString());
+
+    private static object Site(string code, params object[] purposes) => new
+    {
+        code,
+        kindCode = "BRANCH",
+        name = "Sede " + code,
+        address = new { line1 = "Av. Argentina 100", countryCode = "PE", ubigeo = "070101" },
+        purposes,
+    };
+
+    [Fact]
+    public async Task Un_cliente_lo_es_de_dos_empresas_del_grupo_a_la_vez()
+    {
+        RequireApi();
+        var one = await RegisterAsync("E1", new { roleTypeCode = "INTERNAL_COMPANY" });
+        var two = await RegisterAsync("E2", new { roleTypeCode = "INTERNAL_COMPANY" });
+        var customer = await RegisterAsync("C", new { roleTypeCode = "CUSTOMER", companyPartyId = one.Id });
+
+        await AddAsync(customer, "roles", new { roleTypeCode = "CUSTOMER", companyPartyId = two.Id });
+        await RejectedAsync(customer, new Step(HttpMethod.Post, "/roles", new { roleTypeCode = "CUSTOMER" }), "party.role.overlap");
+        await RejectedAsync(
+            customer, new Step(HttpMethod.Post, "/roles", new { roleTypeCode = "SUPPLIER", companyPartyId = customer.Id }), "party.role.company_invalid");
+
+        var roles = (await GetAsync(customer.Url + "/roles")).GetProperty("items").EnumerateArray().ToList();
+        roles.Select(r => r.GetProperty("companyPartyId").GetGuid()).Should().BeEquivalentTo([one.Id, two.Id]);
+        roles[0].GetProperty("companyParty").GetProperty("code").GetString().Should().StartWith(Unique);
+        roles.Should().OnlyContain(r => r.GetProperty("isCurrent").GetBoolean());
+    }
+
+    [Fact]
+    public async Task La_ficha_trae_todas_sus_partes_y_responde_304_si_no_cambio()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A", new { roleTypeCode = "CUSTOMER" });
+        await AddAsync(partner, "classifications", new { schemeCode = "LEGAL_FORM", value = "PE-SA", replacesCurrent = false });
+        var site = await AddAsync(partner, "establishments", Site("S1", new { purposeCode = "PICKUP", isDefault = false }, new { purposeCode = "FISCAL", isDefault = true }));
+
+        var party = await GetAsync(partner.Url);
+
+        party.GetProperty("version").GetInt64().Should().Be(3);
+        party.GetProperty("identifiers")[0].GetProperty("value").GetString().Should().Be(partner.Ruc);
+        party.GetProperty("classifications")[0].GetProperty("isCurrent").GetBoolean().Should().BeTrue();
+        party.GetProperty("location").ValueKind.Should().Be(JsonValueKind.Null);
+        party.GetProperty("businessUnits").GetArrayLength().Should().Be(0);
+        var establishment = await GetAsync($"{partner.Url}/establishments/{site}");
+        establishment.GetProperty("purposes").EnumerateArray().Select(p => p.GetProperty("purposeCode").GetString()).Should().Equal("FISCAL", "PICKUP");
+        establishment.GetProperty("address").GetProperty("ubigeo").GetString().Should().Be("070101");
+
+        using var cached = await SendAsync(new Call(HttpMethod.Get, partner.Url) { IfNoneMatch = Quote(3) });
+        cached.StatusCode.Should().Be(HttpStatusCode.NotModified);
+    }
+
+    [Fact]
+    public async Task Sin_If_Match_428_con_uno_viejo_412_y_con_un_cuerpo_invalido_400()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A");
+
+        using var missing = await SendAsync(new Call(HttpMethod.Put, partner.Url) { Body = new { legalName = "X" } });
+        using var stale = await SendAsync(new Call(HttpMethod.Put, partner.Url) { Body = new { legalName = "X" }, IfMatch = Quote(9) });
+        using var invalid = await SendAsync(new Call(HttpMethod.Put, partner.Url) { Body = new { legalName = " " }, IfMatch = Quote(9) });
+
+        await ShouldBeProblemAsync(missing, HttpStatusCode.PreconditionRequired, "precondition.required");
+        await ShouldBeProblemAsync(stale, HttpStatusCode.PreconditionFailed, "precondition.failed");
+        await ShouldBeProblemAsync(invalid, HttpStatusCode.BadRequest, "validation.failed");
+        (await JsonOf(invalid)).GetProperty("errors").GetProperty("legalName")[0].GetString().Should().Be("validation.legal_name_required");
+    }
+
+    [Fact]
+    public async Task El_mismo_RUC_se_repite_en_otro_tenant_pero_no_en_el_propio()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A");
+
+        using var repeated = await SendAsync(new Call(HttpMethod.Post, Parties) { Body = Body("B", partner.Ruc) });
+        using var other = await SendAsync(new Call(HttpMethod.Post, Parties) { Body = Body("A", partner.Ruc), Token = TokenOfB });
+
+        await ShouldBeProblemAsync(repeated, HttpStatusCode.Conflict, "party.identifier.duplicate");
+        other.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task Otro_tenant_no_lee_ni_lista_ni_cambia_un_socio()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A", new { roleTypeCode = "INTERNAL_COMPANY" });
+
+        using var read = await SendAsync(new Call(HttpMethod.Get, partner.Url) { Token = TokenOfB });
+        using var list = await SendAsync(new Call(HttpMethod.Get, $"{Parties}?search={Unique}") { Token = TokenOfB });
+        using var archive = await SendAsync(new Call(HttpMethod.Delete, partner.Url) { Token = TokenOfB, IfMatch = Quote(1) });
+        using var asCompany = await SendAsync(new Call(HttpMethod.Post, Parties)
+        {
+            Token = TokenOfB, Body = Body("B", NewRuc(), new { roleTypeCode = "CUSTOMER", companyPartyId = partner.Id }),
+        });
+
+        await ShouldBeProblemAsync(read, HttpStatusCode.NotFound, "common.not_found");
+        Codes(await JsonOf(list)).Should().BeEmpty();
+        archive.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await ShouldBeProblemAsync(asCompany, HttpStatusCode.UnprocessableEntity, "party.role.company_invalid");
+        (await GetAsync(partner.Url)).GetProperty("version").GetInt64().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Cada_operacion_exige_su_permiso()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A");
+        var reader = Fixture.Issue(new TokenSpec { Scopes = ["mdm_organizacion.leer"] });
+
+        using var read = await SendAsync(new Call(HttpMethod.Get, partner.Url) { Token = reader });
+        using var create = await SendAsync(new Call(HttpMethod.Post, Parties) { Token = reader, Body = Body("B", NewRuc()) });
+        using var archive = await SendAsync(new Call(HttpMethod.Delete, partner.Url) { Token = reader, IfMatch = Quote(1) });
+        using var anonymous = await SendAsync(new Call(HttpMethod.Get, "/api/v1/catalogs/party-role-types") { Anonymous = true });
+
+        read.StatusCode.Should().Be(HttpStatusCode.OK);
+        create.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        archive.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Un_socio_y_sus_partes_recorren_su_ciclo()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A");
+        var role = await AddAsync(partner, "roles", new { roleTypeCode = "CUSTOMER" });
+        await DoneAsync(partner, HttpMethod.Post, $"/roles/{role}/suspend");
+        await DoneAsync(partner, HttpMethod.Post, $"/roles/{role}/activate");
+        await DoneAsync(partner, HttpMethod.Post, $"/roles/{role}/terminate");
+        var form = await AddAsync(partner, "classifications", new { schemeCode = "LEGAL_FORM", value = "PE-SA" });
+        await RejectedAsync(partner, new Step(HttpMethod.Post, "/classifications", new { schemeCode = "LEGAL_FORM", value = "PE-SAC" }), "party.classification.overlap");
+        await DoneAsync(partner, HttpMethod.Post, $"/classifications/{form}/end");
+        var identifier = await AddAsync(partner, "identifiers", new { countryCode = "PE", schemeCode = "PE-PARTIDA", value = NewRuc()[2..10] });
+        await DoneAsync(partner, HttpMethod.Post, $"/identifiers/{identifier}/expire");
+        var billing = new { purposeCode = "BILLING", isDefault = true };
+        var site = await AddAsync(partner, "establishments", Site("S1", billing));
+        await RejectedAsync(partner, new Step(HttpMethod.Post, "/establishments", Site("S2", billing)), "establishment.purpose_default_exists");
+        await DoneAsync(partner, HttpMethod.Post, $"/establishments/{site}/deactivate");
+        await DoneAsync(partner, HttpMethod.Post, $"/establishments/{site}/reactivate");
+        await DoneAsync(partner, HttpMethod.Delete, $"/establishments/{site}");
+        await DoneAsync(partner, HttpMethod.Post, "/suspend");
+        await RejectedAsync(partner, new Step(HttpMethod.Post, "/roles", new { roleTypeCode = "CUSTOMER" }), "party.not_active");
+        await DoneAsync(partner, HttpMethod.Post, "/activate");
+        await DoneAsync(partner, HttpMethod.Delete, string.Empty);
+        await RejectedAsync(partner, new Step(HttpMethod.Post, "/activate"), "party.archived");
+
+        var closed = await GetAsync(partner.Url + "/establishments?status=closed");
+        closed.GetProperty("items").GetArrayLength().Should().Be(1);
+        (await GetAsync(partner.Url + "/establishments?status=active")).GetProperty("items").GetArrayLength().Should().Be(0);
+        (await GetAsync(partner.Url)).GetProperty("status").GetString().Should().Be("Archived");
+    }
+
+    [Fact]
+    public async Task Lo_que_MDM_aun_no_guarda_se_rechaza_en_vez_de_perderse()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A");
+        var place = new { code = "S1", kindCode = "BRANCH", name = "S", address = new { line1 = "Av.", countryCode = "PE", geoPlaceId = Guid.NewGuid() } };
+
+        await RejectedAsync(partner, new Step(HttpMethod.Post, "/establishments", place), "address.geo_place.not_found");
+        await RejectedAsync(partner, new Step(HttpMethod.Put, string.Empty, new { legalName = "X", location = new { countryCode = "PE" } }), "party.location_not_supported");
+        using var person = await SendAsync(new Call(HttpMethod.Post, Parties)
+        {
+            Body = new { type = "PERSON", code = Unique + "P", legalName = "P", primaryIdentifier = new { countryCode = "PE", schemeCode = "PE-DNI", value = "12345678" } },
+        });
+        using var units = await SendAsync(new Call(HttpMethod.Get, $"{Parties}?search=x&businessUnitCode=ADUANAS"));
+
+        await ShouldBeProblemAsync(person, HttpStatusCode.UnprocessableEntity, "party.person_not_supported");
+        await ShouldBeProblemAsync(units, HttpStatusCode.BadRequest, "validation.failed");
+    }
+
+    [Fact]
+    public async Task El_cursor_recorre_el_listado_sin_repetir_ni_saltar_en_cada_orden()
+    {
+        RequireApi();
+        foreach (var suffix in new[] { "3", "1", "5", "2", "4" })
+        {
+            await RegisterAsync(suffix);
+        }
+
+        foreach (var sort in new[] { "code", "legalName", "createdAt", "updatedAt" })
+        {
+            foreach (var order in new[] { "asc", "desc" })
+            {
+                var seen = new List<string?>();
+                string? cursor = null;
+                do
+                {
+                    var page = await GetAsync($"{Parties}?search={Unique}&sortBy={sort}&sortOrder={order}&limit=2" + (cursor is null ? string.Empty : "&cursor=" + cursor));
+                    seen.AddRange(Codes(page));
+                    cursor = page.GetProperty("nextCursor").GetString();
+                    page.GetProperty("hasMore").GetBoolean().Should().Be(cursor is not null);
+                }
+                while (cursor is not null && seen.Count < 20);
+
+                seen.Should().HaveCount(5, $"{sort} {order}").And.OnlyHaveUniqueItems();
+                if (sort is "code" or "legalName")
+                {
+                    seen.Should().Equal(order == "asc" ? seen.Order(StringComparer.Ordinal) : seen.OrderDescending(StringComparer.Ordinal));
+                }
+            }
+        }
+
+        var paged = await GetAsync($"{Parties}?search={Unique}&page=2&pageSize=2");
+        paged.GetProperty("totalCount").GetInt32().Should().Be(5);
+        Codes(paged).Should().Equal(Unique + "3", Unique + "4");
+    }
+
+    [Fact]
+    public async Task El_listado_filtra_por_texto_sin_tildes_identificador_rol_pais_y_cambio()
+    {
+        RequireApi();
+        var customer = await RegisterAsync("C", new { roleTypeCode = "CUSTOMER" });
+        var supplier = await RegisterAsync("S", new { roleTypeCode = "SUPPLIER" });
+        var (code, other) = (Unique + "C", Unique + "S");
+        var since = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddMinutes(-5).ToString("O", CultureInfo.InvariantCulture));
+
+        Codes(await GetAsync($"{Parties}?search=COMPANIA {Unique}")).Should().Equal(code, other);
+        Codes(await GetAsync($"{Parties}?search={customer.Ruc[..6]}-{customer.Ruc[6..]}")).Should().Equal(code);
+        Codes(await GetAsync($"{Parties}?countryCode=PE&schemeCode=PE-RUC&identifierValue={supplier.Ruc}")).Should().Equal(other);
+        Codes(await GetAsync($"{Parties}?search={Unique}&roleTypeCode=CUSTOMER,CARRIER&countryCode=PE&type=ORGANIZATION")).Should().Equal(code);
+        Codes(await GetAsync($"{Parties}?search={Unique}&roleTypeCode=CUSTOMER&asOf=2019-01-01")).Should().BeEmpty();
+        Codes(await GetAsync($"{Parties}?search={Unique}&updatedSince={since}")).Should().Equal(code, other);
+
+        await DoneAsync(supplier, HttpMethod.Delete, string.Empty);
+        Codes(await GetAsync($"{Parties}?search={Unique}")).Should().Equal(code);
+        Codes(await GetAsync($"{Parties}?search={Unique}&status=Archived")).Should().Equal(other);
+        var row = (await GetAsync($"{Parties}?search={Unique}&include=roles")).GetProperty("items")[0];
+        row.GetProperty("roles")[0].GetProperty("roleTypeCode").GetString().Should().Be("CUSTOMER");
+        row.GetProperty("primaryIdentifier").GetProperty("value").GetString().Should().Be(customer.Ruc);
+        (await GetAsync($"{Parties}?search={Unique}")).GetProperty("items")[0].TryGetProperty("roles", out _).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("", 422, "validation.filter_required")]
+    [InlineData("?search=x&limit=500", 422, "validation.limit_out_of_range")]
+    [InlineData("?updatedSince=2020-01-01T00:00:00Z", 422, "validation.range_exceeded")]
+    [InlineData("?search=x&limit=muchos", 400, "validation.failed")]
+    [InlineData("?search=x&asOf=ayer", 400, "validation.failed")]
+    [InlineData("?search=x&include=todo", 400, "validation.failed")]
+    [InlineData("?search=x&cursor=abc", 400, "validation.failed")]
+    public async Task Una_consulta_invalida_dice_por_que(string query, int status, string code)
+    {
+        RequireApi();
+
+        using var response = await SendAsync(new Call(HttpMethod.Get, Parties + query));
+
+        await ShouldBeProblemAsync(response, (HttpStatusCode)status, code);
+        (await JsonOf(response)).EnumerateObject().Select(p => p.Name).Should().Contain(
+            code switch
+            {
+                "validation.filter_required" => "requiredFilters",
+                "validation.limit_out_of_range" => "maxLimit",
+                "validation.range_exceeded" => "maxDays",
+                _ => "errors",
+            });
+    }
+
+    [Fact]
+    public async Task Los_catalogos_se_leen_con_su_uso_y_responden_304()
+    {
+        RequireApi();
+        var roles = (await GetAsync("/api/v1/catalogs/party-role-types?partyType=ORGANIZATION")).GetProperty("items").EnumerateArray().ToList();
+        roles.Should().HaveCount(15);
+        roles.Single(r => r.GetProperty("code").GetString() == "CONSIGNEE").GetProperty("nature").GetString().Should().Be("TRANSACTIONAL");
+        Codes(await GetAsync("/api/v1/catalogs/identifier-schemes?countryCode=EC")).Should().BeEmpty();
+        Codes(await GetAsync("/api/v1/catalogs/identifier-schemes?countryCode=EC&includeInactive=true")).Should().Equal("EC-RUC");
+        Codes(await GetAsync("/api/v1/catalogs/establishment-kinds")).Should().HaveCount(4);
+
+        using var first = await SendAsync(new Call(HttpMethod.Get, "/api/v1/catalogs/party-classification-schemes"));
+        using var second = await SendAsync(new Call(HttpMethod.Get, "/api/v1/catalogs/party-classification-schemes") { IfNoneMatch = first.Headers.ETag!.Tag });
+        using var invalid = await SendAsync(new Call(HttpMethod.Get, "/api/v1/catalogs/party-role-types?partyType=X"));
+
+        Codes(await JsonOf(first)).Should().BeEquivalentTo("LEGAL_FORM", "INDUSTRY", "PUBLIC_ENTITY");
+        second.StatusCode.Should().Be(HttpStatusCode.NotModified);
+        invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+}

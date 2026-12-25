@@ -208,7 +208,7 @@ Dos roles del mismo tipo no se solapan **para la misma empresa**, ni uno de todo
 | Aspecto | Hoy | Recomendado | Tipo de cambio |
 | :--- | :--- | :--- | :--- |
 | Nombre en pantalla | Organizaciones | Socios de negocio | Texto; la ruta antigua redirige |
-| Raíz | `Party` en el contrato, `Tenant` en `mdm-api` | `Party` en ambos | Construcción pendiente ([G-552](../../GAPS-backlog.md)) |
+| Raíz | `Party` en el contrato, `Tenant` en `mdm-api` | `Party` en ambos | Construida el 2026-12-25 ([D-074](../../DECISIONS.md#decisiones-locales)); falta retirar `Tenant` ([G-552](../../GAPS-backlog.md)) |
 | Nombre legal | En `Party`, obligatorio | En el detalle, según el tipo; `displayName` común | **Rompe el contrato** |
 | Rol | Global | Con empresa opcional | Aditivo |
 | Referencia externa | A la Party o al establecimiento | También al rol | Aditivo |

@@ -4,13 +4,13 @@ info:
   version: 0.33.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
-    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 97 operaciones. Las fases F1 y F2 de PLAN-MDM-001
-    implementan en mdm-api las 94 de la 0.32.0; lo de la 0.33.0 solo está en el simulador `mdm-mock` ( contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 97 operaciones. El simulador `mdm-mock` parte
+    de este contrato; `mdm-api` de este repositorio, 28: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
 
-    0.33.0 (contrato 0.33.0, aditiva, expand; D-074; G-736, G-738, G-739): socio de negocio. **mdm-api aún no la implementa.**
+    0.33.0 (contrato 0.33.0, aditiva, expand; D-074; G-736, G-738, G-739): socio de negocio. mdm-api implementa (1) a (4) desde el 2026-12-25; (5), no.
     (1) Rol por empresa: P-02 y P-12 aceptan `companyPartyId` en el rol (ausente o null, todo el tenant); la lectura publica
     `companyPartyId` y `companyParty` { code, legalName }. 422 party.role.company_invalid y party.role.company_not_allowed; el solape
     (409 party.role.overlap) se mira por empresa. (2) Clasificación con vigencia: P-30 y P-31, `classifications` en P-03 y catálogo
@@ -1565,7 +1565,7 @@ paths:
       tags: [Classifications]
       operationId: classifyParty
       x-required-permission: party.maintain
-      summary: P-30 Clasifica al socio de negocio (0.33.0, D-074; sin implementar en mdm-api)
+      summary: P-30 Clasifica al socio de negocio (0.33.0, D-074)
       description: |
         If-Match con la versión de la Party. Añade una clasificación con vigencia de un esquema de C-37 (422 si el esquema o el valor
         no existen o están inactivos). El id devuelto es el de la clasificación; si empieza el mismo día que la vigente, la corrige y
@@ -1597,7 +1597,7 @@ paths:
       tags: [Classifications]
       operationId: endPartyClassification
       x-required-permission: party.maintain
-      summary: P-31 Termina una clasificación (0.33.0, D-074; sin implementar en mdm-api)
+      summary: P-31 Termina una clasificación (0.33.0, D-074)
       description: |
         If-Match con la versión de la Party. validTo omitido es hoy. Ya terminada, 409 party.classification.already_ended. Evento
         PartyClassificationEnded (propuesta).
@@ -2476,7 +2476,7 @@ paths:
       tags: [Catalogs]
       operationId: listPartyClassificationSchemes
       x-required-permission: party.read
-      summary: C-37 Esquemas de clasificación y sus valores (0.33.0, D-074; sin implementar en mdm-api)
+      summary: C-37 Esquemas de clasificación y sus valores (0.33.0, D-074)
       description: Catálogo pequeño y completo, solo lectura, sin filtro mínimo ni paginación. Un servidor anterior responde 404.
       parameters:
         - $ref: '#/components/parameters/IfNoneMatch'

@@ -19,9 +19,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(5);
+        applied.Should().HaveCount(6);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_BorradoDeDatosDelTenant");
+        applied.Last().Should().EndWith("_SociosDeNegocio");
         history.Should().Equal("mdm");
     }
 
@@ -53,11 +53,12 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "UX_Tenants_Code", "UX_Tenants_CompanyReference", "UX_TenantBranches_TenantId_Code",
             "IX_Tenants_StatusId_Code", "IX_BranchLifecycleEntries_BranchId_OccurredAt",
             "IX_Tenants_TenantId_Code", "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code",
-            "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code");
+            "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code",
+            "UX_Parties_TenantId_Code", "UX_PartyIdentifiers_TenantId_Key");
         constraints.Should().Contain(
             "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_Tenants_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
-            "FK_CountrySettingsCurrencies_CurrencyCode");
+            "FK_CountrySettingsCurrencies_CurrencyCode", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId");
     }
 
     [Fact]

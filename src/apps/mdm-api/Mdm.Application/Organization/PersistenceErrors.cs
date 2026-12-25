@@ -4,6 +4,7 @@ using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Parties;
 
 /// <summary>
 /// Convierte los conflictos de persistencia (excepciones de la unidad de trabajo) en códigos de
@@ -37,6 +38,8 @@ internal static class PersistenceErrors
         DuplicateKeyConflictException.TenantCode => DomainErrors.Tenant.CodeNotUnique,
         DuplicateKeyConflictException.TenantCompanyReference => DomainErrors.Tenant.CompanyReferenceNotUnique,
         DuplicateKeyConflictException.TenantBranchCode => DomainErrors.Tenant.BranchCodeNotUnique,
+        DuplicateKeyConflictException.PartyCode => PartyErrors.CodeNotUnique,
+        DuplicateKeyConflictException.PartyIdentifier => PartyErrors.IdentifierDuplicate,
         // Otra persona guardó primero la configuración del país: es una versión que cambió, no un duplicado (RS-03 → 412).
         DuplicateKeyConflictException.CountrySettings
             or DuplicateKeyConflictException.CountrySettingsCurrency

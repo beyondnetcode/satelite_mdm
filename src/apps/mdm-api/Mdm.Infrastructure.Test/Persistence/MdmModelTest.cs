@@ -30,6 +30,17 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(TenantBranchRecord), "TenantBranches")]
     [InlineData(typeof(BranchLifecycleEntryRecord), "BranchLifecycleEntries")]
     [InlineData(typeof(AuditEntryRecord), "AuditEntries")]
+    [InlineData(typeof(PartyRecord), "Parties")]
+    [InlineData(typeof(PartyIdentifierRecord), "PartyIdentifiers")]
+    [InlineData(typeof(PartyRoleRecord), "PartyRoles")]
+    [InlineData(typeof(PartyClassificationRecord), "PartyClassifications")]
+    [InlineData(typeof(EstablishmentRecord), "Establishments")]
+    [InlineData(typeof(EstablishmentPurposeRecord), "EstablishmentPurposes")]
+    [InlineData(typeof(IdentifierSchemeRecord), "IdentifierSchemes")]
+    [InlineData(typeof(PartyRoleTypeRecord), "PartyRoleTypes")]
+    [InlineData(typeof(PartyClassificationSchemeRecord), "PartyClassificationSchemes")]
+    [InlineData(typeof(PartyClassificationValueRecord), "PartyClassificationValues")]
+    [InlineData(typeof(EstablishmentKindRecord), "EstablishmentKinds")]
     public void Las_tablas_viven_en_el_esquema_mdm_con_nombre_en_ingles_y_plural(Type record, string table)
     {
         var entity = Model.FindEntityType(record)!;
@@ -137,14 +148,44 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(8);
+        foreignKeys.Should().HaveCount(20);
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
             "FK_Tenants_tenant_TenantId",
             "FK_CountrySettingsCurrencies_CountryCode", "FK_CountrySettingsCurrencies_CurrencyCode",
-            "FK_CountrySettingsTimeZones_CountryCode");
+            "FK_CountrySettingsTimeZones_CountryCode",
+            "FK_Parties_tenant_TenantId",
+            "FK_PartyIdentifiers_PartyId", "FK_PartyIdentifiers_SchemeCode",
+            "FK_PartyRoles_PartyId", "FK_PartyRoles_RoleTypeCode", "FK_PartyRoles_CompanyPartyId",
+            "FK_PartyClassifications_PartyId", "FK_PartyClassifications_Value", "FK_PartyClassificationValues_SchemeCode",
+            "FK_Establishments_PartyId", "FK_Establishments_KindCode", "FK_EstablishmentPurposes_EstablishmentId");
+    }
+
+    /// <summary>D-074: cada tenant registra a sus socios; el RUC de uno no lo ve ni lo bloquea otro.</summary>
+    [Fact]
+    public void El_identificador_y_el_codigo_de_un_socio_son_unicos_por_tenant()
+    {
+        foreach (var (index, columns) in new[]
+        {
+            (Index(Entity<PartyIdentifierRecord>(), "UX_PartyIdentifiers_TenantId_Key"), new[] { "TenantId", "CountryCode", "SchemeCode", "Value" }),
+            (Index(Entity<PartyRecord>(), "UX_Parties_TenantId_Code"), ["TenantId", "Code"]),
+        })
+        {
+            index.IsUnique.Should().BeTrue();
+            index.GetFilter().Should().BeNull("un código o un identificador no se reutilizan");
+            index.Properties.Select(p => p.Name).Should().Equal(columns);
+        }
+    }
+
+    [Fact]
+    public void Toda_tabla_de_un_socio_lleva_el_filtro_por_tenant()
+    {
+        var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
+
+        owned.Should().HaveCount(6);
+        owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
     }
 
     [Fact]
