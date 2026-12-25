@@ -11,10 +11,11 @@ type NotFoundSubject = NonNullable<ProblemContext['notFoundSubject']>;
 
 /** Los sujetos de `common.not_found` llegan en español desde las pantallas: aquí, su forma en inglés. */
 const NOT_FOUND_SUBJECT: Readonly<Record<NotFoundSubject, string>> = {
-  'la organización': 'the organization',
+  'el socio de negocio': 'the business partner',
   'el establecimiento': 'the establishment',
   'el rol': 'the role',
   'la relación': 'the relationship',
+  'la clasificación': 'the classification',
   'la referencia': 'the reference',
   'el tipo de rol': 'the role type',
   'el contacto': 'the contact',
@@ -62,7 +63,7 @@ export function englishRoleList(names: readonly string[]): string {
 const LAPSE_TEXT = { suspended: 'it is suspended', terminated: 'it is terminated', expired: 'it has expired', future: 'it has not started yet' } as const;
 
 function roleRequiredMessage({ relationshipRoles: roles }: ProblemContext): string {
-  if (roles === undefined || roles.roleNames.length === 0) return 'One of the two organizations does not have the role this relationship requires.';
+  if (roles === undefined || roles.roleNames.length === 0) return 'One of the two business partners does not have the role this relationship requires.';
   return roles.roleNames.length === 1
     ? `“${roles.partyName}” does not have the ${englishRoleList(roles.roleNames)} role, which this relationship requires.`
     : `“${roles.partyName}” has none of the roles ${englishRoleList(roles.roleNames)}, which this relationship requires.`;
@@ -70,12 +71,12 @@ function roleRequiredMessage({ relationshipRoles: roles }: ProblemContext): stri
 
 function roleRequiredHint({ relationshipRoles: roles }: ProblemContext): string {
   return roles !== undefined && roles.roleNames.length > 1
-    ? 'Assign one of them in its record, Roles tab, or choose another organization.'
-    : 'Assign it first in its record, Roles tab, or choose another organization.';
+    ? 'Assign one of them in its record, Roles tab, or choose another business partner.'
+    : 'Assign it first in its record, Roles tab, or choose another business partner.';
 }
 
 function roleNotCurrentMessage({ relationshipRoles: roles }: ProblemContext): string {
-  if (roles === undefined) return 'One of the two organizations has the role this relationship requires, but it is not in effect on the start date.';
+  if (roles === undefined) return 'One of the two business partners has the role this relationship requires, but it is not in effect on the start date.';
   if (roles.held === undefined) return `“${roles.partyName}” has a role this relationship requires, but it is not in effect on the relationship’s start date.`;
   return `“${roles.partyName}” has the ${roles.held.name} role, but it is not in effect on the relationship’s start date (${LAPSE_TEXT[roles.held.lapse]}).`;
 }
@@ -114,7 +115,7 @@ const ROLE_CHANGED: ProblemEntry = {
 
 function alreadyIn(status: PartyStatus): ProblemEntry {
   return {
-    message: (context) => `The organization was already ${STATUS_WORD[context.partyStatus ?? status]}. Someone else changed it recently.`,
+    message: (context) => `The business partner was already ${STATUS_WORD[context.partyStatus ?? status]}. Someone else changed it recently.`,
     reload: true,
   };
 }
@@ -126,21 +127,21 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'For now, only organizations can be registered.',
   },
   'party.code_not_unique': {
-    message: 'An organization with this code already exists, even if it is archived.',
+    message: 'A business partner with this code already exists, even if it is archived.',
     hint: 'Use a different code.',
   },
   'party.archived': {
-    message: 'This organization is archived and can no longer be modified.',
+    message: 'This business partner is archived and can no longer be modified.',
     reload: true,
   },
   'party.merged': {
-    message: 'This organization was merged into another and can no longer be modified.',
+    message: 'This business partner was merged into another and can no longer be modified.',
     reload: true,
   },
   'party.already_active': alreadyIn('Active'),
   'party.already_suspended': alreadyIn('Suspended'),
   'party.not_active': {
-    message: 'The organization is suspended: roles cannot be assigned or reactivated, and establishments cannot be opened or reactivated.',
+    message: 'The business partner is suspended: roles cannot be assigned or reactivated, and establishments cannot be opened or reactivated.',
     hint: 'Activate it first, if you have permission.',
   },
   'party.identifier.scheme_unknown': {
@@ -162,7 +163,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Correct the value.',
   },
   'party.identifier.duplicate': {
-    message: 'This identifier already belongs to another organization.',
+    message: 'This identifier already belongs to another business partner.',
   },
   'party.identifier.primary_exists': {
     message: (context) =>
@@ -174,7 +175,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'First add a new primary with “Replaces the current primary”.',
   },
   'party.identifier.fiscal_required': {
-    message: 'This is the last current tax identifier and the organization is a group company.',
+    message: 'This is the last current tax identifier and the business partner is a group company.',
     hint: 'Add another tax identifier before expiring this one.',
   },
   'party.identifier.already_expired': {
@@ -190,7 +191,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Choose another type.',
   },
   'party.role.fiscal_identifier_required': {
-    message: 'To be a group company, the organization needs a current tax identifier.',
+    message: 'To be a group company, the business partner needs a current tax identifier.',
     hint: 'Add a tax identifier and assign the role again.',
   },
   'party.role.overlap': {
@@ -199,6 +200,37 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
         ? 'It already has that role on overlapping dates.'
         : `It already has the ${role.name} role from ${formatCivilDate(role.validFrom)} to ${role.validTo === null ? 'no end date' : formatCivilDate(role.validTo)}, and the dates overlap.`,
     hint: 'Change the dates or terminate the other role.',
+    reload: true,
+  },
+  'party.role.company_invalid': {
+    message: 'The chosen company is no longer a current group company.',
+    hint: 'Choose another company or leave the role for all of them.',
+    reload: true,
+  },
+  'party.role.company_not_allowed': {
+    message: 'The “Group company” role applies to all of them: it is not assigned per company.',
+    hint: 'Remove the company.',
+  },
+  'party.classification.overlap': {
+    message: 'It already has a classification of that type on those dates.',
+    hint: 'Reload to see the existing one and change the date.',
+    reload: true,
+  },
+  'party.classification.already_ended': {
+    message: 'This classification had already ended. Someone else changed it recently.',
+    reload: true,
+  },
+  'party.classification.scheme_unknown': {
+    message: 'This classification type is no longer available.',
+    hint: 'Choose another one.',
+  },
+  'party.classification.value_unknown': {
+    message: 'This value is no longer available.',
+    hint: 'Choose another one.',
+  },
+  'establishment.purpose_default_exists': {
+    message: 'Another active establishment is already the default for that use. There can only be one per use.',
+    hint: 'Uncheck “Default” here or on the other one.',
     reload: true,
   },
   'party.role.already_active': ROLE_CHANGED,
@@ -213,7 +245,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Choose headquarters, branch or plant.',
   },
   'establishment.code_not_unique': {
-    message: 'The organization already has an establishment with this code, even if it is closed.',
+    message: 'The business partner already has an establishment with this code, even if it is closed.',
     hint: 'Use a different code.',
   },
   'establishment.principal_exists': {
@@ -241,30 +273,30 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Generate the report again, review it and confirm the new number.',
   },
   'party_relationship.self_reference': {
-    message: 'An organization cannot have a relationship with itself.',
-    hint: 'Choose another organization.',
+    message: 'A business partner cannot have a relationship with itself.',
+    hint: 'Choose another business partner.',
   },
   'party_relationship.cycle': {
-    message: 'This relationship would create a cycle: an organization cannot end up above itself.',
-    hint: 'Choose another organization or review the existing relationships.',
+    message: 'This relationship would create a cycle: a business partner cannot end up above itself.',
+    hint: 'Choose another business partner or review the existing relationships.',
   },
   'party_relationship.kind_unknown': {
     message: 'This relationship type is no longer available.',
     hint: 'Choose another type.',
   },
   'party_relationship.party_not_found': {
-    message: 'We could not find the other organization.',
+    message: 'We could not find the other business partner.',
     hint: 'Search for it again.',
   },
   'party_relationship.party_not_active': {
-    message: 'One of the two organizations is archived or merged.',
-    hint: 'Choose an active or suspended organization.',
+    message: 'One of the two business partners is archived or merged.',
+    hint: 'Choose an active or suspended business partner.',
   },
   'party_relationship.overlap': {
     message: ({ relationshipKindName: name }) =>
       name === undefined
-        ? 'A relationship of that type already exists between these organizations on those dates.'
-        : `A ${name} relationship already exists between these organizations on those dates.`,
+        ? 'A relationship of that type already exists between these business partners on those dates.'
+        : `A ${name} relationship already exists between these business partners on those dates.`,
     hint: 'Change the dates or end the existing relationship.',
   },
   'party_relationship.role_required': {
@@ -285,7 +317,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   },
   'external_reference.target_not_active': {
     message: ({ referenceTarget }) =>
-      referenceTarget === 'ESTABLISHMENT' ? 'It cannot be linked: the establishment is closed.' : 'It cannot be linked: the organization is archived.',
+      referenceTarget === 'ESTABLISHMENT' ? 'It cannot be linked: the establishment is closed.' : 'It cannot be linked: the business partner is archived.',
     reload: true,
   },
   'external_reference.key_duplicate': {
@@ -376,13 +408,13 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'party_contact.establishment_not_found': {
-    message: 'The chosen establishment does not belong to this organization or no longer exists.',
-    hint: 'Choose another establishment or keep the contact for the whole organization.',
+    message: 'The chosen establishment does not belong to this business partner or no longer exists.',
+    hint: 'Choose another establishment or keep the contact for the whole business partner.',
     reload: true,
   },
   'party_contact.establishment_closed': {
     message: 'The chosen establishment is closed.',
-    hint: 'Choose another establishment or keep the contact for the whole organization.',
+    hint: 'Choose another establishment or keep the contact for the whole business partner.',
   },
   'party_contact.primary_exists': {
     message: ({ contactPrimary }) =>
@@ -401,7 +433,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'filling_site.code_not_unique': {
-    message: 'The organization already has a filling site with this code, even if it is closed.',
+    message: 'The business partner already has a filling site with this code, even if it is closed.',
     hint: 'Use a different code.',
   },
   'filling_site.establishment_closed': {
@@ -492,12 +524,12 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'external_reference.object_type_not_applicable': {
-    message: 'This object type is not used for what you are linking: the catalog reserves it for another MDM object type (organization, site or service).',
+    message: 'This object type is not used for what you are linking: the catalog reserves it for another MDM object type (business partner, site or service).',
     hint: 'Choose an object type from the list, which already shows only the matching ones.',
     reload: true,
   },
   'external_reference.system_not_referenceable': {
-    message: 'This system does not accept external references: it does not store organization or service keys.',
+    message: 'This system does not accept external references: it does not store business partner or service keys.',
     hint: 'Choose another system from the list.',
     reload: true,
   },
@@ -540,7 +572,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   },
   'external_system.applies_to_invalid': {
     message: 'An object type declares what it applies to with a value MDM does not recognize.',
-    hint: 'Select only organization, site or service.',
+    hint: 'Select only business partner, site or service.',
   },
   'external_system.already_active': {
     message: 'This system was already active. Someone else changed it recently.',
@@ -610,7 +642,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Adjust the “From” and “To” dates.',
   },
   'party_business_unit.role_required': {
-    message: 'The organization does not have the Group company role in effect.',
+    message: 'The business partner does not have the Group company role in effect.',
     hint: 'Assign the role or reactivate it in the Roles tab.',
     reload: true,
   },
@@ -659,7 +691,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'relationship_kind.end_rule_required': {
-    message: 'This end requires at least one role: it cannot be left open to any organization.',
+    message: 'This end requires at least one role: it cannot be left open to any business partner.',
     hint: 'Select at least one role for that end.',
   },
   'relationship_kind.role_type_inactive': {
@@ -667,8 +699,8 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Reactivate it in “Role types” or choose another.',
   },
   'relationship_kind.role_in_use': {
-    message: 'Current relationships depend on a role you are removing: their organizations would no longer meet the rule.',
-    hint: 'Review the list of affected relationships: assign those organizations another allowed role or end the relationships before removing it.',
+    message: 'Current relationships depend on a role you are removing: their business partners would no longer meet the rule.',
+    hint: 'Review the list of affected relationships: assign those business partners another allowed role or end the relationships before removing it.',
   },
   'identifier_scheme.already_active': {
     message: 'This document type was already active. Someone else changed it recently.',
@@ -886,12 +918,12 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Reactivate the port first in “Ports” or choose another.',
   },
   'logistics.port_institution.institution_unknown': {
-    message: 'The chosen institution is not an MDM organization.',
+    message: 'The chosen institution is not an MDM business partner.',
     hint: 'Choose another institution from the list.',
   },
   'logistics.port_institution.institution_not_eligible': {
     message: 'The institution is not active or no longer has the “Port institution” role in effect.',
-    hint: 'Check its record in “Organizations” or choose another.',
+    hint: 'Check its record in “Business partners” or choose another.',
   },
   'logistics.port_institution.duplicate': {
     message: 'This port and this institution are already associated.',
@@ -931,12 +963,12 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Choose another country from the list.',
   },
   'logistics.vessel.shipping_line_unknown': {
-    message: 'The chosen shipping line is not an MDM organization.',
+    message: 'The chosen shipping line is not an MDM business partner.',
     hint: 'Choose another shipping line from the list.',
   },
   'logistics.vessel.shipping_line_not_eligible': {
     message: 'The shipping line is not active or no longer has the “Shipping line” role in effect.',
-    hint: 'Check its record in “Organizations” or choose another shipping line.',
+    hint: 'Check its record in “Business partners” or choose another shipping line.',
   },
   'logistics.vessel.call_sign_invalid': {
     message: 'The call sign contains letters and numbers, up to 10.',
@@ -1247,23 +1279,23 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Reactivate the tenant first.',
   },
   'tenant.party_not_found': {
-    message: 'The chosen organization no longer exists in MDM.',
+    message: 'The chosen business partner no longer exists in MDM.',
     hint: 'Search for it again.',
   },
   'tenant.party_not_organization': {
     message: 'Only an organization can be linked, not a person.',
-    hint: 'Choose another organization.',
+    hint: 'Choose another business partner.',
   },
   'tenant.party_not_linkable': {
-    message: 'The chosen organization is archived or merged and cannot be linked.',
-    hint: 'Choose another organization.',
+    message: 'The chosen business partner is archived or merged and cannot be linked.',
+    hint: 'Choose another business partner.',
   },
   'tenant.party_already_linked': {
-    message: 'That organization is already linked to another tenant. An organization can be at most one tenant.',
-    hint: 'Choose another organization or unlink it from the other tenant.',
+    message: 'That business partner is already linked to another tenant. A business partner can be at most one tenant.',
+    hint: 'Choose another business partner or unlink it from the other tenant.',
   },
   'tenant.already_linked': {
-    message: 'The tenant was already linked to an organization. Someone else changed it recently.',
+    message: 'The tenant was already linked to a business partner. Someone else changed it recently.',
     reload: true,
   },
   'tenant.not_linked': {
@@ -1271,7 +1303,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'tenant.branch_proposal_pending': {
-    message: 'There is an undecided proposal of sites from the organization.',
+    message: 'There is an undecided proposal of sites from the business partner.',
     hint: 'Confirm or reject it before continuing.',
     reload: true,
   },
@@ -1280,13 +1312,13 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'tenant.branches_from_organization': {
-    message: 'A linked tenant’s sites are its organization’s establishments and are edited there.',
-    hint: 'Open the organization to change them.',
+    message: 'A linked tenant’s sites are its business partner’s establishments and are edited there.',
+    hint: 'Open the business partner to change them.',
     reload: true,
   },
   'tenant.data_from_organization': {
-    message: 'A linked tenant’s name and identifier are those of its organization and are edited there.',
-    hint: 'Open the organization to change them.',
+    message: 'A linked tenant’s name and identifier are those of its business partner and are edited there.',
+    hint: 'Open the business partner to change them.',
     reload: true,
   },
   'tenant.parent_not_found': {
@@ -1326,15 +1358,15 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'tenant.branch.code_conflict': {
-    message: 'An establishment of the organization has the code of another of the tenant’s own sites. Nothing was unlinked.',
+    message: 'An establishment of the business partner has the code of another of the tenant’s own sites. Nothing was unlinked.',
     hint: 'Change the code of one of the two before unlinking.',
   },
   'common.not_found': {
-    message: ({ notFoundSubject = 'la organización' }) => `We could not find ${NOT_FOUND_SUBJECT[notFoundSubject]}. The link may be wrong.`,
+    message: ({ notFoundSubject = 'el socio de negocio' }) => `We could not find ${NOT_FOUND_SUBJECT[notFoundSubject]}. The link may be wrong.`,
     reload: true,
   },
   'precondition.failed': {
-    message: 'Someone else changed this organization while you were editing. Your changes are still here.',
+    message: 'Someone else changed this business partner while you were editing. Your changes are still here.',
   },
   'server.unexpected_error': {
     message: 'We could not complete the action. Nothing was saved.',

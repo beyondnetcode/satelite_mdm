@@ -1,5 +1,5 @@
-import type { AddressInput } from './party.ts';
-import type { MdmObjectType, PartySortField, PartyStatus, PartyType, SortOrder, SyncStatus } from './vocabulary.ts';
+import type { AddressInput, EstablishmentPurpose } from './party.ts';
+import type { MdmObjectType, PartySortField, PartyStatus, PartyType, RoleNature, SortOrder, SyncStatus } from './vocabulary.ts';
 
 /**
  * Consultas y cuerpos de escritura (API-MDM-002 §4 y §5.3). Lo opcional del contrato se expresa con `null`
@@ -70,6 +70,24 @@ export interface RoleInput {
   readonly validFrom: string | null;
   /** Inclusivo; `null` es indefinido. */
   readonly validTo: string | null;
+  /**
+   * 0.33.0 (D-074): empresa del grupo para la que vale; omitida o `null`, para todo el tenant. `422` `party.role.company_invalid` si
+   * no es otra Party con `INTERNAL_COMPANY` vigente, y `party.role.company_not_allowed` en el propio rol `INTERNAL_COMPANY`.
+   */
+  readonly companyPartyId?: string | null;
+}
+
+/** P-30 (0.33.0, D-074): clasifica la Party en un esquema de C-37. */
+export interface ClassifyPartyRequest {
+  readonly schemeCode: string;
+  readonly value: string;
+  /** Por defecto, hoy. */
+  readonly validFrom: string | null;
+  /**
+   * Con una vigente en el esquema: `true` la termina el día anterior (o corrige su valor si empieza el mismo día); `false` es `409`
+   * `party.classification.overlap`.
+   */
+  readonly replacesCurrent: boolean;
 }
 
 /** P-02. */
@@ -130,6 +148,8 @@ export interface EstablishmentInput {
   readonly taxEstablishmentCode: string | null;
   readonly isPrincipal: boolean;
   readonly address: AddressInput;
+  /** 0.33.0 (D-074): para qué sirve la dirección. Omitido, no cambia; con valor, reemplaza la lista entera. */
+  readonly purposes?: readonly EstablishmentPurpose[];
 }
 
 /** P-18. */
@@ -217,6 +237,8 @@ export interface RoleTypeInput {
   /** Al menos uno, sin repetir. */
   readonly allowedPartyTypes: readonly PartyType[];
   readonly requiresFiscalIdentifier: boolean;
+  /** 0.33.0 (D-074): omitida, `STANDING` en el alta y sin cambio en la edición. */
+  readonly nature?: RoleNature;
 }
 
 /** C-05: el código se normaliza en el servidor y es inmutable y no reutilizable. */

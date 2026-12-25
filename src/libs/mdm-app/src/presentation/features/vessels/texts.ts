@@ -129,13 +129,13 @@ export const VESSEL_COLUMNS = localized({
 export const SHIPPING_LINE_PICKER_TEXTS = localized({
   es: {
     label: 'Naviera',
-    help: 'Escribe al menos 2 caracteres del código, del nombre o del RUC. Solo organizaciones activas con el rol «Naviera» vigente.',
+    help: 'Escribe al menos 2 caracteres del código, del nombre o del RUC. Solo socios de negocio activos con el rol «Naviera» vigente.',
     none: 'Ninguna naviera activa coincide.',
     count: (count: number) => `${String(count)} ${count === 1 ? 'naviera' : 'navieras'}`,
   },
   en: {
     label: 'Shipping line',
-    help: 'Type at least 2 characters of the code, name or RUC. Only active organizations with a current «Shipping line» role.',
+    help: 'Type at least 2 characters of the code, name or RUC. Only active business partners with a current «Shipping line» role.',
     none: 'No active shipping line matches.',
     count: (count: number) => `${String(count)} ${count === 1 ? 'shipping line' : 'shipping lines'}`,
   },

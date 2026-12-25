@@ -1,4 +1,4 @@
-import { catalogOf, parseEstablishmentKind, parseIdentifierScheme, parsePartyRoleType, parseRelationshipKind } from './catalogs.ts';
+import { catalogOf, parseClassificationScheme, parseEstablishmentKind, parseIdentifierScheme, parsePartyRoleType, parseRelationshipKind } from './catalogs.ts';
 import { parseIdentifierSchemeCreatedResponse } from './identifier-schemes.ts';
 import { parseExternalSystem, parseExternalSystemCreatedResponse } from './external-systems.ts';
 import { parseCreatedResponse, parsePartyCreatedResponse, parseRoleTypeCreatedResponse, parseWriteResult, type MdmGateway } from './gateway.ts';
@@ -173,6 +173,10 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     suspendRole: (partyId, roleId, request, ifMatch) => checked('P-13', written, base.suspendRole(partyId, roleId, request, ifMatch)),
     activateRole: (partyId, roleId, request, ifMatch) => checked('P-14', written, base.activateRole(partyId, roleId, request, ifMatch)),
     terminateRole: (partyId, roleId, request, ifMatch) => checked('P-15', written, base.terminateRole(partyId, roleId, request, ifMatch)),
+    classifyParty: (partyId, request, ifMatch) => checked('P-30', created, base.classifyParty(partyId, request, ifMatch)),
+    endClassification: (partyId, classificationId, request, ifMatch) =>
+      checked('P-31', written, base.endClassification(partyId, classificationId, request, ifMatch)),
+    listClassificationSchemes: (options) => checked('C-37', catalogOf(parseClassificationScheme), base.listClassificationSchemes(options)),
     listEstablishments: (partyId, status, options) => checked('P-16', array(parseEstablishment), base.listEstablishments(partyId, status, options)),
     openEstablishment: (partyId, request, ifMatch) => checked('P-18', created, base.openEstablishment(partyId, request, ifMatch)),
     changeEstablishment: (partyId, establishmentId, request, ifMatch) =>

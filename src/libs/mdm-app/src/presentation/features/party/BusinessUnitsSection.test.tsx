@@ -23,7 +23,7 @@ const openUnits = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}
 
 type User = Awaited<ReturnType<typeof openUnits>>['user'];
 
-const tabs = () => within(screen.getByRole('tablist', { name: 'Secciones de la organización' }));
+const tabs = () => within(screen.getByRole('tablist', { name: 'Secciones del socio de negocio' }));
 
 function roleOf(store: MdmMockStore, code: string) {
   const party = [...store.parties.values()].find((item) => item.code === code);
@@ -83,7 +83,7 @@ describe('Ficha: cuándo se ve la pestaña «Unidades de negocio» (DA-11)', () 
     await endGroupRole(store, 'UNILOG', '2025-04-30');
     const { user } = await openUnits('UNILOG', { store });
     expect(tabs().getByRole('tab', { name: 'Unidades de negocio (0)' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByText('Esta organización ya no es empresa del grupo. Sus unidades de negocio se muestran como historia.')).toBeInTheDocument();
+    expect(screen.getByText('Este socio de negocio ya no es empresa del grupo. Sus unidades de negocio se muestran como historia.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Asignar unidad de negocio' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Historia' }));
     const empty = await rowOf('Contenedores vacíos');

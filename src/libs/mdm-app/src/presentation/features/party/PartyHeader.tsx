@@ -22,7 +22,8 @@ export const PARTY_MENU_BUTTON = '[data-party-menu] button[aria-haspopup="menu"]
  */
 export function PartyHeader({ party, roleNames, actions }: Props) {
   const primary = currentPrimary(party.identifiers);
-  const roles = party.roles.filter((role) => role.isCurrent).map((role) => roleNames[role.roleTypeCode] ?? role.roleTypeCode);
+  // Un mismo rol para dos empresas del grupo (D-074) se nombra una vez.
+  const roles = [...new Set(party.roles.filter((role) => role.isCurrent).map((role) => roleNames[role.roleTypeCode] ?? role.roleTypeCode))];
   return (
     <header className="flex items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">

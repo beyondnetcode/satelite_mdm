@@ -85,7 +85,7 @@ function AccessMessage({ title, text }: { readonly title: string; readonly text:
 /** La raíz y cualquier otra dirección llevan al inicio de MDM conservando la consulta (`?tenant=`, `?simulation=`). */
 function HomeRedirect() {
   const { search } = useLocation();
-  return <Navigate to={`/mdm/organizaciones${search}`} replace />;
+  return <Navigate to={`/mdm/socios-de-negocio${search}`} replace />;
 }
 
 /**

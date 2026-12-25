@@ -62,6 +62,7 @@ function useBranchOwner(tenant: Tenant, cache: TenantCache): SiteOwner {
       defaultCountryCode: tenantCountry,
       defaultCountryOrigin: 'fallback',
       defaultPlace: null,
+      offersPurposes: false,
     }),
     [tenant, cache, gateway, tenantCountry],
   );

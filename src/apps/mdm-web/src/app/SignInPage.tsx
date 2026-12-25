@@ -12,7 +12,7 @@ import { startPrototype } from '../access-prototype/prototype-session.ts';
 import { ACCESS_TEXTS } from '../access-prototype/texts.ts';
 import { SIGN_IN_TEXTS } from './app-texts.ts';
 
-const HOME = '/mdm/organizaciones';
+const HOME = '/mdm/socios-de-negocio';
 
 /**
  * Lo que la guarda deja al mandar aquí: la dirección a la que volver y, si llegó del lanzador de la suite, el código del tenant

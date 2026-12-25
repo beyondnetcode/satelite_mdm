@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.2-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `DOM-MDM-002`
@@ -12,6 +12,7 @@
 > **Sistema:** MDM (Datos Maestros), con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
 > **Estado:** Borrador. Es el **modelo base y oficial de MDM** que fija [D-043](../../DECISIONS.md#decisiones-locales), respaldado por [ADR-0264](https://github.com/organizacion-peru/organizacion-arch/blob/develop/reference/architecture/adrs/core/0264-el-maestro-de-partes-es-party-con-roles-y-sigue-los-dos-ejes-del-erp.es.md) y [ADR-0265](https://github.com/organizacion-peru/organizacion-arch/blob/develop/reference/architecture/adrs/core/0265-mdm-es-dueno-de-la-organizacion-y-ums-del-tenant.es.md), aceptados el 2026-10-24. No hay código del nuevo agregado: se construye cuando el satélite vincule la versión del estándar que los incluya ([G-552](../../GAPS.md), [G-554](../../GAPS.md)).
 > **Sustituye como base a:** el agregado `Tenant`/`Branch` de [D-031](../../DECISIONS.md#decisiones-locales) (en revisión, [G-552](../../GAPS.md)). **Realinea a:** [DOM-MDM-001](./modelo-dominio-cliente-mdm-001.es.md), cuyo `Customer` pasa a ser el rol `CUSTOMER` de una Party.
+> **Ampliado por:** [D-074](../../DECISIONS.md#decisiones-locales): ámbito y naturaleza del rol, clasificación, propósito del establecimiento y unicidad por tenant ([análisis AA-MDM-001](./analisis-business-partner-mdm-001.es.md)). Está en el contrato 0.33.0 y en el prototipo; `mdm-api` aún no lo tiene ([G-736](../../GAPS.md), [G-738](../../GAPS.md), [G-739](../../GAPS.md), [G-740](../../GAPS.md))
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
@@ -84,17 +85,21 @@ MDM es **upstream** y publica; UMS, SIL y CMS son **conformistas** que proyectan
 
 | Término canónico | Glosa de negocio | Definición |
 | :--- | :--- | :--- |
-| `Party` | Parte | Persona u organización con identidad propia ante la ley o el comercio. Una sola vez en toda la suite |
+| `Party` | Parte | Persona u organización con identidad propia ante la ley o el comercio. Una sola vez por tenant |
+| `BusinessPartner` | Socio de negocio | Nombre público de la Party en pantallas, eventos y proyecciones. **No es otra entidad** ([D-074](../../DECISIONS.md#decisiones-locales)) |
+| `PartyClassification` | Clasificación | Lo que la Party **es**, con vigencia: forma jurídica, sector, entidad pública. No es un rol |
 | `PartyType` | Tipo de parte | `ORGANIZATION` o `PERSON`; inmutable |
 | `PartyIdentifier` | Identificador | `(countryCode, schemeCode, value)` con vigencia: RUC, DNI, CE, pasaporte, RUT chileno, EORI… Uno primario vigente a la vez |
 | `IdentifierScheme` | Esquema de identificador | Fila de catálogo: país, autoridad emisora, patrón, si es fiscal, código ISO 6523 si existe |
-| `PartyRole` | Rol | Asignación con vigencia de un `PartyRoleType` a una Party |
+| `PartyRole` | Rol | Asignación con vigencia de un `PartyRoleType` a una Party. Con `companyPartyId` vale solo para esa empresa del grupo; sin él, para todo el tenant |
+| `nature` del tipo de rol | Naturaleza | `STANDING`, papel estable (cliente, proveedor); `TRANSACTIONAL`, función en un documento (consignatario, parte a notificar): en el maestro solo dice que la Party es elegible |
 | `PartyRoleType` | Tipo de rol | Fila de catálogo **administrable** ([D-046](../../DECISIONS.md#decisiones-locales)) con código canónico inmutable y no reutilizable, nombre, descripción, código UN/EDIFACT 3035 opcional (`BY`, `SU`, `CA`, `CN`, `CZ`…), tipos de parte admitidos y si exige identificador fiscal; se desactiva, no se borra |
 | `INTERNAL_COMPANY` | Empresa del grupo | Rol de una entidad legal propia de Organización. En el ERP, una sociedad |
 | `Establishment` | Establecimiento | Lugar donde opera **la misma** Party: sede, planta, almacén. Lleva su código SUNAT de establecimiento anexo si es peruano |
 | `EstablishmentKind` | Tipo de establecimiento | Fila de catálogo: `HEAD_OFFICE`, `BRANCH`, `PLANT`, `WAREHOUSE`… |
+| `EstablishmentPurpose` | Propósito | Para qué sirve el lugar: `FISCAL`, `BILLING`, `DELIVERY`, `PICKUP`; uno por defecto en cada propósito |
 | `PartyRelationship` | Relación | Vínculo con vigencia entre **dos Parties distintas**: matriz-filial, grupo económico, agente de |
-| `ExternalReference` | Referencia externa | Correspondencia entre un objeto de MDM y su clave en un sistema externo |
+| `ExternalReference` | Referencia externa | Correspondencia entre un objeto de MDM (Party, rol o establecimiento) y su clave en un sistema externo |
 | `Tenant` (UMS) | Inquilino | **No es de MDM.** Una Party organización a la que UMS da acceso a la suite |
 | Sucursal (UMS, ADR-0010) | Sucursal | **No es de MDM.** Ámbito de autorización que referencia un `Establishment` |
 
@@ -104,7 +109,7 @@ MDM es **upstream** y publica; UMS, SIL y CMS son **conformistas** que proyectan
 
 | Agregado | Contiene | Por qué es un agregado aparte |
 | :--- | :--- | :--- |
-| `Party` | `PartyIdentifier` (1..N), `PartyRole` (0..N), `Establishment` (0..N), datos de organización o de persona | Sus invariantes cruzan esas partes: un solo identificador primario vigente, roles sin solape del mismo tipo, establecimiento principal único |
+| `Party` | `PartyIdentifier` (1..N), `PartyRole` (0..N), `PartyClassification` (0..N), `Establishment` (0..N), datos de organización o de persona | Sus invariantes cruzan esas partes: un solo identificador primario vigente, roles sin solape del mismo tipo, establecimiento principal único |
 | `PartyRelationship` | Una relación entre dos Parties | Une dos agregados; meterla en uno haría que editar una relación bloquee a la otra Party ([ADR-0098](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0098-comunicacion-entre-agregados-intra-servicio.es.md), `Aceptado`) |
 | `ExternalReference` | Una correspondencia con su estado de sincronización | Cada acuse del ERP no debe subir la `Version` de la Party, que es su `ETag` y la `Sequence` de sus eventos ([G-551](../../GAPS.md)) |
 | Catálogos | `IdentifierScheme`, `PartyRoleType`, `EstablishmentKind`, `RelationshipKind` | Datos de referencia con su propio ciclo; los usa todo el resto. `PartyRoleType` es administrable desde MDM ([D-046](../../DECISIONS.md#decisiones-locales)): cada tipo es su propio agregado con versión propia, y escribirlo no sube la versión de ninguna Party |
@@ -144,8 +149,18 @@ classDiagram
     }
     class PartyRole {
         +string roleTypeCode
+        +PartyId companyPartyId
         +RoleStatus status
         +ValidityPeriod validity
+    }
+    class PartyClassification {
+        +string schemeCode
+        +string value
+        +ValidityPeriod validity
+    }
+    class EstablishmentPurpose {
+        +string purposeCode
+        +bool isDefault
     }
     class Establishment {
         +EstablishmentId id
@@ -180,6 +195,10 @@ classDiagram
     Party "1" *-- "0..*" PartyRole
     Party "1" *-- "0..*" Establishment
     Party *-- OrganizationData : solo ORGANIZATION
+    Party "1" *-- "0..*" PartyClassification
+    Establishment "1" *-- "0..*" EstablishmentPurpose
+    PartyRole --> Party : empresa, por id
+    ExternalReference --> PartyRole : referencia por id
     PartyRelationship --> Party : referencia por id
     ExternalReference --> Party : referencia por id
     ExternalReference --> Establishment : referencia por id
@@ -191,7 +210,7 @@ classDiagram
 
 Un rol **no** es un saco de atributos libres: ese es el camino a un Party genérico que nadie entiende. La regla:
 
-- El rol lleva **vigencia y estado**. Nada más, salvo atributos declarados en su `PartyRoleType` con dueño en MDM.
+- El rol lleva **vigencia, estado y, si aplica, la empresa del grupo para la que vale**. Nada más, salvo atributos declarados en su `PartyRoleType` con dueño en MDM.
 - Los datos **comerciales** del cliente o del proveedor (acuerdo, tarifario, crédito, condiciones de pago) son de **CMS** o del **ERP**, que referencian la Party por `PartyId`.
 - Si un rol necesita reglas propias ricas, se modela como **agregado propio** que referencia la Party (`CustomerProfile`, por ejemplo), no como atributos del rol.
 
@@ -202,18 +221,21 @@ Un rol **no** es un saco de atributos libres: ese es el camino a un Party genér
 | ID | Invariante | Dónde se hace cumplir |
 | :--- | :--- | :--- |
 | `INV-PTY-01` | `PartyType` no cambia nunca | Dominio (no hay verbo) |
-| `INV-PTY-02` | `(countryCode, schemeCode, value)` identifica a una sola Party en toda la suite, **incluidas archivadas y fusionadas** | Índice único sobre `PartyIdentifiers` |
+| `INV-PTY-02` | `(countryCode, schemeCode, value)` identifica a una sola Party **dentro de su tenant**, incluidas archivadas y fusionadas | Índice único sobre `PartyIdentifiers`, con `TenantId` |
 | `INV-PTY-03` | Una Party tiene exactamente un identificador primario vigente | Dominio e índice único filtrado |
 | `INV-PTY-04` | El valor cumple el patrón de su esquema; para el RUC, además, el dígito verificador ([DOM-MDM-001 §3.3](./modelo-dominio-cliente-mdm-001.es.md#33-validación-de-taxidentifier)) | Dominio, con el esquema del catálogo |
-| `INV-PTY-05` | Dos roles del mismo tipo de una Party no se solapan en vigencia | Dominio |
+| `INV-PTY-05` | Dos roles del mismo tipo de una Party no se solapan en vigencia para la misma empresa, ni uno de todo el tenant con otro de una empresa | Dominio |
 | `INV-PTY-06` | `INTERNAL_COMPANY` solo en Parties `ORGANIZATION` con un identificador fiscal vigente | Dominio |
-| `INV-PTY-07` | `Code` de la Party es único, inmutable y no se reutiliza (regla de D-031 que se conserva) | Índice único sin filtro |
+| `INV-PTY-07` | `Code` de la Party es único en su tenant, inmutable y no se reutiliza (regla de D-031 que se conserva) | Índice único sin filtro |
 | `INV-PTY-08` | `Code` del establecimiento es único dentro de su Party, inmutable y no se reutiliza, ni tras cerrar | Índice único `(PartyId, Code)` sin filtro |
 | `INV-PTY-09` | Como mucho un establecimiento principal activo por Party | Dominio e índice único filtrado |
 | `INV-PTY-10` | Activo y cerrado son ejes independientes en el establecimiento: cerrado es terminal, inactivo es reversible (regla de `Branch` que se conserva) | Dominio |
 | `INV-PTY-11` | Una Party `Archived` o `Merged` no se modifica ni se reactiva | Dominio |
 | `INV-PTY-12` | Una relación no une una Party consigo misma, y no hay dos relaciones del mismo tipo y sentido con vigencias solapadas | Dominio e índice |
-| `INV-PTY-13` | `(systemCode, systemInstance, externalObjectType, externalKey)` apunta a un solo objeto de MDM | Índice único sobre `ExternalReferences` |
+| `INV-PTY-13` | `(systemCode, systemInstance, externalObjectType, externalKey)` apunta a un solo objeto de MDM dentro de su tenant | Índice único sobre `ExternalReferences`, con `TenantId` |
+| `INV-PTY-34` | `companyPartyId` es una Party del mismo tenant con rol `INTERNAL_COMPANY` vigente, distinta de la propia, y no se usa en el rol `INTERNAL_COMPANY` | Dominio y aplicación |
+| `INV-PTY-35` | Una Party tiene como mucho una clasificación vigente por esquema | Dominio |
+| `INV-PTY-36` | Una Party tiene como mucho un establecimiento activo por omisión para cada propósito | Dominio |
 
 ### 4.4 Ciclo de vida
 
@@ -408,6 +430,7 @@ Solo `Aceptado` vincula (SD-03).
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
+| 0.2.0 | 2026-12-25 | aarroyo, con Claude Code | [D-074](../../DECISIONS.md#decisiones-locales): ámbito y naturaleza del rol, clasificación, propósito del establecimiento, referencia externa al rol, `BusinessPartner` como nombre público y unicidad por tenant (`INV-PTY-02`, `05`, `07` y `13` cambian; `14` y `15` son nuevas) |
 | 0.1.2 | 2026-10-24 | Agente `organizacion-dev-frontend` | `PartyRoleType` pasa a ser administrable desde MDM ([D-046](../../DECISIONS.md#decisiones-locales)): §1, §3.2, §4.1 y §4.2 con el código inmutable y no reutilizable, la desactivación que conserva los roles existentes, la versión propia por tipo y la carga inicial de papeles logísticos; S8 acotado |
 | 0.1.1 | 2026-10-24 | aarroyo, con el agente `organizacion-architect` | Respaldado por ADR-0264 y ADR-0265 (aceptados); el diseño del MDM original queda absorbido aquí y el clon deja de ser fuente (G-549 cerrado) |
 | 0.1.0 | 2026-10-24 | aarroyo, con el agente `organizacion-architect` | Versión inicial en `Borrador` tras [D-043](../../DECISIONS.md#decisiones-locales): Party con roles, establecimientos y relaciones; correspondencia externa en agregado aparte; estructura organizativa alineada a los dos ejes del ERP; Tenant y sucursal en UMS con el mismo `Guid`; qué se adopta del MDM original y qué cambia en `mdm-api` |

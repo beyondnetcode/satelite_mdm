@@ -38,9 +38,10 @@ import {
 } from './party-page-model.ts';
 import { QuickActionNotice, useQuickAction } from './QuickAction.tsx';
 import { RelationshipsPanel, relationshipMenuSelector } from './RelationshipsPanel.tsx';
-import { RolesPanel, roleMenuSelector } from './RolesPanel.tsx';
+import { RolesPanel, roleMenuSelector, scopedRoleLabel } from './RolesPanel.tsx';
 import type { Availability } from './row-menu.ts';
 import { ESTABLISHMENT_TEXTS as E, LOCATION_TEXTS, PARTY_TEXTS as T, RELATIONSHIP_TEXTS as L, ROLE_TEXTS as R, SECTION_TEXTS as S } from './texts.ts';
+import { CLASSIFICATION_TEXTS } from './classification-texts.ts';
 import { PARTY_SECTION_HELP } from './section-help.ts';
 
 /**
@@ -83,7 +84,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
 
   const today = limaToday();
   const onRoleCommand = (command: RoleRowCommand, role: PartyRole): void => {
-    const name = roleNames[role.roleTypeCode] ?? role.roleTypeCode;
+    const name = scopedRoleLabel(role, roleNames);
     if (command === 'terminateRole') {
       host.open({ kind: 'terminateRole', role }, () => document.querySelector<HTMLElement>(roleMenuSelector(role.roleId)));
       return;
@@ -156,6 +157,10 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
             <GeneralDataPanel
               party={party}
               editLocation={sectionAction('rename', LOCATION_TEXTS.edit, availability, (trigger) => host.open({ kind: 'editLocation' }, () => trigger))}
+              classify={sectionAction('classify', CLASSIFICATION_TEXTS.classify, availability, (trigger) => host.open({ kind: 'classify' }, () => trigger))}
+              onEndClassification={
+                commands.has('endClassification') ? (classification, trigger) => host.open({ kind: 'endClassification', classification }, () => trigger) : null
+              }
             />
           )}
           {section === 'identificadores' && (

@@ -19,7 +19,7 @@ export const IDENTIFIER_SCHEME_TEXTS = localized({
     count: (total: number) => (total === 1 ? '1 tipo de documento' : `${total} tipos de documento`),
     caption: (total: number) => `Tipos de documento, ${total} ${total === 1 ? 'resultado' : 'resultados'}`,
     none: 'No hay tipos de documento activos para este filtro.',
-    noneAtAll: 'Aún no hay tipos de documento. Sin ellos no se puede registrar una organización.',
+    noneAtAll: 'Aún no hay tipos de documento. Sin ellos no se puede registrar un socio de negocio.',
     moreActions: (name: string) => `Más acciones del tipo de documento ${name}`,
     /** Título de la hoja de detalles de solo lectura (el «ver» de quien no edita). */
     viewTitle: (name: string) => `Tipo de documento ${name}`,
@@ -46,7 +46,7 @@ export const IDENTIFIER_SCHEME_TEXTS = localized({
     count: (total: number) => (total === 1 ? '1 document type' : `${total} document types`),
     caption: (total: number) => `Document types, ${total} ${total === 1 ? 'result' : 'results'}`,
     none: 'There are no active document types for this filter.',
-    noneAtAll: 'There are no document types yet. Without them, an organization cannot be registered.',
+    noneAtAll: 'There are no document types yet. Without them, a business partner cannot be registered.',
     moreActions: (name: string) => `More actions for document type ${name}`,
     /** Título de la hoja de detalles de solo lectura (el «ver» de quien no edita). */
     viewTitle: (name: string) => `Document type ${name}`,
@@ -140,7 +140,7 @@ export const IDENTIFIER_SCHEME_DIALOG_TEXTS = localized({
     inUseNote: 'Si ya hay documentos registrados con este tipo, solo podrás cambiar los textos y ampliar quién puede tenerlo.',
     deactivateTitle: (name: string) => `¿Desactivar el tipo de documento ${name}?`,
     deactivateBody:
-      'Ya no se podrán registrar documentos nuevos de este tipo, y el país puede dejar de ofrecerse al registrar una organización. Los documentos que ya lo usan se conservan. Podrás reactivarlo.',
+      'Ya no se podrán registrar documentos nuevos de este tipo, y el país puede dejar de ofrecerse al registrar un socio de negocio. Los documentos que ya lo usan se conservan. Podrás reactivarlo.',
     deactivateConfirm: 'Desactivar',
     deactivated: (name: string) => `Tipo de documento ${name} desactivado.`,
     activateTitle: (name: string) => `¿Reactivar el tipo de documento ${name}?`,
@@ -185,7 +185,7 @@ export const IDENTIFIER_SCHEME_DIALOG_TEXTS = localized({
     inUseNote: 'If documents of this type are already registered, you can only change the texts and widen who can hold it.',
     deactivateTitle: (name: string) => `Deactivate document type ${name}?`,
     deactivateBody:
-      'New documents of this type can no longer be registered, and the country may stop being offered when registering an organization. Documents that already use it are kept. You can reactivate it.',
+      'New documents of this type can no longer be registered, and the country may stop being offered when registering a business partner. Documents that already use it are kept. You can reactivate it.',
     deactivateConfirm: 'Deactivate',
     deactivated: (name: string) => `Document type ${name} deactivated.`,
     activateTitle: (name: string) => `Reactivate document type ${name}?`,

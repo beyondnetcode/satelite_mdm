@@ -45,6 +45,8 @@ export const MOCK_WRITE_OPERATIONS = [
   'P-27',
   'P-28',
   'P-29',
+  'P-30',
+  'P-31',
   'C-20',
   'C-21',
   'C-22',
@@ -301,6 +303,9 @@ const GRANTS: Readonly<Record<MockWriteOperation, readonly MdmRole[]>> = {
   'P-27': CONTACT_MAINTAINERS,
   'P-28': CONTACT_MAINTAINERS,
   'P-29': CONTACT_MAINTAINERS,
+  // 0.33.0 (D-074): clasificar es mantener la organización, como P-04.
+  'P-30': ANALYST_AND_OWNER,
+  'P-31': ANALYST_AND_OWNER,
   'C-20': ANALYST_AND_OWNER,
   'C-21': ANALYST_AND_OWNER,
   'C-22': ANALYST_AND_OWNER,

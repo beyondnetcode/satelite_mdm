@@ -5,7 +5,7 @@ import { UMS_SCOPE_OF, gateByScopes } from './granted-scopes.ts';
 const ORGANIZATIONS = ['mdm_ver_organizaciones.view', 'mdm_gestionar_organizaciones.manage'];
 
 describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => {
-  it('el analista con solo Organizaciones en UMS deja de ver Tipos de rol y lo que UMS no declara', () => {
+  it('el analista con solo Socios de negocio en UMS deja de ver Tipos de rol y lo que UMS no declara', () => {
     const gated = gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), ORGANIZATIONS);
     expect(gated('party.read')).toBe(true);
     expect(gated('organization.register')).toBe(true);
@@ -23,12 +23,12 @@ describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => 
     expect(gated('roleType.maintain')).toBe(false);
   });
 
-  it('sin el scope de ver organizaciones no se leen, aunque el rol pueda; el scope no distingue mayúsculas', () => {
+  it('sin el scope de ver socios de negocio no se leen, aunque el rol pueda; el scope no distingue mayúsculas', () => {
     expect(gateByScopes((action) => can('GESTOR_ORGANIZACIONES', action), [])('party.read')).toBe(false);
     expect(gateByScopes((action) => can('GESTOR_ORGANIZACIONES', action), ['MDM_VER_ORGANIZACIONES.VIEW'])('party.read')).toBe(true);
   });
 
-  it('el consultor con ver Organizaciones y Tipos de rol solo ve esas dos opciones del menú (carlos.vega, G-699)', () => {
+  it('el consultor con ver Socios de negocio y Tipos de rol solo ve esas dos opciones del menú (carlos.vega, G-699)', () => {
     const gated = gateByScopes((action) => can('CONSULTOR', action), ['mdm_ver_organizaciones.view', 'mdm_ver_tipos_de_rol.view']);
     expect(gated('party.read')).toBe(true);
     expect(gated('roleType.read')).toBe(true);

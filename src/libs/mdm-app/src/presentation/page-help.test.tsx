@@ -19,7 +19,7 @@ const OWNER: MdmRole = 'RESPONSABLE_MDM';
 
 /** Cada pantalla de primer nivel de MDM: su ruta en `MdmRoutes`, una dirección real, su título y su ayuda. */
 const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: string, help: MdmHelpScreen]> = [
-  ['organizaciones', '/mdm/organizaciones', 'Organizaciones', 'organizations'],
+  ['socios-de-negocio', '/mdm/socios-de-negocio', 'Socios de negocio', 'organizations'],
   ['tipos-de-rol', '/mdm/tipos-de-rol', 'Tipos de rol', 'roleTypes'],
   ['sistemas-externos', '/mdm/sistemas-externos', 'Sistemas', 'externalSystems'],
   ['tipos-de-documento', '/mdm/tipos-de-documento', 'Tipos de documento', 'identifierSchemes'],
@@ -55,9 +55,10 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
  * (las fichas con pestañas explican cada sección con `SectionHelp`), redirecciones y el 404.
  */
 const WITHOUT_HELP: Readonly<Record<string, string>> = {
-  'organizaciones/nueva': 'formulario de alta; la ayuda está en Organizaciones',
-  'organizaciones/:partyId': 'ficha; cada sección lleva su SectionHelp',
-  'organizaciones/:partyId/:section': 'redirección a la sección de la ficha',
+  'organizaciones/*': 'dirección anterior; redirige a Socios de negocio',
+  'socios-de-negocio/nuevo': 'formulario de alta; la ayuda está en Socios de negocio',
+  'socios-de-negocio/:partyId': 'ficha; cada sección lleva su SectionHelp',
+  'socios-de-negocio/:partyId/:section': 'redirección a la sección de la ficha',
   configuracion: 'redirección a la primera sección de la configuración',
   'servicios/nuevo': 'formulario de alta; la ayuda está en Servicios',
   'servicios/:serviceId': 'ficha; cada pestaña lleva su SectionHelp',

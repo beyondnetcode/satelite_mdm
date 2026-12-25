@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { AddIdentifierRequest, CreateRoleTypeRequest, PartyQuery, ReasonRequest, RegisterPartyRequest, RoleInput, RoleTypeInput } from '@mdm/contracts';
+import type { AddIdentifierRequest, ClassifyPartyRequest, CreateRoleTypeRequest, PartyQuery, ReasonRequest, RegisterPartyRequest, RoleInput, RoleTypeInput } from '@mdm/contracts';
 import { Ajv2020, type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
@@ -158,6 +158,7 @@ describe('OpenAPI de Party: lecturas del simulador', () => {
     expectResponse('listPartyRoleTypes', '200', await api.listRoleTypes({ partyType: null, includeInactive: true }));
     expectResponse('listEstablishmentKinds', '200', await api.listEstablishmentKinds());
     expectResponse('listRelationshipKinds', '200', await api.listRelationshipKinds());
+    expectResponse('listPartyClassificationSchemes', '200', await api.listClassificationSchemes());
   });
 });
 
@@ -177,6 +178,26 @@ describe('OpenAPI de Party: escrituras del simulador', () => {
     const role: RoleInput = { roleTypeCode: 'CUSTOMER', validFrom: '2026-01-01', validTo: null };
     expectRequest('assignPartyRole', role);
     expectResponse('assignPartyRole', '201', await api.assignRole(created.id, role, added.version));
+  });
+
+  it('0.33.0 (D-074): rol por empresa, clasificación, propósito y naturaleza cumplen el documento', async () => {
+    const api = gateway();
+    const created = await api.registerParty(REGISTRATION);
+    const role: RoleInput = { roleTypeCode: 'CUSTOMER', validFrom: null, validTo: null, companyPartyId: ORG_PARTY_ID };
+    expectRequest('assignPartyRole', role);
+    const assigned = await api.assignRole(created.id, role, created.version);
+    const classify: ClassifyPartyRequest = { schemeCode: 'LEGAL_FORM', value: 'PE-SAC', validFrom: null, replacesCurrent: false };
+    expectRequest('classifyParty', classify);
+    const classified = await api.classifyParty(created.id, classify, assigned.version);
+    expectResponse('classifyParty', '201', classified);
+    await api.endClassification(created.id, classified.id, { validTo: null, reason: null }, classified.version);
+    expectResponse('getParty', '200', await api.getParty(created.id));
+    const site = (await api.getParty(ORG_PARTY_ID)).establishments[0];
+    if (site?.address === undefined) throw new Error('ORG tiene una sede');
+    const { kindCode, name, taxEstablishmentCode, isPrincipal, address, purposes } = site;
+    expect(purposes.length).toBeGreaterThan(0);
+    expectRequest('changeEstablishment', { kindCode, name, taxEstablishmentCode, isPrincipal, address, purposes });
+    expectRequest('createPartyRoleType', { code: 'X_ROLE', name: 'X', allowedPartyTypes: ['ORGANIZATION'], requiresFiscalIdentifier: false, nature: 'TRANSACTIONAL' });
   });
 
   it('C-05: el cuerpo del alta de un tipo de rol y su 201 cumplen el documento', async () => {

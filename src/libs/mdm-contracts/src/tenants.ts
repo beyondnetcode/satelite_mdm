@@ -65,7 +65,7 @@ export interface TenantRef {
  * Sede **resuelta** (D4): la propia o el establecimiento de la organización, con el `Guid` que publica `TenantEvent`. La
  * dirección no trae la vista del lugar (`geoPlace`): se lee como `null`.
  */
-export type TenantBranch = Omit<Establishment, 'partyId' | 'redactedFields'>;
+export type TenantBranch = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes'>;
 
 /** Ficha del Tenant (T-03): datos publicados, organización, padre y sedes resueltas. */
 export interface Tenant extends Audit {

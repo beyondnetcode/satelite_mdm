@@ -1,6 +1,6 @@
 import type { IdentifierSchemeInput, CreateIdentifierSchemeRequest, IdentifierSchemeCreatedResponse } from './identifier-schemes.ts';
 import type { ExternalSystem, ExternalSystemFilter, ExternalSystemInput, CreateExternalSystemRequest, ExternalSystemCreatedResponse } from './external-systems.ts';
-import type { CatalogPage, EstablishmentKind, IdentifierScheme, PartyRoleType, RelationshipKind } from './catalogs.ts';
+import type { CatalogPage, ClassificationScheme, EstablishmentKind, IdentifierScheme, PartyRoleType, RelationshipKind } from './catalogs.ts';
 import { absentAsNull, integer, object, uuid, type Parser } from './parse.ts';
 import { catalogCode, parsePartyLocation, type Establishment, type Party, type PartyCursorPage, type PartyLocation, type PartyPage } from './party.ts';
 import type { GeoGateway } from './geo-gateway.ts';
@@ -11,6 +11,7 @@ import type { RoleTypeImpact, RoleTypeImpactQuery } from './role-types.ts';
 import type { RelationshipKindImpact, RelationshipKindImpactQuery, RelationshipKindRoleRulesInput } from './relationship-kinds.ts';
 import type {
   AddIdentifierRequest,
+  ClassifyPartyRequest,
   CreateRoleTypeRequest,
   EndValidityRequest,
   EstablishmentInput,
@@ -115,6 +116,12 @@ export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGatewa
   suspendRole(partyId: string, roleId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   activateRole(partyId: string, roleId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   terminateRole(partyId: string, roleId: string, request: EndValidityRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
+
+  // Clasificación (P-30, P-31; 0.33.0, D-074). La lectura va en la ficha (P-03).
+  classifyParty(partyId: string, request: ClassifyPartyRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
+  endClassification(partyId: string, classificationId: string, request: EndValidityRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** C-37: esquemas de clasificación con sus valores. `404` en un servidor anterior a 0.33.0. */
+  listClassificationSchemes(options?: ReadOptions): Promise<CatalogPage<ClassificationScheme>>;
 
   // Establecimientos (P-16 a P-22)
   listEstablishments(partyId: string, status: EstablishmentStatusFilter | null, options?: ReadOptions): Promise<readonly Establishment[]>;

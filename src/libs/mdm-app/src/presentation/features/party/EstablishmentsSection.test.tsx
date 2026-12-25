@@ -169,7 +169,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     expect(within(kind).queryByRole('option', { name: 'Almacén' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('group', { name: 'Ubicación' })).toBeInTheDocument();
     // D-1056: la sede nace en el país de la organización, de solo lectura.
-    expect(await within(dialog).findByText('Perú (PE) · de la organización')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Perú (PE) · del socio de negocio')).toBeInTheDocument();
     expect(within(dialog).queryByRole('combobox', { name: 'País (obligatorio)' })).not.toBeInTheDocument();
     await fillRequired(user, dialog, 'lurin');
     await user.type(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' }), '0003');
@@ -347,7 +347,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     await fillRequired(user, dialog, 'callao');
     await user.type(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' }), '12');
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
-    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveAccessibleDescription('Ya usaste este código en esta organización.'));
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveAccessibleDescription('Ya usaste este código en este socio de negocio.'));
     expect(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' })).toHaveAccessibleDescription('El anexo tiene 4 dígitos, por ejemplo 0001.');
   });
 
@@ -355,7 +355,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     const { user } = await openEstablishments('ORG');
     const dialog = await openForm(user);
     await fillRequired(user, dialog, 'lurin');
-    const principal = within(dialog).getByRole('checkbox', { name: 'Principal de la organización' });
+    const principal = within(dialog).getByRole('checkbox', { name: 'Principal del socio de negocio' });
     await user.click(principal);
     expect(principal).toHaveAccessibleDescription('El principal actual es CALLAO. Si guardas, el servidor lo rechazará; quita antes su marca.');
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
@@ -376,7 +376,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
     await waitFor(() =>
       expect(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveAccessibleDescription(
-        'Ya hay un establecimiento con este código en la organización, aunque esté cerrado. Usa otro código.',
+        'Ya hay un establecimiento con este código en el socio de negocio, aunque esté cerrado. Usa otro código.',
       ),
     );
   });
@@ -388,7 +388,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     store.simulateConcurrentEdit(ORG_PARTY_ID);
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas. Tus cambios siguen aquí.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.');
     expect(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' })).toHaveValue('Planta Lurín');
     await user.click(within(alert).getByRole('button', { name: 'Recargar y revisar' }));
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
@@ -530,8 +530,8 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
     await chooseAction(user, 'CALLAO', 'Cerrar');
     let dialog = screen.getByRole('dialog', { name: '¿Cerrar el establecimiento CALLAO?' });
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(dialog).toHaveTextContent('El cierre es definitivo: no se puede reabrir y el código CALLAO no podrá volver a usarse en esta organización.');
-    expect(dialog).toHaveTextContent('Es el establecimiento principal; la organización quedará sin principal.');
+    expect(dialog).toHaveTextContent('El cierre es definitivo: no se puede reabrir y el código CALLAO no podrá volver a usarse en este socio de negocio.');
+    expect(dialog).toHaveTextContent('Es el establecimiento principal; el socio de negocio quedará sin principal.');
     expect(await within(dialog).findByText('Tiene 1 referencia externa vinculada.')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -556,7 +556,7 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
     store.simulateConcurrentEdit(ORG_PARTY_ID);
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar establecimiento' }));
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas.');
     await user.click(within(alert).getByRole('button', { name: 'Recargar y revisar' }));
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar establecimiento' }));
@@ -571,7 +571,7 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
   });
 });
 
-describe('Organización suspendida o archivada (contrato §6.2, INV-PTY-11)', () => {
+describe('Socio de negocio suspendido o archivado (contrato §6.2, INV-PTY-11)', () => {
   it('suspendida: «Abrir» y «Reactivar» deshabilitados con su explicación; editar y cerrar siguen', async () => {
     const store = new MdmMockStore();
     clearPartyTabs(store, 'TRANSLIM');
@@ -579,7 +579,7 @@ describe('Organización suspendida o archivada (contrato §6.2, INV-PTY-11)', ()
     const { user } = await openEstablishments('TRANSLIM', { store, role: 'RESPONSABLE_MDM' });
     const open = screen.getByRole('button', { name: 'Abrir establecimiento' });
     expect(open).toHaveAttribute('aria-disabled', 'true');
-    expect(open).toHaveAccessibleDescription('No disponible mientras la organización esté suspendida.');
+    expect(open).toHaveAccessibleDescription('No disponible mientras el socio de negocio esté suspendido.');
     await user.click(open);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 

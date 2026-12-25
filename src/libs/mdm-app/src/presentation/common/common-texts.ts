@@ -6,7 +6,7 @@ import { localized } from '@suite/ui';
  */
 export const COMMON_TEXTS = localized({
   es: {
-    backToOrganizations: 'Volver a Organizaciones',
+    backToOrganizations: 'Volver a Socios de negocio',
     backToServices: 'Volver a Servicios',
     notFoundTitle: 'Página no encontrada',
     noAccessDocumentTitle: 'Sin acceso',
@@ -34,13 +34,13 @@ export const COMMON_TEXTS = localized({
     reload: 'Recargar',
     reloadAndReview: 'Recargar y revisar',
     discardMyChanges: 'Descartar mis cambios',
-    versionConflict: 'Otra persona cambió esta organización mientras editabas. Tus cambios siguen aquí.',
-    identifierTaken: 'Este identificador ya pertenece a otra organización.',
+    versionConflict: 'Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.',
+    identifierTaken: 'Este identificador ya pertenece a otro socio de negocio.',
     /** «… a otra organización: {código} · {razón social} ({estado}).». */
-    identifierTakenBy: (code: string, legalName: string, status: string) => `Este identificador ya pertenece a otra organización: ${code} · ${legalName} (${status}).`,
+    identifierTakenBy: (code: string, legalName: string, status: string) => `Este identificador ya pertenece a otro socio de negocio: ${code} · ${legalName} (${status}).`,
   },
   en: {
-    backToOrganizations: 'Back to Organizations',
+    backToOrganizations: 'Back to Business partners',
     backToServices: 'Back to Services',
     notFoundTitle: 'Page not found',
     noAccessDocumentTitle: 'No access',
@@ -67,8 +67,8 @@ export const COMMON_TEXTS = localized({
     reload: 'Reload',
     reloadAndReview: 'Reload and review',
     discardMyChanges: 'Discard my changes',
-    versionConflict: 'Someone else changed this organization while you were editing. Your changes are still here.',
-    identifierTaken: 'This identifier already belongs to another organization.',
-    identifierTakenBy: (code: string, legalName: string, status: string) => `This identifier already belongs to another organization: ${code} · ${legalName} (${status}).`,
+    versionConflict: 'Someone else changed this business partner while you were editing. Your changes are still here.',
+    identifierTaken: 'This identifier already belongs to another business partner.',
+    identifierTakenBy: (code: string, legalName: string, status: string) => `This identifier already belongs to another business partner: ${code} · ${legalName} (${status}).`,
   },
 });

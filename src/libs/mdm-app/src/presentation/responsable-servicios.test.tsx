@@ -29,10 +29,10 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
     expect(screen.getByText('Responsable de servicios · Organización S.A.')).toBeInTheDocument();
   });
 
-  it('la entrada de la suite (/mdm/organizaciones) lo lleva a «Servicios», no a una lista que no puede leer', async () => {
-    renderMdm({ path: '/mdm/organizaciones', role: ROLE });
+  it('la entrada de la suite (/mdm/socios de negocio) lo lleva a «Servicios», no a una lista que no puede leer', async () => {
+    renderMdm({ path: '/mdm/socios-de-negocio', role: ROLE });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Organizaciones' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Socios de negocio' })).not.toBeInTheDocument();
   });
 
   it('el riel solo tiene el grupo «Servicios», con sus catálogos y los tributarios, y la configuración', async () => {
@@ -58,8 +58,8 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
   });
 
   it.each([
-    '/mdm/organizaciones/nueva',
-    '/mdm/organizaciones/00000000-0000-4000-8000-000000000000',
+    '/mdm/socios-de-negocio/nuevo',
+    '/mdm/socios-de-negocio/00000000-0000-4000-8000-000000000000',
     '/mdm/tipos-de-rol',
     '/mdm/unidades-de-negocio',
     '/mdm/geografia',
@@ -101,9 +101,9 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
 });
 
 describe('Los demás roles no cambian', () => {
-  it.each(['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'CONSULTOR', 'INTEGRADOR_ERP', 'RESPONSABLE_GEOGRAFIA'] as const)('%s: /mdm sigue llevando a «Organizaciones» y abre Geografía', async (role) => {
+  it.each(['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'CONSULTOR', 'INTEGRADOR_ERP', 'RESPONSABLE_GEOGRAFIA'] as const)('%s: /mdm sigue llevando a «Socios de negocio» y abre Geografía', async (role) => {
     const first = renderMdm({ path: '/mdm', role });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Organizaciones' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeInTheDocument();
     expect(within(rail()).getByRole('list', { name: 'Partes' })).toBeInTheDocument();
     first.unmount();
     renderMdm({ path: '/mdm/geografia', role });

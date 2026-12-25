@@ -19,7 +19,7 @@ const LOCAL = 'Buscar por código o nombre';
 
 /** Cada listado de MDM con su título y el nombre de su barra (pedido del propietario del 2026-11-05). */
 const LISTS: ReadonlyArray<readonly [path: string, title: string, label: string]> = [
-  ['/mdm/organizaciones', 'Organizaciones', 'Buscar por código, razón social, nombre o identificador'],
+  ['/mdm/socios-de-negocio', 'Socios de negocio', 'Buscar por código, razón social, nombre o identificador'],
   ['/mdm/servicios', 'Servicios', 'Buscar por código o nombre'],
   ['/mdm/geografia', 'Geografía', 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre'],
   ['/mdm/puertos', 'Puertos', 'Buscar por UN/LOCODE o nombre'],

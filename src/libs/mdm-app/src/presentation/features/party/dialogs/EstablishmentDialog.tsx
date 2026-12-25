@@ -36,6 +36,7 @@ import { serverFieldIssue } from '../../../common/server-fields.ts';
 import { PlaceCascade } from '../PlaceCascade.tsx';
 import { DIALOG_TEXTS as T } from '../texts.ts';
 import { AbroadNotice, CountryField, SuggestionNotice } from './EstablishmentAddressParts.tsx';
+import { PurposesField } from './PurposesField.tsx';
 import type { PartyDialogProps } from './party-dialog.ts';
 import {
   KIND,
@@ -122,6 +123,7 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
     if (hasProblemCode(error, owner.conflicts.principalExists)) {
       return { isPrincipal: problemSentence(error, principal === undefined ? {} : { principal: { code: principal.code, name: principal.name } }) };
     }
+    if (hasProblemCode(error, 'establishment.purpose_default_exists')) return { purposes: problemSentence(error) };
     const catalogOrPlace = catalogRejection(error);
     if (catalogOrPlace !== null) return catalogOrPlace;
     const invalid = serverFieldIssue(error);
@@ -135,7 +137,7 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
     setErrors(found);
     if (Object.keys(found).length > 0) return { kind: 'invalid' };
     const outcome = await attemptWrite(() =>
-      editing === null ? owner.open(toOpenEstablishmentRequest(draft), loaded.version) : owner.change(editing.id, toEstablishmentInput(draft), loaded.version),
+      editing === null ? owner.open(toOpenEstablishmentRequest(draft), loaded.version) : owner.change(editing.id, toEstablishmentInput(draft, editing.purposes), loaded.version),
     );
     if (outcome.kind === 'saved') {
       saved.current = true;
@@ -260,6 +262,15 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
           description={warnPrincipal ? T.principalWarning(principal.code) : owner.texts.principalHelp}
           onChange={(checked) => change({ isPrincipal: checked }, 'isPrincipal')}
         />
+        <PurposesField
+          fieldId={id('purposes')}
+          purposes={draft.purposes}
+          owner={owner}
+          editing={editing}
+          pending={submit.pending}
+          error={errors.purposes}
+          onChange={(purposes) => change({ purposes }, 'purposes')}
+        />
       </fieldset>
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-2 text-title-medium">{T.addressGroup}</legend>
@@ -351,6 +362,7 @@ export function EstablishmentDialog({ party, cache, onClose, mode }: PartyDialog
       operations: { open: 'P-18', change: 'P-19' },
       conflicts: { codeNotUnique: 'establishment.code_not_unique', principalExists: 'establishment.principal_exists' },
       texts: ESTABLISHMENT_DIALOG_TEXTS,
+      offersPurposes: true,
     }),
     [party, cache, gateway, tenantCountry],
   );

@@ -1,10 +1,10 @@
-import { normalizeCode, type Establishment, type EstablishmentInput, type EstablishmentStatusFilter, type OpenEstablishmentRequest } from '@mdm/contracts';
+import { ESTABLISHMENT_PURPOSE_CODES, normalizeCode, type Establishment, type EstablishmentInput, type EstablishmentPurpose, type EstablishmentPurposeCode, type EstablishmentStatusFilter, type OpenEstablishmentRequest } from '@mdm/contracts';
 
 /**
  * Una sede con la forma de un establecimiento, sea de una organización o propia de un Tenant (API-MDM-001 1.0.0): el
- * formulario y sus reglas no dependen de quién la contiene.
+ * formulario y sus reglas no dependen de quién la contiene. Los propósitos (D-074) son solo de las de una organización.
  */
-export type SiteRecord = Omit<Establishment, 'partyId' | 'redactedFields'>;
+export type SiteRecord = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes'> & Partial<Pick<Establishment, 'purposes'>>;
 import { checkText, type FieldIssue } from './field-rules.ts';
 import { DEFAULT_COUNTRY } from './service-form.ts';
 
@@ -85,6 +85,8 @@ export interface EstablishmentDraft {
   readonly countryCode: string;
   readonly reference: string;
   readonly previousText: PreviousAddressText;
+  /** Para qué sirve la dirección (D-074), en el orden del vocabulario. */
+  readonly purposes: readonly EstablishmentPurpose[];
 }
 
 export type EstablishmentDraftField = Exclude<keyof EstablishmentDraft, 'ancestorIds' | 'previousText'>;
@@ -99,6 +101,7 @@ export const ESTABLISHMENT_DRAFT_FIELDS: readonly EstablishmentDraftField[] = [
   'name',
   'taxEstablishmentCode',
   'isPrincipal',
+  'purposes',
   'countryCode',
   'geoPlaceId',
   'region',
@@ -144,12 +147,28 @@ export function emptyEstablishmentDraft(defaultCountryCode: string = FALLBACK_CO
     countryCode: defaultCountryCode,
     reference: '',
     previousText: NO_PREVIOUS_TEXT,
+    purposes: [],
   };
+}
+
+const purposesKey = (purposes: readonly EstablishmentPurpose[]): string => purposes.map((item) => `${item.purposeCode}:${String(item.isDefault)}`).toSorted().join('|');
+
+/** Marca o desmarca un propósito; desmarcarlo quita también su «por omisión». */
+export function withPurpose(purposes: readonly EstablishmentPurpose[], code: EstablishmentPurposeCode, next: { readonly isDefault: boolean } | null): readonly EstablishmentPurpose[] {
+  return ESTABLISHMENT_PURPOSE_CODES.flatMap((purposeCode) => {
+    if (purposeCode === code) return next === null ? [] : [{ purposeCode, isDefault: next.isDefault }];
+    return purposes.filter((item) => item.purposeCode === purposeCode);
+  });
+}
+
+/** Otra sede activa que ya es la de omisión para un propósito (`INV-PTY-36`), sin contar la que se edita. */
+export function findDefaultFor<T extends SiteRecord>(sites: readonly T[], code: EstablishmentPurposeCode, exceptId: string | null): T | undefined {
+  return sites.find((site) => site.id !== exceptId && site.isActive && !site.isClosed && (site.purposes ?? []).some((item) => item.purposeCode === code && item.isDefault));
 }
 
 /** `true` si el borrador cambió respecto de `initial` (incluye la selección en cascada). */
 export function isEstablishmentDraftDirty(initial: EstablishmentDraft, draft: EstablishmentDraft): boolean {
-  return ESTABLISHMENT_DRAFT_FIELDS.some((key) => initial[key] !== draft[key]) || initial.ancestorIds.join('|') !== draft.ancestorIds.join('|');
+  return ESTABLISHMENT_DRAFT_FIELDS.some((key) => key !== 'purposes' && initial[key] !== draft[key]) || purposesKey(initial.purposes) !== purposesKey(draft.purposes) || initial.ancestorIds.join('|') !== draft.ancestorIds.join('|');
 }
 
 /** Lugar propuesto para una sede sin lugar, resuelto desde su ubigeo guardado. */
@@ -178,6 +197,7 @@ export function draftFromEstablishment(establishment: SiteRecord, ancestorIds: r
     postalCode: address.postalCode ?? '',
     countryCode: address.countryCode,
     reference: address.reference ?? '',
+    purposes: establishment.purposes ?? [],
   };
 }
 
@@ -295,8 +315,11 @@ export function normalizeCountry(value: string): string {
 
 const orNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
-/** Cuerpo de P-19 (y base de P-18). */
-export function toEstablishmentInput(draft: EstablishmentDraft): EstablishmentInput {
+/**
+ * Cuerpo de P-19 (y base de P-18). `savedPurposes`: los guardados. Solo viajan si cambian: las sedes de un Tenant y un servidor
+ * anterior a 0.33.0 no los admiten, y omitidos no cambian.
+ */
+export function toEstablishmentInput(draft: EstablishmentDraft, savedPurposes: readonly EstablishmentPurpose[] = []): EstablishmentInput {
   const country = normalizeCountry(draft.countryCode);
   const linked = draft.geoPlaceId !== '';
   // Con lugar, los textos los deriva el servidor; sin él, la ciudad y la región son texto libre (O8) y el ubigeo y la provincia, los de la sede anterior.
@@ -306,6 +329,7 @@ export function toEstablishmentInput(draft: EstablishmentDraft): EstablishmentIn
     name: draft.name.trim(),
     taxEstablishmentCode: orNull(draft.taxEstablishmentCode),
     isPrincipal: draft.isPrincipal,
+    ...(purposesKey(draft.purposes) === purposesKey(savedPurposes) ? {} : { purposes: draft.purposes }),
     address: {
       line1: draft.line1.trim(),
       line2: orNull(draft.line2),

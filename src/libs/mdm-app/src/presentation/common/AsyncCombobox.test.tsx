@@ -28,7 +28,7 @@ function Harness({ results, onSelect, onRetry, onOuterKey }: { readonly results:
   return (
     <div role="presentation" onKeyDown={(event) => onOuterKey(event.key)}>
       <AsyncCombobox
-        label="Otra organización"
+        label="Otro socio de negocio"
         fieldId="campo"
         required
         help="Busca por código."
@@ -41,8 +41,8 @@ function Harness({ results, onSelect, onRetry, onOuterKey }: { readonly results:
           onSelect(option);
         }}
         onRetry={onRetry}
-        emptyText="Ninguna organización coincide."
-        countText={(count) => `${count} organizaciones encontradas.`}
+        emptyText="Ningún socio de negocio coincide."
+        countText={(count) => `${count} socios de negocio encontrados.`}
       />
     </div>
   );
@@ -54,7 +54,7 @@ function setup(results: ComboboxResults) {
   const onOuterKey = vi.fn<(key: string) => void>();
   const user = userEvent.setup();
   const view = render(<Harness results={results} onSelect={onSelect} onRetry={onRetry} onOuterKey={onOuterKey} />);
-  return { user, onSelect, onRetry, onOuterKey, view, field: screen.getByRole('combobox', { name: 'Otra organización (obligatorio)' }) };
+  return { user, onSelect, onRetry, onOuterKey, view, field: screen.getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' }) };
 }
 
 describe('AsyncCombobox: patrón combobox del APG (UI-MDM-001 §5.2)', () => {
@@ -71,8 +71,8 @@ describe('AsyncCombobox: patrón combobox del APG (UI-MDM-001 §5.2)', () => {
     await user.click(field);
     await user.keyboard('a');
     expect(field).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('status')).toHaveTextContent('3 organizaciones encontradas.');
-    const listbox = screen.getByRole('listbox', { name: 'Otra organización' });
+    expect(screen.getByRole('status')).toHaveTextContent('3 socios de negocio encontrados.');
+    const listbox = screen.getByRole('listbox', { name: 'Otro socio de negocio' });
     const options = within(listbox).getAllByRole('option');
     expect(field).toHaveAttribute('aria-activedescendant', options[0]?.id);
     await user.keyboard('{ArrowDown}');
@@ -117,7 +117,7 @@ describe('AsyncCombobox: patrón combobox del APG (UI-MDM-001 §5.2)', () => {
     const empty = setup({ kind: 'ready', options: [] });
     await empty.user.click(empty.field);
     await empty.user.keyboard('zz');
-    expect(screen.getByRole('status')).toHaveTextContent('Ninguna organización coincide.');
+    expect(screen.getByRole('status')).toHaveTextContent('Ningún socio de negocio coincide.');
     expect(empty.field).toHaveAttribute('aria-expanded', 'false');
     empty.view.unmount();
 
@@ -145,13 +145,13 @@ describe('Buscador de D-MDM-06 en el servidor (P-01, SU-MDM-08)', () => {
     const { user } = await openPartySection('ORG', { section: 'relaciones', decorateGateway });
     await user.click(screen.getByRole('button', { name: 'Nueva relación' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nueva relación' });
-    const field = within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' });
+    const field = within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' });
     await user.click(field);
     await user.keyboard('20601234565');
     expect(await within(dialog).findByRole('option', { name: 'No pudimos buscar. Reintentar' })).toBeInTheDocument();
     await user.keyboard('{Enter}');
     expect(await within(dialog).findByRole('option', { name: 'ACME · ACME PERÚ S.A.C.' })).toBeInTheDocument();
-    expect(await within(dialog).findByText('1 organización encontrada.', { selector: '[role="status"]' })).toBeInTheDocument();
+    expect(await within(dialog).findByText('1 socio de negocio encontrado.', { selector: '[role="status"]' })).toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(field).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('dialog', { name: 'Nueva relación' })).toBeInTheDocument();

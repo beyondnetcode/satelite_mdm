@@ -11,7 +11,7 @@ import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
 import { fieldMessage, type RoleNames } from '../../../common/field-messages.ts';
 import { logProblem } from '../../../common/problem-text.ts';
-import { roleTypeLabel } from '../RolesPanel.tsx';
+import { scopedRoleLabel } from '../RolesPanel.tsx';
 import { DIALOG_TEXTS as T } from '../texts.ts';
 import type { PartyDialogProps } from './party-dialog.ts';
 
@@ -37,7 +37,7 @@ export function TerminateRoleDialog({ party, role, roleNames, cache, onClose }: 
   const [reason, setReason] = useState('');
   const [dateError, setDateError] = useState<string | undefined>(undefined);
   const saved = useRef(false);
-  const name = roleNames[role.roleTypeCode] ?? role.roleTypeCode;
+  const name = scopedRoleLabel(role, roleNames);
   // BU-UC-09 (DA-07): terminar el rol habilitante termina también sus unidades de negocio no terminadas, en la misma escritura.
   const cascading = assignmentsEndedWithRole(party, role.roleId);
 
@@ -86,7 +86,7 @@ export function TerminateRoleDialog({ party, role, roleNames, cache, onClose }: 
         />
       }
     >
-      <p className="text-body-large text-on-surface">{roleTypeLabel(role, roleNames)}</p>
+      <p className="text-body-large text-on-surface">{name}</p>
       <p className="tabular-nums">{T.currentValidity(role.validFrom, role.validTo)}</p>
       <p>{T.terminateBody}</p>
       {cascading.length > 0 && <InlineNotice severity="warning">{T.terminateBusinessUnits(cascading.map((unit) => unit.businessUnitName))}</InlineNotice>}

@@ -314,7 +314,7 @@ describe('G-564 Vincular con el ERP: sistema, instancia y tipo del catálogo (S-
     return { ...rendered, dialog };
   }
 
-  it('usa los mismos selectores que la organización: el ERP y su instancia llegan elegidos y el tipo se elige por su nombre', async () => {
+  it('usa los mismos selectores que el socio de negocio: el ERP y su instancia llegan elegidos y el tipo se elige por su nombre', async () => {
     const { user, dialog } = await openLink();
     expect(within(dialog).getByRole('combobox', { name: 'Sistema (obligatorio)' })).toHaveValue('ERP');
     expect(within(dialog).getByRole('combobox', { name: 'Instancia (obligatorio)' })).toHaveValue('PROD');

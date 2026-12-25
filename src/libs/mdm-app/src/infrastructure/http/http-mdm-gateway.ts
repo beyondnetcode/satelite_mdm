@@ -298,6 +298,9 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     suspendRole: (partyId, roleId, request, ifMatch) => write('POST', `${role(partyId, roleId)}/suspend`, ifMatch, lean(request)),
     activateRole: (partyId, roleId, request, ifMatch) => write('POST', `${role(partyId, roleId)}/activate`, ifMatch, lean(request)),
     terminateRole: (partyId, roleId, request, ifMatch) => write('POST', `${role(partyId, roleId)}/terminate`, ifMatch, lean(request)),
+    classifyParty: (partyId, request, ifMatch) => create<CreatedResponse>(`${party(partyId)}/classifications`, lean(request), ifMatch),
+    endClassification: (partyId, classificationId, request, ifMatch) =>
+      write('POST', `${party(partyId)}/classifications/${segment(classificationId)}/end`, ifMatch, lean(request)),
     // P-16 responde `{ items }`; el contrato de la interfaz (y el mock) es la lista sola.
     listEstablishments: async (partyId, status, options) => ((await get(`${party(partyId)}/establishments`, { status }, options?.signal)) as { readonly items: never }).items,
     openEstablishment: (partyId, request, ifMatch) => create<CreatedResponse>(`${party(partyId)}/establishments`, lean(request), ifMatch),
@@ -349,6 +352,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
       ),
     getRoleType: (code, options) => get(`/catalogs/party-role-types/${segment(code)}`, undefined, options?.signal),
     getIdentifierScheme: (code, options) => get(`/catalogs/identifier-schemes/${segment(code)}`, undefined, options?.signal),
+    listClassificationSchemes: (options) => get('/catalogs/party-classification-schemes', undefined, options?.signal),
     listEstablishmentKinds: (options) => get('/catalogs/establishment-kinds', undefined, options?.signal),
     listRelationshipKinds: (options) => get('/catalogs/relationship-kinds', undefined, options?.signal),
     createRoleType: (request) => create<RoleTypeCreatedResponse>('/catalogs/party-role-types', lean(request)),

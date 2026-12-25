@@ -104,7 +104,7 @@ type PartnerInRole = Omit<BusinessPartner, 'roles' | 'currentRoleTypeCodes' | 'b
   readonly roleValidTo: PartyRole['validTo'];
 };
 
-const PARTNER = { code: 'text', type: 'text', legalName: 'text', tradeName: 'text?', status: 'text', primaryIdentifier: 'object?', identifiers: 'objects', location: 'object?' } as const;
+const PARTNER = { code: 'text', type: 'text', legalName: 'text', tradeName: 'text?', status: 'text', primaryIdentifier: 'object?', identifiers: 'objects', location: 'object?', classifications: 'objects' } as const;
 
 /**
  * Cada rol del socio de negocio se entrega como una entidad propia (D-067), con su evento y su tabla. Es una vista, no otro maestro
@@ -137,6 +137,7 @@ export const CATALOG = {
     isActive: 'flag',
     isClosed: 'flag',
     closedAt: 'text?',
+    purposes: 'objects',
     address: 'object',
   }, true),
   fillingSite: entity<FillingSite>(['parties', 'filling-sites', 'FillingSite'], {
@@ -437,6 +438,7 @@ export const CATALOG = {
     allowedPartyTypes: 'texts',
     requiresFiscalIdentifier: 'flag',
     allowsBusinessUnits: 'flag',
+    nature: 'text',
     ...CREATED,
   }),
   relationshipKind: entity<RelationshipKind>(['settings', 'catalogs/relationship-kinds', 'RelationshipKind'], {

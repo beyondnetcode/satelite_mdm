@@ -12,6 +12,7 @@
 > **Entrada UX:** [UX-MDM-001](./especificacion-ux-mdm-001.es.md) (§5 Pantallas, §6 Microcopy, §7 Accesibilidad).
 > **Sistema de diseño compartido:** [UI-SIL-001](especificacion-ui-sistema-diseno-sil-001.es.md), implementado en `src/libs/ui-tokens` y `src/libs/ui-suite` (antes `ui-sil`).
 > **Contrato:** [contrato de la API de Party](../03-construccion/contrato-api-party-mdm-002.es.md) (solo los campos y estados que la UI pinta).
+> **Cambiado por:** [D-074](../../DECISIONS.md#decisiones-locales) (2026-12-25): donde dice «Organizaciones», la pantalla dice «Socios de negocio», en `/mdm/socios-de-negocio`; la dirección anterior redirige. La ficha añade la empresa de cada rol, la clasificación y el propósito de cada sede. El texto de abajo no se ha reescrito
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---

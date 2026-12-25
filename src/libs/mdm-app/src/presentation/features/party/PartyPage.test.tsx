@@ -26,7 +26,7 @@ function idOf(store: MdmMockStore, code: string): string {
 /** Abre la ficha de `code` y espera a que cargue. */
 async function openParty(code: string, options: Omit<MdmRenderOptions, 'path' | 'store'> = {}) {
   const store = new MdmMockStore();
-  const rendered = renderMdm({ ...options, store, path: `/mdm/organizaciones/${idOf(store, code)}` });
+  const rendered = renderMdm({ ...options, store, path: `/mdm/socios-de-negocio/${idOf(store, code)}` });
   expect(await screen.findByRole('heading', { level: 1, name: code })).toBeInTheDocument();
   return { ...rendered, partyId: idOf(store, code) };
 }
@@ -46,9 +46,9 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
     await openParty('ACME', { role: 'CONSULTOR' });
     expect(document.title).toBe('ACME · MDM · Suite');
     expect(screen.getAllByText('ACME PERÚ S.A.C.').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Activa').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Activo').length).toBeGreaterThan(0);
     expect(screen.getByText('PE-RUC 20601234565')).toBeInTheDocument();
-    const tabs = within(screen.getByRole('tablist', { name: 'Secciones de la organización' })).getAllByRole('tab');
+    const tabs = within(screen.getByRole('tablist', { name: 'Secciones del socio de negocio' })).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Datos generales',
       'Identificadores (1)',
@@ -87,7 +87,7 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
 
   it('archivada: solo lectura total, con su aviso y sin acciones (INV-PTY-11)', async () => {
     const { user } = await openParty('IMPORTADORA-ORIENTE', { role: 'RESPONSABLE_MDM' });
-    expect(screen.getByText(/^Organización archivada el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?; se muestra en solo lectura\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Socio de negocio archivado el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?; se muestra en solo lectura\.$/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Identificadores/ }));
     expect(screen.queryByRole('button', { name: 'Agregar identificador' })).not.toBeInTheDocument();
@@ -106,11 +106,11 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
 
   it('suspendida: aviso con «Activar»; activar es de un clic y confirma con snackbar', async () => {
     const { user } = await openParty('TRANSLIM', { role: 'RESPONSABLE_MDM' });
-    expect(screen.getByText('Organización suspendida.')).toBeInTheDocument();
+    expect(screen.getByText('Socio de negocio suspendido.')).toBeInTheDocument();
     expect(screen.getByText('No se pueden asignar ni reactivar roles, ni abrir ni reactivar establecimientos.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Activar' }));
     expect(await screen.findByText('TRANSLIM activada.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Organización suspendida.')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Socio de negocio suspendido.')).not.toBeInTheDocument());
   });
 });
 
@@ -197,7 +197,7 @@ describe('Concurrencia (US-MDM-013, D-MDM-14)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas. Tus cambios siguen aquí.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.');
     expect(tradeName).toHaveValue('Acme Mío');
     expect(store.parties.get(partyId)?.tradeName).toBe('Acme Corp');
 
@@ -223,18 +223,18 @@ describe('Concurrencia (US-MDM-013, D-MDM-14)', () => {
     expect(within(dialog).getByRole('textbox', { name: 'Nombre comercial' })).toHaveValue('Acme');
   });
 
-  it('la versión es la de toda la organización: un cambio en otra parte también da 412 al suspender', async () => {
+  it('la versión es la de todo el socio de negocio: un cambio en otra parte también da 412 al suspender', async () => {
     const { user, store, partyId } = await openParty('ACME', { role: 'RESPONSABLE_MDM' });
     await openAction(user, 'Suspender');
     const dialog = screen.getByRole('dialog', { name: '¿Suspender ACME?' });
     store.simulateConcurrentEdit(partyId);
     await user.click(within(dialog).getByRole('button', { name: 'Suspender' }));
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas.');
     await user.click(within(alert).getByRole('button', { name: 'Recargar y revisar' }));
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
     await user.click(within(dialog).getByRole('button', { name: 'Suspender' }));
-    expect(await screen.findByText('Organización suspendida.')).toBeInTheDocument();
+    expect(await screen.findByText('Socio de negocio suspendido.')).toBeInTheDocument();
   });
 });
 
@@ -244,15 +244,15 @@ describe('D-MDM-13 Suspender y D-MDM-08 Archivar (US-MDM-005)', () => {
     await openAction(user, 'Suspender');
     const dialog = screen.getByRole('dialog', { name: '¿Suspender ACME?' });
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(within(dialog).getByText(/Podrás activarla de nuevo\./)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Podrás activarlo de nuevo\./)).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Acciones' })).toHaveFocus());
 
     await openAction(user, 'Suspender');
     await user.click(within(screen.getByRole('dialog', { name: '¿Suspender ACME?' })).getByRole('button', { name: 'Suspender' }));
-    expect(await screen.findByText('Organización suspendida.')).toBeInTheDocument();
-    expect(screen.getAllByText('Suspendida').length).toBeGreaterThan(0);
+    expect(await screen.findByText('Socio de negocio suspendido.')).toBeInTheDocument();
+    expect(screen.getAllByText('Suspendido').length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Acciones' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar nombres', 'Activar', 'Archivar']);
   });
@@ -263,10 +263,10 @@ describe('D-MDM-13 Suspender y D-MDM-08 Archivar (US-MDM-005)', () => {
     const dialog = screen.getByRole('dialog', { name: '¿Archivar ORG?' });
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
     expect(dialog).toHaveTextContent(
-      'La organización quedará en solo lectura y no se podrá reactivar. Sus 2 roles vigentes y 2 establecimientos activos no se terminan ni se cierran.',
+      'El socio de negocio quedará en solo lectura y no se podrá reactivar. Sus 2 roles vigentes y 2 establecimientos activos no se terminan ni se cierran.',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Archivar' }));
-    expect(await screen.findByText('ORG archivada.')).toBeInTheDocument();
+    expect(await screen.findByText('ORG archivado.')).toBeInTheDocument();
     expect(await screen.findByText(/se muestra en solo lectura\./)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument();
   });
@@ -279,7 +279,7 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
     return rendered;
   }
 
-  it('agrega un identificador no primario: país de la organización preseleccionado, foco en «Esquema» y snackbar', async () => {
+  it('agrega un identificador no primario: país del socio de negocio preseleccionado, foco en «Esquema» y snackbar', async () => {
     const { user } = await openIdentifiers('ACME');
     await user.click(screen.getByRole('button', { name: 'Agregar identificador' }));
     const dialog = screen.getByRole('dialog', { name: 'Agregar identificador' });
@@ -309,7 +309,7 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
     await user.type(value, '20512345671');
     await user.click(within(dialog).getByRole('button', { name: 'Agregar' }));
     await waitFor(() =>
-      expect(value).toHaveAccessibleDescription('Este identificador ya pertenece a otra organización: TRANSLIM · TRANSPORTES LIMA S.A. (suspendida).'),
+      expect(value).toHaveAccessibleDescription('Este identificador ya pertenece a otro socio de negocio: TRANSLIM · TRANSPORTES LIMA S.A. (suspendido).'),
     );
   });
 
@@ -345,7 +345,7 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
       validFrom: '2020-01-01',
       validTo: null,
     });
-    const { user } = renderMdm({ store, role: 'RESPONSABLE_MDM', path: `/mdm/organizaciones/${ORG_PARTY_ID}?seccion=identificadores` });
+    const { user } = renderMdm({ store, role: 'RESPONSABLE_MDM', path: `/mdm/socios-de-negocio/${ORG_PARTY_ID}?seccion=identificadores` });
     await screen.findByRole('heading', { level: 1, name: 'ORG' });
 
     await user.click(screen.getByRole('button', { name: 'Más acciones del identificador PE-RUC 20100412447' }));

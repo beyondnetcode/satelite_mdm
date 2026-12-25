@@ -1,4 +1,4 @@
-import type { Establishment, ExternalReference, MdmGateway, Party, PartyBusinessUnit, PartyContact, PartyIdentifier, PartyRelationship, PartyRole } from '@mdm/contracts';
+import type { Establishment, ExternalReference, MdmGateway, Party, PartyBusinessUnit, PartyClassification, PartyContact, PartyIdentifier, PartyRelationship, PartyRole } from '@mdm/contracts';
 import type { MenuItem } from '@suite/ui';
 import type { AssignmentDraft, BusinessUnitTab } from '../../../domain/business-unit-assignment.ts';
 import type { PartyCommand } from '../../../domain/party-policy.ts';
@@ -23,6 +23,8 @@ export function sectionOf(value: string | null): Section {
 export type OpenDialog =
   | { readonly kind: 'rename' }
   | { readonly kind: 'editLocation' }
+  | { readonly kind: 'classify' }
+  | { readonly kind: 'endClassification'; readonly classification: PartyClassification }
   | { readonly kind: 'suspend' }
   | { readonly kind: 'archive' }
   | { readonly kind: 'addIdentifier' }
@@ -47,6 +49,8 @@ export const DIALOG_COMMAND: Readonly<Record<OpenDialog['kind'], PartyCommand>> 
   rename: 'rename',
   // D-1057: la ubicación viaja en el comando de datos generales (P-04): mismo permiso y estado que «Editar nombres».
   editLocation: 'rename',
+  classify: 'classify',
+  endClassification: 'endClassification',
   suspend: 'suspend',
   archive: 'archive',
   addIdentifier: 'addIdentifier',

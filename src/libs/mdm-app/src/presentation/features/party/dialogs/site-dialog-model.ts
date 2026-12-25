@@ -45,6 +45,8 @@ export interface SiteOwner {
   readonly defaultCountryOrigin: DefaultCountryOrigin;
   /** Lugar con el que nace la cascada de una sede nueva (D-1057): el de la ubicación de la organización, o `null`. */
   readonly defaultPlace: DefaultPlace | null;
+  /** Para qué sirve cada sede (D-074): solo las de una organización; las propias de un Tenant no lo llevan. */
+  readonly offersPurposes: boolean;
 }
 
 /** `organization`: el país de la organización (su ubicación o su primario vigente); `fallback`: el de omisión (Tenant, o Party sin ninguno). */
@@ -60,7 +62,7 @@ export interface SiteDialogTexts {
 }
 
 export type Errors = Partial<Record<EstablishmentDraftField, string>>;
-export type TextFieldName = Exclude<EstablishmentDraftField, 'kindCode' | 'isPrincipal' | 'geoPlaceId' | 'countryCode'>;
+export type TextFieldName = Exclude<EstablishmentDraftField, 'kindCode' | 'isPrincipal' | 'purposes' | 'geoPlaceId' | 'countryCode'>;
 
 export const KIND: Readonly<Record<EstablishmentDraftField, FieldKind>> = {
   code: 'establishmentCode',
@@ -68,6 +70,7 @@ export const KIND: Readonly<Record<EstablishmentDraftField, FieldKind>> = {
   name: 'establishmentName',
   taxEstablishmentCode: 'taxEstablishmentCode',
   isPrincipal: 'establishmentCode',
+  purposes: 'establishmentCode',
   line1: 'addressLine1',
   line2: 'addressLine2',
   geoPlaceId: 'geoPlace',

@@ -30,7 +30,7 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
     globalThis.history.replaceState(null, '', '/');
   });
 
-  it('Bruno en Callao sin UMS: el token trae VIEWER, sin permisos, y «Nueva organización» queda deshabilitada con el motivo', async () => {
+  it('Bruno en Callao sin UMS: el token trae VIEWER, sin permisos, y «Nuevo socio de negocio» queda deshabilitada con el motivo', async () => {
     const user = userEvent.setup();
     const panel = await startPrototype(user);
 
@@ -45,7 +45,7 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
     expect(within(panel).getByRole('switch', { name: 'UMS contratado' })).toHaveAttribute('aria-checked', 'false');
     expect(within(panel).getByRole('list', { name: 'Funciones del manifiesto de MDM' })).toHaveTextContent(/Consultar Parties/u);
 
-    const register = await screen.findByRole('button', { name: 'Nueva organización' });
+    const register = await screen.findByRole('button', { name: 'Nuevo socio de negocio' });
     expect(register).toHaveAttribute('aria-disabled', 'true');
     expect(register).toHaveAccessibleDescription(/^Tu rol en Callao, Consulta \(VIEWER\), no incluye «Crear y editar Parties» \(PARTIES_EDIT\)\./u);
   });
@@ -79,7 +79,7 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
 
     await toggleUms(user, panel);
     expect(JSON.parse(tokenText(panel))).toMatchObject({ role: 'tr-auditor', branch_id: 'sede-paita' });
-    const register = await screen.findByRole('button', { name: 'Nueva organización' });
+    const register = await screen.findByRole('button', { name: 'Nuevo socio de negocio' });
     await waitFor(() => expect(register).toHaveAccessibleDescription(/^Tu rol en Paita, Auditor \(tr-auditor\), no incluye «Crear y editar Parties»/u));
   });
 
@@ -91,6 +91,6 @@ describe('prototipo «niveles de acceso»: MDM aplica el rol y la sede del token
     expect(await screen.findByRole('heading', { level: 1, name: 'Diego Paz no tiene acceso a MDM' })).toBeInTheDocument();
     expect(within(panel).getByText(/UMS no emite token de MDM para Diego Paz/u)).toBeInTheDocument();
     expect(within(panel).getByRole('combobox', { name: 'Sede' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Nueva organización' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nuevo socio de negocio' })).not.toBeInTheDocument();
   });
 });

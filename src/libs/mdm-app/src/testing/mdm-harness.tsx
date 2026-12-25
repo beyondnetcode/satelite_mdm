@@ -144,7 +144,7 @@ export function renderMdm(options: MdmRenderOptions = {}) {
       <HeaderThemeContext value={TEST_THEME}>
         <MdmTestDataContext value={testDataOf(fixed, options)}>
           <MdmTenantRegionContext value={options.tenantRegion ?? null}>
-            <MemoryRouter initialEntries={[options.path ?? '/mdm/organizaciones']}>
+            <MemoryRouter initialEntries={[options.path ?? '/mdm/socios-de-negocio']}>
               <TestHost session={session} settings={settings} />
             </MemoryRouter>
           </MdmTenantRegionContext>

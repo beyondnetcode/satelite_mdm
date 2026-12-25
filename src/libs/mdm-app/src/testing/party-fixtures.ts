@@ -38,7 +38,7 @@ export async function openPartySection(code: string, options: OpenPartyOptions =
   const store = options.store ?? new MdmMockStore();
   const partyId = partyIdOf(store, code);
   const query = options.section === undefined ? '' : `?seccion=${options.section}`;
-  const rendered = renderMdm({ ...options, store, path: `/mdm/organizaciones/${partyId}${query}` });
+  const rendered = renderMdm({ ...options, store, path: `/mdm/socios-de-negocio/${partyId}${query}` });
   await screen.findByRole('heading', { level: 1, name: code });
   return { ...rendered, partyId };
 }

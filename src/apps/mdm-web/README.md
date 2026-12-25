@@ -50,7 +50,7 @@ Solo funciona en el servidor de desarrollo; ningún build lo incluye. Al cerrar 
 
 ## Organización desde la suite y sede
 
-El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/organizaciones?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas en el acceso (`DEMO` solo tiene las del [prototipo de niveles de acceso](#prototipo-niveles-de-acceso-con-ums)). No es un inicio de sesión único ([G-663](../../../GAPS.md)).
+El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/socios-de-negocio?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas en el acceso (`DEMO` solo tiene las del [prototipo de niveles de acceso](#prototipo-niveles-de-acceso-con-ums)). No es un inicio de sesión único ([G-663](../../../GAPS.md)).
 
 Quien tiene perfil en varias sedes elige la sede en el acceso y la cambia después en «Tu sesión», en el menú de la cuenta.
 
@@ -87,7 +87,7 @@ Los datos son los de la especificación común a SSM, UMS y MDM (`src/access-pro
 | Archivo | Qué hace |
 | :--- | :--- |
 | `src/app/App.tsx` | Sesión, avisos y enrutador |
-| `src/app/AppRoutes.tsx` | `/acceso`, `/mdm/*` con guarda de sesión y del parámetro `tenant`, y el resto a `/mdm/organizaciones` |
+| `src/app/AppRoutes.tsx` | `/acceso`, `/mdm/*` con guarda de sesión y del parámetro `tenant`, y el resto a `/mdm/socios-de-negocio` |
 | `src/app/SignInPage.tsx` | Acceso mock propio |
 | `src/app/MdmHost.tsx` | Construye el `SystemContext` (con `selectProfile`: el cambio de sede), la cabecera común con «Tu sesión» (sin notificaciones) y el tema del sistema, y monta MDM |
 | `src/session/` | Usuarios de prueba, creación, lectura y escritura de la sesión |

@@ -261,7 +261,7 @@ describe('cliente HTTP de MdmGateway', () => {
     ]);
   });
 
-  it('P-01 con countryCode solo (0.13.0): el país de la organización, sin esquema ni valor', async () => {
+  it('P-01 con countryCode solo (0.13.0): el país del socio de negocio, sin esquema ni valor', async () => {
     const { calls, gateway } = harness(() => json({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }));
     await gateway.listParties({ search: null, roleTypeCode: null, roleTypeCodes: [], asOf: null, status: null, type: null, identifier: null, countryCode: 'PE', sortBy: 'code', sortOrder: 'asc', page: 1, pageSize: 20 });
     expect(calls[0]?.url).toContain('countryCode=PE');

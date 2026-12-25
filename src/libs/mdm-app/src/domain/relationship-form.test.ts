@@ -40,7 +40,7 @@ describe('relación: estado, sentido y borrador (US-MDM-011)', () => {
     expect(viewFrom(relationship({}), OTHER)).toEqual({ side: 'to', otherPartyId: ME.id });
   });
 
-  it('la otra organización es obligatoria y distinta de la actual (INV-PTY-12); «hasta» ≥ «desde»', () => {
+  it('el otro socio de negocio es obligatorio y distinto del actual (INV-PTY-12); «hasta» ≥ «desde»', () => {
     const draft = emptyRelationshipDraft(TODAY);
     expect(validateRelationshipDraft(draft, ME, TODAY)).toEqual({ kindCode: { kind: 'required' }, otherPartyId: { kind: 'required' } });
     expect(validateRelationshipDraft({ ...draft, kindCode: 'PARENT_OF', otherPartyId: ME.id }, ME, TODAY)).toEqual({ otherPartyId: { kind: 'same_party', code: 'ORG' } });
@@ -139,6 +139,8 @@ describe('roles que exige el tipo de relación (G-790)', () => {
   };
   const role = (fields: Partial<PartyRole>): PartyRole => ({
     roleId: 'a0000000-0000-4000-8000-000000000001',
+    companyPartyId: null,
+    companyParty: null,
     roleTypeCode: 'SHIPPING_AGENT',
     status: 'Active',
     validFrom: '2025-01-01',
@@ -147,13 +149,13 @@ describe('roles que exige el tipo de relación (G-790)', () => {
     ...fields,
   });
 
-  it('los roles exigidos se leen desde la organización de la ficha según su sentido', () => {
+  it('los roles exigidos se leen desde el socio de negocio de la ficha según su sentido', () => {
     expect(requiredRoles(kind, 'from')).toEqual({ current: ['SHIPPING_AGENT', 'CUSTOMS_BROKER'], other: [] });
     expect(requiredRoles(kind, 'to')).toEqual({ current: [], other: ['SHIPPING_AGENT', 'CUSTOMS_BROKER'] });
     expect(requiredRoles(undefined, 'from')).toEqual({ current: [], other: [] });
   });
 
-  it('sin regla cualquier organización vale; sin el rol falta; con uno vigente en la fecha está bien', () => {
+  it('sin regla cualquier socio de negocio vale; sin el rol falta; con uno vigente en la fecha está bien', () => {
     expect(roleStandingOn([], [], TODAY)).toEqual({ kind: 'ok' });
     expect(roleStandingOn([role({ roleTypeCode: 'CARRIER' })], kind.fromRoleTypeCodes, TODAY)).toEqual({ kind: 'missing' });
     expect(roleStandingOn([role({ roleTypeCode: 'CUSTOMS_BROKER' })], kind.fromRoleTypeCodes, TODAY)).toEqual({ kind: 'ok' });

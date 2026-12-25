@@ -1,4 +1,4 @@
-import type { Establishment, Party } from '@mdm/contracts';
+import type { Establishment, Party, PartyClassification } from '@mdm/contracts';
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
@@ -9,6 +9,7 @@ import { AuditStamp } from '../../common/AuditStamp.tsx';
 import { CountryLabel } from '../../common/CountryLabel.tsx';
 import { PartyStatusTag } from '../../common/PartyStatusTag.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
+import { ClassificationSection } from './ClassificationSection.tsx';
 import { GENERAL_TEXTS as T, LOCATION_TEXTS as L } from './texts.ts';
 
 function Field({ term, children }: { readonly term: string; readonly children: ReactNode }) {
@@ -123,10 +124,21 @@ function PrincipalSite({ establishments }: { readonly establishments: readonly E
 /**
  * Sección «Datos generales» (UX-MDM-001 §5.4; UI-MDM-001 §3.3): pares etiqueta-valor, en dos columnas desde
  * `expanded`, con la auditoría (fecha, hora y usuario), el país de la organización y su domicilio principal (D-1056),
- * y debajo su ubicación propia (D-1057). Los nombres se editan con «Editar nombres»; la ubicación, con «Editar
+ * y debajo su clasificación (D-074) y su ubicación propia (D-1057). Los nombres se editan con «Editar nombres»; la ubicación, con «Editar
  * ubicación».
  */
-export function GeneralDataPanel({ party, editLocation = null }: { readonly party: Party; readonly editLocation?: SectionAction | null }) {
+export function GeneralDataPanel({
+  party,
+  editLocation = null,
+  classify = null,
+  onEndClassification = null,
+}: {
+  readonly party: Party;
+  readonly editLocation?: SectionAction | null;
+  /** «Clasificar» (P-30): `null` si no se ofrece. */
+  readonly classify?: SectionAction | null;
+  readonly onEndClassification?: ((classification: PartyClassification, trigger: HTMLElement) => void) | null;
+}) {
   return (
     <div className="flex flex-col gap-6">
       <dl className="grid max-w-210 gap-4 expanded:grid-cols-2">
@@ -152,6 +164,7 @@ export function GeneralDataPanel({ party, editLocation = null }: { readonly part
           <span className="text-body-small">{party.updatedAt === null ? '—' : <AuditStamp at={party.updatedAt} by={party.updatedBy} />}</span>
         </Field>
       </dl>
+      <ClassificationSection classifications={party.classifications} classify={classify} onEnd={onEndClassification} />
       <LocationSection location={party.location} edit={editLocation} />
     </div>
   );

@@ -87,7 +87,7 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
     for (const entity of ENTITIES) expect(entityTopic(entity)).toMatch(/^[a-z]+(-[a-z]+)*$/);
   });
 
-  it('el filtro de organizaciones no cuenta si ninguna entidad es de una organización', () => {
+  it('el filtro de socios de negocio no cuenta si ninguna entidad es de un socio de negocio', () => {
     const catalogs: ConnectionDraft = { ...VALID, datasets: [{ entity: 'country', allFields: true, fields: [] }], onlySome: true };
     expect(draftProblems(catalogs)).toEqual([]);
     expect(normalizedDraft(catalogs)).toMatchObject({ onlySome: false, organizations: [] });

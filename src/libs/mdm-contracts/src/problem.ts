@@ -27,8 +27,12 @@ export const CONFLICT_CODES = [
   'party.role.already_active',
   'party.role.already_suspended',
   'party.role.terminated',
+  // 0.33.0 (D-074)
+  'party.classification.overlap',
+  'party.classification.already_ended',
   'establishment.code_not_unique',
   'establishment.principal_exists',
+  'establishment.purpose_default_exists',
   'establishment.already_active',
   'establishment.already_inactive',
   'establishment.closed',
@@ -222,6 +226,11 @@ export const UNPROCESSABLE_CODES = [
   'party.identifier.check_digit_invalid',
   'party.role.type_unknown',
   'party.role.type_not_allowed',
+  // 0.33.0 (D-074)
+  'party.role.company_invalid',
+  'party.role.company_not_allowed',
+  'party.classification.scheme_unknown',
+  'party.classification.value_unknown',
   'establishment.kind_unknown',
   'establishment.kind_not_supported',
   // Tenant (ADR-0270 D3, DP-TEN-04): la organización o el padre no existen o no se admiten.

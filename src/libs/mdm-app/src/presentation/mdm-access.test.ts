@@ -4,10 +4,10 @@ import { gateByScopes } from '../application/granted-scopes.ts';
 import { canOpen, configurationHomePath } from './mdm-access.ts';
 
 describe('qué direcciones abre cada acceso (G-163 de SSM)', () => {
-  it('el gestor de organizaciones con su permiso de UMS abre Organizaciones y nada de Tipos de rol, catálogos ni Studio', () => {
+  it('el gestor de socios de negocio con su permiso de UMS abre Socios de negocio y nada de Tipos de rol, catálogos ni Studio', () => {
     const gated = gateByScopes((action) => can('GESTOR_ORGANIZACIONES', action), ['mdm_ver_organizaciones.view', 'mdm_gestionar_organizaciones.manage']);
-    expect(canOpen('/mdm/organizaciones', gated)).toBe(true);
-    expect(canOpen('/mdm/organizaciones/nueva', gated)).toBe(true);
+    expect(canOpen('/mdm/socios-de-negocio', gated)).toBe(true);
+    expect(canOpen('/mdm/socios-de-negocio/nuevo', gated)).toBe(true);
     for (const path of ['/mdm/tipos-de-rol', '/mdm/sistemas-externos', '/mdm/configuracion/comunicacion', '/mdm/configuracion/conexiones', '/mdm/geografia', '/mdm/servicios']) {
       expect(canOpen(path, gated), path).toBe(false);
     }

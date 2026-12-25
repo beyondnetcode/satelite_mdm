@@ -148,7 +148,7 @@ export const EXTERNAL_SYSTEM_DIALOG_TEXTS = localized({
       'Al pasar a «De clientes», las unidades de negocio que ya lo usan lo conservan con un aviso, pero no se podrá añadir a otras.',
     acceptsReferences: 'Admite referencias externas',
     acceptsReferencesHelp:
-      'Márcalo si en este sistema viven claves de las organizaciones o los servicios. Sin referencias no hacen falta tipos de objeto; el sistema solo se usa en las unidades de negocio.',
+      'Márcalo si en este sistema viven claves de los socios de negocio o los servicios. Sin referencias no hacen falta tipos de objeto; el sistema solo se usa en las unidades de negocio.',
     name: 'Nombre',
     description: 'Descripción (opcional)',
     created: (code: string) => `Sistema ${code} creado.`,
@@ -176,7 +176,7 @@ export const EXTERNAL_SYSTEM_DIALOG_TEXTS = localized({
     objectTypeFixed: (code: string) => `Tipo de objeto ${code}`,
     objectTypeRemove: (position: number) => `Quitar el tipo de objeto ${position}`,
     appliesToLegend: (position: number) => `Se aplica a (tipo de objeto ${position})`,
-    appliesToHelp: 'Marca a qué se puede vincular este tipo: una organización, una sede o un servicio.',
+    appliesToHelp: 'Marca a qué se puede vincular este tipo: un socio de negocio, una sede o un servicio.',
     deactivateTitle: (name: string) => `¿Desactivar el sistema ${name}?`,
     deactivateBody:
       'Ya no se podrán vincular referencias nuevas con este sistema. Las referencias que ya lo usan se conservan. Podrás reactivarlo.',
@@ -209,7 +209,7 @@ export const EXTERNAL_SYSTEM_DIALOG_TEXTS = localized({
       'When switching to «Customers», business units that already use it keep it with a warning, but it cannot be added to others.',
     acceptsReferences: 'Accepts external references',
     acceptsReferencesHelp:
-      'Check it if this system holds keys for organizations or services. Without references no object types are needed; the system is only used in business units.',
+      'Check it if this system holds keys for business partners or services. Without references no object types are needed; the system is only used in business units.',
     name: 'Name',
     description: 'Description (optional)',
     created: (code: string) => `System ${code} created.`,
@@ -237,7 +237,7 @@ export const EXTERNAL_SYSTEM_DIALOG_TEXTS = localized({
     objectTypeFixed: (code: string) => `Object type ${code}`,
     objectTypeRemove: (position: number) => `Remove object type ${position}`,
     appliesToLegend: (position: number) => `Applies to (object type ${position})`,
-    appliesToHelp: 'Check what this type can be linked to: an organization, a site or a service.',
+    appliesToHelp: 'Check what this type can be linked to: a business partner, a site or a service.',
     deactivateTitle: (name: string) => `Deactivate system ${name}?`,
     deactivateBody:
       'New references can no longer be linked to this system. References that already use it are kept. You can reactivate it.',
@@ -280,7 +280,7 @@ const MESSAGES = localized<Readonly<Record<string, Messages>>>({
     },
     'entry.name': { required: 'Escribe el nombre.', too_long: 'El nombre admite hasta 200 caracteres.' },
     // 0.13.0 (G-763): «Se aplica a» de un tipo de objeto.
-    'entry.appliesTo': { applies_required: 'Marca al menos un objeto: organización, sede o servicio.' },
+    'entry.appliesTo': { applies_required: 'Marca al menos un objeto: socio de negocio, rol, sede o servicio.' },
   },
   en: {
     'system.code': {
@@ -300,19 +300,21 @@ const MESSAGES = localized<Readonly<Record<string, Messages>>>({
       duplicate: 'This code is already in the list. Use another.',
     },
     'entry.name': { required: 'Enter the name.', too_long: 'The name allows up to 200 characters.' },
-    'entry.appliesTo': { applies_required: 'Check at least one object: organization, site or service.' },
+    'entry.appliesTo': { applies_required: 'Check at least one object: business partner, role, site or service.' },
   },
 });
 
 /** Etiqueta de cada objeto de MDM en «Se aplica a». */
 export const APPLIES_TO_LABELS = localized({
   es: {
-    PARTY: 'Organización',
+    PARTY: 'Socio de negocio',
+    PARTY_ROLE: 'Rol del socio de negocio',
     ESTABLISHMENT: 'Sede',
     SERVICE: 'Servicio',
   },
   en: {
-    PARTY: 'Organization',
+    PARTY: 'Business partner',
+    PARTY_ROLE: 'Business partner role',
     ESTABLISHMENT: 'Site',
     SERVICE: 'Service',
   },

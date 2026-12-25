@@ -39,7 +39,7 @@ describe('Alta y datos propios del Tenant (API-MDM-001 1.0.0 T-02 y T-04)', () =
     expect(validateTenantDraft(draft({ code: 'X', name: 'X', schemeCode: 'PE-RUC' }), CREATING)).toEqual({ identifierValue: { kind: 'required' } });
   });
 
-  it('vinculado: exige la organización y no pide nombre ni identificador', () => {
+  it('vinculado: exige el socio de negocio y no pide nombre ni identificador', () => {
     expect(validateTenantDraft(draft({ origin: 'linked', code: 'X' }), CREATING)).toEqual({ partyId: { kind: 'required' } });
     const linked = draft({ origin: 'linked', code: ' acme ', name: 'ignorado', partyId: 'p1' });
     expect(toRegisterTenantRequest(linked, SCHEMES)).toEqual({ code: 'acme', name: null, partyId: 'p1', identifier: null });

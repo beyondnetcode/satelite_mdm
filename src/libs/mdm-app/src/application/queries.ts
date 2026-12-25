@@ -1,4 +1,4 @@
-import { MAX_PAGE_SIZE, type BusinessUnitAssignmentQuery, type BusinessUnitStatusFilter, type ContactStatusFilter, type EstablishmentStatusFilter, type FillingSiteStatusFilter, type ExternalKeyFilter, type MdmGateway, type MdmRole, type PartyQuery } from '@mdm/contracts';
+import { MAX_PAGE_SIZE, problemFrom, type BusinessUnitAssignmentQuery, type BusinessUnitStatusFilter, type ContactStatusFilter, type EstablishmentStatusFilter, type FillingSiteStatusFilter, type ExternalKeyFilter, type MdmGateway, type MdmRole, type PartyQuery } from '@mdm/contracts';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 
 /**
@@ -15,6 +15,20 @@ export const RELATIONSHIP_KINDS_KEY = ['mdm', 'catalogs', 'relationship-kinds'] 
 export function assignableRoleTypes<T extends { readonly isActive: boolean }>(types: readonly T[]): readonly T[] {
   return types.filter((type) => type.isActive);
 }
+
+const OWN_COMPANIES: PartyQuery = {
+  search: null,
+  roleTypeCode: 'INTERNAL_COMPANY',
+  roleTypeCodes: [],
+  asOf: null,
+  status: null,
+  type: 'ORGANIZATION',
+  identifier: null,
+  sortBy: 'legalName',
+  sortOrder: 'asc',
+  page: 1,
+  pageSize: MAX_PAGE_SIZE,
+};
 
 /** Raíz de las consultas del catálogo de sistemas externos: se invalida entera tras escribir en él (C-10 a C-13). */
 export const EXTERNAL_SYSTEMS_KEY = ['mdm', 'catalogs', 'external-systems'] as const;
@@ -238,6 +252,30 @@ export const mdmQueries = {
     queryOptions({
       queryKey: ['mdm', role, 'geo', 'countries'],
       queryFn: ({ signal }) => gateway.listCountries({ search: null, status: null }, { signal }),
+    }),
+  /**
+   * Esquemas de clasificación (C-37, D-074). `null` si el servidor es anterior a 0.33.0 (`404`): entonces la interfaz no ofrece
+   * lo que llegó con esa versión (clasificar, empresa del rol, propósito de la sede y naturaleza del tipo de rol).
+   */
+  classificationSchemes: (gateway: MdmGateway) =>
+    queryOptions({
+      queryKey: ['mdm', 'catalogs', 'classification-schemes'],
+      queryFn: async ({ signal }) => {
+        try {
+          return (await gateway.listClassificationSchemes({ signal })).items;
+        } catch (error) {
+          if (problemFrom(error)?.status === 404) return null;
+          throw error;
+        }
+      },
+      staleTime: 5 * 60_000,
+    }),
+  /** Empresas del grupo: las organizaciones con `INTERNAL_COMPANY` vigente, para elegir la del rol (D-074). */
+  ownCompanies: (gateway: MdmGateway, role: MdmRole) =>
+    queryOptions({
+      queryKey: ['mdm', role, 'parties', 'own-companies'],
+      queryFn: ({ signal }) => gateway.listParties(OWN_COMPANIES, { signal }),
+      staleTime: 60_000,
     }),
   establishmentKinds: (gateway: MdmGateway) =>
     queryOptions({

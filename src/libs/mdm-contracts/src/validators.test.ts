@@ -31,8 +31,9 @@ const ORG: Party = {
     },
   ],
   roles: [
-    { roleId: 'c3a8e1f2-7b6d-4e59-a0c1-2d4f6b8e9a10', roleTypeCode: 'INTERNAL_COMPANY', status: 'Active', validFrom: '1978-01-01', validTo: null, isCurrent: true },
+    { roleId: 'c3a8e1f2-7b6d-4e59-a0c1-2d4f6b8e9a10', roleTypeCode: 'INTERNAL_COMPANY', status: 'Active', validFrom: '1978-01-01', validTo: null, isCurrent: true, companyPartyId: null, companyParty: null },
   ],
+  classifications: [{ classificationId: 'c3a8e1f2-7b6d-4e59-a0c1-2d4f6b8e9a11', schemeCode: 'INDUSTRY', value: 'H', validFrom: '2024-03-01', validTo: null, isCurrent: true }],
   establishments: [
     {
       id: '7e2c4a91-3d5b-4f60-8a17-b9c0d2e4f681',
@@ -46,6 +47,7 @@ const ORG: Party = {
       isClosed: false,
       closedAt: null,
       closedBy: null,
+      purposes: [{ purposeCode: 'FISCAL', isDefault: true }],
       address: {
         line1: 'Av. Ejemplo 123',
         line2: null,
@@ -272,6 +274,7 @@ describe('tipos de rol (C-02, C-05 a C-08, D-046)', () => {
     allowedPartyTypes: ['ORGANIZATION'],
     requiresFiscalIdentifier: false,
     allowsBusinessUnits: false,
+    nature: 'STANDING',
     isActive: true,
     version: 3,
     createdAt: '2024-03-01T14:00:00.000+00:00',

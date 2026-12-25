@@ -6,8 +6,8 @@ export const MDM_ROUTE_ROOTS: readonly string[] = [MDM_ROOT];
 /** Base del gateway único para MDM (ADR-0246 D4; PROPUESTA G-977): `/api/mdm`, ruta del mismo origen; el remote la declara y el manifiesto debe coincidir. */
 export const MDM_BFF_BASE = '/api/mdm';
 
-export const ORGANIZATIONS_PATH = `/${MDM_ROOT}/organizaciones`;
-export const NEW_ORGANIZATION_PATH = `${ORGANIZATIONS_PATH}/nueva`;
+export const ORGANIZATIONS_PATH = `/${MDM_ROOT}/socios-de-negocio`;
+export const NEW_ORGANIZATION_PATH = `${ORGANIZATIONS_PATH}/nuevo`;
 
 /** P-MDM-04 «Tipos de rol» (D-046). */
 export const ROLE_TYPES_PATH = `/${MDM_ROOT}/tipos-de-rol`;

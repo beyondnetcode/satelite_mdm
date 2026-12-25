@@ -1,14 +1,24 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.32.0
+  version: 0.33.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
-    Documento máquina del contrato `API-MDM-002` (Borrador). Las fases F1 y F2 de PLAN-MDM-001 lo
-    implementan entero en mdm-api (94 operaciones, contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 97 operaciones. Las fases F1 y F2 de PLAN-MDM-001
+    implementan en mdm-api las 94 de la 0.32.0; lo de la 0.33.0 solo está en el simulador `mdm-mock` ( contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.33.0 (contrato 0.33.0, aditiva, expand; D-074; G-736, G-738, G-739): socio de negocio. **mdm-api aún no la implementa.**
+    (1) Rol por empresa: P-02 y P-12 aceptan `companyPartyId` en el rol (ausente o null, todo el tenant); la lectura publica
+    `companyPartyId` y `companyParty` { code, legalName }. 422 party.role.company_invalid y party.role.company_not_allowed; el solape
+    (409 party.role.overlap) se mira por empresa. (2) Clasificación con vigencia: P-30 y P-31, `classifications` en P-03 y catálogo
+    C-37; 409 party.classification.{overlap, already_ended}, 422 party.classification.{scheme_unknown, value_unknown}.
+    (3) Propósito de la dirección: `purposes` [{ purposeCode, isDefault }] en P-18, P-19 y su lectura; 409
+    establishment.purpose_default_exists. (4) `nature` (STANDING, TRANSACTIONAL) en los tipos de rol, C-05 y C-06; omitida, STANDING
+    al crear y sin cambio al editar. (5) `PARTY_ROLE` como objeto de una referencia externa. Un servidor anterior no emite los campos
+    nuevos y responde 404 a C-37: el lector los toma como vacíos.
 
     0.32.0 (contrato 0.32.0, aditiva; D-1057): ubicación propia de la organización, país y lugar territorial sin líneas de
     dirección. P-02 y P-04 aceptan `location` { countryCode, placeId } (PartyLocationInput); en P-04 un `location` ausente no toca la
@@ -221,6 +231,8 @@ tags:
     description: Roles con vigencia (versión de la Party)
   - name: Establishments
     description: Establecimientos (versión de la Party)
+  - name: Classifications
+    description: Clasificación del socio de negocio (0.33.0, D-074; versión de la Party)
   - name: Contacts
     description: Contactos de la organización (0.22.0, organizacion_arch#ADR-0294; versión de la Party). Dato personal.
   - name: FillingSites
@@ -1546,6 +1558,64 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /parties/{partyId}/classifications:
+    parameters:
+      - $ref: '#/components/parameters/PartyId'
+    post:
+      tags: [Classifications]
+      operationId: classifyParty
+      x-required-permission: party.maintain
+      summary: P-30 Clasifica al socio de negocio (0.33.0, D-074; sin implementar en mdm-api)
+      description: |
+        If-Match con la versión de la Party. Añade una clasificación con vigencia de un esquema de C-37 (422 si el esquema o el valor
+        no existen o están inactivos). El id devuelto es el de la clasificación; si empieza el mismo día que la vigente, la corrige y
+        devuelve el suyo. Evento PartyClassified (propuesta).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassifyPartyRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /parties/{partyId}/classifications/{classificationId}/end:
+    parameters:
+      - $ref: '#/components/parameters/PartyId'
+      - $ref: '#/components/parameters/ClassificationId'
+    post:
+      tags: [Classifications]
+      operationId: endPartyClassification
+      x-required-permission: party.maintain
+      summary: P-31 Termina una clasificación (0.33.0, D-074; sin implementar en mdm-api)
+      description: |
+        If-Match con la versión de la Party. validTo omitido es hoy. Ya terminada, 409 party.classification.already_ended. Evento
+        PartyClassificationEnded (propuesta).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalEndValidity'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /parties/{partyId}/business-units:
     parameters:
       - $ref: '#/components/parameters/PartyId'
@@ -2401,6 +2471,34 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /catalogs/party-classification-schemes:
+    get:
+      tags: [Catalogs]
+      operationId: listPartyClassificationSchemes
+      x-required-permission: party.read
+      summary: C-37 Esquemas de clasificación y sus valores (0.33.0, D-074; sin implementar en mdm-api)
+      description: Catálogo pequeño y completo, solo lectura, sin filtro mínimo ni paginación. Un servidor anterior responde 404.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Esquemas de clasificación con sus valores.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ClassificationScheme' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /catalogs/contact-types:
     get:
       tags: [Catalogs]
@@ -3151,6 +3249,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ClassificationId:
+      name: classificationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ContactId:
       name: contactId
       in: path
@@ -3401,7 +3504,8 @@ components:
       enum: [Linked, PendingSync, SyncFailed, Unlinked]
     MdmObjectType:
       type: string
-      enum: [PARTY, ESTABLISHMENT]
+      enum: [PARTY, ESTABLISHMENT, PARTY_ROLE]
+      description: 0.33.0 (D-074) añade PARTY_ROLE, la cuenta de cliente o proveedor de una empresa del grupo.
 
     ProblemDetails:
       type: object
@@ -3491,8 +3595,11 @@ components:
         - party.role.already_active
         - party.role.already_suspended
         - party.role.terminated
+        - party.classification.overlap
+        - party.classification.already_ended
         - establishment.code_not_unique
         - establishment.principal_exists
+        - establishment.purpose_default_exists
         - establishment.already_active
         - establishment.already_inactive
         - establishment.closed
@@ -3552,6 +3659,10 @@ components:
         - party.identifier.check_digit_invalid
         - party.role.type_unknown
         - party.role.type_not_allowed
+        - party.role.company_invalid
+        - party.role.company_not_allowed
+        - party.classification.scheme_unknown
+        - party.classification.value_unknown
         - establishment.kind_unknown
         - establishment.kind_not_supported
         - party_relationship.self_reference
@@ -3740,6 +3851,13 @@ components:
           type: [string, 'null']
           format: date
           description: Inclusivo; null es indefinido. Debe ser ≥ validFrom.
+        companyPartyId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            0.33.0 (D-074, INV-PTY-34). Empresa del grupo para la que vale el rol; ausente o null, todo el tenant. Otra Party del
+            tenant con INTERNAL_COMPANY vigente (422 party.role.company_invalid); no se admite en el rol INTERNAL_COMPANY (422
+            party.role.company_not_allowed).
     AssignRoleRequest:
       $ref: '#/components/schemas/RoleInput'
     RegisterPartyRequest:
@@ -3820,6 +3938,79 @@ components:
         validFrom: { type: string, format: date }
         validTo: { type: [string, 'null'], format: date }
         isCurrent: { type: boolean, description: Active y dentro de su vigencia hoy. }
+        companyPartyId:
+          type: [string, 'null']
+          format: uuid
+          description: 0.33.0 (aditivo, D-074). Empresa del grupo para la que vale; null, todo el tenant. Ausente se lee como null.
+        companyParty:
+          description: 0.33.0 (aditivo). Código y razón social de esa empresa; null sin empresa.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [code, legalName]
+              properties:
+                code: { $ref: '#/components/schemas/Code' }
+                legalName: { $ref: '#/components/schemas/LegalName' }
+    PartyClassification:
+      type: object
+      description: 0.33.0 (D-074). Lo que la Party es, con vigencia; como mucho una vigente por esquema (INV-PTY-35).
+      required: [classificationId, schemeCode, value, validFrom, validTo, isCurrent]
+      properties:
+        classificationId: { type: string, format: uuid }
+        schemeCode: { $ref: '#/components/schemas/CatalogCode' }
+        value: { $ref: '#/components/schemas/ClassificationValueCode' }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isCurrent: { type: boolean, description: Dentro de su vigencia hoy. }
+    ClassificationValueCode:
+      type: string
+      minLength: 1
+      maxLength: 50
+      description: Código de un valor del esquema (C-37), como PE-SAC o H.
+    ClassifyPartyRequest:
+      type: object
+      required: [schemeCode, value, replacesCurrent]
+      additionalProperties: false
+      properties:
+        schemeCode: { $ref: '#/components/schemas/CatalogCode' }
+        value: { $ref: '#/components/schemas/ClassificationValueCode' }
+        validFrom: { type: string, format: date, description: 'Por defecto, hoy.' }
+        replacesCurrent:
+          type: boolean
+          description: |
+            Con una vigente en el esquema: true la termina el día anterior, o corrige su valor si empieza el mismo día; false es 409
+            party.classification.overlap. Una que empieza después nunca se reemplaza: 409.
+      example: { schemeCode: LEGAL_FORM, value: PE-SAC, validFrom: '2026-12-01', replacesCurrent: true }
+    ClassificationScheme:
+      type: object
+      description: 0.33.0. Esquema de clasificación con sus valores. Solo lectura; los valores de ejemplo están sin validar (G-738).
+      required: [code, name, isActive, values]
+      properties:
+        code: { $ref: '#/components/schemas/CatalogCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        isActive: { type: boolean }
+        values:
+          type: array
+          items:
+            type: object
+            required: [code, name, isActive]
+            properties:
+              code: { $ref: '#/components/schemas/ClassificationValueCode' }
+              name: { type: string, minLength: 1, maxLength: 200 }
+              isActive: { type: boolean }
+    EstablishmentPurposes:
+      type: array
+      description: |
+        0.33.0 (D-074). Para qué sirve la dirección, un elemento por propósito. isDefault marca la sede que se propone para ese uso:
+        una activa por propósito en la Party (INV-PTY-36, 409 establishment.purpose_default_exists).
+      maxItems: 4
+      items:
+        type: object
+        required: [purposeCode, isDefault]
+        additionalProperties: false
+        properties:
+          purposeCode: { type: string, enum: [FISCAL, BILLING, DELIVERY, PICKUP] }
+          isDefault: { type: boolean }
 
     Address:
       type: object
@@ -3877,6 +4068,7 @@ components:
           description: Código de establecimiento anexo de SUNAT (formato supuesto, G-576).
         isPrincipal: { type: boolean, default: false }
         address: { $ref: '#/components/schemas/Address' }
+        purposes: { $ref: '#/components/schemas/EstablishmentPurposes', description: 'Omitido, ninguno al abrir y sin cambio al editar.' }
     OpenEstablishmentRequest:
       allOf:
         - type: object
@@ -3911,6 +4103,7 @@ components:
         address:
           $ref: '#/components/schemas/Address'
           description: Ausente en la vista mínima de una persona natural (ADR-0293 D8; ver redactedFields).
+        purposes: { $ref: '#/components/schemas/EstablishmentPurposes', description: 'Aditivo; ausente se lee como vacío.' }
         redactedFields: { $ref: '#/components/schemas/RedactedFields' }
         fillingSites:
           type: array
@@ -4230,6 +4423,10 @@ components:
             establishments:
               type: array
               items: { $ref: '#/components/schemas/Establishment' }
+            classifications:
+              type: array
+              description: 0.33.0 (aditivo, D-074). Clasificaciones vigentes y anteriores; ausente se lee como vacío.
+              items: { $ref: '#/components/schemas/PartyClassification' }
             businessUnits:
               type: array
               description: 0.24.0 (aditivo). Unidades de negocio de la empresa del grupo con la forma de BU-01, evaluadas hoy.
@@ -4627,6 +4824,12 @@ components:
           uniqueItems: true
           items: { $ref: '#/components/schemas/PartyType' }
         requiresFiscalIdentifier: { type: boolean }
+        nature:
+          type: string
+          enum: [STANDING, TRANSACTIONAL]
+          description: |
+            0.33.0 (D-074). STANDING, estable (cliente, proveedor); TRANSACTIONAL, función en una operación (consignatario). Omitida,
+            STANDING al crear y sin cambio al editar.
       example:
         name: Consignatario
         description: Recibe la carga en destino.
@@ -4651,6 +4854,7 @@ components:
         unEdifact3035Code: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/unEdifact3035Code' }
         allowedPartyTypes: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/allowedPartyTypes' }
         requiresFiscalIdentifier: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/requiresFiscalIdentifier' }
+        nature: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/nature' }
       example:
         code: consignee
         name: Consignatario
@@ -4680,6 +4884,7 @@ components:
           uniqueItems: true
           items: { $ref: '#/components/schemas/PartyType' }
         requiresFiscalIdentifier: { type: boolean }
+        nature: { type: string, enum: [STANDING, TRANSACTIONAL], description: '0.33.0 (aditivo, D-074). Ausente se lee como STANDING.' }
         allowsBusinessUnits:
           type: boolean
           description: |
@@ -4843,7 +5048,7 @@ components:
           uniqueItems: true
     ExternalObjectKind:
       type: string
-      enum: [PARTY, ESTABLISHMENT, SERVICE]
+      enum: [PARTY, ESTABLISHMENT, PARTY_ROLE, SERVICE]
       description: Objeto de MDM al que se vincula una referencia externa (los mismos valores de `mdmObjectType`).
     ExternalSystemInput:
       type: object

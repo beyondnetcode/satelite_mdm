@@ -1,5 +1,5 @@
 import { COUNTRY_SETTINGS, CURRENCIES } from './regional-seed.ts';
-import type { BusinessUnitSystemStatus, CountrySettings, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
+import type { RoleNature, EstablishmentPurpose, BusinessUnitSystemStatus, CountrySettings, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
 import type { AddressRecord } from './address-places.ts';
 import { isoInstant } from './clock.ts';
 import { BUSINESS_UNITS, CONTACT_TYPES, EXTERNAL_SYSTEMS, FILLING_SITE_KINDS, IDENTIFIER_SCHEMES, RELATIONSHIP_KINDS, ROLE_TYPES } from './catalogs.ts';
@@ -64,6 +64,17 @@ export interface RoleRecord {
   status: RoleStatus;
   readonly validFrom: string;
   validTo: string | null;
+  /** Empresa del grupo para la que vale (D-074); ausente o `null`, todo el tenant. */
+  readonly companyPartyId?: string | null;
+}
+
+/** Clasificación de la Party (D-074). `value` cambia solo al corregirla el mismo día en que empieza. */
+export interface ClassificationRecord {
+  readonly classificationId: string;
+  readonly schemeCode: string;
+  value: string;
+  readonly validFrom: string;
+  validTo: string | null;
 }
 
 export interface EstablishmentRecord {
@@ -78,6 +89,8 @@ export interface EstablishmentRecord {
   closedAt: string | null;
   closedBy: string | null;
   address: AddressRecord;
+  /** Para qué sirve la dirección (D-074); ausente, sin propósito. */
+  purposes?: readonly EstablishmentPurpose[];
 }
 
 export interface PartyRecord extends AuditRecord {
@@ -91,6 +104,8 @@ export interface PartyRecord extends AuditRecord {
   readonly identifiers: IdentifierRecord[];
   readonly roles: RoleRecord[];
   readonly establishments: EstablishmentRecord[];
+  /** Clasificaciones (D-074); ausente, ninguna. */
+  classifications?: ClassificationRecord[];
   /** Ubicación propia (D-1057): país y lugar, sin líneas. Ausente o `null`, la organización no la tiene. */
   location?: LocationRecord | null;
 }
@@ -152,6 +167,8 @@ export interface RoleTypeRecord extends AuditRecord {
   requiresFiscalIdentifier: boolean;
   /** PROP-MDM-006 DA-06: fijado por migración; ninguna escritura del catálogo lo cambia. */
   readonly allowsBusinessUnits: boolean;
+  /** Papel estable o función en una operación (D-074). */
+  nature: RoleNature;
   isActive: boolean;
   version: number;
 }

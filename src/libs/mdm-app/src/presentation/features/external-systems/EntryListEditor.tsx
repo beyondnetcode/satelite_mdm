@@ -5,8 +5,8 @@ import { APPLIES_TO_LABELS, EXTERNAL_SYSTEM_DIALOG_TEXTS as T } from './texts.ts
 
 const NAME_MAX = 200;
 
-/** Orden de lectura de «Se aplica a»: organización, sede, servicio. */
-const KIND_ORDER: Readonly<Record<ExternalObjectKind, number>> = { PARTY: 0, ESTABLISHMENT: 1, SERVICE: 2 };
+/** Orden de lectura de «Se aplica a»: organización, rol, sede, servicio. */
+const KIND_ORDER: Readonly<Record<ExternalObjectKind, number>> = { PARTY: 0, PARTY_ROLE: 1, ESTABLISHMENT: 2, SERVICE: 3 };
 
 function toggled(current: readonly ExternalObjectKind[], kind: ExternalObjectKind, on: boolean): readonly ExternalObjectKind[] {
   return on ? [...current.filter((item) => item !== kind), kind] : current.filter((item) => item !== kind);

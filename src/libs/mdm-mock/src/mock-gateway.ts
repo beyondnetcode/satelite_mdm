@@ -1,4 +1,6 @@
 import type {
+  ClassificationScheme,
+  ClassifyPartyRequest,
   AssignBusinessUnitRequest,
   BusinessUnit,
   BusinessUnitAssignmentPage,
@@ -206,7 +208,8 @@ import * as dangerousGoods from './dangerous-goods-writes.ts';
 import * as dangerousGoodsImport from './dangerous-goods-import.ts';
 import * as portInstitutions from './port-institution-writes.ts';
 import * as portInstitutionImports from './port-institution-import.ts';
-import { ESTABLISHMENT_KINDS } from './catalogs.ts';
+import { CLASSIFICATION_SCHEMES, ESTABLISHMENT_KINDS } from './catalogs.ts';
+import * as classifications from './classification-writes.ts';
 import * as identifierSchemes from './identifier-scheme-writes.ts';
 import { systemClock, type MockClock } from './clock.ts';
 import { findParty, type MockContext } from './context.ts';
@@ -1126,7 +1129,7 @@ export class MockMdmGateway implements MdmGateway {
       const party = findParty(this.context, partyId);
       const today = this.context.clock.today();
       const { geoPlaces, geoCountries } = this.context.store;
-      return toParty(party, today, { places: geoPlaces, countries: geoCountries }, businessUnits.partyBusinessUnits(this.context.store, party, today));
+      return toParty(party, today, { places: geoPlaces, countries: geoCountries, parties: this.context.store.parties }, businessUnits.partyBusinessUnits(this.context.store, party, today));
     }, options);
   }
 
@@ -1258,11 +1261,11 @@ export class MockMdmGateway implements MdmGateway {
   }
 
   openTenantBranch(tenantId: string, request: OpenEstablishmentRequest, ifMatch: number): Promise<CreatedResponse> {
-    return this.logisticsWrite('T-14', request, bodies.OPEN_ESTABLISHMENT, (context) => tenants.openTenantBranch(context, tenantId, request, ifMatch));
+    return this.logisticsWrite('T-14', request, bodies.OPEN_TENANT_BRANCH, (context) => tenants.openTenantBranch(context, tenantId, request, ifMatch));
   }
 
   changeTenantBranch(tenantId: string, branchId: string, request: EstablishmentInput, ifMatch: number): Promise<WriteResult> {
-    return this.logisticsWrite('T-16', request, bodies.CHANGE_ESTABLISHMENT, (context) => tenants.changeTenantBranch(context, { tenantId, branchId }, request, ifMatch));
+    return this.logisticsWrite('T-16', request, bodies.CHANGE_TENANT_BRANCH, (context) => tenants.changeTenantBranch(context, { tenantId, branchId }, request, ifMatch));
   }
 
   deactivateTenantBranch(tenantId: string, branchId: string, ifMatch: number): Promise<WriteResult> {
@@ -1453,6 +1456,24 @@ export class MockMdmGateway implements MdmGateway {
 
   activateExternalSystem(code: string, ifMatch: number): Promise<WriteResult> {
     return this.write('C-13', () => externalSystems.activateExternalSystem(this.context, code, ifMatch));
+  }
+
+  classifyParty(partyId: string, request: ClassifyPartyRequest, ifMatch: number): Promise<CreatedResponse> {
+    return this.write('P-30', () => {
+      bodies.assertDeclared(request, bodies.CLASSIFY_PARTY);
+      return classifications.classifyParty(this.context, partyId, request, ifMatch);
+    });
+  }
+
+  endClassification(partyId: string, classificationId: string, request: EndValidityRequest, ifMatch: number): Promise<WriteResult> {
+    return this.write('P-31', () => {
+      bodies.assertDeclared(request, bodies.END_VALIDITY);
+      return classifications.endClassification(this.context, { partyId, id: classificationId }, request, ifMatch);
+    });
+  }
+
+  listClassificationSchemes(options?: ReadOptions): Promise<CatalogPage<ClassificationScheme>> {
+    return this.run(() => ({ items: CLASSIFICATION_SCHEMES.filter((scheme) => scheme.isActive).map((scheme) => ({ ...scheme, values: scheme.values.map((value) => ({ ...value })) })) }), options);
   }
 
   listEstablishmentKinds(options?: ReadOptions): Promise<CatalogPage<EstablishmentKind>> {

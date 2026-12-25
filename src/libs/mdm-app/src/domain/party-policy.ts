@@ -10,6 +10,8 @@ export const PARTY_COMMANDS = [
   'suspend',
   'activate',
   'archive',
+  'classify',
+  'endClassification',
   'addIdentifier',
   'expireIdentifier',
   'assignRole',
@@ -39,6 +41,9 @@ const PERMISSION: Readonly<Record<PartyCommand, MdmAction>> = {
   suspend: 'organization.suspend',
   activate: 'organization.suspend',
   archive: 'organization.archive',
+  // Clasificar (P-30, P-31, D-074) es mantener sus datos generales, como P-04.
+  classify: 'organization.rename',
+  endClassification: 'organization.rename',
   addIdentifier: 'identifier.add',
   expireIdentifier: 'identifier.expire',
   // UX-MDM-001 §2.2: asignar, suspender y reactivar rol van juntos (P-12 a P-14); terminar, aparte (P-15).
@@ -73,6 +78,8 @@ const REQUIRED_STATUS: Readonly<Record<PartyCommand, PartyStatus | null>> = {
   suspend: 'Active',
   activate: 'Suspended',
   archive: null,
+  classify: null,
+  endClassification: null,
   addIdentifier: null,
   expireIdentifier: null,
   assignRole: null,

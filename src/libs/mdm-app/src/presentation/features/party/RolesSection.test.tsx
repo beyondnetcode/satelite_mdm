@@ -162,7 +162,7 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), 'Empresa del grupo · exige identificador fiscal');
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Para ser empresa del grupo, la organización necesita un identificador fiscal vigente.Agrega un identificador fiscal y vuelve a asignar el rol.',
+      'Para ser empresa del grupo, el socio de negocio necesita un identificador fiscal vigente.Agrega un identificador fiscal y vuelve a asignar el rol.',
     );
   });
 
@@ -178,7 +178,7 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     expect(within(type).getByRole('option', { name: 'Agente de aduanas' })).toBeInTheDocument();
     expect(within(dialog).queryByText(/exige un identificador fiscal vigente/)).not.toBeInTheDocument();
     await user.selectOptions(type, 'Empresa del grupo · exige identificador fiscal');
-    expect(within(dialog).getByText(/exige un identificador fiscal vigente \(como el RUC\) y la organización no lo tiene/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/exige un identificador fiscal vigente \(como el RUC\) y el socio de negocio no lo tiene/)).toBeInTheDocument();
     await user.selectOptions(type, 'Agente de aduanas');
     expect(within(dialog).queryByText(/exige un identificador fiscal vigente/)).not.toBeInTheDocument();
   });
@@ -191,7 +191,7 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     store.simulateConcurrentEdit(partyId);
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas. Tus cambios siguen aquí.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.');
     expect(type).toHaveValue('CUSTOMS_BROKER');
     await user.click(within(alert).getByRole('button', { name: 'Recargar y revisar' }));
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
@@ -247,7 +247,7 @@ describe('Suspender, reactivar y D-MDM-10 terminar rol (US-MDM-008)', () => {
     await user.click(screen.getByRole('button', { name: 'Más acciones del rol Cliente' }));
     await user.click(screen.getByRole('menuitem', { name: 'Suspender' }));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas.');
     await user.click(within(alert).getByRole('button', { name: 'Recargar' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
@@ -298,7 +298,7 @@ describe('Suspender, reactivar y D-MDM-10 terminar rol (US-MDM-008)', () => {
   });
 });
 
-describe('Organización suspendida (contrato §6.2, UX-MDM-001 §5.4)', () => {
+describe('Socio de negocio suspendido (contrato §6.2, UX-MDM-001 §5.4)', () => {
   it('«Asignar rol» y «Reactivar» quedan deshabilitados con su explicación visible; suspender y terminar siguen', async () => {
     const store = new MdmMockStore();
     const translim = store.parties.get(partyIdOf(store, 'TRANSLIM'));
@@ -306,7 +306,7 @@ describe('Organización suspendida (contrato §6.2, UX-MDM-001 §5.4)', () => {
     const { user } = await openRoles('TRANSLIM', { store, role: 'RESPONSABLE_MDM' });
     const assign = screen.getByRole('button', { name: 'Asignar rol' });
     expect(assign).toHaveAttribute('aria-disabled', 'true');
-    expect(assign).toHaveAccessibleDescription('No disponible mientras la organización esté suspendida.');
+    expect(assign).toHaveAccessibleDescription('No disponible mientras el socio de negocio esté suspendido.');
     await user.click(assign);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -314,7 +314,7 @@ describe('Organización suspendida (contrato §6.2, UX-MDM-001 §5.4)', () => {
     // `ActionMenu` incluye el motivo en el nombre del elemento deshabilitado.
     const reactivate = screen.getByRole('menuitem', { name: /^Reactivar/ });
     expect(reactivate).toHaveAttribute('aria-disabled', 'true');
-    expect(reactivate).toHaveAccessibleDescription('No disponible mientras la organización esté suspendida.');
+    expect(reactivate).toHaveAccessibleDescription('No disponible mientras el socio de negocio esté suspendido.');
     expect(screen.getByRole('menuitem', { name: 'Terminar' })).not.toHaveAttribute('aria-disabled');
     await user.keyboard('{Escape}');
 

@@ -17,7 +17,7 @@ import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.
 import { useFocusRescue } from '../../common/use-focus-rescue.ts';
 import { EstablishmentStatusTags } from './EstablishmentStatusTags.tsx';
 import { hasEnabledItem, rowMenuItems, type Availability } from './row-menu.ts';
-import { ESTABLISHMENT_TEXTS as T, REFERENCE_TEXTS as R } from './texts.ts';
+import { ESTABLISHMENT_TEXTS as T, REFERENCE_TEXTS as R, PURPOSE_LABELS } from './texts.ts';
 
 type FilterId = 'active' | 'inactive' | 'closed' | 'all';
 
@@ -157,12 +157,18 @@ interface PairNames {
   readonly actorName: (actor: string | null | undefined) => string;
 }
 
+/** «Facturación (por omisión), Entrega» (D-074). */
+function purposesText({ purposes }: Establishment): string {
+  return purposes.map(({ purposeCode, isDefault }) => (isDefault ? T.purposeDefault(PURPOSE_LABELS[purposeCode]) : PURPOSE_LABELS[purposeCode])).join(', ');
+}
+
 function establishmentPairs(establishment: Establishment, kinds: KindNames, { countryNameOf, actorName }: PairNames): ReadonlyArray<readonly [string, ReactNode]> {
   const { address } = establishment;
   return [
     [T.code, establishment.code],
     [T.kind, kindName(establishment, kinds)],
     [T.taxCode, establishment.taxEstablishmentCode ?? T.noTaxCode],
+    ...(establishment.purposes.length === 0 ? [] : [[T.purposes, purposesText(establishment)] as const]),
     [T.address, present([address.line1, address.line2]).join(', ')],
     [T.country, countryNameOf(address.countryCode)],
     [T.place, <Location key="place" address={address} />],

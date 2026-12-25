@@ -134,7 +134,7 @@ export async function readGatewaySession(fetcher: typeof fetch = globalThis.fetc
 
 /** Ruta de vuelta segura: solo una ruta propia de MDM (`/mdm/…`); cualquier otra vuelve al inicio de MDM. */
 export function safeReturnPath(path: string): string {
-  return /^\/mdm(\/[^\\]*)?$/u.test(path) && !path.startsWith('//') ? path : '/mdm/organizaciones';
+  return /^\/mdm(\/[^\\]*)?$/u.test(path) && !path.startsWith('//') ? path : '/mdm/socios-de-negocio';
 }
 
 /** `/auth/mdm/login?returnTo=…&tenant_hint=…`: la pista solo preselecciona; el tenant lo decide el token (G-045). */

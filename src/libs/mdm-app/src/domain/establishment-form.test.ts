@@ -32,6 +32,7 @@ function establishment(fields: Partial<Establishment>): Establishment {
     closedAt: null,
     closedBy: null,
     address: { line1: 'Av. 1', line2: null, geoPlaceId: null, geoPlace: null, ubigeo: '070101', department: 'Callao', province: 'Callao', district: 'Callao', postalCode: null, countryCode: 'PE', reference: null },
+    purposes: [],
     ...fields,
   };
 }

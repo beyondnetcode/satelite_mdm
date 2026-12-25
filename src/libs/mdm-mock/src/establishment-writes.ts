@@ -1,4 +1,4 @@
-import { normalizeCode, type CreatedResponse, type EstablishmentInput, type OpenEstablishmentRequest, type ReasonRequest, type WriteResult } from '@mdm/contracts';
+import { ESTABLISHMENT_PURPOSE_CODES, normalizeCode, type CreatedResponse, type EstablishmentInput, type EstablishmentPurpose, type OpenEstablishmentRequest, type ReasonRequest, type WriteResult } from '@mdm/contracts';
 import { resolveAddress, type AddressRecord } from './address-places.ts';
 import { ESTABLISHMENT_KINDS } from './catalogs.ts';
 import { assertActive, checkReason, found, optionalText, requireCountry, requireText, writeParty, type MockContext, type PartyPart } from './context.ts';
@@ -24,7 +24,15 @@ export function checkInput(input: EstablishmentInput): EstablishmentInput {
   const line2 = optionalText('address.line2', input.address.line2, 200, 'address_line2');
   const { geoPlaceId } = input.address;
   if (geoPlaceId !== undefined && geoPlaceId !== null && !UUID.test(geoPlaceId)) invalid('address.geoPlaceId', 'validation.geo_place_id_invalid');
-  return { ...input, name, address: { ...input.address, line1, line2, countryCode } };
+  return { ...input, name, address: { ...input.address, line1, line2, countryCode }, ...checkedPurposes(input.purposes) };
+}
+
+/** Propósitos (D-074): del vocabulario, sin repetir y en su orden canónico. Omitidos, no cambian. */
+function checkedPurposes(purposes: readonly EstablishmentPurpose[] | undefined): Pick<EstablishmentInput, 'purposes'> {
+  if (purposes === undefined) return {};
+  if (purposes.some((item) => !ESTABLISHMENT_PURPOSE_CODES.includes(item.purposeCode))) invalid('purposes', 'validation.purpose_code_invalid');
+  if (new Set(purposes.map((item) => item.purposeCode)).size !== purposes.length) invalid('purposes', 'validation.purposes_duplicate');
+  return { purposes: ESTABLISHMENT_PURPOSE_CODES.flatMap((code) => purposes.filter((item) => item.purposeCode === code).map(({ purposeCode, isDefault }) => ({ purposeCode, isDefault }))) };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,6 +57,15 @@ function assertPrincipalFree(party: PartyRecord, exceptId: string | null): void 
   if (taken) conflict('establishment.principal_exists');
 }
 
+/** `INV-PTY-36` (D-074): como mucho un establecimiento activo por omisión para cada propósito de la Party. */
+function assertDefaultPurposesFree(party: PartyRecord, purposes: readonly EstablishmentPurpose[] | undefined, exceptId: string | null): void {
+  const wanted = new Set((purposes ?? []).filter((item) => item.isDefault).map((item) => item.purposeCode));
+  const taken = party.establishments.some(
+    (item) => item.id !== exceptId && item.isActive && !item.isClosed && (item.purposes ?? []).some((purpose) => purpose.isDefault && wanted.has(purpose.purposeCode)),
+  );
+  if (taken) conflict('establishment.purpose_default_exists');
+}
+
 /** P-18: exige la Party `Active`; `INV-PTY-08` (código único, aunque esté cerrado) e `INV-PTY-09`. */
 export function openEstablishment(context: MockContext, partyId: string, request: OpenEstablishmentRequest, ifMatch: number): CreatedResponse {
   const code = normalizeCode(requireText('code', request.code, 100, 'code'));
@@ -64,6 +81,7 @@ export function openEstablishment(context: MockContext, partyId: string, request
       assertActive(party);
       if (party.establishments.some((item) => item.code === code)) conflict('establishment.code_not_unique');
       if (input.isPrincipal) assertPrincipalFree(party, null);
+      assertDefaultPurposesFree(party, input.purposes, null);
       party.establishments.push({ id, code, ...input, address: stored(address), isActive: true, isClosed: false, closedAt: null, closedBy: null });
     },
   });
@@ -84,6 +102,7 @@ export function changeEstablishment(context: MockContext, part: PartyPart, reque
       const establishment = establishmentOf(party, part.id);
       if (establishment.isClosed) conflict('establishment.closed');
       if (input.isPrincipal && establishment.isActive) assertPrincipalFree(party, establishment.id);
+      if (establishment.isActive) assertDefaultPurposesFree(party, input.purposes, establishment.id);
       Object.assign(establishment, input, { address: stored(address) });
     },
   });
@@ -114,6 +133,7 @@ export function reactivateEstablishment(context: MockContext, part: PartyPart, r
       if (establishment.isClosed) conflict('establishment.closed');
       if (establishment.isActive) conflict('establishment.already_active');
       if (establishment.isPrincipal) assertPrincipalFree(party, establishment.id);
+      assertDefaultPurposesFree(party, establishment.purposes, establishment.id);
       establishment.isActive = true;
     },
   });

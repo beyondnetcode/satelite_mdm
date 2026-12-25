@@ -9,7 +9,7 @@ type ReadAction = Extract<MdmAction, `${string}.read`>;
  * Ocultar no es control de acceso: el servidor responde `403` igualmente (ADR-0165 P-SEC-01).
  */
 const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
-  organizaciones: 'party.read',
+  'socios-de-negocio': 'party.read',
   // «Tipos de rol» y los demás catálogos de partes tienen su propia lectura: UMS los concede aparte (G-163 de SSM).
   'tipos-de-rol': 'roleType.read',
   'sistemas-externos': 'partyCatalog.read',

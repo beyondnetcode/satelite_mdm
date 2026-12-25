@@ -53,7 +53,7 @@ async function openNew(user: User) {
 
 /** Elige la otra organización con el teclado: escribe, baja a la primera opción y la elige con `Enter`. */
 async function pickParty(user: User, dialog: HTMLElement, text: string, option: string) {
-  const field = within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' });
+  const field = within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' });
   await user.click(field);
   await user.keyboard(text);
   await within(dialog).findByRole('option', { name: option });
@@ -68,11 +68,11 @@ async function pickParty(user: User, dialog: HTMLElement, text: string, option: 
 }
 
 describe('Relaciones: lista (US-MDM-011, UX-MDM-001 §5.4)', () => {
-  it('en los dos extremos, con el sentido en texto, la otra organización enlazada y «Solo vigentes» encendido', async () => {
+  it('en los dos extremos, con el sentido en texto, el otro socio de negocio enlazada y «Solo vigentes» encendido', async () => {
     const { user } = await openRelationships('ORG', { role: 'CONSULTOR' });
     expect(screen.getByRole('heading', { level: 2, name: 'Relaciones de ORG' })).toBeInTheDocument();
     const current = await rowWith('ORG', 'Agente de');
-    expect(await within(current).findByRole('link', { name: NAVIERA })).toHaveAttribute('href', expect.stringMatching(/^\/mdm\/organizaciones\/b0000000-/));
+    expect(await within(current).findByRole('link', { name: NAVIERA })).toHaveAttribute('href', expect.stringMatching(/^\/mdm\/socios-de-negocio\/b0000000-/));
     expect(within(current).getByText('Agente de')).toBeInTheDocument();
     expect(within(current).getByText('Vigente')).toBeInTheDocument();
     // O12: «Sentido» se fusionó con «Tipo»: una sola columna («Agente de»).
@@ -95,12 +95,12 @@ describe('Relaciones: lista (US-MDM-011, UX-MDM-001 §5.4)', () => {
     const store = new MdmMockStore();
     clearPartyTabs(store, 'ACME');
     await openRelationships('ACME', { store, width: WIDTHS.compact });
-    expect(await screen.findByText('No hay relaciones vigentes con otras organizaciones.')).toBeInTheDocument();
+    expect(await screen.findByText('No hay relaciones vigentes con otros socios de negocio.')).toBeInTheDocument();
     // La acción primaria sigue a la vista, al inicio.
     expect(screen.getByRole('button', { name: 'Nueva relación' })).toBeInTheDocument();
   });
 
-  it('el código y el nombre de la otra organización vienen en la lectura de relaciones: ninguna lectura por relación (G-566)', async () => {
+  it('el código y el nombre del otro socio de negocio vienen en la lectura de relaciones: ninguna lectura por relación (G-566)', async () => {
     const getParty = vi.fn();
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { getParty: (...args) => (getParty(), base.getParty(...args)) });
     await openRelationships('ORG', { decorateGateway });
@@ -125,13 +125,13 @@ describe('Relaciones: lista (US-MDM-011, UX-MDM-001 §5.4)', () => {
 
   it('archivada: solo lectura, sin «Nueva relación» ni menús (INV-PTY-11)', async () => {
     await openRelationships('IMPORTADORA-ORIENTE', { role: 'RESPONSABLE_MDM' });
-    expect(await screen.findByText('No hay relaciones vigentes con otras organizaciones.')).toBeInTheDocument();
+    expect(await screen.findByText('No hay relaciones vigentes con otros socios de negocio.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nueva relación' })).not.toBeInTheDocument();
   });
 });
 
 describe('D-MDM-06 Nueva relación (US-MDM-011)', () => {
-  it('registra con tipo, sentido y la otra organización elegida con el buscador; snackbar y fila nueva', async () => {
+  it('registra con tipo, sentido y el otro socio de negocio elegido con el buscador; snackbar y fila nueva', async () => {
     const started = vi.fn<(request: StartRelationshipRequest) => void>();
     const decorateGateway = (base: MdmGateway) =>
       overrideGateway(base, {
@@ -148,8 +148,8 @@ describe('D-MDM-06 Nueva relación (US-MDM-011)', () => {
     expect(within(dialog).getByText('Elige primero el tipo de relación.')).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }), 'Matriz de');
     const sides = within(dialog).getByRole('group', { name: 'Sentido' });
-    expect(within(sides).getByRole('radio', { name: 'ORG es matriz de la otra organización' })).toBeChecked();
-    await user.click(within(sides).getByRole('radio', { name: 'ORG es filial de la otra organización' }));
+    expect(within(sides).getByRole('radio', { name: 'ORG es matriz del otro socio de negocio' })).toBeChecked();
+    await user.click(within(sides).getByRole('radio', { name: 'ORG es filial del otro socio de negocio' }));
     await pickParty(user, dialog, 'acme', 'ACME · ACME PERÚ S.A.C.');
     expect(within(dialog).getByText('ORG es filial de ACME · ACME PERÚ S.A.C.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
@@ -163,21 +163,21 @@ describe('D-MDM-06 Nueva relación (US-MDM-011)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Nueva relación' })).toHaveFocus());
   });
 
-  it('sin tipo ni organización: resumen de errores y nada se envía; la propia organización no se ofrece', async () => {
+  it('sin tipo ni socio de negocio: resumen de errores y nada se envía; la propia socio de negocio no se ofrece', async () => {
     const started = vi.fn();
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { startRelationship: (request) => (started(), base.startRelationship(request)) });
     const { user } = await openRelationships('ORG', { decorateGateway });
     const dialog = await openNew(user);
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
     expect(await within(dialog).findByRole('link', { name: 'Elige el tipo de relación.' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Elige la otra organización.' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' })).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByRole('link', { name: 'Elige el otro socio de negocio.' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' })).toHaveAttribute('aria-invalid', 'true');
     expect(started).not.toHaveBeenCalled();
 
-    await user.click(within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' }));
     // «org s.a.» solo es ORG S.A. (ORG TRANSPORTES S.A.C. no lo contiene): la propia no se ofrece.
     await user.keyboard('org s.a.');
-    expect(await within(dialog).findByText('Ninguna organización coincide. Solo se pueden elegir organizaciones activas o suspendidas.', { selector: '[role="status"]' })).toBeInTheDocument();
+    expect(await within(dialog).findByText('Ningún socio de negocio coincide. Solo se pueden elegir socios de negocio activos o suspendidos.', { selector: '[role="status"]' })).toBeInTheDocument();
   });
 
   it('solape con una relación cargada del mismo tipo y sentido: aviso en vivo y error en la vigencia, sin enviar', async () => {
@@ -187,10 +187,10 @@ describe('D-MDM-06 Nueva relación (US-MDM-011)', () => {
     const dialog = await openNew(user);
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }), 'Agente de');
     await pickParty(user, dialog, 'naviera', NAVIERA);
-    expect(await within(dialog).findByText('Ya hay una relación de este tipo y sentido con esa organización en fechas que se cruzan.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Ya hay una relación de este tipo y sentido con ese socio de negocio en fechas que se cruzan.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
     expect(
-      await within(dialog).findByRole('link', { name: 'Ya existe una relación «Agente de» entre estas organizaciones en esas fechas. Cambia las fechas o termina la relación existente.' }),
+      await within(dialog).findByRole('link', { name: 'Ya existe una relación «Agente de» entre estos socios de negocio en esas fechas. Cambia las fechas o termina la relación existente.' }),
     ).toBeInTheDocument();
     expect(started).not.toHaveBeenCalled();
   });
@@ -205,13 +205,13 @@ describe('D-MDM-06 Nueva relación (US-MDM-011)', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }), 'Matriz de');
     await pickParty(user, dialog, 'acme', 'ACME · ACME PERÚ S.A.C.');
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
-    expect(await within(dialog).findByRole('link', { name: /^Ya existe una relación «Matriz de» entre estas organizaciones/ })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('link', { name: /^Ya existe una relación «Matriz de» entre estos socios de negocio/ })).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: 'Hasta (opcional)' })).toHaveAttribute('aria-invalid', 'true');
 
     next = selfReferenceError();
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
-    expect(await within(dialog).findByRole('link', { name: 'Una organización no puede relacionarse consigo misma. Elige otra organización.' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' })).toHaveAttribute('aria-invalid', 'true');
+    expect(await within(dialog).findByRole('link', { name: 'Un socio de negocio no puede relacionarse consigo mismo. Elige otro socio de negocio.' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' })).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('403 del servidor: el formulario no se cierra y explica que no hay permiso', async () => {
@@ -237,22 +237,22 @@ const roleRuleError = (code: 'party_relationship.role_required' | 'party_relatio
 const AGENT_ROLES = 'Agente de aduanas, Agente de carga internacional o Agente marítimo';
 
 describe('D-MDM-06 roles de los extremos (G-790)', () => {
-  it('el selector filtra por los roles que el tipo exige a la otra organización y lo explica', async () => {
+  it('el selector filtra por los roles que el tipo exige al otro socio de negocio y lo explica', async () => {
     const { user } = await openRelationships('ORG');
     const dialog = await openNew(user);
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }), 'Agente de');
     // ORG es el agente: la otra organización (representada) puede ser cualquiera y la ayuda es la de siempre.
     expect(within(dialog).getByText('Busca por código, razón social, nombre comercial o RUC (11 dígitos).')).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('radio', { name: 'ORG es representada de la otra organización' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'ORG es representada del otro socio de negocio' }));
     expect(
-      await within(dialog).findByText(`Solo se muestran organizaciones con alguno de los roles ${AGENT_ROLES} vigente en la fecha de inicio. Busca por código, razón social, nombre comercial o RUC.`),
+      await within(dialog).findByText(`Solo se muestran socios de negocio con alguno de los roles ${AGENT_ROLES} vigente en la fecha de inicio. Busca por código, razón social, nombre comercial o RUC.`),
     ).toBeInTheDocument();
-    const field = within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' });
+    const field = within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' });
     await user.click(field);
     await user.keyboard('acme');
     expect(
-      await within(dialog).findByText(`No encontramos organizaciones con alguno de los roles ${AGENT_ROLES} vigente. Asigna el rol a la organización que buscas, en su ficha.`, {
+      await within(dialog).findByText(`No encontramos socios de negocio con alguno de los roles ${AGENT_ROLES} vigente. Asigna el rol al socio de negocio que buscas, en su ficha.`, {
         selector: '[role="status"]',
       }),
     ).toBeInTheDocument();
@@ -263,7 +263,7 @@ describe('D-MDM-06 roles de los extremos (G-790)', () => {
     expect(within(dialog).queryByRole('option', { name: NAVIERA })).not.toBeInTheDocument();
   });
 
-  it('declarar como agente a una organización sin el rol: el servidor lo rechaza con el nombre y el rol; asignado el rol, se registra', async () => {
+  it('declarar como agente a un socio de negocio sin el rol: el servidor lo rechaza con el nombre y el rol; asignado el rol, se registra', async () => {
     const store = new MdmMockStore();
     // La semilla le da a ORG el rol de agente marítimo (AGENT_OF de NAVIERA-PACIFICO, G-790): aquí parte sin él.
     const organizacionRoles = [...store.parties.values()].find((party) => party.code === 'ORG')?.roles ?? [];
@@ -273,14 +273,14 @@ describe('D-MDM-06 roles de los extremos (G-790)', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }), 'Agente de');
     // Aviso previo sobre la organización de la ficha, con los roles de la ficha ya cargada.
     expect(
-      await within(dialog).findByText(`Esta organización necesita alguno de los roles ${AGENT_ROLES} para ser agente en esta relación. Asígnaselo en la pestaña Roles.`),
+      await within(dialog).findByText(`Este socio de negocio necesita alguno de los roles ${AGENT_ROLES} para ser agente en esta relación. Asígnaselo en la pestaña Roles.`),
     ).toBeInTheDocument();
     await pickParty(user, dialog, 'acme', 'ACME · ACME PERÚ S.A.C.');
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
 
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent(`“ORG S.A.” no tiene ninguno de los roles ${AGENT_ROLES}, que esta relación exige.`);
-    expect(alert).toHaveTextContent('Asígnale uno de ellos en su ficha, pestaña Roles, o elige otra organización.');
+    expect(alert).toHaveTextContent('Asígnale uno de ellos en su ficha, pestaña Roles, o elige otro socio de negocio.');
     expect(screen.getByRole('dialog', { name: 'Nueva relación' })).toBeInTheDocument();
 
     grantRole(store, 'ORG', 'SHIPPING_AGENT');
@@ -288,7 +288,7 @@ describe('D-MDM-06 roles de los extremos (G-790)', () => {
     expect(await screen.findByText('Relación registrada.')).toBeInTheDocument();
   });
 
-  it('role_required de la otra organización va en su campo, con su nombre y el rol en español llano', async () => {
+  it('role_required del otro socio de negocio va en su campo, con su nombre y el rol en español llano', async () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { startRelationship: () => Promise.reject(roleRuleError('party_relationship.role_required', 'to', ['INTERNAL_COMPANY'])) });
     const store = new MdmMockStore();
     grantRole(store, 'ACME', 'INTERNAL_COMPANY');
@@ -298,12 +298,12 @@ describe('D-MDM-06 roles de los extremos (G-790)', () => {
     await pickParty(user, dialog, 'acme', 'ACME · ACME PERÚ S.A.C.');
     await user.click(within(dialog).getByRole('button', { name: 'Registrar' }));
 
-    const message = '“ACME PERÚ S.A.C.” no tiene el rol Empresa del grupo, que esta relación exige. Asígnaselo primero en su ficha, pestaña Roles, o elige otra organización.';
+    const message = '“ACME PERÚ S.A.C.” no tiene el rol Empresa del grupo, que esta relación exige. Asígnaselo primero en su ficha, pestaña Roles, o elige otro socio de negocio.';
     expect(await within(dialog).findByRole('link', { name: message })).toBeInTheDocument();
-    expect(within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' })).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' })).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('role_not_current de la organización de la ficha va en el aviso y dice qué hacer', async () => {
+  it('role_not_current del socio de negocio de la ficha va en el aviso y dice qué hacer', async () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { startRelationship: () => Promise.reject(roleRuleError('party_relationship.role_not_current', 'from', ['INTERNAL_COMPANY'])) });
     const store = new MdmMockStore();
     grantRole(store, 'ACME', 'INTERNAL_COMPANY');
@@ -318,7 +318,7 @@ describe('D-MDM-06 roles de los extremos (G-790)', () => {
     expect(alert).toHaveTextContent('Revisa el rol en su ficha, pestaña Roles, o cambia la fecha “Desde”.');
   });
 
-  it('cambiar el tipo o el sentido descarta la organización elegida: ya no está verificada contra los roles', async () => {
+  it('cambiar el tipo o el sentido descarta el socio de negocio elegido: ya no está verificada contra los roles', async () => {
     const store = new MdmMockStore();
     grantRole(store, 'ACME', 'INTERNAL_COMPANY');
     const { user } = await openRelationships('ORG', { store });
@@ -326,7 +326,7 @@ describe('D-MDM-06 roles de los extremos (G-790)', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }), 'Matriz de');
     await pickParty(user, dialog, 'acme', 'ACME · ACME PERÚ S.A.C.');
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }), 'Agente de');
-    expect(within(dialog).getByRole('combobox', { name: 'Otra organización (obligatorio)' })).toHaveValue('');
+    expect(within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' })).toHaveValue('');
   });
 });
 

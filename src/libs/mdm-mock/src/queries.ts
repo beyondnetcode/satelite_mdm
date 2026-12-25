@@ -174,7 +174,7 @@ function matchingSummaries(context: MockContext, query: PartyFilters) {
   return [...context.store.parties.values()]
     .filter((party) => matches(party, { ...query, search: query.search?.trim() ?? null }, today) && matchesBusinessUnits(context.store, party, query, today))
     .toSorted((a, b) => direction * sortKey(a, query).localeCompare(sortKey(b, query), 'es') || a.id.localeCompare(b.id))
-    .map((party) => toSummary(party, day, includeRoles));
+    .map((party) => toSummary(party, day, context.store.parties, includeRoles));
 }
 
 /** P-01 por desplazamiento (en migración, ADR-0261 D6). */

@@ -40,7 +40,7 @@ describe('matriz rol × acción (SUPUESTO, G-622)', () => {
     expect(granted).toEqual(['configuration.read', 'connection.read', 'service.read', 'service.maintain', 'service.approve', 'serviceCatalog.maintain']);
   });
 
-  it('el gestor de organizaciones solo lee y mantiene Organizaciones, sin suspender ni archivar (G-163 de SSM)', () => {
+  it('el gestor de socios de negocio solo lee y mantiene Socios de negocio, sin suspender ni archivar (G-163 de SSM)', () => {
     const granted = MDM_ACTIONS.filter((action) => can('GESTOR_ORGANIZACIONES', action));
     expect(granted).toEqual([
       'party.read',

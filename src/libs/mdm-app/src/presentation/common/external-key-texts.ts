@@ -17,7 +17,8 @@ export const EXTERNAL_KEY_TEXTS = localized({
     externalObjectType: 'Tipo de objeto',
     /** Qué es el objeto en ese sistema, según lo que se vincula; el catálogo ya filtra los que se aplican (0.13.0). */
     externalObjectTypeHelp: {
-      PARTY: 'Qué es la organización en ese sistema. Solo se ofrecen los tipos que el catálogo reserva para organizaciones.',
+      PARTY: 'Qué es el socio de negocio en ese sistema. Solo se ofrecen los tipos que el catálogo reserva para socios de negocio.',
+      PARTY_ROLE: 'Qué es el rol en ese sistema, por ejemplo su ficha de cliente en una empresa. Solo se ofrecen los tipos que el catálogo reserva para roles.',
       ESTABLISHMENT: 'Qué es la sede en ese sistema. Solo se ofrecen los tipos que el catálogo reserva para sedes.',
       SERVICE: 'Qué es el servicio en ese sistema. Solo se ofrecen los tipos que el catálogo reserva para servicios.',
     } satisfies Record<ExternalObjectKind, string>,
@@ -42,7 +43,8 @@ export const EXTERNAL_KEY_TEXTS = localized({
     systemInstanceEmpty: 'Choose an instance',
     externalObjectType: 'Object type',
     externalObjectTypeHelp: {
-      PARTY: 'What the organization is in that system. Only the types the catalog reserves for organizations are offered.',
+      PARTY: 'What the business partner is in that system. Only the types the catalog reserves for business partners are offered.',
+      PARTY_ROLE: 'What the role is in that system, for example its customer record in a company. Only the types the catalog reserves for roles are offered.',
       ESTABLISHMENT: 'What the site is in that system. Only the types the catalog reserves for sites are offered.',
       SERVICE: 'What the service is in that system. Only the types the catalog reserves for services are offered.',
     },

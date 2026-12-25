@@ -13,8 +13,8 @@ export const PLACE_ESTABLISHMENTS_TEXTS = localized({
   es: {
     heading: 'Sedes que usan este lugar',
     intro: (placeName: string): string =>
-      `Sedes de organizaciones cuya dirección está en ${placeName} o en un lugar que depende de él. Consúltalas antes de corregir o desactivar el lugar.`,
-    empty: 'Ninguna sede usa este lugar todavía. Puedes corregirlo o desactivarlo sin afectar a organizaciones.',
+      `Sedes de socios de negocio cuya dirección está en ${placeName} o en un lugar que depende de él. Consúltalas antes de corregir o desactivar el lugar.`,
+    empty: 'Ninguna sede usa este lugar todavía. Puedes corregirlo o desactivarlo sin afectar a socios de negocio.',
     active: 'Activa',
     inactive: 'Inactiva',
     closed: 'Cerrada',
@@ -26,8 +26,8 @@ export const PLACE_ESTABLISHMENTS_TEXTS = localized({
   en: {
     heading: 'Sites that use this place',
     intro: (placeName: string): string =>
-      `Organization sites whose address is in ${placeName} or in a place that depends on it. Check them before correcting or deactivating the place.`,
-    empty: 'No site uses this place yet. You can correct or deactivate it without affecting organizations.',
+      `Business partner sites whose address is in ${placeName} or in a place that depends on it. Check them before correcting or deactivating the place.`,
+    empty: 'No site uses this place yet. You can correct or deactivate it without affecting business partners.',
     active: 'Active',
     inactive: 'Inactive',
     closed: 'Closed',

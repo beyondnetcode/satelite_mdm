@@ -118,7 +118,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
     expect(await rowOf('Packing 2')).toBeInTheDocument();
   });
 
-  it('409 del código en otro establecimiento de la organización se pinta en «Código»', async () => {
+  it('409 del código en otro establecimiento del socio de negocio se pinta en «Código»', async () => {
     const decorate = (base: MdmGateway) =>
       overrideGateway(base, {
         openFillingSite: () =>
@@ -133,7 +133,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
     const code = within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' });
     await waitFor(() => expect(code).toHaveAttribute('aria-invalid', 'true'));
-    expect(code).toHaveAccessibleDescription(/Ya hay un lugar de llenado con este código en la organización/);
+    expect(code).toHaveAccessibleDescription(/Ya hay un lugar de llenado con este código en el socio de negocio/);
   });
 
   it('editar con la versión de apertura: 412 ofrece «Recargar y revisar» y conserva el borrador', async () => {
@@ -209,7 +209,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
     expect(screen.queryByRole('button', { name: /Más acciones del lugar/ })).not.toBeInTheDocument();
   });
 
-  it('organización suspendida: «Abrir lugar de llenado» deshabilitado con su motivo; editar sigue', async () => {
+  it('socio de negocio suspendido: «Abrir lugar de llenado» deshabilitado con su motivo; editar sigue', async () => {
     const store = new MdmMockStore();
     const party = store.parties.get(partyIdOf(store, 'AGROEXPORT-NORTE'));
     if (party === undefined) throw new Error('Sin Party');
@@ -217,7 +217,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
     await openSites('AGROEXPORT-NORTE', 'PLANTA-PIURA', { store });
     await rowOf('Packing 1');
     expect(screen.getByRole('button', { name: 'Abrir lugar de llenado' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getAllByText('No disponible mientras la organización esté suspendida.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('No disponible mientras el socio de negocio esté suspendido.').length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Más acciones del lugar PACKING-1' })).toBeInTheDocument();
   });
 

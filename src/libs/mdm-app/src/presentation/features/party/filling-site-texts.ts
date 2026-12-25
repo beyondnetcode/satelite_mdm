@@ -24,7 +24,7 @@ export const FILLING_SITE_TEXTS = localized({
     loadingSubject: 'los lugares de llenado',
     readOnly: {
       establishment_closed: 'El establecimiento está cerrado: sus lugares de llenado se cerraron con él y son de solo lectura.',
-      party_closed: 'La organización es de solo lectura: sus lugares de llenado no se pueden cambiar.',
+      party_closed: 'El socio de negocio es de solo lectura: sus lugares de llenado no se pueden cambiar.',
       no_permission: null,
     } satisfies Readonly<Record<FillingSiteReadOnlyReason, string | null>>,
     caption: (code: string, total: number) => `Lugares de llenado de ${code}, ${total} ${total === 1 ? 'resultado' : 'resultados'}`,
@@ -108,7 +108,7 @@ export const FILLING_SITE_TEXTS = localized({
     loadingSubject: 'the filling points',
     readOnly: {
       establishment_closed: 'The establishment is closed: its filling points were closed with it and are read-only.',
-      party_closed: "The organization is read-only: its filling points can't be changed.",
+      party_closed: "The business partner is read-only: its filling points can't be changed.",
       no_permission: null,
     } satisfies Readonly<Record<FillingSiteReadOnlyReason, string | null>>,
     caption: (code: string, total: number) => `Filling points of ${code}, ${total} ${total === 1 ? 'result' : 'results'}`,
@@ -184,7 +184,7 @@ export const FILLING_SITE_DIALOG_TEXTS = localized({
     save: 'Guardar',
     establishment: (code: string, name: string) => `En el establecimiento ${code} · ${name}. El lugar hereda su dirección.`,
     code: 'Código',
-    codeHelp: 'Único en la organización; no se cambia ni se reutiliza. Por ejemplo, PACKING-1.',
+    codeHelp: 'Único en el socio de negocio; no se cambia ni se reutiliza. Por ejemplo, PACKING-1.',
     codePreview: (code: string) => `Se guardará como ${code}.`,
     codeFixed: 'El código no se cambia.',
     name: 'Nombre',
@@ -251,7 +251,7 @@ export const FILLING_SITE_DIALOG_TEXTS = localized({
     save: 'Save',
     establishment: (code: string, name: string) => `In establishment ${code} · ${name}. The point inherits its address.`,
     code: 'Code',
-    codeHelp: "Unique in the organization; it can't be changed or reused. For example, PACKING-1.",
+    codeHelp: "Unique in the business partner; it can't be changed or reused. For example, PACKING-1.",
     codePreview: (code: string) => `It will be saved as ${code}.`,
     codeFixed: "The code can't be changed.",
     name: 'Name',
@@ -315,7 +315,7 @@ export const FILLING_SITE_DIALOG_TEXTS = localized({
 
 const SITE_MESSAGES = localized<Readonly<Record<FillingSiteField, Partial<Record<FillingIssue['kind'], string>>>>>({
   es: {
-    code: { required: 'Escribe el código del lugar.', too_long: 'El código admite hasta 100 caracteres.', taken: 'Ya hay un lugar con este código en la organización, aunque esté cerrado.' },
+    code: { required: 'Escribe el código del lugar.', too_long: 'El código admite hasta 100 caracteres.', taken: 'Ya hay un lugar con este código en el socio de negocio, aunque esté cerrado.' },
     name: { required: 'Escribe el nombre del lugar.', too_long: 'El nombre admite hasta 200 caracteres.' },
     kindCode: { required: 'Elige el tipo de lugar.' },
     // Los IMO admitidos solo tienen errores del servidor (`422` de §5.10), que pinta `problem-text`.
@@ -345,7 +345,7 @@ const SITE_MESSAGES = localized<Readonly<Record<FillingSiteField, Partial<Record
     observations: { too_long: 'Las observaciones admiten hasta 1000 caracteres.' },
   },
   en: {
-    code: { required: 'Enter the point code.', too_long: 'The code can be up to 100 characters.', taken: 'There is already a point with this code in the organization, even if it is closed.' },
+    code: { required: 'Enter the point code.', too_long: 'The code can be up to 100 characters.', taken: 'There is already a point with this code in the business partner, even if it is closed.' },
     name: { required: 'Enter the point name.', too_long: 'The name can be up to 200 characters.' },
     kindCode: { required: 'Choose the point type.' },
     acceptedDangerousGoodsCodes: {},

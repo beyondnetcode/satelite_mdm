@@ -22,21 +22,21 @@ const MDM_PAGE_HELP_ES = {
   },
   tenants: {
     summary:
-      'Cada inquilino es una empresa que usa la suite. Puede estar vinculado a una organización, de la que toma el nombre, el RUC y las sedes, o llevar sus propios datos. La gestión de usuarios y los demás sistemas lo reciben de aquí.',
+      'Cada inquilino es una empresa que usa la suite. Puede estar vinculado a un socio de negocio, del que toma el nombre, el RUC y las sedes, o llevar sus propios datos. La gestión de usuarios y los demás sistemas lo reciben de aquí.',
   },
   roleTypes: {
     summary:
-      'Los papeles que una organización puede cumplir para Organización: cliente, transportista, consignatario… Se asignan como roles en la ficha de cada organización, y los demás sistemas buscan organizaciones por su rol.',
+      'Los papeles que un socio de negocio puede cumplir para Organización: cliente, transportista, consignatario… Se asignan como roles en la ficha de cada socio de negocio, y los demás sistemas buscan socios de negocio por su rol.',
   },
   relationshipKinds: {
     summary:
-      'Los vínculos posibles entre organizaciones —matriz y filial, agente que actúa por otra…— y qué rol debe tener cada extremo. Un extremo sin roles admite cualquier organización; un cambio solo rige para las relaciones nuevas.',
+      'Los vínculos posibles entre socios de negocio —matriz y filial, agente que actúa por otro…— y qué rol debe tener cada extremo. Un extremo sin roles admite cualquier socio de negocio; un cambio solo rige para las relaciones nuevas.',
   },
   identifierSchemes: {
-    summary: 'Los documentos que identifican a una organización en cada país, como el RUC o el RUT. Al registrar una organización solo se ofrecen los países y documentos activos aquí.',
+    summary: 'Los documentos que identifican a un socio de negocio en cada país, como el RUC o el RUT. Al registrar un socio de negocio solo se ofrecen los países y documentos activos aquí.',
   },
   contactTypes: {
-    summary: 'Para qué se contacta a una persona de una organización: comercial, operaciones, cobranza, aduanas… Cada contacto de la ficha lleva uno de estos tipos.',
+    summary: 'Para qué se contacta a una persona de un socio de negocio: comercial, operaciones, cobranza, aduanas… Cada contacto de la ficha lleva uno de estos tipos.',
   },
   businessUnits: {
     summary:
@@ -91,7 +91,7 @@ const MDM_PAGE_HELP_ES = {
   },
   geography: {
     summary:
-      'Los países y su división territorial —departamentos, provincias, distritos…— con sus códigos oficiales, como el ubigeo. Las direcciones de las organizaciones y los puertos se ubican en estos lugares.',
+      'Los países y su división territorial —departamentos, provincias, distritos…— con sus códigos oficiales, como el ubigeo. Las direcciones de los socios de negocio y los puertos se ubican en estos lugares.',
   },
   codeSchemes: {
     summary: 'Los sistemas de códigos con que una autoridad identifica países o lugares: ISO 3166, ubigeo, UN/LOCODE… Cada código oficial de un lugar pertenece a uno de ellos.',
@@ -109,7 +109,7 @@ const MDM_PAGE_HELP_ES = {
       'Cada carga de la lista UN/LOCODE se revisa aquí antes de aplicarse: qué puertos llegan nuevos, cuáles cambian y cuáles se retiran. Nada cambia en Puertos hasta que alguien con permiso la aprueba.',
   },
   portInstitutions: {
-    summary: 'Qué institución portuaria opera o administra cada puerto. La institución es una organización con el rol «Institución portuaria»; cada asociación une un puerto con una de ellas.',
+    summary: 'Qué institución portuaria opera o administra cada puerto. La institución es un socio de negocio con el rol «Institución portuaria»; cada asociación une un puerto con una de ellas.',
   },
 } as const satisfies Readonly<Record<string, PageHelpContent>>;
 
@@ -132,21 +132,21 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
     },
     tenants: {
       summary:
-        'Each tenant is a company that uses the suite. It can be linked to an organization, from which it takes its name, RUC and sites, or carry its own data. User management and the other systems receive it from here.',
+        'Each tenant is a company that uses the suite. It can be linked to a business partner, from which it takes its name, RUC and sites, or carry its own data. User management and the other systems receive it from here.',
     },
     roleTypes: {
       summary:
-        "The parts an organization can play for Organización: customer, carrier, consignee… They are assigned as roles in each organization's record, and the other systems look up organizations by role.",
+        "The parts a business partner can play for Organización: customer, carrier, consignee… They are assigned as roles in each business partner's record, and the other systems look up business partners by role.",
     },
     relationshipKinds: {
       summary:
-        'The possible links between organizations —parent and subsidiary, agent acting for another…— and which role each end must have. An end without roles accepts any organization; a change only applies to new relationships.',
+        'The possible links between business partners —parent and subsidiary, agent acting for another…— and which role each end must have. An end without roles accepts any business partner; a change only applies to new relationships.',
     },
     identifierSchemes: {
-      summary: 'The documents that identify an organization in each country, such as the RUC or the RUT. When registering an organization, only the countries and documents active here are offered.',
+      summary: 'The documents that identify a business partner in each country, such as the RUC or the RUT. When registering a business partner, only the countries and documents active here are offered.',
     },
     contactTypes: {
-      summary: 'Why a person at an organization is contacted: sales, operations, collections, customs… Each contact in the record has one of these types.',
+      summary: 'Why a person at a business partner is contacted: sales, operations, collections, customs… Each contact in the record has one of these types.',
     },
     businessUnits: {
       summary:
@@ -201,7 +201,7 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
     },
     geography: {
       summary:
-        'Countries and their territorial division —departments, provinces, districts…— with their official codes, such as the ubigeo. The addresses of organizations and ports are located in these places.',
+        'Countries and their territorial division —departments, provinces, districts…— with their official codes, such as the ubigeo. The addresses of business partners and ports are located in these places.',
     },
     codeSchemes: {
       summary: 'The code systems an authority uses to identify countries or places: ISO 3166, ubigeo, UN/LOCODE… Each official code of a place belongs to one of them.',
@@ -218,7 +218,7 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
         'Each load of the UN/LOCODE list is reviewed here before it is applied: which ports are new, which change and which are withdrawn. Nothing changes in Ports until someone with permission approves it.',
     },
     portInstitutions: {
-      summary: 'Which port institution operates or manages each port. The institution is an organization with the “Port institution” role; each association links a port to one of them.',
+      summary: 'Which port institution operates or manages each port. The institution is a business partner with the “Port institution” role; each association links a port to one of them.',
     },
   },
 });

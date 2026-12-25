@@ -32,8 +32,8 @@ export const ACCESS_TEXTS = localized({
     notGranted: 'No incluida',
     functionsCaption: 'Funciones del manifiesto de MDM',
     appliesTo: {
-      PARTIES_VIEW: 'Abre «Organizaciones», sus fichas y sus catálogos (tipos de rol, de documento…).',
-      PARTIES_EDIT: '«Nueva organización» y editar sus datos.',
+      PARTIES_VIEW: 'Abre «Socios de negocio», sus fichas y sus catálogos (tipos de rol, de documento…).',
+      PARTIES_EDIT: '«Nuevo socio de negocio» y editar sus datos.',
       BRANCHES_VIEW: 'Abre «Inquilinos» y la pestaña «Sedes».',
       BRANCHES_EDIT: '«Abrir sede» y el menú de cada sede.',
       DATA_EXPORT: 'Aún sin pantalla en MDM.',
@@ -92,8 +92,8 @@ export const ACCESS_TEXTS = localized({
     notGranted: 'Not included',
     functionsCaption: 'MDM manifest functions',
     appliesTo: {
-      PARTIES_VIEW: 'Opens “Organizations”, their records and their catalogs (role types, document types…).',
-      PARTIES_EDIT: '“New organization” and editing its data.',
+      PARTIES_VIEW: 'Opens “Business partners”, their records and their catalogs (role types, document types…).',
+      PARTIES_EDIT: '“New business partner” and editing its data.',
       BRANCHES_VIEW: 'Opens “Tenants” and the “Sites” tab.',
       BRANCHES_EDIT: '“Open site” and each site’s menu.',
       DATA_EXPORT: 'No MDM screen yet.',

@@ -23,11 +23,11 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
       .getAllByRole('listitem')
       .map((item) => item.textContent);
     expect(items).toHaveLength(5);
-    expect(items[0]).toMatch(/^Última actualización de la organización \(sin detalle de qué cambió\).*por carmen.rios$/);
+    expect(items[0]).toMatch(/^Última actualización del socio de negocio \(sin detalle de qué cambió\).*por carmen.rios$/);
     expect(items[1]).toMatch(/^Establecimiento PIURA cerrado.*por aarroyo$/);
     expect(items[2]).toBe('Rol Cliente terminadoVigente hasta el 31/12/2025');
     expect(items[3]).toMatch(/^Relación terminada: es representada de CARGA-SUR · CARGA SUR E\.I\.R\.L\.Vigente hasta el 30\/06\/2025$/);
-    expect(items[4]).toMatch(/^Alta de la organización.*por carga-inicial$/);
+    expect(items[4]).toMatch(/^Alta del socio de negocio.*por carga-inicial$/);
   });
 
   it('una referencia desvinculada aparece con su objeto; no se inventan eventos de lo vigente', async () => {
@@ -37,7 +37,7 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
     Object.assign(reference, { syncStatus: 'Unlinked', updatedAt: '2026-10-01T14:00:00.000+00:00', updatedBy: 'integrador-erp' });
     await openPartySection('ORG', { store, section: 'historial' });
     const timeline = await screen.findByRole('list', { name: 'Historial de ORG' });
-    expect(within(timeline).getByText('Referencia externa ERP / PROD / COMPANY / 1000 desvinculada (Organización ORG)')).toBeInTheDocument();
+    expect(within(timeline).getByText('Referencia externa ERP / PROD / COMPANY / 1000 desvinculada (Socio de negocio ORG)')).toBeInTheDocument();
     // La referencia pendiente de Piura y la relación vigente con la naviera no son eventos.
     expect(within(timeline).queryByText(/1000-02/)).not.toBeInTheDocument();
     expect(within(timeline).queryByText(/NAVIERA/)).not.toBeInTheDocument();

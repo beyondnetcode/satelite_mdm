@@ -6,10 +6,12 @@ import { AddIdentifierDialog } from './dialogs/AddIdentifierDialog.tsx';
 import { ArchiveDialog } from './dialogs/ArchiveDialog.tsx';
 import { AssignRoleDialog } from './dialogs/AssignRoleDialog.tsx';
 import { BusinessUnitAssignmentDialog } from './dialogs/BusinessUnitAssignmentDialog.tsx';
+import { ClassifyDialog } from './dialogs/ClassifyDialog.tsx';
 import { CloseEstablishmentDialog } from './dialogs/CloseEstablishmentDialog.tsx';
 import { ContactDialog } from './dialogs/ContactDialog.tsx';
 import { DeactivateContactDialog } from './dialogs/DeactivateContactDialog.tsx';
 import { EndBusinessUnitDialog } from './dialogs/EndBusinessUnitDialog.tsx';
+import { EndClassificationDialog } from './dialogs/EndClassificationDialog.tsx';
 import { EndRelationshipDialog } from './dialogs/EndRelationshipDialog.tsx';
 import { EstablishmentDialog } from './dialogs/EstablishmentDialog.tsx';
 import { ExpireIdentifierDialog } from './dialogs/ExpireIdentifierDialog.tsx';
@@ -24,10 +26,10 @@ import type { OpenDialog } from './party-page-model.ts';
 
 /* Qué diálogo abre cada orden de la ficha de la organización (G-1867). */
 
-/** Diálogos de las partes con su propio formulario: establecimientos y contactos. */
-type PartPartDialog = Extract<OpenDialog, { readonly kind: 'openEstablishment' | 'editEstablishment' | 'closeEstablishment' | 'addContact' | 'editContact' | 'deactivateContact' }>;
+/** Diálogos de las partes con su propio formulario: establecimientos, contactos y clasificaciones. */
+type PartPartDialog = Extract<OpenDialog, { readonly kind: 'openEstablishment' | 'editEstablishment' | 'closeEstablishment' | 'addContact' | 'editContact' | 'deactivateContact' | 'classify' | 'endClassification' }>;
 
-const PART_DIALOG_KINDS: ReadonlySet<OpenDialog['kind']> = new Set(['openEstablishment', 'editEstablishment', 'closeEstablishment', 'addContact', 'editContact', 'deactivateContact']);
+const PART_DIALOG_KINDS: ReadonlySet<OpenDialog['kind']> = new Set(['openEstablishment', 'editEstablishment', 'closeEstablishment', 'addContact', 'editContact', 'deactivateContact', 'classify', 'endClassification']);
 
 function isPartDialog(dialog: OpenDialog): dialog is PartPartDialog {
   return PART_DIALOG_KINDS.has(dialog.kind);
@@ -47,6 +49,10 @@ function PartyPartDialog({ dialog, ...props }: { readonly dialog: PartPartDialog
       return <ContactDialog {...props} mode={{ kind: 'edit', contact: dialog.contact }} />;
     case 'deactivateContact':
       return <DeactivateContactDialog {...props} contact={dialog.contact} />;
+    case 'classify':
+      return <ClassifyDialog {...props} />;
+    case 'endClassification':
+      return <EndClassificationDialog {...props} classification={dialog.classification} />;
   }
 }
 

@@ -1,4 +1,4 @@
-import type { PartyType } from '@mdm/contracts';
+import type { PartyType, RoleNature } from '@mdm/contracts';
 import type { RoleTypeField, RoleTypeIssue } from '../../../domain/role-type-form.ts';
 import { localized } from '@suite/ui';
 
@@ -66,6 +66,8 @@ export const ROLE_TYPE_COLUMNS = localized({
     edifact: 'UN/EDIFACT 3035',
     partyTypes: 'Tipos de parte',
     fiscal: 'Exige identificador fiscal',
+    /** D-074: papel estable o función en una operación. */
+    nature: 'Uso',
     status: 'Estado',
   },
   en: {
@@ -76,6 +78,7 @@ export const ROLE_TYPE_COLUMNS = localized({
     edifact: 'UN/EDIFACT 3035',
     partyTypes: 'Party types',
     fiscal: 'Requires tax identifier',
+    nature: 'Use',
     status: 'Status',
   },
 });
@@ -89,6 +92,12 @@ export const PARTY_TYPE_LABEL = localized<Readonly<Record<PartyType, string>>>({
     ORGANIZATION: 'Organization',
     PERSON: 'Person',
   },
+});
+
+/** Naturaleza del tipo de rol (D-074). */
+export const NATURE_LABEL = localized<Readonly<Record<RoleNature, string>>>({
+  es: { STANDING: 'Estable', TRANSACTIONAL: 'Por operación' },
+  en: { STANDING: 'Standing', TRANSACTIONAL: 'Per operation' },
 });
 
 /** «Organización, persona». */
@@ -113,30 +122,32 @@ export const ROLE_TYPE_DIALOG_TEXTS = localized({
     edifact: 'Código UN/EDIFACT 3035 (opcional)',
     edifactHelp: 'Dos letras del calificador de parte, por ejemplo CN para consignatario.',
     partyTypes: 'Tipos de parte admitidos (obligatorio)',
+    nature: 'Uso del rol',
+    natureHelp: 'Estable: es así siempre, como cliente. Por operación: cambia en cada embarque, como consignatario.',
     fiscal: 'Exige identificador fiscal vigente',
-    fiscalHelp: 'Solo se asigna a una organización con un identificador fiscal vigente, como la empresa del grupo.',
+    fiscalHelp: 'Solo se asigna a un socio de negocio con un identificador fiscal vigente, como la empresa del grupo.',
     created: (code: string) => `Tipo de rol ${code} creado.`,
     saved: 'Cambios guardados.',
     conflict: 'Otra persona cambió este tipo de rol mientras editabas. Tus cambios siguen aquí.',
     /** 0.13.0 (G-604): organizaciones que ya tienen el rol y dejarían de cumplir la regla nueva. */
     impactTitle: (affected: number, total: number) =>
       affected === 1
-        ? `1 de ${total} ${total === 1 ? 'organización con este rol dejaría' : 'organizaciones con este rol dejaría'} de cumplir la regla nueva.`
-        : `${affected} de ${total} organizaciones con este rol dejarían de cumplir la regla nueva.`,
+        ? `1 de ${total} ${total === 1 ? 'socio de negocio con este rol dejaría' : 'socios de negocio con este rol dejaría'} de cumplir la regla nueva.`
+        : `${affected} de ${total} socios de negocio con este rol dejarían de cumplir la regla nueva.`,
     impactBody:
       'El cambio no las bloquea ni les quita el rol: quedan para que las revises. Descarga la lista, corrige lo que falte y, si estás de acuerdo, guarda de todos modos.',
     impactDownload: 'Descargar lista (CSV)',
     impactDownloading: 'Preparando la lista…',
     impactDownloadFailed: 'No se pudo preparar la lista. Inténtalo de nuevo.',
     saveAnyway: 'Guardar de todos modos',
-    impactFile: (code: string) => `organizaciones-afectadas-${code.toLowerCase()}.csv`,
+    impactFile: (code: string) => `socios-de-negocio-afectados-${code.toLowerCase()}.csv`,
     deactivateTitle: (name: string) => `¿Desactivar el tipo de rol ${name}?`,
     deactivateBody:
-      'Ya no se podrá asignar a roles nuevos ni elegir en el alta de organizaciones. Los roles que ya lo usan se conservan con su vigencia. Podrás reactivarlo.',
+      'Ya no se podrá asignar a roles nuevos ni elegir en el alta de socios de negocio. Los roles que ya lo usan se conservan con su vigencia. Podrás reactivarlo.',
     deactivateConfirm: 'Desactivar',
     deactivated: (name: string) => `Tipo de rol ${name} desactivado.`,
     activateTitle: (name: string) => `¿Reactivar el tipo de rol ${name}?`,
-    activateBody: 'Se podrá asignar de nuevo a roles nuevos y elegir en el alta de organizaciones.',
+    activateBody: 'Se podrá asignar de nuevo a roles nuevos y elegir en el alta de socios de negocio.',
     activateConfirm: 'Reactivar',
     activated: (name: string) => `Tipo de rol ${name} reactivado.`,
     toggleConflict: 'Otra persona cambió este tipo de rol mientras lo veías.',
@@ -156,16 +167,18 @@ export const ROLE_TYPE_DIALOG_TEXTS = localized({
     edifact: 'UN/EDIFACT 3035 code (optional)',
     edifactHelp: 'Two letters of the party qualifier, for example CN for consignee.',
     partyTypes: 'Allowed party types (required)',
+    nature: 'Role use',
+    natureHelp: 'Standing: it always applies, like customer. Per operation: it changes in each shipment, like consignee.',
     fiscal: 'Requires a current tax identifier',
-    fiscalHelp: 'It is only assigned to an organization with a current tax identifier, such as the group company.',
+    fiscalHelp: 'It is only assigned to a business partner with a current tax identifier, such as the group company.',
     created: (code: string) => `Role type ${code} created.`,
     saved: 'Changes saved.',
     conflict: 'Someone else changed this role type while you were editing. Your changes are still here.',
     /** 0.13.0 (G-604): organizaciones que ya tienen el rol y dejarían de cumplir la regla nueva. */
     impactTitle: (affected: number, total: number) =>
       affected === 1
-        ? `1 of ${total} ${total === 1 ? 'organization with this role' : 'organizations with this role'} would no longer meet the new rule.`
-        : `${affected} of ${total} organizations with this role would no longer meet the new rule.`,
+        ? `1 of ${total} ${total === 1 ? 'business partner with this role' : 'business partners with this role'} would no longer meet the new rule.`
+        : `${affected} of ${total} business partners with this role would no longer meet the new rule.`,
     impactBody:
       'The change does not block them or remove the role: they are left for you to review. Download the list, fix what is missing and, if you agree, save anyway.',
     impactDownload: 'Download list (CSV)',
@@ -175,11 +188,11 @@ export const ROLE_TYPE_DIALOG_TEXTS = localized({
     impactFile: (code: string) => `affected-organizations-${code.toLowerCase()}.csv`,
     deactivateTitle: (name: string) => `Deactivate role type ${name}?`,
     deactivateBody:
-      'It can no longer be assigned to new roles or chosen when registering organizations. Roles that already use it are kept with their validity. You can reactivate it.',
+      'It can no longer be assigned to new roles or chosen when registering business partners. Roles that already use it are kept with their validity. You can reactivate it.',
     deactivateConfirm: 'Deactivate',
     deactivated: (name: string) => `Role type ${name} deactivated.`,
     activateTitle: (name: string) => `Reactivate role type ${name}?`,
-    activateBody: 'It can be assigned to new roles and chosen when registering organizations again.',
+    activateBody: 'It can be assigned to new roles and chosen when registering business partners again.',
     activateConfirm: 'Reactivate',
     activated: (name: string) => `Role type ${name} reactivated.`,
     toggleConflict: 'Someone else changed this role type while you were viewing it.',

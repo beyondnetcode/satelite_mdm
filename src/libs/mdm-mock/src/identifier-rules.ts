@@ -2,7 +2,7 @@ import { RUC_SCHEME_CODE, checkSchemeValue, isValidRuc, normalizeIdentifierValue
 import { requireCountry, requireDate, requireText, type MockContext } from './context.ts';
 import { conflict, unprocessable } from './errors.ts';
 import type { MdmMockStore, PartyRecord, RoleTypeRecord } from './store.ts';
-import { isIdentifierCurrent } from './views.ts';
+import { isIdentifierCurrent, isRoleCurrent } from './views.ts';
 
 /** Identificador ya comprobado en su forma (`400`): valor normalizado y fecha resuelta. */
 export interface CheckedIdentifier {
@@ -69,3 +69,21 @@ export function checkRoleType(store: MdmMockStore, roleTypeCode: string, partyTy
 export function assertRoleTypeActive(roleType: RoleTypeRecord): void {
   if (!roleType.isActive) conflict('party_role_type.inactive');
 }
+
+/**
+ * `INV-PTY-34` (`422`, D-074): la empresa de un rol es otra Party con `INTERNAL_COMPANY` vigente, y el propio rol
+ * `INTERNAL_COMPANY` no lleva empresa. `partyId` es `null` en el alta: la Party aún no existe.
+ */
+export function checkRoleCompany(
+  store: MdmMockStore,
+  role: { readonly roleTypeCode: string; readonly companyPartyId?: string | null },
+  { partyId, today }: { readonly partyId: string | null; readonly today: string },
+): void {
+  const companyPartyId = role.companyPartyId ?? null;
+  if (companyPartyId === null) return;
+  if (role.roleTypeCode === INTERNAL_COMPANY) unprocessable('party.role.company_not_allowed');
+  const company = companyPartyId === partyId ? undefined : store.parties.get(companyPartyId);
+  if (company?.roles.some((item) => item.roleTypeCode === INTERNAL_COMPANY && isRoleCurrent(item, today)) !== true) unprocessable('party.role.company_invalid');
+}
+
+const INTERNAL_COMPANY = 'INTERNAL_COMPANY';
