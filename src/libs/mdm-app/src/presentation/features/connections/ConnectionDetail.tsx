@@ -75,7 +75,7 @@ export function ConnectionDetail({ onBack, onEdit, ...panel }: ConnectionDetailP
         </div>
         {tab === 'data' && <DataPanel connection={connection} />}
         {tab === 'tables' && <TablesPanel connection={connection} store={panel.store} canMaintain={canMaintain} />}
-        {tab === 'usage' && <ConnectionUsage connection={{ ...connection, tenantCode }} />}
+        {tab === 'usage' && <ConnectionUsage connection={{ ...connection, tenantCode }} edge={panel.store.edge} />}
         {tab === 'monitor' && <MonitorPanel {...panel} />}
       </div>
     </div>

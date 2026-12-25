@@ -1,4 +1,6 @@
-import { useCallback, useState } from 'react';
+import { use, useCallback, useRef, useState } from 'react';
+import { useDemoEdge, type DemoEdgeStatus, type NewKey } from './demo-edge-client.ts';
+import { DemoEdgeGatewayContext, useMdmGateway } from './gateway-context.ts';
 import type { DatabaseTarget } from '../domain/database-target.ts';
 import {
   brokerOf,
@@ -6,6 +8,7 @@ import {
   parseBook,
   usesWebhook,
   withCall,
+  withRealCalls,
   withResent,
   withoutConnection,
   type ConnectionBook,
@@ -20,7 +23,8 @@ export function connectionsKey(tenantCode: string): string {
   return `studio.v1.${tenantCode}.app.MDM.conexiones`;
 }
 
-function readBook(tenantCode: string): ConnectionBook {
+/** Las conexiones guardadas del tenant. */
+export function readBook(tenantCode: string): ConnectionBook {
   try {
     return parseBook(JSON.parse(globalThis.localStorage.getItem(connectionsKey(tenantCode)) ?? 'null') as unknown);
   } catch {
@@ -72,6 +76,10 @@ export interface SavedConnection {
 
 export interface DataConnections {
   readonly book: ConnectionBook;
+  /** El borde de demostración, si está encendido en esta máquina: con él, las conexiones se pueden usar de verdad. */
+  readonly edge: DemoEdgeStatus | null;
+  /** Con el borde encendido, el sistema del tenant vuelve a recibir todo su dataset. */
+  readonly resendAll: (id: string) => void;
   readonly create: (draft: ConnectionDraft) => SavedConnection;
   /** Guarda los cambios y vuelve a pedir la prueba. Si cambia el tipo de clave, da una nueva. */
   readonly change: (current: DataConnection, draft: ConnectionDraft) => SavedConnection;
@@ -101,27 +109,47 @@ function withDelivery(book: ConnectionBook, id: string, delivery: WebhookDeliver
 
 /** Conexiones del tenant en el navegador (prototipo): sin API propia y sin otra persona que las vea. */
 export function useDataConnections(tenantCode: string): DataConnections {
+  const ownGateway = useMdmGateway();
+  const gateway = use(DemoEdgeGatewayContext) ?? ownGateway;
   const [book, setBook] = useState(() => readBook(tenantCode));
   const save = useCallback(
     (update: (current: ConnectionBook) => ConnectionBook) => {
       // Se parte de lo guardado: una prueba termina más tarde y no debe pisar lo que cambió mientras.
       setBook((current) => {
         const next = update(current);
-        writeBook(tenantCode, next);
+        if (next !== current) writeBook(tenantCode, next);
         return next;
       });
     },
     [tenantCode],
   );
+  const newKey = useRef<NewKey | null>(null);
+  const announce = (id: string, secret: string | null) => {
+    if (secret !== null) newKey.current = { id, secret };
+  };
+  const { status: edge, resendAll } = useDemoEdge({
+    tenantCode,
+    gateway,
+    connections: book.connections,
+    takeKey: () => {
+      const key = newKey.current;
+      newKey.current = null;
+      return key;
+    },
+    onCalls: (calls) => save((current) => withRealCalls(current, calls)),
+  });
   const patch = (id: string, changes: Partial<DataConnection>) => {
     save((current) => ({ ...current, connections: current.connections.map((item) => (item.id === id ? { ...item, ...changes } : item)) }));
   };
 
   return {
     book,
+    edge,
+    resendAll,
     create: (draft) => {
       const secret = newSecret(draft);
       const id = newId('con');
+      announce(id, secret);
       const created: DataConnection = { ...normalizedDraft(draft), id, createdAt: new Date().toISOString(), ...HEALTHY, test: 'untested', secretHint: hintOf(secret), previousKey: null, tables: null };
       save((current) => ({ ...current, connections: [...current.connections, created] }));
       return { id, secret };
@@ -129,6 +157,7 @@ export function useDataConnections(tenantCode: string): DataConnections {
     change: (current, draft) => {
       const sameKey = keyKind(current) === keyKind(draft);
       const secret = sameKey ? null : newSecret(draft);
+      announce(current.id, secret);
       const next = normalizedDraft(draft);
       // Otra dirección es otro receptor: los fallos del anterior no cuentan para pausarla.
       const health: Partial<DeliveryHealth> = next.url === current.url ? {} : { failingSince: null };
@@ -137,6 +166,7 @@ export function useDataConnections(tenantCode: string): DataConnections {
     },
     rotate: (current) => {
       const secret = newSecret(current);
+      announce(current.id, secret);
       patch(current.id, usesWebhook(current) ? { secretHint: hintOf(secret), previousKey: overlappingKey(current.secretHint, Date.now()) } : { secretHint: hintOf(secret), test: 'untested' });
       return { id: current.id, secret };
     },

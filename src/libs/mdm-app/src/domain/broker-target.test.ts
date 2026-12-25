@@ -11,6 +11,8 @@ describe('bróker del tenant (PADR-SSM-008 v0.3.0)', () => {
     ]);
     expect(areServers('kafka', TARGET.servers)).toBe(true);
     expect(areServers('rabbitmq', TARGET.servers)).toBe(false);
+    // Esta máquina, solo con el borde de demostración.
+    expect([areServers('kafka', '127.0.0.1:59192'), areServers('kafka', '127.0.0.1:59192', true)]).toEqual([false, true]);
     for (const servers of ['', 'k1.example.com', 'k1.example.com:0', 'k1.example.com:70000', 'localhost:9092', 'kafka:9092', '10.0.0.1:9092', '2130706433:9092', 'k.internal:9092', 'https://k.example.com:9093', 'a:b@k.example.com:9093', 'k".example.com:9093', 'k1.example.com:9093,']) {
       expect(areServers('kafka', servers), servers).toBe(false);
     }

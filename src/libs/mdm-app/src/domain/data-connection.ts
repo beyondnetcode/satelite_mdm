@@ -7,6 +7,7 @@ import {
   destinationOf,
   destinationsOf,
   isDestination,
+  isLoopbackHost,
   isPublicHost,
   isVirtualHost,
   normalizedBroker,
@@ -81,6 +82,8 @@ export interface ConnectionCall {
   readonly connectionId: string;
   readonly at: string;
   readonly kind: 'test' | 'use';
+  /** La hizo de verdad un sistema del tenant, por el borde de demostración; si no, el consumo es simulado. */
+  readonly real?: boolean;
   readonly ok: boolean;
   /** El código del Result, si fue el sistema del tenant quien preguntó. */
   readonly code?: string;
@@ -198,14 +201,27 @@ export function isReceiverUrl(value: string): boolean {
   return url.protocol === 'https:' && url.username === '' && url.password === '' && isPublicHost(url.hostname);
 }
 
+/** Una dirección de esta misma máquina: solo vale con el borde de demostración. */
+export function isLoopbackUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const url = new URL(value);
+  return ['http:', 'https:'].includes(url.protocol) && url.username === '' && url.password === '' && isLoopbackHost(url.hostname);
+}
+
+/** `passwordMissing`: falta la contraseña del bróker. `local`: se admiten destinos en esta máquina, los del borde de demostración. */
+export interface DraftChecks {
+  readonly passwordMissing?: boolean;
+  readonly local?: boolean;
+}
+
 export type DraftProblem = 'name' | 'entities' | 'fields' | 'organizations' | 'url' | 'servers' | 'virtualHost' | 'user' | 'password' | 'destination';
 
-function brokerProblems(draft: ConnectionDraft, passwordMissing: boolean): ReadonlyArray<readonly [DraftProblem, boolean]> {
+function brokerProblems(draft: ConnectionDraft, { passwordMissing = false, local = false }: DraftChecks): ReadonlyArray<readonly [DraftProblem, boolean]> {
   const broker = brokerOf(draft);
   if (broker === null) return [];
   const { servers, virtualHost, user } = draft.broker;
   return [
-    ['servers', !areServers(broker, servers)],
+    ['servers', !areServers(broker, servers, local)],
     ['virtualHost', broker === 'rabbitmq' && !isVirtualHost(virtualHost)],
     ['user', user.trim() === ''],
     ['password', passwordMissing],
@@ -214,14 +230,14 @@ function brokerProblems(draft: ConnectionDraft, passwordMissing: boolean): Reado
 }
 
 /** Lo que falta o está mal. La contraseña del bróker no va en el borrador: quien la pide dice si falta. */
-export function draftProblems(draft: ConnectionDraft, passwordMissing = false): readonly DraftProblem[] {
+export function draftProblems(draft: ConnectionDraft, given: DraftChecks = {}): readonly DraftProblem[] {
   const checks: ReadonlyArray<readonly [DraftProblem, boolean]> = [
     ['name', draft.name.trim() === '' || draft.name.trim().length > NAME_MAX],
     ['entities', draft.datasets.length === 0],
     ['fields', draft.datasets.some((dataset) => datasetFields(dataset).length === 0)],
     ['organizations', isLimited(draft) && draft.organizations.length === 0],
-    ['url', usesWebhook(draft) && !isReceiverUrl(draft.url)],
-    ...brokerProblems(draft, passwordMissing),
+    ['url', usesWebhook(draft) && !isReceiverUrl(draft.url) && !(given.local === true && isLoopbackUrl(draft.url))],
+    ...brokerProblems(draft, given),
   ];
   return checks.filter(([, wrong]) => wrong).map(([problem]) => problem);
 }
@@ -371,8 +387,23 @@ export function withCall(book: ConnectionBook, call: ConnectionCall): Connection
   return { ...book, calls: [...own, ...book.calls.filter((item) => item.connectionId !== call.connectionId)] };
 }
 
-/** Un cambio que no llegó por webhook y que el tenant puede reenviar. */
-export const isUndelivered = (call: ConnectionCall): boolean => call.delivery !== undefined && !call.ok;
+/** Añade las consultas que hicieron los sistemas del tenant y aún no estaban, de la más antigua a la más reciente. */
+export function withRealCalls(book: ConnectionBook, calls: readonly ConnectionCall[]): ConnectionBook {
+  const known = new Set(book.calls.map(({ id }) => id));
+  // Un webhook que se reintenta es la misma entrega con un intento más.
+  const retried = new Map(calls.filter(isCall).map((call) => [call.id, call]));
+  const attemptsOf = (call: ConnectionCall | undefined): number => call?.delivery?.attempts.length ?? 0;
+  const isRetried = (call: ConnectionCall): boolean => attemptsOf(retried.get(call.id)) > attemptsOf(call);
+  const current = book.calls.some(isRetried) ? { ...book, calls: book.calls.map((call) => (isRetried(call) ? (retried.get(call.id) ?? call) : call)) } : book;
+  const ids = new Set(book.connections.map(({ id }) => id));
+  // Las que el libro ya recortó por antiguas no vuelven a entrar.
+  const oldest = (id: string): string => book.calls.filter(({ connectionId }) => connectionId === id).at(CALL_LIMIT - 1)?.at ?? '';
+  const fresh = calls.filter((call) => isCall(call) && ids.has(call.connectionId) && !known.has(call.id) && call.at > oldest(call.connectionId));
+  return fresh.length === 0 ? current : [...fresh].sort((a, b) => a.at.localeCompare(b.at)).reduce(withCall, current);
+}
+
+/** Un cambio que no llegó por webhook y que el tenant puede reenviar. Los del borde de demostración los reintenta él. */
+export const isUndelivered = (call: ConnectionCall): boolean => call.delivery !== undefined && !call.ok && call.real !== true;
 
 /** Reenvía esos cambios: un intento más en cada uno, con el mismo `webhook-id`. */
 export function withResent(book: ConnectionBook, ids: readonly string[], at: string, status: number): ConnectionBook {
@@ -469,7 +500,7 @@ function isConnection(value: unknown): value is DataConnection {
 
 function isCall(value: unknown): value is ConnectionCall {
   if (!isRecord(value)) return false;
-  return [isText(value.id), isText(value.connectionId), isText(value.at), isOneOf(value.kind, ['test', 'use']), isFlag(value.ok), value.code === undefined || isText(value.code), value.delivery === undefined || isDelivery(value.delivery), isCount(value.records), isCount(value.milliseconds)].every(Boolean);
+  return [isText(value.id), isText(value.connectionId), isText(value.at), isOneOf(value.kind, ['test', 'use']), value.real === undefined || isFlag(value.real), isFlag(value.ok), value.code === undefined || isText(value.code), value.delivery === undefined || isDelivery(value.delivery), isCount(value.records), isCount(value.milliseconds)].every(Boolean);
 }
 
 /** Lo guardado en el navegador puede ser viejo o ajeno: lo que no cumple la forma se descarta. */

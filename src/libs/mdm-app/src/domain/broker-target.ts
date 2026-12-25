@@ -34,6 +34,9 @@ export function isPublicHost(host: string): boolean {
   return host.includes('.') && !PRIVATE_HOST.test(host);
 }
 
+/** Esta misma máquina: solo vale con el borde de demostración, que entrega aquí. */
+export const isLoopbackHost = (host: string): boolean => /^(127\.0\.0\.1|localhost)$/i.test(host);
+
 export interface ServerAddress {
   readonly host: string;
   readonly port: number;
@@ -41,18 +44,21 @@ export interface ServerAddress {
 
 const HOST = /^[a-z\d]([a-z\d-]*[a-z\d])?(\.[a-z\d]([a-z\d-]*[a-z\d])?)+$/i;
 
+const isPort = (port: string): boolean => /^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65_535;
+
 /** Las direcciones escritas; `null` si alguna no es `host:puerto` público. */
-export function serverAddresses(servers: string): readonly ServerAddress[] | null {
+export function serverAddresses(servers: string, local = false): readonly ServerAddress[] | null {
   const addresses = servers.split(',').map((server) => {
     const [host = '', port = '', ...rest] = server.trim().split(':');
-    const valid = rest.length === 0 && HOST.test(host) && isPublicHost(host) && /^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65_535;
+    const reachable = (HOST.test(host) && isPublicHost(host)) || (local && isLoopbackHost(host));
+    const valid = rest.length === 0 && reachable && isPort(port);
     return valid ? { host, port: Number(port) } : null;
   });
   return addresses.every((address) => address !== null) ? addresses : null;
 }
 
-export function areServers(broker: Broker, servers: string): boolean {
-  const addresses = serverAddresses(servers);
+export function areServers(broker: Broker, servers: string, local = false): boolean {
+  const addresses = serverAddresses(servers, local);
   return addresses !== null && (broker === 'kafka' || addresses.length === 1);
 }
 

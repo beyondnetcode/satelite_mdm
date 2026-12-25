@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { DATASET_PARTIES } from '../../../application/connection-samples.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { demoEdgeAddress } from '../../../application/demo-edge-client.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { CATALOG } from '../../../domain/connection-catalog.ts';
@@ -69,7 +70,7 @@ function DeliveryStep({ password, onPassword, kept, ...step }: DeliveryStepProps
             label={T.url}
             type="url"
             required
-            help={T.urlHelp}
+            help={demoEdgeAddress() === null ? T.urlHelp : `${T.urlHelp} ${T.localHelp}`}
             placeholder="https://erp.example.com/mdm"
             value={draft.url}
             onChange={(event) => onDraft({ ...draft, url: event.target.value.trim() })}
@@ -173,7 +174,7 @@ export function ConnectionEditor({ current, onSave, onCancel }: ConnectionEditor
   const [left, setLeft] = useState<ReadonlySet<StepId>>(new Set());
   const steps = stepsOf(draft);
   const passwordNeeded = needsPassword(current, draft);
-  const problems = draftProblems(draft, passwordNeeded && password === '');
+  const problems = draftProblems(draft, { passwordMissing: passwordNeeded && password === '', local: demoEdgeAddress() !== null });
   const isWrong = (id: StepId) => problems.some((problem) => STEP_OF[problem] === id);
   const error = (problem: DraftProblem) => (left.has(STEP_OF[problem]) && problems.includes(problem) ? T.problems[problem] : undefined);
   const props: StepProps = { draft, onDraft: setDraft, error };

@@ -256,6 +256,8 @@ export interface MockMdmGatewayOptions {
    * decisión del propietario 2026-12-18). Sin alcance, como el contrato a secas (pruebas del contrato).
    */
   readonly scope?: MdmScope | null;
+  /** Se guardó una escritura: hay datos nuevos que leer. */
+  readonly onWrite?: () => void;
 }
 
 function wait(milliseconds: number, signal: AbortSignal | undefined): Promise<void> {
@@ -292,6 +294,7 @@ export class MockMdmGateway implements MdmGateway {
   private readonly latencyMs: number;
   private readonly mode: MdmSimulationMode;
   private readonly role: MdmRole | null;
+  private readonly onWrite: (() => void) | undefined;
 
   constructor(options: MockMdmGatewayOptions = {}) {
     this.store = options.store ?? new MdmMockStore();
@@ -301,6 +304,7 @@ export class MockMdmGateway implements MdmGateway {
     this.latencyMs = options.latencyMs ?? 0;
     this.mode = options.mode ?? 'normal';
     this.role = options.role ?? null;
+    this.onWrite = options.onWrite;
   }
 
   /** Latencia y simulación de fallo; después, la operación en sí (síncrona sobre el almacén). */
@@ -315,10 +319,12 @@ export class MockMdmGateway implements MdmGateway {
    * como la transacción del API: si la operación falla a mitad, el almacén queda como estaba (`transaction`).
    */
   private async write<T>(id: MockWriteOperation, operation: () => T): Promise<Awaited<T>> {
-    return this.run(() => {
+    const result = await this.run(() => {
       if (!isGranted(this.role, id)) forbidden();
       return this.store.transaction(operation);
     });
+    this.onWrite?.();
+    return result;
   }
 
   /** Contexto de las escrituras del servicio: además, si el portador puede aprobar (operaciones M/A, §8). */

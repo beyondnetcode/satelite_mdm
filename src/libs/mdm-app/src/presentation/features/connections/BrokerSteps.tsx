@@ -1,4 +1,5 @@
 import { Button, RadioGroup, SelectField, TextField } from '@suite/ui';
+import { demoEdgeAddress } from '../../../application/demo-edge-client.ts';
 import { EMPTY_BROKER, MECHANISMS, isDestination, type Broker, type BrokerTarget } from '../../../domain/broker-target.ts';
 import { entityEvent } from '../../../domain/connection-catalog.ts';
 import { CATALOG_TEXTS as C } from './catalog-texts.ts';
@@ -26,7 +27,7 @@ export function BrokerAccess({ broker, draft, onDraft, error, password, onPasswo
       <TextField
         label={T.servers[broker]}
         required
-        help={T.serversHelp[broker]}
+        help={demoEdgeAddress() === null || broker !== 'kafka' ? T.serversHelp[broker] : `${T.serversHelp.kafka} ${T.localHelp}`}
         placeholder={broker === 'kafka' ? 'kafka.example.com:9093' : 'rabbitmq.example.com:5671'}
         value={target.servers}
         onChange={(event) => change({ servers: event.target.value })}

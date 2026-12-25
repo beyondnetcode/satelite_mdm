@@ -9,6 +9,7 @@ import {
   EMPTY_DRAFT,
   datasetFields,
   draftProblems,
+  isLoopbackUrl,
   isReceiverUrl,
   isUndelivered,
   needsPassword,
@@ -20,12 +21,14 @@ import {
   statusOf,
   summarize,
   withCall,
+  withRealCalls,
   withEntity,
   withResent,
   withWay,
   wayOf,
   type ConnectionCall,
   type ConnectionDraft,
+  type DataConnection,
   type EntityDataset,
   type EntitySample,
 } from './data-connection.ts';
@@ -114,7 +117,7 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
   it('en el bróker del tenant, cada cambio va al destino que indicó', () => {
     const kafka: ConnectionDraft = { ...BOTH, delivery: 'kafka', url: '', broker: BROKER };
     expect(draftProblems(kafka)).toEqual([]);
-    expect(draftProblems(kafka, true)).toEqual(['password']);
+    expect(draftProblems(kafka, { passwordMissing: true })).toEqual(['password']);
     expect(draftProblems({ ...kafka, broker: EMPTY_BROKER })).toEqual(['servers', 'user', 'destination']);
     expect(draftProblems({ ...kafka, broker: { ...BROKER, separate: true, destinations: { businessPartner: 'a' } } })).toEqual(['destination']);
     expect(draftProblems({ ...kafka, delivery: 'rabbitmq', broker: { ...BROKER, virtualHost: '' } })).toEqual(['virtualHost']);
@@ -152,6 +155,37 @@ describe('conexiones de datos (prototipo de PADR-SSM-006 y 008)', () => {
     for (let i = 0; i < CALL_LIMIT + 3; i += 1) book = withCall(book, call(String(i)));
     expect(book.calls.filter((item) => item.connectionId === 'c')).toHaveLength(CALL_LIMIT);
     expect(book.calls.filter((item) => item.connectionId === 'd')).toHaveLength(1);
+  });
+
+  it('añade una sola vez las consultas reales de sus conexiones, sin recuperar las ya recortadas', () => {
+    const connection = { ...EMPTY_DRAFT, id: 'c' } as DataConnection;
+    const real = (id: string, at: string, connectionId = 'c') => call(id, { at, connectionId, kind: 'use', real: true });
+    const book = { connections: [connection], calls: [] };
+    const once = withRealCalls(book, [real('2', 'T2'), real('1', 'T1'), real('3', 'T3', 'ajena')]);
+    expect(once.calls.map(({ id }) => id)).toEqual(['2', '1']);
+    expect(withRealCalls(once, [real('2', 'T2'), real('1', 'T1')])).toBe(once);
+    const many = Array.from({ length: CALL_LIMIT + 5 }, (_, index) => real(`m${String(index)}`, `T${String(index + 10)}`));
+    const full = withRealCalls(book, many);
+    expect(full.calls).toHaveLength(CALL_LIMIT);
+    expect(withRealCalls(full, many)).toBe(full);
+  });
+
+  it('un webhook real que se reintenta es la misma entrega con un intento más, y no se ofrece reenviarlo', () => {
+    const connection = { ...EMPTY_DRAFT, id: 'c' } as DataConnection;
+    const attempt = (statuses: ReadonlyArray<number | null>) =>
+      call('msg', { connectionId: 'c', kind: 'use', real: true, ok: statuses.at(-1) === 204, delivery: { event: 'mdm.customer.state', attempts: statuses.map((status) => ({ at: '2026-12-24T00:00:00.000Z', status })) } });
+    const failed = withRealCalls({ connections: [connection], calls: [] }, [attempt([null])]);
+    expect(failed.calls.some(isUndelivered)).toBe(false);
+    const recovered = withRealCalls(failed, [attempt([null, 204])]);
+    expect(recovered.calls).toEqual([attempt([null, 204])]);
+    expect(withRealCalls(recovered, [attempt([null, 204])])).toBe(recovered);
+  });
+
+  it('solo admite destinos de esta máquina con el borde de demostración', () => {
+    const webhook = { ...EMPTY_DRAFT, name: 'ERP', url: 'http://127.0.0.1:4350/webhook' };
+    expect(draftProblems(webhook)).toContain('url');
+    expect(draftProblems(webhook, { local: true })).not.toContain('url');
+    for (const url of ['http://127.0.0.1.example.com/x', 'http://erp.example.com', 'http://a:b@localhost/x', 'ftp://localhost/x']) expect(isLoopbackUrl(url), url).toBe(false);
   });
 
   it('se elige entre webhook, bus y API; al pasar al bus desde el webhook, la consulta de cambios', () => {

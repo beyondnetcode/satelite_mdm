@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectionsKey } from '../../../application/data-connections.ts';
 import { ENTITIES, entityFields } from '../../../domain/connection-catalog.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
@@ -454,6 +454,41 @@ describe('Conexiones (prototipo de Studio)', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Eliminar' }));
     await user.click(within(await screen.findByRole('dialog', { name: '¿Eliminar la conexión?' })).getByRole('button', { name: 'Eliminar' }));
     expect(screen.getByText('Aún no hay conexiones')).toBeInTheDocument();
+  });
+
+  describe('con el borde de demostración encendido', () => {
+    const published: string[] = [];
+    let calls: readonly object[] = [];
+    beforeEach(() => {
+      published.length = 0;
+      calls = [];
+      vi.stubEnv('VITE_MDM_DEMO_EDGE', 'http://127.0.0.1:4340');
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/demo/connections')) published.push(init?.body as string);
+        return Promise.resolve(Response.json(url.includes('/demo/calls') ? { calls } : { withoutKey: [] }));
+      });
+    });
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      vi.unstubAllGlobals();
+    });
+
+    it('publica la conexión con la huella de su clave, nunca la clave, y muestra lo que consulta el sistema', async () => {
+      const { user } = await openPage();
+      const secret = await createConnection(user, withApi(user));
+      await user.click(button('Probar conexión'));
+      await screen.findByText(/^La prueba salió bien/);
+      await tab(user, 'Código');
+      expect(await screen.findByText('Puedes usarla ahora desde un sistema de esta máquina')).toBeInTheDocument();
+      expect(screen.getByText(/^MDM_URL=http:\/\/127\.0\.0\.1:4340\s+MDM_CLIENT_ID=con_/)).toBeInTheDocument();
+      expect(published.join()).toMatch(/"key":\{"id":"con_[^"]+","hash":"[0-9a-f]{64}"\}/);
+      expect(published.join()).not.toContain(secret);
+
+      const id = /"key":\{"id":"(con_[^"]+)"/.exec(published.join())?.[1];
+      calls = [{ id: 'msg_1', connectionId: id, at: '2099-01-01T00:00:00.000Z', kind: 'use', real: true, ok: true, code: 'ok', records: 21, milliseconds: 4 }];
+      await tab(user, 'Monitoreo');
+      expect(await screen.findByText('Consulta de tu sistema', undefined, { timeout: 5000 })).toBeInTheDocument();
+    });
   });
 
   it('el webhook se elige al mismo nivel que el bus y la API, y dice qué pasa si el sistema no responde', async () => {

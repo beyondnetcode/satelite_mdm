@@ -56,6 +56,21 @@ export function MonitorPanel(props: MonitorPanelProps) {
   );
 }
 
+/** Con el borde de demostración, el sistema que guarda una proyección puede pedirla completa otra vez. */
+function ResendEverything({ connection, store }: Pick<MonitorPanelProps, 'connection' | 'store'>) {
+  const snackbar = useSnackbar();
+  if (store.edge === null || asksMdm(connection)) return null;
+  const resend = () => {
+    store.resendAll(connection.id);
+    snackbar.show({ text: T.resendingEverything });
+  };
+  return (
+    <Button variant="outlined" onClick={resend}>
+      {T.resendEverything}
+    </Button>
+  );
+}
+
 /** Las cifras del consumo simulado son inventadas: la lista lo dice en cada una. Con webhook se elige además qué pasa con el envío. */
 function Simulation({ connection, store, ready }: MonitorPanelProps & { readonly ready: boolean }) {
   const [outcome, setOutcome] = useState<Outcome>('delivered');
@@ -78,6 +93,7 @@ function Simulation({ connection, store, ready }: MonitorPanelProps & { readonly
       <Button variant="outlined" disabled={!ready} onClick={simulate}>
         {T.simulateUse[connection.consumption]}
       </Button>
+      {ready && <ResendEverything connection={connection} store={store} />}
     </div>
   );
 }
@@ -94,7 +110,7 @@ function Calls({ calls, onResend }: CallsProps) {
       {calls.map((call) => (
         <li key={call.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant py-2">
           <div className="flex min-w-0 flex-col">
-            <span className="text-body-large">{T.callKind[call.kind]}</span>
+            <span className="text-body-large">{call.real === true ? T.realUse[call.code === undefined ? 'receives' : 'asks'] : T.callKind[call.kind]}</span>
             <span className="text-body-small wrap-anywhere text-on-surface-variant tabular-nums">
               {[formatDateTime(call.at), ...(call.code === undefined ? [] : [call.code]), ...(call.delivery === undefined ? [] : [call.delivery.event]), T.records(call.records), T.milliseconds(call.milliseconds)].join(' · ')}
             </span>

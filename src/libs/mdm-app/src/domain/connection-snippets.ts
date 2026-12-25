@@ -40,11 +40,13 @@ export interface EnvironmentPlaceholders {
 const PREFIXES: Readonly<Record<Broker, string>> = { kafka: 'KAFKA', rabbitmq: 'RABBITMQ' };
 
 /** Las variables de entorno que necesita el ejemplo. La clave no se muestra: solo quien la guardó la tiene. */
-export function environmentText(connection: ConnectionTarget, { secret: placeholder, reader, password }: EnvironmentPlaceholders): string {
+export function environmentText(connection: ConnectionTarget, { secret: placeholder, reader, password }: EnvironmentPlaceholders, edge: string | null = null): string {
   const broker = brokerOf(connection);
   if (broker !== null) return `${PREFIXES[broker]}_USER=${reader}\n${PREFIXES[broker]}_PASSWORD=${password}`;
   if (usesWebhook(connection)) return `MDM_WEBHOOK_SECRET=${placeholder}`;
-  return `MDM_CLIENT_ID=${connection.id}\nMDM_CLIENT_SECRET=${placeholder}`;
+  // Con el borde de demostración encendido, las direcciones son las suyas.
+  const addresses = edge === null ? '' : `MDM_URL=${edge}\n`;
+  return `${addresses}MDM_CLIENT_ID=${connection.id}\nMDM_CLIENT_SECRET=${placeholder}`;
 }
 
 /** El tipo de cada campo en el código. Lo que lleva datos dentro (una dirección, una lista de roles…) se deja como JSON. */
