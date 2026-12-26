@@ -3,9 +3,9 @@ import { Tabs, panelId, tabId } from '@suite/ui';
 import { useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { usePartyCache } from '../../../application/party-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { businessUnitTab, enablingRoleTypeCodes } from '../../../domain/business-unit-assignment.ts';
 import { limaToday } from '../../../domain/field-rules.ts';
 import type { EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
 import { availableCommands, commandAvailability } from '../../../domain/party-policy.ts';
@@ -25,10 +25,12 @@ import {
   DIALOG_COMMAND,
   SECTION_HEADINGS,
   businessUnitTabItem,
+  businessUnitTabOf,
   canSeeContacts,
   contactTab,
   focusTrigger,
   menuItems,
+  relationshipsTab,
   runEstablishmentQuickAction,
   runRoleQuickAction,
   sectionAction,
@@ -38,9 +40,10 @@ import {
 } from './party-page-model.ts';
 import { QuickActionNotice, useQuickAction } from './QuickAction.tsx';
 import { RelationshipsPanel, relationshipMenuSelector } from './RelationshipsPanel.tsx';
-import { RolesPanel, roleMenuSelector } from './RolesPanel.tsx';
+import { RolesPanel, roleMenuSelector, scopedRoleLabel } from './RolesPanel.tsx';
 import type { Availability } from './row-menu.ts';
 import { ESTABLISHMENT_TEXTS as E, LOCATION_TEXTS, PARTY_TEXTS as T, RELATIONSHIP_TEXTS as L, ROLE_TEXTS as R, SECTION_TEXTS as S } from './texts.ts';
+import { CLASSIFICATION_TEXTS } from './classification-texts.ts';
 import { PARTY_SECTION_HELP } from './section-help.ts';
 
 /**
@@ -52,9 +55,11 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
   const cache = usePartyCache(party.id);
   const [params, setParams] = useSearchParams();
   const contactsVisible = canSeeContacts(party, session.can);
-  const unitsTab = businessUnitTab(party, enablingRoleTypeCodes(roleTypes), limaToday());
+  // Lo que `mdm-api` aún no guarda no tiene pestaña ni aviso (G-741).
+  const inPartyApi = useInPartyApiArea();
+  const unitsTab = businessUnitTabOf(party, roleTypes, !inPartyApi);
   const requested = sectionOf(params.get('seccion'));
-  const section = shownSection(requested, contactsVisible, unitsTab.kind !== 'hidden');
+  const section = shownSection(requested, contactsVisible, unitsTab.kind !== 'hidden', !inPartyApi);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const fallback = useCallback<FocusTarget>(() => sectionHeading.current, []);
   const host = useDialogHost<OpenDialog>(fallback, party.version);
@@ -83,7 +88,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
 
   const today = limaToday();
   const onRoleCommand = (command: RoleRowCommand, role: PartyRole): void => {
-    const name = roleNames[role.roleTypeCode] ?? role.roleTypeCode;
+    const name = scopedRoleLabel(role, roleNames);
     if (command === 'terminateRole') {
       host.open({ kind: 'terminateRole', role }, () => document.querySelector<HTMLElement>(roleMenuSelector(role.roleId)));
       return;
@@ -135,7 +140,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
             // Contactos se cargan al abrir su pestaña (P-26, permiso propio): sin contador.
             ...contactTab(contactsVisible),
             // Relaciones se cargan al abrir su pestaña (UX-MDM-001 §5.4): sin contador. Referencias externas ya no (G-1799).
-            { id: 'relaciones', label: S.relationships },
+            ...relationshipsTab(!inPartyApi),
             { id: 'historial', label: S.history },
           ]}
         />
@@ -156,6 +161,10 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
             <GeneralDataPanel
               party={party}
               editLocation={sectionAction('rename', LOCATION_TEXTS.edit, availability, (trigger) => host.open({ kind: 'editLocation' }, () => trigger))}
+              classify={sectionAction('classify', CLASSIFICATION_TEXTS.classify, availability, (trigger) => host.open({ kind: 'classify' }, () => trigger))}
+              onEndClassification={
+                commands.has('endClassification') ? (classification, trigger) => host.open({ kind: 'endClassification', classification }, () => trigger) : null
+              }
             />
           )}
           {section === 'identificadores' && (
@@ -194,7 +203,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
               availability={availability}
               onCommand={onEstablishmentCommand}
               focusFallback={fallback}
-              {...fillingSitesOf(party)}
+              {...fillingSitesOf(party, !inPartyApi)}
             />
           )}
           {section === 'contactos' && <PartyContactsSection party={party} commands={commands} availability={availability} open={host.open} />}

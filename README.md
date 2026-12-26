@@ -36,7 +36,7 @@ Satélite de [`organizacion_arch`](https://github.com/organizacion-peru/organiza
 | Anfitrión de MDM | SPA autónoma: acceso mock propio, sesión y montaje de MDM en `/mdm/*` | `src/apps/mdm-web` |
 | Interfaz de MDM | Organizaciones, tipos de rol y geografía; adaptador `mdmModule` del contrato de la suite | `src/libs/mdm-app` |
 | Contratos y mock | Tipos del gateway de MDM y almacén de prueba | `src/libs/mdm-contracts`, `src/libs/mdm-mock` |
-| API de MDM | Backend .NET (Clean Architecture), en revisión hacia el modelo Party | `src/apps/mdm-api` |
+| API de MDM | Backend .NET (Clean Architecture): organizaciones y sedes, y el núcleo del socio de negocio (`Party`) | `src/apps/mdm-api` |
 | Contrato, marco y diseño | Copias de `suite-contracts`, `suite-header`, `suite-http`, `suite-zip`, `suite-locale`, `ui-suite` y `ui-tokens`, sincronizadas desde el frontend SCM de origen ([D-052](./DECISIONS.md#decisiones-locales), [G-648](./GAPS.md)) | `src/libs/suite-*`, `src/libs/ui-*` |
 
 ```bash
@@ -233,7 +233,7 @@ src/                 raíz de fuente (ADR-0107) — todo el código bajo src/
   libs/mdm-*         interfaz, contratos y mock de MDM
   libs/suite-*       copia del contrato y del marco común de la suite (G-648)
   libs/ui-*          copia de los tokens y componentes de diseño (G-648)
-scripts/             verify-local.sh: la puerta local de build y pruebas
+scripts/             verify-local.sh: la puerta local de build y pruebas; borde-demo.mjs: solo en desarrollo, entrega las conexiones (D-073)
 docs/                artefactos SDLC por fase
 reference/           corpus propio (ADRs locales, propuestas al núcleo, vistas)
 DECISIONS.md  GAPS.md  MADUREZ.md  CLAUDE.md  CONTRIBUTING.md  AGENTS.md

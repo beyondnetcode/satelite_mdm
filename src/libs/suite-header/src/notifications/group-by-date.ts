@@ -1,31 +1,32 @@
-import { formatDate } from '@suite/ui';
+import { formatDate, formatTime, localDay, pick } from '@suite/ui';
 import type { Notification } from '@suite/contracts';
 
 /**
- * Agrupación por fecha (anexo A1 §10.3): «Hoy», «Ayer» y después `dd/mm/aaaa`, siempre por el día de
- * Lima (UTC-5, sin horario de verano) y no por el del navegador.
+ * Agrupación por fecha (anexo A1 §10.3): «Hoy», «Ayer» y después la fecha, siempre por el día de quien mira la pantalla: el de la zona de
+ * su navegador (D-061 de `satelite_ssm`), no el de UTC ni el de un país fijo.
  */
-const TIME_ZONE = 'America/Lima';
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-const limaDay = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
-const limaTime = new Intl.DateTimeFormat('es-PE', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-
-/** `AAAA-MM-DD` del día de Lima de un instante. */
+/** `AAAA-MM-DD` del día local de un instante. */
 export function dayKey(instantMs: number): string {
-  return limaDay.format(new Date(instantMs));
+  return localDay(new Date(instantMs));
+}
+
+/** El día anterior por calendario: con horario de verano, un día no siempre dura 24 horas. */
+function dayBefore(nowMs: number): number {
+  const now = new Date(nowMs);
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime();
 }
 
 export function dayLabel(instant: string, nowMs: number): string {
   const day = dayKey(Date.parse(instant));
-  if (day === dayKey(nowMs)) return 'Hoy';
-  if (day === dayKey(nowMs - MS_PER_DAY)) return 'Ayer';
+  if (day === dayKey(nowMs)) return pick({ es: 'Hoy', en: 'Today' });
+  if (day === dayKey(dayBefore(nowMs))) return pick({ es: 'Ayer', en: 'Yesterday' });
   return formatDate(instant);
 }
 
-/** `hh:mm` de Lima, para `<time>`. */
+/** La hora local, para `<time>`. */
 export function shortTime(instant: string): string {
-  return limaTime.format(new Date(instant));
+  return formatTime(instant);
 }
 
 export interface NotificationGroup {

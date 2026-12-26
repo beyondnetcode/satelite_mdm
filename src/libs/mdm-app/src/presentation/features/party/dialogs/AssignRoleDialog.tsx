@@ -2,9 +2,11 @@ import { hasProblemCode, type IdentifierScheme, type PartyIdentifier, type Party
 import { DateField, ErrorSummary, InlineNotice, LoadError, LoadingBar, SelectField, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
+import { useBusinessPartnerSupport } from '../../../../application/business-partner-support.ts';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { assignableRoleTypes, mdmQueries } from '../../../../application/queries.ts';
+import { useMdmSession } from '../../../../application/session-context.ts';
 import { limaToday } from '../../../../domain/field-rules.ts';
 import {
   ROLE_DRAFT_FIELDS,
@@ -21,13 +23,13 @@ import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
 import { logProblem, problemSentence, type ProblemContext } from '../../../common/problem-text.ts';
 import { serverFieldIssue } from '../../../common/server-fields.ts';
-import { roleTypeLabel } from '../RolesPanel.tsx';
+import { roleTypeLabel, scopedRoleLabel } from '../RolesPanel.tsx';
 import { DIALOG_TEXTS as T } from '../texts.ts';
 import type { PartyDialogProps } from './party-dialog.ts';
 
 type Errors = Partial<Record<RoleDraftField, string>>;
 
-const KIND: Readonly<Record<RoleDraftField, FieldKind>> = { roleTypeCode: 'roleTypeCode', validFrom: 'date', validTo: 'validTo' };
+const KIND: Readonly<Record<RoleDraftField, FieldKind>> = { roleTypeCode: 'roleTypeCode', companyPartyId: 'organization', validFrom: 'date', validTo: 'validTo' };
 
 function localErrors(draft: RoleDraft, roles: readonly PartyRole[], today: string, roleNames: RoleNames): Errors {
   const issues = validateRoleDraft(draft, roles, today);
@@ -53,7 +55,7 @@ function roleMarks(type: PartyRoleType, roles: readonly PartyRole[], today: stri
 
 /** Rol cargado con el que choca, para nombrarlo en el mensaje de `party.role.overlap` (SU-MDM-16). */
 function overlapContext(role: PartyRole | null, roleNames: RoleNames): ProblemContext {
-  return role === null ? {} : { overlappingRole: { name: roleNames[role.roleTypeCode] ?? role.roleTypeCode, validFrom: role.validFrom, validTo: role.validTo } };
+  return role === null ? {} : { overlappingRole: { name: scopedRoleLabel(role, roleNames), validFrom: role.validFrom, validTo: role.validTo } };
 }
 
 /**
@@ -72,6 +74,7 @@ function rejectionErrors(error: unknown, { draft, roles, today, roleNames }: Rej
   if (hasProblemCode(error, 'party.role.type_unknown') || hasProblemCode(error, 'party.role.type_not_allowed') || hasProblemCode(error, 'party_role_type.inactive')) {
     return { roleTypeCode: problemSentence(error) };
   }
+  if (hasProblemCode(error, 'party.role.company_invalid') || hasProblemCode(error, 'party.role.company_not_allowed')) return { companyPartyId: problemSentence(error) };
   if (hasProblemCode(error, 'party.role.overlap')) {
     const clash = findLoadedOverlap(draft, roles, today);
     return clash === null ? null : { validTo: problemSentence(error, overlapContext(clash, roleNames)) };
@@ -83,6 +86,21 @@ function rejectionErrors(error: unknown, { draft, roles, today, roleNames }: Rej
 
 interface FormProps extends PartyDialogProps {
   readonly roleTypes: readonly PartyRoleType[];
+}
+
+const INTERNAL_COMPANY = 'INTERNAL_COMPANY';
+
+/**
+ * Empresas del grupo entre las que se elige la del rol (D-074). Vacía si no hay nada que elegir: el tenant tiene una sola empresa o
+ * el servidor aún no admite el rol por empresa.
+ */
+function useRoleCompanies(partyId: string): ReadonlyArray<{ readonly id: string; readonly name: string }> {
+  const gateway = useMdmGateway();
+  const { role } = useMdmSession();
+  const supported = useBusinessPartnerSupport();
+  const companies = useQuery({ ...mdmQueries.ownCompanies(gateway, role), enabled: supported }).data?.items ?? [];
+  if (companies.length < 2) return [];
+  return companies.filter((company) => company.id !== partyId).map((company) => ({ id: company.id, name: `${company.legalName} (${company.code})` }));
 }
 
 /**
@@ -113,6 +131,8 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
   const chosen = roleTypes.find((type) => type.code === draft.roleTypeCode);
   const missingFiscal = chosen?.requiresFiscalIdentifier === true && hasFiscal === false;
   const clash = findLoadedOverlap(draft, party.roles, today);
+  const companies = useRoleCompanies(party.id);
+  const offersCompany = companies.length > 0 && draft.roleTypeCode !== INTERNAL_COMPANY;
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
@@ -139,7 +159,7 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
 
   function change(next: Partial<RoleDraft>, field: RoleDraftField): void {
     setDraft((previous) => ({ ...previous, ...next }));
-    // Cambiar el tipo o una fecha puede resolver el solape señalado en «Hasta»: se vuelve a comprobar al enviar.
+    // Cambiar el tipo o una fecha puede resolver el solape señalado en «Hasta» (o la empresa): se vuelve a comprobar al enviar.
     setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== field && key !== 'validTo')));
   }
 
@@ -181,8 +201,22 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
         options={options}
         value={draft.roleTypeCode}
         error={errors.roleTypeCode}
-        onChange={(event) => change({ roleTypeCode: event.target.value }, 'roleTypeCode')}
+        onChange={(event) =>
+          change({ roleTypeCode: event.target.value, ...(event.target.value === INTERNAL_COMPANY ? { companyPartyId: '' } : {}) }, 'roleTypeCode')
+        }
       />
+      {offersCompany && (
+        <SelectField
+          fieldId={id('companyPartyId')}
+          label={T.roleCompany}
+          help={T.roleCompanyHelp}
+          emptyText={T.roleAllCompanies}
+          options={companies}
+          value={draft.companyPartyId}
+          error={errors.companyPartyId}
+          onChange={(event) => change({ companyPartyId: event.target.value }, 'companyPartyId')}
+        />
+      )}
       <DateField
         fieldId={id('validFrom')}
         label={T.roleFrom}
@@ -206,7 +240,7 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
       <div aria-live="polite">
         {clash !== null && (
           <InlineNotice severity="warning" title={T.overlapWarning}>
-            {T.overlapDetail(roleTypeLabel(clash, roleNames), clash.validFrom, clash.validTo)}
+            {T.overlapDetail(scopedRoleLabel(clash, roleNames), clash.validFrom, clash.validTo)}
           </InlineNotice>
         )}
       </div>
@@ -231,9 +265,9 @@ export function AssignRoleDialog(props: PartyDialogProps) {
       onClose={props.onClose}
     >
       {roleTypes.isError ? (
-        <LoadError subject="los tipos de rol" error={roleTypes.error} onRetry={() => void roleTypes.refetch()} />
+        <LoadError subject={T.roleTypesSubject} error={roleTypes.error} onRetry={() => void roleTypes.refetch()} />
       ) : (
-        <LoadingBar subject="los tipos de rol" />
+        <LoadingBar subject={T.roleTypesSubject} />
       )}
     </FormSheet>
   );

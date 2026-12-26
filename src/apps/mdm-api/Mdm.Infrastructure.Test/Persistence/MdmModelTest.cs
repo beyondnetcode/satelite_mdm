@@ -30,12 +30,73 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(TenantBranchRecord), "TenantBranches")]
     [InlineData(typeof(BranchLifecycleEntryRecord), "BranchLifecycleEntries")]
     [InlineData(typeof(AuditEntryRecord), "AuditEntries")]
+    [InlineData(typeof(PartyRecord), "Parties")]
+    [InlineData(typeof(PartyIdentifierRecord), "PartyIdentifiers")]
+    [InlineData(typeof(PartyRoleRecord), "PartyRoles")]
+    [InlineData(typeof(PartyClassificationRecord), "PartyClassifications")]
+    [InlineData(typeof(EstablishmentRecord), "Establishments")]
+    [InlineData(typeof(EstablishmentPurposeRecord), "EstablishmentPurposes")]
+    [InlineData(typeof(IdentifierSchemeRecord), "IdentifierSchemes")]
+    [InlineData(typeof(PartyRoleTypeRecord), "PartyRoleTypes")]
+    [InlineData(typeof(PartyClassificationSchemeRecord), "PartyClassificationSchemes")]
+    [InlineData(typeof(PartyClassificationValueRecord), "PartyClassificationValues")]
+    [InlineData(typeof(EstablishmentKindRecord), "EstablishmentKinds")]
     public void Las_tablas_viven_en_el_esquema_mdm_con_nombre_en_ingles_y_plural(Type record, string table)
     {
         var entity = Model.FindEntityType(record)!;
 
         entity.GetSchema().Should().Be("mdm");
         entity.GetTableName().Should().Be(table);
+    }
+
+    [Theory]
+    [InlineData(typeof(CurrencyRecord), "mdm_regional", "Currencies")]
+    [InlineData(typeof(CountryRecord), "mdm_geo", "Countries")]
+    [InlineData(typeof(CountrySettingsRecord), "mdm_regional", "CountrySettings")]
+    [InlineData(typeof(CountrySettingsCurrencyRecord), "mdm_regional", "CountrySettingsCurrencies")]
+    [InlineData(typeof(CountrySettingsTimeZoneRecord), "mdm_regional", "CountrySettingsTimeZones")]
+    [InlineData(typeof(UnitOfMeasureRecord), "mdm", "UnitsOfMeasure")]
+    [InlineData(typeof(GeoPlaceRecord), "mdm_geo", "GeoPlaces")]
+    [InlineData(typeof(GeoPlaceNameRecord), "mdm_geo", "GeoPlaceNames")]
+    [InlineData(typeof(OfficialCodeRecord), "mdm_geo", "OfficialCodes")]
+    [InlineData(typeof(CodeSchemeRecord), "mdm_geo", "CodeSchemes")]
+    [InlineData(typeof(SourceLicenseRecord), "mdm_geo", "SourceLicenses")]
+    [InlineData(typeof(CountryTerritorialSchemaRecord), "mdm_geo", "CountryTerritorialSchemas")]
+    [InlineData(typeof(CountryTerritorialLevelRecord), "mdm_geo", "CountryTerritorialLevels")]
+    [InlineData(typeof(TradeLocationFunctionRecord), "mdm_geo", "TradeLocationFunctions")]
+    [InlineData(typeof(ImportBatchRecord), "mdm_geo", "ImportBatches")]
+    [InlineData(typeof(ImportFileRecord), "mdm_geo", "ImportFiles")]
+    [InlineData(typeof(ImportDiffRecord), "mdm_geo", "ImportDiffs")]
+    [InlineData(typeof(OutboxMessageRecord), "mdm", "OutboxMessages")]
+    public void Los_datos_de_referencia_viven_en_su_esquema(Type record, string schema, string table)
+    {
+        var entity = Model.FindEntityType(record)!;
+
+        entity.GetSchema().Should().Be(schema);
+        entity.GetTableName().Should().Be(table);
+    }
+
+    [Theory]
+    [InlineData(typeof(CurrencyRecord))]
+    [InlineData(typeof(CountryRecord))]
+    [InlineData(typeof(CountrySettingsRecord))]
+    [InlineData(typeof(UnitOfMeasureRecord))]
+    [InlineData(typeof(GeoPlaceRecord))]
+    [InlineData(typeof(CodeSchemeRecord))]
+    [InlineData(typeof(SourceLicenseRecord))]
+    [InlineData(typeof(CountryTerritorialSchemaRecord))]
+    public void Los_datos_de_referencia_llevan_version_bigint_como_token_de_concurrencia(Type record)
+    {
+        var entity = Model.FindEntityType(record)!;
+
+        entity.GetProperties().Where(p => p.IsConcurrencyToken).Select(p => p.Name).Should().Equal("Version");
+        entity.FindProperty("Version")!.GetColumnType().Should().Be("bigint");
+    }
+
+    [Fact]
+    public void El_factor_de_una_unidad_es_decimal_exacto()
+    {
+        Entity<UnitOfMeasureRecord>().FindProperty("Factor")!.GetColumnType().Should().Be("decimal(28,15)");
     }
 
     [Fact]
@@ -103,11 +164,66 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(4);
+        foreignKeys.Should().HaveCount(61);
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
-            "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId");
+            "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
+            "FK_Tenants_tenant_TenantId",
+            "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
+            "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
+            "FK_Countries_Id", "FK_GeoPlaces_CountryPlaceId", "FK_GeoPlaces_ParentId", "FK_GeoPlaces_PointSourceLicenseId", "FK_TradeLocationFunctions_GeoPlaceId",
+            "FK_ImportBatches_SourceLicenseId", "FK_ImportFiles_ImportId", "FK_ImportDiffs_ImportId", "FK_ImportDiffs_TargetPlaceId",
+            "FK_SuccessionParticipants_SuccessionId", "FK_SuccessionParticipants_GeoPlaceId", "FK_SuccessionParticipants_NewParentId",
+            "FK_GeoPlaceSuccessors_GeoPlaceId", "FK_GeoPlaceSuccessors_SuccessorId",
+            "FK_SuccessionAddressReviews_SuccessionId", "FK_SuccessionAddressReviews_TargetPlaceId", "FK_SuccessionAddressReviews_tenant_TenantId",
+            "FK_PostalZones_CountryPlaceId", "FK_PostalZones_SourceLicenseId", "FK_PostalZonePlaces_PostalZoneId", "FK_PostalZonePlaces_GeoPlaceId",
+            "FK_GeoPlaceNames_GeoPlaceId", "FK_GeoPlaceNames_SourceLicenseId",
+            "FK_OfficialCodes_GeoPlaceId", "FK_OfficialCodes_SchemeId", "FK_OfficialCodes_SourceLicenseId",
+            "FK_CodeSchemes_CountryPlaceId", "FK_CodeSchemes_DefaultSourceLicenseId",
+            "FK_CountryTerritorialSchemas_CountryId", "FK_CountryTerritorialLevels_CountryId", "FK_CountryTerritorialLevels_CanonicalSchemeId",
+            "FK_AddressFormats_CountryId", "FK_AddressFormatFields_CountryId", "FK_Establishments_GeoPlaceId",
+            "FK_CountrySettingsCurrencies_CountryCode", "FK_CountrySettingsCurrencies_CurrencyCode",
+            "FK_CountrySettingsTimeZones_CountryCode",
+            "FK_Parties_tenant_TenantId",
+            "FK_PartyIdentifiers_PartyId", "FK_PartyIdentifiers_SchemeCode",
+            "FK_PartyRoles_PartyId", "FK_PartyRoles_RoleTypeCode", "FK_PartyRoles_CompanyPartyId",
+            "FK_PartyClassifications_PartyId", "FK_PartyClassifications_Value", "FK_PartyClassificationValues_SchemeCode",
+            "FK_Establishments_PartyId", "FK_Establishments_KindCode", "FK_EstablishmentPurposes_EstablishmentId");
+    }
+
+    /// <summary>D-074: cada tenant registra a sus socios; el RUC de uno no lo ve ni lo bloquea otro.</summary>
+    [Fact]
+    public void El_identificador_y_el_codigo_de_un_socio_son_unicos_por_tenant()
+    {
+        foreach (var (index, columns) in new[]
+        {
+            (Index(Entity<PartyIdentifierRecord>(), "UX_PartyIdentifiers_TenantId_Key"), new[] { "TenantId", "CountryCode", "SchemeCode", "Value" }),
+            (Index(Entity<PartyRecord>(), "UX_Parties_TenantId_Code"), ["TenantId", "Code"]),
+        })
+        {
+            index.IsUnique.Should().BeTrue();
+            index.GetFilter().Should().BeNull("un código o un identificador no se reutilizan");
+            index.Properties.Select(p => p.Name).Should().Equal(columns);
+        }
+    }
+
+    [Fact]
+    public void Toda_tabla_de_un_socio_o_de_una_ubicacion_lleva_el_filtro_por_tenant()
+    {
+        var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
+
+        owned.Should().HaveCount(9);
+        owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
+    }
+
+    [Fact]
+    public void La_configuracion_regional_no_apunta_a_geografia_ni_al_reves()
+    {
+        var links = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys())
+            .Select(fk => (From: fk.DeclaringEntityType.GetSchema(), To: fk.PrincipalEntityType.GetSchema()));
+
+        links.Should().NotContain(l => l.From != l.To && (l.From == MdmDbContext.RegionalSchema || l.To == MdmDbContext.RegionalSchema));
     }
 
     [Fact]
@@ -118,7 +234,8 @@ public sealed class MdmModelTest : IDisposable
         var checkNames = Model.GetEntityTypes().SelectMany(e => e.GetCheckConstraints()).Select(c => c.Name!).ToList();
 
         indexNames.Should().OnlyContain(n => n.StartsWith("UX_", StringComparison.Ordinal) || n.StartsWith("IX_", StringComparison.Ordinal));
-        keyNames.Should().OnlyContain(n => n.StartsWith("PK_", StringComparison.Ordinal));
+        // AK_: la clave alterna de la proyección del tenant (SsmTenantParentId), principal de la FK de Tenants (D-033).
+        keyNames.Should().OnlyContain(n => n.StartsWith("PK_", StringComparison.Ordinal) || n.StartsWith("AK_", StringComparison.Ordinal));
         checkNames.Should().NotBeEmpty().And.OnlyContain(n => n.StartsWith("CK_", StringComparison.Ordinal));
     }
 

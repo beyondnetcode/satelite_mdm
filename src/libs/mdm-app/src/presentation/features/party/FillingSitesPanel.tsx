@@ -1,5 +1,5 @@
 import type { Establishment, Party } from '@mdm/contracts';
-import { InlineNotice } from '@suite/ui';
+import { InlineNotice, SecondaryTabs, secondaryTabId } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
@@ -9,7 +9,6 @@ import { useMdmSession } from '../../../application/session-context.ts';
 import { fillingSiteAvailability, fillingSiteRowCommands, fillingSitesReadOnly, fillingZoneRowCommands } from '../../../domain/filling-site-policy.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { rowCodeTarget } from '../../common/RowCodeButton.tsx';
-import { SecondaryTabs, secondaryTabId } from '../../common/SecondaryTabs.tsx';
 import { SectionToolbar } from '../../common/SectionToolbar.tsx';
 import { useFocusRescue } from '../../common/use-focus-rescue.ts';
 import { FillingDialogView, runQuick } from './FillingSiteDialogs.tsx';

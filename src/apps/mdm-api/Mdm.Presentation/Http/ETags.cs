@@ -1,4 +1,7 @@
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Net.Http.Headers;
 
@@ -60,6 +63,45 @@ public static partial class ETags
         return MatchesIfNoneMatch(http, version)
             ? TypedResults.StatusCode(StatusCodes.Status304NotModified)
             : TypedResults.Ok(body);
+    }
+
+    /// <summary>200 siempre: el <c>ETag</c> sirve para <c>If-Match</c>, pero el cuerpo lleva datos de otros que cambian sin él.</summary>
+    public static IResult OkWithVersion<T>(HttpContext http, long version, T body)
+    {
+        Set(http, version);
+        return TypedResults.Ok(body);
+    }
+
+    /// <summary>
+    /// 200 o 304 de una lista, que no tiene un agregado dueño: su <c>ETag</c> es un entero derivado del contenido, con la
+    /// misma forma que una versión. Cambia si cambia cualquier fila o el filtro.
+    /// </summary>
+    public static IResult OkOrNotModifiedByContent<T>(HttpContext http, T body)
+    {
+        var hash = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body));
+        const ulong EighteenDigits = 999_999_999_999_999_999;
+        return OkOrNotModified(http, (long)(BinaryPrimitives.ReadUInt64BigEndian(hash) % EighteenDigits) + 1, body);
+    }
+
+    /// <summary>
+    /// Precondición de un recurso que se declara o se cambia con el mismo <c>PUT</c> (RS-03): <c>If-None-Match: *</c> lo
+    /// declara (versión nula) e <c>If-Match</c> lo cambia. Las dos a la vez, o un <c>If-None-Match</c> que no es <c>*</c>,
+    /// son 400; ninguna, 428.
+    /// </summary>
+    public static PreconditionOutcome? ReadDeclareOrMatch(HttpContext http)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var declare = http.Request.Headers.IfNoneMatch;
+        if (declare.Count == 0)
+        {
+            return ReadIfMatch(http);
+        }
+
+        return declare is ["*"] && http.Request.Headers.IfMatch.Count == 0
+            ? null
+            : new PreconditionOutcome(
+                0,
+                Problems.FromError(http, Mdm.Application.Common.ApplicationErrors.Validation.ExpectedVersionInvalid));
     }
 
     private static bool MatchesIfNoneMatch(HttpContext http, long version)

@@ -31,7 +31,7 @@ public sealed class AislamientoPorTenantTest(MsSqlContainerFixture fixture) : Ms
         var repositoryB = new SqlServerTenantRepository(asB);
         var readB = new TenantReadStore(asB);
 
-        stored.OwnerTenantId.Should().Be(MsSqlContainerFixture.DefaultTenant);
+        stored.TenantId.Should().Be(MsSqlContainerFixture.DefaultTenant);
         (await repositoryB.GetByIdAsync(tenant.TenantId)).Should().BeNull();
         (await repositoryB.GetByCodeAsync(tenant.Code)).Should().BeNull();
         (await readB.GetAsync(id, CancellationToken.None)).Should().BeNull();
@@ -71,7 +71,7 @@ public sealed class AislamientoPorTenantTest(MsSqlContainerFixture fixture) : Ms
         var id = tenant.TenantId.GetValue();
 
         var entry = await asA.AuditEntries.AsNoTracking().SingleAsync(a => a.OrganizationId == id);
-        entry.OwnerTenantId.Should().Be(MsSqlContainerFixture.DefaultTenant);
+        entry.TenantId.Should().Be(MsSqlContainerFixture.DefaultTenant);
         entry.Reason.Should().Be("Alta inicial");
         (await asB.AuditEntries.AnyAsync(a => a.OrganizationId == id)).Should().BeFalse();
     }

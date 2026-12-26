@@ -228,10 +228,14 @@ describe('P-SRV-04 Categorías de servicio: mantenimiento', () => {
 describe('P-SRV-05 Unidades de medida', () => {
   it('muestra los códigos UN/ECE y SUNAT, con «Sin código» si falta', async () => {
     await openUnits();
-    expect(within(screen.getByRole('table', { name: /^Unidades de medida/ })).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'UN/ECE', 'SUNAT', 'Estado', 'Acciones']);
+    expect(within(screen.getByRole('table', { name: /^Unidades de medida/ })).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'Equivale a', 'UN/ECE', 'SUNAT', 'Estado', 'Acciones']);
     expect(within(unitRow('SERVICE')).getByText('E48')).toBeInTheDocument();
     expect(within(unitRow('SERVICE')).getByText('ZZ')).toBeInTheDocument();
     expect(within(unitRow('CONTAINER')).getAllByText('Sin código')).toHaveLength(2);
+    expect(within(unitRow('CONTAINER')).getByText('No se convierte')).toBeInTheDocument();
+    // D-068: la unidad dice a cuánto equivale y de qué sistema es, sin suponer un país.
+    expect(within(unitRow('POUND')).getByText(/^0[.,]45359237 kg · Imperial$/)).toBeInTheDocument();
+    expect(within(unitRow('TONNE')).getByText(/kg · Métrico$/)).toBeInTheDocument();
   });
 
   it('alta con códigos: rechaza en local un código UN/ECE mal formado y crea la unidad inactiva', async () => {

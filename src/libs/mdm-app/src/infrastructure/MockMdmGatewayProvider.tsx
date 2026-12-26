@@ -1,8 +1,10 @@
 import { withResponseValidation, type MdmGateway } from '@mdm/contracts';
 import { MdmMockTenantStores, MockMdmGateway, type MdmMockStore, type MdmSimulationMode } from '@mdm/mock';
 import type { NetworkMode } from '@suite/contracts';
-import { createContext, use, useMemo } from 'react';
-import { MdmGatewayContext } from '../application/gateway-context.ts';
+import { createContext, use, useCallback, useEffect, useMemo, useRef } from 'react';
+import { readBook } from '../application/data-connections.ts';
+import { demoEdgeAddress, publishToDemoEdge } from '../application/demo-edge-client.ts';
+import { DemoEdgeGatewayContext, MdmGatewayContext } from '../application/gateway-context.ts';
 import { useMdmSession } from '../application/session-context.ts';
 import type { MdmGatewayProviderProps } from './MdmGatewayProvider.tsx';
 
@@ -47,16 +49,39 @@ function withOwnMethods(gateway: MockMdmGateway): MdmGateway {
   return Object.fromEntries(methods.flatMap((name) => (typeof bag[name] === 'function' ? [[name, (bag[name] as Method).bind(gateway)]] : []))) as unknown as MdmGateway;
 }
 
+/** Varias escrituras seguidas (una organización y sus sedes) se cuentan como una. */
+const SETTLE_MILLISECONDS = 300;
+
+/** Con el borde de demostración encendido, cada escritura llega a los sistemas del tenant. Sin él, no hace nada. */
+function useWritesToDemoEdge(gateway: MdmGateway, { tenantCode }: MdmGatewayProviderProps['scope']): () => void {
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), [gateway]);
+  return useCallback(() => {
+    if (demoEdgeAddress() === null) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const { connections } = readBook(tenantCode);
+      if (connections.length > 0) void publishToDemoEdge({ tenantCode, gateway, connections, key: null });
+    }, SETTLE_MILLISECONDS);
+  }, [gateway, tenantCode]);
+}
+
 export function MockMdmGatewayProvider({ children, settings, actor, scope }: MdmGatewayProviderProps) {
   const testData = use(MdmTestDataContext);
-  // El tenant de la sesión elige el almacén; la sede viaja en el alcance del gateway y acota lo que tiene sede.
+  // El tenant de la sesión elige el almacén; dentro de él se ve todo (no hay filtro por sede).
   const store = testData?.store ?? (testData?.stores ?? tenantStores).for(scope.tenantCode);
   const decorate = testData?.decorateGateway;
   // El mock aplica la matriz supuesta y responde `403` como lo hará el servidor (SU-MDM-02).
   const { role } = useMdmSession();
+  const forDemoEdge = useMemo(() => new MockMdmGateway({ store, scope }), [store, scope]);
+  const onWrite = useWritesToDemoEdge(forDemoEdge, scope);
   const value = useMemo(() => {
-    const mock = new MockMdmGateway({ store, latencyMs: settings.latencyMs, mode: simulationOf(settings.mode), actor, role, scope });
+    const mock = new MockMdmGateway({ onWrite, store, latencyMs: settings.latencyMs, mode: simulationOf(settings.mode), actor, role, scope });
     return withResponseValidation(decorate === undefined ? mock : decorate(withOwnMethods(mock)));
-  }, [store, decorate, settings.latencyMs, settings.mode, actor, role, scope]);
-  return <MdmGatewayContext value={value}>{children}</MdmGatewayContext>;
+  }, [store, decorate, settings.latencyMs, settings.mode, actor, role, scope, onWrite]);
+  return (
+    <MdmGatewayContext value={value}>
+      <DemoEdgeGatewayContext value={forDemoEdge}>{children}</DemoEdgeGatewayContext>
+    </MdmGatewayContext>
+  );
 }

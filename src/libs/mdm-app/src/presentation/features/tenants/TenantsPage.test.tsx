@@ -113,8 +113,8 @@ describe('Inquilinos: listado (API-MDM-001 1.0.0 T-01, ADR-0283)', () => {
     await user.click(screen.getByRole('button', { name: 'Nuevo inquilino' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuevo inquilino' });
     await user.type(within(dialog).getByRole('textbox', { name: /^Código/ }), 'UNILOG');
-    await user.click(within(dialog).getByRole('radio', { name: 'Vinculado a una organización de MDM' }));
-    await user.type(within(dialog).getByRole('combobox', { name: /^Organización/ }), 'acme');
+    await user.click(within(dialog).getByRole('radio', { name: 'Vinculado a un socio de negocio de MDM' }));
+    await user.type(within(dialog).getByRole('combobox', { name: /^Socio de negocio/ }), 'acme');
     await user.click(await within(dialog).findByRole('option', { name: /ACME/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
     // En su campo y en el resumen de errores, que enlaza con él.
@@ -128,12 +128,12 @@ describe('Inquilinos: listado (API-MDM-001 1.0.0 T-01, ADR-0283)', () => {
 });
 
 describe('Inquilinos: ficha (T-03 a T-11)', () => {
-  it('vinculado: muestra la organización con enlace y sus sedes de solo lectura, con enlace a los establecimientos', async () => {
+  it('vinculado: muestra el socio de negocio con enlace y sus sedes de solo lectura, con enlace a los establecimientos', async () => {
     const { user } = await open(`/mdm/inquilinos/${ORG_TENANT_ID}`, 'ORG');
-    expect(screen.getByRole('link', { name: 'ORG · ORG S.A.' })).toHaveAttribute('href', `/mdm/organizaciones/${ORG_PARTY_ID}`);
+    expect(screen.getByRole('link', { name: 'ORG · ORG S.A.' })).toHaveAttribute('href', `/mdm/socios-de-negocio/${ORG_PARTY_ID}`);
     await user.click(screen.getByRole('tab', { name: /Sedes/ }));
-    expect(await screen.findByText('Las sedes son los establecimientos de la organización ORG. Se editan en la organización.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver los establecimientos en la organización' })).toHaveAttribute('href', `/mdm/organizaciones/${ORG_PARTY_ID}?seccion=establecimientos`);
+    expect(await screen.findByText('Las sedes son los establecimientos del socio de negocio ORG. Se editan en el socio de negocio.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ver los establecimientos en el socio de negocio' })).toHaveAttribute('href', `/mdm/socios-de-negocio/${ORG_PARTY_ID}?seccion=establecimientos`);
     expect(screen.queryByRole('button', { name: 'Abrir sede' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Más acciones de la sede/ })).not.toBeInTheDocument();
     expect(within(screen.getByRole('table', { name: 'Sedes del inquilino' })).getByText('CALLAO')).toBeInTheDocument();
@@ -142,7 +142,7 @@ describe('Inquilinos: ficha (T-03 a T-11)', () => {
   it('desvincular: confirma explicando que las sedes pasan a propias y luego se pueden editar', async () => {
     const { user } = await open(`/mdm/inquilinos/${ORG_TENANT_ID}/sedes`, 'ORG');
     await menuAction(user, 'Más acciones del inquilino', 'Desvincular');
-    const dialog = await screen.findByRole('dialog', { name: '¿Desvincular ORG de su organización?' });
+    const dialog = await screen.findByRole('dialog', { name: '¿Desvincular ORG de su socio de negocio?' });
     expect(within(dialog).getByText(/pasarán a ser sedes propias del inquilino/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
     await user.click(within(dialog).getByRole('button', { name: 'Desvincular' }));
@@ -151,31 +151,38 @@ describe('Inquilinos: ficha (T-03 a T-11)', () => {
     expect(screen.getByRole('button', { name: 'Más acciones de la sede CALLAO' })).toBeInTheDocument();
   });
 
-  it('vincular un manual con sedes abiertas avisa de la propuesta; confirmarla deja las sedes de la organización', async () => {
+  it('una sede nueva nace en el país que el tenant eligió en la suite, no siempre en Perú (D-070)', async () => {
+    const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}/sedes`, 'UNILOG', { store: await storeWithManual(UNILOG_TENANT_ID), tenantRegion: { countryCode: 'CL' } });
+    await user.click(await screen.findByRole('button', { name: 'Abrir sede' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Abrir sede' });
+    expect(await within(dialog).findByText(/Chile \(CL\)/)).toBeInTheDocument();
+  });
+
+  it('vincular un manual con sedes abiertas avisa de la propuesta; confirmarla deja las sedes del socio de negocio', async () => {
     const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}`, 'UNILOG', { store: await storeWithManual(UNILOG_TENANT_ID) });
-    await menuAction(user, 'Más acciones del inquilino', 'Vincular a organización');
-    const dialog = await screen.findByRole('dialog', { name: 'Vincular UNILOG a una organización' });
+    await menuAction(user, 'Más acciones del inquilino', 'Vincular a socio de negocio');
+    const dialog = await screen.findByRole('dialog', { name: 'Vincular UNILOG a un socio de negocio' });
     expect(within(dialog).getByText(/1 sede propia abierta/)).toBeInTheDocument();
-    await user.type(within(dialog).getByRole('combobox', { name: /^Organización/ }), 'agroexport');
+    await user.type(within(dialog).getByRole('combobox', { name: /^Socio de negocio/ }), 'agroexport');
     await user.click(await within(dialog).findByRole('option', { name: /AGROEXPORT-NORTE/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Vincular' }));
     expect(await screen.findByText('Propuesta de sedes pendiente')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Usar las sedes de la organización' }));
-    const confirm = await screen.findByRole('dialog', { name: '¿Usar las sedes de la organización?' });
-    await user.click(within(confirm).getByRole('button', { name: 'Usar las de la organización' }));
+    await user.click(screen.getByRole('button', { name: 'Usar las sedes del socio de negocio' }));
+    const confirm = await screen.findByRole('dialog', { name: '¿Usar las sedes del socio de negocio?' });
+    await user.click(within(confirm).getByRole('button', { name: 'Usar las del socio de negocio' }));
     await waitFor(() => expect(screen.queryByText('Propuesta de sedes pendiente')).not.toBeInTheDocument());
     await user.click(screen.getByRole('tab', { name: /Sedes/ }));
     expect(await screen.findByText('PLANTA-PIURA')).toBeInTheDocument();
   });
 
-  it('vincular a una organización ya vinculada pinta el 409 en el buscador', async () => {
+  it('vincular a un socio de negocio ya vinculado pinta el 409 en el buscador', async () => {
     const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}`, 'UNILOG', { store: await storeWithManual(UNILOG_TENANT_ID) });
-    await menuAction(user, 'Más acciones del inquilino', 'Vincular a organización');
-    const dialog = await screen.findByRole('dialog', { name: 'Vincular UNILOG a una organización' });
-    await user.type(within(dialog).getByRole('combobox', { name: /^Organización/ }), 'organizacion');
+    await menuAction(user, 'Más acciones del inquilino', 'Vincular a socio de negocio');
+    const dialog = await screen.findByRole('dialog', { name: 'Vincular UNILOG a un socio de negocio' });
+    await user.type(within(dialog).getByRole('combobox', { name: /^Socio de negocio/ }), 'organizacion');
     await user.click(await within(dialog).findByRole('option', { name: /^ORG · ORG S\.A\./ }));
     await user.click(within(dialog).getByRole('button', { name: 'Vincular' }));
-    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: /^Organización/ })).toHaveAccessibleDescription(/ya está vinculada a otro inquilino/));
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: /^Socio de negocio/ })).toHaveAccessibleDescription(/ya está vinculado a otro inquilino/));
   });
 
   it('manual: abre, desactiva y cierra sedes propias; la versión cambiada da «Recargar y revisar»', async () => {
@@ -237,7 +244,7 @@ describe('El código de la sede abre su hoja (patrón de la suite)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'VENTANILLA' })).toHaveFocus());
   });
 
-  it('quien solo consulta, o con las sedes de la organización, abre la hoja de detalles sin campos editables', async () => {
+  it('quien solo consulta, o con las sedes del socio de negocio, abre la hoja de detalles sin campos editables', async () => {
     const analyst = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}/sedes`, 'UNILOG', { role: 'ANALISTA_DATOS_MAESTROS' });
     await analyst.user.click(screen.getByRole('button', { name: 'CALLAO' }));
     const details = await screen.findByRole('dialog', { name: 'Sede CALLAO' });

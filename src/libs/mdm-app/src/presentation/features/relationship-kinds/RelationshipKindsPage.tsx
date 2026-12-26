@@ -24,7 +24,7 @@ import { mdmQueries } from '../../../application/queries.ts';
 import { useRelationshipKindCache, type RelationshipKindCache } from '../../../application/relationship-kind-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { RoleRulesDialog, rolesText } from './RoleRulesDialog.tsx';
@@ -210,7 +210,7 @@ function MaintainedCatalog({ header }: { readonly header: ReactNode }) {
       header={header}
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey="mdm.recientes.tipos-de-relacion"

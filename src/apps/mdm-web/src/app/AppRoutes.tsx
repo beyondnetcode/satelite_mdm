@@ -1,12 +1,15 @@
 import { PageLoading } from '@suite/ui';
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { isPrototypeSession } from '../access-prototype/prototype-session.ts';
 import { TENANT_PARAM, requestedTenant, withoutTenantParam } from '../session/mdm-session.ts';
+import { GATEWAY_SESSION_ENABLED, loginUrl } from '../session/gateway-session.ts';
+import { navegacion } from '../session/salida-al-lanzador.ts';
 import { useSession } from '../session/SessionContext.tsx';
 import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
 import { MdmHost } from './MdmHost.tsx';
 import { SignInPage, type SignInState } from './SignInPage.tsx';
+import { ACCESS_ROUTE_TEXTS } from './app-texts.ts';
 
 /**
  * Prototipo «niveles de acceso con UMS» (PADR-SSM-005, borrador): solo con el acceso de prueba y en un chunk perezoso. La
@@ -23,10 +26,15 @@ const AccessPrototypeHost =
  * entrar de nuevo con el que llegó. Un código desconocido se ignora. El parámetro no viaja a MDM: se retira de la dirección.
  */
 function MdmRoute() {
-  const { session } = useSession();
+  const { session, status } = useSession();
   const location = useLocation();
   const tenant = requestedTenant(location.search);
   const target = `${location.pathname}${withoutTenantParam(location.search)}`;
+  if (GATEWAY_SESSION_ENABLED && (session === null || (tenant !== undefined && tenant.code !== session.tenant.code))) {
+    // La pista del lanzador (`?tenant_hint=`, G-097) o el `?tenant=` de siempre: solo preselecciona; el tenant lo decide el token.
+    const hint = tenant?.code ?? new URLSearchParams(location.search).get('tenant_hint') ?? undefined;
+    return <GatewayEntry status={status} target={target} tenantHint={hint} />;
+  }
   if (session === null || (tenant !== undefined && tenant.code !== session.tenant.code)) {
     const state: SignInState = { from: target, ...(tenant === undefined ? {} : { tenant: tenant.code }) };
     return <Navigate to="/acceso" replace state={state} />;
@@ -42,10 +50,42 @@ function MdmRoute() {
   return <MdmHost session={session} search={location.search} />;
 }
 
+/**
+ * Sin sesión de MDM en el gateway (H4, PT 1.9b): se entra por `/auth/mdm/login`, que va a UMS y vuelve SIN pedir la clave
+ * porque la sesión de la suite sigue viva. Si el gateway no responde, o tras cerrar sesión en MDM mientras se sale al
+ * lanzador, no se navega: así no hay bucles de entrada.
+ */
+function GatewayEntry({ status, target, tenantHint }: { readonly status: string; readonly target: string; readonly tenantHint: string | undefined }) {
+  useEffect(() => {
+    if (status === 'ready') navegacion.ir(loginUrl(target, tenantHint));
+  }, [status, target, tenantHint]);
+  if (status === 'error') return <AccessMessage title={ACCESS_ROUTE_TEXTS.unavailableTitle} text={ACCESS_ROUTE_TEXTS.unavailableText} />;
+  if (status === 'closed') return <AccessMessage title={ACCESS_ROUTE_TEXTS.closedTitle} text={ACCESS_ROUTE_TEXTS.closedText} />;
+  return <PageLoading />;
+}
+
+/* Por qué no se pudo entrar (`/mdm/acceso?motivo=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como
+   HTML. Los textos, en `ACCESS_ROUTE_TEXTS.reasons`. */
+
+function GatewayAccessDenied() {
+  const { search } = useLocation();
+  const motivo = new URLSearchParams(search).get('motivo') ?? '';
+  return <AccessMessage title={ACCESS_ROUTE_TEXTS.deniedTitle} text={ACCESS_ROUTE_TEXTS.reasons[motivo] ?? ACCESS_ROUTE_TEXTS.defaultReason} />;
+}
+
+function AccessMessage({ title, text }: { readonly title: string; readonly text: string }) {
+  return (
+    <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
+      <h1 className="text-headline-medium">{title}</h1>
+      <p className="text-body-medium text-on-surface-variant">{text}</p>
+    </main>
+  );
+}
+
 /** La raíz y cualquier otra dirección llevan al inicio de MDM conservando la consulta (`?tenant=`, `?simulation=`). */
 function HomeRedirect() {
   const { search } = useLocation();
-  return <Navigate to={`/mdm/organizaciones${search}`} replace />;
+  return <Navigate to={`/mdm/socios-de-negocio${search}`} replace />;
 }
 
 /**
@@ -70,7 +110,8 @@ function AccessUnavailable() {
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="acceso" element={MOCK_ACCESS_ENABLED ? <SignInPage /> : <AccessUnavailable />} />
+      {GATEWAY_SESSION_ENABLED && <Route path="mdm/acceso" element={<GatewayAccessDenied />} />}
+      <Route path="acceso" element={!GATEWAY_SESSION_ENABLED && MOCK_ACCESS_ENABLED ? <SignInPage /> : <AccessUnavailable />} />
       <Route path="mdm/*" element={<MdmRoute />} />
       <Route path="*" element={<HomeRedirect />} />
     </Routes>

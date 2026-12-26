@@ -1,0 +1,376 @@
+using System.Text;
+using System.Text.Json;
+using Confluent.Kafka;
+using Confluent.Kafka.Admin;
+using Doukast.Tenancy.Projection;
+using FluentAssertions;
+using Mdm.Domain.Geography;
+using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Kernel;
+using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Locations;
+using Mdm.Infrastructure.Imports;
+using Mdm.Infrastructure.IntegrationTest.Infrastructure;
+using Mdm.Infrastructure.Messaging;
+using Mdm.Infrastructure.Persistence;
+using Mdm.Infrastructure.Persistence.Records;
+using Mdm.Application.Geography.Imports.Abstractions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Testcontainers.Kafka;
+
+namespace Mdm.Infrastructure.IntegrationTest;
+
+/// <summary>
+/// La prueba de la etapa 4 de AA-MDM-002: otro sistema mantiene su copia de puertos y ubicaciones solo con eventos. SQL Server y Kafka
+/// son reales; la copia (<see cref="OtherSystem"/>) no ve la base, solo los topics.
+/// </summary>
+[Collection(OwnMsSqlCollection.Name)]
+public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture), IAsyncDisposable
+{
+    private const string PlaceTopic = "prueba.mdm.place.state";
+    private const string LocationTopic = "prueba.mdm.location.state";
+    private const string Header = "Change,Country,Location,Name,NameWoDiacritics,Subdivision,Status,Function,Date,IATA,Coordinates,Remarks\n";
+    private const string Callao = ",PE,CLL,Callao,Callao,CAL,AI,1--45---,0401,,1203S 07709W,\n";
+    private const string Paita = ",PE,PAI,Paita,Paita,PIU,AI,1-------,0401,,0505S 08107W,\n";
+    private static readonly Guid Tenant = Guid.Parse("b2b2b2b2-0000-0000-0000-00000000000b");
+    private static readonly DateOnly Today = new(2026, 6, 15);
+
+    private KafkaContainer? _kafka;
+
+    /// <summary>Solo lo arranca la prueba que lo usa. Los topics se crean antes de publicar y compactados, como al desplegar.</summary>
+    private async Task RequireKafkaAsync()
+    {
+        try
+        {
+            _kafka = new KafkaBuilder("apache/kafka:4.1.1").Build();
+            await _kafka.StartAsync();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Assert.Skip($"Docker/Kafka no disponible: {ex.GetType().Name}: {ex.Message.Split('\n', 2)[0]}");
+        }
+
+        using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = _kafka.GetBootstrapAddress() }).Build();
+        var compacted = new Dictionary<string, string> { ["cleanup.policy"] = "compact" };
+        await admin.CreateTopicsAsync(new[] { PlaceTopic, LocationTopic }
+            .Select(t => new TopicSpecification { Name = t, NumPartitions = 1, ReplicationFactor = 1, Configs = compacted }));
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_kafka is not null)
+        {
+            await _kafka.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Otro_sistema_mantiene_su_copia_solo_con_eventos()
+    {
+        RequireSqlServer();
+        await RequireKafkaAsync();
+        await using var services = Services();
+        using var other = new OtherSystem(_kafka!.GetBootstrapAddress(), [PlaceTopic, LocationTopic]);
+
+        // Lo que ya había antes de publicar: la copia empieza con todos los lugares.
+        using var publisher = new KafkaOutboxPublisher(KafkaSettings());
+        var dispatcher = Dispatcher(services, publisher);
+        await dispatcher.RepublishAllAsync(CancellationToken.None);
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        other.Places.Should().HaveCount(await CountPlacesAsync());
+
+        // Llegan los puertos por importación.
+        var first = await ImportAsync(services, Header + Callao + Paita, "2026-1");
+        first.Should().Match<ImportBatchRecord>(b => b.AddedCount == 2 && b.AppliedCount == 2 && b.StatusId == ImportStatus.Applied.Id);
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        var port = other.PortByCode("PECLL");
+        port.GetProperty("officialName").GetString().Should().Be("Callao");
+        port.GetProperty("tradeLocation").GetProperty("usableInTradeDocuments").GetBoolean().Should().BeTrue();
+        port.GetProperty("redistribution").GetString().Should().Be("InternalOnly");
+        port.GetProperty("point").GetProperty("latitude").GetDecimal().Should().Be(-12.05m);
+
+        // La edición siguiente renombra uno, le quita una función y retira el otro.
+        var second = await ImportAsync(services, Header + ",PE,CLL,Puerto del Callao,Puerto del Callao,CAL,AI,1--4----,0401,,1203S 07709W,\n", "2026-2");
+        second.Should().Match<ImportBatchRecord>(b => b.ChangedCount == 1 && b.RemovedCount == 1 && b.AppliedCount == 2 && b.FailedCount == 0);
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        port = other.PortByCode("PECLL");
+        port.GetProperty("officialName").GetString().Should().Be("Puerto del Callao");
+        port.GetProperty("tradeLocation").GetProperty("functions").GetArrayLength().Should().Be(2);
+        port.GetProperty("names").EnumerateArray().Select(n => n.GetProperty("name").GetString()).Should().Contain("Callao", "el nombre anterior se conserva con su fin");
+        other.PortByCode("PEPAI").GetProperty("status").GetString().Should().Be("Inactive");
+
+        // Una ubicación de un tenant se crea y se corrige; al borrar sus datos, desaparece de la copia.
+        var location = await RegisterLocationAsync(port.GetProperty("placeId").GetGuid());
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        other.Locations[location].GetProperty("geoPlaceId").GetGuid().Should().Be(port.GetProperty("placeId").GetGuid());
+        await CorrectLocationAsync(location);
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        other.Locations[location].GetProperty("name").GetString().Should().Be("Patio corregido");
+        await EraseTenantAsync();
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        other.Locations.Should().NotContainKey(location);
+
+        // Repetir todo no cambia nada: la copia descarta lo que ya tiene y es igual a la base.
+        var before = other.Applied;
+        await dispatcher.RepublishAllAsync(CancellationToken.None);
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        other.Applied.Should().Be(before);
+        other.Places.Should().HaveCount(await CountPlacesAsync());
+        await ShouldMatchAsync(other);
+    }
+
+    [Fact]
+    public async Task Un_lote_revisado_sobre_un_lugar_que_ya_cambio_queda_desactualizado_y_no_se_aplica()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        await ImportAsync(services, Header + ",CL,VAP,Valparaiso,Valparaiso,VS,AI,1-------,0401,,3302S 07138W,\n", "2026-1");
+        var id = await UploadAsync(services, Header + ",CL,VAP,Valparaiso Puerto,Valparaiso Puerto,VS,AI,1-------,0401,,3302S 07138W,\n", "2026-2");
+        await services.GetRequiredService<GeoImportProcessor>().ProcessNextAsync(CancellationToken.None);
+        await using var context = Fixture.CreateContext();
+        await context.GeoPlaces.Where(p => p.PathSegment == "CLVAP").ExecuteUpdateAsync(s => s.SetProperty(p => p.Version, p => p.Version + 1));
+
+        (await new GeoImportRepository(context, TimeProvider.System).IsStaleAsync(id, CancellationToken.None)).Should().BeTrue();
+
+        // Si el cambio llega después de aprobar, la diferencia falla y el lugar sigue como estaba.
+        await ApproveAsync(id, isStale: false);
+        await services.GetRequiredService<GeoImportProcessor>().ProcessNextAsync(CancellationToken.None);
+        var batch = await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == id);
+        batch.Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.AppliedWithErrors.Id && b.FailedCount == 1);
+        (await context.GeoPlaces.AsNoTracking().SingleAsync(p => p.PathSegment == "CLVAP")).OfficialName.Should().Be("Valparaiso");
+    }
+
+    [Fact]
+    public async Task Si_Kafka_falla_el_mensaje_espera_con_su_error_y_otra_replica_no_barre_a_la_vez()
+    {
+        RequireSqlServer();
+        await RegisterLocationAsync(null);
+        await using var services = Services();
+        var dispatcher = Dispatcher(services, new BrokenPublisher());
+
+        await using (var busy = Fixture.CreateContext())
+        {
+            await using var turn = await SessionLock.TryAcquireAsync(busy, SessionLock.Outbox, CancellationToken.None);
+            turn.Should().NotBeNull();
+            (await dispatcher.DispatchOnceAsync(CancellationToken.None)).Should().Be(0);
+            (await FirstPendingAsync()).Attempts.Should().Be(0, "la otra réplica tiene el turno");
+        }
+
+        (await dispatcher.DispatchOnceAsync(CancellationToken.None)).Should().Be(0);
+        (await FirstPendingAsync()).Should().Match<OutboxMessageRecord>(m => m.Attempts == 1 && m.LastError == "Kafka caído");
+    }
+
+    private ServiceProvider Services() => new ServiceCollection()
+        .AddDbContext<MdmDbContext>(o => o.UseSqlServer(Fixture.ConnectionString))
+        .AddLogging()
+        .AddSingleton(TimeProvider.System)
+        .AddSingleton<GeoImportProcessor>()
+        .BuildServiceProvider();
+
+    private IOptions<KafkaOptions> KafkaSettings() => Options.Create(new KafkaOptions
+    {
+        BootstrapServers = _kafka?.GetBootstrapAddress(),
+        PlaceStateTopic = PlaceTopic,
+        LocationStateTopic = LocationTopic,
+    });
+
+    private OutboxDispatcher Dispatcher(ServiceProvider services, IOutboxPublisher publisher) => new(
+        services.GetRequiredService<IServiceScopeFactory>(), publisher, new OutboxDispatcherSettings(KafkaSettings(), TimeProvider.System, NullLoggerFactory.Instance));
+
+    private static async Task DrainAsync(OutboxDispatcher dispatcher)
+    {
+        while (await dispatcher.DispatchOnceAsync(CancellationToken.None) > 0)
+        {
+            // Hasta vaciar el outbox.
+        }
+    }
+
+    private async Task<OutboxMessageRecord> FirstPendingAsync()
+    {
+        await using var context = Fixture.CreateContext();
+        return await context.OutboxMessages.IgnoreQueryFilters().AsNoTracking().Where(m => m.PublishedAt == null).OrderBy(m => m.Position).FirstAsync();
+    }
+
+    private async Task<int> CountPlacesAsync()
+    {
+        await using var context = Fixture.CreateContext();
+        return await context.GeoPlaces.CountAsync();
+    }
+
+    /// <summary>Sube, compara, acepta todo lo que pide decisión, aprueba con otra persona y aplica.</summary>
+    private async Task<ImportBatchRecord> ImportAsync(ServiceProvider services, string csv, string version)
+    {
+        var id = await UploadAsync(services, csv, version);
+        var processor = services.GetRequiredService<GeoImportProcessor>();
+        (await processor.ProcessNextAsync(CancellationToken.None)).Should().BeTrue();
+        await ApproveAsync(id, isStale: false);
+        (await processor.ProcessNextAsync(CancellationToken.None)).Should().BeTrue();
+        await using var context = Fixture.CreateContext();
+        return await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == id);
+    }
+
+    private async Task<Guid> UploadAsync(ServiceProvider services, string csv, string version)
+    {
+        // Los lotes de otras pruebas ya terminaron: el siguiente que se trabaja es este.
+        (await services.GetRequiredService<GeoImportProcessor>().ProcessNextAsync(CancellationToken.None)).Should().BeFalse();
+        var content = Encoding.UTF8.GetBytes(csv);
+        var import = new NewGeoImport(Guid.NewGuid(), UnLocode.Source, version, Today, ImportFormat.UnlocodeCsv)
+        {
+            File = new ImportFile("unlocode.csv", content, System.Security.Cryptography.SHA256.HashData(content)),
+            UploadedBy = "quien-sube",
+        };
+        await using var context = Fixture.CreateContext();
+        await new GeoImportRepository(context, TimeProvider.System).AddAsync(import, CancellationToken.None);
+        await context.SaveChangesAsync();
+        return import.Id;
+    }
+
+    private async Task ApproveAsync(Guid id, bool isStale)
+    {
+        await using var context = Fixture.CreateContext();
+        var repository = new GeoImportRepository(context, TimeProvider.System);
+        var import = (await repository.GetAsync(id, CancellationToken.None))!;
+        var sensitive = await context.ImportDiffs.Where(d => d.ImportId == id && d.RequiresDecision).Select(d => d.Id).ToListAsync();
+        if (sensitive.Count > 0)
+        {
+            var resolved = await repository.DecideAsync(new DiffDecisionBatch(id, [.. sensitive.Select(d => new DiffDecisionInput(d, DiffDecision.Accept))], "quien-aprueba"), CancellationToken.None);
+            import.RecordDecisions(resolved!.Value).IsSuccess.Should().BeTrue();
+        }
+
+        import.Approve(new ImportResolution("quien-aprueba", DateTimeOffset.UtcNow, null), isStale).IsSuccess.Should().BeTrue();
+        await repository.UpdateAsync(import, CancellationToken.None);
+        await context.SaveChangesAsync();
+    }
+
+    private async Task<Guid> RegisterLocationAsync(Guid? place)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var repository = new LocationRepository(context);
+        var data = new LocationData("Patio", "CONTAINER_YARD", "PE") { Lines = new AddressLines("Av. Gambetta 1"), Validity = new Validity(Today, null) };
+        var location = Location.Register(Code.Create(Unique + "L"), data, new LocationOperation(Actor, Today, await repository.GetCatalogsAsync(), new LocationFacts())).Value;
+        await repository.AddAsync(location);
+        if (place is { } id)
+        {
+            context.ChangeTracker.Entries<LocationRecord>().Single().Entity.GeoPlaceId = id;
+        }
+
+        await context.SaveChangesAsync();
+        return location.LocationId;
+    }
+
+    private async Task CorrectLocationAsync(Guid id)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var row = await context.Locations.Include(l => l.Identifiers).SingleAsync(l => l.Id == id);
+        (row.Name, row.Version) = ("Patio corregido", row.Version + 1);
+        await context.SaveChangesAsync();
+    }
+
+    private async Task EraseTenantAsync()
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+    }
+
+    /// <summary>La copia tiene de cada lugar lo mismo que la base.</summary>
+    private async Task ShouldMatchAsync(OtherSystem other)
+    {
+        await using var context = Fixture.CreateContext();
+        var rows = await context.GeoPlaces.AsNoTracking().Select(p => new { p.Id, p.Version, p.OfficialName, p.Path }).ToListAsync();
+        rows.Should().OnlyContain(r =>
+            other.Places[r.Id].GetProperty("sequence").GetInt64() == r.Version
+            && other.Places[r.Id].GetProperty("officialName").GetString() == r.OfficialName
+            && other.Places[r.Id].GetProperty("path").GetString() == r.Path);
+    }
+
+    private sealed class BrokenPublisher : IOutboxPublisher
+    {
+        public Task<PublishOutcome> PublishAsync(IReadOnlyList<OutboxMessageRecord> messages, CancellationToken ct) =>
+            Task.FromResult(new PublishOutcome(0, new InvalidOperationException("Kafka caído")));
+    }
+
+    /// <summary>Otro sistema: solo conoce los topics y guarda el último estado de cada clave.</summary>
+    private sealed class OtherSystem : IDisposable
+    {
+        private readonly string[] _topics;
+        private readonly IConsumer<string, byte[]?> _consumer;
+
+        public OtherSystem(string broker, string[] topics)
+        {
+            _topics = topics;
+            _consumer = new ConsumerBuilder<string, byte[]?>(new ConsumerConfig
+            {
+                BootstrapServers = broker,
+                GroupId = "otro-sistema",
+                AutoOffsetReset = AutoOffsetReset.Earliest,
+                EnableAutoCommit = false,
+            }).Build();
+        }
+
+        public Dictionary<Guid, JsonElement> Places { get; } = [];
+
+        public Dictionary<Guid, JsonElement> Locations { get; } = [];
+
+        /// <summary>Cuántos mensajes cambiaron algo.</summary>
+        public int Applied { get; private set; }
+
+        public JsonElement PortByCode(string code) =>
+            Places.Values.Single(p => p.TryGetProperty("tradeLocation", out var t) && t.ValueKind == JsonValueKind.Object && t.GetProperty("unLocode").GetString() == code);
+
+        /// <summary>Lee hasta el final de cada topic, desde donde se quedó.</summary>
+        public void CatchUp()
+        {
+            foreach (var topic in _topics)
+            {
+                CatchUp(new TopicPartition(topic, 0));
+            }
+        }
+
+        private readonly Dictionary<TopicPartition, Offset> _next = [];
+
+        private void CatchUp(TopicPartition partition)
+        {
+            var next = _next.GetValueOrDefault(partition, new Offset(0));
+            var end = _consumer.QueryWatermarkOffsets(partition, TimeSpan.FromSeconds(10)).High;
+            _consumer.Assign(new TopicPartitionOffset(partition, next));
+            while (next < end)
+            {
+                var record = _consumer.Consume(TimeSpan.FromSeconds(20)) ?? throw new TimeoutException($"{partition}: faltan mensajes desde {next} hasta {end}.");
+                Apply(record.Topic == PlaceTopic ? Places : Locations, record);
+                next = record.Offset + 1;
+            }
+
+            _next[partition] = next;
+        }
+
+        private void Apply(Dictionary<Guid, JsonElement> copy, ConsumeResult<string, byte[]?> record)
+        {
+            var key = Guid.Parse(record.Message.Key);
+            Encoding.UTF8.GetString(record.Message.Headers.GetLastBytes("ce_specversion")).Should().Be("1.0");
+            if (record.Message.Value is not { } body)
+            {
+                Applied += copy.Remove(key) ? 1 : 0;
+                return;
+            }
+
+            var state = JsonDocument.Parse(body).RootElement;
+            if (!copy.TryGetValue(key, out var known) || known.GetProperty("sequence").GetInt64() < state.GetProperty("sequence").GetInt64())
+            {
+                copy[key] = state;
+                Applied++;
+            }
+        }
+
+        public void Dispose() => _consumer.Dispose();
+    }
+}

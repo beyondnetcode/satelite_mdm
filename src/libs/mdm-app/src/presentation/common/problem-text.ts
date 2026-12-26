@@ -1,6 +1,7 @@
 import { MdmNetworkError, problemFrom, type MdmErrorCode, type PartyStatus } from '@mdm/contracts';
-import { formatCivilDate } from '@suite/ui';
+import { formatCivilDate, getLocale, localized } from '@suite/ui';
 import { GatewayThrottledError } from '../../application/gateway-errors.ts';
+import { EN_ENTRIES, EN_NETWORK, EN_UNEXPECTED, EN_VALIDATION_DETAIL, enThrottledText, englishRoleList } from './problem-text-en.ts';
 
 /**
  * Microcopy de los errores del contrato (UX-MDM-001 §6.1). El `code` y el `instance` no se muestran: se registran.
@@ -24,7 +25,7 @@ export interface ProblemContext {
   /** Estado del establecimiento tras recargar (`establishment.already_*`). */
   readonly establishmentActive?: boolean;
   /** Qué no se encontró (`common.not_found`): por defecto, «la organización». */
-  readonly notFoundSubject?: 'la organización' | 'el establecimiento' | 'el rol' | 'la relación' | 'la referencia' | 'el tipo de rol' | 'el contacto' | 'el tipo de contacto' | 'el lugar de llenado' | 'la zona de llenado' | 'el sistema externo' | 'el tipo de documento' | 'el servicio' | 'el tipo de operación' | 'el régimen' | 'el tipo de contenedor' | 'el tamaño de contenedor' | 'la tecnología de contenedor' | 'el tipo de producto' | 'el tipo de embarque' | 'la categoría IMO' | 'el IMO' | 'el lugar' | 'el país' | 'el puerto' | 'la importación' | 'el esquema' | 'la fuente' | 'la categoría' | 'la unidad de medida' | 'el tipo de relación' | 'el tipo de afectación' | 'el código de detracción' | 'el inquilino' | 'la sede' | 'la unidad de negocio' | 'la asociación' | 'la nave' | 'el producto';
+  readonly notFoundSubject?: 'el socio de negocio' | 'el establecimiento' | 'el rol' | 'la relación' | 'la clasificación' | 'la referencia' | 'el tipo de rol' | 'el contacto' | 'el tipo de contacto' | 'el lugar de llenado' | 'la zona de llenado' | 'el sistema externo' | 'el tipo de documento' | 'el servicio' | 'el tipo de operación' | 'el régimen' | 'el tipo de contenedor' | 'el tamaño de contenedor' | 'la tecnología de contenedor' | 'el tipo de producto' | 'el tipo de embarque' | 'la categoría IMO' | 'el IMO' | 'el lugar' | 'el país' | 'el puerto' | 'la importación' | 'la sucesión' | 'la zona postal' | 'el esquema' | 'la fuente' | 'la categoría' | 'la unidad de medida' | 'el tipo de relación' | 'el tipo de afectación' | 'el código de detracción' | 'el inquilino' | 'la sede' | 'la unidad de negocio' | 'la asociación' | 'la nave' | 'el producto' | 'el sitio';
   /** Nombre del principal cargado del tipo (`party_contact.primary_exists`). */
   readonly contactPrimary?: string;
   /** Nombre del tipo de relación del borrador (`party_relationship.overlap`). */
@@ -48,8 +49,9 @@ export interface RelationshipRolesContext {
   readonly held?: { readonly name: string; readonly lapse: 'suspended' | 'terminated' | 'expired' | 'future' };
 }
 
-/** «A», «A o B», «A, B o C». */
+/** «A», «A o B», «A, B o C» (en inglés, «A or B»). */
 export function roleListText(names: readonly string[]): string {
+  if (getLocale() === 'en') return englishRoleList(names);
   const [last, ...rest] = names.toReversed();
   if (last === undefined) return '';
   return rest.length === 0 ? last : `${rest.toReversed().join(', ')} o ${last}`;
@@ -58,7 +60,7 @@ export function roleListText(names: readonly string[]): string {
 const LAPSE_TEXT = { suspended: 'está suspendido', terminated: 'está terminado', expired: 'está vencido', future: 'aún no empieza' } as const;
 
 function roleRequiredMessage({ relationshipRoles: roles }: ProblemContext): string {
-  if (roles === undefined || roles.roleNames.length === 0) return 'Una de las dos organizaciones no tiene el rol que esta relación exige.';
+  if (roles === undefined || roles.roleNames.length === 0) return 'Uno de los dos socios de negocio no tiene el rol que esta relación exige.';
   return roles.roleNames.length === 1
     ? `“${roles.partyName}” no tiene el rol ${roleListText(roles.roleNames)}, que esta relación exige.`
     : `“${roles.partyName}” no tiene ninguno de los roles ${roleListText(roles.roleNames)}, que esta relación exige.`;
@@ -66,12 +68,12 @@ function roleRequiredMessage({ relationshipRoles: roles }: ProblemContext): stri
 
 function roleRequiredHint({ relationshipRoles: roles }: ProblemContext): string {
   return roles !== undefined && roles.roleNames.length > 1
-    ? 'Asígnale uno de ellos en su ficha, pestaña Roles, o elige otra organización.'
-    : 'Asígnaselo primero en su ficha, pestaña Roles, o elige otra organización.';
+    ? 'Asígnale uno de ellos en su ficha, pestaña Roles, o elige otro socio de negocio.'
+    : 'Asígnaselo primero en su ficha, pestaña Roles, o elige otro socio de negocio.';
 }
 
 function roleNotCurrentMessage({ relationshipRoles: roles }: ProblemContext): string {
-  if (roles === undefined) return 'Una de las dos organizaciones tiene el rol que esta relación exige, pero no está vigente en la fecha de inicio.';
+  if (roles === undefined) return 'Uno de los dos socios de negocio tiene el rol que esta relación exige, pero no está vigente en la fecha de inicio.';
   if (roles.held === undefined) return `“${roles.partyName}” tiene un rol que esta relación exige, pero no está vigente en la fecha de inicio de la relación.`;
   return `“${roles.partyName}” tiene el rol ${roles.held.name}, pero no está vigente en la fecha de inicio de la relación (${LAPSE_TEXT[roles.held.lapse]}).`;
 }
@@ -98,11 +100,12 @@ export interface ProblemText {
   readonly reload: boolean;
 }
 
-type Entry = Readonly<{
+export type ProblemEntry = Readonly<{
   message: string | ((context: ProblemContext) => string);
   hint?: string | ((context: ProblemContext) => string);
   reload?: boolean;
 }>;
+type Entry = ProblemEntry;
 
 const PROGRAM_ERROR: Entry = {
   message: 'Algo falló al enviar los datos. No se guardó nada.',
@@ -110,10 +113,10 @@ const PROGRAM_ERROR: Entry = {
   reload: true,
 };
 const STATUS_WORD: Readonly<Record<PartyStatus, string>> = {
-  Active: 'activa',
-  Suspended: 'suspendida',
-  Archived: 'archivada',
-  Merged: 'fusionada',
+  Active: 'activo',
+  Suspended: 'suspendido',
+  Archived: 'archivado',
+  Merged: 'fusionado',
 };
 
 /** `party.role.already_*` y `party.role.terminated` (UX-MDM-001 §6.1). */
@@ -124,31 +127,31 @@ const ROLE_CHANGED: Entry = {
 
 function alreadyIn(status: PartyStatus): Entry {
   return {
-    message: (context) => `La organización ya estaba ${STATUS_WORD[context.partyStatus ?? status]}. Otra persona la cambió hace poco.`,
+    message: (context) => `El socio de negocio ya estaba ${STATUS_WORD[context.partyStatus ?? status]}. Otra persona lo cambió hace poco.`,
     reload: true,
   };
 }
 
-const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
+const ES_ENTRIES = {
   'party.person_not_supported': {
     message: 'Por ahora solo se pueden registrar organizaciones.',
   },
   'party.code_not_unique': {
-    message: 'Ya existe una organización con este código, aunque esté archivada.',
+    message: 'Ya existe un socio de negocio con este código, aunque esté archivado.',
     hint: 'Usa otro código.',
   },
   'party.archived': {
-    message: 'Esta organización está archivada y ya no se puede modificar.',
+    message: 'Este socio de negocio está archivado y ya no se puede modificar.',
     reload: true,
   },
   'party.merged': {
-    message: 'Esta organización se fusionó con otra y ya no se puede modificar.',
+    message: 'Este socio de negocio se fusionó con otro y ya no se puede modificar.',
     reload: true,
   },
   'party.already_active': alreadyIn('Active'),
   'party.already_suspended': alreadyIn('Suspended'),
   'party.not_active': {
-    message: 'La organización está suspendida: no se pueden asignar ni reactivar roles, ni abrir ni reactivar establecimientos.',
+    message: 'El socio de negocio está suspendido: no se pueden asignar ni reactivar roles, ni abrir ni reactivar establecimientos.',
     hint: 'Actívala primero, si tienes permiso.',
   },
   'party.identifier.scheme_unknown': {
@@ -171,7 +174,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Corrige el valor.',
   },
   'party.identifier.duplicate': {
-    message: 'Este identificador ya pertenece a otra organización.',
+    message: 'Este identificador ya pertenece a otro socio de negocio.',
   },
   'party.identifier.primary_exists': {
     message: (context) =>
@@ -185,7 +188,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Agrega antes un primario nuevo con «Reemplaza al primario actual».',
   },
   'party.identifier.fiscal_required': {
-    message: 'Es el último identificador fiscal vigente y la organización es empresa del grupo.',
+    message: 'Es el último identificador fiscal vigente y el socio de negocio es empresa del grupo.',
     hint: 'Agrega otro identificador fiscal antes de vencer este.',
   },
   'party.identifier.already_expired': {
@@ -201,7 +204,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Elige otro tipo.',
   },
   'party.role.fiscal_identifier_required': {
-    message: 'Para ser empresa del grupo, la organización necesita un identificador fiscal vigente.',
+    message: 'Para ser empresa del grupo, el socio de negocio necesita un identificador fiscal vigente.',
     hint: 'Agrega un identificador fiscal y vuelve a asignar el rol.',
   },
   // Con el rol cargado con el que choca; si la ficha no lo tiene, la forma genérica (SU-MDM-16) y «Recargar».
@@ -213,9 +216,59 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Cambia las fechas o termina el otro rol.',
     reload: true,
   },
+  'party.role.company_invalid': {
+    message: 'La empresa elegida ya no es una empresa del grupo vigente.',
+    hint: 'Elige otra empresa o deja el rol para todas.',
+    reload: true,
+  },
+  'party.role.company_not_allowed': {
+    message: 'El rol «Empresa del grupo» vale para todas: no se asigna por empresa.',
+    hint: 'Quita la empresa.',
+  },
+  'party.classification.overlap': {
+    message: 'Ya tiene una clasificación de ese tipo en esas fechas.',
+    hint: 'Recarga para ver la que tiene y cambia la fecha.',
+    reload: true,
+  },
+  'party.classification.already_ended': {
+    message: 'Esta clasificación ya había terminado. Otra persona la cambió hace poco.',
+    reload: true,
+  },
+  'party.classification.scheme_unknown': {
+    message: 'Este tipo de clasificación ya no está disponible.',
+    hint: 'Elige otro.',
+  },
+  'party.classification.value_unknown': {
+    message: 'Este valor ya no está disponible.',
+    hint: 'Elige otro.',
+  },
+  'establishment.purpose_default_exists': {
+    message: 'Otro establecimiento activo ya es el de omisión para ese uso. Solo puede haber uno por uso.',
+    hint: 'Quita la marca «Por omisión» aquí o en el otro.',
+    reload: true,
+  },
   'party.role.already_active': ROLE_CHANGED,
   'party.role.already_suspended': ROLE_CHANGED,
   'party.role.terminated': ROLE_CHANGED,
+  'establishment.location_not_found': { message: 'Ese sitio ya no está registrado.', hint: 'Elige otro.' },
+  'establishment.location_not_usable': { message: 'Ese sitio está inactivo o fuera de vigencia: no se puede elegir.', hint: 'Elige otro o reactívalo en «Sitios».' },
+  'establishment.location_without_address': { message: 'Ese sitio no tiene dirección, y un establecimiento la necesita.', hint: 'Complétala en «Sitios» o elige otro.' },
+  'establishment.location_required': { message: 'Este establecimiento usa un sitio registrado: no puede volver a tener una dirección propia.', hint: 'Elige otro sitio.', reload: true },
+  'filling_site.location_not_found': { message: 'Ese sitio ya no está registrado.', hint: 'Elige otro.' },
+  'filling_site.location_not_usable': { message: 'Ese sitio está inactivo o fuera de vigencia: no se puede elegir.', hint: 'Elige otro o reactívalo en «Sitios».' },
+  'location.code_not_unique': { message: 'Ya hay un sitio con este código, aunque esté inactivo.', hint: 'Usa otro código.' },
+  'location.already_active': { message: 'El sitio ya estaba activo. Otra persona lo cambió hace poco.', reload: true },
+  'location.already_inactive': { message: 'El sitio ya estaba inactivo. Otra persona lo cambió hace poco.', reload: true },
+  'location.type_unknown': { message: 'Este tipo de sitio ya no está disponible.', hint: 'Elige otro.' },
+  'location.country_immutable': { message: 'El país de un sitio no se cambia: en otro país es otro sitio.', hint: 'Registra uno nuevo.' },
+  'location.address_cannot_be_removed': { message: 'La dirección de un sitio se corrige, pero no se quita.', hint: 'Escribe la dirección correcta.' },
+  'location.point_source_not_storable': { message: 'Ese punto viene de una fuente que no permite guardarlo.', hint: 'Vuelve a proponerlo o escríbelo a mano.' },
+  'geocoding.not_configured': { message: 'Todavía no se puede proponer el punto: falta configurar el servicio.', hint: 'Escríbelo a mano.' },
+  'geocoding.unavailable': { message: 'El servicio que propone el punto no responde.', hint: 'Inténtalo más tarde o escríbelo a mano.' },
+  'location.parent_not_found': { message: 'El sitio que lo contiene ya no está registrado.', hint: 'Elige otro.' },
+  'location.parent_cycle': { message: 'Un sitio no puede estar dentro de sí mismo ni de uno que ya contiene.', hint: 'Elige otro.' },
+  'location.identifier.duplicate': { message: 'Ese identificador ya es de este sitio o de otro en esas fechas.', hint: 'Revisa el valor o termina antes el otro.' },
+  'location.identifier.already_ended': { message: 'Este identificador ya había terminado. Otra persona lo cambió hace poco.', reload: true },
   'establishment.kind_unknown': {
     message: 'Este tipo de establecimiento ya no está disponible.',
     hint: 'Elige otro tipo.',
@@ -225,7 +278,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Elige sede, sucursal o planta.',
   },
   'establishment.code_not_unique': {
-    message: 'Ya hay un establecimiento con este código en la organización, aunque esté cerrado.',
+    message: 'Ya hay un establecimiento con este código en el socio de negocio, aunque esté cerrado.',
     hint: 'Usa otro código.',
   },
   'establishment.principal_exists': {
@@ -254,29 +307,29 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Vuelve a generar el informe, revísalo y confirma el nuevo número.',
   },
   'party_relationship.self_reference': {
-    message: 'Una organización no puede relacionarse consigo misma.',
-    hint: 'Elige otra organización.',
+    message: 'Un socio de negocio no puede relacionarse consigo mismo.',
+    hint: 'Elige otro socio de negocio.',
   },
   'party_relationship.cycle': {
-    message: 'Esta relación cerraría un ciclo: una organización no puede quedar por encima de sí misma.',
-    hint: 'Elige otra organización o revisa las relaciones existentes.',
+    message: 'Esta relación cerraría un ciclo: un socio de negocio no puede quedar por encima de sí mismo.',
+    hint: 'Elige otro socio de negocio o revisa las relaciones existentes.',
   },
   'party_relationship.kind_unknown': {
     message: 'Este tipo de relación ya no está disponible.',
     hint: 'Elige otro tipo.',
   },
   'party_relationship.party_not_found': {
-    message: 'No encontramos la otra organización.',
+    message: 'No encontramos el otro socio de negocio.',
     hint: 'Búscala de nuevo.',
   },
   'party_relationship.party_not_active': {
-    message: 'Una de las dos organizaciones está archivada o fusionada.',
-    hint: 'Elige una organización activa o suspendida.',
+    message: 'Uno de los dos socios de negocio está archivado o fusionado.',
+    hint: 'Elige un socio de negocio activo o suspendido.',
   },
   // El tipo sale del borrador: el Problem Details no identifica la relación con la que choca (SU-MDM-16, G-567).
   'party_relationship.overlap': {
     message: ({ relationshipKindName: name }) =>
-      name === undefined ? 'Ya existe una relación de ese tipo entre estas organizaciones en esas fechas.' : `Ya existe una relación ${name} entre estas organizaciones en esas fechas.`,
+      name === undefined ? 'Ya existe una relación de ese tipo entre estos socios de negocio en esas fechas.' : `Ya existe una relación ${name} entre estos socios de negocio en esas fechas.`,
     hint: 'Cambia las fechas o termina la relación existente.',
   },
   // 0.8.0 (G-790): el tipo de relación exige un rol vigente en cada extremo. Los nombres salen de lo cargado.
@@ -298,7 +351,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
   },
   'external_reference.target_not_active': {
     message: ({ referenceTarget }) =>
-      referenceTarget === 'ESTABLISHMENT' ? 'No se puede vincular: el establecimiento está cerrado.' : 'No se puede vincular: la organización está archivada.',
+      referenceTarget === 'ESTABLISHMENT' ? 'No se puede vincular: el establecimiento está cerrado.' : 'No se puede vincular: el socio de negocio está archivado.',
     reload: true,
   },
   'external_reference.key_duplicate': {
@@ -365,7 +418,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     reload: true,
   },
   'geo.place.type_not_supported': {
-    message: 'Este tipo de lugar todavía no se puede dar de alta en esta etapa.',
+    message: 'Este tipo de lugar no admite este cambio.',
   },
   // Catálogo de tipos de rol (C-05 a C-08, D-046).
   'party_role_type.code_duplicate': {
@@ -391,13 +444,13 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     reload: true,
   },
   'party_contact.establishment_not_found': {
-    message: 'El establecimiento elegido no es de esta organización o ya no existe.',
-    hint: 'Elige otro establecimiento o deja el contacto para toda la organización.',
+    message: 'El establecimiento elegido no es de este socio de negocio o ya no existe.',
+    hint: 'Elige otro establecimiento o deja el contacto para todo el socio de negocio.',
     reload: true,
   },
   'party_contact.establishment_closed': {
     message: 'El establecimiento elegido está cerrado.',
-    hint: 'Elige otro establecimiento o deja el contacto para toda la organización.',
+    hint: 'Elige otro establecimiento o deja el contacto para todo el socio de negocio.',
   },
   'party_contact.primary_exists': {
     message: ({ contactPrimary }) =>
@@ -415,7 +468,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
   },
   // Lugares y zonas de llenado del establecimiento (F-03 a F-11, PROP-MDM-005 §4.5).
   'filling_site.code_not_unique': {
-    message: 'Ya hay un lugar de llenado con este código en la organización, aunque esté cerrado.',
+    message: 'Ya hay un lugar de llenado con este código en el socio de negocio, aunque esté cerrado.',
     hint: 'Usa otro código.',
   },
   'filling_site.establishment_closed': {
@@ -508,13 +561,13 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     reload: true,
   },
   'external_reference.object_type_not_applicable': {
-    message: 'Este tipo de objeto no se usa para lo que estás vinculando: el catálogo lo reserva para otro tipo de objeto de MDM (organización, sede o servicio).',
+    message: 'Este tipo de objeto no se usa para lo que estás vinculando: el catálogo lo reserva para otro tipo de objeto de MDM (socio de negocio, sede o servicio).',
     hint: 'Elige un tipo de objeto de la lista, que ya muestra solo los que corresponden.',
     reload: true,
   },
   // PROP-MDM-001 O-3 (aprobada por PROP-MDM-006 DA-18): un sistema que solo usan las unidades de negocio.
   'external_reference.system_not_referenceable': {
-    message: 'Este sistema no admite referencias externas: no guarda claves de las organizaciones ni de los servicios.',
+    message: 'Este sistema no admite referencias externas: no guarda claves de los socios de negocio ni de los servicios.',
     hint: 'Elige otro sistema de la lista.',
     reload: true,
   },
@@ -558,7 +611,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
   },
   'external_system.applies_to_invalid': {
     message: 'Un tipo de objeto declara a qué se aplica con un valor que MDM no conoce.',
-    hint: 'Marca solo organización, sede o servicio.',
+    hint: 'Marca solo socio de negocio, sede o servicio.',
   },
   'external_system.already_active': {
     message: 'Este sistema ya estaba activo. Otra persona lo cambió hace poco.',
@@ -629,7 +682,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Ajusta las fechas «Desde» y «Hasta».',
   },
   'party_business_unit.role_required': {
-    message: 'La organización no tiene vigente el rol Empresa del grupo.',
+    message: 'El socio de negocio no tiene vigente el rol Empresa del grupo.',
     hint: 'Asígnale el rol o reactívalo en la pestaña Roles.',
     reload: true,
   },
@@ -680,7 +733,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     reload: true,
   },
   'relationship_kind.end_rule_required': {
-    message: 'Este extremo exige al menos un rol: no puede quedar abierto a cualquier organización.',
+    message: 'Este extremo exige al menos un rol: no puede quedar abierto a cualquier socio de negocio.',
     hint: 'Marca al menos un rol en ese extremo.',
   },
   'relationship_kind.role_type_inactive': {
@@ -688,8 +741,8 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Reactívalo en «Tipos de rol» o elige otro.',
   },
   'relationship_kind.role_in_use': {
-    message: 'Hay relaciones vigentes que dependen de un rol que quitas: sus organizaciones dejarían de cumplir la regla.',
-    hint: 'Revisa la lista de relaciones afectadas: asigna a esas organizaciones otro rol admitido o termina las relaciones antes de quitarlo.',
+    message: 'Hay relaciones vigentes que dependen de un rol que quitas: sus socios de negocio dejarían de cumplir la regla.',
+    hint: 'Revisa la lista de relaciones afectadas: asigna a esos socios de negocio otro rol admitido o termina las relaciones antes de quitarlo.',
   },
   'identifier_scheme.already_active': {
     message: 'Este tipo de documento ya estaba activo. Otra persona lo cambió hace poco.',
@@ -914,12 +967,12 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Reactiva antes el puerto en «Puertos» o elige otro.',
   },
   'logistics.port_institution.institution_unknown': {
-    message: 'La institución elegida no es una organización de MDM.',
+    message: 'La institución elegida no es un socio de negocio de MDM.',
     hint: 'Elige otra institución de la lista.',
   },
   'logistics.port_institution.institution_not_eligible': {
     message: 'La institución no está activa o ya no tiene vigente el rol «Institución portuaria».',
-    hint: 'Revisa su ficha en «Organizaciones» o elige otra.',
+    hint: 'Revisa su ficha en «Socios de negocio» o elige otra.',
   },
   'logistics.port_institution.duplicate': {
     message: 'Este puerto y esta institución ya están asociados.',
@@ -960,12 +1013,12 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Elige otro país de la lista.',
   },
   'logistics.vessel.shipping_line_unknown': {
-    message: 'La naviera elegida no es una organización de MDM.',
+    message: 'La naviera elegida no es un socio de negocio de MDM.',
     hint: 'Elige otra naviera de la lista.',
   },
   'logistics.vessel.shipping_line_not_eligible': {
     message: 'La naviera no está activa o ya no tiene vigente el rol «Naviera».',
-    hint: 'Revisa su ficha en «Organizaciones» o elige otra naviera.',
+    hint: 'Revisa su ficha en «Socios de negocio» o elige otra naviera.',
   },
   'logistics.vessel.call_sign_invalid': {
     message: 'El distintivo de llamada lleva letras y números, hasta 10.',
@@ -1171,6 +1224,71 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     message: 'El nombre oficial no se vence: el lugar siempre debe tener uno.',
     hint: 'Registra primero el nombre oficial nuevo.',
   },
+  'geo.name.official_not_in_language': {
+    message: 'Este lugar no tiene un nombre oficial en ese idioma.',
+    hint: 'Corrige el que tiene o agrega el nombre como alternativo.',
+  },
+  // Sucesiones y zonas postales (API-MDM-003 0.20.0, D-079).
+  'geo.succession.participants_invalid': {
+    message: 'Los lugares no corresponden al tipo de cambio.',
+    hint: 'Revisa que sean del mismo país y nivel, que no se repitan y que quede el número de lugares que pide el tipo.',
+  },
+  'geo.succession.pending_review': {
+    message: 'Uno de los lugares ya está en otra sucesión sin terminar.',
+    hint: 'Decide o espera a que se aplique esa sucesión primero.',
+  },
+  'geo.succession.successor_not_active': {
+    message: 'Uno de los lugares que quedan no está activo.',
+    hint: 'Actívalo antes de aprobar.',
+  },
+  'geo.succession.already_decided': {
+    message: 'Esta sucesión ya se aprobó o se rechazó.',
+    reload: true,
+  },
+  'geo.succession.same_actor': {
+    message: 'No puedes decidir una sucesión que propusiste tú.',
+    hint: 'Pide a otra persona con permiso de aprobación que la revise.',
+  },
+  'geo.succession.not_approved': {
+    message: 'La sucesión aún no está aprobada.',
+    hint: 'Sus direcciones se deciden cuando se aprueba.',
+  },
+  'geo.succession.participant_not_failed': {
+    message: 'Ese lugar no está en fallo.',
+    reload: true,
+  },
+  'geo.address_review.target_invalid': {
+    message: 'Ese lugar no es uno de los que quedan tras el cambio.',
+    hint: 'Elige uno de los que ofrece la lista.',
+  },
+  'geo.address_review.already_resolved': {
+    message: 'Ya se decidió qué hacer con esta dirección.',
+    reload: true,
+  },
+  'geo.postal_zone.code_duplicate': {
+    message: 'El país ya tiene una zona vigente con ese código postal.',
+    hint: 'Cambia los lugares de la que existe.',
+  },
+  'geo.postal_zone.already_expired': {
+    message: 'Esta zona postal ya venció.',
+    reload: true,
+  },
+  'geo.postal_zone.not_used_by_country': {
+    message: 'Este país no usa código postal.',
+    hint: 'Se indica en su división territorial.',
+  },
+  'geo.postal_zone.invalid_format': {
+    message: 'El código postal no tiene la forma que usa el país.',
+    hint: 'Mira la forma en la ficha del país.',
+  },
+  'geo.postal_zone.place_country_mismatch': {
+    message: 'Uno de los lugares es de otro país.',
+    hint: 'Quítalo: la zona y sus lugares son del mismo país.',
+  },
+  'geo.postal_zone.place_unknown': {
+    message: 'Uno de los lugares ya no existe.',
+    hint: 'Quítalo y búscalo de nuevo.',
+  },
   'geo.correspondence.duplicate': {
     message: 'Esa equivalencia entre códigos ya está registrada.',
   },
@@ -1285,23 +1403,23 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     hint: 'Reactiva el inquilino primero.',
   },
   'tenant.party_not_found': {
-    message: 'La organización elegida ya no existe en MDM.',
+    message: 'El socio de negocio elegido ya no existe en MDM.',
     hint: 'Búscala de nuevo.',
   },
   'tenant.party_not_organization': {
     message: 'Solo se puede vincular una organización, no una persona.',
-    hint: 'Elige otra organización.',
+    hint: 'Elige otro socio de negocio.',
   },
   'tenant.party_not_linkable': {
-    message: 'La organización elegida está archivada o fusionada y no se puede vincular.',
-    hint: 'Elige otra organización.',
+    message: 'El socio de negocio elegido está archivado o fusionado y no se puede vincular.',
+    hint: 'Elige otro socio de negocio.',
   },
   'tenant.party_already_linked': {
-    message: 'Esa organización ya está vinculada a otro inquilino. Una organización es, como mucho, un inquilino.',
-    hint: 'Elige otra organización o desvincúlala del otro inquilino.',
+    message: 'Ese socio de negocio ya está vinculado a otro inquilino. Un socio de negocio es, como mucho, un inquilino.',
+    hint: 'Elige otro socio de negocio o desvincúlalo del otro inquilino.',
   },
   'tenant.already_linked': {
-    message: 'El inquilino ya estaba vinculado a una organización. Otra persona lo cambió hace poco.',
+    message: 'El inquilino ya estaba vinculado a un socio de negocio. Otra persona lo cambió hace poco.',
     reload: true,
   },
   'tenant.not_linked': {
@@ -1309,7 +1427,7 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     reload: true,
   },
   'tenant.branch_proposal_pending': {
-    message: 'Hay una propuesta de sedes de la organización sin decidir.',
+    message: 'Hay una propuesta de sedes del socio de negocio sin decidir.',
     hint: 'Confírmala o recházala antes de seguir.',
     reload: true,
   },
@@ -1318,13 +1436,13 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     reload: true,
   },
   'tenant.branches_from_organization': {
-    message: 'Las sedes de un inquilino vinculado son los establecimientos de su organización y se editan en ella.',
-    hint: 'Abre la organización para cambiarlas.',
+    message: 'Las sedes de un inquilino vinculado son los establecimientos de su socio de negocio y se editan en él.',
+    hint: 'Abre el socio de negocio para cambiarlas.',
     reload: true,
   },
   'tenant.data_from_organization': {
-    message: 'El nombre y el identificador de un inquilino vinculado son los de su organización y se editan en ella.',
-    hint: 'Abre la organización para cambiarlos.',
+    message: 'El nombre y el identificador de un inquilino vinculado son los de su socio de negocio y se editan en él.',
+    hint: 'Abre el socio de negocio para cambiarlos.',
     reload: true,
   },
   'tenant.parent_not_found': {
@@ -1364,27 +1482,32 @@ const ENTRIES: Partial<Readonly<Record<MdmErrorCode, Entry>>> = {
     reload: true,
   },
   'tenant.branch.code_conflict': {
-    message: 'Un establecimiento de la organización tiene el código de otra sede propia del inquilino. No se desvinculó nada.',
+    message: 'Un establecimiento del socio de negocio tiene el código de otra sede propia del inquilino. No se desvinculó nada.',
     hint: 'Cambia el código de uno de los dos antes de desvincular.',
   },
   'common.not_found': {
-    message: ({ notFoundSubject = 'la organización' }) => `No encontramos ${notFoundSubject}. Puede que el enlace esté mal.`,
+    message: ({ notFoundSubject = 'el socio de negocio' }) => `No encontramos ${notFoundSubject}. Puede que el enlace esté mal.`,
     reload: true,
   },
   'precondition.failed': {
-    message: 'Otra persona cambió esta organización mientras editabas. Tus cambios siguen aquí.',
+    message: 'Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.',
   },
   'server.unexpected_error': {
     message: 'No pudimos completar la acción. No se guardó nada.',
     hint: 'Reintenta; si se repite, avisa a soporte con la hora.',
   },
-};
+} satisfies Partial<Readonly<Record<MdmErrorCode, Entry>>>;
+
+/** Códigos con microcopia propia: la contraparte inglesa (`problem-text-en.ts`) debe cubrirlos todos. */
+export type ProblemEntryCode = keyof typeof ES_ENTRIES;
+
+const ENTRIES = localized<Partial<Readonly<Record<MdmErrorCode, Entry>>>>({ es: ES_ENTRIES, en: EN_ENTRIES });
 
 /**
  * Códigos `validation.*` que llegan DENTRO de un `400` `validation.failed` (en `errors`) y no son de forma
  * (`*_required`, `*_too_long`, `*_invalid`: esos los reconoce `server-fields.ts`). Dicen qué regla se incumplió.
  */
-const VALIDATION_DETAIL: Readonly<Record<string, Entry>> = {
+const ES_VALIDATION_DETAIL = {
   'validation.field_not_allowed': PROGRAM_ERROR,
   'validation.ubigeo_requires_pe': {
     message: 'El ubigeo solo se informa en países que lo usan como código; hoy, Perú.',
@@ -1409,11 +1532,18 @@ const VALIDATION_DETAIL: Readonly<Record<string, Entry>> = {
   'validation.location_invalid': {
     message: 'Revisa la ubicación: latitud de -90 a 90, longitud de -180 a 180, hasta seis decimales, y radio de 10 a 5000 metros.',
   },
+  // Sitios (API-MDM-007). Los demás de forma acaban en `_invalid` o `_required`.
+  'validation.address_or_location': { message: 'Un establecimiento lleva su propia dirección o un sitio registrado, no las dos cosas.' },
+  'validation.external_system_not_allowed': { message: 'El sistema de origen solo va en los códigos de otro sistema.' },
   'validation.capacity_out_of_range': { message: 'La capacidad va de 1 a 99 contenedores.' },
   // Unidades de negocio y procedencia de los sistemas (PROP-MDM-006 §5.5 y §3.4).
   'validation.too_many_systems': { message: 'Una unidad de negocio usa como mucho 20 sistemas a la vez.', hint: 'Quita alguno.' },
   'validation.valid_to_required': { message: 'Escribe la fecha de fin: el rol Empresa del grupo tiene fecha de fin.' },
   'validation.valid_to_after_current_valid_to': { message: 'La fecha de término no puede ser posterior a la fecha de fin actual.' },
+  // RS-03 (API-MDM-006): la moneda y la zona salen de una lista, así que solo fallan si la lista cambió con el formulario abierto.
+  'validation.unknown_currency': { message: 'Una de las monedas ya no está en el catálogo o está repetida.', hint: 'Elige otra moneda.' },
+  'validation.unknown_time_zone': { message: 'Una de las zonas horarias no existe o está repetida.', hint: 'Elige otra zona horaria.' },
+  'validation.unknown_locale': { message: 'El formato regional no es válido.', hint: 'Escribe el idioma y el país, por ejemplo es-PE.' },
   'validation.origin_immutable': { message: 'La procedencia «De la suite» no cambia, y un sistema no pasa a ser de la suite al editarlo.' },
   'validation.business_unit_codes_too_many': { message: 'Puedes filtrar por hasta 10 unidades de negocio a la vez.', hint: 'Quita alguna.' },
 
@@ -1422,7 +1552,11 @@ const VALIDATION_DETAIL: Readonly<Record<string, Entry>> = {
     message: 'La fecha de inicio debe ser posterior a la del primario al que reemplaza.',
     hint: 'Elige una fecha de inicio más tarde.',
   },
-};
+} satisfies Readonly<Record<string, Entry>>;
+
+export type ValidationDetailCode = keyof typeof ES_VALIDATION_DETAIL;
+
+const VALIDATION_DETAIL = localized<Readonly<Record<string, Entry>>>({ es: ES_VALIDATION_DETAIL, en: EN_VALIDATION_DETAIL });
 
 /**
  * Códigos publicados que NO tienen texto propio a propósito, con el motivo. Los controles de la interfaz acotan
@@ -1433,6 +1567,9 @@ const VALIDATION_DETAIL: Readonly<Record<string, Entry>> = {
  */
 export const GENERIC_BY_DESIGN: Readonly<Record<string, string>> = {
   'validation.mdm_object_filter_incomplete': 'La pantalla envía tipo e identificador del objeto siempre juntos.',
+  'validation.location_identifier_filter_incomplete': 'La web busca los sitios por texto, que ya mira sus identificadores; no usa el filtro exacto (API-MDM-007).',
+  'validation.point_source_code_not_allowed': 'La web solo envía la fuente con un punto geocodificado, y ahí siempre (API-MDM-007 0.2.0).',
+  'validation.province_requires_place': 'La web nunca envía la provincia: la da el lugar elegido (API-MDM-002 0.34.0).',
   'validation.limit_out_of_range': 'El tamaño de página lo fija la interfaz dentro del rango.',
   'validation.filter_required': 'Cada pantalla de búsqueda espera a que haya un filtro antes de consultar (ADR-0283).',
   'validation.range_exceeded': 'Ninguna pantalla de MDM busca por rango de fechas; la interfaz las acota (ADR-0283).',
@@ -1443,26 +1580,30 @@ export const GENERIC_BY_DESIGN: Readonly<Record<string, string>> = {
   'validation.pagination_mode_conflict': 'La interfaz usa un solo modo de paginación y no mezcla cursor con páginas numeradas.',
   'validation.too_many_ids': 'La web no consulta lugares de llenado por lote (F-13): es una lectura para otros sistemas de la suite.',
   'validation.ids_required': 'La web no consulta lugares de llenado por lote (F-13): es una lectura para otros sistemas de la suite.',
-  'validation.tenant_name_with_party': 'El alta vinculada de «Inquilinos» no envía nombre: lo pone la organización (API-MDM-001 1.0.0 T-02).',
-  'validation.tenant_identifier_with_party': 'El alta vinculada de «Inquilinos» no envía identificador: lo pone la organización (T-02).',
+  'validation.tenant_name_with_party': 'El alta vinculada de «Inquilinos» no envía nombre: lo pone el socio de negocio (API-MDM-001 1.0.0 T-02).',
+  'validation.tenant_identifier_with_party': 'El alta vinculada de «Inquilinos» no envía identificador: lo pone el socio de negocio (T-02).',
 };
 
 /** Todos los códigos con texto propio en este módulo (la prueba de cobertura los cruza con los OpenAPI). */
-export const PROBLEM_TEXT_CODES: ReadonlySet<string> = new Set([...Object.keys(ENTRIES), ...Object.keys(VALIDATION_DETAIL)]);
+export const PROBLEM_TEXT_CODES: ReadonlySet<string> = new Set([...Object.keys(ES_ENTRIES), ...Object.keys(ES_VALIDATION_DETAIL)]);
 
-const NETWORK: ProblemText = {
+const ES_NETWORK: ProblemText = {
   message: 'No hay conexión con el servidor. No se guardó nada.',
   hint: 'Reintenta.',
   reload: false,
 };
-const UNEXPECTED: ProblemText = {
+const ES_UNEXPECTED: ProblemText = {
   message: 'No pudimos completar la acción. No se guardó nada.',
   hint: 'Reintenta; si se repite, avisa a soporte con la hora.',
   reload: false,
 };
 
+const networkText = (): ProblemText => (getLocale() === 'en' ? EN_NETWORK : ES_NETWORK);
+const unexpectedText = (): ProblemText => (getLocale() === 'en' ? EN_UNEXPECTED : ES_UNEXPECTED);
+
 /** 429 del gateway (G-977): no se perdió nada; se dice cuánto esperar si el gateway lo indicó. */
 function throttledText(retryAfterSeconds: number | null): ProblemText {
+  if (getLocale() === 'en') return enThrottledText(retryAfterSeconds);
   return {
     message: 'Hay demasiadas solicitudes en este momento. No se guardó nada.',
     hint: retryAfterSeconds === null ? 'Espera unos segundos y reintenta.' : `Espera ${String(retryAfterSeconds)} s y reintenta.`,
@@ -1479,7 +1620,7 @@ function validationDetail(problem: NonNullable<ReturnType<typeof problemFrom>>):
 
 /** Fallos de transporte (red o límite del gateway): no son respuestas del contrato. */
 function transportText(error: unknown): ProblemText | null {
-  if (error instanceof MdmNetworkError) return NETWORK;
+  if (error instanceof MdmNetworkError) return networkText();
   return error instanceof GatewayThrottledError ? throttledText(error.retryAfterSeconds) : null;
 }
 
@@ -1503,7 +1644,7 @@ export function problemText(error: unknown, context: ProblemContext = {}): Probl
   if (transport !== null) return transport;
   const problem = problemFrom(error);
   const entry = entryOf(problem);
-  if (entry === undefined) return apiDetailText(problem) ?? UNEXPECTED;
+  if (entry === undefined) return apiDetailText(problem) ?? unexpectedText();
   return {
     message: typeof entry.message === 'string' ? entry.message : entry.message(context),
     hint: typeof entry.hint === 'function' ? entry.hint(context) : (entry.hint ?? null),

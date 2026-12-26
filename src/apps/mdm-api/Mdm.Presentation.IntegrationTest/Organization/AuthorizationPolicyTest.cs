@@ -13,6 +13,21 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string TenantUrl = "/api/v1/tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11";
     private const string BranchUrl = TenantUrl + "/branches/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c12";
 
+    private const string RegionUrl = "/api/v1/catalogs/regional-settings/PE";
+
+    private const string PlacesUrl = "/api/v1/geo/places";
+    private const string PlaceUrl = PlacesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c13";
+
+    private const string TradeUrl = "/api/v1/geo/trade-locations";
+    private const string NameSuffix = "/names/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c15/expire";
+    private const string SuccessionsUrl = "/api/v1/geo/successions";
+    private const string SuccessionUrl = SuccessionsUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c16";
+    private const string ResolveUrl = SuccessionUrl + "/affected-addresses/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c17/resolve";
+    private const string ZonesUrl = "/api/v1/geo/postal-zones";
+    private const string ZoneUrl = ZonesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c18";
+    private const string ImportsUrl = "/api/v1/geo/imports";
+    private const string ImportUrl = ImportsUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c14";
+
     private readonly SmokeApiFactory _factory;
 
     public AuthorizationPolicyTest(SmokeApiFactory factory)
@@ -36,6 +51,46 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "POST", BranchUrl + "/deactivate", TestJwtIssuer.LifecycleScope },
         { "POST", BranchUrl + "/reactivate", TestJwtIssuer.LifecycleScope },
         { "DELETE", BranchUrl, TestJwtIssuer.LifecycleScope },
+        { "GET", "/api/v1/geo/countries", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/geo/countries/PE", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/geo/countries/PE/territorial-schema", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/geo/countries/PE/address-format", TestJwtIssuer.GeographyReadScope },
+        { "GET", PlacesUrl + "?countryCode=PE", TestJwtIssuer.GeographyReadScope },
+        { "GET", PlacesUrl + "/resolve?value=15", TestJwtIssuer.GeographyReadScope },
+        { "GET", PlaceUrl, TestJwtIssuer.GeographyReadScope },
+        { "GET", PlaceUrl + "/names", TestJwtIssuer.GeographyReadScope },
+        { "GET", PlaceUrl + "/codes", TestJwtIssuer.GeographyReadScope },
+        { "GET", TradeUrl + "?countryCode=PE", TestJwtIssuer.GeographyReadScope },
+        { "GET", TradeUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c13", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/internal/trade-locations/PECLL", TestJwtIssuer.GeographyReadScope },
+        { "GET", ImportsUrl + "?sourceCode=UNECE", TestJwtIssuer.GeographyReadScope },
+        { "GET", ImportUrl, TestJwtIssuer.GeographyReadScope },
+        { "GET", ImportUrl + "/diffs", TestJwtIssuer.GeographyReadScope },
+        { "POST", ImportsUrl, TestJwtIssuer.GeographyMaintainScope },
+        { "POST", ImportUrl + "/diff-decisions", TestJwtIssuer.GeographyApproveScope },
+        { "POST", ImportUrl + "/approve", TestJwtIssuer.GeographyApproveScope },
+        { "POST", ImportUrl + "/reject", TestJwtIssuer.GeographyApproveScope },
+        { "PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + "/names", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + NameSuffix, TestJwtIssuer.GeographyMaintainScope },
+        { "GET", SuccessionsUrl + "?status=Proposed", TestJwtIssuer.GeographyReadScope },
+        { "GET", SuccessionUrl, TestJwtIssuer.GeographyReadScope },
+        { "GET", SuccessionUrl + "/affected-addresses", TestJwtIssuer.GeographyReadScope },
+        { "POST", SuccessionsUrl, TestJwtIssuer.GeographyMaintainScope },
+        { "POST", SuccessionUrl + "/approve", TestJwtIssuer.GeographyApproveScope },
+        { "POST", SuccessionUrl + "/reject", TestJwtIssuer.GeographyApproveScope },
+        { "POST", SuccessionUrl + "/participants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c14/retry", TestJwtIssuer.GeographyApproveScope },
+        { "POST", ResolveUrl, TestJwtIssuer.UpdateScope },
+        { "GET", ZonesUrl + "?countryCode=PE", TestJwtIssuer.GeographyReadScope },
+        { "GET", ZoneUrl, TestJwtIssuer.GeographyReadScope },
+        { "POST", ZonesUrl, TestJwtIssuer.GeographyMaintainScope },
+        { "PUT", ZoneUrl + "/places", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", ZoneUrl + "/expire", TestJwtIssuer.GeographyMaintainScope },
+        { "GET", "/api/v1/catalogs/regional-settings", TestJwtIssuer.RegionalReadScope },
+        { "GET", RegionUrl, TestJwtIssuer.RegionalReadScope },
+        { "PUT", RegionUrl, TestJwtIssuer.RegionalApproveScope },
+        { "GET", "/api/v1/catalogs/currencies", TestJwtIssuer.RegionalReadScope },
+        { "GET", "/api/v1/catalogs/units-of-measure", TestJwtIssuer.ServicesReadScope },
     };
 
     [Theory]
@@ -63,10 +118,27 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [MemberData(nameof(Operaciones))]
     public async Task Con_el_scope_y_el_tenant_pasa_la_autorizacion(string method, string url, string required)
     {
-        using var response = await SendAsync(method, url, new Principal(required));
+        // Lo de la plataforma solo lo cambia el tenant interno (D-069); lo demás, cualquiera.
+        var tenant = method != "GET" && (url == RegionUrl || (url != ResolveUrl && url.StartsWith("/api/v1/geo/", StringComparison.Ordinal))) ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
+        using var response = await SendAsync(method, url, new Principal(required, tenant.ToString()));
 
         // Pasa la autorización: lo que responda después (200, 404, 428, 400) ya no es 401 ni 403.
         response.StatusCode.Should().NotBe(HttpStatusCode.Forbidden).And.NotBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
+    [InlineData("PUT", RegionUrl, TestJwtIssuer.RegionalApproveScope)]
+    [InlineData("POST", ImportsUrl, TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", ImportUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
+    [InlineData("PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", SuccessionsUrl, TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", SuccessionUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
+    [InlineData("POST", ZonesUrl, TestJwtIssuer.GeographyMaintainScope)]
+    public async Task Un_tenant_cliente_no_cambia_un_dato_de_la_plataforma_aunque_tenga_el_scope(string method, string url, string scope)
+    {
+        using var response = await SendAsync(method, url, new Principal(scope));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     private async Task<HttpResponseMessage> SendAsync(string method, string url, Principal principal)

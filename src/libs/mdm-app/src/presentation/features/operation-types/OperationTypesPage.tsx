@@ -23,7 +23,7 @@ const TABS = ['types', 'regimes'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_PATH: Readonly<Record<Tab, string>> = { types: OPERATION_TYPES_PATH, regimes: OPERATION_REGIMES_PATH };
-const TAB_LABEL: Readonly<Record<Tab, string>> = { types: T.typesTab, regimes: T.regimesTab };
+const tabLabel = (): Readonly<Record<Tab, string>> => ({ types: T.typesTab, regimes: T.regimesTab });
 const BASE_ID = 'mdm-tipos-de-operacion';
 
 function tabOfSegment(segment: string | undefined): Tab | null {
@@ -55,15 +55,15 @@ export function OperationTypesPage() {
   const canValidate = canMaintain && session.can('logistics.approve');
   const regimeLabel = (regime: OperationRegime): string => `${regime.name} · ${AXIS_LABEL[axisOf(regime.axis)]} · ${countryName(regime.countryCode)}`;
 
-  if (tab === null) return <NotFound message="La dirección que abriste no existe en MDM." />;
+  if (tab === null) return <NotFound message={T.notFound} />;
 
   return (
     // Patrón de listado de la suite (UI-SUITE-001 §4.2, PS-02).
     <ListPage header={<PageHeader title={T.title} help={MDM_PAGE_HELP.operationTypes} />}>
-      <Tabs label={T.tabs} baseId={BASE_ID} value={tab} onChange={(id) => void navigate(TAB_PATH[id === 'regimes' ? 'regimes' : 'types'], { replace: true })} items={TABS.map((id) => ({ id, label: TAB_LABEL[id] }))} />
+      <Tabs label={T.tabs} baseId={BASE_ID} value={tab} onChange={(id) => void navigate(TAB_PATH[id === 'regimes' ? 'regimes' : 'types'], { replace: true })} items={TABS.map((id) => ({ id, label: tabLabel()[id] }))} />
       <div role="tabpanel" id={panelId(BASE_ID)} aria-labelledby={tabId(BASE_ID, tab)} className="flex flex-col gap-6 pt-4">
         <h2 ref={heading} tabIndex={-1} className="sr-only">
-          {TAB_LABEL[tab]}
+          {tabLabel()[tab]}
         </h2>
         {tab === 'types' ? (
           <OperationTypesTab

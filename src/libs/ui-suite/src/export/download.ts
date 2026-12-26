@@ -1,4 +1,3 @@
-import { nowInLima } from '../dates.ts';
 import { EXPORT_MIME_TYPE, type ExportFormat } from './table-export.ts';
 
 /**
@@ -21,10 +20,10 @@ export function downloadFile(content: Blob | Uint8Array | string, fileName: stri
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** `bandeja-expedientes-20261021-1430.xlsx`: base, fecha y hora de Lima y la extensión del formato. */
+/** `bandeja-expedientes-20261021-1430.xlsx`: base, fecha y hora del navegador y la extensión del formato. */
 export function exportFileName(base: string, format: ExportFormat, now: Date = new Date()): string {
-  const { date, time } = nowInLima(now);
-  return `${base}-${date.replaceAll('-', '')}-${time.replace(':', '')}.${format}`;
+  const part = (value: number): string => String(value).padStart(2, '0');
+  return `${base}-${String(now.getFullYear())}${part(now.getMonth() + 1)}${part(now.getDate())}-${part(now.getHours())}${part(now.getMinutes())}.${format}`;
 }
 
 /** El tipo de contenido de cada formato, para `downloadFile`. */

@@ -34,7 +34,7 @@ import { taxCatalogQueries, useTaxCatalogCache, type TaxCatalogCache } from '../
 import { isDetraction, isShownByDefault, taxCatalogState, toggleOf, type TaxCatalogKind, type TaxCatalogRow, type TaxCatalogToggle } from '../../../domain/tax-catalog-form.ts';
 import { sortCountries } from '../../common/CountrySelect.tsx';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { StatusTag } from '../../common/StatusTag.tsx';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { MDM_TITLE_SUFFIX, SERVICES_PATH } from '../../mdm-roots.ts';
@@ -61,7 +61,7 @@ type OpenDialog =
 
 type RowCommand = 'edit' | TaxCatalogToggle;
 
-const TOGGLE_LABEL: Readonly<Record<TaxCatalogToggle, string>> = { activate: T.activate, reactivate: T.reactivate, deactivate: T.deactivate };
+const toggleLabel = (): Readonly<Record<TaxCatalogToggle, string>> => ({ activate: T.activate, reactivate: T.reactivate, deactivate: T.deactivate });
 
 function menuSelector(code: string): string {
   return `[data-tax-catalog-menu="${code}"] button[aria-haspopup="menu"]`;
@@ -104,7 +104,7 @@ function RowMenu({ row, onCommand }: { readonly row: TaxCatalogRow; readonly onC
   const toggle = toggleOf(row);
   const items: MenuItem[] = [
     { id: 'edit', label: T.edit, onSelect: () => onCommand('edit', row) },
-    { id: toggle, label: TOGGLE_LABEL[toggle], onSelect: () => onCommand(toggle, row) },
+    { id: toggle, label: toggleLabel()[toggle], onSelect: () => onCommand(toggle, row) },
   ];
   return (
     <div data-tax-catalog-menu={row.code}>
@@ -326,7 +326,7 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey={`mdm.recientes.${kind}`}
@@ -339,7 +339,7 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
           <Switch label={T.showInactive} description={T.showInactiveHelp} active={showInactive} onChange={setShowInactive} />
         </>
       }
-      notices={countries.isError ? <LoadError subject="países" error={countries.error} onRetry={() => void countries.refetch()} /> : undefined}
+      notices={countries.isError ? <LoadError subject={T.countriesSubject} error={countries.error} onRetry={() => void countries.refetch()} /> : undefined}
     >
       <div className="h-1">{catalog.isFetching && <LoadingBar subject={texts.loading} />}</div>
       {content()}

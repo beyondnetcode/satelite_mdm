@@ -2,6 +2,8 @@ import { useId } from 'react';
 import { Icon } from './Icon.tsx';
 import { RequiredMark } from './Fields.tsx';
 import { joinClasses } from './join-classes.ts';
+import { UI_TEXTS } from './ui-texts.ts';
+import { RadioControl } from './selection-control.tsx';
 
 interface YesNoFieldProps {
   /** La pregunta completa: es la leyenda del grupo. */
@@ -31,13 +33,13 @@ interface YesNoFieldProps {
 }
 
 const OPTIONS = [
-  { value: 'SI', text: 'Sí' },
-  { value: 'NO', text: 'No' },
+  { value: 'SI', text: () => UI_TEXTS.yes },
+  { value: 'NO', text: () => UI_TEXTS.no },
 ] as const;
 
 /**
  * Pregunta de respuesta Sí o No (US-SIL-001: «¿El cliente requiere servicio de transporte?»). Dos botones de
- * opción nativos en un `fieldset` con leyenda, con la anatomía del grupo «Tema»: flechas para moverse,
+ * opción nativos con la anatomía de M3 (`RadioControl`, G-365) en un `fieldset` con leyenda, con la anatomía del grupo «Tema»: flechas para moverse,
  * `Espacio` elige. No hay valor por defecto: hasta que la persona responde, ninguno está marcado.
  */
 export function YesNoField({ label, name, defaultValue = '', required = false, error, help, fieldId, className, onValueChange, ...disclosure }: YesNoFieldProps) {
@@ -61,17 +63,17 @@ export function YesNoField({ label, name, defaultValue = '', required = false, e
             key={option.value}
             className="state-layer flex min-h-12 min-w-24 flex-1 cursor-pointer items-center gap-3 rounded-sm px-3 text-body-large text-on-surface has-checked:bg-secondary-container has-checked:text-on-secondary-container"
           >
-            <input
+            <RadioControl
+              halo={false}
+              invalid={hasError}
               id={index === 0 ? id : undefined}
-              type="radio"
               name={name}
               value={option.value}
               defaultChecked={defaultValue === option.value}
               required={required}
               onChange={onValueChange === undefined ? undefined : (event) => onValueChange(event.target.value)}
-              className="size-5 shrink-0 cursor-pointer accent-primary"
             />
-            {option.text}
+            {option.text()}
           </label>
         ))}
       </div>

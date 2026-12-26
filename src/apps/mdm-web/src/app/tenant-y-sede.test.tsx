@@ -1,5 +1,5 @@
 import type { SignInTenant } from '@suite/contracts';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -32,7 +32,7 @@ async function signInWith(user: ReturnType<typeof userEvent.setup>, fullName: st
   await user.click(screen.getByRole('menuitem', { name: new RegExp(`Usar a ${fullName}`, 'u') }));
 }
 
-/** La organización llega del lanzador de la suite por la URL (`?tenant=`) y la sede se elige dentro de MDM (D-056). */
+/** La organización llega del lanzador de la suite por la URL (`?tenant=`); MDM no pide sede (D-059). */
 describe('organización desde el lanzador de la suite', () => {
   beforeEach(() => {
     globalThis.sessionStorage.clear();
@@ -106,7 +106,7 @@ describe('organización desde el lanzador de la suite', () => {
   });
 });
 
-describe('sede dentro de MDM', () => {
+describe('MDM no pide sede: se segmenta solo por tenant (D-059)', () => {
   beforeEach(() => {
     globalThis.sessionStorage.clear();
     globalThis.localStorage.clear();
@@ -115,72 +115,33 @@ describe('sede dentro de MDM', () => {
     globalThis.history.replaceState(null, '', '/');
   });
 
-  it('con una sola sede no se pregunta: se entra directo a ella', async () => {
-    globalThis.history.replaceState(null, '', '/acceso');
-    const user = userEvent.setup();
-    render(<App />);
-
-    await signInWith(user, 'Carlos Vega');
-    expect(screen.queryByRole('combobox', { name: /Sede/u })).not.toBeInTheDocument();
-  });
-
-  it('con varias sedes se elige con cuál entrar', async () => {
+  it('el acceso no pregunta la sede y entra con un perfil de todo el tenant', async () => {
     globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol?tenant=DOUKAST');
     const user = userEvent.setup();
     render(<App />);
 
     await screen.findByRole('heading', { level: 1, name: 'Inicia sesión' });
     await signInWith(user, 'Andrés Cárdenas');
-    const site = screen.getByRole('combobox', { name: /Sede/u });
-    expect(site).toHaveValue('Callao');
-    await user.selectOptions(site, 'Piura');
+    expect(screen.queryByRole('combobox', { name: /Sede/u })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' }, { timeout: 5000 })).toBeInTheDocument();
     const session = readSession(globalThis.sessionStorage);
-    expect(session?.currentSite).toBe('Piura');
-    expect(session?.currentProfileBySystem.MDM).toBe('admin.plataforma:MDM:PIURA');
-  });
-
-  it('cambia la sede desde «Tu sesión» de la cabecera y vuelve a montar MDM con el perfil nuevo', async () => {
-    storeSession('admin.plataforma', DOUKAST);
-    globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol');
-    const user = userEvent.setup();
-    render(<App />);
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' }, { timeout: 5000 })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cuenta de Andrés Cárdenas' }));
-    expect(screen.getByText(/Doukast Digital & Logistics S\.A\.C\. \(DOUKAST\)/u)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Cambiar sede de trabajo' }));
-
-    const dialog = await screen.findByRole('dialog', { name: 'Elige tu perfil de MDM' });
-    await user.click(within(dialog).getByRole('radio', { name: /Piura/u }));
-    await user.click(within(dialog).getByRole('button', { name: 'Cambiar' }));
-
-    await waitFor(() => expect(readSession(globalThis.sessionStorage)?.currentSite).toBe('Piura'));
-    expect(readSession(globalThis.sessionStorage)?.currentProfileBySystem.MDM).toBe('admin.plataforma:MDM:PIURA');
-    expect(await screen.findByText(/Ahora trabajas en MDM como .*Piura/u)).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(session?.currentSite).toBeNull();
+    expect(session?.currentProfileBySystem.MDM).toBe('admin.plataforma:MDM');
   });
 });
 
-describe('sesión con varias sedes', () => {
-  it('concede un perfil de MDM por sede y siempre deja una vigente', () => {
+describe('sesión de prueba', () => {
+  it('concede un único perfil de MDM sin sede, para todo el tenant', () => {
     const admin = testUser('admin.plataforma');
     const session = createMdmSession(admin, DOUKAST, Date.parse('2026-12-16T08:00:00-05:00'));
-    expect(session.profiles.map((profile) => profile.profileId)).toEqual(['admin.plataforma:MDM:CALLAO', 'admin.plataforma:MDM:PIURA']);
-    // Alineado con la suite (G-664): analista de datos maestros en las dos sedes.
-    expect(session.profiles.every((profile) => profile.role === 'ANALISTA_DATOS_MAESTROS')).toBe(true);
+    expect(session.profiles).toEqual([{ profileId: 'admin.plataforma:MDM', system: 'MDM', role: 'ANALISTA_DATOS_MAESTROS', site: null }]);
     expect(session.tenant).toEqual(DOUKAST);
-    expect(session.currentSite).toBe('Callao');
-
-    const inPiura = withCurrentProfile(session, 'admin.plataforma:MDM:PIURA');
-    expect(inPiura?.currentSite).toBe('Piura');
-    expect(inPiura?.currentProfileBySystem.MDM).toBe('admin.plataforma:MDM:PIURA');
-    // Un perfil ajeno no cambia nada.
-    expect(withCurrentProfile(session, 'rosa.medina:MDM:CALLAO')).toBeNull();
-    // Una sede que no es suya no se concede: se entra a la primera.
-    expect(createMdmSession(testUser('rosa.medina'), DOUKAST, Date.now(), 'Piura').currentSite).toBe('Callao');
+    expect(session.currentSite).toBeNull();
+    // Su único perfil sigue valiendo como vigente; uno ajeno no cambia nada.
+    expect(withCurrentProfile(session, 'admin.plataforma:MDM')?.currentProfileBySystem.MDM).toBe('admin.plataforma:MDM');
+    expect(withCurrentProfile(session, 'rosa.medina:MDM')).toBeNull();
   });
 
   it('lee el tenant de la URL sin distinguir mayúsculas e ignora el desconocido', () => {
@@ -264,6 +225,8 @@ describe('usuarios de prueba por tenant', () => {
     expect(testUsersOf('ACME').map((person) => person.id)).toEqual(['monica.aguilar', 'fernando.rivas', 'veronica.llanos']);
     expect(testUsersOf('GLORIA').map((person) => person.id)).toEqual(['elena.castro', 'miguel.flores', 'martin.quispe']);
     expect(testUsersOf('RANSA').map((person) => person.id)).toEqual(['natalia.cruz']);
-    expect(testUser('fernando.rivas')).toMatchObject({ initials: 'FR', role: 'CONSULTOR', sites: ['Piura'] });
+    expect(testUser('fernando.rivas')).toMatchObject({ initials: 'FR', role: 'CONSULTOR' });
+    // Sin sedes: el perfil de MDM vale en todo el tenant (D-059).
+    expect(MDM_TEST_USERS.some((person) => 'sites' in person)).toBe(false);
   });
 });

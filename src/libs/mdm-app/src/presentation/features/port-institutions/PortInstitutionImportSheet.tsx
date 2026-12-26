@@ -219,7 +219,7 @@ export function PortInstitutionImportSheet({ cache, onClose }: Props) {
         <div className="flex flex-col gap-1">
           <label htmlFor={fileId} className="text-title-small text-on-surface">
             {T.file}
-            <span aria-hidden="true"> *</span> <span className="sr-only">(obligatorio)</span>
+            <span aria-hidden="true"> *</span> <span className="sr-only">{T.required}</span>
           </label>
           <input
             id={fileId}

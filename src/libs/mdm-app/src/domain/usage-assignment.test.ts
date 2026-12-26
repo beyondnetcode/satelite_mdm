@@ -65,7 +65,7 @@ function assignment(overrides: Partial<ServiceUsageAssignmentSearchItem>): Servi
 }
 
 describe('empresas que se ofrecen para una unidad', () => {
-  it('vigentes y programadas de organizaciones activas, por nombre; nunca vencidas, terminadas, anuladas ni de suspendidas', () => {
+  it('vigentes y programadas de socios de negocio activos, por nombre; nunca vencidas, terminadas, anuladas ni de suspendidas', () => {
     const choices = companyChoices(
       [
         unit({ id: 'b', partyLegalName: 'UNILOG S.A.C.', partyCode: 'UNILOG', validFrom: '2027-01-01' }),

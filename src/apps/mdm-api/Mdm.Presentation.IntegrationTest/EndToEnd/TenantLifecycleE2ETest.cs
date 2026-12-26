@@ -95,7 +95,26 @@ public sealed class TenantLifecycleE2ETest(MdmApiFixture fixture) : EndToEndTest
         var trail = await AuditTrailOfAsync(org);
         trail.Select(a => (a.Action, a.Reason)).Should().Equal(
             ("tenant.created", null), ("tenant.suspended", "mantenimiento"), ("tenant.activated", null));
-        trail.Should().OnlyContain(a => a.OwnerTenantId == TestJwtIssuer.TenantA && a.ActorId == "usuario-de-prueba");
+        trail.Should().OnlyContain(a => a.TenantId == TestJwtIssuer.TenantA && a.ActorId == "usuario-de-prueba");
+    }
+
+    [Fact]
+    public async Task El_motivo_de_reactivar_y_archivar_la_organizacion_queda_recortado_en_la_pista_de_auditoria()
+    {
+        RequireApi();
+        var org = await CreateTenantAsync();
+
+        await ActAsync(org, new Step(HttpMethod.Post, "/suspend"));
+        await ActAsync(org, new Step(HttpMethod.Post, "/activate", new { reason = "  deuda saldada  " }));
+        await ActAsync(org, new Step(HttpMethod.Delete, string.Empty, new { reason = "fusión con la matriz" }));
+
+        (await StatusOfAsync(org)).Should().Be("Archived");
+        var trail = await AuditTrailOfAsync(org);
+        trail.Select(a => (a.Action, a.Reason)).Should().Equal(
+            ("tenant.created", null),
+            ("tenant.suspended", null),
+            ("tenant.activated", "deuda saldada"),
+            ("tenant.archived", "fusión con la matriz"));
     }
 
     [Fact]

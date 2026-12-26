@@ -61,13 +61,13 @@ describe.skipIf(!API_PRESENT)('paridad de límites: dominio C# contra contratos 
   const scheme = source(DOMAIN, 'Parties/IdentifierSchemes/IdentifierScheme.cs');
 
   const pairs: ReadonlyArray<readonly [string, number, number]> = [
-    ['Name.MaxLength = NAME_MAX (nombre de organización)', name, NAME_MAX],
+    ['Name.MaxLength = NAME_MAX (nombre de socio de negocio)', name, NAME_MAX],
     ['Name.MaxLength = ROLE_TYPE_NAME_MAX', name, ROLE_TYPE_NAME_MAX],
     ['Name.MaxLength = EXTERNAL_SYSTEM_NAME_MAX', name, EXTERNAL_SYSTEM_NAME_MAX],
     ['Name.MaxLength = IDENTIFIER_SCHEME_NAME_MAX', name, IDENTIFIER_SCHEME_NAME_MAX],
     ['IssuingAuthority = IDENTIFIER_SCHEME_AUTHORITY_MAX', name, IDENTIFIER_SCHEME_AUTHORITY_MAX],
     ['FormatHint = IDENTIFIER_SCHEME_HINT_MAX', name, IDENTIFIER_SCHEME_HINT_MAX],
-    ['Code.MaxLength = CODE_MAX (código de organización)', code, CODE_MAX],
+    ['Code.MaxLength = CODE_MAX (código de socio de negocio)', code, CODE_MAX],
     ['Description.MaxLength = ROLE_TYPE_DESCRIPTION_MAX', description, ROLE_TYPE_DESCRIPTION_MAX],
     ['Description.MaxLength = EXTERNAL_SYSTEM_DESCRIPTION_MAX', description, EXTERNAL_SYSTEM_DESCRIPTION_MAX],
     ['ExternalObjectKey.KeyMaxLength = EXTERNAL_KEY_MAX', constantOf(links, 'ExternalObjectKey', 'KeyMaxLength'), EXTERNAL_KEY_MAX],
@@ -107,7 +107,7 @@ describe.skipIf(!API_PRESENT)('paridad de reglas: dominio C# contra contratos y 
   it('el código de establecimiento de SUNAT son cuatro dígitos en la API y en el formulario', () => {
     const commands = source(APPLICATION, 'Parties/Commands/EstablishmentCommands.cs');
     expect(commands).toContain('v.Length == 4 && v.All(char.IsAsciiDigit)');
-    const rules = establishmentRulesFor([], null, false);
+    const rules = establishmentRulesFor([], null, { countryHasLadder: false, requiredFields: [] });
     for (const [value, valid] of [['0001', true], ['001', false], ['00012', false], ['00a1', false]] as const) {
       const issues = validateEstablishmentDraft({ ...emptyEstablishmentDraft(), taxEstablishmentCode: value }, rules);
       expect('taxEstablishmentCode' in issues, value).toBe(!valid);

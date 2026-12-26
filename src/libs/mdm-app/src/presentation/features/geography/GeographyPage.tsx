@@ -1,5 +1,6 @@
 import { ListPage, ListSearchBar, LoadError, LoadingBar, useDocumentTitle, useWindowSizeClass } from '@suite/ui';
 import { PageHeader } from '@suite/header';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useCallback, useRef, useState } from 'react';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { EMPTY_GEOGRAPHY_SEARCH, geographyOptionsCount } from '../../../domain/geography-search.ts';
@@ -17,9 +18,10 @@ import { NewPlaceSheet } from './NewPlaceSheet.tsx';
 import { GEOGRAPHY_LIST_TEXTS as T } from './texts.ts';
 
 export function GeographyPage() {
-  useDocumentTitle('Geografía', MDM_TITLE_SUFFIX);
+  useDocumentTitle(T.title, MDM_TITLE_SUFFIX);
   const session = useMdmSession();
   const size = useWindowSizeClass();
+  const inApi = useInPartyApiArea();
   const [showNewPlace, setShowNewPlace] = useState(false);
   const [showNewCountry, setShowNewCountry] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -38,13 +40,14 @@ export function GeographyPage() {
     <ListPage
       header={
         <PageHeader
-          title="Geografía"
+          title={T.title}
           help={MDM_PAGE_HELP.geography}
           titleRef={heading}
           actions={
             <GeographyActions
-              canApprove={session.can('geography.approve')}
-              canMaintain={session.can('geography.maintain')}
+              // `mdm-api` aún no registra países ni lugares a mano (G-767).
+              canApprove={!inApi && session.can('geography.approve')}
+              canMaintain={!inApi && session.can('geography.maintain')}
               onNewCountry={() => setShowNewCountry(true)}
               onNewPlace={() => setShowNewPlace(true)}
             />
@@ -53,11 +56,11 @@ export function GeographyPage() {
       }
       search={
         <ListSearchBar
-          label="Buscar por ubigeo, UN/LOCODE, código ISO o nombre"
+          label={T.searchLabel}
           value={filters.query.name ?? ''}
           maxLength={100}
           recentKey="mdm.recientes.geografia"
-          textLabel={(text) => `Buscar nombre «${text}»`}
+          textLabel={(text) => T.searchName(text)}
           // Un nombre de un solo carácter no se busca: la barra lo rechaza (D-051) y la lista que ya estaba sigue.
           validate={(name) => (name.length < MIN_NAME ? T.nameTooShort : null)}
           onSearch={(name) => filters.applyText({ name: name.length === 0 ? null : name, code: null })}
@@ -86,9 +89,9 @@ export function GeographyPage() {
           onClear={filters.clearAll}
         />
       }
-      notices={countries.isError && <LoadError subject="países" error={countries.error} onRetry={() => void countries.refetch()} />}
+      notices={countries.isError && <LoadError subject={T.countriesSubject} error={countries.error} onRetry={() => void countries.refetch()} />}
     >
-      <div className="h-1">{(places.isFetching || countries.isFetching) && <LoadingBar subject="Cargando lugares" />}</div>
+      <div className="h-1">{(places.isFetching || countries.isFetching) && <LoadingBar subject={T.loadingPlaces} />}</div>
       <PlaceResults idle={idle} noCountries={countries.data?.items.length === 0} result={places} size={size} onRetry={() => void places.refetch()} />
       {showNewPlace && <NewPlaceSheet onClose={() => setShowNewPlace(false)} />}
       {showNewCountry && <NewCountrySheet onClose={() => setShowNewCountry(false)} />}

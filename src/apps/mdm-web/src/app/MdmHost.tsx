@@ -1,7 +1,11 @@
-import { mdmModule } from "@mdm/app";
+import {
+  MdmGrantedScopesContext,
+  MdmPartyApiContext,
+  MdmTenantRegionContext,
+  mdmModule,
+} from "@mdm/app";
 import {
   currentProfileOf,
-  grantedWithSite,
   type SuiteSession,
   type SwitchOutcome,
   type SystemCode,
@@ -21,14 +25,15 @@ import {
 import { useSnackbar } from "@suite/ui";
 import { QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
-import { DraftPreviewBar } from "../studio/DraftPreviewBar.tsx";
 import { TenantTheme } from "../studio/TenantTheme.tsx";
 import { networkSettingsOf } from "../studio/tenant-configuration.ts";
 import { useTenantBranding } from "../studio/useTenantBranding.ts";
+import { useTenantRegion } from "../studio/useTenantRegion.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
-import { withCurrentProfile } from "../session/mdm-session.ts";
+import { GATEWAY_SESSION_ENABLED } from "../session/gateway-session.ts";
+import { mdmGrantedProfile, withCurrentProfile } from "../session/mdm-session.ts";
 import { useSession } from "../session/SessionContext.tsx";
-import { volverAlLanzador } from "../session/salida-al-lanzador.ts";
+import { volverALaSuite } from "../session/salida-al-lanzador.ts";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
@@ -117,13 +122,15 @@ interface MdmHostProps {
  * cambia el perfil vigente y vuelve a montar la entrada, y la cabecera ofrece el cambio en «Tu sesión».
  */
 export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
-  const { signOut, selectProfile } = useSession();
+  const { signOut, selectProfile, scopes } = useSession();
   const { show } = useSnackbar();
   const [choosingSite, setChoosingSite] = useState(false);
   // Toda la configuración es del tenant de la sesión (SaaS multi-tenant, D-053).
   const configuration = useTenantConfiguration(session.tenant);
-  // La marca también es del tenant de la sesión, nunca de uno elegido en pantalla (white labeling, D-054).
-  const branding = useTenantBranding(session.tenant);
+  // La marca también es del tenant de la sesión, nunca de uno elegido en pantalla; se edita en el Studio de la suite (D-054, D-063).
+  const brandKit = useTenantBranding(session.tenant);
+  // La región que el tenant eligió en el Studio de la suite (D-070): MDM solo la aplica.
+  const region = useTenantRegion(session.tenant.code);
   const [initialSearch] = useState(search);
   const network = configuration.resolved.network;
   const settings = useMemo(
@@ -145,10 +152,9 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   );
   const openSiteChooser = useCallback(() => setChoosingSite(true), []);
   const systems = useMemo(() => [system ?? mdmModule], [system]);
-  // Cerrar sesión cierra solo MDM y vuelve al lanzador de la suite que lo abrió; el cierre global es del shell (D-031 de SSM).
+  // Cerrar sesión cierra solo MDM y vuelve a la suite con su sesión viva; el cierre global es del shell (D-040 de SSM).
   const signOutToLauncher = useCallback(() => {
-    signOut();
-    volverAlLanzador();
+    void signOut().finally(volverALaSuite);
   }, [signOut]);
   const header = useMemo(
     () =>
@@ -169,9 +175,10 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   );
   const context = useMemo<SystemContext | null>(() => {
     const profile = currentProfileOf(session, "MDM");
-    // La sede la da `site` o, fuera del catálogo `SITES`, solo la sucursal (`siteRef`, D-952).
-    const granted = profile === null ? null : grantedWithSite(profile);
-    if (granted === null) return null;
+    // La sede la da `site` o, fuera del catálogo `SITES`, solo la sucursal (`siteRef`, D-952); sin ninguna, MDM entra igual
+    // como «Todas las sedes»: segmenta solo por tenant (decisión del propietario 2026-12-18).
+    if (profile === null) return null;
+    const granted = mdmGrantedProfile(profile);
     return {
       session,
       currentProfile:
@@ -183,22 +190,29 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
       networkSettings: settings,
       bffBase: configuration.resolved.node.baseUrl,
       configuration,
-      branding,
     };
-  }, [session, settings, configuration, branding, selectProfile, entryRole]);
+  }, [session, settings, configuration, selectProfile, entryRole]);
   if (context === null) {
     return (
       <p role="alert" className="p-8 text-body-large">
-        Tu sesión no tiene un perfil de MDM con sede.
+        Tu sesión no tiene un perfil de MDM.
       </p>
     );
   }
   const Entry = mdmModule.Entry;
   return (
-    <TenantTheme kit={branding.inUse}>
+    <TenantTheme kit={brandKit}>
       <HeaderThemeContext value={theme}>
         <SuiteHeaderContext value={header}>
-          <Entry key={context.currentProfile.profileId} context={context} />
+          {/* Con la sesión del gateway, los scopes que UMS concede acotan lo que el rol permite (G-163 de SSM). */}
+          <MdmGrantedScopesContext value={scopes}>
+            <MdmTenantRegionContext value={region}>
+              {/* Detrás del gateway está `mdm-api`: los socios de negocio son los reales (D-074). */}
+              <MdmPartyApiContext value={GATEWAY_SESSION_ENABLED}>
+                <Entry key={context.currentProfile.profileId} context={context} />
+              </MdmPartyApiContext>
+            </MdmTenantRegionContext>
+          </MdmGrantedScopesContext>
         </SuiteHeaderContext>
         {sites !== null && (
           <SitePickerDialog
@@ -223,9 +237,6 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
           />
         )}
       </HeaderThemeContext>
-      {branding.previewing && (
-        <DraftPreviewBar onExit={() => branding.setPreviewing(false)} />
-      )}
     </TenantTheme>
   );
 }

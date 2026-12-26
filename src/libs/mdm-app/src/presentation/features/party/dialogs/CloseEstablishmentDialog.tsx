@@ -3,6 +3,7 @@ import { InlineNotice, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../../application/party-api.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
@@ -30,7 +31,7 @@ export function CloseEstablishmentDialog({ party, establishment, cache, onClose 
   const { role } = useMdmSession();
   const loaded = useLoadedVersion(party.version, cache);
   const saved = useRef(false);
-  const references = useQuery(mdmQueries.establishmentReferences(gateway, role, party.id, establishment.id));
+  const references = useQuery({ ...mdmQueries.establishmentReferences(gateway, role, party.id, establishment.id), enabled: !useInPartyApiArea() });
   const linked = linkedCount(references.data?.items ?? []);
   const principal = establishment.isPrincipal && establishment.isActive;
   const prerequisites = [...(principal ? [T.closePrincipal] : []), ...(linked > 0 ? [T.closeReferences(linked)] : [])];

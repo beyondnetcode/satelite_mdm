@@ -8,7 +8,6 @@ import type {
   PlaceStatus,
   PlaceType,
   Source,
-  SuccessionRef,
   TerritorialSchema,
   TradeFunction,
   TradeLocationInfo,
@@ -54,7 +53,6 @@ export interface GeoPlaceRecord extends GeoAuditRecord {
   readonly codes: GeoCodeRecord[];
   geoReference: GeoReference | null;
   tradeLocation: TradeLocationInfo | null;
-  readonly successions: SuccessionRef[];
   readonly license: LicenseInfo;
 }
 

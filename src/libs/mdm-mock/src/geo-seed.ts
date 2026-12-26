@@ -113,7 +113,6 @@ function place(
     names: [name(sequence, fields.officialName, 'es', codes[0]?.source.code ?? 'INEI')],
     codes: [...codes],
     geoReference: null,
-    successions: [],
     license: { redistribution: codes.every((item) => item.license.redistribution !== 'InternalOnly') ? 'Redistributable' : 'InternalOnly', attributionText: null },
     createdAt: LOADED_AT,
     createdBy: ACTOR,

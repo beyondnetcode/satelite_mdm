@@ -17,7 +17,7 @@ import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCod
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { RoleStatusTag } from './RoleStatusTag.tsx';
 import { hasEnabledItem, rowMenuItems, type Availability } from './row-menu.ts';
-import { ROLE_TEXTS as T } from './texts.ts';
+import { ROLE_TEXTS as T, SECTION_TEXTS } from './texts.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 
 interface Props {
@@ -43,13 +43,27 @@ export function roleTypeLabel(role: Pick<PartyRole, 'roleTypeCode'>, roleNames: 
   return T.typeName(roleNames[role.roleTypeCode] ?? role.roleTypeCode);
 }
 
+/** Para quién vale el rol (D-074): el código de la empresa del grupo, o todas. */
+function scopeText(role: PartyRole): string {
+  return role.companyPartyId === null ? T.allCompanies : (role.companyParty?.code ?? role.companyPartyId);
+}
+
+/** «Cliente · UNILOG»: distingue dos roles del mismo tipo para empresas distintas. */
+export function scopedRoleLabel(role: PartyRole, roleNames: RoleNames): string {
+  const name = roleTypeLabel(role, roleNames);
+  return role.companyPartyId === null ? name : `${name} · ${scopeText(role)}`;
+}
+
+/** Solo hay columna «Para» si algún rol es de una empresa: con todos para todas no dice nada. */
+const hasScopedRole = (roles: readonly PartyRole[]): boolean => roles.some((role) => role.companyPartyId !== null);
+
 function RowMenu({ role, roleNames, availability, onCommand }: { readonly role: PartyRole } & Pick<Props, 'roleNames' | 'availability' | 'onCommand'>) {
   const items = rowMenuItems(roleRowCommands(role), availability, LABELS, (command) => onCommand(command, role));
   // Un rol terminado no tiene menú (terminal); tampoco uno cuyas órdenes están todas bloqueadas u ocultas.
   if (!hasEnabledItem(items)) return null;
   return (
     <div data-role-menu={role.roleId}>
-      <ActionMenu scrollable label={T.moreActions(roleNames[role.roleTypeCode] ?? role.roleTypeCode)} items={items} />
+      <ActionMenu scrollable label={T.moreActions(scopedRoleLabel(role, roleNames))} items={items} />
     </div>
   );
 }
@@ -77,6 +91,7 @@ function RolesTable({ code, items, onOpen, ...row }: { readonly items: readonly 
   const session = useMdmSession();
   const columns: ReadonlyArray<CollectionColumn<PartyRole>> = [
     { id: 'type', label: T.type, required: true, render: (role) => <TypeButton role={role} roleNames={row.roleNames} onOpen={onOpen} /> },
+    ...(hasScopedRole(items) ? [{ id: 'company', label: T.company, primary: true, render: scopeText }] : []),
     { id: 'status', label: T.status, primary: true, render: (role) => <RoleStatusTag role={role} today={row.today} /> },
     { id: 'from', label: T.from, primary: true, cellClassName: 'tabular-nums', render: (role) => validity(role).from },
     { id: 'to', label: T.to, primary: true, cellClassName: 'tabular-nums', render: (role) => validity(role).to },
@@ -84,7 +99,7 @@ function RolesTable({ code, items, onOpen, ...row }: { readonly items: readonly 
   const preference = useCollectionViewPreference({ storageKey: viewPreferenceKey('mdm.ficha.roles', session.userId), columns });
   return (
     <CollectionView
-      label={`Roles de ${code}`}
+      label={SECTION_TEXTS.rolesHeading(code)}
       rows={items}
       rowKey={(role) => role.roleId}
       columns={columns}
@@ -106,6 +121,7 @@ function RoleCards({ items, onOpen, ...row }: { readonly items: readonly PartyRo
                 <TypeButton role={role} roleNames={row.roleNames} onOpen={onOpen} />
               </span>
               <RoleStatusTag role={role} today={row.today} />
+              {role.companyPartyId !== null && <span className="text-body-medium">{`${T.company}: ${scopeText(role)}`}</span>}
               <span className="text-body-medium text-on-surface-variant tabular-nums">{`${T.from} ${dates.from} – ${dates.to}`}</span>
             </div>
             <RowMenu role={role} roleNames={row.roleNames} availability={row.availability} onCommand={row.onCommand} />
@@ -121,11 +137,12 @@ function RoleDetails({ role, roleNames, today, onClose }: { readonly role: Party
   const dates = validity(role);
   const items = [
     { label: T.type, value: roleTypeLabel(role, roleNames) },
+    { label: T.company, value: role.companyParty === null ? scopeText(role) : `${role.companyParty.legalName} (${role.companyParty.code})` },
     { label: T.status, value: <RoleStatusTag role={role} today={today} /> },
     { label: T.from, value: dates.from },
     { label: T.to, value: dates.to },
   ];
-  return <DetailsSheet title={T.viewTitle(roleTypeLabel(role, roleNames))} items={items} onClose={onClose} />;
+  return <DetailsSheet title={T.viewTitle(scopedRoleLabel(role, roleNames))} items={items} onClose={onClose} />;
 }
 
 /**

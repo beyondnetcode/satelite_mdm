@@ -37,12 +37,8 @@ export type SuccessionType = (typeof SUCCESSION_TYPES)[number];
 export const SUCCESSION_STATUSES = ['Proposed', 'Approved', 'Applied', 'Rejected'] as const;
 export type SuccessionStatus = (typeof SUCCESSION_STATUSES)[number];
 
-/**
- * Dueño de una dirección afectada por una sucesión territorial (API-MDM-003 0.15.0, `AddressOwnerType`). `PartyLocation`
- * (D-1057) es la ubicación propia de la organización: va sin `establishmentId`. La web aún no pinta la revisión de
- * direcciones afectadas; el vocabulario queda declarado para cuando lo haga.
- */
-export const ADDRESS_OWNER_TYPES = ['Establishment', 'PartyAddress', 'PartyLocation'] as const;
+/** Dueño de una dirección afectada por una sucesión (API-MDM-003 0.20.0): la sede de un socio o una ubicación del tenant. */
+export const ADDRESS_OWNER_TYPES = ['Establishment', 'Location'] as const;
 export type AddressOwnerType = (typeof ADDRESS_OWNER_TYPES)[number];
 
 export const PARTICIPANT_ROLES = ['Predecessor', 'Successor', 'Subject'] as const;
@@ -137,7 +133,8 @@ export interface PlaceNameItem {
   readonly languageCode: string;
   readonly kind: NameKind;
   readonly isPreferred: boolean;
-  readonly validFrom: string;
+  /** `null` si la fuente no dice desde cuándo. */
+  readonly validFrom: string | null;
   readonly validTo: string | null;
   readonly isCurrent: boolean;
   readonly source: SourceRef;
@@ -151,7 +148,8 @@ export interface OfficialCode {
   readonly authority: string;
   /** Es el código canónico del lugar (el esquema del nivel de la escalera, o el del tipo de lugar). */
   readonly isCanonical: boolean;
-  readonly validFrom: string;
+  /** `null` si la fuente no dice desde cuándo. */
+  readonly validFrom: string | null;
   readonly validTo: string | null;
   readonly isCurrent: boolean;
   readonly source: SourceRef;
@@ -232,7 +230,8 @@ export interface PlacePath {
   readonly displayPath: string;
   /** De la raíz al padre. */
   readonly ancestors: readonly PlaceRef[];
-  readonly validFrom: string;
+  /** `null` si la fuente no dice desde cuándo. */
+  readonly validFrom: string | null;
   readonly validTo: string | null;
   readonly isCurrent: boolean;
   readonly version: number;
@@ -288,7 +287,8 @@ export interface TerritorialSchemaSummary {
 }
 
 export interface Country extends CountrySummary, Audit {
-  readonly validFrom: string;
+  /** `null` si `mdm-api` no la conoce: el contrato la omite en vez de inventarla. */
+  readonly validFrom: string | null;
   readonly validTo: string | null;
   readonly codes: readonly OfficialCode[];
   readonly territorialSchema: TerritorialSchemaSummary;
@@ -321,6 +321,25 @@ export interface TerritorialSchema extends Audit {
   readonly levels: readonly TerritorialLevel[];
   readonly usesPostalCode: boolean;
   readonly postalCodePattern: string | null;
+  readonly version: number;
+}
+
+// --- Formato de dirección ---
+
+/** Parte de una dirección, sin nombre de ningún país (CO-08). */
+export const ADDRESS_FIELDS = ['line1', 'line2', 'locality', 'administrativeArea', 'postalCode'] as const;
+export type AddressField = (typeof ADDRESS_FIELDS)[number];
+
+/** Cómo se escribe una dirección del país y qué se exige (CO-08, D14 de ADR-MDM-002). */
+export interface AddressFormat {
+  readonly countryCode: string;
+  /** El país no declaró el suyo: es el de todos. */
+  readonly isGeneric: boolean;
+  /** Las líneas, de arriba abajo, con sus partes en el orden en que se escriben. */
+  readonly lineOrder: ReadonlyArray<readonly AddressField[]>;
+  readonly requiredFields: readonly AddressField[];
+  /** Cómo se llama cada parte en ese país. */
+  readonly labels: Readonly<Record<AddressField, string>>;
   readonly version: number;
 }
 
@@ -420,8 +439,8 @@ function uniqueArray<T>(parser: Parser<T>): Parser<readonly T[]> {
 }
 
 export const parseCodeRef: Parser<CodeRef> = object<CodeRef>({ schemeCode, value: codeValue });
-const parseSourceRef = object<SourceRef>({ code: sourceCode, version: nullable(text({ max: 50 })) });
-const parseLicense = object<LicenseInfo>({ redistribution: oneOf(REDISTRIBUTIONS), attributionText: nullable(text({ max: 500 })) });
+export const parseSourceRef: Parser<SourceRef> = object<SourceRef>({ code: sourceCode, version: nullable(text({ max: 50 })) });
+export const parseLicense: Parser<LicenseInfo> = object<LicenseInfo>({ redistribution: oneOf(REDISTRIBUTIONS), attributionText: nullable(text({ max: 500 })) });
 
 export const parsePlaceRef: Parser<PlaceRef> = object<PlaceRef>({
   id: uuid,
@@ -446,7 +465,7 @@ const parsePlaceName = object<PlaceNameItem>({
   languageCode,
   kind: oneOf(NAME_KINDS),
   isPreferred: boolean,
-  validFrom: civilDate,
+  validFrom: nullable(civilDate),
   validTo: nullable(civilDate),
   isCurrent: boolean,
   source: parseSourceRef,
@@ -459,7 +478,7 @@ export const parseOfficialCode: Parser<OfficialCode> = object<OfficialCode>({
   value: codeValue,
   authority: text({ max: 100 }),
   isCanonical: boolean,
-  validFrom: civilDate,
+  validFrom: nullable(civilDate),
   validTo: nullable(civilDate),
   isCurrent: boolean,
   source: parseSourceRef,
@@ -525,7 +544,7 @@ const pathShape = {
   path: placePath,
   displayPath: text({ max: 1000 }),
   ancestors: array(parsePlaceRef, 6),
-  validFrom: civilDate,
+  validFrom: nullable(civilDate),
   validTo: nullable(civilDate),
   isCurrent: boolean,
   version,
@@ -582,7 +601,7 @@ export const parseCountryList: Parser<CountryList> = object<CountryList>({ items
 export const parseCountry: Parser<Country> = object<Country>({
   ...countrySummaryShape,
   ...auditShape,
-  validFrom: civilDate,
+  validFrom: nullable(civilDate),
   validTo: nullable(civilDate),
   codes: array(parseOfficialCode),
   territorialSchema: object<TerritorialSchemaSummary>({
@@ -616,6 +635,18 @@ export const parseTerritorialSchema: Parser<TerritorialSchema> = (input, path) =
   const contiguous = result.value.levels.every((item, index) => item.order === index + 1);
   return contiguous ? result : failure(`${path}.levels`, 'niveles contiguos desde 1');
 };
+
+const addressLabel = text({ min: 1, max: 100 });
+
+/** CO-08. El genérico no es una fila: su versión es 0. */
+export const parseAddressFormat: Parser<AddressFormat> = object<AddressFormat>({
+  countryCode,
+  isGeneric: boolean,
+  lineOrder: array(array(oneOf(ADDRESS_FIELDS), ADDRESS_FIELDS.length), ADDRESS_FIELDS.length),
+  requiredFields: array(oneOf(ADDRESS_FIELDS), ADDRESS_FIELDS.length),
+  labels: object<AddressFormat['labels']>({ line1: addressLabel, line2: addressLabel, locality: addressLabel, administrativeArea: addressLabel, postalCode: addressLabel }),
+  version: integer(0),
+});
 
 export const parseCorrespondence: Parser<Correspondence> = object<Correspondence>({
   ...auditShape,

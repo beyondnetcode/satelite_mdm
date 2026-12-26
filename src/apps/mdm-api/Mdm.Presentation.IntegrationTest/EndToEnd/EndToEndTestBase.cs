@@ -26,7 +26,7 @@ public sealed record Call(HttpMethod Method, string Url)
 
     public bool Anonymous { get; init; }
 
-    /// <summary>Valor de <c>X-Branch-Id</c> (sede seleccionada). Nulo: sin cabecera.</summary>
+    /// <summary>Valor de <c>X-Branch-Id</c>, que la API ignora (solo para probarlo). Nulo: sin cabecera.</summary>
     public string? Branch { get; init; }
 }
 

@@ -8,16 +8,27 @@ import { useWindowSizeClass } from '../../use-window-size-class.ts';
 import { TableRegion } from '../TableRegion.tsx';
 import { contiguousGroups, GroupToggle, useCollapsedGroups, type CollectionRowGroups } from './row-groups.tsx';
 import { COLLECTION_VIEW_MODES, type CollectionViewMode, type CollectionViewState } from './view-preference.ts';
+import { localized } from '../../i18n.tsx';
 
 /** Textos del selector de vista y del menú de columnas; los de omisión sirven a cualquier lista de la suite. */
-export const COLLECTION_VIEW_TEXTS = {
-  viewGroup: 'Vista de la lista',
-  views: { table: 'Tabla', gallery: 'Galería', compact: 'Compacta' } satisfies Readonly<Record<CollectionViewMode, string>>,
-  columns: 'Columnas',
-  columnsMenu: 'Mostrar u ocultar columnas',
-  requiredColumn: 'Siempre visible: identifica la fila',
-  resetColumns: 'Restablecer columnas',
-} as const;
+export const COLLECTION_VIEW_TEXTS = localized({
+  es: {
+    viewGroup: 'Vista de la lista',
+    views: { table: 'Tabla', gallery: 'Galería', compact: 'Compacta' },
+    columns: 'Columnas',
+    columnsMenu: 'Mostrar u ocultar columnas',
+    requiredColumn: 'Siempre visible: identifica la fila',
+    resetColumns: 'Restablecer columnas',
+  },
+  en: {
+    viewGroup: 'List view',
+    views: { table: 'Table', gallery: 'Gallery', compact: 'Compact' },
+    columns: 'Columns',
+    columnsMenu: 'Show or hide columns',
+    requiredColumn: 'Always visible: identifies the row',
+    resetColumns: 'Reset columns',
+  },
+});
 
 const VIEW_ICON: Readonly<Record<CollectionViewMode, IconName>> = { table: 'table_rows', gallery: 'grid_view', compact: 'density_small' };
 

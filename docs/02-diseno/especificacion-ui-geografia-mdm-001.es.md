@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.1-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-002`
@@ -58,7 +58,7 @@ Todos los estados se pintan con `StatusTag` de `mdm-app` (`src/libs/mdm-app/src/
 
 **Regla de fila (heredada).** Solo `block`, `attention` y `progress` llevan contenedor de color; lo nominal (`ready`, `quiet`) calla con icono y texto, y lo terminal (`outline`) va delineado. Una fila muestra a lo sumo un contenedor de color salvo anomalía. En el **árbol** y en las **migas** el estado `Active` no se pinta (lo nominal calla del todo); en tablas y fichas, sí.
 
-Iconos: nombres de Material Symbols. Sin marca, ya existen en `Icon.tsx` de `ui-sil` o en `MdmIcon.tsx`; con † **no existen** y se añaden a `MdmIcon` (estado) o a `Icon` de `ui-sil` (destino del riel) ([G-638](#73-gaps-propuestos)).
+Iconos: nombres de Material Symbols. Sin marca, ya existen en `Icon.tsx` de `ui-sil` o en `MdmIcon.tsx`; con † **no existían** y se añadieron a `MdmIcon` (estado) o a `Icon` de `ui-sil` (destino del riel) ([G-638](#73-gaps-propuestos), cerrado).
 
 ### 2.1 Estado del lugar
 
@@ -346,7 +346,7 @@ flowchart TD
 | Filtros | `FilterChip` «Tipo» con recuento en cada opción y «Decisión» (Pendiente, Aprobada, Rechazada, No requiere decisión) | Por defecto, «Pendiente» |
 | Lista | Elementos de dos líneas (72 dp): lugar y ruta; tipo (§2.6) y decisión | El elegido con `secondary-container` y `aria-current="true"`; en `expanded`, `w-(--mdm-tree-pane-width)` |
 | Tarjeta de diferencia | `DiffCard` (nuevo) con `DiffTable` (nuevo) | `h2` «{Tipo} · {ruta}»; para `Changed`, `DiffTable` (§5.3) con solo los campos que cambian y la frase debajo («Nombre: Ancash → Áncash», con «pasa a» en texto oculto para el lector); para `Added`, `dl` con lo propuesto; para `Removed`, frase «Pasará a desactivado» o «Pasará a histórico»; para `SuccessionProposed`, efecto en una frase y «Se creará una sucesión propuesta, que no cambia nada hasta aprobarla.»; para `Error`, línea del archivo y motivo |
-| Decisión | Botón tonal «Aprobar» y botón delineado «Rechazar» al pie de la tarjeta | «Rechazar» despliega un `TextAreaField` «Motivo» obligatorio y el botón «Confirmar rechazo» (el contrato no muestra dónde se guarda el motivo, [G-635](#73-gaps-propuestos)). Tras decidir, la lista avanza a la siguiente pendiente y el foco va al `h2` de la tarjeta |
+| Decisión | Botón tonal «Aprobar» y botón delineado «Rechazar» al pie de la tarjeta, solo si `requiresDecision` | «Rechazar» registra `Exclude` sin motivo: IM-05 no tiene campo para él ([API-MDM-003 §3.8](../03-construccion/contrato-api-geografia-mdm-003.es.md#38-importaciones)) y UX-MDM-002 v0.2.0 lo alinea ([G-635](../../GAPS.md)); el motivo se pide solo al descartar el lote (IM-07). Tras decidir, la lista avanza a la siguiente pendiente y el foco va al `h2` de la tarjeta |
 | Solo lectura | Quien subió el lote, o perfil sin permiso **A** | Sin botones de decisión ni «Aplicar»; `InlineNotice` `neutral` «Otra persona responsable debe aprobar este lote.» solo para quien lo subió (G-629: el contrato no lo impone; la UI lo aplica por defecto, SU-GEO-02) |
 
 **Por tamaño.** `compact`: una diferencia por pantalla con `IconButton` «Diferencia anterior» y «Diferencia siguiente» y el progreso arriba; «Aplicar» en `DockedActionBar` de 80 dp. `medium`: lista agrupada por tipo con `h3` por grupo; la tarjeta se abre en `ModalDialog` `side-sheet`. `expanded`: lista + tarjeta lado a lado. `large`: igual con la cabecera en una sola fila.
@@ -428,7 +428,7 @@ Textos de [UX-MDM-002 §5 y §6](./especificacion-ux-geografia-mdm-001.es.md#6-m
 | `PlacePicker` (D-GEO-12) | «Buscando…» en la lista (`aria-busy`) | Opción «No pudimos buscar. Reintentar» | «Ningún lugar coincide…» | — | Campo `readOnly` con la ruta |
 | Insignia de pendientes | No se pinta hasta tener el número | No se pinta (no se inventa un cero) | No se pinta | No se pinta | — |
 
-**Ocultar no es control de acceso** (ADR-0165). La matriz rol × acción de [UX-MDM-002 §2.2](./especificacion-ux-geografia-mdm-001.es.md#22-matriz-rol--acción) y los tres permisos supuestos del [contrato §8.2](../03-construccion/contrato-api-geografia-mdm-003.es.md#82-autorización-tres-permisos) (`geo.read`, `geo.maintain`, `geo.approve`, [G-622](../../GAPS.md)) sirven solo para **no ofrecer** lo que no se puede hacer. El servidor decide, y todo `403` (`auth.forbidden` o `geo.license.restricted`) se pinta aunque la UI hubiera ofrecido la acción. Las dos fuentes discrepan en quién resuelve direcciones afectadas (UX: analista y responsable; contrato: solo **A**): la UI ofrece la acción a quien tenga `geo.approve` y pinta el `403` si el servidor cambia de criterio ([G-635](#73-gaps-propuestos)).
+**Ocultar no es control de acceso** (ADR-0165). La matriz rol × acción de [UX-MDM-002 §2.2](./especificacion-ux-geografia-mdm-001.es.md#22-matriz-rol--acción) y los tres permisos supuestos del [contrato §8.2](../03-construccion/contrato-api-geografia-mdm-003.es.md#82-autorización-tres-permisos) (`geo.read`, `geo.maintain`, `geo.approve`, [G-622](../../GAPS.md)) sirven solo para **no ofrecer** lo que no se puede hacer. El servidor decide, y todo `403` (`auth.forbidden` o `geo.license.restricted`) se pinta aunque la UI hubiera ofrecido la acción. Quién resuelve direcciones afectadas es solo **A**: el contrato lo fija y UX-MDM-002 v0.2.0 lo alinea ([G-635](../../GAPS.md)); la UI ofrece la acción a quien tenga `geo.approve` y pinta el `403` si el servidor cambia de criterio.
 
 ## 5. Inventario de componentes
 
@@ -465,12 +465,12 @@ Rutas relativas a la raíz del repositorio. Lo de `ui-sil` se importa desde `@si
 | Componente | Ruta | Uso en la geografía |
 | :--- | :--- | :--- |
 | `StatusTag` (`tone`, `icon`, `text`, `size`, `onSelected`) | `src/libs/mdm-app/src/presentation/common/StatusTag.tsx` | Todas las etiquetas de §2, a través de los mapas de §5.3 |
-| `MdmIcon` | `src/libs/mdm-app/src/presentation/common/MdmIcon.tsx` | Iconos locales; añadir `pending`, `add_circle`, `remove_circle`, `call_split` ([G-638](#73-gaps-propuestos)) |
+| `MdmIcon` | `src/libs/mdm-app/src/presentation/common/MdmIcon.tsx` | Iconos locales; incluye ya `pending`, `add_circle`, `remove_circle` y `call_split` ([G-638](#73-gaps-propuestos), cerrado) |
 | `AsyncCombobox` | `src/libs/mdm-app/src/presentation/common/AsyncCombobox.tsx` | Base de `PlacePicker` (§5.3) |
 | `SearchBar` | `src/libs/mdm-app/src/presentation/common/SearchBar.tsx` | Búsqueda de P-GEO-01 |
 | `Pagination` | `src/libs/mdm-app/src/presentation/common/Pagination.tsx` | Tablas de hijos y listas |
 | `TableFrame`, `SECTION_TABLE` | `src/libs/mdm-app/src/presentation/common/TableFrame.tsx`, `table-styles.ts` | Tablas de sección de la ficha y de P-GEO-09 |
-| `SecondaryTabs` | `src/libs/mdm-app/src/presentation/common/SecondaryTabs.tsx` | Filtro segmentado «Pendientes · Decididas · Todas» de la lista de diferencias en `medium` (opcional frente a `FilterChip`) |
+| `SecondaryTabs` | `src/libs/ui-suite/src/SecondaryTabs.tsx` (`@suite/ui` 1.15.0) | Filtro segmentado «Pendientes · Decididas · Todas» de la lista de diferencias en `medium` (opcional frente a `FilterChip`) |
 | `SectionToolbar` | `src/libs/mdm-app/src/presentation/common/SectionToolbar.tsx` | Filtro + acción tonal de cada sección y lista; acción bloqueada con motivo visible |
 | `EmptyState` | `src/libs/mdm-app/src/presentation/common/EmptyState.tsx` | Vacíos de §4.2 |
 | `ErrorSummary` | `src/libs/mdm-app/src/presentation/common/ErrorSummary.tsx` | Formularios D-GEO |
@@ -592,7 +592,7 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango **G-635 a G-639**. Este doc
 | G-635 | UX-MDM-002 y API-MDM-003 discrepan en lo que la UI pinta: ciclo del lote (seis estados frente a nueve, sin «Aplicado con errores» en UX), estado «Revisada» de la sucesión y «Dejar pendiente con nota» sin soporte en el contrato, diferencias que no exigen decisión, `geo.import.stale` (subir de nuevo frente a volver a pendiente), motivo al rechazar una diferencia sin campo, y quién resuelve direcciones afectadas (UX: analista y responsable; contrato: solo `geo.approve`) |
 | G-636 | El contrato marca `InternalOnly` todas las fuentes iniciales salvo `ORG` (también INEI, RENIEC, SUNAT y SERPOST), mientras UX limita «Uso interno» a UN/LOCODE e ISO 3166-2; con la marca en cada fila deja de distinguir. Falta decidir la regla de presentación y confirmar qué fuentes son realmente restringidas |
 | G-637 | La lista de direcciones afectadas (SU-06) solo trae identificadores; la UI necesita el nombre de la organización y el texto de la dirección de API-MDM-002 por fila, sin operación por lotes: N+1 lecturas por página de hasta 100 filas |
-| G-638 | Faltan iconos de estado: `pending`, `add_circle`, `remove_circle` y `call_split` en `MdmIcon`; el icono `public` del destino «Geografía» ya se incorporó a `Icon.tsx` de `ui-sil`. Sin los iconos pendientes, algunas etiquetas pierden el refuerzo de forma |
+| G-638 | **Cerrado (2026-12-18).** Los iconos de estado `pending`, `add_circle`, `remove_circle` y `call_split` ya están en `MdmIcon` y el icono `public` del destino «Geografía» en `Icon.tsx` de `ui-sil`; las etiquetas de estado conservan el refuerzo de forma |
 | G-639 | `mdm-app/common` mantiene copias locales de piezas que `ui-sil` ya exporta (`Tag` frente a `StatusTag`, `EmptyState`, `ErrorSummary`, `ConfirmDialog`; sus comentarios dicen que no existen en `ui-sil`), y `AsyncCombobox` no admite segunda línea en las opciones; la geografía multiplicaría el uso de ambas variantes si no se decide antes cuál es la canónica |
 
 Filas propuestas para [GAPS.md](../../GAPS.md) (enlaces desde la raíz):
@@ -610,6 +610,7 @@ Filas propuestas para [GAPS.md](../../GAPS.md) (enlaces desde la raíz):
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
 | 0.1.0 | 2026-10-25 | Agente `organizacion-ui` | Versión inicial derivada de UX-MDM-002 y API-MDM-003: sin tokens de sistema nuevos y dos tokens de componente locales de ancho de panel; mapeo a tono, icono y texto de lugar, uso interno, sucesión, dirección afectada, lote, diferencias, UN/LOCODE y código, con contraste calculado; anatomía de P-GEO-01 a 09 y D-GEO-01 a 14 por tamaño de ventana (árbol ARIA, migas, lista-detalle, tabla de diferencias); estados interactivos y de carga, error, vacío, sin permiso y solo lectura; inventario de 21 piezas de `ui-sil` y `suite-header`, 16 de `mdm-app/common` y 26 entradas de composiciones nuevas; criterios AC-GEO-01 a 29; desviaciones DV-GEO-01 a 05, supuestos SU-UI-GEO-01 a 10 y gaps propuestos G-635 a G-639 |
+| 0.1.1 | 2026-12-18 | aarroyo, con un agente de Claude Code | §3.6: rechazar una diferencia ya no pide motivo (IM-05 no lo guarda; el motivo es del descarte del lote) y los botones de decisión solo aparecen con `requiresDecision`; §4.2: el permiso para resolver direcciones afectadas deja de ser discrepancia. UX-MDM-002 pasa a la v0.2.0 y se alinea con el contrato y con esta especificación ([G-635](../../GAPS.md), [D-049](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

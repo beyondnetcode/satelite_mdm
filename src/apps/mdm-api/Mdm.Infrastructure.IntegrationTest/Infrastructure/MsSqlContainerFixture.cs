@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Doukast.Tenancy.Projection;
 using Microsoft.EntityFrameworkCore;
 using Testcontainers.MsSql;
 using Mdm.Infrastructure;
@@ -34,9 +36,15 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
             ConnectionString = _container.GetConnectionString();
             await using var context = CreateContext();
             await MdmDatabaseMigrator.MigrateAsync(context);
+            foreach (var tenant in ProjectedTenants)
+            {
+                await ProjectTenantAsync(tenant);
+            }
+
             IsAvailable = true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // Sin contenedor se saltan; con él, un fallo de la migración es un fallo de la prueba.
+        catch (Exception ex) when (ex is not OperationCanceledException && ConnectionString.Length == 0)
         {
             // Se registra el motivo y se sigue: las pruebas se saltan, no fallan.
             UnavailableReason = $"Docker/SQL Server no disponible: {ex.GetType().Name}: {FirstLine(ex.Message)}";
@@ -55,18 +63,41 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
     public static readonly Guid DefaultTenant = Guid.Parse("a1a1a1a1-0000-0000-0000-00000000000a");
 
     /// <summary>
+    /// Tenants que la proyección de SSM conoce al empezar (D-033): <c>Tenants.TenantId</c> es clave foránea a ella. Las
+    /// pruebas que usan otro tenant lo proyectan con <see cref="ProjectTenantAsync"/>.
+    /// </summary>
+    public static readonly IReadOnlyList<Guid> ProjectedTenants =
+    [
+        DefaultTenant,
+        Guid.Parse("b2b2b2b2-0000-0000-0000-00000000000b"),
+        Guid.Parse("b3b3b3b3-0000-0000-0000-00000000000b"),
+    ];
+
+    private long _sequence;
+
+    /// <summary>Aplica un estado de <c>ssm.tenant.state</c> como lo haría el consumidor (sin tenant de petición).</summary>
+    public async Task<ProjectionOutcome> ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements)
+    {
+        var payload = JsonSerializer.Serialize(new
+        {
+            tenantId = tenant,
+            sequence = Interlocked.Increment(ref _sequence),
+            code = "T" + tenant.ToString("N")[..12].ToUpperInvariant(),
+            name = "Tenant " + tenant,
+            type = "EXTERNAL",
+            status,
+            entitlements = entitlements.Length == 0 ? ["MDM"] : entitlements,
+        });
+        await using var context = new MdmDbContext(Options());
+        return await new TenantProjector<MdmDbContext>(context, "MDM", TimeProvider.System).ApplyAsync(Guid.NewGuid(), payload, CancellationToken.None);
+    }
+
+    /// <summary>
     /// Un contexto nuevo (cada uno con su propio rastreo, como dos solicitudes distintas) que actúa en nombre
     /// del tenant indicado, como lo haría una petición con ese <c>tenant_id</c> en el portador.
     /// </summary>
     public MdmDbContext CreateContext(Guid? tenant = null) =>
         new(Options(), new FixedTenantContext(tenant ?? DefaultTenant));
-
-    /// <summary>
-    /// Como <see cref="CreateContext(Guid?)"/>, con además una sede seleccionada (<c>X-Branch-Id</c> ya validada);
-    /// <c>null</c> equivale a no acotar por sede.
-    /// </summary>
-    public MdmDbContext CreateContext(Guid? tenant, Guid? branch) =>
-        new(Options(), new FixedTenantContext(tenant ?? DefaultTenant), new FixedBranchContext(branch));
 
     private DbContextOptions<MdmDbContext> Options() =>
         new DbContextOptionsBuilder<MdmDbContext>()
@@ -98,11 +129,6 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
         public Guid? TenantId => tenant;
     }
 
-    private sealed class FixedBranchContext(Guid? branch) : Mdm.Application.Common.IBranchContext
-    {
-        public Guid? SelectedBranchId => branch;
-    }
-
     private static string FirstLine(string message) => message.Split('\n', 2)[0].Trim();
 }
 
@@ -110,4 +136,14 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
 public sealed class MsSqlCollection : ICollectionFixture<MsSqlContainerFixture>
 {
     public const string Name = "MsSql";
+}
+
+/// <summary>
+/// Una base propia para las pruebas que cambian datos de la plataforma: en la común, las demás cuentan los lugares que cargan las
+/// migraciones. Corre después de las otras para no tener dos SQL Server a la vez.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class OwnMsSqlCollection : ICollectionFixture<MsSqlContainerFixture>
+{
+    public const string Name = "MsSqlPropio";
 }

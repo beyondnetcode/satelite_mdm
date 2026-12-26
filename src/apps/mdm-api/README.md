@@ -1,12 +1,19 @@
 # mdm-api — servicio .NET de MDM
 
-Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, con Clean Architecture y Minimal APIs. Hoy implementa el CRUD del **maestro de organización (`Tenant`) y sede (`Branch`)**, autorizado por [D-031](../../../DECISIONS.md#decisiones-locales).
+Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, con Clean Architecture y Minimal APIs. Hoy implementa el CRUD del **maestro de organización (`Tenant`) y sede (`Branch`)**, autorizado por [D-031](../../../DECISIONS.md#decisiones-locales), y el núcleo del **socio de negocio (`Party`)**, autorizado por [D-074](../../../DECISIONS.md#decisiones-locales).
 
-> **Alojamiento provisional.** MDM es un sistema propio de la suite y el catálogo lo sitúa en `organizacion-scm`. Este satélite lo aloja por decisión del propietario ([D-027](../../../DECISIONS.md#decisiones-locales)) hasta que `organizacion_arch` decida la frontera ([G-257](../../../GAPS.md)). D-031 amplía ese alojamiento solo a Tenant y Branch; no añadas otra lógica de negocio antes de cerrarlo.
+> **Repositorio propio.** MDM es un sistema propio de la suite y desde [D-051](../../../DECISIONS.md#decisiones-locales) vive en su satélite, `satelite_mdm`, conforme a ADR-0099 D2; el alojamiento provisional de [D-027](../../../DECISIONS.md#decisiones-locales) terminó ([G-257](../../../GAPS.md), cerrado). `Party` convive con `Tenant` y `Branch`, sin enlace entre ellos, hasta que estos se retiren ([G-552](../../../GAPS-backlog.md)).
 
 ## Estado
 
 - **Hecho:** catorce endpoints de organización y sede bajo `/api/v1` (alta, consulta, listado, modificación, suspensión, reactivación, archivado; sedes con desactivación, reactivación y cierre), concurrencia optimista con `ETag` e `If-Match`, errores como Problem Details con `code`, autenticación por portador RS256 contra el JWKS de UMS y persistencia en SQL Server con EF Core (esquema `mdm`, migración `InitialCreate`).
+- **Socios de negocio (2026-12-25):** 28 operaciones de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml) bajo `/api/v1/parties` y `/api/v1/catalogs`: alta, identificadores, roles por empresa del grupo, clasificación, sedes con propósito y catálogos en lectura. Migración `SociosDeNegocio`, probada con SQL Server en contenedor. Lo que falta está en [G-741](../../../GAPS.md) y [G-742](../../../GAPS.md).
+- **Lugares de Geografía (2026-12-25):** seis lecturas de [API-MDM-003](../../../docs/02-diseno/openapi-geografia-mdm-003.yaml) bajo `/api/v1/geo`: niveles de un país (CO-05), búsqueda (PL-01), lugar por código (PL-02), ficha (PL-04), nombres (PL-06) y códigos (CD-01). La migración `LugaresDeGeografia` carga nueve países y las divisiones completas del Perú y de Chile desde `Mdm.Infrastructure.Migrations.SqlServer/Data/`. Para añadir un país basta su archivo y su escalera en `GeographySeed.cs`, en una migración nueva. Límites en [G-746](../../../GAPS.md) y [G-747](../../../GAPS.md).
+- **Ubicaciones (2026-12-25):** once operaciones de [API-MDM-007](../../../docs/02-diseno/openapi-ubicaciones-mdm-007.yaml) bajo `/api/v1/locations` y `/api/v1/catalogs/location-types`: un sitio con dirección, punto e identificadores que se registra una vez y usan los establecimientos de varios socios ([D-076](../../../DECISIONS.md#decisiones-locales)). También se sirve SC-01, `/api/v1/geo/code-schemes`: qué codificaciones hay y cuál es la principal. Faltan las áreas.
+- **Geocodificación (2026-12-26):** LO-12, `POST /api/v1/locations/point-proposals`, propone puntos para una dirección con Amazon Location y no guarda nada ([ADR-MDM-004](../../../reference/architecture/adrs/MDM-004-geocodificacion-con-amazon-location.es.md)). Está apagada (503 `geocoding.not_configured`) hasta definir en el entorno `Geocoding__Amazon__Region` (por ejemplo `sa-east-1`) y `Geocoding__Amazon__ApiKey`. La clave es un secreto: créala solo con permiso para `geo-places:Geocode` y no la escribas en el repositorio. Cada consulta se paga.
+- **Sucesiones, zonas postales y nombres (2026-12-26):** SU-01 a SU-08, PZ-01 a PZ-05, PL-05, PL-07 y PL-08 de [API-MDM-003](../../../docs/02-diseno/openapi-geografia-mdm-003.yaml). Una fusión de distritos lista las direcciones afectadas y no cambia ninguna ([D-079](../../../DECISIONS.md#decisiones-locales)). Registrar lugares nuevos aún no ([G-767](../../../GAPS.md)).
+- **Puertos, importación y eventos (2026-12-25):** puertos UN/LOCODE en lectura (TL-01, TL-03, TL-07) e importación con revisión (IM-01 a IM-07) de [API-MDM-003](../../../docs/02-diseno/openapi-geografia-mdm-003.yaml); cada cambio de un lugar o de una ubicación sale a Kafka por un outbox ([contrato](../../../docs/02-diseno/asyncapi-ubicaciones-mdm-008.yaml), [D-077](../../../DECISIONS.md#decisiones-locales)). Migración `PuertosImportacionesYEventos`, que no trae puertos: se cargan subiendo el archivo de UNECE. Pendientes en [G-757](../../../GAPS.md) a [G-763](../../../GAPS.md).
+- **Dirección neutral (2026-12-25):** una sede guarda `geoPlaceId` y ningún nombre de lugar; `ubigeo`, departamento, provincia y distrito se calculan al leer. El lugar es obligatorio si el país tiene niveles cargados; si no, la ciudad y la región van en `localityText` y `administrativeAreaText`. `formattedLines` la escribe con el formato de su país (CO-08), que es dato: Perú y Chile en `GeographySeed.cs`, y uno genérico para el resto. La migración `DireccionNeutral` quita las cuatro columnas peruanas y se detiene, sin borrar nada, si alguna sede las tiene rellenas.
 - **Sin validar:** las 73 pruebas que usan SQL Server real (21 en `Mdm.Infrastructure.IntegrationTest` y 52 E2E en `Mdm.Presentation.IntegrationTest`) **no se han ejecutado nunca** ([G-328](../../../GAPS.md)).
 - **Pendiente:** publicación de `TenantEvent` ([G-312](../../../GAPS.md)), carga inicial desde UMS ([G-313](../../../GAPS.md)), autorización por permiso ([G-314](../../../GAPS.md)), emisor real del portador ([G-315](../../../GAPS.md)). No lo despliegues con datos reales antes.
 
@@ -16,13 +23,13 @@ Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, co
 | [Especificación técnica](../../../docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño, decisiones de construcción, pruebas y riesgos |
 | [ADR-MDM-001](../../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | Modelo físico: esquema `mdm`, nombres, índices, `Version` como token |
 | [D-031](../../../DECISIONS.md#decisiones-locales) | Decisión que autoriza el CRUD |
-| [G-257](../../../GAPS.md) | Frontera de alojamiento de MDM pendiente en `organizacion_arch` |
+| [G-257](../../../GAPS.md) | Frontera de alojamiento de MDM, cerrada por [D-051](../../../DECISIONS.md#decisiones-locales) (repositorio propio) |
 
 ## Estructura
 
 | Proyecto | Capa | Depende de |
 | :--- | :--- | :--- |
-| `Mdm.Domain` | Dominio: agregado `Tenant` con sus `Branch` | `Unimar.Shells.Net.Ddd` ([G-318](../../../GAPS.md)) |
+| `Mdm.Domain` | Dominio: agregado `Tenant` con sus `Branch`, y agregado `Party` con identificadores, roles, clasificaciones y sedes | `Unimar.Shells.Net.Ddd` ([G-318](../../../GAPS.md)) |
 | `Mdm.Application` | Casos de uso (MediatR, FluentValidation) y puertos | Domain |
 | `Mdm.Infrastructure` | EF Core sobre SQL Server: repositorio, unidad de trabajo, almacén de lectura | Application |
 | `Mdm.Infrastructure.Migrations.SqlServer` | Migraciones de EF Core | Infrastructure |
@@ -101,6 +108,24 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `Authentication:Jwks:Url` | URL del JWKS de UMS | **Marcador** `https://ums.invalid/…` en `appsettings.json`: hay que fijarla por entorno. Fuera de Development exige HTTPS. En Development, `http://ums.localhost:5293/.well-known/jwks.json`: el UMS del entorno local de la suite |
 | `Authentication:Jwks:CacheMinutes` / `MinRefreshMinutes` | Vida del JWKS en memoria / mínimo entre recargas forzadas | 60 y 5 (ADR-0157 §4.4) |
 | Token del feed NuGet | Restaurar `Unimar.Shells.Net.Ddd` | Solo en la máquina de quien compila ([G-319](../../../GAPS.md)) |
+| `TenantProjection:SystemCode` | Código de MDM en SSM | `MDM` en `appsettings.json`. Decide si el tenant tiene MDM contratado |
+| `TenantProjection:BootstrapServers` | Kafka de la suite | Sin él no se consume y la proyección queda como esté. En el entorno local de la suite: `127.0.0.1:59092` |
+| `Messaging:Kafka:BootstrapServers` | Kafka donde se publican lugares y ubicaciones | Sin él no se publica: los mensajes se acumulan en `mdm.OutboxMessages` y salen al configurarlo |
+| `Messaging:Kafka:RepublishOnStartup` | Publicar el estado de todo al arrancar | Defecto `false`. Hace falta la primera vez, porque lo que cargan las migraciones no pasa por el outbox, y si se recrean los topics |
+| `GeoImports:WorkerEnabled` | Procesar las importaciones en segundo plano en este proceso | `true` |
+| `GeoSuccessions:WorkerEnabled` | Aplicar en este proceso las sucesiones aprobadas cuya fecha llegó | `true` |
+| `Authorization:Scopes:GeographyMaintain` / `GeographyApprove` | Subir una importación / decidirla y aprobarla | Además, el tenant interno |
+| Paquete `Doukast.Tenancy.Projection` | Proyección del tenant de SSM | Se restaura de `../satelite_ssm/artifacts/nuget` (`dotnet pack` en ese satélite) hasta publicarse en un feed ([G-697](../../../GAPS.md)) |
+
+### Proyección del tenant de SSM
+
+SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una copia de solo lectura en `mdm.tenant`, que alimenta el consumidor de `ssm.tenant.state` del paquete `Doukast.Tenancy.Projection`.
+
+- `Tenants.TenantId` (antes `OwnerTenantId`) es clave foránea a `tenant.SsmTenantParentId`: no hay organización de un tenant que la suite no conozca.
+- Una petición cuyo tenant no está activo o en prueba, o no tiene MDM contratado, recibe `403` con `code: tenant-not-operative`. El guardia va después de la autenticación.
+- Solo el consumidor escribe la proyección. El `DbContext` rechaza esa escritura desde una petición.
+- La migración `ProyeccionDelTenantDeSsm` deja una fila provisional `PENDING` por cada tenant con organizaciones; no opera hasta el primer estado de SSM.
+- Cuando SSM pide borrar los datos de un tenant (`dataResetAt`: empieza de cero o se elimina), `SqlServerTenantDataEraser` borra sus organizaciones, sus sedes y la bitácora de estas, en la misma transacción que la proyección. Si se elimina, borra todo. Si empieza de cero, borra las organizaciones creadas hasta `dataResetAt`, con todas sus sedes, y conserva las posteriores; una filial nueva de una matriz borrada se queda sin matriz y sube de versión. Los asientos de `AuditEntries` se conservan (ADR-0016) y los datos de la plataforma no se tocan. Necesita la migración `BorradoDeDatosDelTenant`.
 
 ## Migraciones
 
@@ -125,32 +150,22 @@ Resumen; el contrato completo está [aquí](../../../docs/03-construccion/contra
 | `GET` · `POST` | `/api/v1/tenants/{id}/branches` | Sedes de la organización · alta de sede |
 | `GET` · `PUT` · `DELETE` | `/api/v1/tenants/{id}/branches/{branchId}` | Consulta · modificación · cierre |
 | `POST` | `…/branches/{branchId}/deactivate` · `/reactivate` | Desactiva · reactiva |
+| `GET` · `POST` | `/api/v1/parties` | Lista de socios por cursor (exige un filtro) · alta |
+| `GET` · `PUT` · `DELETE` | `/api/v1/parties/{id}` | Ficha con todas sus partes · cambio de nombre · archivado |
+| `POST` | `/api/v1/parties/{id}/suspend` · `/activate` | Suspende · reactiva |
+| `GET` · `POST` | `…/identifiers` · `…/roles` · `…/establishments` | Partes del socio · alta de cada una |
+| `POST` | `…/classifications` | Clasifica al socio |
+| `POST` | `…/identifiers/{id}/expire` · `…/roles/{id}/terminate` · `…/classifications/{id}/end` | Terminan en una fecha |
+| `POST` | `…/roles/{id}/suspend` · `/activate` | Suspende · reactiva el rol |
+| `GET` · `PUT` · `DELETE` | `…/establishments/{id}` | Consulta · modificación · cierre |
+| `POST` | `…/establishments/{id}/deactivate` · `/reactivate` | Desactiva · reactiva la sede |
+| `GET` | `/api/v1/catalogs/identifier-schemes` · `party-role-types` · `party-classification-schemes` · `establishment-kinds` | Catálogos, solo lectura |
 
 Todo lo demás exige portador válido (`401` sin él). Los errores son `application/problem+json` (RFC 9457) con la extensión `code`. No hay documento OpenAPI todavía ([G-258](../../../GAPS.md)).
 
-### Sede seleccionada: cabecera `X-Branch-Id`
+### Segmentación: solo por tenant
 
-MDM filtra **siempre** por el tenant del portador (claim `tenant_id`) y, de forma **opcional**, por la sede que el cliente tenga seleccionada. La sede viaja en la cabecera `X-Branch-Id` con el identificador (GUID) de una sede del tenant. Acota; nunca amplía más allá del tenant.
-
-| Cabecera | Efecto |
-| :--- | :--- |
-| Ausente o vacía | Sin acotar: se ve todo lo del tenant, como hasta ahora |
-| GUID de una sede del tenant | Las lecturas y escrituras con sede se limitan a esa sede (ver abajo) |
-| No es un GUID, es el GUID vacío o llega repetida con valores distintos | `400` con `code: validation.failed` y `errors["X-Branch-Id"] = ["validation.branch_id_invalid"]` |
-| GUID que no es una sede del tenant (no existe, o es de otro tenant) | `403` con `code: auth.branch_forbidden`. La respuesta es la misma en ambos casos: no revela si la sede existe en otro tenant |
-
-Se valida **una vez por petición** en todo `/api/v1`, después de autenticar y autorizar: sin portador válido sigue siendo `401`/`403` de la política. `/health` no la lee. Un `403` por sede ajena queda como evento de seguridad `authz.branch_denied`.
-
-Con una sede seleccionada:
-
-- `GET /api/v1/tenants/{id}/branches` devuelve solo esa sede (o ninguna, si la sede es de otra organización del tenant); `GET …/branches/{otra}` responde `404`.
-- `PUT`, `deactivate`, `reactivate` y `DELETE` sobre **otra** sede del mismo tenant responden `404`, igual que si no existiera, y no la modifican.
-- La organización (`/api/v1/tenants` y `/api/v1/tenants/{id}`, lectura y escritura) se filtra solo por tenant.
-- El alta de sede (`POST …/branches`) **no** se restringe: la sede nueva aún no existe y crearla es una operación de la organización. Su `Location` apunta a una sede distinta de la seleccionada, así que leerla exige cambiar o quitar la cabecera.
-- Las invariantes del agregado (código de sede único, «sin sedes activas» al suspender o archivar) se siguen evaluando sobre **todas** las sedes, aunque la petición solo vea una.
-- La bitácora de ciclo de vida de sede y los asientos de auditoría con `BranchId` quedan acotados a la sede; los asientos sin sede son de nivel organización y siguen visibles. Hoy ninguna de las dos se expone por HTTP.
-
-**Dónde se aplica.** El filtro por sede es un filtro global con nombre de EF Core (`MdmDbContext.BranchFilter`) que se suma al de tenant en `TenantBranches`, `BranchLifecycleEntries` y `AuditEntries`: ninguna lectura, presente o futura, queda sin él. Solo el repositorio del agregado lo ignora —y solo ese filtro, nunca el de tenant— para cargar la organización con todas sus sedes; el acotamiento de las escrituras lo aplica `TenantMutationExecutor` y, como defensa, el guardado del `DbContext` rechaza modificar o borrar una sede distinta de la seleccionada.
+MDM acota todos los datos **solo** por el tenant del portador (claim `tenant_id`). Las sedes son datos maestros del tenant y no filtran ninguna consulta ni escritura (decisión del propietario 2026-12-18, deja sin efecto D-058). La antigua cabecera `X-Branch-Id` se ignora: con ella o sin ella la respuesta es la misma.
 
 ## Paquetes y pruebas
 

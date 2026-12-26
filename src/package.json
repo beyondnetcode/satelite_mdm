@@ -13,10 +13,12 @@
     "typecheck:all": "nx run-many -t typecheck",
     "lint:all": "nx run-many -t lint",
     "dev:mdm-web": "nx run mdm-web:serve",
+    "dev:mdm-web:directo": "VITE_MDM_DEV_USER=${VITE_MDM_DEV_USER:-jorge.paredes} nx run mdm-web:serve",
     "tokens:generate": "node libs/ui-tokens/scripts/build-tokens.mjs",
     "tokens:check": "node libs/ui-tokens/scripts/build-tokens.mjs --check",
     "bundle:check": "node ../scripts/presupuesto-bundle.mjs",
     "bundle:seguro": "node ../scripts/build-seguro.mjs",
+    "scripts:test": "node --test ../scripts/*.test.mjs",
     "sbom": "node ../scripts/generar-sbom.mjs",
     "verify": "bash ../scripts/verify-local.sh full",
     "verify:fast": "bash ../scripts/verify-local.sh fast",
@@ -36,6 +38,7 @@
     "@eslint/js": "10.0.1",
     "@nx/eslint-plugin": "23.3.0",
     "@playwright/test": "1.64.0",
+    "@redocly/cli": "2.97.0",
     "@tailwindcss/vite": "4.3.3",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "7.0.1",
@@ -45,6 +48,8 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1",
     "eslint": "10.12.0",
     "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "7.1.1",
@@ -56,7 +61,8 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.2",
     "vite": "8.3.4",
-    "vitest": "5.0.4"
+    "vitest": "5.0.4",
+    "yaml": "2.9.0"
   },
   "overrides": {
     "eslint-plugin-jsx-a11y": {

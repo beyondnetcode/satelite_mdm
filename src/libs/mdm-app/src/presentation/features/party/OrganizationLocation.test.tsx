@@ -36,7 +36,7 @@ function storeInMiraflores(): MdmMockStore {
 }
 
 function locationSection(): HTMLElement {
-  return screen.getByRole('region', { name: 'Ubicación de la organización' });
+  return screen.getByRole('region', { name: 'Ubicación del socio de negocio' });
 }
 
 function definition(term: string): HTMLElement {
@@ -69,15 +69,15 @@ function problem(code: 'address.geo_place.country_mismatch' | 'address.geo_place
   return new MdmProblemError(value, 'prueba-0422');
 }
 
-describe('Datos generales: «Ubicación de la organización» (D-1057)', () => {
-  it('con ubicación: bandera, país y ruta; el país de la organización sale de ella', async () => {
+describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => {
+  it('con ubicación: bandera, país y ruta; el país del socio de negocio sale de ella', async () => {
     await openPartySection('ORG', { section: 'datos', store: storeInMiraflores() });
     const section = locationSection();
     expect(within(section).getByText('Perú · Lima › Lima › Miraflores')).toBeInTheDocument();
     expect(within(section).getByText('🇵🇪')).toHaveAttribute('aria-hidden', 'true');
-    const country = definition('País de la organización');
+    const country = definition('País del socio de negocio');
     expect(await within(country).findByText('Perú (PE)')).toBeInTheDocument();
-    expect(within(country).getByText('Se toma de la ubicación de la organización.')).toBeInTheDocument();
+    expect(within(country).getByText('Se toma de la ubicación del socio de negocio.')).toBeInTheDocument();
     // El resumen del domicilio principal se mantiene.
     expect(within(definition('Domicilio principal')).getByRole('link', { name: 'Ver sede' })).toBeInTheDocument();
   });
@@ -87,10 +87,10 @@ describe('Datos generales: «Ubicación de la organización» (D-1057)', () => {
     const section = locationSection();
     expect(within(section).getByText('Sin ubicación')).toBeInTheDocument();
     expect(within(section).getByText(/las sedes nuevas nacerán en ella/)).toBeInTheDocument();
-    expect(within(definition('País de la organización')).getByText('Se toma del identificador primario vigente.')).toBeInTheDocument();
+    expect(within(definition('País del socio de negocio')).getByText('Se toma del identificador primario vigente.')).toBeInTheDocument();
   });
 
-  it('la ubicación manda sobre el primario: con Chile, el país de la organización y el del identificador nuevo son Chile', async () => {
+  it('la ubicación manda sobre el primario: con Chile, el país del socio de negocio y el del identificador nuevo son Chile', async () => {
     const store = new MdmMockStore();
     const party = store.parties.get(partyIdOf(store, 'ORG'));
     if (party === undefined) throw new Error('No existe ORG');
@@ -98,7 +98,7 @@ describe('Datos generales: «Ubicación de la organización» (D-1057)', () => {
     const { user } = await openPartySection('ORG', { section: 'datos', store });
     expect(within(locationSection()).getByText('Chile')).toBeInTheDocument();
     expect(within(locationSection()).getByText(/basta el país/)).toBeInTheDocument();
-    expect(await within(definition('País de la organización')).findByText('Chile (CL)')).toBeInTheDocument();
+    expect(await within(definition('País del socio de negocio')).findByText('Chile (CL)')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Identificadores/ }));
     await user.click(await screen.findByRole('button', { name: 'Agregar identificador' }));
     const dialog = screen.getByRole('dialog', { name: 'Agregar identificador' });
@@ -163,12 +163,12 @@ describe('Datos generales: «Ubicación de la organización» (D-1057)', () => {
   });
 });
 
-describe('D-MDM-05: la sede nueva nace en la ubicación de la organización (D-1057)', () => {
+describe('D-MDM-05: la sede nueva nace en la ubicación del socio de negocio (D-1057)', () => {
   it('país y cascada vienen precargados; se completan o cambian y «Cambiar país» se mantiene', async () => {
     const { user } = await openPartySection('ORG', { section: 'establecimientos', store: storeInMiraflores() });
     await user.click(screen.getByRole('button', { name: 'Abrir establecimiento' }));
     const dialog = await screen.findByRole('dialog', { name: 'Abrir establecimiento' });
-    expect(await within(dialog).findByText('Perú (PE) · de la organización')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Perú (PE) · del socio de negocio')).toBeInTheDocument();
     expect(await within(dialog).findByRole('combobox', { name: 'Departamento (obligatorio)' })).toHaveDisplayValue('Lima');
     expect(await within(dialog).findByRole('combobox', { name: 'Provincia (obligatorio)' })).toHaveDisplayValue('Lima');
     const district = await within(dialog).findByRole('combobox', { name: 'Distrito (obligatorio)' });

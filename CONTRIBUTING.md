@@ -17,7 +17,7 @@ Este repositorio es un **satélite** de [`organizacion_arch`](https://github.com
 
 1. **Rama.** Desde la rama de integración, con prefijo `docs/`, `feat/` o `fix/` según el cambio.
 2. **Especificación primero (SD-01).** Un cambio de comportamiento arranca de su artefacto SDLC. Las correcciones triviales —typo, enlace roto, formato— están exentas.
-3. **Trazabilidad a ADRs (S-06).** Toda decisión técnica referencia un ADR **aceptado** de `organizacion_arch`. Si no existe, se crea allí primero. Nunca se resuelve inventando la decisión aquí.
+3. **Trazabilidad a ADRs (S-06).** Toda decisión técnica referencia un ADR **aceptado**. Si no existe, se redacta en [`reference/architecture/adrs/`](./reference/architecture/adrs/index.md) y lo acepta el propietario antes de construir ([D-076](./DECISIONS.md#decisiones-locales)). Nunca se resuelve inventando la decisión en el código.
 4. **Registrar hallazgos (SD-07).** Todo gap, oportunidad, riesgo o deuda que descubras va a [`GAPS.md`](./GAPS.md) con su dimensión de madurez, criticidad y complejidad — nunca solo en el cuerpo del PR.
 5. **Validar antes del commit.** El barrido completo, en un paso:
 
@@ -59,6 +59,13 @@ Este repositorio es un **satélite** de [`organizacion_arch`](https://github.com
    bash scripts/verify-local.sh tests-dotnet   # xunit.v3 con suelo de pruebas
    bash scripts/verify-local.sh prepush        # la pipeline local completa que corre el pre-push
    ```
+
+   **Credencial del feed de NuGet «shells».** `Unimar.Shells.Net.*` se restaura desde GitHub Packages ([`src/nuget.config`](./src/nuget.config)), que exige un token con el scope `read:packages`. El token **no se versiona** (S-43); se provisiona una vez por máquina de una de estas dos formas:
+
+   - **Sesión de `gh` (recomendada).** `gh auth login` y, si el token no trae el scope, `gh auth refresh -s read:packages`. `verify-local.sh` toma usuario y token de `gh` en memoria (`credencial_nuget`) en los gates `deps`, `build` y `tests-dotnet`; nunca los escribe en disco ni los imprime.
+   - **Variable de entorno.** `export NuGetPackageSourceCredentials_shells="Username=<usuario-github>;Password=<token-read-packages>"` en la sesión del shell (no en un archivo del repositorio). Si está definida, tiene prioridad sobre `gh`.
+
+   Sin ninguna de las dos, el script avisa con «⚠ Sin credencial para el feed «shells»» y sigue: si el paquete ya está en la caché local de NuGet, la puerta pasa; si no, `dotnet restore` falla con **401** y la puerta queda roja por un motivo ajeno al código. Ese rojo se corrige provisionando el token, no tocando el código.
 
 7. **Hook de pre-commit.** No se activa al clonar: git se niega por diseño a ejecutar la configuración de un repositorio ajeno. Una vez por clon:
 

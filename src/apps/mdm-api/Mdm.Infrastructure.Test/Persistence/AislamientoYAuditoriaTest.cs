@@ -23,12 +23,10 @@ public sealed class AislamientoYAuditoriaTest
 
     private static MdmDbContext ContextFor(Guid? tenant) => new(Options(), new FixedTenant(tenant));
 
-    private static MdmDbContext ContextFor(Guid? tenant, Guid? branch) => new(Options(), new FixedTenant(tenant), new FixedBranch(branch));
-
     private static TenantRecord NewRecord(Guid owner = default) => new()
     {
         Id = Guid.NewGuid(),
-        OwnerTenantId = owner,
+        TenantId = owner,
         Code = "ORG_" + Guid.NewGuid().ToString("N")[..6],
         Name = "Organización de prueba",
         OrganizationTypeId = 1,
@@ -52,71 +50,57 @@ public sealed class AislamientoYAuditoriaTest
     }
 
     [Theory]
+    [InlineData(typeof(TenantRecord))]
     [InlineData(typeof(TenantBranchRecord))]
     [InlineData(typeof(BranchLifecycleEntryRecord))]
     [InlineData(typeof(AuditEntryRecord))]
-    public void Las_tablas_con_sede_suman_el_filtro_por_sede_al_de_tenant(Type record)
+    public void Toda_tabla_lleva_solo_el_filtro_de_tenant(Type record)
     {
+        // Decisión del propietario 2026-12-18 (deja sin efecto D-058): no hay filtro por sede.
         using var context = ContextFor(TenantA);
         var entity = context.GetService<IDesignTimeModel>().Model.FindEntityType(record)!;
-
-        entity.GetDeclaredQueryFilters().Select(f => f.Key)
-            .Should().BeEquivalentTo(MdmDbContext.TenantFilter, MdmDbContext.BranchFilter);
-    }
-
-    [Fact]
-    public void La_organizacion_solo_lleva_el_filtro_de_tenant()
-    {
-        using var context = ContextFor(TenantA);
-        var entity = context.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(TenantRecord))!;
 
         entity.GetDeclaredQueryFilters().Select(f => f.Key).Should().Equal(MdmDbContext.TenantFilter);
     }
 
     [Fact]
-    public void Con_sede_seleccionada_el_filtro_de_sedes_lleva_la_sede_como_parametro()
+    public void Una_tabla_sin_filtro_de_tenant_solo_puede_ser_de_la_plataforma_o_de_la_proyeccion()
     {
-        var branch = Guid.Parse("5ede0000-0000-0000-0000-000000000001");
-        using var context = ContextFor(TenantA, branch);
+        // D-069: quien añada una tabla con datos de un tenant y olvide el filtro lo descubre aquí.
+        using var context = ContextFor(TenantA);
 
-        context.CurrentBranchId.Should().Be(branch);
-        context.TenantBranches.ToQueryString().Should().Contain(branch.ToString()).And.Contain(TenantA.ToString());
+        var unfiltered = context.GetService<IDesignTimeModel>().Model.GetEntityTypes()
+            .Where(e => e.GetDeclaredQueryFilters().Count == 0)
+            .Select(e => e.ClrType)
+            .Where(t => t.Namespace == typeof(TenantRecord).Namespace)
+            .ToList();
+
+        unfiltered.Should().NotBeEmpty().And.OnlyContain(t => typeof(IPlatformRecord).IsAssignableFrom(t));
     }
 
-    [Fact]
-    public void Sin_contexto_de_sede_o_sin_sede_seleccionada_no_se_acota()
+    [Theory]
+    [InlineData(typeof(CurrencyRecord))]
+    [InlineData(typeof(CountryRecord))]
+    [InlineData(typeof(CountrySettingsRecord))]
+    [InlineData(typeof(UnitOfMeasureRecord))]
+    [InlineData(typeof(GeoPlaceRecord))]
+    [InlineData(typeof(GeoPlaceNameRecord))]
+    [InlineData(typeof(OfficialCodeRecord))]
+    [InlineData(typeof(CodeSchemeRecord))]
+    [InlineData(typeof(SourceLicenseRecord))]
+    [InlineData(typeof(CountryTerritorialSchemaRecord))]
+    [InlineData(typeof(CountryTerritorialLevelRecord))]
+    [InlineData(typeof(TradeLocationFunctionRecord))]
+    [InlineData(typeof(ImportBatchRecord))]
+    [InlineData(typeof(ImportFileRecord))]
+    [InlineData(typeof(ImportDiffRecord))]
+    public void Los_datos_de_la_plataforma_no_llevan_tenant(Type record)
     {
-        using var sinContexto = ContextFor(TenantA);
-        using var sinSede = ContextFor(TenantA, null);
+        using var context = ContextFor(TenantA);
+        var entity = context.GetService<IDesignTimeModel>().Model.FindEntityType(record)!;
 
-        sinContexto.CurrentBranchId.Should().BeNull();
-        sinSede.CurrentBranchId.Should().BeNull();
-    }
-
-    [Fact]
-    public void Con_sede_seleccionada_no_se_modifica_otra_sede()
-    {
-        using var context = ContextFor(TenantA, Guid.NewGuid());
-        var other = new TenantBranchRecord { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Code = "S2", Name = "Sede 2", CreatedBy = "prueba", AuditTimeSpan = "0" };
-        context.TenantBranches.Attach(other);
-        other.Name = "Renombrada";
-
-        var act = () => context.SaveChanges();
-
-        act.Should().Throw<InvalidOperationException>().WithMessage("*seleccionada*");
-    }
-
-    [Fact]
-    public void Con_sede_seleccionada_no_se_borra_otra_sede()
-    {
-        using var context = ContextFor(TenantA, Guid.NewGuid());
-        var other = new TenantBranchRecord { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Code = "S2", Name = "Sede 2", CreatedBy = "prueba", AuditTimeSpan = "0" };
-        context.TenantBranches.Attach(other);
-        context.TenantBranches.Remove(other);
-
-        var act = () => context.SaveChanges();
-
-        act.Should().Throw<InvalidOperationException>().WithMessage("*seleccionada*");
+        entity.FindProperty("TenantId").Should().BeNull();
+        entity.GetDeclaredQueryFilters().Should().BeEmpty();
     }
 
     [Fact]
@@ -126,7 +110,7 @@ public sealed class AislamientoYAuditoriaTest
 
         var sql = context.Tenants.ToQueryString();
 
-        sql.Should().Contain("[OwnerTenantId] = @");
+        sql.Should().Contain("[TenantId] = @");
         sql.Should().Contain(TenantA.ToString(), "el tenant viaja como parámetro de la consulta");
     }
 
@@ -148,6 +132,31 @@ public sealed class AislamientoYAuditoriaTest
         var act = () => context.SaveChanges();
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*No hay tenant*");
+    }
+
+    [Fact]
+    public void Sin_tenant_y_con_escrituras_de_plataforma_tampoco_se_guarda_un_dato_de_un_tenant()
+    {
+        using var context = ContextFor(null);
+        context.EnablePlatformWrites();
+        context.Tenants.Add(NewRecord());
+
+        var act = () => context.SaveChanges();
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Un_lugar_cargado_a_medias_no_se_guarda_porque_su_evento_saldria_incompleto()
+    {
+        using var context = ContextFor(TenantA);
+        var place = new GeoPlaceRecord { Id = Guid.NewGuid(), Path = "PE/PECLL", PathSegment = "PECLL", OfficialName = "Callao", NormalizedName = "callao", CreatedBy = "prueba", Version = 1 };
+        context.GeoPlaces.Attach(place);
+        place.OfficialName = "El Callao";
+
+        var act = () => context.SaveChanges();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*sin cargar sus nombres*");
     }
 
     [Fact]
@@ -178,7 +187,7 @@ public sealed class AislamientoYAuditoriaTest
     public void Un_asiento_de_auditoria_no_se_modifica()
     {
         using var context = ContextFor(TenantA);
-        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), OwnerTenantId = TenantA, Action = "tenant.suspended", ActorId = "prueba" };
+        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "tenant.suspended", ActorId = "prueba" };
         context.AuditEntries.Attach(entry);
         entry.Reason = "reescrito";
 
@@ -191,7 +200,7 @@ public sealed class AislamientoYAuditoriaTest
     public void Un_asiento_de_auditoria_no_se_borra()
     {
         using var context = ContextFor(TenantA);
-        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), OwnerTenantId = TenantA, Action = "tenant.archived", ActorId = "prueba" };
+        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "tenant.archived", ActorId = "prueba" };
         context.AuditEntries.Attach(entry);
         context.AuditEntries.Remove(entry);
 
@@ -232,11 +241,6 @@ public sealed class AislamientoYAuditoriaTest
     private sealed class FixedTenant(Guid? tenant) : ITenantContext
     {
         public Guid? TenantId => tenant;
-    }
-
-    private sealed class FixedBranch(Guid? branch) : IBranchContext
-    {
-        public Guid? SelectedBranchId => branch;
     }
 
     private sealed class FixedClock(DateTimeOffset now) : TimeProvider

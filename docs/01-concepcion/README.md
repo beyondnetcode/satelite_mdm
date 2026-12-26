@@ -7,7 +7,7 @@
 
 ### PRD-MDM-001 — Maestro de organizaciones y partes (MDM)
 
-MDM vive en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md)). Su PRD se elaboró a posteriori: el diseño y parte de la construcción existían antes; el PRD ordena la cadena y pasa a ser su referencia de negocio.
+MDM vive en este satélite, que es su repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales); antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md) cerrado). Su PRD se elaboró a posteriori: el diseño y parte de la construcción existían antes; el PRD ordena la cadena y pasa a ser su referencia de negocio.
 
 | Documento | Descripción | Exigencia | Versión | Estado |
 | :--- | :--- | :--- | :--- | :--- |

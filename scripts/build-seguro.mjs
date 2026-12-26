@@ -11,6 +11,9 @@
  *    de registros, y ese origen es otro asunto (`VITE_MDM_DATA_SOURCE`). Encontrar uno es fallar: el build
  * empaqueta personas que dejan entrar sin clave. Si existe el prototipo de niveles de acceso (`src/access-prototype/`,
  *    solo con el acceso simulado), busca también sus personas (`access-data.ts`) y el título de su panel.
+ * 3. Sin chunks huérfanos (G-696): ningún `.js` de `dist/` queda sin alcanzar desde `index.html`. Es lo que deja un
+ *    `lazy(() => import(...))` guardado por una constante importada que vale `false`: Rolldown quita la llamada pero
+ *    emite el chunk, y así un acceso de prueba nuevo se colaría sin tocar ninguna de las marcas del punto 2.
  *
  * Uso: node scripts/build-seguro.mjs [directorio-de-la-app]   (por defecto src/apps/mdm-web)
  * Un build de demo hecho a propósito con VITE_MDM_MOCK_ACCESS=true se omite (lo dice y sale con 0).
@@ -18,6 +21,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { orphanChunks } from './chunks-huerfanos.mjs';
 
 const app = resolve(process.argv[2] ?? resolve(import.meta.dirname, '../src/apps/mdm-web'));
 const dist = resolve(app, 'dist');
@@ -42,6 +46,15 @@ if (cspProblems.length > 0) {
   process.exit(1);
 }
 console.log('OK  CSP en dist/index.html, sin unsafe-inline y sin script ni estilo en línea.');
+
+const orphans = orphanChunks(dist);
+if (orphans.length > 0) {
+  console.error('El build de producción emite chunks que nadie alcanza desde index.html (G-696): un import() guardado por una');
+  console.error('constante importada deja su chunk en dist/. Repite la condición con import.meta.env en el mismo sitio.');
+  for (const orphan of orphans) console.error(`  ${orphan}`);
+  process.exit(1);
+}
+console.log('OK  todos los chunks de dist/ se alcanzan desde index.html.');
 
 if (process.env.VITE_MDM_MOCK_ACCESS === 'true') {
   console.log('VITE_MDM_MOCK_ACCESS=true: build de demo con acceso de prueba; se omite esa comprobación.');

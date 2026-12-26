@@ -29,7 +29,7 @@ import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { SectionToolbar } from '../../common/SectionToolbar.tsx';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { AssignmentsDialog } from '../business-units/AssignmentsDialog.tsx';
@@ -41,11 +41,12 @@ import { EXTERNAL_SYSTEM_COLUMNS as C, EXTERNAL_SYSTEM_TEXTS as T, ORIGIN_LABELS
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
 /** Opciones del filtro de procedencia; sin elegir, se ven todas. */
-const ORIGIN_OPTIONS = [
-  { id: 'INTERNAL', name: ORIGIN_LABELS.INTERNAL },
-  { id: 'GROUP', name: ORIGIN_LABELS.GROUP },
-  { id: 'CUSTOMER', name: ORIGIN_LABELS.CUSTOMER },
-] as const;
+const originOptions = () =>
+  [
+    { id: 'INTERNAL', name: ORIGIN_LABELS.INTERNAL },
+    { id: 'GROUP', name: ORIGIN_LABELS.GROUP },
+    { id: 'CUSTOMER', name: ORIGIN_LABELS.CUSTOMER },
+  ] as const;
 
 /** El diálogo abierto de la pantalla: uno a la vez. */
 type OpenDialog =
@@ -326,7 +327,7 @@ export function ExternalSystemsPage() {
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey="mdm.recientes.sistemas"
@@ -337,10 +338,10 @@ export function ExternalSystemsPage() {
         <>
           <ChoiceChip
             label={T.originFilter}
-            options={ORIGIN_OPTIONS}
+            options={originOptions()}
             value={origin}
             anyText={T.originAny}
-            onChange={(value) => setOrigin(ORIGIN_OPTIONS.find((option) => option.id === value)?.id ?? null)}
+            onChange={(value) => setOrigin(originOptions().find((option) => option.id === value)?.id ?? null)}
           />
           <Switch label={T.showInactive} description={T.showInactiveHelp} active={showInactive} onChange={setShowInactive} />
         </>

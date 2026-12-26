@@ -38,7 +38,7 @@ function rejectionErrors(error: unknown): Errors | null {
   const [field] = Object.keys(body.errors);
   if (field === undefined) return null;
   const known: readonly string[] = ['countryCode', 'code', 'name', 'issuingAuthority', 'allowedPartyTypes', 'minLength', 'maxLength', 'pattern', 'formatHint', 'example', 'iso6523Icd'];
-  return known.includes(field) ? { [field]: 'Revisa este campo.' } : null;
+  return known.includes(field) ? { [field]: T.checkField } : null;
 }
 
 interface Props {

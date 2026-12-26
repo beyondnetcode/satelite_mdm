@@ -12,6 +12,7 @@
 > **Estado:** Borrador. Parte A (alcance, personas, historias y flujos) y parte B (pantallas, microcopy y accesibilidad).
 > **Base funcional:** [PRD-MDM-001](../01-concepcion/prd-mdm-001.es.md), elaborado a posteriori el 2026-10-24. Antes de existir, esta especificación hizo de base funcional con sus supuestos marcados (§8), según [D-044](../../DECISIONS.md#decisiones-locales).
 > **Fuentes:** [modelo de dominio DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) y [contrato de la API de Party](../03-construccion/contrato-api-party-mdm-002.es.md).
+> **Cambiado por:** [D-074](../../DECISIONS.md#decisiones-locales) (2026-12-25): donde dice «Organizaciones», la pantalla dice «Socios de negocio», en `/mdm/socios-de-negocio`; la dirección anterior redirige. La ficha añade la empresa de cada rol, la clasificación y el propósito de cada sede. El texto de abajo no se ha reescrito
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---
@@ -348,7 +349,7 @@ sequenceDiagram
     end
 ```
 
-Los campos de sistema, instancia y tipo de objeto no tienen catálogo en el contrato: son texto libre (**SUPUESTO [SU-MDM-07](#8-supuestos-y-gaps)**, [G-564](../../GAPS.md)).
+Sistema, instancia y tipo de objeto se eligen del catálogo de sistemas externos (C-09 a C-13, [OpenAPI API-MDM-002](./openapi-party-mdm-002.yaml), contrato 0.6.0): la UI solo ofrece los sistemas activos, sus instancias activas y los tipos de objeto que se aplican al objeto elegido; si el catálogo cambió entretanto, el servidor responde `422` `external_reference.system_unknown`, `external_reference.instance_unknown` o `external_reference.object_type_unknown`. La clave sigue siendo texto libre. [SU-MDM-07](#8-supuestos-y-gaps) queda retirado ([G-564](../../GAPS.md)).
 
 ### 4.6 Conflicto `412` por versión y recuperación
 
@@ -621,11 +622,11 @@ Wireframe `expanded`:
 | D-MDM-04 Asignar rol | Tipo (C-02, solo `ORGANIZATION`), desde (por defecto hoy), hasta (opcional) | Hasta ≥ desde; aviso de solape con los roles cargados del mismo tipo, sin enviar (§4.3) | `party.role.*`, `party.not_active` | _Snackbar_ «Rol asignado.» |
 | D-MDM-05 Abrir o editar establecimiento | Código (solo al abrir; inmutable al editar), tipo (C-03 con `isSupported`), nombre, anexo SUNAT, principal, dirección: línea 1, línea 2, ubigeo, departamento, provincia, distrito, código postal, país, referencia | Código, tipo, nombre, línea 1 y país obligatorios; anexo de cuatro dígitos ([G-576](../../GAPS.md)); al marcar «Principal» con otro principal activo, aviso que lo nombra | `establishment.*`, `party.not_active` | _Snackbar_ «Establecimiento abierto.» o «Cambios guardados.» |
 | D-MDM-06 Nueva relación | Tipo (C-04), sentido expresado en texto según el tipo («ACME es matriz de…»), otra organización con buscador sobre P-01 ([SU-MDM-08](#8-supuestos-y-gaps)), desde, hasta | Otra organización obligatoria y distinta de la actual; hasta ≥ desde | `party_relationship.*` | _Snackbar_ «Relación registrada.» |
-| D-MDM-07 Vincular referencia externa | Objeto (la organización o un establecimiento no cerrado), sistema, instancia, tipo de objeto, clave (texto libre, [SU-MDM-07](#8-supuestos-y-gaps)) | Todos obligatorios | `external_reference.*`; `key_duplicate` ofrece «Ver a qué está vinculada» (X-01 con `externalKey`) | _Snackbar_ «Referencia vinculada.» |
+| D-MDM-07 Vincular referencia externa | Objeto (la organización o un establecimiento no cerrado), sistema, instancia y tipo de objeto elegidos del catálogo C-09 ([§4.5](#45-vincular-una-referencia-externa)), clave (texto libre) | Todos obligatorios | `external_reference.*`; `key_duplicate` ofrece «Ver a qué está vinculada» (X-01 con `externalKey`) | _Snackbar_ «Referencia vinculada.» |
 | D-MDM-13 Suspender organización | Sin campos: diálogo básico que enumera lo que queda deshabilitado | — | `party.already_suspended`, `412` | Aviso de suspendida en la ficha (§5.4) |
 | D-MDM-14 La organización cambió | Aviso en línea `error-container` dentro del formulario abierto, con «Recargar y revisar» y «Descartar mis cambios» | — | `412` `precondition.failed` | Flujo de [§4.6](#46-conflicto-412-por-versión-y-recuperación): el borrador se conserva sobre los datos nuevos |
 
-**Confirmaciones terminales** (D-MDM-08 a D-MDM-12). Diálogo básico con título en forma de pregunta, cuerpo que dice el efecto y que **no se deshace**, campo de motivo (opcional) **solo donde el contrato lo recibe** —P-10, P-15 y R-04 llevan `reason`; P-05, P-07, P-22 y X-04 no tienen cuerpo—, de modo que archivar, cerrar, suspender y desvincular no piden motivo hasta que el contrato lo admita (precisa [SU-MDM-04](#8-supuestos-y-gaps); [G-331](../../GAPS.md)), fecha cuando el endpoint la admite y dos botones: «Cancelar» (botón de texto, con el foco inicial) y la acción con el verbo exacto (botón relleno con `error`). No se pide escribir el nombre para confirmar: la acción no borra datos y queda en el historial. Textos en §6.2.
+**Confirmaciones terminales** (D-MDM-08 a D-MDM-12). Diálogo básico con título en forma de pregunta, cuerpo que dice el efecto y que **no se deshace**, campo de motivo (opcional) **solo donde el contrato lo recibe** —P-10, P-15 y R-04 llevan `reason`; P-05, P-07, P-22 y X-04 no tienen cuerpo—, de modo que archivar, cerrar, suspender y desvincular no piden motivo hasta que el contrato lo admita (precisa [SU-MDM-04](#8-supuestos-y-gaps); [G-714](../../GAPS.md)), fecha cuando el endpoint la admite y dos botones: «Cancelar» (botón de texto, con el foco inicial) y la acción con el verbo exacto (botón relleno con `error`). No se pide escribir el nombre para confirmar: la acción no borra datos y queda en el historial. Textos en §6.2.
 
 | ID | Fecha | Prerrequisito visible en el diálogo |
 | :--- | :--- | :--- |
@@ -877,10 +878,10 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](es
 | SU-MDM-01 | Las cuatro personas de uso (analista, responsable de MDM, integrador del ERP, consultor) y su frecuencia | §2.1 | [G-560](../../GAPS.md), [G-543](../../GAPS.md) |
 | SU-MDM-02 | La matriz rol × acción: acciones terminales (archivar, cerrar, terminar, vencer) solo para el responsable; referencias externas solo para el integrador | §2.2 | [G-560](../../GAPS.md), [G-314](../../GAPS.md), [G-536](../../GAPS.md) |
 | SU-MDM-03 | Las fechas de vigencia se muestran y se escriben como fecha local de `America/Lima`, sin hora, y «hasta» es inclusivo | US-MDM-007, 008, 011 | [G-575](../../GAPS.md) |
-| SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-331](../../GAPS.md) |
+| SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-714](../../GAPS.md) |
 | SU-MDM-05 | Tras `409` `party.identifier.duplicate`, la UI localiza la existente con una búsqueda exacta por identificador (P-01) | §4.2, US-MDM-003 | [G-562](../../GAPS.md) |
 | SU-MDM-06 | La recuperación del `412` es manual: se conserva el borrador, se recarga y el usuario reaplica | §4.6, US-MDM-013 | [G-563](../../GAPS.md) |
-| SU-MDM-07 | Sistema, instancia y tipo de objeto externo se escriben como texto libre, sin catálogo | §4.5, US-MDM-012 | [G-564](../../GAPS.md) |
+| SU-MDM-07 | **Retirado (2026-12-18).** Sistema, instancia y tipo de objeto ya no son texto libre: se eligen del catálogo de sistemas externos C-09 a C-13 del contrato 0.6.0 | §4.5, US-MDM-012 | [G-564](../../GAPS.md) (cerrado) |
 | SU-MDM-08 | La otra organización de una relación se elige con un buscador sobre P-01, no escribiendo su id | US-MDM-011 | — |
 | SU-MDM-09 | Navegación en lista de organizaciones y ficha con pestañas: seis en §4.1, siete con Historial en §5.4 | §4.1, §5.4 | — |
 | SU-MDM-10 | Antes del alta, la búsqueda por texto basta para que el analista detecte duplicados con identificador distinto | US-MDM-001, 003 | [G-561](../../GAPS.md) |
@@ -892,7 +893,7 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](es
 | SU-MDM-16 | El rol, la relación o el establecimiento con el que choca un `409` se identifica con los datos de la ficha cargada | §5.6, §6.1 | [G-567](../../GAPS.md) |
 | SU-MDM-17 | `SyncFailed` se muestra sin causa ni acción de reintento | §5.4 | [G-568](../../GAPS.md) |
 
-**Precisión de SU-MDM-04 (parte B).** El contrato solo recibe `reason` en P-10, P-15 y R-04; archivar, cerrar, suspender y desvincular no tienen cuerpo, así que la UI no pide motivo en ellos hasta que el contrato lo admita ([G-331](../../GAPS.md)).
+**Precisión de SU-MDM-04 (parte B).** El contrato solo recibe `reason` en P-10, P-15 y R-04; archivar, cerrar, suspender y desvincular no tienen cuerpo, así que la UI no pide motivo en ellos hasta que el contrato lo admita ([G-714](../../GAPS.md)).
 
 ### 8.2 Gaps propuestos
 

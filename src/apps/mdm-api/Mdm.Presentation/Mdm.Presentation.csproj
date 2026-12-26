@@ -10,7 +10,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Pruebas unitarias del lector de X-Branch-Id y de su filtro, que son internos. -->
+    <!-- Pruebas unitarias de piezas internas de seguridad. -->
     <InternalsVisibleTo Include="Mdm.Presentation.IntegrationTest" />
   </ItemGroup>
 

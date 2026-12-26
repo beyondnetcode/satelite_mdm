@@ -1,7 +1,7 @@
 import { absentAs, array, boolean, instant, integer, nullable, object, oneOf, success, text, type Parser } from './parse.ts';
 import { actor, auditShape, catalogCode, countryCode, version, type Audit } from './party.ts';
 import { EDIFACT_3035_PATTERN } from './role-types.ts';
-import { PARTY_TYPES, type PartyType } from './vocabulary.ts';
+import { PARTY_TYPES, ROLE_NATURES, type PartyType, type RoleNature } from './vocabulary.ts';
 
 /**
  * Catálogos (C-01 a C-04). Se devuelven completos, sin paginar: `{ "items": [ … ] }`. Los tipos de rol (C-05 a C-08,
@@ -54,9 +54,28 @@ export interface PartyRoleType extends Audit {
    * (`400` `validation.field_not_allowed`). Hoy, `true` solo en `INTERNAL_COMPANY`.
    */
   readonly allowsBusinessUnits: boolean;
+  /** Papel estable o función en un documento (0.33.0, D-074). Un servidor que aún no la emite se lee como `STANDING`. */
+  readonly nature: RoleNature;
   readonly isActive: boolean;
   /** Versión propia del tipo: es su `ETag` y la que exige `If-Match` en C-06 a C-08. */
   readonly version: number;
+}
+
+/**
+ * Esquema de clasificación (C-37, 0.33.0, D-074) con sus valores: forma jurídica, sector, entidad pública. Solo lectura. Que
+ * el servidor responda C-37 es también la señal de que admite lo nuevo de D-074 (empresa del rol, clasificación, propósitos).
+ */
+export interface ClassificationScheme {
+  readonly code: string;
+  readonly name: string;
+  readonly isActive: boolean;
+  readonly values: readonly ClassificationValue[];
+}
+
+export interface ClassificationValue {
+  readonly code: string;
+  readonly name: string;
+  readonly isActive: boolean;
 }
 
 export interface EstablishmentKind {
@@ -139,8 +158,16 @@ export const parsePartyRoleType: Parser<PartyRoleType> = object<PartyRoleType>({
   requiresFiscalIdentifier: boolean,
   // Lector tolerante (PROP-MDM-006 §10): un servidor que aún no lo emite no habilita la pestaña «Unidades de negocio».
   allowsBusinessUnits: absentAs(boolean, false),
+  nature: absentAs(oneOf(ROLE_NATURES), 'STANDING'),
   isActive: boolean,
   version,
+});
+
+const classificationValueShape = { code: catalogCode, name: text({ min: 1, max: 200 }), isActive: boolean } as const;
+
+export const parseClassificationScheme: Parser<ClassificationScheme> = object<ClassificationScheme>({
+  ...classificationValueShape,
+  values: array(object<ClassificationValue>(classificationValueShape)),
 });
 
 export const parseEstablishmentKind: Parser<EstablishmentKind> = object<EstablishmentKind>({

@@ -1,5 +1,6 @@
 import type { ComponentPropsWithoutRef } from 'react';
 import { joinClasses } from './join-classes.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface LoadingBarProps {
   /** Qué se está cargando; se anuncia como «Cargando {qué}». */
@@ -13,12 +14,12 @@ interface LoadingBarProps {
 export function LoadingBar({ subject }: LoadingBarProps) {
   return (
     <>
-      <div role="progressbar" aria-label={`Cargando ${subject}`} className="h-1 w-full overflow-hidden rounded-full bg-secondary-container">
+      <div role="progressbar" aria-label={UI_TEXTS.loadingSubject(subject)} className="h-1 w-full overflow-hidden rounded-full bg-secondary-container">
         <div className="indeterminate-animation h-full w-2/5 rounded-full bg-primary" />
       </div>
       {/* Con movimiento reducido la barra es estática (40 %) y el texto «Cargando…» se ve (UI-SIL-001 §3.8). */}
       <span aria-hidden="true" className="hidden text-body-small text-on-surface-variant motion-reduce:block">
-        Cargando…
+        {UI_TEXTS.loading}
       </span>
     </>
   );
@@ -28,7 +29,7 @@ export function LoadingBar({ subject }: LoadingBarProps) {
  * Texto de carga de una pantalla entera (fallback de `Suspense` de las raíces de composición): un solo
  * componente para los cuatro sitios que lo repetían; anuncia «Cargando…» como región de estado.
  */
-export function PageLoading({ text = 'Cargando pantalla…' }: { readonly text?: string }) {
+export function PageLoading({ text = UI_TEXTS.loadingPage }: { readonly text?: string }) {
   return (
     <p role="status" className="py-8 text-body-large text-on-surface-variant">
       {text}

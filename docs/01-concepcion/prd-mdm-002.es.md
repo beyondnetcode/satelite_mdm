@@ -44,7 +44,7 @@ La suite necesita un **lenguaje común para decir «dónde»**: dónde está la 
 
 - **Identificador:** `PRD-MDM-002`
 - **Producto:** MDM — Datos Maestros de la suite (catálogo geográfico)
-- **Suite:** Suite ORG. MDM sirve a toda la suite; el catálogo lo sitúa en `organizacion-scm` y aquí vive provisionalmente ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+- **Suite:** Suite ORG. MDM sirve a toda la suite; vive en su repositorio propio, `satelite_mdm` ([D-051](../../DECISIONS.md#decisiones-locales), ADR-0099 D2; antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md) cerrado)
 - **Sistema:** MDM
 - **Versión:** 0.1.0
 - **Estado:** Borrador
@@ -248,7 +248,7 @@ Las personas de uso son **SUPUESTO**: se infieren del análisis y del patrón de
 
 - **Restricciones regulatorias:** los comprobantes electrónicos y la guía de remisión exigen el ubigeo que fija SUNAT; los documentos de comercio exterior siguen la Recomendación 16 de UNECE para puertos y la ISO 3166-1 para países (SUPUESTO S-GEO-02 hasta [P-GEO-05](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)).
 - **Restricciones de licencia:** ISO permite el uso gratuito de los códigos, pero la redistribución del listado está POR VERIFICAR; la licencia de UN/LOCODE es contradictoria; las fuentes peruanas son públicas sin licencia de reutilización confirmada ([análisis §2](./fuentes/analisis-geografia-mdm.es.md#2-estándares-y-fuentes)).
-- **Restricciones de gobierno:** la forma del catálogo y la fuente de verdad por esquema las fija [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md); el domicilio de MDM en este repositorio es provisional ([G-257](../../GAPS.md)).
+- **Restricciones de gobierno:** la forma del catálogo y la fuente de verdad por esquema las fija [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md); este repositorio es el satélite propio de MDM desde [D-051](../../DECISIONS.md#decisiones-locales), conforme a ADR-0099 D2 ([G-257](../../GAPS.md) cerrado).
 
 ### 8.1 Supuestos
 

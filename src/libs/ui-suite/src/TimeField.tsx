@@ -3,6 +3,7 @@ import { announceFieldEdited } from './patterns/ErrorSummary.tsx';
 import { editTypedTime, isValidTime } from './dates.ts';
 import { FieldError } from './FieldError.tsx';
 import { joinClasses } from './join-classes.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface TimeFieldProps {
   readonly label: string;
@@ -21,12 +22,11 @@ interface TimeFieldProps {
 }
 
 /** Lo que se dice al momento si las cuatro cifras no forman una hora (`25:99`). */
-const IMPOSSIBLE_TIME = 'Escribe una hora válida, de 00:00 a 23:59.';
 
 /** El error que se ve: el de quien monta el campo o, sin él, el de una hora imposible ya completa. */
 function errorShown(error: string | undefined, current: string): string | undefined {
   if (error !== undefined && error !== '') return error;
-  return current.length === 5 && !isValidTime(current) ? IMPOSSIBLE_TIME : undefined;
+  return current.length === 5 && !isValidTime(current) ? UI_TEXTS.time.impossible : undefined;
 }
 
 /**
@@ -97,7 +97,7 @@ export function TimeField({ label, name, value, defaultValue = '', onValueChange
       </div>
       {hasError && <FieldError id={supportingTextId} message={shownError} />}
       <p id={hasError ? undefined : supportingTextId} className="px-4 text-body-small text-on-surface-variant">
-        {help ?? 'Hora de Lima, de 00:00 a 23:59.'}
+        {help ?? UI_TEXTS.time.help}
       </p>
     </div>
   );

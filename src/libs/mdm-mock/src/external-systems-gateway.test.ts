@@ -197,7 +197,7 @@ describe('C-11: edición', () => {
     const after = (await api.listExternalSystems(ALL)).items.find((item) => item.code === 'ERP');
     expect(after?.instances.map((item) => item.code)).toEqual(['PROD', 'PRD-100', 'QAS']);
     expect(after?.objectTypes.map((item) => item.code)).toEqual(['COMPANY', 'ESTABLISHMENT', 'SALES_SERVICE', 'BRANCH', 'CUSTOMER', 'PURCHASE_SERVICE', 'DELIVERY']);
-    expect(after?.objectTypes.find((item) => item.code === 'DELIVERY')?.appliesTo, 'omitido es todos los objetos').toEqual(['ESTABLISHMENT', 'PARTY', 'SERVICE']);
+    expect(after?.objectTypes.find((item) => item.code === 'DELIVERY')?.appliesTo, 'omitido es todos los objetos').toEqual(['ESTABLISHMENT', 'PARTY', 'PARTY_ROLE', 'SERVICE']);
   });
 
   it('nada se quita: omitir una entrada es entry_removed y desactivarla se admite, también con el sistema desactivado', async () => {
@@ -220,9 +220,9 @@ describe('0.13.0: tipo de objeto por referencia externa (G-763) y tipo obligator
     });
     const wms = (await api.listExternalSystems(ALL)).items.find((item) => item.code === 'ALMACEN');
     expect(wms?.objectTypes.map((item) => [item.code, item.appliesTo.join(',')])).toEqual([
-      ['ANY', 'ESTABLISHMENT,PARTY,SERVICE'],
+      ['ANY', 'ESTABLISHMENT,PARTY,PARTY_ROLE,SERVICE'],
       ['MIX', 'PARTY,SERVICE'],
-      ['NONE', 'ESTABLISHMENT,PARTY,SERVICE'],
+      ['NONE', 'ESTABLISHMENT,PARTY,PARTY_ROLE,SERVICE'],
     ]);
     await expectProblem(api.createExternalSystem({ ...INPUT, code: 'BAD', objectTypes: [objectType('T', ['COMPANY'] as never)] }), 422, 'external_system.applies_to_invalid');
   });

@@ -32,6 +32,9 @@ describe('MockMdmGateway — geografía', () => {
     expect(countries.items).toHaveLength(9);
     expect(countries.items.find((country) => country.alpha2 === 'CL')).toMatchObject({ officialName: 'Chile', levelCount: 0, status: 'Active' });
     expect(countries.items.find((country) => country.alpha2 === 'PE')).toMatchObject({ officialName: 'Perú', levelCount: 3 });
+    expect(await mock.getAddressFormat('PE')).toMatchObject({ isGeneric: false, requiredFields: ['line1', 'locality'], labels: { locality: 'Distrito' }, version: 1 });
+    expect(await mock.getAddressFormat('CL')).toMatchObject({ isGeneric: true, requiredFields: ['line1'], version: 0 });
+    await expect(mock.getAddressFormat('ZZ')).rejects.toMatchObject({ problem: { status: 404 } });
     await expect(mock.getTerritorialSchema('CL')).rejects.toMatchObject({ problem: { status: 404, code: 'geo.country.schema_not_declared' } });
     expect((await mock.getCountry('PE')).territorialSchema).toMatchObject({ declared: true, levelCount: 3 });
     expect((await mock.getTerritorialSchema('PE')).levels[2]).toMatchObject({ localLabel: 'Distrito', placeCount: 1874 });

@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedPlace } from '../../../application/place-writes.ts';
 import { portQueries, usePortCache, type PortCache } from '../../../application/port-queries.ts';
@@ -19,7 +20,7 @@ import { logProblem, problemText } from '../../common/problem-text.ts';
 import { MDM_TITLE_SUFFIX, PORTS_PATH, placePath } from '../../mdm-roots.ts';
 import { EditPortSheet } from './PortFormSheets.tsx';
 import { FunctionChips, InternalUseTag, PortStatusTag, UneceStatusText, UsableTag } from './PortDisplay.tsx';
-import { PORT_DETAIL_TEXTS as D, PORT_TOGGLE_TEXTS as G, UNUSABLE_REASON } from './texts.ts';
+import { PORT_DETAIL_TEXTS as D, PORT_TEXTS, PORT_TOGGLE_TEXTS as G, UNUSABLE_REASON } from './texts.ts';
 
 const LABEL = 'text-label-medium text-on-surface-variant';
 const VALUE = 'text-body-large';
@@ -100,15 +101,20 @@ function PortActions({ place, onEdit }: { readonly place: Place; readonly onEdit
   const session = useMdmSession();
   const canApprove = session.can('port.approve');
   const canMaintain = session.can('geography.maintain');
+  const inGeography = (
+    <Link to={placePath(place.id)} className="state-layer inline-flex min-h-10 items-center rounded-full px-3 text-label-large text-primary">
+      {D.viewInGeography}
+    </Link>
+  );
+  // `mdm-api` sirve los puertos en lectura (D-077): no se corrigen a mano, pero su lugar sí se abre en Geografía (D-079).
+  if (useInPartyApiArea()) return inGeography;
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
         {canApprove && place.status !== 'Historical' && <Button variant="outlined" onClick={() => onEdit({ kind: 'edit' })}>{D.edit}</Button>}
         {canMaintain && place.status === 'Active' && <Button variant="text" onClick={() => onEdit({ kind: 'toggle', action: 'deactivate' })}>{D.deactivate}</Button>}
         {canMaintain && place.status === 'Inactive' && <Button variant="text" onClick={() => onEdit({ kind: 'toggle', action: 'reactivate' })}>{D.reactivate}</Button>}
-        <Link to={placePath(place.id)} className="state-layer inline-flex min-h-10 items-center rounded-full px-3 text-label-large text-primary">
-          {D.viewInGeography}
-        </Link>
+        {inGeography}
       </div>
       {!canApprove && canMaintain && <p className="max-w-prose text-right text-body-small text-on-surface-variant">{D.readOnlyHint}</p>}
     </div>
@@ -118,6 +124,7 @@ function PortActions({ place, onEdit }: { readonly place: Place; readonly onEdit
 function PortData({ place }: { readonly place: Place }) {
   const actorName = useActorLabel();
   const countryName = useCountryName();
+  const inApi = useInPartyApiArea();
   const trade = place.tradeLocation;
   if (trade === null) return null;
   const reason = unusableReason(place.status, trade);
@@ -138,7 +145,7 @@ function PortData({ place }: { readonly place: Place }) {
           <div>
             <dt className={LABEL}>{D.usable}</dt>
             <dd className={VALUE}>
-              {trade.usableInTradeDocuments ? 'Sí' : 'No'}
+              {trade.usableInTradeDocuments ? PORT_TEXTS.yes : PORT_TEXTS.no}
               {reason !== null && <span className="block text-body-small text-on-surface-variant">{UNUSABLE_REASON[reason]}</span>}
             </dd>
           </div>
@@ -149,11 +156,13 @@ function PortData({ place }: { readonly place: Place }) {
         <h2 id="port-origin-heading" className="text-title-large">{D.originSection}</h2>
         <p className="text-body-large">{originText(place, actorName)}</p>
       </section>
-      <section aria-labelledby="port-sites-heading" className={SECTION}>
-        <h2 id="port-sites-heading" className="text-title-large">{D.sitesSection}</h2>
-        <p className="text-body-large">{D.sites(trade.siteCount)}</p>
-        <Link to={placePath(place.id)} className="w-fit text-body-medium text-primary underline underline-offset-4">{D.viewInGeography}</Link>
-      </section>
+      {!inApi && (
+        <section aria-labelledby="port-sites-heading" className={SECTION}>
+          <h2 id="port-sites-heading" className="text-title-large">{D.sitesSection}</h2>
+          <p className="text-body-large">{D.sites(trade.siteCount)}</p>
+          <Link to={placePath(place.id)} className="w-fit text-body-medium text-primary underline underline-offset-4">{D.viewInGeography}</Link>
+        </section>
+      )}
     </>
   );
 }
@@ -196,7 +205,7 @@ export function PortDetailPage() {
   if (result.data === undefined) {
     return (
       <div className="flex flex-col gap-3">
-        <LoadingBar subject="Cargando puerto" />
+        <LoadingBar subject={D.loading} />
         <Skeleton className="h-12 w-full" />
         <Skeleton className="h-40 w-full" />
       </div>

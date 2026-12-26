@@ -1,5 +1,5 @@
 import type { MdmRole } from '@mdm/contracts';
-import { grantedWithSite, normalizeTenantCode, parseRawSession, type SignInTenant, type Site, type SuiteSession } from '@suite/contracts';
+import { grantedWithSite, normalizeTenantCode, parseRawSession, type GrantedProfile, type SignInTenant, type SuiteProfile, type SuiteSession } from '@suite/contracts';
 
 /**
  * SESIÓN PROPIA DE MDM AUTÓNOMO (D-051). MDM ya no depende del anfitrión de la suite para entrar: inicia sesión
@@ -19,9 +19,8 @@ export interface MdmTestUser {
   readonly initials: string;
   /** Código del tenant al que pertenece la persona: solo entra a ese (D-056). */
   readonly tenant: string;
+  /** Su rol en MDM, para todo su tenant: MDM no se segmenta por sede (D-059). */
   readonly role: MdmRole;
-  /** Sedes en las que la persona tiene perfil de MDM, en orden: la primera es la de entrada si no elige otra. */
-  readonly sites: readonly [Site, ...Site[]];
 }
 
 /**
@@ -67,9 +66,9 @@ export function withoutTenantParam(search: string): string {
   return rest === '' ? '' : `?${rest}`;
 }
 
-/** El perfil de MDM de una persona en una sede. */
-function mdmProfileId(user: Pick<MdmTestUser, 'id'>, site: Site): string {
-  return `${user.id}:MDM:${site.toUpperCase()}`;
+/** El perfil de MDM de una persona, uno solo para todo su tenant (D-059). */
+function mdmProfileId(user: Pick<MdmTestUser, 'id'>): string {
+  return `${user.id}:MDM`;
 }
 
 /** ISO 8601 con el desfase de Lima (UTC−5, sin horario de verano). */
@@ -83,16 +82,14 @@ export function sessionWindow(now: number): Pick<SuiteSession, 'issuedAt' | 'exp
 }
 
 /**
- * La sesión de una persona de prueba en un tenant —por omisión, el suyo—, con un perfil de MDM por cada sede suya. El vigente es el de `site` si es
- * una de sus sedes; si no, el de la primera. MDM no admite «todas las sedes» (D-030): siempre hay una sede vigente.
+ * La sesión de una persona de prueba en un tenant —por omisión, el suyo—, con un único perfil de MDM sin sede (`OrgWide`): MDM se
+ * segmenta solo por tenant (D-059), así que no hay sede vigente que elegir.
  */
 export function createMdmSession(
   user: MdmTestUser,
   tenant: SignInTenant = findTenant(user.tenant) ?? { code: user.tenant, name: user.tenant },
   now: number = Date.now(),
-  site?: Site,
 ): SuiteSession {
-  const current = site !== undefined && user.sites.includes(site) ? site : user.sites[0];
   return {
     version: 1,
     sessionId: `mdm-${tenant.code}-${user.id}-${String(now)}`,
@@ -104,23 +101,32 @@ export function createMdmSession(
     },
     tenant,
     ...sessionWindow(now),
-    profiles: user.sites.map((item) => ({ profileId: mdmProfileId(user, item), system: 'MDM', role: user.role, site: item })),
-    currentProfileBySystem: { MDM: mdmProfileId(user, current) },
-    currentSite: current,
+    profiles: [{ profileId: mdmProfileId(user), system: 'MDM', role: user.role, site: null }],
+    currentProfileBySystem: { MDM: mdmProfileId(user) },
+    currentSite: null,
   };
 }
 
 /**
- * La misma sesión con otro perfil de MDM vigente —y su sede como sede de trabajo—, o `null` si el perfil no es de la sesión o
- * no tiene sede. Es el `selectProfile` del contrato en MDM autónomo: la sede se elige dentro de MDM, no en la suite (D-056).
+ * El perfil de MDM como perfil concedido. MDM admite todas las sedes (`acceptsAllSites`, `OrgWide` de UMS): segmenta solo por
+ * tenant (decisión del propietario 2026-12-18), así que un perfil sin sede entra como «Todas las sedes» y la sede, si viene,
+ * es solo una etiqueta.
+ */
+export function mdmGrantedProfile(profile: SuiteProfile): GrantedProfile {
+  return grantedWithSite(profile) ?? { ...profile, site: null, siteRef: null };
+}
+
+/**
+ * La misma sesión con otro perfil de MDM vigente —y su sede, si tiene, como sede de trabajo—, o `null` si el perfil no es de
+ * la sesión. Un perfil sin sede (todas las sedes) deja la sede de trabajo sin elegir. Es el `selectProfile` del contrato en MDM autónomo: la sede se elige dentro de MDM, no en la suite (D-056).
  * Una sede fuera del catálogo `SITES` llega solo como sucursal (`siteRef`, D-952): la sede de trabajo es entonces esa sucursal.
  */
 export function withCurrentProfile(session: SuiteSession, profileId: string): SuiteSession | null {
   const profile = session.profiles.find((item) => item.system === 'MDM' && item.profileId === profileId);
-  const granted = profile === undefined ? null : grantedWithSite(profile);
-  if (granted === null) return null;
+  if (profile === undefined) return null;
+  const granted = mdmGrantedProfile(profile);
   const next = { ...session, currentProfileBySystem: { ...session.currentProfileBySystem, MDM: profileId } };
-  if (granted.site === null) return { ...next, currentSite: null, currentSiteRef: granted.siteRef };
+  if (granted.site === null) return { ...next, currentSite: null, currentSiteRef: granted.siteRef ?? null };
   return { ...next, currentSite: granted.site, ...(granted.siteRef === undefined ? {} : { currentSiteRef: granted.siteRef }) };
 }
 

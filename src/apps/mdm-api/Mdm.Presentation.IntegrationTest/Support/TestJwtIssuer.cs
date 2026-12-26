@@ -24,13 +24,26 @@ public sealed class TestJwtIssuer : IDisposable
     /// <summary>Tenant ficticio B: el adversario de las pruebas de aislamiento.</summary>
     public static readonly Guid TenantB = Guid.Parse("bbbbbbbb-2222-4222-8222-00000000000b");
 
+    /// <summary>Tenant interno de la suite (<c>INTERNAL</c>): el único que cambia los datos de la plataforma (D-069).</summary>
+    public static readonly Guid InternalTenant = Guid.Parse("cccccccc-3333-4333-8333-00000000000c");
+
     public const string ReadScope = "mdm_organizacion.leer";
     public const string CreateScope = "mdm_organizacion.crear";
     public const string UpdateScope = "mdm_organizacion.modificar";
     public const string LifecycleScope = "mdm_organizacion.ciclo_vida";
+    public const string GeographyReadScope = "mdm_geografia.leer";
+    public const string GeographyMaintainScope = "mdm_geografia.mantener";
+    public const string GeographyApproveScope = "mdm_geografia.aprobar";
+    public const string RegionalReadScope = "mdm_regional.leer";
+    public const string RegionalApproveScope = "mdm_regional.aprobar";
+    public const string ServicesReadScope = "mdm_servicios.leer";
 
     /// <summary>Los scopes de <c>appsettings.json</c>: con todos, el portador puede todo dentro de su tenant.</summary>
-    public static readonly string[] AllScopes = [ReadScope, CreateScope, UpdateScope, LifecycleScope];
+    public static readonly string[] AllScopes =
+    [
+        ReadScope, CreateScope, UpdateScope, LifecycleScope, GeographyReadScope, GeographyMaintainScope, GeographyApproveScope,
+        RegionalReadScope, RegionalApproveScope, ServicesReadScope,
+    ];
 
     private readonly RSA _rsa = RSA.Create(2048);
 

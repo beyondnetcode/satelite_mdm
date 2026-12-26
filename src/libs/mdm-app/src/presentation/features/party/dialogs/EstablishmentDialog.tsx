@@ -1,26 +1,25 @@
 import { hasProblemCode, type EstablishmentKind } from '@mdm/contracts';
 import { Checkbox, ErrorSummary, LoadError, LoadingBar, SelectField, TextField, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
-import { useId, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
-import { useLadder } from '../../../../application/place-ladder.ts';
+import { useAddressFormat, useLadder } from '../../../../application/place-ladder.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
+import { useTenantCountry } from '../../../../application/tenant-region.ts';
 import {
   ESTABLISHMENT_DRAFT_FIELDS,
   draftFromEstablishment,
-  FALLBACK_COUNTRY_CODE,
   emptyEstablishmentDraft,
   establishmentRulesFor,
   findActivePrincipal,
   countryPatch,
   isEstablishmentDraftDirty,
+  isFormatRequired,
   isPlaceRequired,
   normalizeCountry,
   textLimit,
-  toEstablishmentInput,
-  toOpenEstablishmentRequest,
   validateEstablishmentDraft,
   type EstablishmentDraft,
   type EstablishmentDraftField,
@@ -36,6 +35,8 @@ import { serverFieldIssue } from '../../../common/server-fields.ts';
 import { PlaceCascade } from '../PlaceCascade.tsx';
 import { DIALOG_TEXTS as T } from '../texts.ts';
 import { AbroadNotice, CountryField, SuggestionNotice } from './EstablishmentAddressParts.tsx';
+import { PurposesField } from './PurposesField.tsx';
+import { SimilarSites, SiteChoice } from './SiteChoice.tsx';
 import type { PartyDialogProps } from './party-dialog.ts';
 import {
   KIND,
@@ -51,6 +52,7 @@ import {
   type SiteDialogTexts,
   type SiteOwner,
   type TextFieldName,
+  writeSite,
 } from './site-dialog-model.ts';
 
 // Quien abre el diálogo fuera de la ficha (Inquilinos, T-14 y T-16) sigue importándolos de aquí.
@@ -74,6 +76,68 @@ interface FormProps {
   readonly ancestorIds: readonly string[];
   /** Lugar resuelto del ubigeo guardado de una sede sin lugar (U8), o `null`. */
   readonly suggestion: LegacySuggestion;
+}
+
+/** Lo que el país pide para una dirección (escalera y formato, CO-05 y CO-08) y cómo llama a sus partes. */
+function useCountryAddress(country: string) {
+  // G-781: el lugar es obligatorio porque la escalera del país lo pide, no porque el país sea «PE».
+  const ladder = useLadder(country);
+  const format = useAddressFormat(country);
+  // Un país con formato propio nombra sus partes; el genérico usa los textos de la interfaz.
+  const own = format?.isGeneric === false ? format.labels : null;
+  return {
+    countryHasLadder: ladder.kind === 'levels',
+    requiredFields: format?.requiredFields ?? [],
+    labels: own === null ? { region: T.region, city: T.city, postalCode: T.postalCode } : { region: own.administrativeArea, city: own.locality, postalCode: own.postalCode },
+  };
+}
+
+interface OwnAddressProps {
+  readonly owner: SiteOwner;
+  readonly draft: EstablishmentDraft;
+  readonly errors: Errors;
+  readonly rules: ReturnType<typeof establishmentRulesFor>;
+  readonly address: ReturnType<typeof useCountryAddress>;
+  readonly country: string;
+  readonly suggestion: FormProps['suggestion'];
+  readonly pending: boolean;
+  readonly id: (field: EstablishmentDraftField) => string;
+  readonly text: (field: TextFieldName, label: string, extra?: Omit<ComponentProps<typeof TextField>, 'label'>) => ReactNode;
+  readonly change: (next: Partial<EstablishmentDraft>, field: EstablishmentDraftField) => void;
+  readonly changeCountry: (value: string) => void;
+}
+
+/** La dirección escrita aquí, con el formato de su país, cuando no se usa un sitio registrado. */
+function OwnAddress({ owner, draft, errors, rules, address, country, suggestion, pending, id, text, change, changeCountry }: OwnAddressProps) {
+  if (draft.usesLocation) return null;
+  return (
+    <>
+      <CountryField fieldId={id('countryCode')} country={country} owner={owner} pending={pending} error={errors.countryCode} onChange={changeCountry} />
+      <AbroadNotice country={country} owner={owner} />
+      <SuggestionNotice suggestion={suggestion} geoPlaceId={draft.geoPlaceId} />
+      <PlaceCascade
+        fieldId={id('geoPlaceId')}
+        countryCode={country}
+        selection={{ ancestorIds: draft.ancestorIds, geoPlaceId: draft.geoPlaceId }}
+        onChange={(next) => change(next, 'geoPlaceId')}
+        required={isPlaceRequired(rules)}
+        readOnly={pending}
+        error={errors.geoPlaceId}
+        previousText={previousAddressText(draft)}
+        freeFields={
+          <>
+            {text('region', address.labels.region, { required: isFormatRequired(draft, rules, 'region'), autoComplete: 'address-level1' })}
+            {text('city', address.labels.city, { required: isFormatRequired(draft, rules, 'city'), autoComplete: 'address-level2' })}
+          </>
+        }
+      />
+      {text('line1', T.line1, { required: true, autoComplete: 'address-line1' })}
+      {text('line2', T.line2, { autoComplete: 'address-line2' })}
+      {text('postalCode', address.labels.postalCode, { required: isFormatRequired(draft, rules, 'postalCode'), autoComplete: 'postal-code' })}
+      {text('reference', T.reference, { autoComplete: 'off' })}
+      <SimilarSites owner={owner} draft={draft} onUse={(locationId) => change({ usesLocation: true, locationId }, 'locationId')} />
+    </>
+  );
 }
 
 /**
@@ -101,9 +165,8 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
   // Un inactivo marcado como principal no choca hasta reactivarlo (`INV-PTY-09` cuenta los activos).
   const warnPrincipal = draft.isPrincipal && principal !== undefined && (editing === null || editing.isActive);
   const country = normalizeCountry(draft.countryCode);
-  // G-781: el lugar es obligatorio porque la escalera del país lo pide, no porque el país sea «PE».
-  const ladder = useLadder(country);
-  const rules = establishmentRulesFor(owner.sites, editing, ladder.kind === 'levels');
+  const address = useCountryAddress(country);
+  const rules = establishmentRulesFor(owner.sites, editing, address);
   const retiredKindCode = retiredKindOf(editing, kinds);
 
   function localErrors(): Errors {
@@ -122,6 +185,7 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
     if (hasProblemCode(error, owner.conflicts.principalExists)) {
       return { isPrincipal: problemSentence(error, principal === undefined ? {} : { principal: { code: principal.code, name: principal.name } }) };
     }
+    if (hasProblemCode(error, 'establishment.purpose_default_exists')) return { purposes: problemSentence(error) };
     const catalogOrPlace = catalogRejection(error);
     if (catalogOrPlace !== null) return catalogOrPlace;
     const invalid = serverFieldIssue(error);
@@ -134,9 +198,7 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
     const found = localErrors();
     setErrors(found);
     if (Object.keys(found).length > 0) return { kind: 'invalid' };
-    const outcome = await attemptWrite(() =>
-      editing === null ? owner.open(toOpenEstablishmentRequest(draft), loaded.version) : owner.change(editing.id, toEstablishmentInput(draft), loaded.version),
-    );
+    const outcome = await attemptWrite(() => writeSite(owner, draft, { editing, version: loaded.version }));
     if (outcome.kind === 'saved') {
       saved.current = true;
       await owner.afterWrite();
@@ -260,32 +322,20 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
           description={warnPrincipal ? T.principalWarning(principal.code) : owner.texts.principalHelp}
           onChange={(checked) => change({ isPrincipal: checked }, 'isPrincipal')}
         />
+        <PurposesField
+          fieldId={id('purposes')}
+          purposes={draft.purposes}
+          owner={owner}
+          editing={editing}
+          pending={submit.pending}
+          error={errors.purposes}
+          onChange={(purposes) => change({ purposes }, 'purposes')}
+        />
       </fieldset>
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-2 text-title-medium">{T.addressGroup}</legend>
-        <CountryField fieldId={id('countryCode')} country={country} owner={owner} pending={submit.pending} error={errors.countryCode} onChange={changeCountry} />
-        <AbroadNotice country={country} owner={owner} />
-        <SuggestionNotice suggestion={suggestion} geoPlaceId={draft.geoPlaceId} />
-        <PlaceCascade
-          fieldId={id('geoPlaceId')}
-          countryCode={country}
-          selection={{ ancestorIds: draft.ancestorIds, geoPlaceId: draft.geoPlaceId }}
-          onChange={(next) => change(next, 'geoPlaceId')}
-          required={isPlaceRequired(rules)}
-          readOnly={submit.pending}
-          error={errors.geoPlaceId}
-          previousText={previousAddressText(draft)}
-          freeFields={
-            <>
-              {text('region', T.region, { autoComplete: 'address-level1' })}
-              {text('city', T.city, { autoComplete: 'address-level2' })}
-            </>
-          }
-        />
-        {text('line1', T.line1, { required: true, autoComplete: 'address-line1' })}
-        {text('line2', T.line2, { autoComplete: 'address-line2' })}
-        {text('postalCode', T.postalCode, { autoComplete: 'postal-code' })}
-        {text('reference', T.reference, { autoComplete: 'off' })}
+        <SiteChoice fieldId={id('locationId')} owner={owner} draft={draft} editing={editing} pending={submit.pending} error={errors.locationId} onChange={(next) => change(next, 'locationId')} />
+        <OwnAddress {...{ owner, draft, errors, rules, address, country, suggestion, id, text, change, changeCountry }} pending={submit.pending} />
       </fieldset>
     </FormSheet>
   );
@@ -321,11 +371,11 @@ export function SiteDialog({ owner, mode, onClose }: { readonly owner: SiteOwner
       onClose={onClose}
     >
       {kinds.isError ? (
-        <LoadError subject="los tipos de establecimiento" error={kinds.error} onRetry={() => void kinds.refetch()} />
+        <LoadError subject={T.establishmentKindsSubject} error={kinds.error} onRetry={() => void kinds.refetch()} />
       ) : place.isError ? (
         <LoadError subject={T.placeLoadingSubject} error={place.error} onRetry={() => void place.refetch()} />
       ) : (
-        <LoadingBar subject="los tipos de establecimiento" />
+        <LoadingBar subject={T.establishmentKindsSubject} />
       )}
     </FormSheet>
   );
@@ -334,10 +384,11 @@ export function SiteDialog({ owner, mode, onClose }: { readonly owner: SiteOwner
 /** D-MDM-05 sobre la organización de la ficha (P-18, P-19). */
 export function EstablishmentDialog({ party, cache, onClose, mode }: PartyDialogProps & { readonly mode: EstablishmentDialogMode }) {
   const gateway = useMdmGateway();
+  const tenantCountry = useTenantCountry();
   const owner = useMemo<SiteOwner>(
     () => ({
       // D-1056 y D-1057: la sede nace en el país de la organización y, si tiene ubicación, con su cascada precargada.
-      ...siteDefaultsOf(party),
+      ...siteDefaultsOf(party, tenantCountry),
       version: party.version,
       sites: party.establishments,
       reload: async () => {
@@ -347,22 +398,27 @@ export function EstablishmentDialog({ party, cache, onClose, mode }: PartyDialog
       afterWrite: cache.afterWrite,
       open: (request, ifMatch) => gateway.openEstablishment(party.id, request, ifMatch),
       change: (siteId, input, ifMatch) => gateway.changeEstablishment(party.id, siteId, input, ifMatch),
+      located: {
+        open: (request, ifMatch) => gateway.openEstablishment(party.id, request, ifMatch),
+        change: (siteId, input, ifMatch) => gateway.changeEstablishment(party.id, siteId, input, ifMatch),
+      },
       operations: { open: 'P-18', change: 'P-19' },
       conflicts: { codeNotUnique: 'establishment.code_not_unique', principalExists: 'establishment.principal_exists' },
       texts: ESTABLISHMENT_DIALOG_TEXTS,
+      offersPurposes: true,
     }),
-    [party, cache, gateway],
+    [party, cache, gateway, tenantCountry],
   );
   return <SiteDialog owner={owner} mode={mode} onClose={onClose} />;
 }
 
 /**
  * País y lugar con los que nace una sede nueva de la organización: el país de su ubicación (D-1057) o el del primario
- * vigente (D-1056), y el lugar de su ubicación si lo tiene; sin país, el de omisión y la cascada vacía.
+ * vigente (D-1056), y el lugar de su ubicación si lo tiene; sin país, el del tenant (D-070) y la cascada vacía.
  */
-function siteDefaultsOf(party: PartyDialogProps['party']): Pick<SiteOwner, 'defaultCountryCode' | 'defaultCountryOrigin' | 'defaultPlace'> {
+function siteDefaultsOf(party: PartyDialogProps['party'], tenantCountry: string): Pick<SiteOwner, 'defaultCountryCode' | 'defaultCountryOrigin' | 'defaultPlace'> {
   const country = organizationCountryOf(party);
-  if (country === null) return { defaultCountryCode: FALLBACK_COUNTRY_CODE, defaultCountryOrigin: 'fallback', defaultPlace: null };
+  if (country === null) return { defaultCountryCode: tenantCountry, defaultCountryOrigin: 'fallback', defaultPlace: null };
   const place = placeSelectionOf(party.location);
   return {
     defaultCountryCode: country.code,

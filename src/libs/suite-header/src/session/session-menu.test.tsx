@@ -150,7 +150,7 @@ describe('«Tu sesión» en el menú de cuenta (UX-SIL-001-A2 §3.2)', () => {
     expect(term(block, 'Sede de trabajo:')).toHaveTextContent('Sede de trabajo:Sede Callao');
     expect(term(block, 'Perfil:')).toHaveTextContent('Perfil:Jefatura');
     expect(term(block, 'Unidad:')).toHaveTextContent('Unidad:DEPOT');
-    expect(within(block).getByText('Sesión iniciada a las 08:00; vence a las 16:00.')).toBeInTheDocument();
+    expect(within(block).getByText('Sesión iniciada a las 8:00 a. m.; vence a las 4:00 p. m.')).toBeInTheDocument();
     // Un solo sistema: el grupo va sin encabezado; un solo perfil: sin «Cambiar perfil».
     expect(within(block).queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
     expect(within(block).queryByRole('button', { name: /Cambiar perfil/ })).not.toBeInTheDocument();

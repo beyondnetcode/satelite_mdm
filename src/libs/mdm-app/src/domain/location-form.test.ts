@@ -16,7 +16,7 @@ const MIRAFLORES: PartyLocation = {
   ],
 };
 
-describe('ubicación de la organización (D-1057)', () => {
+describe('ubicación del socio de negocio (D-1057)', () => {
   it('la ruta da los niveles superiores y el lugar; sin lugar, la cascada vacía', () => {
     expect(placeSelectionOf(MIRAFLORES)).toEqual({ ancestorIds: ['p1', 'p2'], placeId: 'p3' });
     expect(draftFromLocation({ countryCode: 'CL', countryName: 'Chile', placeId: null, path: [] })).toEqual({ countryCode: 'CL', ancestorIds: [], placeId: '' });
@@ -39,7 +39,7 @@ describe('ubicación de la organización (D-1057)', () => {
     expect(toLocationInput(draftFromLocation(MIRAFLORES))).toEqual({ countryCode: 'PE', placeId: 'p3' });
   });
 
-  it('D-MDM-05: la sede nueva nace con el país y la cascada de la ubicación de la organización', () => {
+  it('D-MDM-05: la sede nueva nace con el país y la cascada de la ubicación del socio de negocio', () => {
     const draft = emptyEstablishmentDraft('PE', { ancestorIds: ['p1', 'p2'], geoPlaceId: 'p3' });
     expect(draft).toMatchObject({ countryCode: 'PE', ancestorIds: ['p1', 'p2'], geoPlaceId: 'p3' });
     expect(emptyEstablishmentDraft('PE')).toMatchObject({ ancestorIds: [], geoPlaceId: '' });

@@ -43,7 +43,7 @@ MDM es el registro único de **quién es quién** en la suite —organizaciones 
 
 - **Identificador:** `PRD-MDM-001`
 - **Producto:** MDM — Datos Maestros de la suite (maestro de organizaciones y partes)
-- **Suite:** Suite ORG. MDM sirve a toda la suite; el catálogo lo sitúa en `organizacion-scm` y aquí vive provisionalmente ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+- **Suite:** Suite ORG. MDM sirve a toda la suite; vive en su repositorio propio, `satelite_mdm` ([D-051](../../DECISIONS.md#decisiones-locales), ADR-0099 D2; antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md) cerrado)
 - **Sistema:** MDM
 - **Versión:** 0.1.0
 - **Estado:** Borrador
@@ -225,7 +225,7 @@ Las cuatro personas de uso son **SUPUESTO**: se infieren del diseño, sin entrev
 ## 8. Restricciones, Supuestos y Dependencias
 
 - **Restricciones regulatorias:** Ley 29733 de protección de datos personales, que bloquea las personas naturales ([G-534](../../GAPS.md)); los documentos peruanos siguen las reglas de SUNAT (RUC con dígito verificador, código de establecimiento anexo).
-- **Restricciones de gobierno:** la forma del maestro la fija [ADR-0264](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0264-el-maestro-de-partes-es-party-con-roles-y-sigue-los-dos-ejes-del-erp.es.md) y el reparto de dueños con UMS [ADR-0265](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0265-mdm-es-dueno-de-la-organizacion-y-ums-del-tenant.es.md), aceptados y pendientes de publicarse en el plugin que vincula este satélite ([G-554](../../GAPS.md)); el registro con el nuevo modelo no se construye hasta entonces ([G-552](../../GAPS.md)). El domicilio de MDM en este repositorio es provisional ([G-257](../../GAPS.md)).
+- **Restricciones de gobierno:** la forma del maestro la fija [ADR-0264](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0264-el-maestro-de-partes-es-party-con-roles-y-sigue-los-dos-ejes-del-erp.es.md) y el reparto de dueños con UMS [ADR-0265](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0265-mdm-es-dueno-de-la-organizacion-y-ums-del-tenant.es.md), aceptados y pendientes de publicarse en el plugin que vincula este satélite ([G-554](../../GAPS.md)); el registro con el nuevo modelo no se construye hasta entonces ([G-552](../../GAPS.md)). Este repositorio es el satélite propio de MDM desde [D-051](../../DECISIONS.md#decisiones-locales), conforme a ADR-0099 D2 ([G-257](../../GAPS.md) cerrado).
 
 ### 8.1 Supuestos
 

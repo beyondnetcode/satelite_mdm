@@ -8,7 +8,7 @@ import { FUNCTION_NAME, PORT_FORM_TEXTS as F, UNECE_STATUS_NAME } from './texts.
 
 export type FieldErrors = Partial<Record<PortField, string>>;
 
-export const STATUS_OPTIONS = UNECE_STATUSES.map((item) => ({ id: item, name: `${item} · ${UNECE_STATUS_NAME[item]}` }));
+const statusOptions = () => UNECE_STATUSES.map((item) => ({ id: item, name: `${item} · ${UNECE_STATUS_NAME[item]}` }));
 export const FIELD_ORDER: readonly PortField[] = ['countryCode', 'locationPart', 'officialName', 'parentId', 'functions', 'uneceStatus', 'uneceStatusDate', 'iataCode', 'reason'];
 
 export function messagesOf(issues: PortIssues, reasonRequired: string = F.issues.reason.required): FieldErrors {
@@ -83,7 +83,7 @@ export function AttributeFields({ ids, errors, functions, uneceStatus, uneceStat
         fieldId={ids.uneceStatus}
         label={F.uneceStatus}
         required
-        options={STATUS_OPTIONS}
+        options={statusOptions()}
         value={uneceStatus ?? ''}
         disabled={readOnly}
         error={errors.uneceStatus}

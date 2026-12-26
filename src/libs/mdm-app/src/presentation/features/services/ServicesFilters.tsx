@@ -6,10 +6,11 @@ import { SERVICES_TEXTS as T, SERVICE_STATUS_LABEL, USAGE_LABEL } from './texts.
 
 /* Filtros de P-SRV-01 «Servicios»: la línea de chips y los campos de «Opciones de búsqueda» (G-1867). */
 
-const USAGE_OPTIONS: readonly ChoiceOption[] = USAGE_KINDS.map((kind) => ({ id: kind, name: USAGE_LABEL[kind] }));
-const STATUS_OPTIONS: readonly ChoiceOption[] = SERVICE_STATUSES.map((status) => ({ id: status, name: SERVICE_STATUS_LABEL[status] }));
+// Funciones y no constantes: los nombres se leen al pintar, en el idioma actual.
+const usageOptions = (): readonly ChoiceOption[] => USAGE_KINDS.map((kind) => ({ id: kind, name: USAGE_LABEL[kind] }));
+const statusOptions = (): readonly ChoiceOption[] => SERVICE_STATUSES.map((status) => ({ id: status, name: SERVICE_STATUS_LABEL[status] }));
 /** «Servicio integral»: Todos / Sí / No (`isIntegratedLogisticsService=true|false`). */
-const INTEGRATED_OPTIONS: readonly ChoiceOption[] = [
+const integratedOptions = (): readonly ChoiceOption[] => [
   { id: 'si', name: T.integratedYes },
   { id: 'no', name: T.integratedNo },
 ];
@@ -35,11 +36,11 @@ export interface OptionLists {
 /** Campos de «Opciones de búsqueda»: unidad y sede solo con la empresa aplicada; la bandeja, solo para quien aprueba. */
 export function optionFields(lists: OptionLists, partyApplied: boolean, canApprove: boolean): readonly FilterOptionField[] {
   const fields: FilterOptionField[] = [
-    { kind: 'select', id: 'usage', label: T.usageChip, options: USAGE_OPTIONS, emptyText: T.anyUsage },
-    { kind: 'select', id: 'status', label: T.statusChip, options: STATUS_OPTIONS, emptyText: T.anyStatus },
+    { kind: 'select', id: 'usage', label: T.usageChip, options: usageOptions(), emptyText: T.anyUsage },
+    { kind: 'select', id: 'status', label: T.statusChip, options: statusOptions(), emptyText: T.anyStatus },
     { kind: 'select', id: 'category', label: T.categoryChip, options: lists.categories, emptyText: T.anyCategory },
     { kind: 'select', id: 'measure', label: T.measureChip, options: lists.measures, emptyText: T.anyMeasure },
-    { kind: 'select', id: 'integrated', label: T.integratedChip, options: INTEGRATED_OPTIONS, emptyText: T.anyIntegrated },
+    { kind: 'select', id: 'integrated', label: T.integratedChip, options: integratedOptions(), emptyText: T.anyIntegrated },
     { kind: 'select', id: 'company', label: T.companyChip, options: lists.companies, emptyText: T.anyCompany },
   ];
   if (partyApplied) {
@@ -116,14 +117,14 @@ export function FilterLine({ search, update, clear, categoryOptions, measureOpti
       <ToggleChip label={T.sheet} selected={search.sheet} onChange={(sheet) => update({ sheet })} />
       <ChoiceChip
         label={T.usageChip}
-        options={USAGE_OPTIONS}
+        options={usageOptions()}
         value={search.usageKind}
         anyText={T.anyUsage}
         onChange={(value) => update({ usageKind: USAGE_KINDS.find((kind) => kind === value) ?? null })}
       />
       <ChoiceChip
         label={T.statusChip}
-        options={STATUS_OPTIONS}
+        options={statusOptions()}
         value={search.status}
         anyText={T.anyStatus}
         onChange={(value) => update({ status: SERVICE_STATUSES.find((status) => status === value) ?? null })}
@@ -138,7 +139,7 @@ export function FilterLine({ search, update, clear, categoryOptions, measureOpti
       />
       <ChoiceChip
         label={T.integratedChip}
-        options={INTEGRATED_OPTIONS}
+        options={integratedOptions()}
         value={integratedChoice(search.integrated)}
         anyText={T.anyIntegrated}
         onChange={(value) => update({ integrated: integratedOf(value) })}

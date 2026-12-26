@@ -11,6 +11,7 @@ const TYPE: PartyRoleType = {
   allowedPartyTypes: ['ORGANIZATION'],
   requiresFiscalIdentifier: false,
   allowsBusinessUnits: false,
+  nature: 'STANDING',
   isActive: true,
   version: 1,
   createdAt: '2026-10-01T15:00:00.000+00:00',
@@ -45,7 +46,7 @@ describe('impacto de cambiar las reglas de un tipo de rol (C-18, G-604)', () => 
     expect(csv.codePointAt(0)).toBe(0xfeff);
     expect(csv.slice(1).split('\r\n')).toEqual([
       'Código,Razón social,Motivo',
-      'ACME,"ACME, ""El Grande"" S.A.",El tipo de organización ya no se admite; No tiene un identificador fiscal vigente',
+      'ACME,"ACME, ""El Grande"" S.A.",El tipo de socio de negocio ya no se admite; No tiene un identificador fiscal vigente',
       "'=CMD,'+Peligro,No tiene un identificador fiscal vigente",
       '',
     ]);

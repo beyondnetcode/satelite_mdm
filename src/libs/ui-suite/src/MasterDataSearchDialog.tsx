@@ -10,6 +10,7 @@ import { Tag } from './Tag.tsx';
 import { useWindowSizeClass } from './use-window-size-class.ts';
 import { NAME_COLUMN, useMasterDataSearch, valueOf } from './use-master-data-search.ts';
 import { Pagination } from './master-data-search-pagination.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 export { SEARCH_PAGE_SIZE, SEARCH_PAGE_SIZES } from './use-master-data-search.ts';
 
@@ -82,7 +83,7 @@ export function MasterDataSearchDialog({ label, options, chosen, open, onClose, 
       open={open}
       onClose={onClose}
       // Las siglas (IMO) se respetan; el resto del rótulo va en minúscula («Buscar producto»).
-      title={`Buscar ${label === label.toUpperCase() ? label : label.toLowerCase()}`}
+      title={UI_TEXTS.masterSearch.title(label === label.toUpperCase() ? label : label.toLowerCase())}
       variant={compact ? 'full-screen' : 'basic'}
       className="w-full! max-w-176"
     >
@@ -112,13 +113,13 @@ function Body({ compact, label, options, chosen, onClose, onSelect, onTextChange
   const to = Math.min((current + 1) * pageSize, rows.length);
 
   const note =
-    rows.length === 0 ? (emptyText ?? `Ninguna opción coincide con «${text.trim()}».`) : `${rows.length} ${rows.length === 1 ? 'resultado' : 'resultados'}`;
+    rows.length === 0 ? (emptyText ?? UI_TEXTS.masterSearch.noMatch(text.trim())) : UI_TEXTS.results(rows.length);
 
   return (
     <div className="flex flex-col gap-3">
       <TextField
-        label="Buscar"
-        help={`Filtra por ${columns.map((column) => column.header.toLowerCase()).join(', ')}. Doble clic o Intro sobre una fila la selecciona.`}
+        label={UI_TEXTS.search}
+        help={UI_TEXTS.masterSearch.help(columns.map((column) => column.header.toLowerCase()).join(', '))}
         data-autofocus=""
         role="combobox"
         aria-expanded
@@ -143,14 +144,14 @@ function Body({ compact, label, options, chosen, onClose, onSelect, onTextChange
             <SelectField
               key={column.id}
               label={column.header}
-              emptyText="Todos"
+              emptyText={UI_TEXTS.all}
               options={values.map((value) => ({ id: value, name: value }))}
               value={search.filters[column.id] ?? ''}
               onChange={(event) => search.filterBy(column.id, event.target.value)}
               className="w-56 max-w-full"
             />
           ))}
-          {search.filtering && <Button onClick={search.clearFilters}>Limpiar filtros</Button>}
+          {search.filtering && <Button onClick={search.clearFilters}>{UI_TEXTS.clearFilters}</Button>}
         </div>
       )}
       <div
@@ -162,7 +163,7 @@ function Body({ compact, label, options, chosen, onClose, onSelect, onTextChange
         <table
           id={tableId}
           role="grid"
-          aria-label={`${label}: resultados`}
+          aria-label={UI_TEXTS.masterSearch.grid(label)}
           aria-rowcount={rows.length + 1}
           className="w-full border-separate border-spacing-0 text-left"
         >
@@ -225,7 +226,7 @@ function Body({ compact, label, options, chosen, onClose, onSelect, onTextChange
       </div>
       <Pagination
         compact={compact}
-        text={rows.length > 0 ? `${from}–${to} de ${rows.length}` : note}
+        text={rows.length > 0 ? UI_TEXTS.range(from, to, rows.length) : note}
         total={options.length}
         current={current}
         pages={search.pages}
@@ -234,9 +235,9 @@ function Body({ compact, label, options, chosen, onClose, onSelect, onTextChange
         onPage={search.changePage}
       />
       <div className="mt-3 flex justify-end gap-2">
-        <Button onClick={onClose}>Cancelar</Button>
+        <Button onClick={onClose}>{UI_TEXTS.cancel}</Button>
         <Button variant="filled" disabled={active === undefined} onClick={() => active !== undefined && onSelect(active)}>
-          Seleccionar
+          {UI_TEXTS.select}
         </Button>
       </div>
     </div>

@@ -16,7 +16,7 @@ import { useCountryName, useSchemeName } from '../../../application/countries.ts
 import { isExpired } from '../../../domain/party-policy.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
 import { IdentifierStatusTag, PrimaryTag } from './IdentifierStatusTag.tsx';
-import { IDENTIFIER_TEXTS as T } from './texts.ts';
+import { IDENTIFIER_TEXTS as T, SECTION_TEXTS } from './texts.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 
 interface Props {
@@ -113,7 +113,7 @@ function IdentifiersTable({
   const preference = useCollectionViewPreference({ storageKey: viewPreferenceKey('mdm.ficha.identificadores', session.userId), columns });
   return (
     <CollectionView
-      label={`Identificadores de ${code}`}
+      label={SECTION_TEXTS.identifiersHeading(code)}
       rows={items}
       rowKey={(identifier) => identifier.identifierId}
       columns={columns}

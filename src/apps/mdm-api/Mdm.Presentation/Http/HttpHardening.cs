@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
@@ -21,6 +22,9 @@ public sealed class HttpHardeningSettings
     /// <summary>Altas de organización por minuto de un mismo sujeto y tenant (enumeración por 409, MDM-SEC-09).</summary>
     public int CreatePermitsPerMinute { get; set; } = 20;
 
+    /// <summary>Consultas al geocodificador por minuto de un mismo sujeto y tenant: cada una se paga (ADR-MDM-004).</summary>
+    public int GeocodePermitsPerMinute { get; set; } = 20;
+
     /// <summary>Tamaño máximo del cuerpo de una petición, en bytes (ADR-0119 §2: 1 MB).</summary>
     public long MaxRequestBodyBytes { get; set; } = 1024 * 1024;
 }
@@ -34,6 +38,9 @@ public static class HttpHardening
 {
     /// <summary>Política de limitación del alta de organización.</summary>
     public const string CreatePolicy = "mdm.alta";
+
+    /// <summary>Política de limitación de la geocodificación.</summary>
+    public const string GeocodePolicy = "mdm.geocodificacion";
 
     public static WebApplicationBuilder AddMdmHttpHardening(this WebApplicationBuilder builder)
     {
@@ -61,6 +68,7 @@ public static class HttpHardening
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
                 PerMinute(PartitionOf(http), SettingsOf(http).PermitsPerMinute));
             options.AddPolicy(CreatePolicy, http => PerMinute(PartitionOf(http), SettingsOf(http).CreatePermitsPerMinute));
+            options.AddPolicy(GeocodePolicy, http => PerMinute(PartitionOf(http), SettingsOf(http).GeocodePermitsPerMinute));
             options.OnRejected = (context, _) =>
             {
                 var retryAfter = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var wait) ? wait : TimeSpan.FromMinutes(1);
@@ -93,7 +101,9 @@ public static class HttpHardening
             headers.CacheControl = "no-store";
 
             // Kestrel corta el cuerpo por encima del límite; esto responde antes, también en hospedajes sin Kestrel.
-            if (http.Request.ContentLength > SettingsOf(http).MaxRequestBodyBytes)
+            // Un endpoint puede declarar el suyo (IRequestSizeLimitMetadata), que Kestrel aplica también al cuerpo sin Content-Length.
+            var own = http.GetEndpoint()?.Metadata.GetMetadata<IRequestSizeLimitMetadata>()?.MaxRequestBodySize;
+            if (http.Request.ContentLength > (own ?? SettingsOf(http).MaxRequestBodyBytes))
             {
                 http.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
                 return;

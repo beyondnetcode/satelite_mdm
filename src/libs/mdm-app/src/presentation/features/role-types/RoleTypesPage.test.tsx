@@ -66,6 +66,7 @@ describe('P-MDM-04 Tipos de rol: consulta (US-MDM-014, D-046)', () => {
       'UN/EDIFACT 3035',
       'Tipos de parte',
       'Exige identificador fiscal',
+      'Uso',
       'Estado',
     ]);
     const consignee = rowOf('CONSIGNEE');
@@ -285,7 +286,7 @@ describe('P-MDM-04: impacto de cambiar las reglas (0.13.0, G-604)', () => {
     return dialog;
   }
 
-  it('al cambiar una regla avisa cuántas organizaciones dejarían de cumplir, sin guardar; guardar de nuevo confirma', async () => {
+  it('al cambiar una regla avisa cuántos socios de negocio dejarían de cumplir, sin guardar; guardar de nuevo confirma', async () => {
     const change = vi.fn();
     const decorateGateway = (base: MdmGateway) =>
       overrideGateway(base, {
@@ -298,8 +299,8 @@ describe('P-MDM-04: impacto de cambiar las reglas (0.13.0, G-604)', () => {
     const dialog = await proposePersonsOnly(user);
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
-    const notice = await within(dialog).findByText(/organizaciones con este rol dejarían de cumplir la regla nueva\./);
-    expect(notice).toHaveTextContent(/^\d+ de \d+ organizaciones/);
+    const notice = await within(dialog).findByText(/socios de negocio con este rol dejarían de cumplir la regla nueva\./);
+    expect(notice).toHaveTextContent(/^\d+ de \d+ socios de negocio/);
     expect(within(dialog).getByText(/El cambio no las bloquea ni les quita el rol/)).toBeInTheDocument();
     expect(change).not.toHaveBeenCalled();
     expect(store.roleTypes.get('CARRIER')?.allowedPartyTypes).toEqual(['ORGANIZATION']);
@@ -328,7 +329,7 @@ describe('P-MDM-04: impacto de cambiar las reglas (0.13.0, G-604)', () => {
       expect(revoke).toHaveBeenCalledWith('blob:prueba');
       const text = await readText(blob);
       expect(text).toContain('Código,Razón social,Motivo');
-      expect(text).toContain('CARGA-SUR,CARGA SUR E.I.R.L.,El tipo de organización ya no se admite');
+      expect(text).toContain('CARGA-SUR,CARGA SUR E.I.R.L.,El tipo de socio de negocio ya no se admite');
     } finally {
       create.mockRestore();
       revoke.mockRestore();
@@ -336,7 +337,7 @@ describe('P-MDM-04: impacto de cambiar las reglas (0.13.0, G-604)', () => {
     }
   });
 
-  it('sin organizaciones afectadas o sin cambiar reglas guarda directo, y cambiar solo el nombre no consulta el impacto', async () => {
+  it('sin socios de negocio afectados o sin cambiar reglas guarda directo, y cambiar solo el nombre no consulta el impacto', async () => {
     const impact = vi.fn();
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { getRoleTypeImpact: (...args) => (impact(), base.getRoleTypeImpact(...args)) });
     const { user } = await openCatalog({ decorateGateway, role: 'RESPONSABLE_MDM' });
@@ -418,7 +419,7 @@ describe('P-MDM-04: desactivar y reactivar', () => {
     await screen.findByText('Tipo de rol OPERADOR_PORTUARIO creado.');
     expect(store.roleTypes.get('OPERADOR_PORTUARIO')?.isActive).toBe(true);
 
-    await user.click(within(screen.getByRole('navigation', { name: 'Navegación de MDM' })).getByRole('link', { name: 'Organizaciones' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Navegación de MDM' })).getByRole('link', { name: 'Socios de negocio' }));
     // Organizaciones abre vacía (regla de listados): se busca antes de abrir la ficha.
     await user.type(await screen.findByRole('combobox', { name: 'Buscar por código, razón social, nombre o identificador' }), 'acme{Enter}');
     await user.click(await screen.findByRole('link', { name: 'ACME' }));

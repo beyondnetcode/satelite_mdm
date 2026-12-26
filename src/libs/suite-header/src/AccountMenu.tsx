@@ -189,7 +189,7 @@ export function AccountMenu({ children, prototypeTools, currentSystem, sheetOpen
       <>
         <button
           type="button"
-          aria-label={`Cuenta de ${header.user.fullName}`}
+          aria-label={HEADER_TEXTS.account(header.user.fullName)}
           aria-haspopup="dialog"
           onClick={() => setSheet(true)}
           className="state-layer-icon inline-flex size-12 cursor-pointer items-center justify-center rounded-full"
@@ -210,7 +210,7 @@ export function AccountMenu({ children, prototypeTools, currentSystem, sheetOpen
         <button
           ref={pinButton}
           type="button"
-          aria-label={`Cuenta de ${header.user.fullName}`}
+          aria-label={HEADER_TEXTS.account(header.user.fullName)}
           aria-expanded={menuOpen}
           aria-controls={menuOpen ? panelId : undefined}
           onClick={toggle}

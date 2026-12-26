@@ -31,18 +31,18 @@ export interface PlaceDialogProps {
   readonly onClose: () => void;
 }
 
-const NAME_ISSUES: Readonly<Record<CorrectNameIssue, string>> = {
+const NAME_ISSUES = (): Readonly<Record<CorrectNameIssue, string>> => ({
   name_required: T.nameRequired,
   name_unchanged: T.nameUnchanged,
   reason_required: T.reasonRequired,
-};
+});
 
-const CODE_ISSUES: Readonly<Record<AddCodeIssue, string>> = {
+const CODE_ISSUES = (): Readonly<Record<AddCodeIssue, string>> => ({
   scheme_required: T.schemeRequired,
   value_required: T.valueRequired,
-  value_format: 'El código no tiene el formato de este sistema de códigos.',
+  value_format: T.valueFormat,
   source_required: T.sourceRequired,
-};
+});
 
 interface NameErrors {
   readonly officialName?: string | undefined;
@@ -68,8 +68,8 @@ export function CorrectPlaceNameSheet({ place, cache, onClose }: PlaceDialogProp
     if (saved.current) return { kind: 'idle' };
     const issues = validateCorrectName(draft, place.officialName);
     const found: NameErrors = {
-      ...(issues.officialName === undefined ? {} : { officialName: NAME_ISSUES[issues.officialName] }),
-      ...(issues.reason === undefined ? {} : { reason: NAME_ISSUES[issues.reason] }),
+      ...(issues.officialName === undefined ? {} : { officialName: NAME_ISSUES()[issues.officialName] }),
+      ...(issues.reason === undefined ? {} : { reason: NAME_ISSUES()[issues.reason] }),
     };
     setErrors(found);
     if (Object.keys(found).length > 0) return { kind: 'invalid' };
@@ -205,9 +205,9 @@ export function AddPlaceCodeSheet({ place, cache, onClose }: PlaceDialogProps) {
     if (saved.current) return { kind: 'idle' };
     const issues = validateAddCode(draft, scheme);
     const found: CodeErrors = {
-      ...(issues.schemeCode === undefined ? {} : { schemeCode: CODE_ISSUES[issues.schemeCode] }),
-      ...(issues.value === undefined ? {} : { value: CODE_ISSUES[issues.value] }),
-      ...(issues.sourceCode === undefined ? {} : { sourceCode: CODE_ISSUES[issues.sourceCode] }),
+      ...(issues.schemeCode === undefined ? {} : { schemeCode: CODE_ISSUES()[issues.schemeCode] }),
+      ...(issues.value === undefined ? {} : { value: CODE_ISSUES()[issues.value] }),
+      ...(issues.sourceCode === undefined ? {} : { sourceCode: CODE_ISSUES()[issues.sourceCode] }),
     };
     setErrors(found);
     if (Object.keys(found).length > 0) return { kind: 'invalid' };
@@ -298,7 +298,7 @@ export function AddPlaceCodeSheet({ place, cache, onClose }: PlaceDialogProps) {
         value={draft.value}
         maxLength={PLACE_CODE_MAX}
         readOnly={submit.pending}
-        help={scheme === undefined ? undefined : `Longitud máxima: ${scheme.maxLength} caracteres.`}
+        help={scheme === undefined ? undefined : T.maxLength(scheme.maxLength)}
         error={errors.value}
         onChange={(event) => {
           setDraft((previous) => ({ ...previous, value: event.target.value }));

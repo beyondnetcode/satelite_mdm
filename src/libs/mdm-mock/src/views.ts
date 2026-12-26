@@ -1,9 +1,9 @@
-import { isReconciled, type Establishment, type ExternalReference, type ExternalSystem, type Party, type PartyBusinessUnit, type PartyIdentifier, type PartyRelationship, type PartyRole, type PartySummary } from '@mdm/contracts';
-import { addressGeoPlace } from './address-places.ts';
+import { isReconciled, type Establishment, type ExternalReference, type ExternalSystem, type Party, type PartyBusinessUnit, type PartyClassification, type PartyIdentifier, type PartyRelationship, type PartyRole, type PartySummary } from '@mdm/contracts';
+import { toAddress } from './address-places.ts';
 import { isWithin } from './clock.ts';
 import type { GeoCountryRecord, GeoPlaceRecord } from './geo-store.ts';
 import { toLocation } from './party-location.ts';
-import type { EstablishmentRecord, ExternalReferenceRecord, IdentifierRecord, PartyRecord, RelationshipRecord, RoleRecord } from './store.ts';
+import type { ClassificationRecord, EstablishmentRecord, ExternalReferenceRecord, IdentifierRecord, PartyRecord, RelationshipRecord, RoleRecord, SiteLocationRecord } from './store.ts';
 
 /*
  * Lecturas: copias nuevas de los registros con los campos que el servidor calcula al leer (`isCurrent`).
@@ -27,29 +27,52 @@ export function toIdentifier(identifier: IdentifierRecord, today: string): Party
   return { ...identifier, isCurrent: isIdentifierCurrent(identifier, today) };
 }
 
-export function toRole(role: RoleRecord, today: string): PartyRole {
-  return { ...role, isCurrent: isRoleCurrent(role, today) };
+/** El código y la razón social de la empresa del rol (D-074) se derivan al leer, como en las relaciones. */
+export function toRole(role: RoleRecord, today: string, parties: ReadonlyMap<string, PartyRecord>): PartyRole {
+  const companyPartyId = role.companyPartyId ?? null;
+  const company = companyPartyId === null ? undefined : parties.get(companyPartyId);
+  return {
+    ...role,
+    isCurrent: isRoleCurrent(role, today),
+    companyPartyId,
+    companyParty: company === undefined ? null : { code: company.code, legalName: company.legalName },
+  };
+}
+
+export function toClassification(classification: ClassificationRecord, today: string): PartyClassification {
+  return { ...classification, isCurrent: isWithin(classification.validFrom, classification.validTo, today) };
 }
 
 /** `geoPlace` se deriva al leer del lugar vigente; los textos son la instantánea guardada (§5.5, regla 4). */
-export function toEstablishment(establishment: EstablishmentRecord, partyId: string, places: ReadonlyMap<string, GeoPlaceRecord>): Establishment {
+export function toEstablishment(establishment: EstablishmentRecord, partyId: string, geography: Pick<PartyGeography, 'places' | 'locations'>): Establishment {
   const { address } = establishment;
-  return { ...establishment, partyId, address: { ...address, geoPlace: addressGeoPlace(places, address.geoPlaceId) } };
+  const purposes = (establishment.purposes ?? []).map((purpose) => ({ ...purpose }));
+  const location = geography.locations.get(establishment.locationId ?? '');
+  return {
+    ...establishment,
+    partyId,
+    purposes,
+    address: toAddress(geography.places, address),
+    locationId: location?.id ?? null,
+    location: location === undefined ? null : { id: location.id, code: location.code, name: location.name },
+  };
 }
 
 export function currentPrimary(party: PartyRecord, today: string): IdentifierRecord | undefined {
   return party.identifiers.find((identifier) => identifier.isPrimary && isIdentifierCurrent(identifier, today));
 }
 
-/** Geografía con la que se derivan al leer el lugar de cada dirección y la ubicación (D-1057). */
+/** Lo que la ficha deriva al leer: el lugar de cada dirección y la ubicación (D-1057) y la empresa de cada rol (D-074). */
 export interface PartyGeography {
+  readonly parties: ReadonlyMap<string, PartyRecord>;
   readonly places: ReadonlyMap<string, GeoPlaceRecord>;
   readonly countries: ReadonlyMap<string, GeoCountryRecord>;
+  readonly locations: ReadonlyMap<string, SiteLocationRecord>;
 }
 
 /** La ficha (P-03). `businessUnits` (PROP-MDM-006 §5.1) lo calcula quien tiene el almacén entero (`partyBusinessUnits`). */
 export function toParty(party: PartyRecord, today: string, geography: PartyGeography, businessUnits: readonly PartyBusinessUnit[] = []): Party {
-  const { places, countries } = geography;
+  const { places, countries, parties } = geography;
   return {
     id: party.id,
     type: party.type,
@@ -59,11 +82,12 @@ export function toParty(party: PartyRecord, today: string, geography: PartyGeogr
     status: party.status,
     version: party.version,
     identifiers: party.identifiers.map((identifier) => toIdentifier(identifier, today)),
-    roles: party.roles.map((role) => toRole(role, today)),
-    establishments: party.establishments.map((establishment) => toEstablishment(establishment, party.id, places)),
+    roles: party.roles.map((role) => toRole(role, today, parties)),
+    establishments: party.establishments.map((establishment) => toEstablishment(establishment, party.id, geography)),
     businessUnits,
     // D-1057: el nombre del país y la ruta se derivan al leer, de la geografía vigente.
     location: toLocation(party.location, countries, places),
+    classifications: (party.classifications ?? []).map((item) => toClassification(item, today)),
     createdAt: party.createdAt,
     createdBy: party.createdBy,
     updatedAt: party.updatedAt,
@@ -72,7 +96,7 @@ export function toParty(party: PartyRecord, today: string, geography: PartyGeogr
 }
 
 /** `today` es el día en que se evalúa la vigencia (`asOf` de P-01 o hoy); con `includeRoles`, trae todos los roles (0.3.0). */
-export function toSummary(party: PartyRecord, today: string, includeRoles = false): PartySummary {
+export function toSummary(party: PartyRecord, today: string, parties: ReadonlyMap<string, PartyRecord>, includeRoles = false): PartySummary {
   const primary = currentPrimary(party, today);
   const currentRoles = new Set(party.roles.filter((role) => isRoleCurrent(role, today)).map((role) => role.roleTypeCode));
   return {
@@ -86,7 +110,7 @@ export function toSummary(party: PartyRecord, today: string, includeRoles = fals
     currentRoleTypeCodes: [...currentRoles].toSorted(),
     version: party.version,
     updatedAt: party.updatedAt,
-    ...(includeRoles ? { roles: party.roles.map((role) => toRole(role, today)) } : {}),
+    ...(includeRoles ? { roles: party.roles.map((role) => toRole(role, today, parties)) } : {}),
   };
 }
 

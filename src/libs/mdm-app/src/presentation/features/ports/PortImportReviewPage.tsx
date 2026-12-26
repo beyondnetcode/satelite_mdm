@@ -58,7 +58,7 @@ function cardCount(batch: ImportBatch, filter: DiffFilter): number | null {
 /** Tarjetas del resumen: cada una filtra la lista (botón con `aria-pressed`). */
 function SummaryCards({ batch, filter, onFilter }: { readonly batch: ImportBatch; readonly filter: DiffFilter; readonly onFilter: (filter: DiffFilter) => void }) {
   return (
-    <div role="group" aria-label="Filtrar diferencias" className="flex flex-wrap gap-2">
+    <div role="group" aria-label={R.filterGroup} className="flex flex-wrap gap-2">
       {DIFF_FILTERS.map((item) => {
         const count = cardCount(batch, item);
         return (
@@ -136,7 +136,7 @@ function ReviewActions({ batch, onApprove, onReject, onShowPending }: ActionsPro
 }
 
 function LoadFailure({ error, onRetry }: { readonly error: unknown; readonly onRetry: () => void }) {
-  if (problemFrom(error)?.status !== 404) return <LoadError subject="importación" error={error} onRetry={onRetry} />;
+  if (problemFrom(error)?.status !== 404) return <LoadError subject={R.loadSubject} error={error} onRetry={onRetry} />;
   return (
     <div className="flex flex-col gap-4 py-4">
       <BackLink to={PORT_IMPORTS_PATH}>{R.back}</BackLink>
@@ -172,14 +172,14 @@ export function PortImportReviewPage() {
   const { filter, choose } = useDiffFilter();
   const [notice, setNotice] = useState<Notice>({ kind: 'none' });
   const [dialog, setDialog] = useState<Dialog>('none');
-  useDocumentTitle(batch.data === undefined ? 'Importación' : R.title(batch.data.sourceVersion), MDM_TITLE_SUFFIX);
+  useDocumentTitle(batch.data === undefined ? R.titleFallback : R.title(batch.data.sourceVersion), MDM_TITLE_SUFFIX);
 
   async function refresh(portsChanged = false): Promise<void> {
     await Promise.all([cache.afterWrite(portsChanged), queryClient.invalidateQueries({ queryKey: portKeys.importBatch(session.role, importId) })]);
   }
 
   if (batch.isError) return <LoadFailure error={batch.error} onRetry={() => void batch.refetch()} />;
-  if (batch.data === undefined) return <div className="flex flex-col gap-3"><LoadingBar subject="Cargando importación" /><Skeleton className="h-40 w-full" /></div>;
+  if (batch.data === undefined) return <div className="flex flex-col gap-3"><LoadingBar subject={R.loadingImport} /><Skeleton className="h-40 w-full" /></div>;
 
   const current = batch.data;
   const reviewable = isReviewable(current);

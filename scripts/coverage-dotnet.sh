@@ -36,10 +36,14 @@ cubrir() { # cubrir <Proyecto.Test> <salida> <include...>
   local dll="$APP_DIR/$proyecto/bin/Release/net10.0/$proyecto.dll"
   local includes=()
   for i in "$@"; do includes+=(--include "$i"); done
+  # Git Bash convierte a forma Windows las rutas sueltas, pero no la que viaja dentro de
+  # --targetargs: ahí /c/… llegaría a dotnet como C:\c\…. cygpath -m la deja como C:/… (G-390).
+  local csproj_destino="$csproj"
+  if command -v cygpath >/dev/null 2>&1; then csproj_destino="$(cygpath -m "$csproj")"; fi
   dotnet build "$csproj" --configuration Release --nologo -v q
   dotnet tool run coverlet "$dll" \
     --target dotnet \
-    --targetargs "test --project \"$csproj\" --configuration Release --no-build" \
+    --targetargs "test --project \"$csproj_destino\" --configuration Release --no-build" \
     --format cobertura \
     --output "$COVERAGE_DIR/$salida.cobertura.xml" \
     "${includes[@]}" \
@@ -59,7 +63,9 @@ dotnet tool run reportgenerator \
 echo "Informe → $REPORT_DIR/index.html"
 
 if $CI_MODE; then
-  TASA=$(grep -oE 'line-rate="[0-9.]+"' "$REPORT_DIR/Cobertura.xml" | head -1 | grep -oE '[0-9.]+')
+  # Sin tubería: con `pipefail`, un `head -1` corta al `grep` en un informe grande y la puerta cae sin mirar la cobertura.
+  TASA=$(awk 'match($0, /line-rate="[0-9.]+"/) { print substr($0, RSTART + 11, RLENGTH - 12); exit }' "$REPORT_DIR/Cobertura.xml")
+  [ -n "$TASA" ] || { echo "✘ $PREFIJO: el informe no trae la cobertura." >&2; exit 1; }
   PCT=$(awk -v t="$TASA" 'BEGIN { printf "%.1f", t * 100 }')
   if awk -v p="$PCT" -v u="$UMBRAL" 'BEGIN { exit !(p < u) }'; then
     echo "✘ $PREFIJO: cobertura combinada ${PCT} % < ${UMBRAL} %." >&2

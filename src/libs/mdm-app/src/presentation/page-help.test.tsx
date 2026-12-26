@@ -19,7 +19,8 @@ const OWNER: MdmRole = 'RESPONSABLE_MDM';
 
 /** Cada pantalla de primer nivel de MDM: su ruta en `MdmRoutes`, una dirección real, su título y su ayuda. */
 const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: string, help: MdmHelpScreen]> = [
-  ['organizaciones', '/mdm/organizaciones', 'Organizaciones', 'organizations'],
+  ['socios-de-negocio', '/mdm/socios-de-negocio', 'Socios de negocio', 'organizations'],
+  ['sitios', '/mdm/sitios', 'Sitios', 'siteLocations'],
   ['tipos-de-rol', '/mdm/tipos-de-rol', 'Tipos de rol', 'roleTypes'],
   ['sistemas-externos', '/mdm/sistemas-externos', 'Sistemas', 'externalSystems'],
   ['tipos-de-documento', '/mdm/tipos-de-documento', 'Tipos de documento', 'identifierSchemes'],
@@ -29,6 +30,8 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['servicios', '/mdm/servicios', 'Servicios', 'services'],
   ['categorias-de-servicio', '/mdm/categorias-de-servicio', 'Categorías de servicio', 'serviceCategories'],
   ['unidades-de-medida', '/mdm/unidades-de-medida', 'Unidades de medida', 'unitsOfMeasure'],
+  ['configuracion-regional', '/mdm/configuracion-regional', 'Configuración regional', 'countrySettings'],
+  ['monedas', '/mdm/monedas', 'Monedas', 'currencies'],
   ['afectaciones-igv', '/mdm/afectaciones-igv', 'Afectaciones IGV', 'taxAffectationTypes'],
   ['detracciones', '/mdm/detracciones', 'Detracciones', 'detractionCodes'],
   ['tipos-de-operacion/:tab?', '/mdm/tipos-de-operacion', 'Tipos de operación', 'operationTypes'],
@@ -38,14 +41,16 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['naves', '/mdm/naves', 'Naves', 'vessels'],
   ['productos', '/mdm/productos', 'Productos', 'products'],
   ['geografia', '/mdm/geografia', 'Geografía', 'geography'],
+  ['geografia/sucesiones', '/mdm/geografia/sucesiones', 'Sucesiones', 'successions'],
+  ['geografia/zonas-postales', '/mdm/geografia/zonas-postales', 'Zonas postales', 'postalZones'],
   ['geografia/esquemas-de-codigo', '/mdm/geografia/esquemas-de-codigo', 'Esquemas de código', 'codeSchemes'],
   ['geografia/fuentes', '/mdm/geografia/fuentes', 'Fuentes y licencias', 'geoSources'],
   ['puertos', '/mdm/puertos', 'Puertos', 'ports'],
   ['puertos/importaciones', '/mdm/puertos/importaciones', 'Importaciones de UN/LOCODE', 'portImports'],
   ['puertos-instituciones', '/mdm/puertos-instituciones', 'Puertos e instituciones', 'portInstitutions'],
   ['inquilinos', '/mdm/inquilinos', 'Inquilinos', 'tenants'],
-  ['configuracion', '/mdm/configuracion', 'Configuración de MDM', 'configuration'],
-  ['configuracion/marca', '/mdm/configuracion/marca', 'Marca del tenant', 'branding'],
+  ['configuracion/comunicacion', '/mdm/configuracion/comunicacion', 'Comunicación y red', 'configuration'],
+  ['configuracion/conexiones', '/mdm/configuracion/conexiones', 'Conexiones', 'connections'],
 ];
 
 /**
@@ -53,14 +58,17 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
  * (las fichas con pestañas explican cada sección con `SectionHelp`), redirecciones y el 404.
  */
 const WITHOUT_HELP: Readonly<Record<string, string>> = {
-  'organizaciones/nueva': 'formulario de alta; la ayuda está en Organizaciones',
-  'organizaciones/:partyId': 'ficha; cada sección lleva su SectionHelp',
-  'organizaciones/:partyId/:section': 'redirección a la sección de la ficha',
+  'organizaciones/*': 'dirección anterior; redirige a Socios de negocio',
+  'socios-de-negocio/nuevo': 'formulario de alta; la ayuda está en Socios de negocio',
+  'socios-de-negocio/:partyId': 'ficha; cada sección lleva su SectionHelp',
+  'socios-de-negocio/:partyId/:section': 'redirección a la sección de la ficha',
+  configuracion: 'redirección a la primera sección de la configuración',
   'servicios/nuevo': 'formulario de alta; la ayuda está en Servicios',
   'servicios/:serviceId': 'ficha; cada pestaña lleva su SectionHelp',
   'servicios/:serviceId/:tab': 'ficha; cada pestaña lleva su SectionHelp',
   'geografia/paises/:countryCode': 'ficha del país; la ayuda está en Geografía',
   'geografia/lugares/:placeId': 'ficha del lugar; la ayuda está en Geografía',
+  'geografia/sucesiones/:successionId': 'revisión de una sucesión; la ayuda está en Sucesiones',
   'geografia/esquemas-de-codigo/:schemeCode': 'ficha del esquema; la ayuda está en Esquemas de código',
   'geografia/fuentes/:sourceCode': 'ficha de la fuente; la ayuda está en Fuentes y licencias',
   'puertos/importaciones/:importId': 'revisión de una importación; la ayuda está en Importaciones',

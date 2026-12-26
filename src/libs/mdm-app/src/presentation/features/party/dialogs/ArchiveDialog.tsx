@@ -52,8 +52,9 @@ export function ArchiveDialog({ party, cache, onClose }: PartyDialogProps) {
       notice={<WriteNotice state={submit.state} onReload={() => void reload()} onDiscard={onClose} reloading={loaded.reloading} />}
     >
       <p>
-        La organización quedará en solo lectura y no se podrá reactivar. Sus {roles} roles vigentes y {establishments} establecimientos activos{' '}
-        <strong>no</strong> se terminan ni se cierran. Su código y sus identificadores no podrán usarse en otra organización.
+        {T.archiveBody.lead(roles, establishments)}
+        <strong>{T.archiveBody.emphasis}</strong>
+        {T.archiveBody.tail}
       </p>
     </ConfirmDialog>
   );

@@ -1,4 +1,4 @@
-import { Button, InlineNotice, ModalDialog } from '@suite/ui';
+import { Button, InlineNotice, ModalDialog, RadioControl } from '@suite/ui';
 import { useState } from 'react';
 import { sitePickerTexts } from './header-texts.ts';
 
@@ -77,13 +77,12 @@ function Content({ onClose, systemCode, options, currentId, actionLabel, onConfi
         <legend className="mb-1 text-title-small">{texts.legend}</legend>
         {options.map((option) => (
           <label key={option.profileId} className="state-layer flex min-h-12 cursor-pointer items-center gap-3 rounded-xs px-2 text-body-large">
-            <input
-              type="radio"
+            <RadioControl
+              halo={false}
               name={`perfil-${systemCode.toLowerCase()}`}
               value={option.profileId}
               checked={chosen === option.profileId}
               onChange={() => setChosen(option.profileId)}
-              className="size-5 shrink-0 accent-primary"
             />
             <span className="min-w-0 break-words">{option.label}</span>
           </label>

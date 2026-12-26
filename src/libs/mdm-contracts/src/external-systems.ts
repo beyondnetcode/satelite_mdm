@@ -6,7 +6,7 @@ import { SYSTEM_ORIGINS, type SystemOrigin } from './vocabulary.ts';
  * Objetos de MDM a los que se aplica un tipo de objeto de un sistema externo (0.13.0, G-763): los valores de `mdmObjectType`
  * más `SERVICE`, que se vincula por API-MDM-004. En orden alfabético, como los devuelve el servidor.
  */
-export const EXTERNAL_OBJECT_KINDS = ['ESTABLISHMENT', 'PARTY', 'SERVICE'] as const;
+export const EXTERNAL_OBJECT_KINDS = ['ESTABLISHMENT', 'PARTY', 'PARTY_ROLE', 'SERVICE'] as const;
 export type ExternalObjectKind = (typeof EXTERNAL_OBJECT_KINDS)[number];
 
 /**

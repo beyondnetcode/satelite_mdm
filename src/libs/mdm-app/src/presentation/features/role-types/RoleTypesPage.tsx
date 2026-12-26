@@ -29,12 +29,12 @@ import { useRoleTypeCache, type RoleTypeCache } from '../../../application/role-
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { RoleTypeDialog } from './RoleTypeDialog.tsx';
 import { RoleTypeStatusTag } from './RoleTypeStatusTag.tsx';
 import { ToggleRoleTypeDialog } from './ToggleRoleTypeDialog.tsx';
-import { ROLE_TYPE_COLUMNS as C, ROLE_TYPE_TEXTS as T, partyTypesText } from './texts.ts';
+import { ROLE_TYPE_COLUMNS as C, ROLE_TYPE_TEXTS as T, NATURE_LABEL, partyTypesText } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
 /** El diálogo abierto de la pantalla: uno a la vez. */
@@ -118,12 +118,13 @@ function RoleTypesTable({ items, full, onCommand, onOpen, summary }: { readonly 
     { id: 'edifact', label: C.edifact, render: (type) => <Edifact type={type} /> },
     { id: 'partyTypes', label: C.partyTypes, primary: true, render: (type) => partyTypesText(type.allowedPartyTypes) },
     { id: 'fiscal', label: C.fiscal, render: (type) => (type.requiresFiscalIdentifier ? T.yes : T.no) },
+    { id: 'nature', label: C.nature, render: (type) => NATURE_LABEL[type.nature] },
     { id: 'status', label: C.status, primary: true, render: (type) => <RoleTypeStatusTag isActive={type.isActive} /> },
   ];
   const preference = useCollectionViewPreference({
     storageKey: viewPreferenceKey('mdm.tipos-rol', session.userId),
     columns,
-    defaultHidden: full ? [] : ['edifact', 'fiscal'],
+    defaultHidden: full ? [] : ['edifact', 'fiscal', 'nature'],
   });
   return (
     <CollectionView
@@ -164,6 +165,10 @@ function RoleTypeCards({ items, onCommand, onOpen }: { readonly items: readonly 
               <div className="flex flex-wrap gap-x-2">
                 <dt className="text-on-surface-variant">{C.fiscal}</dt>
                 <dd>{type.requiresFiscalIdentifier ? T.yes : T.no}</dd>
+              </div>
+              <div className="flex flex-wrap gap-x-2">
+                <dt className="text-on-surface-variant">{C.nature}</dt>
+                <dd>{NATURE_LABEL[type.nature]}</dd>
               </div>
             </dl>
             <span>
@@ -219,6 +224,7 @@ function RoleTypeDetails({ type, onClose }: { readonly type: PartyRoleType; read
     { label: C.edifact, value: type.unEdifact3035Code ?? T.noCode },
     { label: C.partyTypes, value: partyTypesText(type.allowedPartyTypes) },
     { label: C.fiscal, value: type.requiresFiscalIdentifier ? T.yes : T.no },
+    { label: C.nature, value: NATURE_LABEL[type.nature] },
     { label: C.status, value: type.isActive ? T.active : T.inactive },
   ];
   return <DetailsSheet title={T.viewTitle(type.name)} items={items} onClose={onClose} />;
@@ -305,7 +311,7 @@ export function RoleTypesPage() {
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey="mdm.recientes.tipos-de-rol"

@@ -1,4 +1,4 @@
-import { problemFrom, type TerritorialLevel, type TerritorialSchema } from '@mdm/contracts';
+import { problemFrom, type AddressFormat, type TerritorialLevel, type TerritorialSchema } from '@mdm/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from './gateway-context.ts';
 import { useMdmSession } from './session-context.ts';
@@ -43,4 +43,20 @@ export function useLadder(countryCode: string): Ladder {
   }
   const levels = levelsUpToAddress(schema.data);
   return levels === null ? { kind: 'free' } : { kind: 'levels', levels };
+}
+
+/**
+ * Formato de dirección del país (CO-08): qué se exige y cómo se llama cada parte. `null` mientras carga o si no se pudo leer: no
+ * bloquea el formulario, porque el servidor lo vuelve a comprobar.
+ */
+export function useAddressFormat(countryCode: string): AddressFormat | null {
+  const gateway = useMdmGateway();
+  const { role } = useMdmSession();
+  const format = useQuery({
+    queryKey: ['mdm', role, 'geo', 'address-format', countryCode],
+    queryFn: ({ signal }) => gateway.getAddressFormat(countryCode, { signal }),
+    enabled: COUNTRY.test(countryCode),
+    retry: false,
+  });
+  return format.data ?? null;
 }

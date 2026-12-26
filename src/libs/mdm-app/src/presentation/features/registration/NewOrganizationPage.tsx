@@ -5,6 +5,7 @@ import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { attemptWrite, findIdentifierOwner } from '../../../application/party-writes.ts';
 import { useLadder } from '../../../application/place-ladder.ts';
 import { assignableRoleTypes, mdmQueries } from '../../../application/queries.ts';
@@ -66,6 +67,7 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const compact = useWindowSizeClass() === 'compact';
+  const inPartyApi = useInPartyApiArea();
   const formId = useId();
   const today = limaToday();
   const [initial] = useState<OrganizationDraft>(() => ({
@@ -208,21 +210,24 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
             }}
           />
           <IdentifierFields {...fields} schemes={schemes} />
-          <fieldset className="flex flex-col gap-4">
-            <legend className="mb-4 text-title-medium">{LOCATION_TEXTS.registrationGroup}</legend>
-            <p className="text-body-small text-on-surface-variant">{LOCATION_TEXTS.registrationHelp}</p>
-            <LocationFields
-              idOf={(field) => idOf(field === 'countryCode' ? 'locationCountryCode' : 'locationPlaceId')}
-              draft={draft.location}
-              onChange={changeLocation}
-              errors={{
-                ...(errors.locationCountryCode === undefined ? {} : { countryCode: errors.locationCountryCode }),
-                ...(errors.locationPlaceId === undefined ? {} : { placeId: errors.locationPlaceId }),
-              }}
-              placeRequired={rules.locationPlaceRequired}
-              readOnly={submit.pending}
-            />
-          </fieldset>
+          {/* `mdm-api` aún no guarda la ubicación propia (G-741): no se pide lo que se perdería. */}
+          {!inPartyApi && (
+            <fieldset className="flex flex-col gap-4">
+              <legend className="mb-4 text-title-medium">{LOCATION_TEXTS.registrationGroup}</legend>
+              <p className="text-body-small text-on-surface-variant">{LOCATION_TEXTS.registrationHelp}</p>
+              <LocationFields
+                idOf={(field) => idOf(field === 'countryCode' ? 'locationCountryCode' : 'locationPlaceId')}
+                draft={draft.location}
+                onChange={changeLocation}
+                errors={{
+                  ...(errors.locationCountryCode === undefined ? {} : { countryCode: errors.locationCountryCode }),
+                  ...(errors.locationPlaceId === undefined ? {} : { placeId: errors.locationPlaceId }),
+                }}
+                placeRequired={rules.locationPlaceRequired}
+                readOnly={submit.pending}
+              />
+            </fieldset>
+          )}
         </div>
         <div>
           <RolesFields

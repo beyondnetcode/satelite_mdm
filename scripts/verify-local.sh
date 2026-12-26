@@ -11,7 +11,7 @@
 #   scripts/verify-local.sh fast     # solución completa + build (rápido)
 #   scripts/verify-local.sh prepush  # lo que corre .husky/pre-push (paso 9)
 #   scripts/verify-local.sh full     # prepush + E2E de navegador (Playwright) del frontend
-#   scripts/verify-local.sh <gate>   # uno: secrets|deps|solucion|build|tests-dotnet|coverage|node|e2e
+#   scripts/verify-local.sh <gate>   # uno: secrets|deps|solucion|build|tests-dotnet|coverage|node|openapi|e2e
 #
 # Requisitos locales: dotnet (SDK 10), node 24, gitleaks. Para el gate `e2e`: los navegadores de
 # Playwright (`cd src && npx playwright install chromium`).
@@ -55,13 +55,22 @@ gate_secrets_full() {   # todo el árbol de trabajo; el rango empujado lo cubre 
 # El feed corporativo de NuGet (GitHub Packages) exige credencial (NuGet.Config, S-43: no se versiona).
 # Si no viene por variable de entorno, se toma en memoria de la sesión de `gh`, que necesita el scope
 # read:packages; nunca se escribe en disco ni se imprime.
+# Sin credencial no se aborta: el paquete puede estar ya en la caché local de NuGet. Se avisa una vez,
+# para que un 401 posterior de la restauración no se confunda con un fallo del código (G-319).
 credencial_nuget() {
   [ -n "${NuGetPackageSourceCredentials_shells:-}" ] && return 0
-  command -v gh >/dev/null || return 0
-  local usuario token
-  usuario="$(gh api user --jq .login 2>/dev/null)" || return 0
-  token="$(gh auth token 2>/dev/null)" || return 0
-  [ -n "$usuario" ] && [ -n "$token" ] && export NuGetPackageSourceCredentials_shells="Username=${usuario};Password=${token}"
+  local usuario="" token=""
+  if command -v gh >/dev/null; then
+    usuario="$(gh api user --jq .login 2>/dev/null)" || usuario=""
+    token="$(gh auth token 2>/dev/null)" || token=""
+  fi
+  if [ -n "$usuario" ] && [ -n "$token" ]; then
+    export NuGetPackageSourceCredentials_shells="Username=${usuario};Password=${token}"
+  elif [ -z "${AVISO_CREDENCIAL_NUGET:-}" ]; then
+    AVISO_CREDENCIAL_NUGET=1
+    echo "  ⚠ Sin credencial para el feed «shells» (NuGetPackageSourceCredentials_shells ni sesión de gh):" >&2
+    echo "    si Unimar.Shells.* no está en la caché, la restauración fallará con 401. Ver CONTRIBUTING.md, paso 6." >&2
+  fi
   return 0
 }
 
@@ -106,6 +115,7 @@ gate_solucion_completa() {   # ningún .csproj fuera de la solución de su app: 
 
 gate_build() {          # build .NET con SonarAnalyzer y TreatWarningsAsErrors (S-37)
   sin_solucion && return 0
+  credencial_nuget       # la restauración del build también lee el feed «shells» (modos fast y build)
   local sln
   for sln in "${SOLUCIONES[@]}"; do
     dotnet build "$sln" --nologo -v q || return 1
@@ -130,6 +140,7 @@ _dotnet_test_mtp() { # _dotnet_test_mtp <csproj> <suelo>: dotnet test MTP con su
 
 gate_tests_dotnet() {   # unitarias + integración en proceso (WebApplicationFactory, sin Docker)
   sin_solucion && return 0
+  credencial_nuget       # modo tests-dotnet suelto: dotnet test restaura desde el feed «shells»
   # El suelo es el recuento medido; se revisa AL ALZA con el recuento, nunca a la baja sin ficha en GAPS.md.
   # Todo proyecto de prueba de la app debe tener suelo: uno sin declarar es una prueba que ninguna puerta corre.
   local sln app suelos csproj proyecto suelo
@@ -174,7 +185,22 @@ gate_node() {
   sin_apps_node && return 0
   instalar_node || return 1
   # Los proyectos .NET (tag runtime:dotnet) tienen sus propios gates arriba: aquí no se repiten.
-  ( cd src && npx nx run-many -t typecheck lint test build --exclude='tag:runtime:dotnet' --output-style=static )
+  ( cd src && npx nx run-many -t typecheck lint test build --exclude='tag:runtime:dotnet' --output-style=static ) || return 1
+  # Presupuesto de bundle sobre el dist/ que acaba de dejar el build (ADR-0109 P-FE-09, G-687).
+  ( cd src && npm run --silent bundle:check ) || return 1
+  # Pruebas de los scripts del build (chunks huérfanos de build-seguro, G-696).
+  node --test scripts/*.test.mjs
+}
+
+# OpenAPI de Party (G-578): lint de Redocly con recommended-strict (redocly.yaml). Se lintan las dos copias mientras
+# G-711 no decida cuál es la fuente. La conformidad de las respuestas del simulador con los esquemas la prueba
+# `libs/mdm-mock/src/openapi-conformance.test.ts` dentro del gate `node`.
+OPENAPI_PARTY=(docs/02-diseno/openapi-party-mdm-002.yaml docs/03-construccion/openapi-party-mdm-002.yaml)
+
+gate_openapi() {
+  instalar_node || return 1
+  REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true \
+    src/node_modules/.bin/redocly lint --config redocly.yaml "${OPENAPI_PARTY[@]}"
 }
 
 gate_e2e() {        # flujos y axe en tres tamaños de ventana; levanta el servidor de desarrollo
@@ -189,6 +215,7 @@ case "$MODE" in
   fast)
     run "solución completa"      gate_solucion_completa
     run "build .NET"             gate_build
+    run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
     ;;
   prepush)
@@ -198,6 +225,7 @@ case "$MODE" in
     run "build .NET"                gate_build
     run "pruebas .NET"              gate_tests_dotnet
     run "coverage (≥ 80 %)"         gate_coverage
+    run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
     ;;
   full)
@@ -207,6 +235,7 @@ case "$MODE" in
     run "build .NET"                gate_build
     run "pruebas .NET"              gate_tests_dotnet
     run "coverage"                  gate_coverage
+    run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
     run "E2E de navegador (Playwright + axe)" gate_e2e
     ;;
@@ -217,8 +246,9 @@ case "$MODE" in
   tests-dotnet) run "pruebas .NET" gate_tests_dotnet ;;
   coverage)     run "coverage" gate_coverage ;;
   node)         run "frontend (typecheck, lint, pruebas, build)" gate_node ;;
+  openapi)      run "OpenAPI (lint de Redocly)" gate_openapi ;;
   e2e)          run "E2E de navegador (Playwright + axe)" gate_e2e ;;
-  *) echo "modo desconocido: $MODE (fast|prepush|full|secrets|deps|solucion|build|tests-dotnet|coverage|node|e2e)"; exit 2 ;;
+  *) echo "modo desconocido: $MODE (fast|prepush|full|secrets|deps|solucion|build|tests-dotnet|coverage|node|openapi|e2e)"; exit 2 ;;
 esac
 
 if [ "$FAILED" -ne 0 ]; then

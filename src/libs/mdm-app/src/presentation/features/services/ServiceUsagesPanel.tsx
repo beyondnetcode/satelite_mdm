@@ -63,7 +63,7 @@ interface ViewedTreatment {
 type OpenTreatment = (usage: ServiceUsage, treatment: TaxTreatment) => void;
 
 function countryText(treatment: TaxTreatment): string {
-  return treatment.countryCode === 'PE' ? 'Perú' : treatment.countryCode;
+  return treatment.countryCode === 'PE' ? T.peru : treatment.countryCode;
 }
 
 /** Los datos del tratamiento en una hoja de detalles de solo lectura, con los formatos de la fila. */
@@ -143,7 +143,7 @@ function TreatmentsTable({ label, treatments, ...row }: TreatmentRowProps & { re
       rowKey={(treatment) => treatment.id}
       columns={columns}
       preference={preference}
-      rowActions={{ label: 'Acciones', render: (treatment) => <TreatmentMenu treatment={treatment} {...row} /> }}
+      rowActions={{ label: T.rowActionsLabel, render: (treatment) => <TreatmentMenu treatment={treatment} {...row} /> }}
     />
   );
 }

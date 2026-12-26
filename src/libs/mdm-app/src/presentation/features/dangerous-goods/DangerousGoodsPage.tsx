@@ -24,7 +24,7 @@ const TABS = ['classes', 'divisions'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_PATH: Readonly<Record<Tab, string>> = { classes: DANGEROUS_GOODS_CLASSES_PATH, divisions: DANGEROUS_GOODS_DIVISIONS_PATH };
-const TAB_LABEL: Readonly<Record<Tab, string>> = { classes: T.classesTab, divisions: T.divisionsTab };
+const tabLabel = (): Readonly<Record<Tab, string>> => ({ classes: T.classesTab, divisions: T.divisionsTab });
 const SEGMENT_TAB: Readonly<Record<string, Tab>> = { categorias: 'classes', imo: 'divisions' };
 const BASE_ID = 'mdm-clases-imo';
 const INITIAL_FILTERS: Readonly<Record<Tab, CatalogFilterState>> = { classes: INITIAL_CATALOG_FILTER, divisions: INITIAL_CATALOG_FILTER };
@@ -105,7 +105,7 @@ function TemplateButton() {
 export function DangerousGoodsPage() {
   const { tab: segment } = useParams();
   const tab = tabOfSegment(segment);
-  useDocumentTitle(tab === null || tab === 'classes' ? T.title : `${TAB_LABEL[tab]} · ${T.title}`, MDM_TITLE_SUFFIX);
+  useDocumentTitle(tab === null || tab === 'classes' ? T.title : `${tabLabel()[tab]} · ${T.title}`, MDM_TITLE_SUFFIX);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const session = useMdmSession();
@@ -158,11 +158,11 @@ export function DangerousGoodsPage() {
         onChange={(id) => {
           if (isTab(id)) void navigate(TAB_PATH[id], { replace: true });
         }}
-        items={TABS.map((id) => ({ id, label: TAB_LABEL[id] }))}
+        items={TABS.map((id) => ({ id, label: tabLabel()[id] }))}
       />
       <div role="tabpanel" id={panelId(BASE_ID)} aria-labelledby={tabId(BASE_ID, tab)} className="flex flex-col gap-6 pt-4">
         <h2 ref={heading} tabIndex={-1} className="sr-only">
-          {TAB_LABEL[tab]}
+          {tabLabel()[tab]}
         </h2>
         {tab === 'classes' && <DangerousGoodsClassesTab key="classes" {...shared} filter={filter} />}
         {tab === 'divisions' && (

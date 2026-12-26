@@ -11,6 +11,31 @@ public sealed class DuplicateKeyConflictException : Exception
     public const string TenantCompanyReference = "UX_Tenants_CompanyReference";
     public const string TenantBranchCode = "UX_TenantBranches_TenantId_Code";
 
+    public const string PartyCode = "UX_Parties_TenantId_Code";
+    public const string LocationCode = "UX_Locations_TenantId_Code";
+
+    /// <summary>Solo entre los que no tienen fecha de fin; los demás solapes los comprueba la escritura.</summary>
+    public const string LocationIdentifier = "UX_LocationIdentifiers_TenantId_Key";
+    /// <summary>El mismo archivo de la misma fuente, en un lote que no se rechazó ni falló.</summary>
+    public const string GeoImportFile = "UX_ImportBatches_Source_Sha256_Open";
+    public const string PartyIdentifier = "UX_PartyIdentifiers_TenantId_Key";
+
+    /// <summary>El mismo nombre vigente, de la misma clase y en el mismo idioma, dos veces en un lugar.</summary>
+    public const string PlaceName = "UX_GeoPlaceNames_Place_Lang_Kind_Name_Open";
+
+    /// <summary>Dos decisiones a la vez sobre la misma dirección.</summary>
+    public const string AddressReview = "PK_SuccessionAddressReviews";
+
+    /// <summary>Un código postal vigente por país.</summary>
+    public const string PostalZoneCode = "UX_PostalZones_Country_Code_Open";
+
+    /// <summary>Un país tiene una sola configuración regional: dos primeras declaraciones a la vez chocan aquí.</summary>
+    public const string CountrySettings = "PK_CountrySettings";
+
+    /// <summary>Dos cambios a la vez que añaden la misma moneda o la misma zona al país.</summary>
+    public const string CountrySettingsCurrency = "PK_CountrySettingsCurrencies";
+    public const string CountrySettingsTimeZone = "PK_CountrySettingsTimeZones";
+
     public DuplicateKeyConflictException(string constraint)
         : base($"Violación de unicidad en '{constraint}'.")
     {

@@ -24,8 +24,9 @@ export interface SystemDescriptor {
    */
   readonly otherRoleLabel?: (role: string) => string | null;
   /**
-   * El sistema admite perfiles de todas las sedes (`OrgWide` en UMS, D-030). Si no —SIL y MDM—, un perfil sin
-   * sede no lo abre: es el «sin sede registrada en UMS» de la US-SIL-004 (escenario 4), y se nombra «sin sede».
+   * El sistema admite perfiles de todas las sedes (`OrgWide` en UMS, D-030): un perfil sin sede lo abre como «Todas las sedes»
+   * (MDM, que segmenta solo por tenant: decisión del propietario 2026-12-18). Si no —SIL—, un perfil sin sede no lo abre: es el
+   * «sin sede registrada en UMS» de la US-SIL-004 (escenario 4), y se nombra «sin sede».
    */
   readonly acceptsAllSites?: boolean;
 }
@@ -33,13 +34,14 @@ export interface SystemDescriptor {
 /**
  * Perfil con el que se ingresa a un sistema: además de un rol reconocido, una sede registrada en UMS. La sede la da
  * `siteRef` (D-952) o, de un emisor anterior a G-427, `site`; una sede fuera de `SITES` llega con `site: null` y `siteRef`.
+ * Solo en un sistema que admite todas las sedes (`acceptsAllSites`, p. ej. MDM) llega también sin ninguna (`OrgWide` de UMS).
  */
 export type GrantedProfile = SuiteProfile &
-  ({ readonly site: Site } | { readonly site: null; readonly siteRef: SiteRef });
+  ({ readonly site: Site } | { readonly site: null; readonly siteRef: SiteRef } | { readonly site: null; readonly siteRef?: null });
 
-/** El nombre visible de la sede de un perfil concedido: el de su sucursal (G-427) o, si no viene, `site`. */
+/** El nombre visible de la sede de un perfil concedido: el de su sucursal (G-427), si no `site` y, sin ninguna, «Todas las sedes». */
 export function profileSiteName(profile: GrantedProfile): string {
-  if (profile.site === null) return profile.siteRef.name;
+  if (profile.site === null) return profile.siteRef?.name ?? ALL_SITES;
   return profile.siteRef?.name ?? profile.site;
 }
 
@@ -131,7 +133,7 @@ export type SystemAccess =
   | { readonly type: 'granted'; readonly profile: GrantedProfile }
   /** Sin perfil del sistema, o con un rol que el sistema no reconoce (escenario 3). */
   | { readonly type: 'no-role' }
-  /** Con rol del sistema pero sin sede registrada en UMS (escenario 4). */
+  /** Con rol del sistema pero sin sede registrada en UMS (escenario 4), en un sistema que no admite todas las sedes. */
   | { readonly type: 'no-site' };
 
 /**
@@ -141,9 +143,11 @@ export type SystemAccess =
 export function systemAccess(session: SuiteSession, system: SystemDescriptor): SystemAccess {
   const profile = currentGrantedProfile(session, system);
   if (profile === null) return { type: 'no-role' };
-  // La sede la da `siteRef` o `site` (D-952): sin ninguna, el perfil no tiene sede registrada (escenario 4).
+  // La sede la da `siteRef` o `site` (D-952): sin ninguna, el perfil no tiene sede registrada (escenario 4), salvo que el
+  // sistema admita todas las sedes (`OrgWide`): entonces entra como «Todas las sedes».
   const granted = grantedWithSite(profile);
-  return granted === null ? { type: 'no-site' } : { type: 'granted', profile: granted };
+  if (granted !== null) return { type: 'granted', profile: granted };
+  return system.acceptsAllSites === true ? { type: 'granted', profile: { ...profile, site: null, siteRef: null } } : { type: 'no-site' };
 }
 
 /** Rol visible: el que da el sistema si lo conoce; si no, el texto tal cual (sistemas sin descriptor). */
@@ -162,7 +166,7 @@ export function siteText(siteName: string | null): string {
 
 /**
  * La sede de un perfil como se muestra: el nombre de su sucursal (`siteRef`, G-427) o, si no viene, `site`. Sin sede, depende del sistema: el que se monta y no admite todas las sedes
- * (SIL, MDM) dice «sin sede» (US-SIL-004 escenario 4); los demás, «Todas las sedes» (`OrgWide` de UMS, D-030).
+ * (SIL) dice «sin sede» (US-SIL-004 escenario 4); los demás —MDM incluido—, «Todas las sedes» (`OrgWide` de UMS, D-030).
  */
 export function profileSiteText(profile: SuiteProfile, systems: readonly SystemDescriptor[]): string {
   // El nombre de la sucursal si el emisor la trae (G-427); si no, la sede del catálogo. Sin ninguna, el perfil no tiene sede.

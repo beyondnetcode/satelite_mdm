@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { foldSearchText } from '@suite/locale';
 import type { SelectOption } from './Fields.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 /** Filas por página: con más resultados se pagina, y el total dice cuántos hay. */
 export const SEARCH_PAGE_SIZE = 10;
@@ -23,7 +24,7 @@ export type Sort = {
 function columnsOf(options: readonly SelectOption[]): readonly Column[] {
   const attributes: string[] = [];
   for (const option of options) for (const key of Object.keys(option.attributes ?? {})) if (!attributes.includes(key)) attributes.push(key);
-  return [{ id: NAME_COLUMN, header: 'Nombre' }, ...attributes.map((key) => ({ id: key, header: key }))];
+  return [{ id: NAME_COLUMN, header: UI_TEXTS.masterSearch.nameColumn }, ...attributes.map((key) => ({ id: key, header: key }))];
 }
 
 export const valueOf = (option: SelectOption, column: string): string => (column === NAME_COLUMN ? option.name : (option.attributes?.[column] ?? ''));

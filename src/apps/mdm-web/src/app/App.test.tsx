@@ -43,14 +43,14 @@ describe('MDM autónomo', () => {
 });
 
 describe('sesión de MDM', () => {
-  it('concede un único perfil de MDM con sede y vence a las 8 horas', () => {
+  it('concede un único perfil de MDM para todo el tenant y vence a las 8 horas', () => {
     const consultor = findTestUser(' Carlos.Vega ');
     expect(consultor?.role).toBe('CONSULTOR');
     if (consultor === undefined) return;
     const now = Date.parse('2026-12-14T08:00:00-05:00');
     const session = createMdmSession(consultor, { code: 'ACME', name: 'Acme Corporación' }, now);
     expect(session.tenant).toEqual({ code: 'ACME', name: 'Acme Corporación' });
-    expect(session.profiles).toEqual([{ profileId: 'carlos.vega:MDM:PIURA', system: 'MDM', role: 'CONSULTOR', site: 'Piura' }]);
+    expect(session.profiles).toEqual([{ profileId: 'carlos.vega:MDM', system: 'MDM', role: 'CONSULTOR', site: null }]);
     expect(session.expiresAt).toBe('2026-12-14T16:00:00-05:00');
   });
 

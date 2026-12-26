@@ -59,6 +59,15 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(calls[0]?.url).toBe('/api/mdm/parties?roleTypeCode=CARRIER&roleTypeCode=CUSTOMER&asOf=2026-10-28&include=roles&sortBy=code&sortOrder=asc&page=1&pageSize=20');
   });
 
+  it('lista Parties por cursor con los mismos filtros, limit y cursor en vez de página (P-01, ADR-0261, G-571)', async () => {
+    const { calls, gateway } = harness(() => json({ items: [], nextCursor: null, hasMore: false }));
+    await gateway.listPartiesByCursor(
+      { search: 'Acme', roleTypeCode: 'CARRIER', roleTypeCodes: [], asOf: null, status: null, type: null, identifier: null, sortBy: 'legalName', sortOrder: 'desc', limit: 50, cursor: 'abc' },
+      { signal: new AbortController().signal },
+    );
+    expect(calls[0]?.url).toBe('/api/mdm/parties?search=Acme&roleTypeCode=CARRIER&sortBy=legalName&sortOrder=desc&limit=50&cursor=abc');
+  });
+
   it('P-16 devuelve la lista sola (la API responde { items })', async () => {
     const { calls, gateway } = harness(() => json({ items: [] }));
     await expect(gateway.listEstablishments('p1', 'active')).resolves.toEqual([]);
@@ -252,7 +261,7 @@ describe('cliente HTTP de MdmGateway', () => {
     ]);
   });
 
-  it('P-01 con countryCode solo (0.13.0): el país de la organización, sin esquema ni valor', async () => {
+  it('P-01 con countryCode solo (0.13.0): el país del socio de negocio, sin esquema ni valor', async () => {
     const { calls, gateway } = harness(() => json({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 }));
     await gateway.listParties({ search: null, roleTypeCode: null, roleTypeCodes: [], asOf: null, status: null, type: null, identifier: null, countryCode: 'PE', sortBy: 'code', sortOrder: 'asc', page: 1, pageSize: 20 });
     expect(calls[0]?.url).toContain('countryCode=PE');
@@ -637,6 +646,17 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(new Headers(calls[1]?.init.headers).get('If-Match')).toBe('"1"');
   });
 
+  it('declara lo regional del país con If-None-Match, lo cambia con If-Match y pide las monedas inactivas (API-MDM-006)', async () => {
+    const { calls, gateway } = harness(({ url }) => (url.includes('currencies') ? json({ items: [] }) : noContent('"1"')));
+    const settings = { currencyCodes: ['CLP'], timeZones: ['America/Santiago'], formatLocale: 'es-CL', measurementSystem: 'metric', weekStart: 1, clockCycle: 'h23' } as const;
+    await gateway.saveCountrySettings('CL', settings, null);
+    await gateway.saveCountrySettings('CL', settings, 1);
+    await gateway.listCurrencies({ includeInactive: true });
+    expect(calls.map((call) => call.url)).toEqual(['/api/mdm/catalogs/regional-settings/CL', '/api/mdm/catalogs/regional-settings/CL', '/api/mdm/catalogs/currencies?includeInactive=true']);
+    expect(new Headers(calls[0]?.init.headers).get('If-None-Match')).toBe('*');
+    expect(new Headers(calls[1]?.init.headers).get('If-Match')).toBe('"1"');
+  });
+
   it('CO-04, SC-02 a SC-06 y SL-02 a SL-04: rutas por código codificado, If-Match en lo que cambia y sin nulos en el cuerpo', async () => {
     const { calls, gateway } = harness((call) => (call.init.method === 'POST' && !call.url.includes('activate') ? json({ id: '90000000-0000-4000-8000-000000000001', version: 1 }, { status: 201 }) : noContent('"4"')));
     const input = { name: 'Ubigeo INEI', authority: 'INEI', countryCode: null, appliesTo: ['AdministrativeDivision'] as const, valuePattern: '^[0-9]{6}$', maxLength: 6, prefixRule: 'ParentValue' as const, isCanonical: true, defaultSourceCode: 'INEI' };
@@ -767,6 +787,17 @@ describe('cliente HTTP: puertos e importaciones (API-MDM-003 TL-01, TL-02, TL-04
     expect(new Headers(calls[2]?.init.headers).get('If-Match')).toBe('"3"');
   });
 
+  it('LO-12 envía la dirección en el cuerpo, nunca en la URL, y un 503 llega con su código', async () => {
+    const license = { sourceCode: 'AMAZON_LOCATION', authority: 'Amazon Web Services', name: 'AWS Service Terms', url: 'https://aws.amazon.com/service-terms/', attributionText: 'Datos' };
+    const request = { countryCode: 'PE', geoPlaceId: PLACE, address: { line1: 'Av. Argentina 100', localityText: null, administrativeAreaText: null, postalCode: null } };
+    const { calls, gateway } = harness(() => json({ items: [{ latitude: -12.05, longitude: -77.13, precision: 'Address', label: 'Av. Argentina 100', isEstimated: false }], license }));
+    await expect(withResponseValidation(gateway).proposeSiteLocationPoints(request)).resolves.toMatchObject({ items: [{ confidence: null }], license });
+    expect(calls[0]?.url).toBe('/api/mdm/locations/point-proposals');
+    expect(jsonBody(calls[0])).toMatchObject({ countryCode: 'PE', geoPlaceId: PLACE, address: { line1: 'Av. Argentina 100' } });
+    const down = harness(() => new Response(JSON.stringify({ status: 503, title: 'x', code: 'geocoding.unavailable' }), { status: 503, headers: { 'Content-Type': 'application/problem+json' } }));
+    await expect(down.gateway.proposeSiteLocationPoints(request)).rejects.toMatchObject({ problem: { status: 503, code: 'geocoding.unavailable' } });
+  });
+
   it('IM-02 sube el archivo como multipart, sin Content-Type JSON, con los metadatos como parte JSON', async () => {
     const { calls, gateway } = harness(() => json({ id: BATCH, status: 'Received', version: 1 }, { status: 202 }));
     const file = new File(['PE,PEPAI'], 'loc252csv.csv');
@@ -800,5 +831,53 @@ describe('cliente HTTP: puertos e importaciones (API-MDM-003 TL-01, TL-02, TL-04
     expect(new Headers(calls[2]?.init.headers).get('If-Match')).toBe('"2"');
     await gateway.rejectImport(BATCH, { reason: 'Archivo equivocado' }, 3);
     expect(jsonBody(calls[3])).toEqual({ reason: 'Archivo equivocado' });
+  });
+});
+
+describe('cliente HTTP: sucesiones, zonas postales y nombres (API-MDM-003 0.20.0, D-079)', () => {
+  const SUCCESSION = '77777777-7777-4777-8777-777777777777';
+  const OTHER = '88888888-8888-4888-8888-888888888888';
+  const PLACE = '7c1d9e2a-4b3f-4a6e-8d50-2e9f1a6c0c11';
+  const ifMatch = (call: Call | undefined) => new Headers(call?.init.headers).get('If-Match');
+
+  it('SU-01 y PZ-01 envían solo los filtros con valor', async () => {
+    const { calls, gateway } = harness(() => json({ items: [], hasMore: false }));
+    await gateway.listSuccessions({ status: 'Proposed', type: null, placeId: null, effectiveFrom: null, effectiveTo: null, limit: 20, cursor: null });
+    await gateway.listPostalZones({ countryCode: 'PE', code: '150', placeId: null, currentOnly: true, limit: 20, cursor: null });
+    expect(calls.map(({ url }) => url)).toEqual(['/api/mdm/geo/successions?status=Proposed&limit=20', '/api/mdm/geo/postal-zones?countryCode=PE&code=150&currentOnly=true&limit=20']);
+  });
+
+  it('SU-04, SU-07 y SU-08 mandan cada una la versión que les toca', async () => {
+    const { calls, gateway } = harness((call) =>
+      call.url.endsWith('/approve') ? json({ successionId: SUCCESSION, status: 'Approved', version: 2, affectedAddresses: { totalCount: 0, otherTenantsCount: 3, items: [] } }) : noContent('"2"'),
+    );
+    await expect(withResponseValidation(gateway).approveSuccession(SUCCESSION, { reason: null }, 1)).resolves.toMatchObject({ affectedAddresses: { otherTenantsCount: 3, next: null } });
+    await gateway.resolveAffectedAddress(SUCCESSION, OTHER, { decision: 'Keep', targetPlaceId: null, reason: null }, 1);
+    await gateway.retrySuccessionParticipant(SUCCESSION, OTHER, { reason: null }, 4);
+    expect(calls.map(({ url }) => url)).toEqual([
+      `/api/mdm/geo/successions/${SUCCESSION}/approve`,
+      `/api/mdm/geo/successions/${SUCCESSION}/affected-addresses/${OTHER}/resolve`,
+      `/api/mdm/geo/successions/${SUCCESSION}/participants/${OTHER}/retry`,
+    ]);
+    expect(calls.map(ifMatch)).toEqual(['"1"', '"1"', '"4"']);
+    expect(jsonBody(calls[1])).toEqual({ decision: 'Keep' });
+  });
+
+  it('PZ-04 reemplaza los lugares y PL-08 vence un nombre con la versión del lugar', async () => {
+    const { calls, gateway } = harness(() => noContent('"6"'));
+    await gateway.replacePostalZonePlaces(OTHER, [PLACE], 5);
+    await gateway.expirePlaceName(PLACE, OTHER, { validTo: '2026-12-31', reason: null }, 5);
+    expect(calls[0]).toMatchObject({ url: `/api/mdm/geo/postal-zones/${OTHER}/places`, init: { method: 'PUT' } });
+    expect(jsonBody(calls[0])).toEqual({ placeIds: [PLACE] });
+    expect(calls[1]).toMatchObject({ url: `/api/mdm/geo/places/${PLACE}/names/${OTHER}/expire`, init: { method: 'POST' } });
+    expect(ifMatch(calls[1])).toBe('"5"');
+  });
+
+  it('una dirección afectada sin la versión de su decisión se rechaza: no habría con qué escribirla', async () => {
+    const address = { reviewId: OTHER, ownerType: 'Location', locationId: OTHER, code: 'PLANTA', currentPlaceId: PLACE, candidatePlaceIds: [SUCCESSION], reviewStatus: 'Pending' };
+    const query = { reviewStatus: null, limit: 20, cursor: null };
+    const page = (item: object) => withResponseValidation(harness(() => json({ items: [item], hasMore: false })).gateway).listAffectedAddresses(SUCCESSION, query);
+    await expect(page({ ...address, version: 1 })).resolves.toMatchObject({ items: [{ partyId: null, establishmentId: null, version: 1 }] });
+    await expect(page(address)).rejects.toBeInstanceOf(MdmContractError);
   });
 });

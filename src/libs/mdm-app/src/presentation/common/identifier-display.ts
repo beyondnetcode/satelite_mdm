@@ -1,5 +1,6 @@
 import { problemFrom, type IdentifierScheme, type PartySummary } from '@mdm/contracts';
-import type { SelectOption } from '@suite/ui';
+import { getLocale, type SelectOption } from '@suite/ui';
+import { COMMON_TEXTS } from './common-texts.ts';
 import { schemeFailureText } from './field-messages.ts';
 import { PARTY_STATUS_DISPLAY } from './PartyStatusTag.tsx';
 import { problemSentence } from './problem-text.ts';
@@ -60,6 +61,6 @@ export function identifierProblemText(error: unknown, scheme: IdentifierScheme |
  * {código} · {razón social} ({estado}).». Sin la organización encontrada, la forma sin datos.
  */
 export function duplicateText(owner: PartySummary | null): string {
-  if (owner === null) return 'Este identificador ya pertenece a otra organización.';
-  return `Este identificador ya pertenece a otra organización: ${owner.code} · ${owner.legalName} (${PARTY_STATUS_DISPLAY[owner.status].text.toLocaleLowerCase('es')}).`;
+  if (owner === null) return COMMON_TEXTS.identifierTaken;
+  return COMMON_TEXTS.identifierTakenBy(owner.code, owner.legalName, PARTY_STATUS_DISPLAY[owner.status].text.toLocaleLowerCase(getLocale()));
 }

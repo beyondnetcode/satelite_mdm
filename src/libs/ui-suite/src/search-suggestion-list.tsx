@@ -2,6 +2,7 @@
 import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import type { SearchSuggestion, SearchSuggestions } from './search-bar-types.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 /* Lista de sugerencias de la search bar y contenido de la search view (`SearchBar.tsx`): solo presentación. */
 
@@ -96,7 +97,7 @@ export function SearchViewPanel({ suggestions, ...list }: PanelProps) {
 export function announcementOf(suggestions: SearchSuggestions | null): string {
   if (suggestions === null) return '';
   const count = suggestions.items.length;
-  return suggestions.announcement ?? suggestions.note ?? `${count} ${count === 1 ? 'resultado' : 'resultados'}`;
+  return suggestions.announcement ?? suggestions.note ?? UI_TEXTS.results(count);
 }
 
 /** La región en vivo de la search view: siempre montada, para que el lector la conozca antes del primer cambio. */

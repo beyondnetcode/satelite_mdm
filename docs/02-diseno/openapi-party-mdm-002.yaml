@@ -1,14 +1,43 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.32.0
+  version: 0.35.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
-    Documento máquina del contrato `API-MDM-002` (Borrador). Las fases F1 y F2 de PLAN-MDM-001 lo
-    implementan entero en mdm-api (94 operaciones, contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 97 operaciones. El simulador `mdm-mock` parte
+    de este contrato; `mdm-api` de este repositorio, 28: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.35.0 (aditiva, expand; D-076, ADR-MDM-003, 2026-12-25): la sede puede usar una ubicación registrada (API-MDM-007). mdm-api implementa
+    (1) y (2). (1) P-18 y P-19 aceptan `locationId` en vez de `address`, uno de los dos (400 validation.address_or_location si van los dos);
+    la lectura publica `locationId` y `location` { id, code, name }, y `address` sigue viniendo, tomada de la ubicación. (2) 422
+    establishment.{location_not_found, location_not_usable, location_without_address, location_required}: una sede que ya usa una puede
+    cambiar de ubicación, no volver a una dirección propia. P-03 no responde 304 si alguna sede usa una ubicación, porque su dirección
+    cambia sin que cambie la versión del socio; por lo mismo, `updatedSince` no anuncia ese cambio (G-752). (3) Solo en el simulador,
+    porque mdm-api no tiene lugares de llenado (G-753): `locationId` en F-03, F-04 y su lectura; omitido no lo toca y null lo quita; 422
+    filling_site.{location_not_found, location_not_usable}. Un servidor anterior no emite los campos: el lector los toma como null.
+
+    0.34.0 (aditiva, expand; D-075, ADR-MDM-002 D12 y D14; G-615): dirección neutral. mdm-api la implementa desde el 2026-12-25.
+    (1) `localityText` y `administrativeAreaText`: la ciudad y la región en texto libre, solo en un país sin niveles cargados. En la entrada
+    mandan sobre district y department, que siguen valiendo con el mismo significado. Con geoPlaceId deben ser null (422
+    address.geo_place.text_mismatch). (2) `formattedLines`, solo lectura: la dirección escrita como en su país (CO-08 de API-MDM-003).
+    (3) mdm-api acepta geoPlaceId en P-18 y P-19, con todas las reglas de abajo, y ya no acepta una dirección sin lugar en un país que lo exige.
+    (4) ubigeo, department, province y district se calculan del lugar al leer: no se guardan. (5) Códigos 400 nuevos:
+    validation.{address_locality_required, address_administrative_area_required, address_postal_code_required}, si el formato del país exige
+    la parte; validation.province_requires_place (no hay dónde guardar una provincia sin lugar) y validation.geo_place_id_invalid. Un
+    servidor anterior no emite los campos nuevos: el lector los toma como vacíos.
+
+    0.33.0 (contrato 0.33.0, aditiva, expand; D-074; G-736, G-738, G-739): socio de negocio. mdm-api implementa (1) a (4) desde el 2026-12-25; (5), no.
+    (1) Rol por empresa: P-02 y P-12 aceptan `companyPartyId` en el rol (ausente o null, todo el tenant); la lectura publica
+    `companyPartyId` y `companyParty` { code, legalName }. 422 party.role.company_invalid y party.role.company_not_allowed; el solape
+    (409 party.role.overlap) se mira por empresa. (2) Clasificación con vigencia: P-30 y P-31, `classifications` en P-03 y catálogo
+    C-37; 409 party.classification.{overlap, already_ended}, 422 party.classification.{scheme_unknown, value_unknown}.
+    (3) Propósito de la dirección: `purposes` [{ purposeCode, isDefault }] en P-18, P-19 y su lectura; 409
+    establishment.purpose_default_exists. (4) `nature` (STANDING, TRANSACTIONAL) en los tipos de rol, C-05 y C-06; omitida, STANDING
+    al crear y sin cambio al editar. (5) `PARTY_ROLE` como objeto de una referencia externa. Un servidor anterior no emite los campos
+    nuevos y responde 404 a C-37: el lector los toma como vacíos.
 
     0.32.0 (contrato 0.32.0, aditiva; D-1057): ubicación propia de la organización, país y lugar territorial sin líneas de
     dirección. P-02 y P-04 aceptan `location` { countryCode, placeId } (PartyLocationInput); en P-04 un `location` ausente no toca la
@@ -221,6 +250,8 @@ tags:
     description: Roles con vigencia (versión de la Party)
   - name: Establishments
     description: Establecimientos (versión de la Party)
+  - name: Classifications
+    description: Clasificación del socio de negocio (0.33.0, D-074; versión de la Party)
   - name: Contacts
     description: Contactos de la organización (0.22.0, organizacion_arch#ADR-0294; versión de la Party). Dato personal.
   - name: FillingSites
@@ -714,9 +745,7 @@ paths:
         - name: status
           in: query
           description: Ausente, todos (incluidos los cerrados). active e inactive excluyen los cerrados.
-          schema:
-            type: string
-            enum: [active, inactive, closed]
+          schema: { $ref: '#/components/schemas/EstablishmentStatus' }
         - $ref: '#/components/parameters/IfNoneMatch'
       responses:
         '200':
@@ -1537,6 +1566,64 @@ paths:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
         $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /parties/{partyId}/classifications:
+    parameters:
+      - $ref: '#/components/parameters/PartyId'
+    post:
+      tags: [Classifications]
+      operationId: classifyParty
+      x-required-permission: party.maintain
+      summary: P-30 Clasifica al socio de negocio (0.33.0, D-074)
+      description: |
+        If-Match con la versión de la Party. Añade una clasificación con vigencia de un esquema de C-37 (422 si el esquema o el valor
+        no existen o están inactivos). El id devuelto es el de la clasificación; si empieza el mismo día que la vigente, la corrige y
+        devuelve el suyo. Evento PartyClassified (propuesta).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ClassifyPartyRequest' }
+      responses:
+        '201': { $ref: '#/components/responses/Created' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /parties/{partyId}/classifications/{classificationId}/end:
+    parameters:
+      - $ref: '#/components/parameters/PartyId'
+      - $ref: '#/components/parameters/ClassificationId'
+    post:
+      tags: [Classifications]
+      operationId: endPartyClassification
+      x-required-permission: party.maintain
+      summary: P-31 Termina una clasificación (0.33.0, D-074)
+      description: |
+        If-Match con la versión de la Party. validTo omitido es hoy. Ya terminada, 409 party.classification.already_ended. Evento
+        PartyClassificationEnded (propuesta).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalEndValidity'
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
         '400': { $ref: '#/components/responses/BadRequest' }
@@ -2403,6 +2490,34 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
 
+  /catalogs/party-classification-schemes:
+    get:
+      tags: [Catalogs]
+      operationId: listPartyClassificationSchemes
+      x-required-permission: party.read
+      summary: C-37 Esquemas de clasificación y sus valores (0.33.0, D-074)
+      description: Catálogo pequeño y completo, solo lectura, sin filtro mínimo ni paginación. Un servidor anterior responde 404.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Esquemas de clasificación con sus valores.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ClassificationScheme' }
+        '304': { $ref: '#/components/responses/NotModified' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
   /catalogs/contact-types:
     get:
       tags: [Catalogs]
@@ -3153,6 +3268,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    ClassificationId:
+      name: classificationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     ContactId:
       name: contactId
       in: path
@@ -3393,12 +3513,18 @@ components:
     RelationshipStatus:
       type: string
       enum: [Active, Ended]
+    EstablishmentStatus:
+      type: string
+      description: Estado derivado del establecimiento (G-585). No se guarda; sale de los ejes independientes isActive e isClosed
+        (INV-PTY-10 de DOM-MDM-002) - closed si isClosed (terminal); si no, active o inactive según isActive (reversible).
+      enum: [active, inactive, closed]
     SyncStatus:
       type: string
       enum: [Linked, PendingSync, SyncFailed, Unlinked]
     MdmObjectType:
       type: string
-      enum: [PARTY, ESTABLISHMENT]
+      enum: [PARTY, ESTABLISHMENT, PARTY_ROLE]
+      description: 0.33.0 (D-074) añade PARTY_ROLE, la cuenta de cliente o proveedor de una empresa del grupo.
 
     ProblemDetails:
       type: object
@@ -3488,8 +3614,11 @@ components:
         - party.role.already_active
         - party.role.already_suspended
         - party.role.terminated
+        - party.classification.overlap
+        - party.classification.already_ended
         - establishment.code_not_unique
         - establishment.principal_exists
+        - establishment.purpose_default_exists
         - establishment.already_active
         - establishment.already_inactive
         - establishment.closed
@@ -3549,8 +3678,18 @@ components:
         - party.identifier.check_digit_invalid
         - party.role.type_unknown
         - party.role.type_not_allowed
+        - party.role.company_invalid
+        - party.role.company_not_allowed
+        - party.classification.scheme_unknown
+        - party.classification.value_unknown
         - establishment.kind_unknown
         - establishment.kind_not_supported
+        - establishment.location_not_found
+        - establishment.location_not_usable
+        - establishment.location_without_address
+        - establishment.location_required
+        - filling_site.location_not_found
+        - filling_site.location_not_usable
         - party_relationship.self_reference
         - party_relationship.kind_unknown
         - party_relationship.party_not_found
@@ -3737,6 +3876,13 @@ components:
           type: [string, 'null']
           format: date
           description: Inclusivo; null es indefinido. Debe ser ≥ validFrom.
+        companyPartyId:
+          type: [string, 'null']
+          format: uuid
+          description: |
+            0.33.0 (D-074, INV-PTY-34). Empresa del grupo para la que vale el rol; ausente o null, todo el tenant. Otra Party del
+            tenant con INTERNAL_COMPANY vigente (422 party.role.company_invalid); no se admite en el rol INTERNAL_COMPANY (422
+            party.role.company_not_allowed).
     AssignRoleRequest:
       $ref: '#/components/schemas/RoleInput'
     RegisterPartyRequest:
@@ -3817,6 +3963,79 @@ components:
         validFrom: { type: string, format: date }
         validTo: { type: [string, 'null'], format: date }
         isCurrent: { type: boolean, description: Active y dentro de su vigencia hoy. }
+        companyPartyId:
+          type: [string, 'null']
+          format: uuid
+          description: 0.33.0 (aditivo, D-074). Empresa del grupo para la que vale; null, todo el tenant. Ausente se lee como null.
+        companyParty:
+          description: 0.33.0 (aditivo). Código y razón social de esa empresa; null sin empresa.
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [code, legalName]
+              properties:
+                code: { $ref: '#/components/schemas/Code' }
+                legalName: { $ref: '#/components/schemas/LegalName' }
+    PartyClassification:
+      type: object
+      description: 0.33.0 (D-074). Lo que la Party es, con vigencia; como mucho una vigente por esquema (INV-PTY-35).
+      required: [classificationId, schemeCode, value, validFrom, validTo, isCurrent]
+      properties:
+        classificationId: { type: string, format: uuid }
+        schemeCode: { $ref: '#/components/schemas/CatalogCode' }
+        value: { $ref: '#/components/schemas/ClassificationValueCode' }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isCurrent: { type: boolean, description: Dentro de su vigencia hoy. }
+    ClassificationValueCode:
+      type: string
+      minLength: 1
+      maxLength: 50
+      description: Código de un valor del esquema (C-37), como PE-SAC o H.
+    ClassifyPartyRequest:
+      type: object
+      required: [schemeCode, value, replacesCurrent]
+      additionalProperties: false
+      properties:
+        schemeCode: { $ref: '#/components/schemas/CatalogCode' }
+        value: { $ref: '#/components/schemas/ClassificationValueCode' }
+        validFrom: { type: string, format: date, description: 'Por defecto, hoy.' }
+        replacesCurrent:
+          type: boolean
+          description: |
+            Con una vigente en el esquema: true la termina el día anterior, o corrige su valor si empieza el mismo día; false es 409
+            party.classification.overlap. Una que empieza después nunca se reemplaza: 409.
+      example: { schemeCode: LEGAL_FORM, value: PE-SAC, validFrom: '2026-12-01', replacesCurrent: true }
+    ClassificationScheme:
+      type: object
+      description: 0.33.0. Esquema de clasificación con sus valores. Solo lectura; los valores de ejemplo están sin validar (G-738).
+      required: [code, name, isActive, values]
+      properties:
+        code: { $ref: '#/components/schemas/CatalogCode' }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        isActive: { type: boolean }
+        values:
+          type: array
+          items:
+            type: object
+            required: [code, name, isActive]
+            properties:
+              code: { $ref: '#/components/schemas/ClassificationValueCode' }
+              name: { type: string, minLength: 1, maxLength: 200 }
+              isActive: { type: boolean }
+    EstablishmentPurposes:
+      type: array
+      description: |
+        0.33.0 (D-074). Para qué sirve la dirección, un elemento por propósito. isDefault marca la sede que se propone para ese uso:
+        una activa por propósito en la Party (INV-PTY-36, 409 establishment.purpose_default_exists).
+      maxItems: 4
+      items:
+        type: object
+        required: [purposeCode, isDefault]
+        additionalProperties: false
+        properties:
+          purposeCode: { type: string, enum: [FISCAL, BILLING, DELIVERY, PICKUP] }
+          isDefault: { type: boolean }
 
     Address:
       type: object
@@ -3831,7 +4050,7 @@ components:
             Lugar de geografía (API-MDM-003) del nivel de dirección. 0.5.0, D-074: obligatorio en el alta (P-18)
             cuando el país declara una escalera territorial con nivel de dirección (0.9.0, G-781: hoy solo PE; antes se
             comparaba con el literal PE); si falta, 422 address.geo_place.required. Un país sin escalera admite la
-            dirección sin lugar, con ciudad y región como texto libre (district y department, «sin catálogo»). Errores 422 address.geo_place.not_found,
+            dirección sin lugar, con ciudad y región como texto libre (localityText y administrativeAreaText desde 0.34.0). Errores 422 address.geo_place.not_found,
             not_active, not_address_level, country_mismatch y text_mismatch.
         geoPlace:
           readOnly: true
@@ -3856,15 +4075,27 @@ components:
             Solo si la escalera territorial del país (API-MDM-003) declara el ubigeo del INEI como código canónico de un nivel
             (hoy, solo PE); si no, 400 validation.ubigeo_requires_pe (0.4.2, D-054; derivado de Geografía desde 0.6.0, G-759).
             0.5.0: con geoPlaceId es lectura derivada del lugar y obsoleto como entrada (se retira en el contract de F3b).
-        department: { type: [string, 'null'], maxLength: 100, description: 'Derivado del lugar con geoPlaceId; obsoleto como entrada. En un país sin escalera territorial, la región en texto libre (0.9.0, O8).' }
+        department: { type: [string, 'null'], maxLength: 100, description: 'Derivado del lugar con geoPlaceId; obsoleto como entrada. En un país sin escalera territorial, la región en texto libre (0.9.0, O8); desde 0.34.0, usa administrativeAreaText.' }
         province: { type: [string, 'null'], maxLength: 100, description: 'Derivado del lugar con geoPlaceId; obsoleto como entrada.' }
-        district: { type: [string, 'null'], maxLength: 100, description: 'Derivado del lugar con geoPlaceId; obsoleto como entrada. En un país sin escalera territorial, la ciudad en texto libre (0.9.0, O8).' }
+        district: { type: [string, 'null'], maxLength: 100, description: 'Derivado del lugar con geoPlaceId; obsoleto como entrada. En un país sin escalera territorial, la ciudad en texto libre (0.9.0, O8); desde 0.34.0, usa localityText.' }
         postalCode: { type: [string, 'null'], maxLength: 20 }
         countryCode: { $ref: '#/components/schemas/CountryCode' }
         reference: { type: [string, 'null'], maxLength: 200 }
+        localityText: { type: [string, 'null'], maxLength: 100, description: 'Ciudad en texto libre (0.34.0). Solo sin geoPlaceId; con él, null.' }
+        administrativeAreaText: { type: [string, 'null'], maxLength: 100, description: 'Región en texto libre (0.34.0). Solo sin geoPlaceId; con él, null.' }
+        formattedLines:
+          type: array
+          readOnly: true
+          description: La dirección escrita con el formato de su país (0.34.0, CO-08 de API-MDM-003), sin el país. Se ignora en la entrada.
+          maxItems: 5
+          items: { type: string, minLength: 1 }
     EstablishmentInput:
       type: object
-      required: [kindCode, name, address]
+      description: Con su propia dirección o con la de una ubicación registrada, no con las dos.
+      required: [kindCode, name]
+      oneOf:
+        - required: [address]
+        - required: [locationId]
       properties:
         kindCode: { $ref: '#/components/schemas/CatalogCode' }
         name: { type: string, minLength: 1, maxLength: 200 }
@@ -3874,6 +4105,8 @@ components:
           description: Código de establecimiento anexo de SUNAT (formato supuesto, G-576).
         isPrincipal: { type: boolean, default: false }
         address: { $ref: '#/components/schemas/Address' }
+        locationId: { type: string, format: uuid, description: '0.35.0. Ubicación del tenant (API-MDM-007), utilizable y con dirección.' }
+        purposes: { $ref: '#/components/schemas/EstablishmentPurposes', description: 'Omitido, ninguno al abrir y sin cambio al editar.' }
     OpenEstablishmentRequest:
       allOf:
         - type: object
@@ -3908,6 +4141,17 @@ components:
         address:
           $ref: '#/components/schemas/Address'
           description: Ausente en la vista mínima de una persona natural (ADR-0293 D8; ver redactedFields).
+        locationId: { type: [string, 'null'], format: uuid, description: '0.35.0, aditivo. Con ella, address es la de la ubicación.' }
+        location:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, code, name]
+              properties:
+                id: { type: string, format: uuid }
+                code: { type: string }
+                name: { type: string }
+        purposes: { $ref: '#/components/schemas/EstablishmentPurposes', description: 'Aditivo; ausente se lee como vacío.' }
         redactedFields: { $ref: '#/components/schemas/RedactedFields' }
         fillingSites:
           type: array
@@ -3937,6 +4181,7 @@ components:
           oneOf:
             - type: 'null'
             - $ref: '#/components/schemas/FillingSiteLocation'
+        locationId: { type: [string, 'null'], format: uuid, description: '0.35.0, opcional. Ubicación donde está (API-MDM-007). Omitido, sin cambio.' }
         accessReference: { type: [string, 'null'], maxLength: 300 }
         maxSimultaneousContainers: { type: [integer, 'null'], minimum: 1, maximum: 99 }
         acceptsReefer: { type: boolean, default: false }
@@ -3953,12 +4198,27 @@ components:
         scheduleNotes: { type: [string, 'null'], maxLength: 500, description: Horario en texto (DA-07). }
         observations: { type: [string, 'null'], maxLength: 1000 }
     OpenFillingSiteRequest:
-      allOf:
-        - type: object
-          required: [code]
-          properties:
-            code: { $ref: '#/components/schemas/Code' }
-        - $ref: '#/components/schemas/FillingSiteInput'
+      type: object
+      description: >-
+        Alta: code más lo editable de FillingSiteInput. Se declara plano y no como allOf porque
+        additionalProperties false de FillingSiteInput rechazaría code (G-578).
+      required: [code, kindCode, name]
+      additionalProperties: false
+      properties:
+        code: { $ref: '#/components/schemas/Code' }
+        kindCode: { $ref: '#/components/schemas/FillingSiteInput/properties/kindCode' }
+        name: { $ref: '#/components/schemas/FillingSiteInput/properties/name' }
+        locationId: { $ref: '#/components/schemas/FillingSiteInput/properties/locationId' }
+        validFrom: { $ref: '#/components/schemas/FillingSiteInput/properties/validFrom' }
+        validTo: { $ref: '#/components/schemas/FillingSiteInput/properties/validTo' }
+        location: { $ref: '#/components/schemas/FillingSiteInput/properties/location' }
+        accessReference: { $ref: '#/components/schemas/FillingSiteInput/properties/accessReference' }
+        maxSimultaneousContainers: { $ref: '#/components/schemas/FillingSiteInput/properties/maxSimultaneousContainers' }
+        acceptsReefer: { $ref: '#/components/schemas/FillingSiteInput/properties/acceptsReefer' }
+        acceptsDangerousGoods: { $ref: '#/components/schemas/FillingSiteInput/properties/acceptsDangerousGoods' }
+        acceptedDangerousGoodsCodes: { $ref: '#/components/schemas/FillingSiteInput/properties/acceptedDangerousGoodsCodes' }
+        scheduleNotes: { $ref: '#/components/schemas/FillingSiteInput/properties/scheduleNotes' }
+        observations: { $ref: '#/components/schemas/FillingSiteInput/properties/observations' }
       example:
         code: PACKING-1
         kindCode: PACKING_PLANT
@@ -3983,12 +4243,17 @@ components:
         maxSimultaneousContainers: { type: [integer, 'null'], minimum: 1, maximum: 99, description: No supera la del lugar si este la declara (INV-PTY-26). }
         observations: { type: [string, 'null'], maxLength: 1000 }
     AddFillingZoneRequest:
-      allOf:
-        - type: object
-          required: [code]
-          properties:
-            code: { type: string, minLength: 1, maxLength: 50, description: 'Se normaliza como el código; único en el lugar, inmutable y no reutilizable.' }
-        - $ref: '#/components/schemas/FillingZoneInput'
+      type: object
+      description: >-
+        Alta: code más lo editable de FillingZoneInput. Se declara plano y no como allOf porque
+        additionalProperties false de FillingZoneInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 1, maxLength: 50, description: 'Se normaliza como el código; único en el lugar, inmutable y no reutilizable.' }
+        name: { $ref: '#/components/schemas/FillingZoneInput/properties/name' }
+        maxSimultaneousContainers: { $ref: '#/components/schemas/FillingZoneInput/properties/maxSimultaneousContainers' }
+        observations: { $ref: '#/components/schemas/FillingZoneInput/properties/observations' }
       example: { code: A, name: Andén A, maxSimultaneousContainers: 2, observations: null }
     FillingZone:
       type: object
@@ -4021,6 +4286,7 @@ components:
           oneOf:
             - type: 'null'
             - $ref: '#/components/schemas/FillingSiteLocation'
+        locationId: { type: [string, 'null'], format: uuid, description: '0.35.0, aditivo. Ubicación registrada donde está.' }
         accessReference: { type: [string, 'null'], maxLength: 300 }
         maxSimultaneousContainers: { type: [integer, 'null'], minimum: 1, maximum: 99 }
         acceptsReefer: { type: boolean }
@@ -4096,7 +4362,7 @@ components:
         code: { type: string }
         name: { type: string }
         kindCode: { type: string }
-        status: { type: string, enum: [active, inactive, closed] }
+        status: { $ref: '#/components/schemas/EstablishmentStatus' }
         isPrincipal: { type: boolean }
         placeId: { type: string, format: uuid, description: El lugar exacto de la sede (el indicado o un descendiente). }
         placeName: { type: string, description: Nombre oficial de ese lugar. }
@@ -4208,6 +4474,10 @@ components:
             establishments:
               type: array
               items: { $ref: '#/components/schemas/Establishment' }
+            classifications:
+              type: array
+              description: 0.33.0 (aditivo, D-074). Clasificaciones vigentes y anteriores; ausente se lee como vacío.
+              items: { $ref: '#/components/schemas/PartyClassification' }
             businessUnits:
               type: array
               description: 0.24.0 (aditivo). Unidades de negocio de la empresa del grupo con la forma de BU-01, evaluadas hoy.
@@ -4267,6 +4537,9 @@ components:
               postalCode: null
               countryCode: PE
               reference: null
+              localityText: null
+              administrativeAreaText: null
+              formattedLines: [Av. Ejemplo 123, Callao, 'Callao, Callao']
         createdAt: '2026-10-24T15:02:11.400+00:00'
         createdBy: aarroyo
         updatedAt: '2026-10-24T16:10:00.000+00:00'
@@ -4502,20 +4775,32 @@ components:
         formatHint: Once dígitos, sin guiones
         example: '20123456786'
     CreateIdentifierSchemeRequest:
-      allOf:
-        - $ref: '#/components/schemas/IdentifierSchemeInput'
-        - type: object
-          required: [code, countryCode]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios por _; el guion se conserva), cumple ^[A-Z]{2}-[A-Z0-9_]{1,46}$ y empieza por countryCode + "-" (422 identifier_scheme.code_invalid). Inmutable y no reutilizable.
-            countryCode:
-              allOf:
-                - $ref: '#/components/schemas/CountryCode'
-              description: País registrado y Active en Geografía (422 identifier_scheme.country_unknown). Inmutable.
+      type: object
+      description: >-
+        Alta: code, countryCode más lo editable de IdentifierSchemeInput. Se declara plano y no como allOf porque
+        additionalProperties false de IdentifierSchemeInput rechazaría code, countryCode (G-578).
+      required: [code, countryCode, name, minLength, maxLength, isFiscal, allowedPartyTypes]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios por _; el guion se conserva), cumple ^[A-Z]{2}-[A-Z0-9_]{1,46}$ y empieza por countryCode + "-" (422 identifier_scheme.code_invalid). Inmutable y no reutilizable.
+        countryCode:
+          allOf:
+            - $ref: '#/components/schemas/CountryCode'
+          description: País registrado y Active en Geografía (422 identifier_scheme.country_unknown). Inmutable.
+        name: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/name' }
+        issuingAuthority: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/issuingAuthority' }
+        pattern: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/pattern' }
+        minLength: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/minLength' }
+        maxLength: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/maxLength' }
+        isFiscal: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/isFiscal' }
+        allowedPartyTypes: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/allowedPartyTypes' }
+        formatHint: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/formatHint' }
+        example: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/example' }
+        iso6523Icd: { $ref: '#/components/schemas/IdentifierSchemeInput/properties/iso6523Icd' }
       example:
         code: ar-cuit
         countryCode: AR
@@ -4593,6 +4878,12 @@ components:
           uniqueItems: true
           items: { $ref: '#/components/schemas/PartyType' }
         requiresFiscalIdentifier: { type: boolean }
+        nature:
+          type: string
+          enum: [STANDING, TRANSACTIONAL]
+          description: |
+            0.33.0 (D-074). STANDING, estable (cliente, proveedor); TRANSACTIONAL, función en una operación (consignatario). Omitida,
+            STANDING al crear y sin cambio al editar.
       example:
         name: Consignatario
         description: Recibe la carga en destino.
@@ -4600,16 +4891,24 @@ components:
         allowedPartyTypes: [ORGANIZATION, PERSON]
         requiresFiscalIdentifier: false
     CreatePartyRoleTypeRequest:
-      allOf:
-        - $ref: '#/components/schemas/PartyRoleTypeInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta: code más lo editable de PartyRoleTypeInput. Se declara plano y no como allOf porque
+        additionalProperties false de PartyRoleTypeInput rechazaría code (G-578).
+      required: [code, name, allowedPartyTypes, requiresFiscalIdentifier]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/name' }
+        description: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/description' }
+        unEdifact3035Code: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/unEdifact3035Code' }
+        allowedPartyTypes: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/allowedPartyTypes' }
+        requiresFiscalIdentifier: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/requiresFiscalIdentifier' }
+        nature: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/nature' }
       example:
         code: consignee
         name: Consignatario
@@ -4639,6 +4938,7 @@ components:
           uniqueItems: true
           items: { $ref: '#/components/schemas/PartyType' }
         requiresFiscalIdentifier: { type: boolean }
+        nature: { type: string, enum: [STANDING, TRANSACTIONAL], description: '0.33.0 (aditivo, D-074). Ausente se lee como STANDING.' }
         allowsBusinessUnits:
           type: boolean
           description: |
@@ -4742,16 +5042,20 @@ components:
         description: { type: [string, 'null'], maxLength: 500 }
       example: { name: Cobranza, description: Contacto para facturación y cobranza. }
     CreateContactTypeRequest:
-      allOf:
-        - $ref: '#/components/schemas/ContactTypeInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 50
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 contact_type.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta: code más lo editable de ContactTypeInput. Se declara plano y no como allOf porque
+        additionalProperties false de ContactTypeInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 contact_type.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/ContactTypeInput/properties/name' }
+        description: { $ref: '#/components/schemas/ContactTypeInput/properties/description' }
       example: { code: legal, name: Legal, description: Contacto del área legal. }
     ContactType:
       type: object
@@ -4798,7 +5102,7 @@ components:
           uniqueItems: true
     ExternalObjectKind:
       type: string
-      enum: [PARTY, ESTABLISHMENT, SERVICE]
+      enum: [PARTY, ESTABLISHMENT, PARTY_ROLE, SERVICE]
       description: Objeto de MDM al que se vincula una referencia externa (los mismos valores de `mdmObjectType`).
     ExternalSystemInput:
       type: object
@@ -4834,16 +5138,24 @@ components:
           - { code: ESTABLISHMENT, name: Sede, appliesTo: [ESTABLISHMENT] }
           - { code: SALES_SERVICE, name: Servicio de venta, appliesTo: [SERVICE] }
     CreateExternalSystemRequest:
-      allOf:
-        - $ref: '#/components/schemas/ExternalSystemInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 external_system.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta: code más lo editable de ExternalSystemInput. Se declara plano y no como allOf porque
+        additionalProperties false de ExternalSystemInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 external_system.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/ExternalSystemInput/properties/name' }
+        description: { $ref: '#/components/schemas/ExternalSystemInput/properties/description' }
+        instances: { $ref: '#/components/schemas/ExternalSystemInput/properties/instances' }
+        objectTypes: { $ref: '#/components/schemas/ExternalSystemInput/properties/objectTypes' }
+        origin: { $ref: '#/components/schemas/ExternalSystemInput/properties/origin' }
+        acceptsReferences: { $ref: '#/components/schemas/ExternalSystemInput/properties/acceptsReferences' }
       example:
         code: erp
         name: ERP corporativo
@@ -4944,16 +5256,20 @@ components:
         description: { type: [string, 'null'], maxLength: 500 }
       example: { name: Depósito, description: Depósito temporal y almacenamiento de carga. }
     CreateBusinessUnitRequest:
-      allOf:
-        - $ref: '#/components/schemas/BusinessUnitInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 business_unit.code_invalid). Inmutable y no reutilizable (409 business_unit.code_duplicate).
+      type: object
+      description: >-
+        Alta: code más lo editable de BusinessUnitInput. Se declara plano y no como allOf porque
+        additionalProperties false de BusinessUnitInput rechazaría code (G-578).
+      required: [code, name]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 business_unit.code_invalid). Inmutable y no reutilizable (409 business_unit.code_duplicate).
+        name: { $ref: '#/components/schemas/BusinessUnitInput/properties/name' }
+        description: { $ref: '#/components/schemas/BusinessUnitInput/properties/description' }
       example: { code: depot, name: Depósito, description: null }
     BusinessUnit:
       type: object

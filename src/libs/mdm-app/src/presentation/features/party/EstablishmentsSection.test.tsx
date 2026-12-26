@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { chooseOption, optionTexts } from '../../../testing/choose-option.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
-import { clearPartyTabs, forbiddenError, openPartySection, partyIdOf, storeWithoutLocation, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
+import { clearPartyTabs, forbiddenError, openPartySection, partyIdOf, storeWithoutLocation, PARTY_PAGE_PRELOAD_TIMEOUT, preloadPartyPage, type OpenPartyOptions } from '../../../testing/party-fixtures.ts';
 
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 beforeAll(() => {
@@ -16,6 +16,7 @@ beforeAll(() => {
 afterAll(() => {
   polyfill.uninstall();
 });
+beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 
 /**
  * Sin almacén propio, la organización se abre sin ubicación (D-1057): la sede nueva nace con la cascada vacía, que es lo
@@ -168,7 +169,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     expect(within(kind).queryByRole('option', { name: 'Almacén' })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('group', { name: 'Ubicación' })).toBeInTheDocument();
     // D-1056: la sede nace en el país de la organización, de solo lectura.
-    expect(await within(dialog).findByText('Perú (PE) · de la organización')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Perú (PE) · del socio de negocio')).toBeInTheDocument();
     expect(within(dialog).queryByRole('combobox', { name: 'País (obligatorio)' })).not.toBeInTheDocument();
     await fillRequired(user, dialog, 'lurin');
     await user.type(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' }), '0003');
@@ -346,7 +347,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     await fillRequired(user, dialog, 'callao');
     await user.type(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' }), '12');
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
-    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveAccessibleDescription('Ya usaste este código en esta organización.'));
+    await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveAccessibleDescription('Ya usaste este código en este socio de negocio.'));
     expect(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' })).toHaveAccessibleDescription('El anexo tiene 4 dígitos, por ejemplo 0001.');
   });
 
@@ -354,7 +355,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     const { user } = await openEstablishments('ORG');
     const dialog = await openForm(user);
     await fillRequired(user, dialog, 'lurin');
-    const principal = within(dialog).getByRole('checkbox', { name: 'Principal de la organización' });
+    const principal = within(dialog).getByRole('checkbox', { name: 'Principal del socio de negocio' });
     await user.click(principal);
     expect(principal).toHaveAccessibleDescription('El principal actual es CALLAO. Si guardas, el servidor lo rechazará; quita antes su marca.');
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
@@ -375,7 +376,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
     await waitFor(() =>
       expect(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveAccessibleDescription(
-        'Ya hay un establecimiento con este código en la organización, aunque esté cerrado. Usa otro código.',
+        'Ya hay un establecimiento con este código en el socio de negocio, aunque esté cerrado. Usa otro código.',
       ),
     );
   });
@@ -387,7 +388,7 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     store.simulateConcurrentEdit(ORG_PARTY_ID);
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas. Tus cambios siguen aquí.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.');
     expect(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' })).toHaveValue('Planta Lurín');
     await user.click(within(alert).getByRole('button', { name: 'Recargar y revisar' }));
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
@@ -529,8 +530,8 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
     await chooseAction(user, 'CALLAO', 'Cerrar');
     let dialog = screen.getByRole('dialog', { name: '¿Cerrar el establecimiento CALLAO?' });
     expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
-    expect(dialog).toHaveTextContent('El cierre es definitivo: no se puede reabrir y el código CALLAO no podrá volver a usarse en esta organización.');
-    expect(dialog).toHaveTextContent('Es el establecimiento principal; la organización quedará sin principal.');
+    expect(dialog).toHaveTextContent('El cierre es definitivo: no se puede reabrir y el código CALLAO no podrá volver a usarse en este socio de negocio.');
+    expect(dialog).toHaveTextContent('Es el establecimiento principal; el socio de negocio quedará sin principal.');
     expect(await within(dialog).findByText('Tiene 1 referencia externa vinculada.')).toBeInTheDocument();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -543,7 +544,7 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Establecimientos de ORG' })).toHaveFocus());
     await user.click(screen.getByRole('tab', { name: 'Cerrados' }));
     const detail = await screen.findByRole('region', { name: 'Establecimiento CALLAO' });
-    expect(within(detail).getByText(/^Cerrado el .+\d{1,2}:\d{2}:\d{2}(\s[AP]M)?$/)).toBeInTheDocument();
+    expect(within(detail).getByText(/^Cerrado el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?$/)).toBeInTheDocument();
     expect(within(detail).queryByText('Principal')).not.toBeInTheDocument();
     expect(within(detail).queryByRole('button', { name: /Más acciones/ })).not.toBeInTheDocument();
   });
@@ -555,7 +556,7 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
     store.simulateConcurrentEdit(ORG_PARTY_ID);
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar establecimiento' }));
     const alert = await within(dialog).findByRole('alert');
-    expect(alert).toHaveTextContent('Otra persona cambió esta organización mientras editabas.');
+    expect(alert).toHaveTextContent('Otra persona cambió este socio de negocio mientras editabas.');
     await user.click(within(alert).getByRole('button', { name: 'Recargar y revisar' }));
     await waitFor(() => expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument());
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar establecimiento' }));
@@ -570,7 +571,7 @@ describe('Desactivar, reactivar y D-MDM-09 cerrar (US-MDM-010)', () => {
   });
 });
 
-describe('Organización suspendida o archivada (contrato §6.2, INV-PTY-11)', () => {
+describe('Socio de negocio suspendido o archivado (contrato §6.2, INV-PTY-11)', () => {
   it('suspendida: «Abrir» y «Reactivar» deshabilitados con su explicación; editar y cerrar siguen', async () => {
     const store = new MdmMockStore();
     clearPartyTabs(store, 'TRANSLIM');
@@ -578,7 +579,7 @@ describe('Organización suspendida o archivada (contrato §6.2, INV-PTY-11)', ()
     const { user } = await openEstablishments('TRANSLIM', { store, role: 'RESPONSABLE_MDM' });
     const open = screen.getByRole('button', { name: 'Abrir establecimiento' });
     expect(open).toHaveAttribute('aria-disabled', 'true');
-    expect(open).toHaveAccessibleDescription('No disponible mientras la organización esté suspendida.');
+    expect(open).toHaveAccessibleDescription('No disponible mientras el socio de negocio esté suspendido.');
     await user.click(open);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -631,5 +632,48 @@ describe('El código de la tarjeta abre su hoja (patrón de la suite)', () => {
     await user.click(await screen.findByRole('button', { name: 'PIURA' }));
     const details = await screen.findByRole('dialog', { name: 'Establecimiento PIURA' });
     expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
+  });
+});
+
+describe('Establecimientos con un sitio registrado (ADR-MDM-003)', () => {
+  it('un almacén que ya usa otra empresa se elige y no se vuelve a registrar', async () => {
+    const { user, store } = await openEstablishments('ORG');
+    const sites = store.siteLocations.size;
+    const dialog = await openForm(user);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'LURIN-COMPARTIDO');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo (obligatorio)' }), 'Planta');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Almacén compartido');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Usar un sitio registrado/ }));
+    expect(within(dialog).queryByRole('textbox', { name: 'Dirección (obligatorio)' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
+    expect(await within(dialog).findByRole('link', { name: 'Elige un sitio de la lista.' })).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('combobox', { name: /Sitio registrado/ }), 'ALM-LURIN');
+    await user.click(await within(dialog).findByRole('option', { name: 'ALM-LURIN · Almacén Lurín' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
+    await waitFor(() => expect(store.parties.get(ORG_PARTY_ID)?.establishments.some((item) => item.code === 'LURIN-COMPARTIDO')).toBe(true));
+    const added = store.parties.get(ORG_PARTY_ID)?.establishments.find((item) => item.code === 'LURIN-COMPARTIDO');
+    const site = [...store.siteLocations.values()].find((item) => item.code === 'ALM-LURIN');
+    expect(added?.locationId).toBe(site?.id);
+    expect(added?.address.line1).toBe(site?.address?.line1);
+    expect(store.siteLocations.size).toBe(sites);
+  });
+
+  it('al escribir la dirección de un sitio registrado, ofrece usarlo', async () => {
+    const { user } = await openEstablishments('ORG');
+    const dialog = await openForm(user);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Dirección (obligatorio)' }), 'Antigua Panamericana Sur km 0');
+    await choosePlace(user, dialog);
+    await user.click(await within(dialog).findByRole('button', { name: 'Usar ALM-LURIN' }));
+    expect(await within(dialog).findByDisplayValue('ALM-LURIN · Almacén Lurín')).toBeInTheDocument();
+  });
+
+  it('quien ya usa uno lo cambia, pero no vuelve a escribir su dirección', async () => {
+    const { user } = await openEstablishments('ALMACENES-PACIFICO-SUR');
+    await user.click(await screen.findByRole('button', { name: /LURIN · / }));
+    expect(await screen.findByRole('link', { name: 'ALM-LURIN · Almacén Lurín' })).toBeInTheDocument();
+    await chooseAction(user, 'LURIN', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar el establecimiento LURIN' });
+    expect(await within(dialog).findByDisplayValue('ALM-LURIN · Almacén Lurín')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: /Usar un sitio registrado/ })).not.toBeInTheDocument();
   });
 });

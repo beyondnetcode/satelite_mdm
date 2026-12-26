@@ -22,6 +22,17 @@ internal static partial class SqlServerErrors
         DuplicateKeyConflictException.TenantCode,
         DuplicateKeyConflictException.TenantCompanyReference,
         DuplicateKeyConflictException.TenantBranchCode,
+        DuplicateKeyConflictException.CountrySettings,
+        DuplicateKeyConflictException.CountrySettingsCurrency,
+        DuplicateKeyConflictException.CountrySettingsTimeZone,
+        DuplicateKeyConflictException.PartyCode,
+        DuplicateKeyConflictException.PartyIdentifier,
+        DuplicateKeyConflictException.LocationCode,
+        DuplicateKeyConflictException.LocationIdentifier,
+        DuplicateKeyConflictException.GeoImportFile,
+        DuplicateKeyConflictException.PlaceName,
+        DuplicateKeyConflictException.PostalZoneCode,
+        DuplicateKeyConflictException.AddressReview,
     ];
 
     /// <summary>

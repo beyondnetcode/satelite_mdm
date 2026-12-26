@@ -5,7 +5,7 @@ import { HEADER_TEXTS } from './header-texts.ts';
 export function HelpButton({ onBrand = false }: { readonly onBrand?: boolean }) {
   const { show } = useSnackbar();
   return (
-    <IconButton aria-label="Ayuda" onBrand={onBrand} onClick={() => show({ text: HEADER_TEXTS.help })}>
+    <IconButton aria-label={HEADER_TEXTS.helpLabel} onBrand={onBrand} onClick={() => show({ text: HEADER_TEXTS.help })}>
       <Icon name="help" />
     </IconButton>
   );

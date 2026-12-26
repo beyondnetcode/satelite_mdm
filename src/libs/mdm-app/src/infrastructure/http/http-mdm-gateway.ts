@@ -12,6 +12,7 @@ import {
   type ProductCreatedResponse,
   type VesselCreatedResponse,
   type MdmGateway,
+  type PartyQuery,
   type RoleTypeCreatedResponse,
   type ServiceCatalogCreatedResponse,
   type TaxCatalogCreatedResponse,
@@ -46,6 +47,25 @@ function lean(value: unknown): unknown {
 }
 
 const segment = encodeURIComponent;
+
+/** Filtros y orden de P-01, comunes a la página por desplazamiento y a la de cursor (ADR-0261 D6). */
+function partyFilters(query: Omit<PartyQuery, 'page' | 'pageSize'>): Query {
+  return {
+    search: query.search,
+    roleTypeCode: [...(query.roleTypeCode === null ? [] : [query.roleTypeCode]), ...query.roleTypeCodes],
+    asOf: query.asOf,
+    include: query.include,
+    status: query.status,
+    type: query.type,
+    countryCode: query.identifier?.countryCode ?? query.countryCode,
+    schemeCode: query.identifier?.schemeCode,
+    identifierValue: query.identifier?.value,
+    // PROP-MDM-006 §5.1: repetible, hasta 10.
+    businessUnitCode: query.businessUnitCodes,
+    sortBy: query.sortBy,
+    sortOrder: query.sortOrder,
+  };
+}
 
 /**
  * C-25 (0.21.0): `null` omite el parámetro (regla actual del extremo); una lista vacía debe llegar como «presente y sin
@@ -92,9 +112,13 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
   const fillingSites = (partyId: string, establishmentId: string): string => `${establishment(partyId, establishmentId)}/filling-sites`;
   const fillingSite = (ref: FillingSiteRef): string => `${fillingSites(ref.partyId, ref.establishmentId)}/${segment(ref.fillingSiteId)}`;
   const fillingZone = (ref: FillingZoneRef): string => `${fillingSite(ref)}/zones/${segment(ref.zoneId)}`;
+  const siteLocation = (locationId: string): string => `/locations/${segment(locationId)}`;
   const place = (placeId: string): string => `/geo/places/${segment(placeId)}`;
   const country = (countryCode: string): string => `/geo/countries/${segment(countryCode)}`;
+  const countrySettings = (countryCode: string): string => `/catalogs/regional-settings/${segment(countryCode)}`;
   const importPath = (importId: string): string => `/geo/imports/${segment(importId)}`;
+  const succession = (successionId: string): string => `/geo/successions/${segment(successionId)}`;
+  const postalZone = (postalZoneId: string): string => `/geo/postal-zones/${segment(postalZoneId)}`;
   const codeScheme = (schemeCode: string): string => `/geo/code-schemes/${segment(schemeCode)}`;
   const source = (sourceCode: string): string => `/geo/sources/${segment(sourceCode)}`;
   const service = (serviceId: string): string => `/services/${segment(serviceId)}`;
@@ -124,9 +148,17 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     registerCountry: (request) => create<CreatedResponse>('/geo/countries', lean(request)),
     updateCountry: (countryCode, request, ifMatch) => write('PUT', country(countryCode), ifMatch, lean(request)),
     getTerritorialSchema: (countryCode, options) => get(`${country(countryCode)}/territorial-schema`, undefined, options?.signal),
+    getAddressFormat: (countryCode, options) => get(`${country(countryCode)}/address-format`, undefined, options?.signal),
     declareTerritorialSchema: async (countryCode, input) =>
       writeResult('CO-06', await transport.request('PUT', `${country(countryCode)}/territorial-schema`, { body: lean(input), createOnly: true })),
     changeTerritorialSchema: (countryCode, input, ifMatch) => write('PUT', `${country(countryCode)}/territorial-schema`, ifMatch, lean(input)),
+    listCurrencies: (filter, options) => get('/catalogs/currencies', { includeInactive: filter.includeInactive ? true : null }, options?.signal),
+    listCountrySettings: (options) => get('/catalogs/regional-settings', undefined, options?.signal),
+    getCountrySettings: (countryCode, options) => get(countrySettings(countryCode), undefined, options?.signal),
+    saveCountrySettings: async (countryCode, input, ifMatch) =>
+      ifMatch === null
+        ? writeResult('RS-03', await transport.request('PUT', countrySettings(countryCode), { body: input, createOnly: true }))
+        : write('PUT', countrySettings(countryCode), ifMatch, input),
     searchPlaces: (query, options) =>
       get(
         '/geo/places',
@@ -179,6 +211,8 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     getPlace: (placeId, options) => get(place(placeId), { view: 'full' }, options?.signal),
     registerPlace: (request) => create<CreatedResponse>('/geo/places', lean(request)),
     correctOfficialName: (placeId, request, ifMatch) => write('PUT', `${place(placeId)}/official-name`, ifMatch, lean(request)),
+    addPlaceName: (placeId, request, ifMatch) => create<CreatedResponse>(`${place(placeId)}/names`, lean(request), ifMatch),
+    expirePlaceName: (placeId, nameId, request, ifMatch) => write('POST', `${place(placeId)}/names/${segment(nameId)}/expire`, ifMatch, lean(request)),
     deactivatePlace: (placeId, request, ifMatch) => write('POST', `${place(placeId)}/deactivate`, ifMatch, lean(request)),
     reactivatePlace: (placeId, request, ifMatch) => write('POST', `${place(placeId)}/reactivate`, ifMatch, lean(request)),
     movePlace: (placeId, request, ifMatch) => write('POST', `${place(placeId)}/move`, ifMatch, lean(request)),
@@ -222,6 +256,41 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
         reason: request.reason,
       }),
     listSites: (placeId, options) => get(`/geo/trade-locations/${segment(placeId)}/sites`, undefined, options?.signal),
+    listSuccessions: (query, options) =>
+      get(
+        '/geo/successions',
+        {
+          status: query.status,
+          type: query.type,
+          placeId: query.placeId,
+          effectiveFrom: query.effectiveFrom,
+          effectiveTo: query.effectiveTo,
+          limit: query.limit,
+          cursor: query.cursor,
+        },
+        options?.signal,
+      ),
+    getSuccession: (successionId, options) => get(succession(successionId), undefined, options?.signal),
+    proposeSuccession: (request) => create<CreatedResponse>('/geo/successions', lean(request)),
+    approveSuccession: async (successionId, request, ifMatch) =>
+      (await transport.request('POST', `${succession(successionId)}/approve`, { ifMatch, body: lean(request) })).body as never,
+    rejectSuccession: (successionId, request, ifMatch) => write('POST', `${succession(successionId)}/reject`, ifMatch, request),
+    retrySuccessionParticipant: (successionId, participantId, request, ifMatch) =>
+      write('POST', `${succession(successionId)}/participants/${segment(participantId)}/retry`, ifMatch, lean(request)),
+    listAffectedAddresses: (successionId, query, options) =>
+      get(`${succession(successionId)}/affected-addresses`, { reviewStatus: query.reviewStatus, limit: query.limit, cursor: query.cursor }, options?.signal),
+    resolveAffectedAddress: (successionId, reviewId, request, ifMatch) =>
+      write('POST', `${succession(successionId)}/affected-addresses/${segment(reviewId)}/resolve`, ifMatch, lean(request)),
+    listPostalZones: (query, options) =>
+      get(
+        '/geo/postal-zones',
+        { countryCode: query.countryCode, code: query.code, placeId: query.placeId, currentOnly: query.currentOnly ? true : null, limit: query.limit, cursor: query.cursor },
+        options?.signal,
+      ),
+    getPostalZone: (postalZoneId, options) => get(postalZone(postalZoneId), undefined, options?.signal),
+    registerPostalZone: (request) => create<CreatedResponse>('/geo/postal-zones', lean(request)),
+    replacePostalZonePlaces: (postalZoneId, placeIds, ifMatch) => write('PUT', `${postalZone(postalZoneId)}/places`, ifMatch, { placeIds }),
+    expirePostalZone: (postalZoneId, request, ifMatch) => write('POST', `${postalZone(postalZoneId)}/expire`, ifMatch, lean(request)),
     listImports: (query, options) => get('/geo/imports', { status: query.status, sourceCode: query.sourceCode, limit: query.limit, cursor: query.cursor }, options?.signal),
     uploadImport: async (request) => {
       // IM-02 (§3.8): `file` tal cual y `metadata` como parte JSON.
@@ -255,28 +324,9 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     updateSourceLicense: (sourceCode, request, ifMatch) => write('PUT', `${source(sourceCode)}/license`, ifMatch, lean(request)),
 
     // --- Party (API-MDM-002) ---
-    listParties: (query, options) =>
-      get(
-        '/parties',
-        {
-          search: query.search,
-          roleTypeCode: [...(query.roleTypeCode === null ? [] : [query.roleTypeCode]), ...query.roleTypeCodes],
-          asOf: query.asOf,
-          include: query.include,
-          status: query.status,
-          type: query.type,
-          countryCode: query.identifier?.countryCode ?? query.countryCode,
-          schemeCode: query.identifier?.schemeCode,
-          identifierValue: query.identifier?.value,
-          // PROP-MDM-006 §5.1: repetible, hasta 10.
-          businessUnitCode: query.businessUnitCodes,
-          sortBy: query.sortBy,
-          sortOrder: query.sortOrder,
-          page: query.page,
-          pageSize: query.pageSize,
-        },
-        options?.signal,
-      ),
+    listParties: (query, options) => get('/parties', { ...partyFilters(query), page: query.page, pageSize: query.pageSize }, options?.signal),
+    // P-01 por cursor (ADR-0261, G-571): mismos filtros y orden, `limit` y el `cursor` opaco en vez de página.
+    listPartiesByCursor: (query, options) => get('/parties', { ...partyFilters(query), limit: query.limit, cursor: query.cursor }, options?.signal),
     getParty: (partyId, options) => get(party(partyId), undefined, options?.signal),
     registerParty: (request) => create<PartyCreatedResponse>('/parties', lean(request)),
     renameParty: (partyId, request, ifMatch) => write('PUT', party(partyId), ifMatch, lean(request)),
@@ -289,6 +339,9 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     suspendRole: (partyId, roleId, request, ifMatch) => write('POST', `${role(partyId, roleId)}/suspend`, ifMatch, lean(request)),
     activateRole: (partyId, roleId, request, ifMatch) => write('POST', `${role(partyId, roleId)}/activate`, ifMatch, lean(request)),
     terminateRole: (partyId, roleId, request, ifMatch) => write('POST', `${role(partyId, roleId)}/terminate`, ifMatch, lean(request)),
+    classifyParty: (partyId, request, ifMatch) => create<CreatedResponse>(`${party(partyId)}/classifications`, lean(request), ifMatch),
+    endClassification: (partyId, classificationId, request, ifMatch) =>
+      write('POST', `${party(partyId)}/classifications/${segment(classificationId)}/end`, ifMatch, lean(request)),
     // P-16 responde `{ items }`; el contrato de la interfaz (y el mock) es la lista sola.
     listEstablishments: async (partyId, status, options) => ((await get(`${party(partyId)}/establishments`, { status }, options?.signal)) as { readonly items: never }).items,
     openEstablishment: (partyId, request, ifMatch) => create<CreatedResponse>(`${party(partyId)}/establishments`, lean(request), ifMatch),
@@ -300,6 +353,21 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     linkEstablishmentPlaces: async (request, limit) => (await transport.request('POST', '/establishments/place-link', { query: { limit }, body: lean(request) })).body as never,
     listEstablishmentsByPlace: (placeId, query, options) =>
       get(`/establishments/by-place/${segment(placeId)}`, { limit: query.limit, cursor: query.cursor }, options?.signal),
+    // --- Ubicaciones (API-MDM-007) ---
+    listSiteLocations: ({ identifier, ...query }, options) => get('/locations', { ...query, scheme: identifier?.scheme, identifierValue: identifier?.value }, options?.signal),
+    registerSiteLocation: (request) => create<CreatedResponse>('/locations', lean(request)),
+    getSiteLocation: (locationId, options) => get(siteLocation(locationId), undefined, options?.signal),
+    changeSiteLocation: (locationId, request, ifMatch) => write('PUT', siteLocation(locationId), ifMatch, lean(request)),
+    deactivateSiteLocation: (locationId, request, ifMatch) => write('POST', `${siteLocation(locationId)}/deactivate`, ifMatch, lean(request)),
+    activateSiteLocation: (locationId, request, ifMatch) => write('POST', `${siteLocation(locationId)}/activate`, ifMatch, lean(request)),
+    addSiteLocationIdentifier: (locationId, request, ifMatch) => create<CreatedResponse>(`${siteLocation(locationId)}/identifiers`, lean(request), ifMatch),
+    endSiteLocationIdentifier: (ref, request, ifMatch) =>
+      write('POST', `${siteLocation(ref.locationId)}/identifiers/${segment(ref.identifierId)}/end`, ifMatch, lean(request)),
+    listSiteLocationUses: (locationId, options) => get(`${siteLocation(locationId)}/uses`, undefined, options?.signal),
+    findSimilarSiteLocations: ({ point, ...query }, options) =>
+      get('/locations/duplicate-candidates', { ...query, latitude: point?.latitude, longitude: point?.longitude }, options?.signal),
+    listSiteLocationTypes: (options) => get('/catalogs/location-types', undefined, options?.signal),
+    proposeSiteLocationPoints: async (request) => (await transport.request('POST', '/locations/point-proposals', { body: lean(request) })).body as never,
     listRelationships: (query, options) =>
       get(
         '/party-relationships',
@@ -340,6 +408,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
       ),
     getRoleType: (code, options) => get(`/catalogs/party-role-types/${segment(code)}`, undefined, options?.signal),
     getIdentifierScheme: (code, options) => get(`/catalogs/identifier-schemes/${segment(code)}`, undefined, options?.signal),
+    listClassificationSchemes: (options) => get('/catalogs/party-classification-schemes', undefined, options?.signal),
     listEstablishmentKinds: (options) => get('/catalogs/establishment-kinds', undefined, options?.signal),
     listRelationshipKinds: (options) => get('/catalogs/relationship-kinds', undefined, options?.signal),
     createRoleType: (request) => create<RoleTypeCreatedResponse>('/catalogs/party-role-types', lean(request)),

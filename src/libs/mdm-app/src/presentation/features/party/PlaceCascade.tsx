@@ -178,7 +178,7 @@ function selectionAfterPick(selection: PlaceSelection, index: number, last: numb
  * no ofrece lugares: dirección libre. Los textos de departamento, provincia y distrito no se escriben: los deriva el
  * servidor del lugar elegido.
  */
-export function PlaceCascade({ fieldId, countryCode, selection, onChange, required, readOnly, error, previousText, freeFields, freeText = T.placeFreeCountry }: Props) {
+export function PlaceCascade({ fieldId, countryCode, selection, onChange, required, readOnly, error, previousText, freeFields, freeText }: Props) {
   const ladder = useLadder(countryCode);
   switch (ladder.kind) {
     case 'idle':
@@ -190,7 +190,7 @@ export function PlaceCascade({ fieldId, countryCode, selection, onChange, requir
     case 'free':
       return (
         <div className="flex flex-col gap-4">
-          <p className="text-body-small text-on-surface-variant">{freeText}</p>
+          <p className="text-body-small text-on-surface-variant">{freeText ?? T.placeFreeCountry}</p>
           {freeFields}
         </div>
       );

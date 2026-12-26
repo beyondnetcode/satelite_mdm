@@ -18,7 +18,7 @@ const TODAY = '2026-11-05';
 const ENABLING = new Set(['INTERNAL_COMPANY']);
 
 function role(overrides: Partial<PartyRole> = {}): PartyRole {
-  return { roleId: 'r1', roleTypeCode: 'INTERNAL_COMPANY', status: 'Active', validFrom: '1978-01-01', validTo: null, isCurrent: true, ...overrides };
+  return { roleId: 'r1', roleTypeCode: 'INTERNAL_COMPANY', status: 'Active', validFrom: '1978-01-01', validTo: null, isCurrent: true, companyPartyId: null, companyParty: null, ...overrides };
 }
 
 function unit(overrides: Partial<PartyBusinessUnit> = {}): PartyBusinessUnit {
