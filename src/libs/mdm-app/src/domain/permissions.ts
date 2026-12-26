@@ -76,7 +76,8 @@ const EVERY_AREA_READERS: readonly MdmRole[] = ['ANALISTA_DATOS_MAESTROS', 'RESP
 const SERVICE_OWNER: MdmRole = 'RESPONSABLE_SERVICIOS';
 /**
  * `GESTOR_ORGANIZACIONES` (G-163 de SSM): solo «Organizaciones», que lee y mantiene como el analista (sin suspender ni archivar,
- * que son del responsable). No lee ninguna otra área, ni los catálogos de partes, ni Studio.
+ * que son del responsable). No abre ninguna otra área, ni los catálogos de partes, ni Studio. UMS le concede además leer
+ * Geografía, que el servidor exige para elegir el lugar de una sede (G-749); la web no le abre esa pantalla.
  */
 const ORG_MANAGER: MdmRole = 'GESTOR_ORGANIZACIONES';
 const ORG_MAINTAINERS: readonly MdmRole[] = [...ANALYST_AND_OWNER, ORG_MANAGER];

@@ -866,7 +866,7 @@ describe('cliente HTTP: sucesiones, zonas postales y nombres (API-MDM-003 0.20.0
   it('PZ-04 reemplaza los lugares y PL-08 vence un nombre con la versión del lugar', async () => {
     const { calls, gateway } = harness(() => noContent('"6"'));
     await gateway.replacePostalZonePlaces(OTHER, [PLACE], 5);
-    await gateway.expirePlaceName(PLACE, OTHER, { validTo: '2026-12-31' }, 5);
+    await gateway.expirePlaceName(PLACE, OTHER, { validTo: '2026-12-31', reason: null }, 5);
     expect(calls[0]).toMatchObject({ url: `/api/mdm/geo/postal-zones/${OTHER}/places`, init: { method: 'PUT' } });
     expect(jsonBody(calls[0])).toEqual({ placeIds: [PLACE] });
     expect(calls[1]).toMatchObject({ url: `/api/mdm/geo/places/${PLACE}/names/${OTHER}/expire`, init: { method: 'POST' } });
