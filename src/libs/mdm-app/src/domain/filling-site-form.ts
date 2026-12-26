@@ -44,6 +44,8 @@ export interface FillingSiteDraft {
   readonly latitude: string;
   readonly longitude: string;
   readonly geofenceRadiusMeters: string;
+  /** Sitio registrado donde está (ADR-MDM-003), `''` ninguno. */
+  readonly locationId: string;
   readonly accessReference: string;
   readonly maxSimultaneousContainers: string;
   readonly acceptsReefer: boolean;
@@ -66,6 +68,7 @@ export const FILLING_SITE_FIELDS = [
   'latitude',
   'longitude',
   'geofenceRadiusMeters',
+  'locationId',
   'validFrom',
   'validTo',
   'observations',
@@ -105,6 +108,7 @@ const SITE_DRAFT_KEYS = [
   'latitude',
   'longitude',
   'geofenceRadiusMeters',
+  'locationId',
   'accessReference',
   'maxSimultaneousContainers',
   'acceptsReefer',
@@ -123,6 +127,7 @@ export function emptyFillingSiteDraft(): FillingSiteDraft {
     latitude: '',
     longitude: '',
     geofenceRadiusMeters: '',
+    locationId: '',
     accessReference: '',
     maxSimultaneousContainers: '',
     acceptsReefer: false,
@@ -149,6 +154,7 @@ export function draftFromFillingSite(site: FillingSite): FillingSiteDraft {
     validFrom: site.validFrom,
     validTo: site.validTo ?? '',
     ...locationTexts(site.location),
+    locationId: site.locationId ?? '',
     accessReference: site.accessReference ?? '',
     maxSimultaneousContainers: numberText(site.maxSimultaneousContainers),
     acceptsReefer: site.acceptsReefer,
@@ -237,7 +243,7 @@ function checkWhole(value: string, min: number, max: number): FillingIssue | und
   return parsed < min || parsed > max ? { kind: 'out_of_range', min, max } : undefined;
 }
 
-function checkCoordinate(value: string, limit: number): FillingIssue | undefined {
+export function checkCoordinate(value: string, limit: number): FillingIssue | undefined {
   const parsed = parseDecimal(value);
   if (parsed === null) return undefined;
   if (parsed === undefined) return { kind: 'number_format' };
@@ -312,8 +318,8 @@ const textOrNull = (value: string): string | null => (value.trim() === '' ? null
 /** Número ya validado; lo que no lo es viaja como `null` (solo se llama tras validar). */
 const numberOrNull = (value: number | null | undefined): number | null => (typeof value === 'number' ? value : null);
 
-/** Cuerpo de F-04 (y base de F-03): lo vacío viaja como `null`; la ubicación, completa o `null`. */
-export function toFillingSiteInput(draft: FillingSiteDraft): FillingSiteInput {
+/** Cuerpo de F-04 (y base de F-03): lo vacío viaja como `null`; la ubicación, completa o `null`. El sitio registrado solo viaja si cambia. */
+export function toFillingSiteInput(draft: FillingSiteDraft, savedLocationId: string | null = null): FillingSiteInput {
   const latitude = numberOrNull(parseDecimal(draft.latitude));
   const longitude = numberOrNull(parseDecimal(draft.longitude));
   return {
@@ -322,6 +328,7 @@ export function toFillingSiteInput(draft: FillingSiteDraft): FillingSiteInput {
     validFrom: draft.validFrom === '' ? null : draft.validFrom,
     validTo: draft.validTo === '' ? null : draft.validTo,
     location: latitude === null || longitude === null ? null : { latitude, longitude, geofenceRadiusMeters: numberOrNull(parseWholeNumber(draft.geofenceRadiusMeters)) },
+    ...(draft.locationId === (savedLocationId ?? '') ? {} : { locationId: textOrNull(draft.locationId) }),
     accessReference: textOrNull(draft.accessReference),
     maxSimultaneousContainers: numberOrNull(parseWholeNumber(draft.maxSimultaneousContainers)),
     acceptsReefer: draft.acceptsReefer,

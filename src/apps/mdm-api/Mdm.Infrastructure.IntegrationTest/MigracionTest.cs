@@ -1,5 +1,8 @@
 using FluentAssertions;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Persistence;
 
@@ -19,9 +22,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(6);
+        applied.Should().HaveCount(12);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_SociosDeNegocio");
+        applied.Last().Should().EndWith("_SucesionesYZonasPostales");
         history.Should().Equal("mdm");
     }
 
@@ -54,11 +57,38 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "IX_Tenants_StatusId_Code", "IX_BranchLifecycleEntries_BranchId_OccurredAt",
             "IX_Tenants_TenantId_Code", "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code",
             "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code",
-            "UX_Parties_TenantId_Code", "UX_PartyIdentifiers_TenantId_Key");
+            "UX_Parties_TenantId_Code", "UX_Locations_TenantId_Code", "UX_LocationIdentifiers_TenantId_Key", "UX_PartyIdentifiers_TenantId_Key",
+            "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
+            "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");
         constraints.Should().Contain(
             "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_Tenants_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
-            "FK_CountrySettingsCurrencies_CurrencyCode", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId");
+            "FK_CountrySettingsCurrencies_CurrencyCode", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
+            "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
+    }
+
+    [Fact]
+    public async Task DireccionNeutral_se_detiene_sin_borrar_nada_si_hay_direcciones_peruanas_guardadas()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmDireccionNeutral" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("LugaresDeGeografia");
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE [mdm].[Establishments] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[Establishments] ([Id], [Code], [KindCode], [Name], [IsPrincipal], [IsActive], [IsClosed], [AddressLine1], [AddressCountryCode], [District], [TenantId], [PartyId])
+            VALUES (NEWID(), N'S1', 'BRANCH', N'S', 0, 1, 0, N'Av.', 'PE', N'Miraflores', NEWID(), NEWID());
+            """);
+
+        var migrate = () => migrator.MigrateAsync("DireccionNeutral");
+
+        (await migrate.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+        (await context.Database.SqlQueryRaw<string>("SELECT [District] AS [Value] FROM [mdm].[Establishments]").ToListAsync()).Should().Equal("Miraflores");
+
+        await context.Database.ExecuteSqlRawAsync("UPDATE [mdm].[Establishments] SET [District] = NULL");
+        await migrate.Should().NotThrowAsync();
     }
 
     [Fact]

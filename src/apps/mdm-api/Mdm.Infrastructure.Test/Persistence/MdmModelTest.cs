@@ -56,6 +56,18 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(CountrySettingsCurrencyRecord), "mdm_regional", "CountrySettingsCurrencies")]
     [InlineData(typeof(CountrySettingsTimeZoneRecord), "mdm_regional", "CountrySettingsTimeZones")]
     [InlineData(typeof(UnitOfMeasureRecord), "mdm", "UnitsOfMeasure")]
+    [InlineData(typeof(GeoPlaceRecord), "mdm_geo", "GeoPlaces")]
+    [InlineData(typeof(GeoPlaceNameRecord), "mdm_geo", "GeoPlaceNames")]
+    [InlineData(typeof(OfficialCodeRecord), "mdm_geo", "OfficialCodes")]
+    [InlineData(typeof(CodeSchemeRecord), "mdm_geo", "CodeSchemes")]
+    [InlineData(typeof(SourceLicenseRecord), "mdm_geo", "SourceLicenses")]
+    [InlineData(typeof(CountryTerritorialSchemaRecord), "mdm_geo", "CountryTerritorialSchemas")]
+    [InlineData(typeof(CountryTerritorialLevelRecord), "mdm_geo", "CountryTerritorialLevels")]
+    [InlineData(typeof(TradeLocationFunctionRecord), "mdm_geo", "TradeLocationFunctions")]
+    [InlineData(typeof(ImportBatchRecord), "mdm_geo", "ImportBatches")]
+    [InlineData(typeof(ImportFileRecord), "mdm_geo", "ImportFiles")]
+    [InlineData(typeof(ImportDiffRecord), "mdm_geo", "ImportDiffs")]
+    [InlineData(typeof(OutboxMessageRecord), "mdm", "OutboxMessages")]
     public void Los_datos_de_referencia_viven_en_su_esquema(Type record, string schema, string table)
     {
         var entity = Model.FindEntityType(record)!;
@@ -69,6 +81,10 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(CountryRecord))]
     [InlineData(typeof(CountrySettingsRecord))]
     [InlineData(typeof(UnitOfMeasureRecord))]
+    [InlineData(typeof(GeoPlaceRecord))]
+    [InlineData(typeof(CodeSchemeRecord))]
+    [InlineData(typeof(SourceLicenseRecord))]
+    [InlineData(typeof(CountryTerritorialSchemaRecord))]
     public void Los_datos_de_referencia_llevan_version_bigint_como_token_de_concurrencia(Type record)
     {
         var entity = Model.FindEntityType(record)!;
@@ -148,12 +164,25 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(20);
+        foreignKeys.Should().HaveCount(61);
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
             "FK_Tenants_tenant_TenantId",
+            "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
+            "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
+            "FK_Countries_Id", "FK_GeoPlaces_CountryPlaceId", "FK_GeoPlaces_ParentId", "FK_GeoPlaces_PointSourceLicenseId", "FK_TradeLocationFunctions_GeoPlaceId",
+            "FK_ImportBatches_SourceLicenseId", "FK_ImportFiles_ImportId", "FK_ImportDiffs_ImportId", "FK_ImportDiffs_TargetPlaceId",
+            "FK_SuccessionParticipants_SuccessionId", "FK_SuccessionParticipants_GeoPlaceId", "FK_SuccessionParticipants_NewParentId",
+            "FK_GeoPlaceSuccessors_GeoPlaceId", "FK_GeoPlaceSuccessors_SuccessorId",
+            "FK_SuccessionAddressReviews_SuccessionId", "FK_SuccessionAddressReviews_TargetPlaceId", "FK_SuccessionAddressReviews_tenant_TenantId",
+            "FK_PostalZones_CountryPlaceId", "FK_PostalZones_SourceLicenseId", "FK_PostalZonePlaces_PostalZoneId", "FK_PostalZonePlaces_GeoPlaceId",
+            "FK_GeoPlaceNames_GeoPlaceId", "FK_GeoPlaceNames_SourceLicenseId",
+            "FK_OfficialCodes_GeoPlaceId", "FK_OfficialCodes_SchemeId", "FK_OfficialCodes_SourceLicenseId",
+            "FK_CodeSchemes_CountryPlaceId", "FK_CodeSchemes_DefaultSourceLicenseId",
+            "FK_CountryTerritorialSchemas_CountryId", "FK_CountryTerritorialLevels_CountryId", "FK_CountryTerritorialLevels_CanonicalSchemeId",
+            "FK_AddressFormats_CountryId", "FK_AddressFormatFields_CountryId", "FK_Establishments_GeoPlaceId",
             "FK_CountrySettingsCurrencies_CountryCode", "FK_CountrySettingsCurrencies_CurrencyCode",
             "FK_CountrySettingsTimeZones_CountryCode",
             "FK_Parties_tenant_TenantId",
@@ -180,11 +209,11 @@ public sealed class MdmModelTest : IDisposable
     }
 
     [Fact]
-    public void Toda_tabla_de_un_socio_lleva_el_filtro_por_tenant()
+    public void Toda_tabla_de_un_socio_o_de_una_ubicacion_lleva_el_filtro_por_tenant()
     {
         var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
 
-        owned.Should().HaveCount(6);
+        owned.Should().HaveCount(9);
         owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
     }
 

@@ -211,7 +211,9 @@ describe('Borde de demostración de MDM', () => {
     const { edge, publish } = await start();
     await publish([connection({ consumption: 'projection', url: 'https://erp.example.com/mdm' })], { secret: `whsec_${btoa('x')}` });
     await vi.waitFor(async () => expect(await (await edge(new Request(`${EDGE}/demo/calls?tenant=ACME`, { headers: { origin: MDM } }))).json()).toMatchObject({ calls: [{ ok: false }] }));
-    expect(outside).not.toHaveBeenCalled();
+    const hosts = outside.mock.calls.map(([target]) => new URL(target instanceof Request ? target.url : target).hostname);
+    // Solo cuenta lo que saldría de esta máquina; si falla, dice a qué servidor (G-748).
+    expect(hosts.filter((host) => host !== '127.0.0.1')).toEqual([]);
     outside.mockRestore();
   });
 

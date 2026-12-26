@@ -14,11 +14,11 @@ import type {
   ClassifyPartyRequest,
   CreateRoleTypeRequest,
   EndValidityRequest,
-  EstablishmentInput,
+  OpenPartyEstablishmentRequest,
+  PartyEstablishmentInput,
   ExternalReferenceQuery,
   IdentifierSchemeFilter,
   LinkExternalReferenceRequest,
-  OpenEstablishmentRequest,
   PartyCursorQuery,
   PartyQuery,
   ReasonRequest,
@@ -35,6 +35,7 @@ import type { EstablishmentStatusFilter } from './vocabulary.ts';
 import type { TaxCatalogGateway } from './tax-catalogs.ts';
 import type { ContactGateway } from './contacts.ts';
 import type { FillingSiteGateway } from './filling-sites.ts';
+import type { SiteLocationGateway } from './site-locations.ts';
 import type { BusinessUnitGateway } from './business-units.ts';
 import type { TenantGateway } from './tenants.ts';
 
@@ -90,10 +91,10 @@ export const parseWriteResult: Parser<WriteResult> = object<WriteResult>({ versi
  * (`ServiceGateway`, API-MDM-004; su mantenimiento tributario, `TaxCatalogGateway`, desde la 0.10.0) y los catálogos de
  * operación logística (`LogisticsGateway`, API-MDM-005), los contactos de la organización con su catálogo
  * (`ContactGateway`, API-MDM-002 0.20.0), el Tenant con sus sedes (`TenantGateway`, ADR-0270) y los lugares y zonas
- * de llenado del establecimiento (`FillingSiteGateway`, PROP-MDM-005) y las unidades de negocio de las empresas del grupo
+ * de llenado del establecimiento (`FillingSiteGateway`, PROP-MDM-005), las ubicaciones (`SiteLocationGateway`, API-MDM-007) y las unidades de negocio de las empresas del grupo
  * (`BusinessUnitGateway`, PROP-MDM-006): un solo puerto para MDM.
  */
-export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, BusinessUnitGateway, RegionalGateway {
+export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, SiteLocationGateway, BusinessUnitGateway, RegionalGateway {
   // Party (P-01 a P-07)
   /** P-01 por desplazamiento: en migración (ADR-0261 D6), con `Deprecation` y tope `page × pageSize ≤ 10 000`. */
   listParties(query: PartyQuery, options?: ReadOptions): Promise<PartyPage>;
@@ -125,8 +126,8 @@ export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGatewa
 
   // Establecimientos (P-16 a P-22)
   listEstablishments(partyId: string, status: EstablishmentStatusFilter | null, options?: ReadOptions): Promise<readonly Establishment[]>;
-  openEstablishment(partyId: string, request: OpenEstablishmentRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
-  changeEstablishment(partyId: string, establishmentId: string, request: EstablishmentInput, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  openEstablishment(partyId: string, request: OpenPartyEstablishmentRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
+  changeEstablishment(partyId: string, establishmentId: string, request: PartyEstablishmentInput, ifMatch: ExpectedVersion): Promise<WriteResult>;
   deactivateEstablishment(partyId: string, establishmentId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   reactivateEstablishment(partyId: string, establishmentId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** Cierra (terminal). */

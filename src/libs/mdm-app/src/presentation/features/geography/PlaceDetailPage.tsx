@@ -5,15 +5,19 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { usePlaceCache, type PlaceCache } from '../../../application/place-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { BackLink } from '../../common/BackLink.tsx';
 import { StatusTag } from '../../common/StatusTag.tsx';
-import { MDM_TITLE_SUFFIX, GEOGRAPHY_PATH, placePath } from '../../mdm-roots.ts';
+import { MDM_TITLE_SUFFIX, GEOGRAPHY_PATH, placePath, successionPath } from '../../mdm-roots.ts';
 import { canMovePlace } from '../../../domain/place-edit-form.ts';
 import { AddPlaceCodeSheet, CorrectPlaceNameSheet } from './PlaceEditDialogs.tsx';
 import { ExpirePlaceCodeDialog, TogglePlaceDialog } from './PlaceStatusDialogs.tsx';
 import { GeoReferenceSheet, MovePlaceSheet } from './PlaceMoveGeoSheets.tsx';
+import { SUCCESSION_TEXTS as S, GEO_CHANGE_TEXTS as C } from './change-texts.ts';
+import { PlaceNamesPanel } from './PlaceNamesPanel.tsx';
+import { SuccessionStatusTag } from './SuccessionStatusTag.tsx';
 import { PlaceEstablishmentsPanel } from './PlaceEstablishmentsPanel.tsx';
 import { PLACE_TYPE_NAME, useLevelLabel, useSchemeName } from './place-display.ts';
 import { GEOGRAPHY_FICHA_TEXTS as F, GEOGRAPHY_LIST_TEXTS as L, PLACE_EDIT_TEXTS as E, PLACE_GEOREF_TEXTS as G, PLACE_MOVE_TEXTS as M, PLACE_STATUS_TEXTS } from './texts.ts';
@@ -41,8 +45,8 @@ function OfficialCodes({ place, canMaintain, canApprove, onExpire }: { readonly 
                 {code.isCanonical && <span className="ms-2 text-body-small text-on-surface-variant">({F.principal})</span>}
               </span>
               <span className="text-body-small text-on-surface-variant">
-                {code.authority} · {formatCivilDate(code.validFrom)}
-                {code.validTo === null ? ` — ${F.currentCode}` : ` — ${formatCivilDate(code.validTo)}`}
+                {code.authority} · {code.validFrom !== null && `${formatCivilDate(code.validFrom)} — `}
+                {code.validTo === null ? F.currentCode : formatCivilDate(code.validTo)}
               </span>
             </span>
             {canExpire && (
@@ -98,6 +102,30 @@ function PlaceHierarchy({ place }: { readonly place: Place }) {
   );
 }
 
+/** Sucesiones en las que participa el lugar, con su papel y su estado. */
+function PlaceSuccessions({ place }: { readonly place: Place }) {
+  return (
+    <section aria-labelledby="place-successions-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
+      <h2 id="place-successions-heading" className="text-title-large">{C.successions}</h2>
+      {place.successions.length === 0 ? (
+        <p className="text-body-medium text-on-surface-variant">{S.placeNone}</p>
+      ) : (
+        <ul className="divide-y divide-outline-variant">
+          {place.successions.map((item) => (
+            <li key={item.successionId} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span className="flex flex-col">
+                <Link className="text-body-medium-emphasized text-primary underline-offset-4 hover:underline" to={successionPath(item.successionId)}>{S.types[item.type]}</Link>
+                <span className="text-body-small text-on-surface-variant">{S.roles[item.role]} · {formatCivilDate(item.effectiveOn)}</span>
+              </span>
+              <SuccessionStatusTag status={item.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function usePlace() {
   const { placeId = '' } = useParams();
   const gateway = useMdmGateway();
@@ -138,6 +166,15 @@ function PlaceActions({ place, canMaintain, canApprove, onEdit }: { readonly pla
   );
 }
 
+/** De la cabecera, `mdm-api` solo sirve corregir el nombre oficial (PL-05), y no el de un país ni el de un puerto, que llegan de su fuente (D-079). */
+function isNameable(place: Place): boolean {
+  return place.status !== 'Historical' && (place.type === 'AdministrativeDivision' || place.type === 'Locality');
+}
+
+function ServedPlaceActions({ place, onEdit }: { readonly place: Place; readonly onEdit: (next: Editing) => void }) {
+  return isNameable(place) ? <Button variant="outlined" onClick={() => onEdit({ kind: 'name' })}>{E.correctName}</Button> : null;
+}
+
 function EditDialog({ editing, place, cache, onClose }: { readonly editing: Editing; readonly place: Place; readonly cache: PlaceCache; readonly onClose: () => void }) {
   const schemeName = useSchemeName();
   switch (editing.kind) {
@@ -174,7 +211,7 @@ function PlaceData({ place }: { readonly place: Place }) {
           {canonical !== null && <span className="ms-2 text-body-small text-on-surface-variant">{schemeName(canonical.schemeCode)}</span>}
         </dd>
       </div>
-      <div><dt className="text-label-medium text-on-surface-variant">{F.validity}</dt><dd className="text-body-large">{formatCivilDate(place.validFrom)}{place.validTo === null ? ` · ${F.noEndDate}` : ` — ${formatCivilDate(place.validTo)}`}</dd></div>
+      <div><dt className="text-label-medium text-on-surface-variant">{F.validity}</dt><dd className="text-body-large">{place.validFrom !== null && `${formatCivilDate(place.validFrom)} · `}{place.validTo === null ? F.noEndDate : formatCivilDate(place.validTo)}</dd></div>
       <div>
         <dt className="text-label-medium text-on-surface-variant">{F.childrenCount}</dt>
         <dd className="text-body-large">
@@ -191,6 +228,7 @@ function PlaceData({ place }: { readonly place: Place }) {
 }
 
 export function PlaceDetailPage() {
+  const inApi = useInPartyApiArea();
   const result = usePlace();
   const session = useMdmSession();
   const { placeId = '' } = useParams();
@@ -215,7 +253,7 @@ export function PlaceDetailPage() {
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusTag {...status} size="regular" />
-          <PlaceActions place={place} canMaintain={canMaintain} canApprove={session.can('geography.approve')} onEdit={setEditing} />
+          {inApi && canMaintain ? <ServedPlaceActions place={place} onEdit={setEditing} /> : <PlaceActions place={place} canMaintain={canMaintain} canApprove={session.can('geography.approve')} onEdit={setEditing} />}
         </div>
       </header>
 
@@ -226,12 +264,16 @@ export function PlaceDetailPage() {
 
       <section aria-labelledby="place-codes-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
         <h2 id="place-codes-heading" className="text-title-large">{F.officialCodes}</h2>
-        <OfficialCodes place={place} canMaintain={canMaintain} canApprove={session.can('geography.approve')} onExpire={(code) => setEditing({ kind: 'expire', code })} />
+        <OfficialCodes place={place} canMaintain={canMaintain && !inApi} canApprove={session.can('geography.approve')} onExpire={(code) => setEditing({ kind: 'expire', code })} />
       </section>
 
-      <GeoReferencePanel place={place} canMaintain={canMaintain} onEdit={() => setEditing({ kind: 'geo-reference' })} />
+      <PlaceNamesPanel place={place} cache={cache} canMaintain={canMaintain} />
 
-      <PlaceEstablishmentsPanel placeId={place.id} placeName={place.officialName} />
+      <GeoReferencePanel place={place} canMaintain={canMaintain && !inApi} onEdit={() => setEditing({ kind: 'geo-reference' })} />
+
+      <PlaceSuccessions place={place} />
+
+      {!inApi && <PlaceEstablishmentsPanel placeId={place.id} placeName={place.officialName} />}
 
       <section aria-labelledby="place-hierarchy-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
         <h2 id="place-hierarchy-heading" className="text-title-large">{F.hierarchy}</h2>

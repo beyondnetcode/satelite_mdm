@@ -57,8 +57,8 @@ export function requireCountry(field: string, value: string): string {
 }
 
 /** «Hasta» ≥ «desde». */
-export function requireOrderedValidity(from: string, to: string | null, field = 'validTo'): void {
-  if (to !== null && to < from) invalid(field, 'validation.valid_to_before_valid_from');
+export function requireOrderedValidity(from: string | null, to: string | null, field = 'validTo'): void {
+  if (from !== null && to !== null && to < from) invalid(field, 'validation.valid_to_before_valid_from');
 }
 
 export function checkReason(reason: string | null): void {

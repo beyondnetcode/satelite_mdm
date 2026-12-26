@@ -107,7 +107,7 @@ describe.skipIf(!API_PRESENT)('paridad de reglas: dominio C# contra contratos y 
   it('el código de establecimiento de SUNAT son cuatro dígitos en la API y en el formulario', () => {
     const commands = source(APPLICATION, 'Parties/Commands/EstablishmentCommands.cs');
     expect(commands).toContain('v.Length == 4 && v.All(char.IsAsciiDigit)');
-    const rules = establishmentRulesFor([], null, false);
+    const rules = establishmentRulesFor([], null, { countryHasLadder: false, requiredFields: [] });
     for (const [value, valid] of [['0001', true], ['001', false], ['00012', false], ['00a1', false]] as const) {
       const issues = validateEstablishmentDraft({ ...emptyEstablishmentDraft(), taxEstablishmentCode: value }, rules);
       expect('taxEstablishmentCode' in issues, value).toBe(!valid);

@@ -1,4 +1,20 @@
 import type {
+  AddPlaceNameRequest,
+  AffectedAddressQuery,
+  PostalZoneQuery,
+  ProposeSuccessionRequest,
+  RegisterPostalZoneRequest,
+  ResolveAffectedAddressRequest,
+  SuccessionQuery,
+  AddLocationIdentifierRequest,
+  LocationIdentifierRef,
+  OpenPartyEstablishmentRequest,
+  PartyEstablishmentInput,
+  RegisterSiteLocationRequest,
+  PointProposalRequest,
+  SimilarLocationQuery,
+  SiteLocationInput,
+  SiteLocationQuery,
   ClassificationScheme,
   ClassifyPartyRequest,
   AssignBusinessUnitRequest,
@@ -152,6 +168,7 @@ import type {
   RegisterSiteRequest,
   ResolveQuery,
   StartRelationshipRequest,
+  AddressFormat,
   TerritorialSchema,
   TerritorialSchemaInput,
   CountrySettingsInput,
@@ -195,6 +212,8 @@ import { canApproveServices, canReadContacts, canValidateSeeded, isGranted, type
 import * as businessUnits from './business-unit-writes.ts';
 import * as contacts from './contact-writes.ts';
 import * as fillingSites from './filling-site-writes.ts';
+import { proposePoints } from './point-proposals.ts';
+import * as siteLocations from './site-location-writes.ts';
 import * as serviceQueries from './service-queries.ts';
 import type { ServiceContext } from './service-rules.ts';
 import * as serviceUsages from './service-usage-writes.ts';
@@ -209,14 +228,17 @@ import * as dangerousGoodsImport from './dangerous-goods-import.ts';
 import * as portInstitutions from './port-institution-writes.ts';
 import * as portInstitutionImports from './port-institution-import.ts';
 import { CLASSIFICATION_SCHEMES, ESTABLISHMENT_KINDS } from './catalogs.ts';
+import { SITE_LOCATION_TYPES } from './site-location-seed.ts';
 import * as classifications from './classification-writes.ts';
 import * as identifierSchemes from './identifier-scheme-writes.ts';
 import { systemClock, type MockClock } from './clock.ts';
 import { findParty, type MockContext } from './context.ts';
 import { forbidden, serverError } from './errors.ts';
+import { getAddressFormat } from './address-formats.ts';
 import * as geoQueries from './geo-queries.ts';
 import * as geoWrites from './geo-writes.ts';
 import * as geoImports from './geo-imports.ts';
+import * as geoChanges from './geo-changes.ts';
 import * as geoCatalogs from './geo-catalog-writes.ts';
 import * as tradeWrites from './trade-location-writes.ts';
 import * as establishments from './establishment-writes.ts';
@@ -944,6 +966,10 @@ export class MockMdmGateway implements MdmGateway {
     return this.run(() => geoQueries.getTerritorialSchema(this.context, countryCode), options);
   }
 
+  getAddressFormat(countryCode: string, options?: ReadOptions): Promise<AddressFormat> {
+    return this.run(() => getAddressFormat(this.context, countryCode), options);
+  }
+
   declareTerritorialSchema(countryCode: string, input: TerritorialSchemaInput) {
     return this.write('CO-06', () => geoWrites.declareTerritorialSchema(this.context, countryCode, input));
   }
@@ -1048,6 +1074,66 @@ export class MockMdmGateway implements MdmGateway {
     return this.write('TL-04', () => tradeWrites.updateTradeAttributes(this.context, placeId, request, ifMatch));
   }
 
+  addPlaceName(placeId: string, request: AddPlaceNameRequest, ifMatch: number) {
+    return this.write('PL-07', () => geoChanges.addPlaceName(this.context, placeId, request, ifMatch));
+  }
+
+  expirePlaceName(placeId: string, nameId: string, request: EndValidityRequest, ifMatch: number) {
+    return this.write('PL-08', () => geoChanges.expirePlaceName(this.context, { placeId, nameId }, request, ifMatch));
+  }
+
+  listSuccessions(query: SuccessionQuery, options?: ReadOptions) {
+    return this.run(() => geoChanges.listSuccessions(this.context, query), options);
+  }
+
+  getSuccession(successionId: string, options?: ReadOptions) {
+    return this.run(() => geoChanges.getSuccession(this.context, successionId), options);
+  }
+
+  proposeSuccession(request: ProposeSuccessionRequest) {
+    return this.write('SU-02', () => geoChanges.proposeSuccession(this.context, request));
+  }
+
+  approveSuccession(successionId: string, request: ReasonRequest, ifMatch: number) {
+    return this.write('SU-04', () => geoChanges.approveSuccession(this.context, successionId, request, ifMatch));
+  }
+
+  rejectSuccession(successionId: string, request: RequiredReasonRequest, ifMatch: number) {
+    return this.write('SU-05', () => geoChanges.rejectSuccession(this.context, successionId, request, ifMatch));
+  }
+
+  retrySuccessionParticipant(successionId: string, participantId: string, request: ReasonRequest, ifMatch: number) {
+    return this.write('SU-08', () => geoChanges.retrySuccessionParticipant(this.context, { successionId, participantId }, request, ifMatch));
+  }
+
+  listAffectedAddresses(successionId: string, query: AffectedAddressQuery, options?: ReadOptions) {
+    return this.run(() => geoChanges.listAffectedAddresses(this.context, successionId, query), options);
+  }
+
+  resolveAffectedAddress(successionId: string, reviewId: string, request: ResolveAffectedAddressRequest, ifMatch: number) {
+    return this.write('SU-07', () => geoChanges.resolveAffectedAddress(this.context, { successionId, reviewId }, request, ifMatch));
+  }
+
+  listPostalZones(query: PostalZoneQuery, options?: ReadOptions) {
+    return this.run(() => geoChanges.listPostalZones(this.context, query), options);
+  }
+
+  getPostalZone(postalZoneId: string, options?: ReadOptions) {
+    return this.run(() => geoChanges.getPostalZone(this.context, postalZoneId), options);
+  }
+
+  registerPostalZone(request: RegisterPostalZoneRequest) {
+    return this.write('PZ-02', () => geoChanges.registerPostalZone(this.context, request));
+  }
+
+  replacePostalZonePlaces(postalZoneId: string, placeIds: readonly string[], ifMatch: number) {
+    return this.write('PZ-04', () => geoChanges.replacePostalZonePlaces(this.context, postalZoneId, placeIds, ifMatch));
+  }
+
+  expirePostalZone(postalZoneId: string, request: EndValidityRequest, ifMatch: number) {
+    return this.write('PZ-05', () => geoChanges.expirePostalZone(this.context, postalZoneId, request, ifMatch));
+  }
+
   listImports(query: ImportQuery, options?: ReadOptions) {
     return this.run(() => geoImports.listImports(this.context, query), options);
   }
@@ -1128,8 +1214,8 @@ export class MockMdmGateway implements MdmGateway {
     return this.run(() => {
       const party = findParty(this.context, partyId);
       const today = this.context.clock.today();
-      const { geoPlaces, geoCountries } = this.context.store;
-      return toParty(party, today, { places: geoPlaces, countries: geoCountries, parties: this.context.store.parties }, businessUnits.partyBusinessUnits(this.context.store, party, today));
+      const { geoPlaces, geoCountries, siteLocations } = this.context.store;
+      return toParty(party, today, { places: geoPlaces, countries: geoCountries, parties: this.context.store.parties, locations: siteLocations }, businessUnits.partyBusinessUnits(this.context.store, party, today));
     }, options);
   }
 
@@ -1284,14 +1370,14 @@ export class MockMdmGateway implements MdmGateway {
     return this.run(() => queries.listEstablishments(this.context, partyId, status), options);
   }
 
-  openEstablishment(partyId: string, request: OpenEstablishmentRequest, ifMatch: number): Promise<CreatedResponse> {
+  openEstablishment(partyId: string, request: OpenPartyEstablishmentRequest, ifMatch: number): Promise<CreatedResponse> {
     return this.write('P-18', () => {
       bodies.assertDeclared(request, bodies.OPEN_ESTABLISHMENT);
       return establishments.openEstablishment(this.context, partyId, request, ifMatch);
     });
   }
 
-  changeEstablishment(partyId: string, establishmentId: string, request: EstablishmentInput, ifMatch: number): Promise<WriteResult> {
+  changeEstablishment(partyId: string, establishmentId: string, request: PartyEstablishmentInput, ifMatch: number): Promise<WriteResult> {
     return this.write('P-19', () => {
       bodies.assertDeclared(request, bodies.CHANGE_ESTABLISHMENT);
       return establishments.changeEstablishment(this.context, { partyId, id: establishmentId }, request, ifMatch);
@@ -1474,6 +1560,62 @@ export class MockMdmGateway implements MdmGateway {
 
   listClassificationSchemes(options?: ReadOptions): Promise<CatalogPage<ClassificationScheme>> {
     return this.run(() => ({ items: CLASSIFICATION_SCHEMES.filter((scheme) => scheme.isActive).map((scheme) => ({ ...scheme, values: scheme.values.map((value) => ({ ...value })) })) }), options);
+  }
+
+  // --- Ubicaciones (API-MDM-007) ---
+
+  listSiteLocations(query: SiteLocationQuery, options?: ReadOptions) {
+    return this.run(() => {
+      const page = siteLocations.listSiteLocations(this.context, query);
+      return this.mode === 'empty' ? { items: [], nextCursor: null, hasMore: false } : page;
+    }, options);
+  }
+
+  getSiteLocation(locationId: string, options?: ReadOptions) {
+    return this.run(() => siteLocations.getSiteLocation(this.context, locationId), options);
+  }
+
+  registerSiteLocation(request: RegisterSiteLocationRequest) {
+    return this.logisticsWrite('LO-02', request, bodies.REGISTER_SITE_LOCATION, (context) => siteLocations.registerSiteLocation(context, request));
+  }
+
+  changeSiteLocation(locationId: string, request: SiteLocationInput, ifMatch: number) {
+    return this.logisticsWrite('LO-04', request, bodies.CHANGE_SITE_LOCATION, (context) => siteLocations.changeSiteLocation(context, locationId, request, ifMatch));
+  }
+
+  deactivateSiteLocation(locationId: string, request: ReasonRequest, ifMatch: number) {
+    return this.logisticsWrite('LO-05', request, bodies.REASON, (context) => siteLocations.switchSiteLocation(context, { locationId, status: 'Inactive' }, request, ifMatch));
+  }
+
+  activateSiteLocation(locationId: string, request: ReasonRequest, ifMatch: number) {
+    return this.logisticsWrite('LO-06', request, bodies.REASON, (context) => siteLocations.switchSiteLocation(context, { locationId, status: 'Active' }, request, ifMatch));
+  }
+
+  addSiteLocationIdentifier(locationId: string, request: AddLocationIdentifierRequest, ifMatch: number) {
+    return this.logisticsWrite('LO-07', request, bodies.LOCATION_IDENTIFIER, (context) => siteLocations.addIdentifier(context, locationId, request, ifMatch));
+  }
+
+  endSiteLocationIdentifier(ref: LocationIdentifierRef, request: EndValidityRequest, ifMatch: number) {
+    return this.logisticsWrite('LO-08', request, bodies.END_VALIDITY, (context) => siteLocations.endIdentifier(context, ref, request, ifMatch));
+  }
+
+  listSiteLocationUses(locationId: string, options?: ReadOptions) {
+    return this.run(() => siteLocations.listUses(this.context, locationId), options);
+  }
+
+  findSimilarSiteLocations(query: SimilarLocationQuery, options?: ReadOptions) {
+    return this.run(() => siteLocations.findSimilar(this.context, query), options);
+  }
+
+  listSiteLocationTypes(options?: ReadOptions) {
+    return this.run(() => ({ items: SITE_LOCATION_TYPES.filter((type) => type.isActive) }), options);
+  }
+
+  proposeSiteLocationPoints(request: PointProposalRequest) {
+    return this.run(() => {
+      bodies.assertDeclared(request, bodies.POINT_PROPOSAL);
+      return proposePoints(this.context, request);
+    });
   }
 
   listEstablishmentKinds(options?: ReadOptions): Promise<CatalogPage<EstablishmentKind>> {

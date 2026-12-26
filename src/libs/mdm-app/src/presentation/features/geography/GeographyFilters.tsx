@@ -5,7 +5,8 @@ import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { sortCountries } from '../../common/CountrySelect.tsx';
-import { countryPath } from '../../mdm-roots.ts';
+import { POSTAL_ZONES_PATH, SUCCESSIONS_PATH, countryPath } from '../../mdm-roots.ts';
+import { GEO_CHANGE_TEXTS as C } from './change-texts.ts';
 import { statusOptions, typeOptions } from './geography-screen.ts';
 import { GEOGRAPHY_LIST_TEXTS as T } from './texts.ts';
 
@@ -116,6 +117,8 @@ export function FilterLine({
   );
 }
 
+const HEADER_LINK = 'state-layer inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-label-large text-primary';
+
 export function GeographyActions({
   canApprove,
   canMaintain,
@@ -128,7 +131,9 @@ export function GeographyActions({
   readonly onNewPlace: () => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <Link to={SUCCESSIONS_PATH} className={HEADER_LINK}>{C.successions}</Link>
+      <Link to={POSTAL_ZONES_PATH} className={HEADER_LINK}>{C.postalZones}</Link>
       {canApprove && <Button variant="outlined" onClick={onNewCountry}>{T.newCountry}</Button>}
       {canMaintain && <Button variant="filled" onClick={onNewPlace}>{T.newPlace}</Button>}
     </div>

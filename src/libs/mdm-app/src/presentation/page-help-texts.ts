@@ -83,6 +83,9 @@ const MDM_PAGE_HELP_ES = {
   cargoTypes: {
     summary: 'Describen la carga de una solicitud de servicio en SIL: el tipo de producto dice qué se mueve y el tipo de embarque, cómo; de este se deduce el modo de transporte.',
   },
+  siteLocations: {
+    summary: 'Los sitios concretos —almacenes, plantas, patios, oficinas— con su dirección, su punto y sus identificadores. Cada uno se registra una vez y lo usan los establecimientos de varios socios de negocio.',
+  },
   vessels: {
     summary: 'Los buques con su número IMO, su bandera y la naviera que los opera. SIL y los demás sistemas los eligen de aquí.',
   },
@@ -92,6 +95,13 @@ const MDM_PAGE_HELP_ES = {
   geography: {
     summary:
       'Los países y su división territorial —departamentos, provincias, distritos…— con sus códigos oficiales, como el ubigeo. Las direcciones de los socios de negocio y los puertos se ubican en estos lugares.',
+  },
+  successions: {
+    summary:
+      'Los cambios que ordena una norma: distritos que se unen, se dividen, cambian de nombre, de código o de lugar superior. Una persona los propone y otra los decide. Ninguna dirección cambia sola: las afectadas quedan en una lista para revisarlas.',
+  },
+  postalZones: {
+    summary: 'Los códigos postales de cada país y los lugares que cubre cada uno. Un código puede cubrir varios lugares.',
   },
   codeSchemes: {
     summary: 'Los sistemas de códigos con que una autoridad identifica países o lugares: ISO 3166, ubigeo, UN/LOCODE… Cada código oficial de un lugar pertenece a uno de ellos.',
@@ -193,6 +203,9 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
     cargoTypes: {
       summary: 'They describe the cargo of a service request in SIL: the product type says what is moved and the shipment type, how; the transport mode is derived from the latter.',
     },
+    siteLocations: {
+      summary: 'Specific sites —warehouses, plants, yards, offices— with their address, point and identifiers. Each one is registered once and used by the establishments of several business partners.',
+    },
     vessels: {
       summary: 'Vessels with their IMO number, flag and the shipping line that operates them. SIL and the other systems choose them from here.',
     },
@@ -202,6 +215,13 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
     geography: {
       summary:
         'Countries and their territorial division —departments, provinces, districts…— with their official codes, such as the ubigeo. The addresses of business partners and ports are located in these places.',
+    },
+    successions: {
+      summary:
+        'The changes a legal act orders: districts that merge, split, or change their name, code or parent place. One person proposes them and another decides. No address changes on its own: the affected ones stay on a list for review.',
+    },
+    postalZones: {
+      summary: 'The postal codes of each country and the places each one covers. One code can cover several places.',
     },
     codeSchemes: {
       summary: 'The code systems an authority uses to identify countries or places: ISO 3166, ubigeo, UN/LOCODE… Each official code of a place belongs to one of them.',

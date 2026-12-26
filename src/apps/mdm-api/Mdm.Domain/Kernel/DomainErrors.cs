@@ -40,6 +40,21 @@ public static class DomainErrors
     {
         /// <summary>MDM no tiene un país con ese código ISO 3166-1 alfa-2.</summary>
         public const string CountryNotFound = "geo.country.not_found";
+
+        /// <summary>El país existe, pero nadie declaró su escalera de niveles.</summary>
+        public const string SchemaNotDeclared = "geo.country.schema_not_declared";
+
+        /// <summary>No hay un lugar con ese identificador o con ese código.</summary>
+        public const string PlaceNotFound = "geo.place.not_found";
+
+        /// <summary>El código, sin esquema, es de más de un lugar.</summary>
+        public const string CodeAmbiguous = "geo.code.ambiguous";
+
+        /// <summary>El lugar existe, pero no es un puerto ni otro lugar de comercio.</summary>
+        public const string NotTradeLocation = "geo.trade_location.not_trade_location";
+
+        /// <summary>Un lugar que dejó de existir por ley ya no cambia.</summary>
+        public const string PlaceHistorical = "geo.place.historical";
     }
 
     /// <summary>Reglas de la configuración regional por país (D-070).</summary>

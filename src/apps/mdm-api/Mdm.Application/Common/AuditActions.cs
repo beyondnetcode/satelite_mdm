@@ -32,5 +32,26 @@ public static class AuditActions
     public const string EstablishmentChanged = "establishment.changed";
     public const string EstablishmentDeactivated = "establishment.deactivated";
     public const string EstablishmentReactivated = "establishment.reactivated";
+    public const string LocationRegistered = "location.registered";
+    public const string LocationChanged = "location.changed";
+    public const string LocationActivated = "location.activated";
+    public const string LocationDeactivated = "location.deactivated";
+    public const string LocationIdentifierAdded = "location.identifier_added";
+    public const string LocationIdentifierEnded = "location.identifier_ended";
     public const string EstablishmentClosed = "establishment.closed";
+    public const string GeoImportUploaded = "geo.import.uploaded";
+    public const string GeoImportDecided = "geo.import.decided";
+    public const string GeoImportApproved = "geo.import.approved";
+    public const string GeoImportRejected = "geo.import.rejected";
+    public const string GeoPlaceNameCorrected = "geo.place.name_corrected";
+    public const string GeoPlaceNameAdded = "geo.place.name_added";
+    public const string GeoPlaceNameExpired = "geo.place.name_expired";
+    public const string GeoSuccessionProposed = "geo.succession.proposed";
+    public const string GeoSuccessionApproved = "geo.succession.approved";
+    public const string GeoSuccessionRejected = "geo.succession.rejected";
+    public const string GeoSuccessionRetried = "geo.succession.participant_retried";
+    public const string GeoAddressReviewed = "geo.address_review.resolved";
+    public const string GeoPostalZoneRegistered = "geo.postal_zone.registered";
+    public const string GeoPostalZoneChanged = "geo.postal_zone.places_changed";
+    public const string GeoPostalZoneExpired = "geo.postal_zone.expired";
 }

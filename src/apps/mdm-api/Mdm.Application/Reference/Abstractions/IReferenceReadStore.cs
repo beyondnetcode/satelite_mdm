@@ -16,7 +16,7 @@ public interface IReferenceReadStore
 
     Task<IReadOnlyList<CountrySummaryDto>> ListCountriesAsync(CancellationToken ct);
 
-    Task<CountryDto?> GetCountryAsync(string alpha2, CancellationToken ct);
+    Task<CountryDto?> GetCountryAsync(string alpha2, DateOnly today, CancellationToken ct);
 
     Task<IReadOnlyList<UnitOfMeasureDto>> ListUnitsOfMeasureAsync(bool includeInactive, CancellationToken ct);
 }

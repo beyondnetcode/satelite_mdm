@@ -1,6 +1,7 @@
 namespace Mdm.Application.Parties;
 
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 /// <summary>Identificador recibido. Sin <c>ValidFrom</c> vale desde hoy.</summary>
@@ -25,12 +26,19 @@ public sealed record RoleInput(string? RoleTypeCode, DateOnly? ValidFrom = null,
 /// <summary>Propósito recibido.</summary>
 public sealed record PurposeInput(string? PurposeCode, bool IsDefault);
 
-/// <summary>Dirección recibida. <c>GeoPlaceId</c> se rechaza mientras MDM no guarde los lugares de Geografía.</summary>
+/// <summary>
+/// Dirección recibida. <c>Ubigeo</c>, <c>Department</c>, <c>Province</c> y <c>District</c> son de lectura y siguen aquí por los clientes
+/// anteriores: con lugar solo se comprueba que no lo contradigan; sin él, el departamento y el distrito valen como los textos neutrales.
+/// </summary>
 public sealed record AddressInput(string? Line1, string? CountryCode)
 {
     public Guid? GeoPlaceId { get; init; }
 
     public string? Line2 { get; init; }
+
+    public string? LocalityText { get; init; }
+
+    public string? AdministrativeAreaText { get; init; }
 
     public string? Ubigeo { get; init; }
 
@@ -47,26 +55,30 @@ public sealed record AddressInput(string? Line1, string? CountryCode)
     internal PostalAddress ToAddress() => new((Line1 ?? string.Empty).Trim(), CountryCode ?? string.Empty)
     {
         Line2 = DomainGuards.NormalizeOptionalText(Line2),
-        Ubigeo = DomainGuards.NormalizeOptionalText(Ubigeo),
-        Department = DomainGuards.NormalizeOptionalText(Department),
-        Province = DomainGuards.NormalizeOptionalText(Province),
-        District = DomainGuards.NormalizeOptionalText(District),
+        GeoPlaceId = GeoPlaceId,
+        LocalityText = GeoPlaceId is null ? DomainGuards.NormalizeOptionalText(LocalityText) ?? DomainGuards.NormalizeOptionalText(District) : null,
+        AdministrativeAreaText = GeoPlaceId is null
+            ? DomainGuards.NormalizeOptionalText(AdministrativeAreaText) ?? DomainGuards.NormalizeOptionalText(Department)
+            : null,
         PostalCode = DomainGuards.NormalizeOptionalText(PostalCode),
         Reference = DomainGuards.NormalizeOptionalText(Reference),
     };
 }
 
-/// <summary>Datos de una sede recibidos. Sin <c>Purposes</c>: ninguno en el alta, los que tenía en el cambio.</summary>
+/// <summary>Datos de una sede recibidos: su ubicación (<c>LocationId</c>) o una dirección propia, una de las dos. Sin <c>Purposes</c>: ninguno en el alta, los que tenía en el cambio.</summary>
 public sealed record EstablishmentInput(string? KindCode, string? Name, AddressInput? Address)
 {
+    public Guid? LocationId { get; init; }
+
     public string? TaxEstablishmentCode { get; init; }
 
     public bool IsPrincipal { get; init; }
 
     public IReadOnlyList<PurposeInput>? Purposes { get; init; }
 
-    internal EstablishmentData ToData() => new((KindCode ?? string.Empty).Trim(), (Name ?? string.Empty).Trim(), Address!.ToAddress())
+    internal EstablishmentData ToData() => new((KindCode ?? string.Empty).Trim(), (Name ?? string.Empty).Trim(), Address?.ToAddress())
     {
+        LocationId = LocationId,
         TaxEstablishmentCode = DomainGuards.NormalizeOptionalText(TaxEstablishmentCode),
         IsPrincipal = IsPrincipal,
         Purposes = Purposes?.Select(p => new EstablishmentPurpose(PartyCodes.PurposeOf(p.PurposeCode)!, p.IsDefault)).OrderBy(p => p.Purpose.Id).ToList(),

@@ -24,6 +24,7 @@ export type FieldKind =
   | 'addressLine1'
   | 'addressLine2'
   | 'geoPlace'
+  | 'registeredSite'
   | 'postalCode'
   | 'addressCity'
   | 'addressRegion'
@@ -226,6 +227,7 @@ const FIELD_TEXTS = localized<FieldTexts>({
       addressLine2: 'Escribe la dirección.',
       // D-074: en Perú el lugar es obligatorio en el alta; la lista es una cascada, no texto libre.
       geoPlace: 'Elige el departamento, la provincia y el distrito.',
+      registeredSite: 'Elige un sitio de la lista.',
       postalCode: 'Escribe el código postal.',
       addressCity: 'Escribe la ciudad.',
       addressRegion: 'Escribe la región.',
@@ -299,6 +301,7 @@ const FIELD_TEXTS = localized<FieldTexts>({
       addressLine1: 'Enter the address.',
       addressLine2: 'Enter the address.',
       geoPlace: 'Choose the department, province and district.',
+      registeredSite: 'Choose a site from the list.',
       postalCode: 'Enter the postal code.',
       addressCity: 'Enter the city.',
       addressRegion: 'Enter the region.',

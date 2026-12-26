@@ -4,6 +4,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mdm.Application.Geography.Abstractions;
+using Mdm.Application.Geography.Imports.Abstractions;
+using Mdm.Application.Geography.Names;
+using Mdm.Application.Geography.PostalZones;
+using Mdm.Application.Geography.Successions;
 using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Reference.Abstractions;
 
@@ -18,6 +23,9 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        // Sin base de datos no hay importaciones que trabajar.
+        builder.UseSetting("GeoImports:WorkerEnabled", "false");
+        builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<ITenantReadStore>();
@@ -26,6 +34,25 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
             services.AddScoped<ITenantReadStore, FakeTenantReadStore>();
             services.RemoveAll<IReferenceReadStore>();
             services.AddScoped<IReferenceReadStore, FakeReferenceReadStore>();
+            services.RemoveAll<IPlaceReadStore>();
+            services.AddScoped<IPlaceReadStore, FakePlaceReadStore>();
+            services.RemoveAll<ITradeLocationReadStore>();
+            services.AddScoped<ITradeLocationReadStore, FakeGeoImports>();
+            services.RemoveAll<IGeoImportReadStore>();
+            services.AddScoped<IGeoImportReadStore, FakeGeoImports>();
+            services.RemoveAll<IGeoImportRepository>();
+            services.AddScoped<IGeoImportRepository, FakeGeoImports>();
+            services.RemoveAll<ISuccessionReadStore>();
+            services.AddScoped<ISuccessionReadStore, FakeGeoChanges>();
+            services.RemoveAll<ISuccessionRepository>();
+            services.AddScoped<ISuccessionRepository, FakeGeoChanges>();
+            services.RemoveAll<IPostalZoneReadStore>();
+            services.AddScoped<IPostalZoneReadStore, FakeGeoChanges>();
+            services.RemoveAll<IPostalZoneRepository>();
+            services.AddScoped<IPostalZoneRepository, FakeGeoChanges>();
+            services.RemoveAll<IPlaceNameRepository>();
+            services.AddScoped<IPlaceNameRepository, FakeGeoChanges>();
+            services.AddScoped<IAddressReadStore, FakeAddressReadStore>();
             services.AddAuthentication(options =>
                 {
                     options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;

@@ -17,7 +17,7 @@ Este repositorio es un **satélite** de [`organizacion_arch`](https://github.com
 
 1. **Rama.** Desde la rama de integración, con prefijo `docs/`, `feat/` o `fix/` según el cambio.
 2. **Especificación primero (SD-01).** Un cambio de comportamiento arranca de su artefacto SDLC. Las correcciones triviales —typo, enlace roto, formato— están exentas.
-3. **Trazabilidad a ADRs (S-06).** Toda decisión técnica referencia un ADR **aceptado** de `organizacion_arch`. Si no existe, se crea allí primero. Nunca se resuelve inventando la decisión aquí.
+3. **Trazabilidad a ADRs (S-06).** Toda decisión técnica referencia un ADR **aceptado**. Si no existe, se redacta en [`reference/architecture/adrs/`](./reference/architecture/adrs/index.md) y lo acepta el propietario antes de construir ([D-076](./DECISIONS.md#decisiones-locales)). Nunca se resuelve inventando la decisión en el código.
 4. **Registrar hallazgos (SD-07).** Todo gap, oportunidad, riesgo o deuda que descubras va a [`GAPS.md`](./GAPS.md) con su dimensión de madurez, criticidad y complejidad — nunca solo en el cuerpo del PR.
 5. **Validar antes del commit.** El barrido completo, en un paso:
 

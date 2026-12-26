@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useCountryCache } from '../../../application/geo-catalog-writes.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { BackLink } from '../../common/BackLink.tsx';
 import { StatusTag } from '../../common/StatusTag.tsx';
@@ -12,6 +13,7 @@ import { GEOGRAPHY_PATH, MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { describePostalCodePattern, useSchemeName } from './place-display.ts';
 import { COUNTRY_EDIT_TEXTS as E, GEOGRAPHY_FICHA_TEXTS as F, PLACE_STATUS_TEXTS, TERRITORIAL_CHANGE_TEXTS as C } from './texts.ts';
 import { TerritorialSchemaSheet } from './TerritorialSchemaSheet.tsx';
+import { CountryAddressFormat, CountryCodeSchemes } from './CountryConfiguration.tsx';
 import { CountryStatusDialog, RenameCountrySheet } from './CountryEditDialogs.tsx';
 
 /** Estado del país (UI-MDM-002 §2.1): para `Country`, `Historical` se dice «Retirado». El texto lleva el significado. */
@@ -79,8 +81,10 @@ function schemaActionLabel(declared: boolean, loaded: boolean): string | null {
   return loaded ? C.action : null;
 }
 
+/** `mdm-api` sirve el país solo en lectura (CO-02, CO-04 y CO-06 no): ahí la ficha no ofrece cambiarlo. */
 function CountryHeader({ country, onEdit }: { readonly country: Country; readonly onEdit: (next: CountryEditing) => void }) {
   const session = useMdmSession();
+  const inApi = useInPartyApiArea();
   return (
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div>
@@ -89,7 +93,7 @@ function CountryHeader({ country, onEdit }: { readonly country: Country; readonl
       </div>
       <div className="flex flex-col items-end gap-2">
         <StatusTag {...countryStatus(country.status)} size="regular" />
-        <CountryActions country={country} canApprove={session.can('geography.approve')} canMaintain={session.can('geography.maintain')} onEdit={onEdit} />
+        <CountryActions country={country} canApprove={!inApi && session.can('geography.approve')} canMaintain={!inApi && session.can('geography.maintain')} onEdit={onEdit} />
       </div>
     </header>
   );
@@ -111,6 +115,7 @@ function CountryDialog({ editing, country, schema, onClose }: { readonly editing
 }
 
 export function CountryDetailPage() {
+  const inApi = useInPartyApiArea();
   const { countryCode = '' } = useParams();
   const gateway = useMdmGateway();
   const session = useMdmSession();
@@ -131,7 +136,7 @@ export function CountryDetailPage() {
   if (country.data === undefined) return <div className="flex flex-col gap-3"><LoadingBar subject={F.loadingCountry} /><Skeleton className="h-12 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
   const item = country.data;
-  const schemaAction = schemaActionLabel(item.territorialSchema.declared, schema.data !== undefined && !schema.isFetching);
+  const schemaAction = inApi ? null : schemaActionLabel(item.territorialSchema.declared, schema.data !== undefined && !schema.isFetching);
   return (
     <div className="flex flex-col gap-5">
       <BackLink to={GEOGRAPHY_PATH}>{F.backToGeography}</BackLink>
@@ -154,6 +159,8 @@ export function CountryDetailPage() {
             schema.data !== undefined ? <SchemaDetails schema={schema.data} /> :
             <p className="text-body-medium text-on-surface-variant">{F.noSchema}</p>}
       </section>
+      <CountryCodeSchemes countryCode={item.alpha2} />
+      <CountryAddressFormat countryCode={item.alpha2} />
       <section aria-labelledby="country-place-heading" className="flex flex-col gap-2 rounded-md border border-outline-variant p-4">
         <h2 id="country-place-heading" className="text-title-large">{F.catalog}</h2>
         <p className="text-body-medium text-on-surface-variant">{F.catalogIntro}</p>

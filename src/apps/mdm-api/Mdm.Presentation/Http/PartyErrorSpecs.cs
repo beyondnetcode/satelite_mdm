@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using Mdm.Application.Parties.Queries;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 namespace Mdm.Presentation.Http;
@@ -38,11 +39,18 @@ internal static class PartyErrorSpecs
         [PartyErrors.Validation.KindCodeTooLong] = "kindCode",
         [PartyErrors.Validation.TaxEstablishmentCodeInvalid] = "taxEstablishmentCode",
         [PartyErrors.Validation.AddressRequired] = "address",
-        [PartyErrors.Validation.AddressLine1Required] = "address.line1",
-        [PartyErrors.Validation.AddressLine1TooLong] = "address.line1",
-        [PartyErrors.Validation.AddressTextTooLong] = "address",
+        [PartyErrors.Validation.LocationIdInvalid] = "locationId",
+        [PartyErrors.Validation.AddressOrLocation] = "locationId",
+        [AddressErrors.Validation.Line1Required] = "address.line1",
+        [AddressErrors.Validation.Line1TooLong] = "address.line1",
+        [AddressErrors.Validation.TextTooLong] = "address",
         [PartyErrors.Validation.UbigeoInvalid] = "address.ubigeo",
         [PartyErrors.Validation.UbigeoRequiresPe] = "address.ubigeo",
+        [PartyErrors.Validation.ProvinceRequiresPlace] = "address.province",
+        [AddressErrors.Validation.GeoPlaceIdInvalid] = "address.geoPlaceId",
+        [AddressErrors.Validation.LocalityRequired] = "address.localityText",
+        [AddressErrors.Validation.AdministrativeAreaRequired] = "address.administrativeAreaText",
+        [AddressErrors.Validation.PostalCodeRequired] = "address.postalCode",
         [PartyErrors.Validation.PurposeCodeInvalid] = "purposes",
         [PartyErrors.Validation.PurposesDuplicate] = "purposes",
         [PartyListErrors.RoleTypeCodesTooMany] = "roleTypeCode",
@@ -79,7 +87,7 @@ internal static class PartyErrorSpecs
     private static IEnumerable<KeyValuePair<string, ProblemSpec>> Unprocessable() => new (string Code, string Title, string Detail)[]
     {
         (PartyErrors.PersonNotSupported, "Todavía no se admiten personas", "El alta de personas espera la decisión sobre datos personales. Registra una organización."),
-        (PartyErrors.LocationNotSupported, "Todavía no se admite la ubicación", "MDM aún no guarda los lugares de Geografía. Envía el alta sin location."),
+        (PartyErrors.LocationNotSupported, "Todavía no se admite la ubicación", "La ubicación propia del socio todavía no se guarda; la de sus sedes, sí. Envía el alta sin location."),
         (PartyErrors.SchemeUnknown, "El esquema de identificador no existe", "Ese esquema no existe, está inactivo o es de otro país."),
         (PartyErrors.SchemeNotAllowed, "El esquema no admite este tipo de socio", "Elige un esquema admitido para el tipo de socio."),
         (PartyErrors.IdentifierFormat, "El identificador no tiene el formato esperado", "El valor no cumple el largo o el patrón de su esquema."),
@@ -92,8 +100,17 @@ internal static class PartyErrorSpecs
         (PartyErrors.ClassificationValueUnknown, "El valor de la clasificación no existe", "Ese valor no está activo en su esquema."),
         (PartyErrors.EstablishmentKindUnknown, "El tipo de sede no existe", "Ese tipo de sede no está activo en el catálogo."),
         (PartyErrors.EstablishmentKindNotSupported, "El tipo de sede ya no se usa", "Elige otro tipo; solo lo conservan las sedes que ya lo tenían."),
-        (PartyErrors.AddressCountryUnknown, "El país de la dirección no está activo", "Elige un país activo del maestro."),
-        (PartyErrors.AddressPlaceNotFound, "El lugar de la dirección no existe", "MDM aún no guarda los lugares de Geografía. Envía la dirección sin geoPlaceId."),
+        (PartyErrors.EstablishmentLocationNotFound, "La ubicación de la sede no existe", "Ninguna ubicación del tenant tiene ese identificador."),
+        (PartyErrors.EstablishmentLocationNotUsable, "La ubicación no admite usos nuevos", "Está desactivada o fuera de su vigencia: elige otra o actívala."),
+        (PartyErrors.EstablishmentLocationWithoutAddress, "La ubicación no tiene dirección", "Una sede necesita dirección postal: complétala en la ubicación."),
+        (PartyErrors.EstablishmentLocationRequired, "La sede ya tiene ubicación", "Corrige la dirección en su ubicación o elige otra; no vuelve a tener una dirección propia."),
+        (AddressErrors.CountryUnknown, "El país de la dirección no está activo", "Elige un país activo del maestro."),
+        (AddressErrors.PlaceNotFound, "El lugar de la dirección no existe", "Ningún lugar de Geografía tiene ese identificador."),
+        (AddressErrors.PlaceNotActive, "El lugar de la dirección no está activo", "Elige un lugar activo del mismo país."),
+        (AddressErrors.PlaceNotAddressLevel, "El lugar no sirve de dirección", "Elige un lugar del último nivel del país; en el Perú, un distrito."),
+        (AddressErrors.PlaceCountryMismatch, "El lugar es de otro país", "El lugar de geoPlaceId debe ser del país de countryCode."),
+        (AddressErrors.PlaceRequired, "Falta el lugar de la dirección", "El país tiene sus divisiones cargadas: envía geoPlaceId."),
+        (AddressErrors.TextMismatch, "Los textos no son los del lugar", "Con geoPlaceId, los nombres y el código se leen del lugar: no los envíes."),
         (PartyListErrors.FilterRequired, "Falta un filtro", "Indica al menos uno de los filtros de requiredFilters."),
         (PartyListErrors.LimitOutOfRange, "El límite está fuera de rango", "limit va de 1 a maxLimit."),
         (PartyListErrors.RangeExceeded, "El periodo es demasiado largo", "updatedSince no puede ser anterior a maxDays días."),

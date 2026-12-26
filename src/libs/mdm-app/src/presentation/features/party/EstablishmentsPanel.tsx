@@ -12,7 +12,7 @@ import { establishmentRowCommands, type EstablishmentFilter, type EstablishmentR
 import { FILLING_SITE_TEXTS as F } from './filling-site-texts.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
-import { placePath } from '../../mdm-roots.ts';
+import { placePath, siteLocationsPath } from '../../mdm-roots.ts';
 import { SyncStatusTag } from '../../common/SyncStatusTag.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { useFocusRescue } from '../../common/use-focus-rescue.ts';
@@ -170,6 +170,7 @@ function establishmentPairs(establishment: Establishment, kinds: KindNames, { co
     [T.kind, kindName(establishment, kinds)],
     [T.taxCode, establishment.taxEstablishmentCode ?? T.noTaxCode],
     ...(establishment.purposes.length === 0 ? [] : [[T.purposes, purposesText(establishment)] as const]),
+    ...(establishment.location === null ? [] : [[T.registeredSite, <Link key="site" to={siteLocationsPath(establishment.location.code)} className="text-primary underline">{`${establishment.location.code} · ${establishment.location.name}`}</Link>] as const]),
     [T.address, present([address.line1, address.line2]).join(', ')],
     [T.country, countryNameOf(address.countryCode)],
     [T.place, <Location key="place" address={address} />],

@@ -25,6 +25,12 @@ public static class MdmPolicies
     /// <summary>Leer países (<c>geo.read</c> de API-MDM-003).</summary>
     public const string GeographyRead = "mdm.geografia.leer";
 
+    /// <summary>Subir archivos de fuentes oficiales (<c>geo.maintain</c>). Los lugares son de la plataforma: además exige ser el tenant interno (D-069).</summary>
+    public const string GeographyMaintain = "mdm.geografia.mantener";
+
+    /// <summary>Decidir, aprobar o rechazar una importación (<c>geo.approve</c>). También exige ser el tenant interno.</summary>
+    public const string GeographyApprove = "mdm.geografia.aprobar";
+
     /// <summary>Leer la configuración regional por país y las monedas (<c>regional.read</c> de API-MDM-006, D-070).</summary>
     public const string RegionalRead = "mdm.regional.leer";
 
@@ -38,5 +44,11 @@ public static class MdmPolicies
     public const string ServicesRead = "mdm.servicios.leer";
 
     /// <summary>Todas las políticas que se registran.</summary>
-    internal static readonly string[] All = [Tenant, Read, Create, Update, Lifecycle, GeographyRead, RegionalRead, RegionalApprove, ServicesRead];
+    internal static readonly string[] All =
+    [
+        Tenant, Read, Create, Update, Lifecycle, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead,
+    ];
+
+    /// <summary>Las que cambian datos de la plataforma: el scope no basta, hay que ser el tenant interno (D-069).</summary>
+    internal static readonly string[] InternalOnly = [GeographyMaintain, GeographyApprove, RegionalApprove];
 }

@@ -137,6 +137,82 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.ToTable("tenant", "mdm");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AddressFormatFieldRecord", b =>
+                {
+                    b.Property<Guid>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("FieldId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("IsRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Label")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<byte>("LineNumber")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("Position")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("CountryId", "FieldId")
+                        .HasName("PK_AddressFormatFields");
+
+                    b.HasIndex("CountryId", "LineNumber", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("UX_AddressFormatFields_CountryId_Line_Position");
+
+                    b.ToTable("AddressFormatFields", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_AddressFormatFields_FieldId", "[FieldId] IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_AddressFormatFields_LineNumber", "[LineNumber] >= 1 AND [Position] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AddressFormatRecord", b =>
+                {
+                    b.Property<Guid>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CountryId")
+                        .HasName("PK_AddressFormats");
+
+                    b.ToTable("AddressFormats", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_AddressFormats_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AuditEntryRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -234,6 +310,115 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.ToTable("BranchLifecycleEntries", "mdm", t =>
                         {
                             t.HasCheckConstraint("CK_BranchLifecycleEntries_EpisodeId", "[EpisodeId] IN (1, 2, 3, 4)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CodeSchemeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AppliesToAdministrativeDivision")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AppliesToCountry")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AppliesToLocality")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AppliesToTradeLocation")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Authority")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid?>("CountryPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("DefaultSourceLicenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsCanonical")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("MaxLength")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<byte>("PrefixRuleId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ValuePattern")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_CodeSchemes");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CodeSchemes_Code");
+
+                    b.HasIndex("CountryPlaceId");
+
+                    b.HasIndex("DefaultSourceLicenseId");
+
+                    b.ToTable("CodeSchemes", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_CodeSchemes_AppliesTo", "[AppliesToCountry] = 1 OR [AppliesToAdministrativeDivision] = 1 OR [AppliesToLocality] = 1 OR [AppliesToTradeLocation] = 1");
+
+                            t.HasCheckConstraint("CK_CodeSchemes_MaxLength", "[MaxLength] BETWEEN 1 AND 35");
+
+                            t.HasCheckConstraint("CK_CodeSchemes_PrefixRuleId", "[PrefixRuleId] IN (0, 1, 2)");
+
+                            t.HasCheckConstraint("CK_CodeSchemes_Version", "[Version] >= 1");
                         });
                 });
 
@@ -450,6 +635,126 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.ToTable("CountrySettingsTimeZones", "mdm_regional");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryTerritorialLevelRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("CanonicalLabel")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .IsUnicode(false)
+                        .HasColumnType("char(4)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("CanonicalSchemeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsAddressLevel")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("LevelOrder")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("LocalLabel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id")
+                        .HasName("PK_CountryTerritorialLevels");
+
+                    b.HasIndex("CanonicalSchemeId");
+
+                    b.HasIndex("CountryId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CountryTerritorialLevels_CountryId_AddressLevel")
+                        .HasFilter("[IsAddressLevel] = 1");
+
+                    b.HasIndex("CountryId", "LevelOrder")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CountryTerritorialLevels_CountryId_LevelOrder");
+
+                    b.ToTable("CountryTerritorialLevels", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_CountryTerritorialLevels_CanonicalLabel", "[CanonicalLabel] = CONCAT('ADM', [LevelOrder])");
+
+                            t.HasCheckConstraint("CK_CountryTerritorialLevels_LevelOrder", "[LevelOrder] BETWEEN 1 AND 6");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryTerritorialSchemaRecord", b =>
+                {
+                    b.Property<Guid>("CountryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PostalCodePattern")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("UsesPostalCode")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CountryId")
+                        .HasName("PK_CountryTerritorialSchemas");
+
+                    b.ToTable("CountryTerritorialSchemas", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_CountryTerritorialSchemas_PostalPattern", "[UsesPostalCode] = 0 OR [PostalCodePattern] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_CountryTerritorialSchemas_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CurrencyRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -607,7 +912,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AddressCountryCode")
-                        .IsRequired()
                         .HasMaxLength(2)
                         .IsUnicode(false)
                         .HasColumnType("char(2)")
@@ -615,7 +919,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .UseCollation("Latin1_General_100_BIN2");
 
                     b.Property<string>("AddressLine1")
-                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
@@ -626,6 +929,10 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<string>("AddressReference")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("AdministrativeAreaText")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateTimeOffset?>("ClosedAt")
                         .HasColumnType("datetimeoffset(3)");
@@ -640,13 +947,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasColumnType("nvarchar(100)")
                         .UseCollation("Latin1_General_100_CI_AS");
 
-                    b.Property<string>("Department")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("District")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
+                    b.Property<Guid?>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -664,6 +966,13 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasColumnType("varchar(50)")
                         .UseCollation("Latin1_General_100_BIN2");
 
+                    b.Property<string>("LocalityText")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -677,10 +986,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("Province")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
                     b.Property<string>("TaxEstablishmentCode")
                         .HasMaxLength(4)
                         .IsUnicode(false)
@@ -690,14 +995,11 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Ubigeo")
-                        .HasMaxLength(6)
-                        .IsUnicode(false)
-                        .HasColumnType("char(6)")
-                        .IsFixedLength();
-
                     b.HasKey("Id")
                         .HasName("PK_Establishments");
+
+                    b.HasIndex("GeoPlaceId")
+                        .HasDatabaseName("IX_Establishments_GeoPlaceId");
 
                     b.HasIndex("KindCode")
                         .HasDatabaseName("IX_Establishments_KindCode");
@@ -711,12 +1013,299 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .IsUnique()
                         .HasDatabaseName("UX_Establishments_PartyId_Code");
 
+                    b.HasIndex("TenantId", "LocationId")
+                        .HasDatabaseName("IX_Establishments_TenantId_LocationId");
+
                     b.HasIndex("TenantId", "PartyId")
                         .HasDatabaseName("IX_Establishments_TenantId_PartyId");
 
                     b.ToTable("Establishments", "mdm", t =>
                         {
+                            t.HasCheckConstraint("CK_Establishments_AddressText", "[GeoPlaceId] IS NULL OR ([LocalityText] IS NULL AND [AdministrativeAreaText] IS NULL)");
+
                             t.HasCheckConstraint("CK_Establishments_Closure", "([IsClosed] = 0 AND [ClosedAt] IS NULL AND [ClosedBy] IS NULL) OR ([IsClosed] = 1 AND [ClosedAt] IS NOT NULL AND [IsActive] = 0)");
+
+                            t.HasCheckConstraint("CK_Establishments_Location", "([LocationId] IS NULL AND [AddressLine1] IS NOT NULL AND [AddressCountryCode] IS NOT NULL) OR ([LocationId] IS NOT NULL AND [AddressLine1] IS NULL AND [AddressLine2] IS NULL AND [AddressCountryCode] IS NULL AND [GeoPlaceId] IS NULL AND [LocalityText] IS NULL AND [AdministrativeAreaText] IS NULL AND [PostalCode] IS NULL AND [AddressReference] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceNameRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsPreferred")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("KindId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("LanguageCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(8)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("SourceLicenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id")
+                        .HasName("PK_GeoPlaceNames");
+
+                    b.HasIndex("GeoPlaceId")
+                        .HasDatabaseName("IX_GeoPlaceNames_GeoPlaceId");
+
+                    b.HasIndex("NormalizedName")
+                        .HasDatabaseName("IX_GeoPlaceNames_NormalizedName");
+
+                    SqlServerIndexBuilderExtensions.IncludeProperties(b.HasIndex("NormalizedName"), new[] { "GeoPlaceId", "ValidFrom", "ValidTo" });
+
+                    b.HasIndex("SourceLicenseId");
+
+                    b.HasIndex("GeoPlaceId", "LanguageCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GeoPlaceNames_GeoPlaceId_Language_Official_Open")
+                        .HasFilter("[KindId] = 1 AND [ValidTo] IS NULL");
+
+                    b.HasIndex("GeoPlaceId", "LanguageCode", "KindId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GeoPlaceNames_Place_Lang_Kind_Name_Open")
+                        .HasFilter("[ValidTo] IS NULL");
+
+                    b.ToTable("GeoPlaceNames", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_GeoPlaceNames_KindId", "[KindId] IN (1, 2, 3, 4, 5, 6)");
+
+                            t.HasCheckConstraint("CK_GeoPlaceNames_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<Guid>("CountryPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("Depth")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("IataCode")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("char(3)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<byte?>("LevelOrder")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("OfficialName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<Guid?>("ParentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(400)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("PathSegment")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte?>("PointPrecisionId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("PointSourceLicenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PointSourceVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte?>("TradeOriginId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("TypeId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateOnly?>("UneceStatusDate")
+                        .HasColumnType("date");
+
+                    b.Property<byte?>("UneceStatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_GeoPlaces");
+
+                    b.HasIndex("NormalizedName")
+                        .HasDatabaseName("IX_GeoPlaces_NormalizedName");
+
+                    b.HasIndex("Path")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GeoPlaces_Path");
+
+                    b.HasIndex("PathSegment")
+                        .HasDatabaseName("IX_GeoPlaces_TradeLocations")
+                        .HasFilter("[TypeId] = 4");
+
+                    b.HasIndex("PointSourceLicenseId");
+
+                    b.HasIndex("ParentId", "PathSegment")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GeoPlaces_ParentId_PathSegment")
+                        .HasFilter("[ParentId] IS NOT NULL");
+
+                    b.HasIndex("CountryPlaceId", "TypeId", "LevelOrder", "StatusId")
+                        .HasDatabaseName("IX_GeoPlaces_Country_Type_Level_Status");
+
+                    b.ToTable("GeoPlaces", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_GeoPlaces_CountrySelf", "[TypeId] <> 1 OR [CountryPlaceId] = [Id]");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_HistoricalValidTo", "[StatusId] <> 3 OR [ValidTo] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_LevelOrder", "([TypeId] = 1 AND [LevelOrder] = 0) OR ([TypeId] = 2 AND [LevelOrder] BETWEEN 1 AND 6) OR ([TypeId] IN (3, 4) AND [LevelOrder] IS NULL)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_ParentRoot", "([TypeId] = 1 AND [ParentId] IS NULL) OR ([TypeId] <> 1 AND [ParentId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_Point", "([Latitude] IS NULL AND [Longitude] IS NULL AND [PointPrecisionId] IS NULL AND [PointSourceLicenseId] IS NULL) OR ([Latitude] IS NOT NULL AND [Longitude] IS NOT NULL AND [Latitude] BETWEEN -90 AND 90 AND [Longitude] BETWEEN -180 AND 180 AND [PointPrecisionId] IS NOT NULL AND [PointSourceLicenseId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_StatusId", "[StatusId] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_Trade", "([TypeId] = 4 AND [UneceStatusId] IS NOT NULL AND [TradeOriginId] IS NOT NULL) OR ([TypeId] <> 4 AND [UneceStatusId] IS NULL AND [UneceStatusDate] IS NULL AND [IataCode] IS NULL AND [TradeOriginId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_TradeOriginId", "[TradeOriginId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_TypeId", "[TypeId] IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_UneceStatusId", "[UneceStatusId] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
+
+                            t.HasCheckConstraint("CK_GeoPlaces_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceSuccessorRecord", b =>
+                {
+                    b.Property<Guid>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SuccessorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("GeoPlaceId", "SuccessorId")
+                        .HasName("PK_GeoPlaceSuccessors");
+
+                    b.HasIndex("SuccessorId");
+
+                    b.ToTable("GeoPlaceSuccessors", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_GeoPlaceSuccessors_Other", "[SuccessorId] <> [GeoPlaceId]");
                         });
                 });
 
@@ -815,6 +1404,629 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                             t.HasCheckConstraint("CK_IdentifierSchemes_Version", "[Version] >= 1");
                         });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ImportBatchRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("AddedCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("AppliedCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ChangedCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly>("DataCutoffDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("ErrorCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<byte[]>("FileSha256")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<long>("FileSizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("FormatId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("PendingDecisionCount")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RemovedCount")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SourceLicenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceVersion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("SuccessionCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UploadedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ImportBatches");
+
+                    b.HasIndex("SourceLicenseId", "FileSha256")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ImportBatches_Source_Sha256_Open")
+                        .HasFilter("[StatusId] <> 4 AND [StatusId] <> 9");
+
+                    b.HasIndex("StatusId", "UploadedAt")
+                        .HasDatabaseName("IX_ImportBatches_StatusId_UploadedAt");
+
+                    b.ToTable("ImportBatches", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_ImportBatches_DecidedBy", "[DecidedBy] IS NULL OR [DecidedBy] <> [UploadedBy]");
+
+                            t.HasCheckConstraint("CK_ImportBatches_FormatId", "[FormatId] IN (1, 2, 3, 4, 5, 6)");
+
+                            t.HasCheckConstraint("CK_ImportBatches_PendingDecisionCount", "[PendingDecisionCount] >= 0");
+
+                            t.HasCheckConstraint("CK_ImportBatches_StatusId", "[StatusId] IN (1, 2, 3, 4, 5, 6, 7, 8, 9)");
+
+                            t.HasCheckConstraint("CK_ImportBatches_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ImportDiffRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("After")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ApplyError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte>("ApplyStatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long?>("BaselineVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Before")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CodeValue")
+                        .HasMaxLength(35)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(35)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte?>("DecisionId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("ImportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("KindId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Published")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RequiresDecision")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("TargetPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ImportDiffs");
+
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("Id"), false);
+
+                    b.HasIndex("TargetPlaceId");
+
+                    b.HasIndex("ImportId", "KindId", "LineNumber")
+                        .HasDatabaseName("IX_ImportDiffs_ImportId_KindId");
+
+                    b.HasIndex("ImportId", "LineNumber", "Id")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ImportDiffs_ImportId_Line");
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("ImportId", "LineNumber", "Id"));
+
+                    b.ToTable("ImportDiffs", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_ImportDiffs_ApplyStatusId", "[ApplyStatusId] IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_ImportDiffs_DecisionId", "[DecisionId] IS NULL OR [DecisionId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ImportDiffs_KindId", "[KindId] IN (1, 2, 3, 4, 5)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ImportFileRecord", b =>
+                {
+                    b.Property<Guid>("ImportId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Content")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("ImportId")
+                        .HasName("PK_ImportFiles");
+
+                    b.ToTable("ImportFiles", "mdm_geo");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.LocationIdentifierRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ExternalSystemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("LocationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Scheme")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("Id")
+                        .HasName("PK_LocationIdentifiers");
+
+                    b.HasIndex("TenantId", "LocationId")
+                        .HasDatabaseName("IX_LocationIdentifiers_TenantId_LocationId");
+
+                    b.HasIndex("TenantId", "Scheme", "Value", "ExternalSystemId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_LocationIdentifiers_TenantId_Key")
+                        .HasFilter("[ValidTo] IS NULL");
+
+                    b.ToTable("LocationIdentifiers", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_LocationIdentifiers_ExternalSystem", "([Scheme] = 'ERP' AND [ExternalSystemId] IS NOT NULL) OR ([Scheme] <> 'ERP' AND [ExternalSystemId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_LocationIdentifiers_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.LocationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AddressLine1")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("AddressLine2")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("AddressReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("AdministrativeAreaText")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("ElevationMeters")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<Guid?>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 7)
+                        .HasColumnType("decimal(9,7)");
+
+                    b.Property<string>("LocalityText")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(10, 7)
+                        .HasColumnType("decimal(10,7)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<Guid?>("ParentLocationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("PointCapturedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<byte?>("PointPrecisionId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("PointSourceCode")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte?>("PointSourceId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TypeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Locations");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("AK_Locations_TenantId_Id");
+
+                    b.HasIndex("GeoPlaceId")
+                        .HasDatabaseName("IX_Locations_GeoPlaceId");
+
+                    b.HasIndex("PointSourceCode")
+                        .HasDatabaseName("IX_Locations_PointSourceCode");
+
+                    b.HasIndex("TypeCode")
+                        .HasDatabaseName("IX_Locations_TypeCode");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Locations_TenantId_Code");
+
+                    b.HasIndex("TenantId", "GeoPlaceId")
+                        .HasDatabaseName("IX_Locations_TenantId_GeoPlaceId");
+
+                    b.HasIndex("TenantId", "ParentLocationId")
+                        .HasDatabaseName("IX_Locations_TenantId_ParentLocationId");
+
+                    b.HasIndex("TenantId", "Latitude", "Longitude")
+                        .HasDatabaseName("IX_Locations_TenantId_Point");
+
+                    b.ToTable("Locations", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_Locations_AddressText", "[GeoPlaceId] IS NULL OR ([LocalityText] IS NULL AND [AdministrativeAreaText] IS NULL)");
+
+                            t.HasCheckConstraint("CK_Locations_Parent", "[ParentLocationId] IS NULL OR [ParentLocationId] <> [Id]");
+
+                            t.HasCheckConstraint("CK_Locations_Point", "([Latitude] IS NULL AND [Longitude] IS NULL AND [ElevationMeters] IS NULL AND [PointPrecisionId] IS NULL AND [PointSourceId] IS NULL AND [PointSourceCode] IS NULL AND [PointCapturedAt] IS NULL) OR ([Latitude] BETWEEN -90 AND 90 AND [Longitude] BETWEEN -180 AND 180 AND [Longitude] IS NOT NULL AND [PointCapturedAt] IS NOT NULL AND [PointPrecisionId] IS NOT NULL AND [PointPrecisionId] IN (1, 2, 3, 4) AND [PointSourceId] IS NOT NULL AND [PointSourceId] IN (1, 2, 3, 4) AND (([PointSourceId] = 4 AND [PointSourceCode] IS NOT NULL) OR ([PointSourceId] <> 4 AND [PointSourceCode] IS NULL)))");
+
+                            t.HasCheckConstraint("CK_Locations_Position", "[GeoPlaceId] IS NOT NULL OR [AddressLine1] IS NOT NULL OR [Latitude] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_Locations_StatusId", "[StatusId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_Locations_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+
+                            t.HasCheckConstraint("CK_Locations_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.LocationTypeRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Code")
+                        .HasName("PK_LocationTypes");
+
+                    b.ToTable("LocationTypes", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_LocationTypes_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.OfficialCodeRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SchemeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SourceLicenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(35)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("Id")
+                        .HasName("PK_OfficialCodes");
+
+                    b.HasIndex("GeoPlaceId")
+                        .HasDatabaseName("IX_OfficialCodes_GeoPlaceId");
+
+                    b.HasIndex("SourceLicenseId");
+
+                    b.HasIndex("Value")
+                        .HasDatabaseName("IX_OfficialCodes_Value");
+
+                    b.HasIndex("GeoPlaceId", "SchemeId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OfficialCodes_GeoPlaceId_SchemeId_Open")
+                        .HasFilter("[ValidTo] IS NULL");
+
+                    b.HasIndex("SchemeId", "Value")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OfficialCodes_SchemeId_Value");
+
+                    b.ToTable("OfficialCodes", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_OfficialCodes_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.OutboxMessageRecord", b =>
+                {
+                    b.Property<long>("Position")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Position"));
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("Stream")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.HasKey("Position")
+                        .HasName("PK_OutboxMessages");
+
+                    b.HasIndex("Position")
+                        .HasDatabaseName("IX_OutboxMessages_Pending")
+                        .HasFilter("[PublishedAt] IS NULL");
+
+                    b.HasIndex("Stream", "Key")
+                        .HasDatabaseName("IX_OutboxMessages_Stream_Key");
+
+                    b.ToTable("OutboxMessages", "mdm");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyClassificationRecord", b =>
@@ -1214,6 +2426,378 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PostalZonePlaceRecord", b =>
+                {
+                    b.Property<Guid>("PostalZoneId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PostalZoneId", "GeoPlaceId")
+                        .HasName("PK_PostalZonePlaces");
+
+                    b.HasIndex("GeoPlaceId")
+                        .HasDatabaseName("IX_PostalZonePlaces_GeoPlaceId");
+
+                    b.ToTable("PostalZonePlaces", "mdm_geo");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PostalZoneRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("CountryPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("SourceLicenseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_PostalZones");
+
+                    b.HasIndex("SourceLicenseId");
+
+                    b.HasIndex("Code", "Id")
+                        .HasDatabaseName("IX_PostalZones_Code");
+
+                    b.HasIndex("CountryPlaceId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PostalZones_Country_Code_Open")
+                        .HasFilter("[ValidTo] IS NULL");
+
+                    b.ToTable("PostalZones", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_PostalZones_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
+
+                            t.HasCheckConstraint("CK_PostalZones_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AttributionText")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Authority")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly?>("ConfirmedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EvidenceRef")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("LicenseName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("LicenseUrl")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<bool>("PermitsStorage")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("RedistributionId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_SourceLicenses");
+
+                    b.HasAlternateKey("Code")
+                        .HasName("AK_SourceLicenses_Code");
+
+                    b.ToTable("SourceLicenses", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_SourceLicenses_Evidence", "[RedistributionId] = 1 OR ([ConfirmedOn] IS NOT NULL AND [EvidenceRef] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SourceLicenses_RedistributionId", "[RedistributionId] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_SourceLicenses_Storage", "[PermitsStorage] = 0 OR ([ConfirmedOn] IS NOT NULL AND [EvidenceRef] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SourceLicenses_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionAddressReviewRecord", b =>
+                {
+                    b.Property<Guid>("SuccessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("DecisionId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("OwnerTypeId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("ResolvedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("ResolvedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("TargetPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("SuccessionId", "OwnerId")
+                        .HasName("PK_SuccessionAddressReviews");
+
+                    b.HasIndex("TargetPlaceId");
+
+                    b.HasIndex("TenantId")
+                        .HasDatabaseName("IX_SuccessionAddressReviews_TenantId");
+
+                    b.ToTable("SuccessionAddressReviews", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_SuccessionAddressReviews_Decision", "([DecisionId] = 1 AND [TargetPlaceId] IS NOT NULL) OR ([DecisionId] = 2 AND [TargetPlaceId] IS NULL)");
+
+                            t.HasCheckConstraint("CK_SuccessionAddressReviews_OwnerTypeId", "[OwnerTypeId] IN (1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionParticipantRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("AppliedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<byte>("Attempts")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool?>("ContinuesAfter")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("FailedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("FailureReason")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NewCodeValue")
+                        .HasMaxLength(35)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(35)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("NewOfficialName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<Guid?>("NewParentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("NewSchemeCode")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("Position")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("RoleId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("SuccessionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id")
+                        .HasName("PK_SuccessionParticipants");
+
+                    b.HasIndex("GeoPlaceId")
+                        .HasDatabaseName("IX_SuccessionParticipants_GeoPlaceId");
+
+                    b.HasIndex("NewParentId");
+
+                    b.HasIndex("SuccessionId", "GeoPlaceId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SuccessionParticipants_SuccessionId_GeoPlaceId");
+
+                    b.ToTable("SuccessionParticipants", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_SuccessionParticipants_Applied", "[AppliedAt] IS NULL OR [FailedAt] IS NULL");
+
+                            t.HasCheckConstraint("CK_SuccessionParticipants_Continues", "([RoleId] = 1 AND [ContinuesAfter] IS NOT NULL) OR ([RoleId] <> 1 AND [ContinuesAfter] IS NULL)");
+
+                            t.HasCheckConstraint("CK_SuccessionParticipants_NewCode", "([NewSchemeCode] IS NULL AND [NewCodeValue] IS NULL) OR ([NewSchemeCode] IS NOT NULL AND [NewCodeValue] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SuccessionParticipants_RoleId", "[RoleId] IN (1, 2, 3)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("DecidedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly>("EffectiveOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("LegalAct")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset>("ProposedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("ProposedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("TypeId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Successions");
+
+                    b.HasIndex("EffectiveOn", "Id")
+                        .HasDatabaseName("IX_Successions_EffectiveOn");
+
+                    b.HasIndex("StatusId", "EffectiveOn", "Id")
+                        .HasDatabaseName("IX_Successions_StatusId_EffectiveOn");
+
+                    b.ToTable("Successions", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_Successions_DecidedBy", "[DecidedBy] IS NULL OR [DecidedBy] <> [ProposedBy]");
+
+                            t.HasCheckConstraint("CK_Successions_Decision", "([StatusId] = 1 AND [DecidedAt] IS NULL AND [DecidedBy] IS NULL) OR ([StatusId] <> 1 AND [DecidedAt] IS NOT NULL AND [DecidedBy] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Successions_StatusId", "[StatusId] IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_Successions_TypeId", "[TypeId] IN (1, 2, 3, 4, 5, 6)");
+
+                            t.HasCheckConstraint("CK_Successions_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1371,6 +2955,30 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TradeLocationFunctionRecord", b =>
+                {
+                    b.Property<Guid>("GeoPlaceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("FunctionCode")
+                        .HasMaxLength(1)
+                        .IsUnicode(false)
+                        .HasColumnType("char(1)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("GeoPlaceId", "FunctionCode")
+                        .HasName("PK_TradeLocationFunctions");
+
+                    b.HasIndex("FunctionCode")
+                        .HasDatabaseName("IX_TradeLocationFunctions_FunctionCode");
+
+                    b.ToTable("TradeLocationFunctions", "mdm_geo", t =>
+                        {
+                            t.HasCheckConstraint("CK_TradeLocationFunctions_FunctionCode", "[FunctionCode] IN ('0', '1', '2', '3', '4', '5', '6', '7', '8', 'A', 'B')");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.UnitOfMeasureRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1457,6 +3065,26 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AddressFormatFieldRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.AddressFormatRecord", null)
+                        .WithMany("Fields")
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_AddressFormatFields_CountryId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AddressFormatRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CountryRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Mdm.Infrastructure.Persistence.Records.AddressFormatRecord", "CountryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_AddressFormats_CountryId");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.BranchLifecycleEntryRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", null)
@@ -1472,6 +3100,32 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_BranchLifecycleEntries_TenantId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CodeSchemeRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CountryPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_CodeSchemes_CountryPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", null)
+                        .WithMany()
+                        .HasForeignKey("DefaultSourceLicenseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CodeSchemes_DefaultSourceLicenseId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Mdm.Infrastructure.Persistence.Records.CountryRecord", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Countries_Id");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountrySettingsCurrencyRecord", b =>
@@ -1502,6 +3156,35 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_CountrySettingsTimeZones_CountryCode");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryTerritorialLevelRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CodeSchemeRecord", "Scheme")
+                        .WithMany()
+                        .HasForeignKey("CanonicalSchemeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CountryTerritorialLevels_CanonicalSchemeId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CountryTerritorialSchemaRecord", null)
+                        .WithMany("Levels")
+                        .HasForeignKey("CountryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CountryTerritorialLevels_CountryId");
+
+                    b.Navigation("Scheme");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryTerritorialSchemaRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CountryRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Mdm.Infrastructure.Persistence.Records.CountryTerritorialSchemaRecord", "CountryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_CountryTerritorialSchemas_CountryId");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.EstablishmentPurposeRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", null)
@@ -1514,12 +3197,25 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", b =>
                 {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Establishments_GeoPlaceId");
+
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.EstablishmentKindRecord", null)
                         .WithMany()
                         .HasForeignKey("KindCode")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Establishments_KindCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.LocationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LocationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Establishments_LocationId");
 
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
                         .WithMany("Establishments")
@@ -1528,6 +3224,181 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Establishments_PartyId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceNameRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany("Names")
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_GeoPlaceNames_GeoPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", "Source")
+                        .WithMany()
+                        .HasForeignKey("SourceLicenseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_GeoPlaceNames_SourceLicenseId");
+
+                    b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CountryPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_GeoPlaces_CountryPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_GeoPlaces_ParentId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", "PointSource")
+                        .WithMany()
+                        .HasForeignKey("PointSourceLicenseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_GeoPlaces_PointSourceLicenseId");
+
+                    b.Navigation("PointSource");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceSuccessorRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany("Successors")
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_GeoPlaceSuccessors_GeoPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SuccessorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_GeoPlaceSuccessors_SuccessorId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ImportBatchRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", "Source")
+                        .WithMany()
+                        .HasForeignKey("SourceLicenseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ImportBatches_SourceLicenseId");
+
+                    b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ImportDiffRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ImportBatchRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ImportId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ImportDiffs_ImportId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TargetPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ImportDiffs_TargetPlaceId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ImportFileRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ImportBatchRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Mdm.Infrastructure.Persistence.Records.ImportFileRecord", "ImportId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ImportFiles_ImportId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.LocationIdentifierRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.LocationRecord", null)
+                        .WithMany("Identifiers")
+                        .HasForeignKey("TenantId", "LocationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_LocationIdentifiers_LocationId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.LocationRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Locations_GeoPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PointSourceCode")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Locations_PointSourceCode");
+
+                    b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .HasPrincipalKey("SsmTenantParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Locations_tenant_TenantId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.LocationTypeRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TypeCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Locations_TypeCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.LocationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ParentLocationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Locations_ParentLocationId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.OfficialCodeRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany("Codes")
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_OfficialCodes_GeoPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.CodeSchemeRecord", "Scheme")
+                        .WithMany()
+                        .HasForeignKey("SchemeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_OfficialCodes_SchemeId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", "Source")
+                        .WithMany()
+                        .HasForeignKey("SourceLicenseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_OfficialCodes_SourceLicenseId");
+
+                    b.Navigation("Scheme");
+
+                    b.Navigation("Source");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyClassificationRecord", b =>
@@ -1612,6 +3483,91 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_PartyRoles_PartyId");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PostalZonePlaceRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PostalZonePlaces_GeoPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PostalZoneRecord", null)
+                        .WithMany("Places")
+                        .HasForeignKey("PostalZoneId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PostalZonePlaces_PostalZoneId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PostalZoneRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CountryPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PostalZones_CountryPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SourceLicenseRecord", "Source")
+                        .WithMany()
+                        .HasForeignKey("SourceLicenseId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PostalZones_SourceLicenseId");
+
+                    b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionAddressReviewRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SuccessionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_SuccessionAddressReviews_SuccessionId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TargetPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_SuccessionAddressReviews_TargetPlaceId");
+
+                    b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .HasPrincipalKey("SsmTenantParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_SuccessionAddressReviews_tenant_TenantId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionParticipantRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_SuccessionParticipants_GeoPlaceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("NewParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_SuccessionParticipants_NewParentId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", "Succession")
+                        .WithMany("Participants")
+                        .HasForeignKey("SuccessionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_SuccessionParticipants_SuccessionId");
+
+                    b.Navigation("Succession");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.TenantRecord", "Tenant")
@@ -1641,6 +3597,21 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_Tenants_tenant_TenantId");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TradeLocationFunctionRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany("Functions")
+                        .HasForeignKey("GeoPlaceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_TradeLocationFunctions_GeoPlaceId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AddressFormatRecord", b =>
+                {
+                    b.Navigation("Fields");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountrySettingsRecord", b =>
                 {
                     b.Navigation("Currencies");
@@ -1648,9 +3619,30 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("TimeZones");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CountryTerritorialSchemaRecord", b =>
+                {
+                    b.Navigation("Levels");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", b =>
                 {
                     b.Navigation("Purposes");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", b =>
+                {
+                    b.Navigation("Codes");
+
+                    b.Navigation("Functions");
+
+                    b.Navigation("Names");
+
+                    b.Navigation("Successors");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.LocationRecord", b =>
+                {
+                    b.Navigation("Identifiers");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyClassificationSchemeRecord", b =>
@@ -1667,6 +3659,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("Identifiers");
 
                     b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PostalZoneRecord", b =>
+                {
+                    b.Navigation("Places");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", b =>
+                {
+                    b.Navigation("Participants");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>

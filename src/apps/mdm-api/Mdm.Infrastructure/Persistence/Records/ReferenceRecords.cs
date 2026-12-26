@@ -25,7 +25,7 @@ public sealed class CurrencyRecord : AuditedRecord, IPlatformRecord
 }
 
 /// <summary>
-/// Fila de <c>mdm_geo.Countries</c>: identidad ISO 3166-1 del país. <c>Id</c> será también el de su lugar cuando exista
+/// Fila de <c>mdm_geo.Countries</c>: identidad ISO 3166-1 del país. <c>Id</c> es también el de su lugar en
 /// <c>GeoPlaces</c> (MD-MDM-003 §5.2).
 /// </summary>
 public sealed class CountryRecord : AuditedRecord, IPlatformRecord

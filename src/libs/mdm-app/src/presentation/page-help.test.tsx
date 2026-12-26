@@ -20,6 +20,7 @@ const OWNER: MdmRole = 'RESPONSABLE_MDM';
 /** Cada pantalla de primer nivel de MDM: su ruta en `MdmRoutes`, una dirección real, su título y su ayuda. */
 const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: string, help: MdmHelpScreen]> = [
   ['socios-de-negocio', '/mdm/socios-de-negocio', 'Socios de negocio', 'organizations'],
+  ['sitios', '/mdm/sitios', 'Sitios', 'siteLocations'],
   ['tipos-de-rol', '/mdm/tipos-de-rol', 'Tipos de rol', 'roleTypes'],
   ['sistemas-externos', '/mdm/sistemas-externos', 'Sistemas', 'externalSystems'],
   ['tipos-de-documento', '/mdm/tipos-de-documento', 'Tipos de documento', 'identifierSchemes'],
@@ -40,6 +41,8 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['naves', '/mdm/naves', 'Naves', 'vessels'],
   ['productos', '/mdm/productos', 'Productos', 'products'],
   ['geografia', '/mdm/geografia', 'Geografía', 'geography'],
+  ['geografia/sucesiones', '/mdm/geografia/sucesiones', 'Sucesiones', 'successions'],
+  ['geografia/zonas-postales', '/mdm/geografia/zonas-postales', 'Zonas postales', 'postalZones'],
   ['geografia/esquemas-de-codigo', '/mdm/geografia/esquemas-de-codigo', 'Esquemas de código', 'codeSchemes'],
   ['geografia/fuentes', '/mdm/geografia/fuentes', 'Fuentes y licencias', 'geoSources'],
   ['puertos', '/mdm/puertos', 'Puertos', 'ports'],
@@ -65,6 +68,7 @@ const WITHOUT_HELP: Readonly<Record<string, string>> = {
   'servicios/:serviceId/:tab': 'ficha; cada pestaña lleva su SectionHelp',
   'geografia/paises/:countryCode': 'ficha del país; la ayuda está en Geografía',
   'geografia/lugares/:placeId': 'ficha del lugar; la ayuda está en Geografía',
+  'geografia/sucesiones/:successionId': 'revisión de una sucesión; la ayuda está en Sucesiones',
   'geografia/esquemas-de-codigo/:schemeCode': 'ficha del esquema; la ayuda está en Esquemas de código',
   'geografia/fuentes/:sourceCode': 'ficha de la fuente; la ayuda está en Fuentes y licencias',
   'puertos/importaciones/:importId': 'revisión de una importación; la ayuda está en Importaciones',

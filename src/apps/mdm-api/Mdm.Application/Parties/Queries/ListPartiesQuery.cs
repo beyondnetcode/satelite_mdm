@@ -1,8 +1,5 @@
 namespace Mdm.Application.Parties.Queries;
 
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
 using Mdm.Application.Parties.Abstractions;
@@ -86,7 +83,7 @@ internal sealed class ListPartiesQueryHandler(IPartyReadStore store, TimeProvide
             return Result<PartyPageDto>.Failure(error);
         }
 
-        var filter = PartyListRules.ToFilter(request, PartyClock.Today(clock));
+        var filter = PartyListRules.ToFilter(request, BusinessClock.Today(clock));
         return request.ByOffset
             ? await ByOffsetAsync(request, filter, cancellationToken).ConfigureAwait(false)
             : await ByCursorAsync(request, filter, cancellationToken).ConfigureAwait(false);
@@ -245,49 +242,27 @@ internal static class PartyListRules
     }
 }
 
-/// <summary>
-/// Cursor opaco (ADR-0261): base64url de <c>{v, k, f}</c>, con la última posición y la huella de los filtros. Uno ilegible, de otra
-/// versión o de otra consulta no vale.
-/// </summary>
+/// <summary>Cursor de P-01: la última posición del listado (ADR-0261).</summary>
 internal static class PartyCursor
 {
-    private const int Version = 1;
-
-    private sealed record Payload(int V, PartyPosition? K, string F);
-
-    public static string Write(PartyPosition last, string fingerprint) =>
-        Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Payload(Version, last, fingerprint)))
-            .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+    public static string Write(PartyPosition last, string fingerprint) => OpaqueCursor.Write(last, fingerprint);
 
 #pragma warning disable S107 // El cursor, contra qué se comprueba y lo leído.
     public static bool TryRead(string cursor, string fingerprint, PartySort sort, out PartyPosition? position)
 #pragma warning restore S107
     {
-        position = null;
-        try
+        position = OpaqueCursor.Read<PartyPosition>(cursor, fingerprint);
+        if (position?.Key is { } key && IsKeyOf(key, sort))
         {
-            var base64 = cursor.Replace('-', '+').Replace('_', '/');
-            var payload = JsonSerializer.Deserialize<Payload>(Convert.FromBase64String(base64.PadRight((base64.Length + 3) / 4 * 4, '=')));
-            if (payload is not { V: Version, K.Key: not null } || payload.F != fingerprint || !IsKeyOf(payload.K.Key, sort))
-            {
-                return false;
-            }
-
-            position = payload.K;
             return true;
         }
-        catch (Exception ex) when (ex is FormatException or JsonException)
-        {
-            return false;
-        }
+
+        position = null;
+        return false;
     }
 
     /// <summary>Todo lo que filtra u ordena; no lo que pagina.</summary>
-    public static string FingerprintOf(ListPartiesQuery query)
-    {
-        var filters = JsonSerializer.Serialize(query with { Limit = null, Cursor = null });
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(filters)))[..16];
-    }
+    public static string FingerprintOf(ListPartiesQuery query) => OpaqueCursor.FingerprintOf(query with { Limit = null, Cursor = null });
 
     private static bool IsKeyOf(string key, PartySort sort) =>
         sort is PartySort.Code or PartySort.LegalName || PartySortKeys.TryInstant(key, out _);

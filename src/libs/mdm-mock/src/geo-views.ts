@@ -7,6 +7,7 @@ import type {
   PlaceRef,
   PlaceSummary,
   PlaceStatus,
+  SuccessionRef,
   TradeLocationSummary,
   TerritorialSchema,
   LicenseInfo,
@@ -71,6 +72,24 @@ function codeAt(place: GeoPlaceRecord, asOf: string): OfficialCode | null {
   return place.codes.find((item) => item.schemeCode === place.canonicalCode?.schemeCode && item.value === place.canonicalCode.value && isWithin(item.validFrom, item.validTo, asOf)) ?? null;
 }
 
+export function toPlaceRef(item: GeoPlaceRecord, asOf: string): PlaceRef {
+  return {
+    id: item.id,
+    type: item.type,
+    level: item.level,
+    officialName: nameAt(item, asOf),
+    canonicalCode: item.canonicalCode === null ? null : { ...item.canonicalCode },
+    status: statusAt(item, asOf),
+  };
+}
+
+/** Sucesiones en las que participa el lugar, de la más reciente a la más antigua. */
+function successionsOf(store: MdmMockStore, placeId: string): readonly SuccessionRef[] {
+  return [...store.geoSuccessions.values()]
+    .flatMap((item) => item.participants.filter((participant) => participant.placeId === placeId).map(({ role }) => ({ successionId: item.id, type: item.type, status: item.status, role, effectiveOn: item.effectiveOn })))
+    .toSorted((a, b) => b.effectiveOn.localeCompare(a.effectiveOn));
+}
+
 export function toPlacePath(store: MdmMockStore, place: GeoPlaceRecord, today: string, asOf = today): PlacePath {
   const ancestors = parentChain(store, place);
   const trail = [...ancestors, place];
@@ -92,14 +111,7 @@ export function toPlacePath(store: MdmMockStore, place: GeoPlaceRecord, today: s
     parentId: place.parentId,
     path,
     displayPath,
-    ancestors: ancestors.map((item): PlaceRef => ({
-      id: item.id,
-      type: item.type,
-      level: item.level,
-      officialName: nameAt(item, asOf),
-      canonicalCode: item.canonicalCode === null ? null : { ...item.canonicalCode },
-      status: statusAt(item, asOf),
-    })),
+    ancestors: ancestors.map((item) => toPlaceRef(item, asOf)),
     validFrom: place.validFrom,
     validTo: place.validTo,
     isCurrent: isWithin(place.validFrom, place.validTo, asOf),
@@ -128,7 +140,7 @@ export function toPlace(store: MdmMockStore, place: GeoPlaceRecord, today: strin
     codes: place.codes.map((item) => ({ ...item, source: { ...item.source }, license: { ...item.license }, isCurrent: isWithin(item.validFrom, item.validTo, today) })),
     geoReference: place.geoReference === null ? null : { ...place.geoReference, source: { ...place.geoReference.source }, license: { ...place.geoReference.license } },
     tradeLocation,
-    successions: place.successions.map((item) => ({ ...item })),
+    successions: successionsOf(store, place.id),
     childCount: [...store.geoPlaces.values()].filter((child) => child.parentId === place.id).length,
     license: aggregateLicense(place),
     redactedSchemes: [],

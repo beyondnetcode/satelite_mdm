@@ -157,6 +157,16 @@ export interface OpenEstablishmentRequest extends EstablishmentInput {
   readonly code: string;
 }
 
+/** P-19 con una ubicación registrada (0.35.0, ADR-MDM-003): su dirección es la de la ubicación, nunca las dos. */
+export interface LocatedEstablishmentInput extends Omit<EstablishmentInput, 'address'> {
+  readonly locationId: string;
+}
+
+export type PartyEstablishmentInput = EstablishmentInput | LocatedEstablishmentInput;
+
+/** P-18, con su dirección o con una ubicación. */
+export type OpenPartyEstablishmentRequest = PartyEstablishmentInput & { readonly code: string };
+
 /** R-02. */
 export interface StartRelationshipRequest {
   readonly fromPartyId: string;

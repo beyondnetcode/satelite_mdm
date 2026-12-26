@@ -1,6 +1,7 @@
 using Doukast.Tenancy.Projection;
 using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Common;
+using Mdm.Infrastructure.Messaging;
 using Mdm.Infrastructure.Persistence.Configurations;
 using Mdm.Infrastructure.Persistence.Records;
 
@@ -23,9 +24,13 @@ namespace Mdm.Infrastructure.Persistence;
 /// consumidor de <c>ssm.tenant.state</c>, que trabaja sin tenant de petición. Una petición con tenant no las puede modificar.
 /// <c>Tenants.TenantId</c> es clave foránea a <c>tenant.SsmTenantParentId</c>.</para>
 ///
-/// <para><b>Datos de la plataforma (D-069).</b> Las filas <see cref="IPlatformRecord"/> (monedas, países, configuración
-/// regional y unidades) son iguales para todos los tenants y no llevan filtro. Las protege la autorización: leerlas pide
-/// su scope y cambiarlas, además, ser el tenant interno.</para>
+/// <para><b>Datos de la plataforma (D-069).</b> Las filas <see cref="IPlatformRecord"/> (monedas, países, lugares,
+/// configuración regional y unidades) son iguales para todos los tenants y no llevan filtro. Las protege la autorización: leerlas pide
+/// su scope y cambiarlas, además, ser el tenant interno. El proceso que aplica una importación aprobada no tiene petición: declara
+/// que escribe datos de la plataforma con <see cref="EnablePlatformWrites"/>, y sigue sin poder tocar los de un tenant.</para>
+///
+/// <para><b>Eventos (D-077).</b> Guardar un lugar o una ubicación añade su estado al outbox en la misma transacción
+/// (<see cref="OutboxCapture"/>): ningún camino de escritura puede olvidarlo.</para>
 ///
 /// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> o de
 /// <c>BranchLifecycleEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de llegar al motor. La única excepción
@@ -55,6 +60,7 @@ public sealed class MdmDbContext : DbContext
     public const string TenantFilter = "Tenant";
 
     private readonly ITenantContext? _tenantContext;
+    private bool _writesPlatform;
 
     /// <summary>Sin contexto de tenant: el filtro no deja ver ninguna fila y no se puede guardar (diseño y modelo).</summary>
     public MdmDbContext(DbContextOptions<MdmDbContext> options)
@@ -81,6 +87,22 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<CountryRecord> Countries => Set<CountryRecord>();
 
+    public DbSet<GeoPlaceRecord> GeoPlaces => Set<GeoPlaceRecord>();
+
+    public DbSet<GeoPlaceNameRecord> GeoPlaceNames => Set<GeoPlaceNameRecord>();
+
+    public DbSet<OfficialCodeRecord> OfficialCodes => Set<OfficialCodeRecord>();
+
+    public DbSet<CodeSchemeRecord> CodeSchemes => Set<CodeSchemeRecord>();
+
+    public DbSet<SourceLicenseRecord> SourceLicenses => Set<SourceLicenseRecord>();
+
+    public DbSet<CountryTerritorialSchemaRecord> CountryTerritorialSchemas => Set<CountryTerritorialSchemaRecord>();
+
+    public DbSet<CountryTerritorialLevelRecord> CountryTerritorialLevels => Set<CountryTerritorialLevelRecord>();
+
+    public DbSet<AddressFormatRecord> AddressFormats => Set<AddressFormatRecord>();
+
     public DbSet<CountrySettingsRecord> CountrySettings => Set<CountrySettingsRecord>();
 
     public DbSet<UnitOfMeasureRecord> UnitsOfMeasure => Set<UnitOfMeasureRecord>();
@@ -105,21 +127,48 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<EstablishmentKindRecord> EstablishmentKinds => Set<EstablishmentKindRecord>();
 
+    public DbSet<LocationRecord> Locations => Set<LocationRecord>();
+
+    public DbSet<LocationIdentifierRecord> LocationIdentifiers => Set<LocationIdentifierRecord>();
+
+    public DbSet<LocationTypeRecord> LocationTypes => Set<LocationTypeRecord>();
+
+    public DbSet<ImportBatchRecord> ImportBatches => Set<ImportBatchRecord>();
+
+    public DbSet<ImportFileRecord> ImportFiles => Set<ImportFileRecord>();
+
+    public DbSet<ImportDiffRecord> ImportDiffs => Set<ImportDiffRecord>();
+
+    public DbSet<SuccessionRecord> Successions => Set<SuccessionRecord>();
+
+    public DbSet<SuccessionParticipantRecord> SuccessionParticipants => Set<SuccessionParticipantRecord>();
+
+    public DbSet<SuccessionAddressReviewRecord> SuccessionAddressReviews => Set<SuccessionAddressReviewRecord>();
+
+    public DbSet<PostalZoneRecord> PostalZones => Set<PostalZoneRecord>();
+
+    public DbSet<OutboxMessageRecord> OutboxMessages => Set<OutboxMessageRecord>();
+
     /// <summary>
     /// Tenant de la petición para el filtro global; <see cref="Guid.Empty"/> si no hay. EF lo evalúa por
     /// consulta y por instancia del contexto, como parámetro.
     /// </summary>
     internal Guid CurrentTenantId => _tenantContext?.TenantId ?? Guid.Empty;
 
+    /// <summary>Deja escribir las filas <see cref="IPlatformRecord"/> sin tenant de petición: solo para los procesos de fondo de la plataforma.</summary>
+    internal void EnablePlatformWrites() => _writesPlatform = true;
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         GuardTenantAndAppendOnly();
+        OutboxCapture.Append(this);
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         GuardTenantAndAppendOnly();
+        OutboxCapture.Append(this);
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
@@ -138,7 +187,10 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<CountrySettingsTimeZoneRecord>(new CountrySettingsConfiguration());
         modelBuilder.ApplyConfiguration(new UnitOfMeasureConfiguration());
         modelBuilder.ApplyTenantProjection(Schema);
+        ConfigureGeography(modelBuilder);
+        ConfigureLocations(modelBuilder);
         ConfigureParties(modelBuilder);
+        modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
 
         // D-033: la organización solo existe para un tenant que la suite conoce. Sin borrado en cascada: la proyección
         // de un tenant eliminado se queda con estado DELETED, y sus datos los borra SqlServerTenantDataEraser.
@@ -155,6 +207,52 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(TenantFilter, b => b.Tenant!.TenantId == CurrentTenantId);
         modelBuilder.Entity<BranchLifecycleEntryRecord>().HasQueryFilter(TenantFilter, e => Tenants.Any(t => t.Id == e.TenantId));
         modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(TenantFilter, a => a.TenantId == CurrentTenantId);
+        modelBuilder.Entity<OutboxMessageRecord>().HasQueryFilter(TenantFilter, m => m.TenantId == CurrentTenantId);
+    }
+
+    /// <summary>Lugares, nombres, códigos y escaleras de cada país (D-075): de la plataforma, sin tenant.</summary>
+    private void ConfigureGeography(ModelBuilder modelBuilder)
+    {
+        var places = new GeoPlaceConfiguration();
+        modelBuilder.ApplyConfiguration<GeoPlaceRecord>(places);
+        modelBuilder.ApplyConfiguration<TradeLocationFunctionRecord>(places);
+        modelBuilder.ApplyConfiguration<GeoPlaceNameRecord>(places);
+        modelBuilder.ApplyConfiguration<OfficialCodeRecord>(places);
+        var catalogs = new GeographyCatalogConfiguration();
+        modelBuilder.ApplyConfiguration<CodeSchemeRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<SourceLicenseRecord>(catalogs);
+        var schemas = new TerritorialSchemaConfiguration();
+        modelBuilder.ApplyConfiguration<CountryTerritorialSchemaRecord>(schemas);
+        modelBuilder.ApplyConfiguration<CountryTerritorialLevelRecord>(schemas);
+        var formats = new AddressFormatConfiguration();
+        modelBuilder.ApplyConfiguration<AddressFormatRecord>(formats);
+        modelBuilder.ApplyConfiguration<AddressFormatFieldRecord>(formats);
+        var imports = new ImportConfiguration();
+        modelBuilder.ApplyConfiguration<ImportBatchRecord>(imports);
+        modelBuilder.ApplyConfiguration<ImportFileRecord>(imports);
+        modelBuilder.ApplyConfiguration<ImportDiffRecord>(imports);
+        var successions = new SuccessionConfiguration();
+        modelBuilder.ApplyConfiguration<SuccessionRecord>(successions);
+        modelBuilder.ApplyConfiguration<SuccessionParticipantRecord>(successions);
+        modelBuilder.ApplyConfiguration<GeoPlaceSuccessorRecord>(successions);
+        modelBuilder.ApplyConfiguration<SuccessionAddressReviewRecord>(successions);
+        var zones = new PostalZoneConfiguration();
+        modelBuilder.ApplyConfiguration<PostalZoneRecord>(zones);
+        modelBuilder.ApplyConfiguration<PostalZonePlaceRecord>(zones);
+
+        // Lo único de aquí que es de un tenant: lo que decide sobre sus direcciones.
+        modelBuilder.Entity<SuccessionAddressReviewRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+    }
+
+    /// <summary>Las ubicaciones (ADR-MDM-003), antes que Party: sus sedes las referencian. El catálogo de tipos es de la plataforma.</summary>
+    private void ConfigureLocations(ModelBuilder modelBuilder)
+    {
+        var locations = new LocationConfiguration();
+        modelBuilder.ApplyConfiguration<LocationTypeRecord>(locations);
+        modelBuilder.ApplyConfiguration<LocationRecord>(locations);
+        modelBuilder.ApplyConfiguration<LocationIdentifierRecord>(locations);
+        modelBuilder.Entity<LocationRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<LocationIdentifierRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
     /// <summary>El agregado Party (D-074): cada tabla lleva su tenant y el mismo filtro; sus catálogos son de la plataforma.</summary>
@@ -194,7 +292,7 @@ public sealed class MdmDbContext : DbContext
         var tenant = CurrentTenantId;
         foreach (var entry in ChangeTracker.Entries())
         {
-            if (entry.State is EntityState.Unchanged or EntityState.Detached || IsProjectionWrite(entry.Entity, tenant))
+            if (entry.State is EntityState.Unchanged or EntityState.Detached || IsProjectionWrite(entry.Entity, tenant) || IsPlatformWork(entry.Entity))
             {
                 continue;
             }
@@ -212,6 +310,9 @@ public sealed class MdmDbContext : DbContext
             StampOrReject(entry, tenant);
         }
     }
+
+    /// <summary>Un mensaje del outbox, que acompaña a lo que se guarda, o una fila de la plataforma que escribe un proceso de fondo.</summary>
+    private bool IsPlatformWork(object entity) => entity is OutboxMessageRecord || (_writesPlatform && entity is IPlatformRecord);
 
     /// <summary>Sella el tenant de una fila nueva o comprueba el de una existente.</summary>
     private static void StampOrReject(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry, Guid tenant)

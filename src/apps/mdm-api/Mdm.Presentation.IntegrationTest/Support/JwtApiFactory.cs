@@ -25,6 +25,9 @@ public sealed class JwtApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);
+        // Sin base de datos no hay importaciones que trabajar.
+        builder.UseSetting("GeoImports:WorkerEnabled", "false");
+        builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<ITenantReadStore>();

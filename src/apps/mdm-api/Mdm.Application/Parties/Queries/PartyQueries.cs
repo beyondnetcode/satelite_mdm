@@ -1,5 +1,6 @@
 namespace Mdm.Application.Parties.Queries;
 
+using Mdm.Application.Common;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.DTOs;
@@ -25,7 +26,7 @@ internal sealed class GetPartyQueryHandler(IPartyReadStore store, TimeProvider c
 {
     public async Task<Result<PartyDto>> Handle(GetPartyQuery request, CancellationToken cancellationToken)
     {
-        var party = await store.GetAsync(request.PartyId, PartyClock.Today(clock), cancellationToken).ConfigureAwait(false);
+        var party = await store.GetAsync(request.PartyId, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
         return party is null ? Result<PartyDto>.Failure(PartyErrors.NotFound) : Result<PartyDto>.Success(party);
     }
 }

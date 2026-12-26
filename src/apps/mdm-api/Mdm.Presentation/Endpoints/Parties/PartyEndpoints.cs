@@ -48,7 +48,15 @@ public static class PartyEndpoints
         }
 
         var body = pick(party.Value);
-        return body is null ? Problems.FromError(c.Http, PartyErrors.NotFound) : ETags.OkOrNotModified(c.Http, party.Value.Version, body);
+        if (body is null)
+        {
+            return Problems.FromError(c.Http, PartyErrors.NotFound);
+        }
+
+        // La dirección de una ubicación cambia sin que cambie la versión del socio: un 304 dejaría la anterior en la caché del cliente.
+        return party.Value.Establishments.Any(e => e.LocationId is not null)
+            ? ETags.OkWithVersion(c.Http, party.Value.Version, body)
+            : ETags.OkOrNotModified(c.Http, party.Value.Version, body);
     }
 
     /// <summary>Lee la precondición y manda la escritura: 204 con el nuevo <c>ETag</c>.</summary>

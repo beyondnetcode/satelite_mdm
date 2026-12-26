@@ -36,6 +36,12 @@ export const CONFLICT_CODES = [
   'establishment.already_active',
   'establishment.already_inactive',
   'establishment.closed',
+  // Ubicaciones (API-MDM-007).
+  'location.code_not_unique',
+  'location.already_active',
+  'location.already_inactive',
+  'location.identifier.duplicate',
+  'location.identifier.already_ended',
   // 0.9.0 (O9): el informe que se revisó ya no es el vigente; se vuelve a pedir y se confirma de nuevo.
   'establishment.place_link_report_changed',
   'party_relationship.party_not_active',
@@ -111,6 +117,16 @@ export const CONFLICT_CODES = [
   'geo.name.duplicate',
   'geo.name.already_expired',
   'geo.name.official_not_expirable',
+  // Sucesiones y zonas postales (0.20.0, D-079).
+  'geo.succession.pending_review',
+  'geo.succession.successor_not_active',
+  'geo.succession.already_decided',
+  'geo.succession.same_actor',
+  'geo.succession.not_approved',
+  'geo.succession.participant_not_failed',
+  'geo.address_review.already_resolved',
+  'geo.postal_zone.code_duplicate',
+  'geo.postal_zone.already_expired',
   'geo.correspondence.duplicate',
   'geo.correspondence.already_expired',
   // Importaciones de catálogos oficiales (§3.8): la de UN/LOCODE es la primera que tiene pantalla (UX-MDM-005).
@@ -233,6 +249,18 @@ export const UNPROCESSABLE_CODES = [
   'party.classification.value_unknown',
   'establishment.kind_unknown',
   'establishment.kind_not_supported',
+  // 0.35.0 (ADR-MDM-003): la ubicación de un establecimiento.
+  'establishment.location_not_found',
+  'establishment.location_not_usable',
+  'establishment.location_without_address',
+  'establishment.location_required',
+  // Ubicaciones (API-MDM-007).
+  'location.type_unknown',
+  'location.parent_not_found',
+  'location.parent_cycle',
+  'location.country_immutable',
+  'location.address_cannot_be_removed',
+  'location.point_source_not_storable',
   // Tenant (ADR-0270 D3, DP-TEN-04): la organización o el padre no existen o no se admiten.
   'tenant.party_not_found',
   'tenant.party_not_organization',
@@ -283,6 +311,9 @@ export const UNPROCESSABLE_CODES = [
   'contact_type.code_invalid',
   // Lugares y zonas de llenado (F-03, F-04, F-08 y F-09, PROP-MDM-005 §4.5).
   'filling_site.kind_not_supported',
+  // 0.35.0 (ADR-MDM-003): la ubicación registrada del lugar.
+  'filling_site.location_not_found',
+  'filling_site.location_not_usable',
   // IMO admitidos del lugar (API-MDM-002 0.26.0 §5.10): lista sin la marca, IMO inexistente o inactivo al añadirlo.
   'filling_site.dangerous_goods_not_accepted',
   'filling_site.dangerous_goods_unknown',
@@ -334,6 +365,14 @@ export const UNPROCESSABLE_CODES = [
   'geo.source.unknown',
   'geo.import.file_unsupported',
   'geo.import.diff_not_found',
+  'geo.name.official_not_in_language',
+  'geo.place.type_not_supported',
+  'geo.succession.participants_invalid',
+  'geo.address_review.target_invalid',
+  'geo.postal_zone.not_used_by_country',
+  'geo.postal_zone.invalid_format',
+  'geo.postal_zone.place_country_mismatch',
+  'geo.postal_zone.place_unknown',
   'service.code_invalid',
   'service.category_unknown',
   'service.unit_of_measure_unknown',
@@ -439,6 +478,9 @@ const SINGLE_STATUS_CODES = {
   'request.unsupported_media_type': 415,
   'precondition.required': 428,
   'server.unexpected_error': 500,
+  // Geocodificación (API-MDM-007 0.2.0, ADR-MDM-004): sin ella el punto se escribe a mano.
+  'geocoding.not_configured': 503,
+  'geocoding.unavailable': 503,
 } as const;
 type SingleStatusCodes = typeof SINGLE_STATUS_CODES;
 export type TransversalCode = keyof SingleStatusCodes;

@@ -12,6 +12,7 @@ import {
   toEstablishmentInput,
   toOpenEstablishmentRequest,
   validateEstablishmentDraft,
+  type EstablishmentRules,
 } from './establishment-form.ts';
 
 const DEPARTMENT = '90000000-0000-4000-8000-000000000002';
@@ -31,8 +32,10 @@ function establishment(fields: Partial<Establishment>): Establishment {
     isClosed: false,
     closedAt: null,
     closedBy: null,
-    address: { line1: 'Av. 1', line2: null, geoPlaceId: null, geoPlace: null, ubigeo: '070101', department: 'Callao', province: 'Callao', district: 'Callao', postalCode: null, countryCode: 'PE', reference: null },
+    address: { line1: 'Av. 1', line2: null, geoPlaceId: null, geoPlace: null, ubigeo: '070101', department: 'Callao', province: 'Callao', district: 'Callao', postalCode: null, countryCode: 'PE', reference: null, localityText: null, administrativeAreaText: null, formattedLines: [] },
     purposes: [],
+    locationId: null,
+    location: null,
     ...fields,
   };
 }
@@ -59,7 +62,7 @@ describe('estado del establecimiento (UI-MDM-001 §2.3)', () => {
 });
 
 describe('D-MDM-05 Abrir o editar establecimiento (US-MDM-009)', () => {
-  const rules = { creating: true, takenCodes: ['CALLAO'], hadPlace: false, countryHasLadder: true };
+  const rules: EstablishmentRules = { creating: true, takenCodes: ['CALLAO'], hadPlace: false, countryHasLadder: true, requiredFields: [] };
 
   it('obligatorios: código, tipo, nombre, línea 1, país y, en Perú, el lugar', () => {
     // Sin país no hay escalera que consultar: el lugar no se exige todavía.
@@ -86,14 +89,21 @@ describe('D-MDM-05 Abrir o editar establecimiento (US-MDM-009)', () => {
     // G-781: lo decide la escalera del país, no el literal «PE».
     expect(validateEstablishmentDraft({ ...base, countryCode: 'cl' }, rules)).toEqual({ geoPlaceId: { kind: 'required' } });
     expect(validateEstablishmentDraft(base, { ...rules, countryHasLadder: false })).toEqual({});
-    expect(validateEstablishmentDraft(base, { creating: false, takenCodes: [], hadPlace: false, countryHasLadder: true })).toEqual({});
-    expect(validateEstablishmentDraft(base, { creating: false, takenCodes: [], hadPlace: true, countryHasLadder: true })).toEqual({ geoPlaceId: { kind: 'required' } });
+    expect(validateEstablishmentDraft(base, { creating: false, takenCodes: [], hadPlace: false, countryHasLadder: true, requiredFields: [] })).toEqual({});
+    expect(validateEstablishmentDraft(base, { creating: false, takenCodes: [], hadPlace: true, countryHasLadder: true, requiredFields: [] })).toEqual({ geoPlaceId: { kind: 'required' } });
     expect(validateEstablishmentDraft({ ...base, geoPlaceId: DISTRICT, ancestorIds: [DEPARTMENT, PROVINCE] }, rules)).toEqual({});
+  });
+
+  it('CO-08: exige lo que pide el formato del país; la ciudad y la región, solo si no las da el lugar', () => {
+    const base = { ...emptyEstablishmentDraft('BR'), code: 'SANTOS', kindCode: 'BRANCH', name: 'X', line1: 'Rua Um' };
+    const all: EstablishmentRules = { ...rules, countryHasLadder: false, requiredFields: ['line1', 'locality', 'administrativeArea', 'postalCode'] };
+    expect(validateEstablishmentDraft(base, all)).toEqual({ city: { kind: 'required' }, region: { kind: 'required' }, postalCode: { kind: 'required' } });
+    expect(validateEstablishmentDraft({ ...base, geoPlaceId: DISTRICT }, { ...all, countryHasLadder: true })).toEqual({ postalCode: { kind: 'required' } });
   });
 
   it('al editar, el código es inmutable y no se valida', () => {
     const draft = draftFromEstablishment(establishment({}));
-    expect(validateEstablishmentDraft(draft, { creating: false, takenCodes: ['CALLAO'], hadPlace: false, countryHasLadder: true })).toEqual({});
+    expect(validateEstablishmentDraft(draft, { creating: false, takenCodes: ['CALLAO'], hadPlace: false, countryHasLadder: true, requiredFields: [] })).toEqual({});
   });
 
   it('D-074: precarga la cascada de una sede con lugar y conserva los textos de una sede anterior', () => {
@@ -109,11 +119,11 @@ describe('D-MDM-05 Abrir o editar establecimiento (US-MDM-009)', () => {
 
   it('D-074: con lugar el cuerpo envía geoPlaceId y ningún texto; sin lugar reenvía los de la sede anterior (ubigeo solo en Perú)', () => {
     const legacy = draftFromEstablishment(establishment({}));
-    expect(toEstablishmentInput(legacy).address).toMatchObject({ geoPlaceId: null, ubigeo: '070101', department: 'Callao', province: 'Callao', district: 'Callao' });
-    expect(toEstablishmentInput({ ...legacy, ...countryPatch(legacy, 'cl') }).address).toMatchObject({ geoPlaceId: null, ubigeo: null, province: null, department: 'Callao', district: 'Callao' });
-    // O8: país sin escalera, la ciudad y la región se escriben y viajan como `district` y `department`.
-    expect(toEstablishmentInput({ ...legacy, ...countryPatch(legacy, 'CL'), city: ' Santiago ', region: 'Región Metropolitana' }).address).toMatchObject({ geoPlaceId: null, ubigeo: null, department: 'Región Metropolitana', district: 'Santiago' });
-    expect(validateEstablishmentDraft({ ...legacy, city: 'x'.repeat(101) }, { creating: false, takenCodes: [], hadPlace: false, countryHasLadder: false })).toMatchObject({ city: { kind: 'too_long' } });
+    expect(toEstablishmentInput(legacy).address).toMatchObject({ geoPlaceId: null, ubigeo: '070101', department: null, province: 'Callao', district: null, localityText: 'Callao', administrativeAreaText: 'Callao' });
+    expect(toEstablishmentInput({ ...legacy, ...countryPatch(legacy, 'cl') }).address).toMatchObject({ geoPlaceId: null, ubigeo: null, province: null, administrativeAreaText: 'Callao', localityText: 'Callao' });
+    // O8: país sin escalera, la ciudad y la región se escriben y viajan con sus nombres neutrales.
+    expect(toEstablishmentInput({ ...legacy, ...countryPatch(legacy, 'CL'), city: ' Santiago ', region: 'Región Metropolitana' }).address).toMatchObject({ geoPlaceId: null, ubigeo: null, department: null, district: null, administrativeAreaText: 'Región Metropolitana', localityText: 'Santiago' });
+    expect(validateEstablishmentDraft({ ...legacy, city: 'x'.repeat(101) }, { creating: false, takenCodes: [], hadPlace: false, countryHasLadder: false, requiredFields: [] })).toMatchObject({ city: { kind: 'too_long' } });
     expect(toEstablishmentInput({ ...legacy, geoPlaceId: DISTRICT, ancestorIds: [DEPARTMENT, PROVINCE] }).address).toMatchObject({
       geoPlaceId: DISTRICT,
       ubigeo: null,
@@ -134,6 +144,8 @@ describe('D-MDM-05 Abrir o editar establecimiento (US-MDM-009)', () => {
       department: null,
       province: null,
       district: null,
+      localityText: null,
+      administrativeAreaText: null,
       postalCode: null,
       countryCode: 'PE',
       reference: null,

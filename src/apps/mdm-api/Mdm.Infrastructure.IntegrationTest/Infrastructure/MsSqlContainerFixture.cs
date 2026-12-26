@@ -43,7 +43,8 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
 
             IsAvailable = true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // Sin contenedor se saltan; con él, un fallo de la migración es un fallo de la prueba.
+        catch (Exception ex) when (ex is not OperationCanceledException && ConnectionString.Length == 0)
         {
             // Se registra el motivo y se sigue: las pruebas se saltan, no fallan.
             UnavailableReason = $"Docker/SQL Server no disponible: {ex.GetType().Name}: {FirstLine(ex.Message)}";
@@ -135,4 +136,14 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
 public sealed class MsSqlCollection : ICollectionFixture<MsSqlContainerFixture>
 {
     public const string Name = "MsSql";
+}
+
+/// <summary>
+/// Una base propia para las pruebas que cambian datos de la plataforma: en la común, las demás cuentan los lugares que cargan las
+/// migraciones. Corre después de las otras para no tener dos SQL Server a la vez.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class OwnMsSqlCollection : ICollectionFixture<MsSqlContainerFixture>
+{
+    public const string Name = "MsSqlPropio";
 }

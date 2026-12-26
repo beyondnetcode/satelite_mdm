@@ -19,7 +19,7 @@ import {
   type TenantSummary,
   type WriteResult,
 } from '@mdm/contracts';
-import { addressGeoPlace, resolveAddress, type AddressRecord } from './address-places.ts';
+import { toAddress, resolveAddress, type AddressRecord } from './address-places.ts';
 import { found, requireCountry, requireText, type MockContext } from './context.ts';
 import { checkInput, checkKind, stored } from './establishment-writes.ts';
 import { conflict, invalid, notFound, preconditionFailed, unprocessable } from './errors.ts';
@@ -53,7 +53,7 @@ function isOrganizationSource(tenant: TenantRecord): boolean {
 
 function toBranch(context: MockContext, branch: EstablishmentRecord): TenantBranch {
   const { address } = branch;
-  return { ...branch, address: { ...address, geoPlace: addressGeoPlace(context.store.geoPlaces, address.geoPlaceId) } };
+  return { ...branch, address: toAddress(context.store.geoPlaces, address) };
 }
 
 function resolvedName(tenant: TenantRecord, organization: PartyRecord | null): string {

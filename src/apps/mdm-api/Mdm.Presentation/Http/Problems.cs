@@ -14,7 +14,10 @@ public static class Problems
     /// Problem Details de un código de error. Un código desconocido es un defecto nuestro, no del
     /// cliente: se registra y responde 500 en vez de disfrazarlo de 400.
     /// </summary>
-    public static IResult FromError(HttpContext http, string error)
+    /// <param name="http">Petición.</param>
+    /// <param name="error">Código de error del resultado.</param>
+    /// <param name="limits">Extensiones propias del endpoint; si faltan, las del listado de Party.</param>
+    public static IResult FromError(HttpContext http, string error, IReadOnlyList<KeyValuePair<string, object>>? limits = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(error);
@@ -48,7 +51,7 @@ public static class Problems
             };
         }
 
-        foreach (var (name, value) in PartyErrorSpecs.LimitsOf(error))
+        foreach (var (name, value) in limits ?? PartyErrorSpecs.LimitsOf(error))
         {
             problem.Extensions[name] = value;
         }

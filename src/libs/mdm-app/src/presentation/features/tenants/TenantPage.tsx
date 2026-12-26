@@ -55,6 +55,7 @@ function useBranchOwner(tenant: Tenant, cache: TenantCache): SiteOwner {
       afterWrite: cache.afterWrite,
       open: (request, ifMatch) => gateway.openTenantBranch(tenant.id, request, ifMatch),
       change: (branchId, input, ifMatch) => gateway.changeTenantBranch(tenant.id, branchId, input, ifMatch),
+      located: null,
       operations: { open: 'T-14', change: 'T-16' },
       conflicts: { codeNotUnique: 'tenant.branch.code_not_unique', principalExists: 'tenant.branch.principal_exists' },
       texts: { openTitle: B.openTitle, editTitle: B.editTitle, opened: B.opened, codeHelp: B.codeHelp, principalHelp: B.principalHelp },

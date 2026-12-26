@@ -2,6 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Mdm.Domain.Parties;
 
+using Mdm.Domain.Locations;
+
 /// <summary>Esquema de identificador del catálogo (C-01).</summary>
 public sealed record IdentifierScheme(string Code, string CountryCode)
 {
@@ -80,7 +82,16 @@ public sealed record PartyFacts
 
     /// <summary>De las empresas que nombra la petición, las que hoy son empresa del grupo.</summary>
     public IReadOnlySet<Guid> InternalCompanies { get; init; } = new HashSet<Guid>();
+
+    /// <summary>Lo que Geografía dice de la dirección que se escribe.</summary>
+    public AddressFacts Address { get; init; } = new();
+
+    /// <summary>La ubicación que se escribe; nula si no se pidió o no existe en el tenant.</summary>
+    public SiteLocation? Location { get; init; }
 }
+
+/// <summary>Lo que una sede necesita saber de una ubicación: si admite usos nuevos y si tiene dirección.</summary>
+public sealed record SiteLocation(bool IsUsable, bool HasAddress);
 
 /// <summary>Quién escribe, en qué día civil y con qué catálogos y hechos.</summary>
 public sealed record PartyOperation(ActorId Actor, DateOnly Today, PartyCatalogs Catalogs, PartyFacts Facts)

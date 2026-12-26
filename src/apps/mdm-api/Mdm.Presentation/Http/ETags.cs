@@ -65,6 +65,13 @@ public static partial class ETags
             : TypedResults.Ok(body);
     }
 
+    /// <summary>200 siempre: el <c>ETag</c> sirve para <c>If-Match</c>, pero el cuerpo lleva datos de otros que cambian sin él.</summary>
+    public static IResult OkWithVersion<T>(HttpContext http, long version, T body)
+    {
+        Set(http, version);
+        return TypedResults.Ok(body);
+    }
+
     /// <summary>
     /// 200 o 304 de una lista, que no tiene un agregado dueño: su <c>ETag</c> es un entero derivado del contenido, con la
     /// misma forma que una versión. Cambia si cambia cualquier fila o el filtro.

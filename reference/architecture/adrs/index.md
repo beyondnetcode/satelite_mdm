@@ -15,6 +15,8 @@ Decisiones arquitectónicas locales del Sistema de Servicios Logísticos (SIL). 
 | [ADR-SIL-007](./SIL-007-herencia-especificacion-y-extension-por-tipo-de-operacion.es.md) | La Solicitud por tipo de operación — tabla por tipo con discriminador y FK compuesta, especificación por catálogo y código, y extensiones sin tocar lo existente | Borrador |
 | [ADR-MDM-001](./MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | Modelo físico de `mdm-api` en SQL Server — esquema `mdm`, nomenclatura en inglés y `PascalCase`, y los conceptos no portables del maestro de organización y sede | Borrador |
 | [ADR-MDM-002](./MDM-002-modelo-geografico-de-la-suite.es.md) | Modelo geográfico de la suite — niveles por país, lugares con códigos oficiales, sucesión, UN/LOCODE y coordenadas por etapas | Borrador |
+| [ADR-MDM-003](./MDM-003-la-ubicacion-es-un-maestro-del-tenant.es.md) | La ubicación es un maestro del tenant, y las áreas de negocio se definen por sus miembros | Aceptado |
+| [ADR-MDM-004](./MDM-004-geocodificacion-con-amazon-location.es.md) | La geocodificación usa Amazon Location detrás de `IGeocoder` | Aceptado |
 
 ---
 

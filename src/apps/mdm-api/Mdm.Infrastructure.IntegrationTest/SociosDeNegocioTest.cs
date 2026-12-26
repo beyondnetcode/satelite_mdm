@@ -3,7 +3,10 @@ using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Common.Exceptions;
+using Mdm.Application.Geography.Abstractions;
+using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Persistence;
@@ -85,7 +88,7 @@ public sealed class SociosDeNegocioTest(MsSqlContainerFixture fixture) : MsSqlTe
     {
         RequireSqlServer();
         var party = await SaveAsync(TenantA, Data("A", 0, Role("CUSTOMER")));
-        var address = new PostalAddress("Av. Uno 123", "PE") { Ubigeo = "150101", District = "Lima" };
+        var address = new PostalAddress("Av. Uno 123", "PE") { LocalityText = "Lima", AdministrativeAreaText = "Lima", PostalCode = "15001" };
         await WriteAsync(party.PartyId, (p, o) =>
             p.Classify(new NewClassification("LEGAL_FORM", "PE-SA", Today, false), o).IsSuccess
             && p.OpenEstablishment(Code.Create("S1"), new EstablishmentData("BRANCH", "Callao", address)
@@ -107,6 +110,48 @@ public sealed class SociosDeNegocioTest(MsSqlContainerFixture fixture) : MsSqlTe
         await WriteAsync(party.PartyId, (p, o) =>
             p.ChangeEstablishment(site.Id, site.Data with { Purposes = [new(AddressPurpose.PICKUP, true)] }, o).IsSuccess);
         (await LoadPartyAsync(party.PartyId)).Establishments.Single().Purposes.Should().Equal(new EstablishmentPurpose(AddressPurpose.PICKUP, true));
+    }
+
+    [Theory]
+    [InlineData("PE", "150122", "150122|Av. Uno 123|Miraflores 15074|Lima, Lima")]
+    [InlineData("CL", "13120", "|Av. Uno 123|15074 Ñuñoa|Santiago, Metropolitana de Santiago")]
+    public async Task Una_direccion_guarda_solo_el_lugar_y_se_lee_con_sus_nombres_y_el_formato_de_su_pais(string country, string code, string published)
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext(TenantA);
+        var place = await context.OfficialCodes.Where(c => c.Value == code).Select(c => c.GeoPlaceId).SingleAsync();
+        var facts = await new AddressReadStore(context).DescribeAsync(new AddressLookup(country, place, Today), CancellationToken.None);
+        facts.Should().Match<AddressGeography>(f => f.HasLadder && f.IsAddressLevel && f.Place!.CountryCode == country);
+        var party = await SaveAsync(TenantA, Data("A"));
+
+        await WriteAsync(party.PartyId, (p, o) => p.OpenEstablishment(
+            Code.Create("S1"),
+            new EstablishmentData("BRANCH", "S", new PostalAddress("Av. Uno 123", country) { GeoPlaceId = place, PostalCode = "15074" }),
+            o with { Facts = new PartyFacts { Address = new AddressFacts { HasLadder = true, Place = new AddressPlace(country, true, true), Format = facts.Format } } }).IsSuccess);
+
+        var row = await context.Establishments.AsNoTracking().SingleAsync(e => e.PartyId == party.PartyId);
+        (row.GeoPlaceId, row.LocalityText, row.AdministrativeAreaText).Should().Be((place, null, null));
+        var address = (await new PartyReadStore(context).GetAsync(party.PartyId, Today, CancellationToken.None))!.Establishments.Single().Address;
+        address.GeoPlace!.CanonicalCode.Value.Should().Be(code);
+        string.Join('|', address.FormattedLines.Prepend(address.Ubigeo)).Should().Be(published);
+    }
+
+    [Fact]
+    public async Task La_base_no_admite_un_lugar_que_no_existe_ni_un_texto_junto_al_lugar()
+    {
+        RequireSqlServer();
+        var party = await SaveAsync(TenantA, Data("A"));
+        await WriteAsync(party.PartyId, (p, o) => p.OpenEstablishment(Code.Create("S1"), new EstablishmentData("BRANCH", "S", new PostalAddress("Av.", "PE") { LocalityText = "Lima" }), o).IsSuccess);
+        await using var context = Fixture.CreateContext(TenantA);
+        var sites = context.Establishments.Where(e => e.PartyId == party.PartyId);
+        var country = await context.Countries.Where(c => c.Alpha2 == "PE").Select(c => c.Id).SingleAsync();
+
+        var unknownPlace = () => sites.ExecuteUpdateAsync(s => s.SetProperty(e => e.GeoPlaceId, Guid.NewGuid()).SetProperty(e => e.LocalityText, (string?)null));
+        var copiedText = () => sites.ExecuteUpdateAsync(s => s.SetProperty(e => e.GeoPlaceId, country));
+
+        (await unknownPlace.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("FK_Establishments_GeoPlaceId");
+        (await copiedText.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("CK_Establishments_AddressText");
+        (await new AddressReadStore(context).GetFormatAsync("BR", CancellationToken.None)).Should().BeNull("Brasil no declaró formato");
     }
 
     [Fact]

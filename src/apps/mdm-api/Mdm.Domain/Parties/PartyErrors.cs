@@ -33,12 +33,12 @@ public static class PartyErrors
         public const string KindCodeRequired = "validation.kind_code_required";
         public const string KindCodeTooLong = "validation.kind_code_too_long";
         public const string TaxEstablishmentCodeInvalid = "validation.tax_establishment_code_invalid";
+        public const string LocationIdInvalid = "validation.location_id_invalid";
+        public const string AddressOrLocation = "validation.address_or_location";
         public const string AddressRequired = "validation.address_required";
-        public const string AddressLine1Required = "validation.address_line1_required";
-        public const string AddressLine1TooLong = "validation.address_line1_too_long";
-        public const string AddressTextTooLong = "validation.address_text_too_long";
         public const string UbigeoInvalid = "validation.ubigeo_invalid";
         public const string UbigeoRequiresPe = "validation.ubigeo_requires_pe";
+        public const string ProvinceRequiresPlace = "validation.province_requires_place";
         public const string PurposeCodeInvalid = "validation.purpose_code_invalid";
         public const string PurposesDuplicate = "validation.purposes_duplicate";
     }
@@ -46,7 +46,7 @@ public static class PartyErrors
     // 422: un catálogo o una regla sin estado no admite el valor.
     public const string PersonNotSupported = "party.person_not_supported";
 
-    /// <summary>La ubicación de la Party necesita Geografía, que MDM aún no guarda.</summary>
+    /// <summary>La ubicación de la Party es territorio propio de la Party; MDM aún no la guarda (G-741).</summary>
     public const string LocationNotSupported = "party.location_not_supported";
     public const string SchemeUnknown = "party.identifier.scheme_unknown";
     public const string SchemeNotAllowed = "party.identifier.scheme_not_allowed";
@@ -60,8 +60,15 @@ public static class PartyErrors
     public const string ClassificationValueUnknown = "party.classification.value_unknown";
     public const string EstablishmentKindUnknown = "establishment.kind_unknown";
     public const string EstablishmentKindNotSupported = "establishment.kind_not_supported";
-    public const string AddressCountryUnknown = "address.country_unknown";
-    public const string AddressPlaceNotFound = "address.geo_place.not_found";
+
+
+    /// <summary>La ubicación no existe en el tenant.</summary>
+    public const string EstablishmentLocationNotFound = "establishment.location_not_found";
+    public const string EstablishmentLocationNotUsable = "establishment.location_not_usable";
+    public const string EstablishmentLocationWithoutAddress = "establishment.location_without_address";
+
+    /// <summary>La sede ya tiene ubicación: su dirección se corrige allí.</summary>
+    public const string EstablishmentLocationRequired = "establishment.location_required";
 
     // 409: el estado de la Party no lo permite.
     public const string CodeNotUnique = "party.code_not_unique";

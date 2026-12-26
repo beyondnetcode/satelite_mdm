@@ -1,27 +1,29 @@
+using Mdm.Application.Locations.DTOs;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.DTOs;
 using Mdm.Domain.Parties;
 using Mdm.Infrastructure.Persistence.Records;
+using Microsoft.EntityFrameworkCore;
 
 namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>De las filas de Party a lo que publica el contrato. <c>isCurrent</c> se calcula al leer, no se guarda.</summary>
 internal static class PartyDtoMapper
 {
-    public static PartyDto ToParty(PartyRecord row, DateOnly day, IReadOnlyDictionary<Guid, PartyLabelDto> companies)
+    public static PartyDto ToParty(PartyRecord row, DateOnly day, PartyContext context)
     {
         var party = PartyRecordMapper.ToParty(row);
         return new PartyDto(row.Id, party.Type.Name, row.Code, row.LegalName, row.TradeName, party.Status.Name, row.Version)
         {
             Identifiers = [.. party.Identifiers.Select(i => ToDto(i, day))],
-            Roles = [.. party.Roles.Select(r => ToDto(r, day, companies))],
+            Roles = [.. party.Roles.Select(r => ToDto(r, day, context.Companies))],
             Classifications = [.. party.Classifications.Select(c => new PartyClassificationDto(c.Id, c.SchemeCode, c.Value)
             {
                 ValidFrom = c.Validity.From,
                 ValidTo = c.Validity.To,
                 IsCurrent = c.Validity.Includes(day),
             })],
-            Establishments = [.. party.Establishments.Select(e => ToDto(e, row.Id))],
+            Establishments = [.. party.Establishments.Select(e => ToDto(e, row.Id, context.Sites))],
             CreatedAt = row.CreatedAt,
             CreatedBy = row.CreatedBy,
             UpdatedAt = row.UpdatedAt,
@@ -93,7 +95,7 @@ internal static class PartyDtoMapper
         CompanyParty = r.CompanyPartyId is { } id ? companies.GetValueOrDefault(id) : null,
     };
 
-    private static EstablishmentDto ToDto(Establishment e, Guid partyId) => new(e.Id, partyId, e.Code, e.Data.KindCode, e.Data.Name)
+    private static EstablishmentDto ToDto(Establishment e, Guid partyId, SiteBook sites) => new(e.Id, partyId, e.Code, e.Data.KindCode, e.Data.Name)
     {
         TaxEstablishmentCode = e.Data.TaxEstablishmentCode,
         IsPrincipal = e.Data.IsPrincipal,
@@ -101,16 +103,9 @@ internal static class PartyDtoMapper
         IsClosed = e.IsClosed,
         ClosedAt = e.Closure?.At,
         ClosedBy = e.Closure?.By,
-        Address = new AddressDto(e.Data.Address.Line1, e.Data.Address.CountryCode)
-        {
-            Line2 = e.Data.Address.Line2,
-            Ubigeo = e.Data.Address.Ubigeo,
-            Department = e.Data.Address.Department,
-            Province = e.Data.Address.Province,
-            District = e.Data.Address.District,
-            PostalCode = e.Data.Address.PostalCode,
-            Reference = e.Data.Address.Reference,
-        },
+        LocationId = e.Data.LocationId,
+        Location = sites.LocationOf(e.Data.LocationId),
+        Address = sites.AddressOf(e.Data),
         Purposes = [.. e.Purposes.Select(p => new EstablishmentPurposeDto(p.Purpose.Name, p.IsDefault))],
     };
 
@@ -129,4 +124,29 @@ internal static class PartyDtoMapper
 
         return types;
     }
+}
+
+/// <summary>Lo que la ficha necesita de otras filas: las empresas que nombran sus roles y los sitios de sus sedes.</summary>
+internal sealed record PartyContext(IReadOnlyDictionary<Guid, PartyLabelDto> Companies, SiteBook Sites);
+
+/// <summary>Dónde está cada sede: la dirección sale de su ubicación o, si no la tiene, de la propia.</summary>
+internal sealed class SiteBook(IReadOnlyDictionary<Guid, LocationRecord> locations, AddressBook addresses)
+{
+    public static async Task<SiteBook> LoadAsync(MdmDbContext db, (IReadOnlyCollection<EstablishmentRecord> Sites, DateOnly Day) request, CancellationToken ct)
+    {
+        var (sites, day) = request;
+        var ids = sites.Select(e => e.LocationId).OfType<Guid>().Distinct().ToArray();
+        var locations = ids.Length == 0
+            ? []
+            : await db.Locations.AsNoTracking().Where(l => ids.Contains(l.Id)).ToDictionaryAsync(l => l.Id, ct).ConfigureAwait(false);
+        var places = sites.Where(e => e.LocationId is null).Select(e => (e.AddressCountryCode!, e.GeoPlaceId))
+            .Concat(locations.Values.Select(l => (l.CountryCode, l.GeoPlaceId))).ToList();
+        return new SiteBook(locations, await AddressBook.LoadAsync(db, places, day, ct).ConfigureAwait(false));
+    }
+
+    public LocationRefDto? LocationOf(Guid? id) => id is { } known ? new LocationRefDto(known, locations[known].Code, locations[known].Name) : null;
+
+    /// <summary>La ubicación de una sede siempre tiene dirección: se le exige al enlazarla y después ya no se le puede quitar.</summary>
+    public AddressDto AddressOf(EstablishmentData data) => addresses.Publish(
+        data.LocationId is { } id ? LocationRecordMapper.ToData(locations[id]).Address! : data.Address!);
 }

@@ -15,6 +15,9 @@ public interface IPartyRepository
     /// <summary>De las Parties indicadas, las que ese día tienen vigente el rol de empresa del grupo.</summary>
     Task<IReadOnlySet<Guid>> CurrentCompaniesAsync(IReadOnlyCollection<Guid> ids, DateOnly day, CancellationToken cancellationToken = default);
 
+    /// <summary>La ubicación del tenant que usaría una sede ese día; nula si no existe.</summary>
+    Task<SiteLocation?> FindLocationAsync(Guid id, DateOnly day, CancellationToken cancellationToken = default);
+
     Task AddAsync(Party party, CancellationToken cancellationToken = default);
 
     /// <summary>Guarda con concurrencia optimista sobre <see cref="Party.PersistedVersion"/>.</summary>

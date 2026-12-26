@@ -1,6 +1,6 @@
 import type { CreatedResponse, ExpectedVersion, ReadOptions, WriteResult } from './gateway.ts';
 import type { CursorPage } from './geo-imports.ts';
-import { absentAsNull, array, boolean, instant, integer, object, oneOf, text, uuid, type Parser } from './parse.ts';
+import { absentAs, absentAsNull, array, boolean, instant, integer, object, oneOf, text, uuid, type Parser } from './parse.ts';
 import { actor, catalogCode, countryCode, parseAddressGeoPlace, partyCode, type Address, type Audit, type Establishment } from './party.ts';
 import type { EstablishmentInput, OpenEstablishmentRequest } from './requests.ts';
 import { PARTY_STATUSES, type PartyStatus } from './vocabulary.ts';
@@ -65,7 +65,7 @@ export interface TenantRef {
  * Sede **resuelta** (D4): la propia o el establecimiento de la organización, con el `Guid` que publica `TenantEvent`. La
  * dirección no trae la vista del lugar (`geoPlace`): se lee como `null`.
  */
-export type TenantBranch = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes'>;
+export type TenantBranch = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes' | 'locationId' | 'location'>;
 
 /** Ficha del Tenant (T-03): datos publicados, organización, padre y sedes resueltas. */
 export interface Tenant extends Audit {
@@ -180,6 +180,9 @@ const parseBranchAddress: Parser<Address> = object<Address>({
   postalCode: optionalText(20),
   countryCode,
   reference: optionalText(200),
+  localityText: optionalText(100),
+  administrativeAreaText: optionalText(100),
+  formattedLines: absentAs(array(text({ min: 1, max: 700 }), 5), []),
 });
 
 export const parseTenantBranch: Parser<TenantBranch> = object<TenantBranch>({

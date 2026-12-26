@@ -30,14 +30,25 @@ export const REGISTER_PARTY = shape(['type', 'code', 'legalName', 'tradeName', '
 });
 export const RENAME_PARTY = shape(['legalName', 'tradeName', 'location'], { objects: { location: PARTY_LOCATION } });
 // `geoPlace` es de lectura y «se ignora» en la entrada (§5.5): se admite para no romper el reenvío de lo leído.
-const ADDRESS = shape(['line1', 'line2', 'geoPlaceId', 'geoPlace', 'ubigeo', 'department', 'province', 'district', 'postalCode', 'countryCode', 'reference']);
+const ADDRESS = shape(['line1', 'line2', 'geoPlaceId', 'geoPlace', 'ubigeo', 'department', 'province', 'district', 'postalCode', 'countryCode', 'reference', 'localityText', 'administrativeAreaText', 'formattedLines']);
 const ESTABLISHMENT_FIELDS = ['kindCode', 'name', 'taxEstablishmentCode', 'isPrincipal', 'address'] as const;
 // 0.33.0 (D-074): los propósitos son del establecimiento de una Party; las sedes propias de un Tenant (T-14, T-16) no los tienen.
 const PURPOSES = shape(['purposeCode', 'isDefault']);
-export const CHANGE_ESTABLISHMENT = shape([...ESTABLISHMENT_FIELDS, 'purposes'], { objects: { address: ADDRESS }, arrays: { purposes: PURPOSES } });
-export const OPEN_ESTABLISHMENT = shape(['code', ...ESTABLISHMENT_FIELDS, 'purposes'], { objects: { address: ADDRESS }, arrays: { purposes: PURPOSES } });
+// 0.35.0: con `locationId`, sin `address`; las sedes de un Tenant tampoco la tienen.
+export const CHANGE_ESTABLISHMENT = shape([...ESTABLISHMENT_FIELDS, 'locationId', 'purposes'], { objects: { address: ADDRESS }, arrays: { purposes: PURPOSES } });
+export const OPEN_ESTABLISHMENT = shape(['code', ...ESTABLISHMENT_FIELDS, 'locationId', 'purposes'], { objects: { address: ADDRESS }, arrays: { purposes: PURPOSES } });
 export const CHANGE_TENANT_BRANCH = shape(ESTABLISHMENT_FIELDS, { objects: { address: ADDRESS } });
 export const OPEN_TENANT_BRANCH = shape(['code', ...ESTABLISHMENT_FIELDS], { objects: { address: ADDRESS } });
+// Ubicaciones (API-MDM-007, LO-02, LO-04 y LO-07).
+const SITE_LOCATION_FIELDS = ['name', 'locationTypeCode', 'countryCode', 'geoPlaceId', 'address', 'point', 'parentLocationId', 'validFrom', 'validTo'] as const;
+const SITE_LOCATION_OBJECTS = {
+  address: shape(['line1', 'line2', 'localityText', 'administrativeAreaText', 'postalCode', 'reference']),
+  point: shape(['latitude', 'longitude', 'elevationMeters', 'precision', 'source', 'sourceCode', 'capturedAt']),
+};
+export const CHANGE_SITE_LOCATION = shape(SITE_LOCATION_FIELDS, { objects: SITE_LOCATION_OBJECTS });
+export const REGISTER_SITE_LOCATION = shape(['code', ...SITE_LOCATION_FIELDS], { objects: SITE_LOCATION_OBJECTS });
+export const POINT_PROPOSAL = shape(['countryCode', 'geoPlaceId', 'address'], { objects: { address: shape(['line1', 'localityText', 'administrativeAreaText', 'postalCode']) } });
+export const LOCATION_IDENTIFIER = shape(['scheme', 'value', 'externalSystemId', 'validFrom', 'validTo']);
 export const PLACE_LINK = shape(['apply', 'expectedLinkable']);
 /** Tenant (API-MDM-001 1.0.0): alta manual o vinculada, datos propios y vinculación posterior. */
 const TENANT_IDENTIFIER = shape(['countryCode', 'schemeCode', 'value']);
@@ -62,6 +73,7 @@ const FILLING_SITE_FIELDS = [
   'validFrom',
   'validTo',
   'location',
+  'locationId',
   'accessReference',
   'maxSimultaneousContainers',
   'acceptsReefer',

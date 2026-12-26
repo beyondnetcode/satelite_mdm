@@ -1,7 +1,7 @@
 import { EMPTY_PLACE_QUERY, GEO_PRECISIONS, hasProblemCode, type Place, type PlaceSummary, type Source } from '@mdm/contracts';
 import { ErrorSummary, SelectField, TextAreaField, TextField, useSnackbar } from '@suite/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedPlace, type PlaceCache } from '../../../application/place-writes.ts';
@@ -15,30 +15,19 @@ import {
   type GeoReferenceIssue,
   type MoveIssue,
 } from '../../../domain/place-edit-form.ts';
-import { AsyncCombobox, type ComboboxResults } from '../../common/AsyncCombobox.tsx';
+import { AsyncCombobox } from '../../common/AsyncCombobox.tsx';
 import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
 import { logProblem } from '../../common/problem-text.ts';
 import { useLevelLabel } from './place-display.ts';
+import { MIN_CHARS, comboResults, useDebounced } from './place-search.ts';
 import { PLACE_EDIT_TEXTS as E, PLACE_GEOREF_TEXTS as G, PLACE_MOVE_TEXTS as M } from './texts.ts';
 
 interface SheetProps {
   readonly place: Place;
   readonly cache: PlaceCache;
   readonly onClose: () => void;
-}
-
-const MIN_CHARS = 2;
-const DEBOUNCE_MS = 250;
-
-function useDebounced(value: string): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [value]);
-  return settled;
 }
 
 interface PickedParent {
@@ -75,23 +64,6 @@ function moveErrorsOf(issues: Partial<Record<'newParentId' | 'reason', MoveIssue
     ...(issues.newParentId === undefined ? {} : { newParentId: MOVE_ISSUES()[issues.newParentId] }),
     ...(issues.reason === undefined ? {} : { reason: MOVE_ISSUES()[issues.reason] }),
   };
-}
-
-interface ComboInput {
-  readonly searching: boolean;
-  /** Escribió lo suficiente y la búsqueda aún no arranca (espera tras la última tecla). */
-  readonly waiting: boolean;
-  readonly typing: boolean;
-  readonly search: { readonly isPending: boolean; readonly isError: boolean };
-  readonly items: readonly PlaceSummary[];
-}
-
-/** Estado del combobox como unión discriminada: nada que buscar, buscando, error o resultados. */
-function comboResults({ searching, waiting, typing, search, items }: ComboInput): ComboboxResults {
-  if (!searching) return { kind: waiting ? 'loading' : 'idle' };
-  if (typing || search.isPending) return { kind: 'loading' };
-  if (search.isError) return { kind: 'error' };
-  return { kind: 'ready', options: items.map((item) => ({ id: item.id, label: item.displayPath })) };
 }
 
 /** Candidatos a lugar superior: vigentes, del mismo país y del nivel del actual, sin el actual. */

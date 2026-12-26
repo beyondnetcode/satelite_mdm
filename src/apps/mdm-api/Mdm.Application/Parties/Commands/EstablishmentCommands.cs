@@ -62,10 +62,8 @@ internal sealed class OpenEstablishmentCommandHandler(PartyWriter writer) : ICom
 {
     public Task<Result<PartyWritten>> Handle(OpenEstablishmentCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
-            new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.EstablishmentOpened),
-            (party, operation) => request.Data.Address!.GeoPlaceId is null
-                ? party.OpenEstablishment(Code.Create(request.Code), request.Data.ToData(), operation)
-                : Result<Guid>.Failure(PartyErrors.AddressPlaceNotFound),
+            new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.EstablishmentOpened) { Address = request.Data.Address, LocationId = request.Data.LocationId },
+            (party, operation) => party.OpenEstablishment(Code.Create(request.Code), request.Data.ToData(), operation),
             cancellationToken);
 }
 
@@ -73,10 +71,8 @@ internal sealed class ChangeEstablishmentCommandHandler(PartyWriter writer) : IC
 {
     public Task<Result<PartyWritten>> Handle(ChangeEstablishmentCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
-            Establishments.WriteOf(request, request.EstablishmentId, AuditActions.EstablishmentChanged),
-            (party, operation) => request.Data.Address!.GeoPlaceId is null
-                ? party.ChangeEstablishment(request.EstablishmentId, request.Data.ToData(), operation)
-                : Result.Failure(PartyErrors.AddressPlaceNotFound),
+            Establishments.WriteOf(request, request.EstablishmentId, AuditActions.EstablishmentChanged) with { Address = request.Data.Address, LocationId = request.Data.LocationId },
+            (party, operation) => party.ChangeEstablishment(request.EstablishmentId, request.Data.ToData(), operation),
             cancellationToken);
 }
 

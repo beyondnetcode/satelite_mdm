@@ -47,6 +47,8 @@ const ORG: Party = {
       isClosed: false,
       closedAt: null,
       closedBy: null,
+      locationId: null,
+      location: null,
       purposes: [{ purposeCode: 'FISCAL', isDefault: true }],
       address: {
         line1: 'Av. Ejemplo 123',
@@ -60,6 +62,9 @@ const ORG: Party = {
         postalCode: null,
         countryCode: 'PE',
         reference: null,
+        localityText: null,
+        administrativeAreaText: null,
+        formattedLines: ['Av. Ejemplo 123', 'Callao', 'Callao, Callao'],
       },
     },
   ],

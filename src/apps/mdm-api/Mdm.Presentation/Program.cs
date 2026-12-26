@@ -1,7 +1,9 @@
 using Doukast.Tenancy.Projection;
 using Mdm.Application;
 using Mdm.Infrastructure;
+using Mdm.Presentation.Endpoints.Geography;
 using Mdm.Presentation.Endpoints.Health;
+using Mdm.Presentation.Endpoints.Locations;
 using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Endpoints.Reference;
@@ -38,7 +40,13 @@ app.UseAuthorization();
 app.MapHealthEndpoints();
 app.MapOrganizationEndpoints();
 app.MapReferenceEndpoints();
+app.MapPlaceEndpoints();
+app.MapTradeLocationEndpoints();
+app.MapGeoImportEndpoints();
+app.MapSuccessionEndpoints();
+app.MapPostalZoneEndpoints();
 app.MapPartyEndpoints();
+app.MapLocationEndpoints();
 
 await app.RunAsync();
 

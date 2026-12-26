@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Linq.Expressions;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.DTOs;
@@ -18,7 +17,14 @@ internal sealed class PartyReadStore(MdmDbContext dbContext) : IPartyReadStore
     public async Task<PartyDto?> GetAsync(Guid id, DateOnly today, CancellationToken ct)
     {
         var row = await PartyQueries.WithParts(dbContext.Parties.AsNoTracking()).FirstOrDefaultAsync(p => p.Id == id, ct).ConfigureAwait(false);
-        return row is null ? null : PartyDtoMapper.ToParty(row, today, await LabelsAsync(row.Roles, ct).ConfigureAwait(false));
+        if (row is null)
+        {
+            return null;
+        }
+
+        var companies = await LabelsAsync(row.Roles, ct).ConfigureAwait(false);
+        var sites = await SiteBook.LoadAsync(dbContext, (row.Establishments, today), ct).ConfigureAwait(false);
+        return PartyDtoMapper.ToParty(row, today, new PartyContext(companies, sites));
     }
 
     public async Task<PartyRows> ListAsync(PartyFilter filter, PartyWindow window, CancellationToken ct)
@@ -158,40 +164,8 @@ internal static class PartyPaging
         },
         row.Id);
 
-    /// <summary>
-    /// <c>campo &gt; clave, o campo = clave e id &gt; último id</c> (con <c>&lt;</c> si es descendente). La compara el motor, con la
-    /// misma intercalación con que ordena.
-    /// </summary>
-    private static Expression<Func<PartyRecord, bool>> Beyond<TKey>(Expression<Func<PartyRecord, TKey>> key, PartyPosition after, bool descending)
-    {
-        var (field, party, id) = (key.Body, key.Parameters[0], after.Id);
-        Expression last;
-        Expression compared = field;
-        Expression against;
-        if (typeof(TKey) == typeof(string))
-        {
-            var text = after.Key;
-            last = Captured(() => text);
-            compared = Expression.Call(typeof(string), nameof(string.Compare), null, field, last);
-            against = Expression.Constant(0);
-        }
-        else
-        {
-            var instant = DateTimeOffset.ParseExact(after.Key, "O", CultureInfo.InvariantCulture);
-            last = Captured(() => instant);
-            against = last;
-        }
-
-        var beyond = descending ? Expression.LessThan(compared, against) : Expression.GreaterThan(compared, against);
-        var nextId = Expression.GreaterThan(
-            Expression.Call(Expression.Property(party, nameof(PartyRecord.Id)), nameof(Guid.CompareTo), null, Captured(() => id)),
-            Expression.Constant(0));
-        return Expression.Lambda<Func<PartyRecord, bool>>(
-            Expression.OrElse(beyond, Expression.AndAlso(Expression.Equal(field, last), nextId)), party);
-    }
-
-    /// <summary>Un valor capturado viaja como parámetro de la consulta; una constante iría en el texto SQL.</summary>
-    private static Expression Captured<T>(Expression<Func<T>> value) => value.Body;
+    private static Expression<Func<PartyRecord, bool>> Beyond<TKey>(Expression<Func<PartyRecord, TKey>> key, PartyPosition after, bool descending) =>
+        KeysetPaging.Beyond(key, (after.Key, after.Id), descending);
 
     private static IQueryable<PartyRecord> Order<TKey>(IQueryable<PartyRecord> query, Expression<Func<PartyRecord, TKey>> key, bool descending) =>
         (descending ? query.OrderByDescending(key) : query.OrderBy(key)).ThenBy(p => p.Id);

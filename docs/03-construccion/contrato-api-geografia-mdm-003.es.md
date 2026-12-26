@@ -3,23 +3,41 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.4.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `API-MDM-003`
-> **Fase:** 3 — Construcción (diseño de contrato; **sin implementación**)
+> **Fase:** 3 — Construcción (diseño de contrato; lo que `mdm-api` sirve hoy está en la cabecera del OpenAPI)
 > **Sistema:** MDM, contexto `Geography`, con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
 > **Deriva de:** [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) · [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) (`Borrador`, detalle local de implementación) · [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`, núcleo)
 > **Decisiones que lo enmarcan:** [D-047](../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
 > **Modelo de datos:** [MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)
-> **Documento máquina:** [OpenAPI 3.1](./openapi-geografia-mdm-003.yaml), fuente del mock del frontend
-> **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
+> **Documento máquina:** [OpenAPI 3.1](../02-diseno/openapi-geografia-mdm-003.yaml), fuente del mock del frontend
+> **Versión vigente del contrato:** 0.20.0, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
+> **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3), salvo las lecturas que el propietario ordenó ([D-075](../../DECISIONS.md#decisiones-locales)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
 
 **Convención de idioma.** La prosa está en español (SD-08). Rutas, campos JSON, enumeraciones, eventos y valores de `code` van en inglés ([D-025](../../DECISIONS.md#decisiones-locales)).
 
-**Fuente de verdad.** Este documento fija las reglas y su porqué; el [OpenAPI](./openapi-geografia-mdm-003.yaml) fija la forma exacta (tipos, longitudes, enumeraciones). Si discrepan, es un defecto de este Borrador y se corrigen los dos a la vez.
+**Fuente de verdad.** Este documento fija las reglas y su porqué; el [OpenAPI](../02-diseno/openapi-geografia-mdm-003.yaml) fija la forma exacta (tipos, longitudes, enumeraciones). **Mientras la prosa siga atrasada, manda el OpenAPI** ([G-745](../../GAPS.md)).
+
+**Qué cambió desde la 0.1.0.** El detalle de cada versión está en la cabecera del OpenAPI. Lo que contradice a esta prosa:
+
+| Tema | Esta prosa | Vigente |
+| :--- | :--- | :--- |
+| Operaciones | 61 | 64: se añaden SU-08 (`retrySuccessionParticipant`), TL-07 (`getTradeLocationByCode`, lectura interna por UN/LOCODE) y CO-08 (`getAddressFormat`, formato de dirección del país) |
+| Localidades | Su alta responde 422 | PL-03 las da de alta, sin código canónico |
+| Paginación | Por página | Por cursor en correspondencias, sucesiones, direcciones afectadas, zonas postales e importaciones |
+| Listados | Sin filtro obligatorio | Varios exigen un filtro o un rango de fechas |
+| Errores | `code` | Añaden `errorCode` y, si hay reglas rotas, `brokenRules`; el `type` va en inglés |
+| Sucesiones | No impide que quien propone apruebe | La aprueba o rechaza otra persona |
+| `validFrom` de nombres y códigos | Siempre viene | Se omite si la fuente no dice desde cuándo |
+| Código de varios lugares (PL-02) | `409` | El `409` añade `candidateSchemes` |
+| `asOf` | El catálogo tal como era ese día | En `mdm-api`, solo qué estaba vigente: el nombre oficial y el estado son los de ese día; el padre es el de hoy ([G-747](../../GAPS.md)) |
+| Direcciones afectadas (SU-04, SU-06) | Lista guardada al aprobar, comparando el ubigeo de texto | Se calculan al leer, con el lugar de cada sede y de cada ubicación; cada tenant ve las suyas |
+| Decidir una dirección (SU-07) | Permiso de aprobar Geografía y versión de la sucesión | Permiso de mantener socios y versión de la dirección en la lista |
+| SU-03 y PZ-03 | Pueden responder `304` | Responden siempre `200` |
 
 **Qué vincula.** La norma es [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`), con sus decisiones D1 a D8. [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) está en `Borrador`: sus D1 a D12 se citan como **trazabilidad de diseño**, no como norma (SD-03). Lo que este contrato añade a ambos está marcado como **propuesta** y tiene su gap en §11.
 
@@ -29,7 +47,7 @@ Primera etapa de [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) (requisitos *
 
 | Dentro | Fuera |
 | :--- | :--- |
-| Países ISO 3166-1 (alfa-2 canónico, alfa-3 y numérico) y su **política territorial**: escalera de niveles y uso del código postal | Coordenadas de cada dirección y geocodificación (RF-GEO-015, RF-GEO-016): etapa posterior, con ADR de proveedor ([G-614](../../GAPS.md)) |
+| Países ISO 3166-1 (alfa-2 canónico, alfa-3 y numérico) y su **política territorial**: escalera de niveles y uso del código postal | Coordenadas de cada dirección y geocodificación (RF-GEO-015, RF-GEO-016): son de la ubicación del tenant, en [API-MDM-007](../02-diseno/openapi-ubicaciones-mdm-007.yaml) |
 | Divisiones administrativas de cualquier país; en el Perú, departamento, provincia y distrito con ubigeo INEI canónico | Búsqueda por proximidad (MDM-002 D11): reservada para la etapa posterior |
 | Búsqueda por código de cualquier esquema, por nombre normalizado, por prefijo de ruta, por padre y «tal como era» en una fecha | Lugares de tipo `Locality` (centros poblados, ciudades de GeoNames): el alta responde `422` `geo.place.type_not_supported` (PRD §5.2) |
 | Nombres oficiales, alternativos y transliterados por idioma | La dirección como dato de la organización (calle, número): sigue en [API-MDM-002](./contrato-api-party-mdm-002.es.md); su paso a `geoPlaceId` es [G-615](../../GAPS.md) |
@@ -293,7 +311,7 @@ Respuesta: `{ "items", "page", "pageSize", "totalCount", "totalPages" }`. Un nom
 
 ## 5. Recursos y DTO
 
-Longitudes, formatos y obligatoriedad exactos en el [OpenAPI](./openapi-geografia-mdm-003.yaml) (`components/schemas`). Los códigos peruanos de los ejemplos son reales (ubigeo INEI `150101`, `070101`, `200501`; ISO 3166-2 `PE-LIM`, `PE-LMA`, `PE-CAL`; UN/LOCODE `PECLL`, `PEPAI`); las funciones UNECE, las coordenadas y el código `PECLL-DT01` son **ilustrativos** y se verifican contra la publicación antes de la carga.
+Longitudes, formatos y obligatoriedad exactos en el [OpenAPI](../02-diseno/openapi-geografia-mdm-003.yaml) (`components/schemas`). Los códigos peruanos de los ejemplos son reales (ubigeo INEI `150101`, `070101`, `200501`; ISO 3166-2 `PE-LIM`, `PE-LMA`, `PE-CAL`; UN/LOCODE `PECLL`, `PEPAI`); las funciones UNECE, las coordenadas y el código `PECLL-DT01` son **ilustrativos** y se verifican contra la publicación antes de la carga.
 
 ### 5.1 Alta de país (CO-02) y política territorial (CO-06)
 
@@ -691,6 +709,8 @@ Propuestos para [GAPS.md](../../GAPS.md); este documento no lo edita.
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
+| 0.4.0 | 2026-12-26 | aarroyo, con Claude Code | Declara lo que cambia en sucesiones y zonas postales con el contrato 0.20.0 ([D-079](../../DECISIONS.md#decisiones-locales)) |
+| 0.2.0 | 2026-12-25 | aarroyo, con Claude Code | Un solo OpenAPI, el de `02-diseno`; la prosa declara en qué está atrasada ([D-075](../../DECISIONS.md#decisiones-locales)) |
 | 0.1.0 | 2026-10-25 | Agente `organizacion-dev-backend-dotnet` | Versión inicial en `Borrador`: 61 endpoints bajo `/api/v1/geo` para países y su política territorial, lugares, códigos oficiales, correspondencias, sucesiones con revisión de direcciones afectadas, lugares de comercio exterior y propios, zonas postales, importaciones en tres capas, esquemas de código y fuentes con licencia; versión propia por agregado; catálogo de `code` `geo.*`; tres niveles de permiso supuestos; omisión de datos `InternalOnly` para clientes externos. Deriva de PRD-MDM-002, ADR-MDM-002 y ADR-0266. OpenAPI 0.1.0 |
 
 ---

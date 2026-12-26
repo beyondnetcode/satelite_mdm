@@ -25,7 +25,7 @@ export interface ProblemContext {
   /** Estado del establecimiento tras recargar (`establishment.already_*`). */
   readonly establishmentActive?: boolean;
   /** Qué no se encontró (`common.not_found`): por defecto, «la organización». */
-  readonly notFoundSubject?: 'el socio de negocio' | 'el establecimiento' | 'el rol' | 'la relación' | 'la clasificación' | 'la referencia' | 'el tipo de rol' | 'el contacto' | 'el tipo de contacto' | 'el lugar de llenado' | 'la zona de llenado' | 'el sistema externo' | 'el tipo de documento' | 'el servicio' | 'el tipo de operación' | 'el régimen' | 'el tipo de contenedor' | 'el tamaño de contenedor' | 'la tecnología de contenedor' | 'el tipo de producto' | 'el tipo de embarque' | 'la categoría IMO' | 'el IMO' | 'el lugar' | 'el país' | 'el puerto' | 'la importación' | 'el esquema' | 'la fuente' | 'la categoría' | 'la unidad de medida' | 'el tipo de relación' | 'el tipo de afectación' | 'el código de detracción' | 'el inquilino' | 'la sede' | 'la unidad de negocio' | 'la asociación' | 'la nave' | 'el producto';
+  readonly notFoundSubject?: 'el socio de negocio' | 'el establecimiento' | 'el rol' | 'la relación' | 'la clasificación' | 'la referencia' | 'el tipo de rol' | 'el contacto' | 'el tipo de contacto' | 'el lugar de llenado' | 'la zona de llenado' | 'el sistema externo' | 'el tipo de documento' | 'el servicio' | 'el tipo de operación' | 'el régimen' | 'el tipo de contenedor' | 'el tamaño de contenedor' | 'la tecnología de contenedor' | 'el tipo de producto' | 'el tipo de embarque' | 'la categoría IMO' | 'el IMO' | 'el lugar' | 'el país' | 'el puerto' | 'la importación' | 'la sucesión' | 'la zona postal' | 'el esquema' | 'la fuente' | 'la categoría' | 'la unidad de medida' | 'el tipo de relación' | 'el tipo de afectación' | 'el código de detracción' | 'el inquilino' | 'la sede' | 'la unidad de negocio' | 'la asociación' | 'la nave' | 'el producto' | 'el sitio';
   /** Nombre del principal cargado del tipo (`party_contact.primary_exists`). */
   readonly contactPrimary?: string;
   /** Nombre del tipo de relación del borrador (`party_relationship.overlap`). */
@@ -250,6 +250,25 @@ const ES_ENTRIES = {
   'party.role.already_active': ROLE_CHANGED,
   'party.role.already_suspended': ROLE_CHANGED,
   'party.role.terminated': ROLE_CHANGED,
+  'establishment.location_not_found': { message: 'Ese sitio ya no está registrado.', hint: 'Elige otro.' },
+  'establishment.location_not_usable': { message: 'Ese sitio está inactivo o fuera de vigencia: no se puede elegir.', hint: 'Elige otro o reactívalo en «Sitios».' },
+  'establishment.location_without_address': { message: 'Ese sitio no tiene dirección, y un establecimiento la necesita.', hint: 'Complétala en «Sitios» o elige otro.' },
+  'establishment.location_required': { message: 'Este establecimiento usa un sitio registrado: no puede volver a tener una dirección propia.', hint: 'Elige otro sitio.', reload: true },
+  'filling_site.location_not_found': { message: 'Ese sitio ya no está registrado.', hint: 'Elige otro.' },
+  'filling_site.location_not_usable': { message: 'Ese sitio está inactivo o fuera de vigencia: no se puede elegir.', hint: 'Elige otro o reactívalo en «Sitios».' },
+  'location.code_not_unique': { message: 'Ya hay un sitio con este código, aunque esté inactivo.', hint: 'Usa otro código.' },
+  'location.already_active': { message: 'El sitio ya estaba activo. Otra persona lo cambió hace poco.', reload: true },
+  'location.already_inactive': { message: 'El sitio ya estaba inactivo. Otra persona lo cambió hace poco.', reload: true },
+  'location.type_unknown': { message: 'Este tipo de sitio ya no está disponible.', hint: 'Elige otro.' },
+  'location.country_immutable': { message: 'El país de un sitio no se cambia: en otro país es otro sitio.', hint: 'Registra uno nuevo.' },
+  'location.address_cannot_be_removed': { message: 'La dirección de un sitio se corrige, pero no se quita.', hint: 'Escribe la dirección correcta.' },
+  'location.point_source_not_storable': { message: 'Ese punto viene de una fuente que no permite guardarlo.', hint: 'Vuelve a proponerlo o escríbelo a mano.' },
+  'geocoding.not_configured': { message: 'Todavía no se puede proponer el punto: falta configurar el servicio.', hint: 'Escríbelo a mano.' },
+  'geocoding.unavailable': { message: 'El servicio que propone el punto no responde.', hint: 'Inténtalo más tarde o escríbelo a mano.' },
+  'location.parent_not_found': { message: 'El sitio que lo contiene ya no está registrado.', hint: 'Elige otro.' },
+  'location.parent_cycle': { message: 'Un sitio no puede estar dentro de sí mismo ni de uno que ya contiene.', hint: 'Elige otro.' },
+  'location.identifier.duplicate': { message: 'Ese identificador ya es de este sitio o de otro en esas fechas.', hint: 'Revisa el valor o termina antes el otro.' },
+  'location.identifier.already_ended': { message: 'Este identificador ya había terminado. Otra persona lo cambió hace poco.', reload: true },
   'establishment.kind_unknown': {
     message: 'Este tipo de establecimiento ya no está disponible.',
     hint: 'Elige otro tipo.',
@@ -399,7 +418,7 @@ const ES_ENTRIES = {
     reload: true,
   },
   'geo.place.type_not_supported': {
-    message: 'Este tipo de lugar todavía no se puede dar de alta en esta etapa.',
+    message: 'Este tipo de lugar no admite este cambio.',
   },
   // Catálogo de tipos de rol (C-05 a C-08, D-046).
   'party_role_type.code_duplicate': {
@@ -1205,6 +1224,71 @@ const ES_ENTRIES = {
     message: 'El nombre oficial no se vence: el lugar siempre debe tener uno.',
     hint: 'Registra primero el nombre oficial nuevo.',
   },
+  'geo.name.official_not_in_language': {
+    message: 'Este lugar no tiene un nombre oficial en ese idioma.',
+    hint: 'Corrige el que tiene o agrega el nombre como alternativo.',
+  },
+  // Sucesiones y zonas postales (API-MDM-003 0.20.0, D-079).
+  'geo.succession.participants_invalid': {
+    message: 'Los lugares no corresponden al tipo de cambio.',
+    hint: 'Revisa que sean del mismo país y nivel, que no se repitan y que quede el número de lugares que pide el tipo.',
+  },
+  'geo.succession.pending_review': {
+    message: 'Uno de los lugares ya está en otra sucesión sin terminar.',
+    hint: 'Decide o espera a que se aplique esa sucesión primero.',
+  },
+  'geo.succession.successor_not_active': {
+    message: 'Uno de los lugares que quedan no está activo.',
+    hint: 'Actívalo antes de aprobar.',
+  },
+  'geo.succession.already_decided': {
+    message: 'Esta sucesión ya se aprobó o se rechazó.',
+    reload: true,
+  },
+  'geo.succession.same_actor': {
+    message: 'No puedes decidir una sucesión que propusiste tú.',
+    hint: 'Pide a otra persona con permiso de aprobación que la revise.',
+  },
+  'geo.succession.not_approved': {
+    message: 'La sucesión aún no está aprobada.',
+    hint: 'Sus direcciones se deciden cuando se aprueba.',
+  },
+  'geo.succession.participant_not_failed': {
+    message: 'Ese lugar no está en fallo.',
+    reload: true,
+  },
+  'geo.address_review.target_invalid': {
+    message: 'Ese lugar no es uno de los que quedan tras el cambio.',
+    hint: 'Elige uno de los que ofrece la lista.',
+  },
+  'geo.address_review.already_resolved': {
+    message: 'Ya se decidió qué hacer con esta dirección.',
+    reload: true,
+  },
+  'geo.postal_zone.code_duplicate': {
+    message: 'El país ya tiene una zona vigente con ese código postal.',
+    hint: 'Cambia los lugares de la que existe.',
+  },
+  'geo.postal_zone.already_expired': {
+    message: 'Esta zona postal ya venció.',
+    reload: true,
+  },
+  'geo.postal_zone.not_used_by_country': {
+    message: 'Este país no usa código postal.',
+    hint: 'Se indica en su división territorial.',
+  },
+  'geo.postal_zone.invalid_format': {
+    message: 'El código postal no tiene la forma que usa el país.',
+    hint: 'Mira la forma en la ficha del país.',
+  },
+  'geo.postal_zone.place_country_mismatch': {
+    message: 'Uno de los lugares es de otro país.',
+    hint: 'Quítalo: la zona y sus lugares son del mismo país.',
+  },
+  'geo.postal_zone.place_unknown': {
+    message: 'Uno de los lugares ya no existe.',
+    hint: 'Quítalo y búscalo de nuevo.',
+  },
   'geo.correspondence.duplicate': {
     message: 'Esa equivalencia entre códigos ya está registrada.',
   },
@@ -1448,6 +1532,9 @@ const ES_VALIDATION_DETAIL = {
   'validation.location_invalid': {
     message: 'Revisa la ubicación: latitud de -90 a 90, longitud de -180 a 180, hasta seis decimales, y radio de 10 a 5000 metros.',
   },
+  // Sitios (API-MDM-007). Los demás de forma acaban en `_invalid` o `_required`.
+  'validation.address_or_location': { message: 'Un establecimiento lleva su propia dirección o un sitio registrado, no las dos cosas.' },
+  'validation.external_system_not_allowed': { message: 'El sistema de origen solo va en los códigos de otro sistema.' },
   'validation.capacity_out_of_range': { message: 'La capacidad va de 1 a 99 contenedores.' },
   // Unidades de negocio y procedencia de los sistemas (PROP-MDM-006 §5.5 y §3.4).
   'validation.too_many_systems': { message: 'Una unidad de negocio usa como mucho 20 sistemas a la vez.', hint: 'Quita alguno.' },
@@ -1480,6 +1567,9 @@ const VALIDATION_DETAIL = localized<Readonly<Record<string, Entry>>>({ es: ES_VA
  */
 export const GENERIC_BY_DESIGN: Readonly<Record<string, string>> = {
   'validation.mdm_object_filter_incomplete': 'La pantalla envía tipo e identificador del objeto siempre juntos.',
+  'validation.location_identifier_filter_incomplete': 'La web busca los sitios por texto, que ya mira sus identificadores; no usa el filtro exacto (API-MDM-007).',
+  'validation.point_source_code_not_allowed': 'La web solo envía la fuente con un punto geocodificado, y ahí siempre (API-MDM-007 0.2.0).',
+  'validation.province_requires_place': 'La web nunca envía la provincia: la da el lugar elegido (API-MDM-002 0.34.0).',
   'validation.limit_out_of_range': 'El tamaño de página lo fija la interfaz dentro del rango.',
   'validation.filter_required': 'Cada pantalla de búsqueda espera a que haya un filtro antes de consultar (ADR-0283).',
   'validation.range_exceeded': 'Ninguna pantalla de MDM busca por rango de fechas; la interfaz las acota (ADR-0283).',

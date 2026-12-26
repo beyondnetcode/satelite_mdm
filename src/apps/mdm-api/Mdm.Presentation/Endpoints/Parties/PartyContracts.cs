@@ -52,6 +52,9 @@ public sealed record EndValidityRequest(DateOnly? ValidTo, string? Reason);
 /// <summary>P-18 y P-19; el código solo cuenta al abrir.</summary>
 public sealed record EstablishmentRequest(string? Code, string? KindCode, string? Name, AddressInput? Address)
 {
+    /// <summary>Su ubicación, en lugar de <c>Address</c>.</summary>
+    public Guid? LocationId { get; init; }
+
     public string? TaxEstablishmentCode { get; init; }
 
     public bool IsPrincipal { get; init; }
@@ -60,6 +63,7 @@ public sealed record EstablishmentRequest(string? Code, string? KindCode, string
 
     internal EstablishmentInput ToInput() => new(KindCode, Name, Address)
     {
+        LocationId = LocationId,
         TaxEstablishmentCode = TaxEstablishmentCode,
         IsPrincipal = IsPrincipal,
         Purposes = Purposes,

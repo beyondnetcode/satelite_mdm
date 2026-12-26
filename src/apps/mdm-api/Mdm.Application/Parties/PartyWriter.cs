@@ -1,10 +1,12 @@
 namespace Mdm.Application.Parties;
 
 using Mdm.Application.Common;
+using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Organization;
 using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 /// <summary>Lo creado o cambiado y la nueva versión de la Party.</summary>
@@ -26,6 +28,12 @@ internal sealed record PartyWrite(Guid PartyId, long ExpectedVersion, string Aud
 
     /// <summary>Empresa del grupo ante la que valdría el rol.</summary>
     public Guid? CompanyPartyId { get; init; }
+
+    /// <summary>Dirección que se escribe: hay que saber qué dice Geografía de su país y de su lugar.</summary>
+    public AddressInput? Address { get; init; }
+
+    /// <summary>Ubicación que usaría la sede: hay que saber si existe y si admite usos nuevos.</summary>
+    public Guid? LocationId { get; init; }
 }
 
 /// <summary>
@@ -33,7 +41,7 @@ internal sealed record PartyWrite(Guid PartyId, long ExpectedVersion, string Aud
 /// coincide (412), los catálogos (422) y el estado (409) lo permiten. Una que falla no guarda nada ni deja asiento.
 /// </summary>
 #pragma warning disable S107 // Dependencias inyectadas: dónde se guarda, quién actúa y cuándo.
-internal sealed class PartyWriter(IPartyRepository parties, IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
+internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore addresses, IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
 #pragma warning restore S107
 {
     public Task<Result<PartyWritten>> WriteAsync(PartyWrite write, Func<Party, PartyOperation, Result> change, CancellationToken ct) =>
@@ -65,6 +73,8 @@ internal sealed class PartyWriter(IPartyRepository parties, IUnitOfWork unitOfWo
         {
             IdentifierTaken = write.Identifier is not null && await parties.IdentifierExistsAsync(write.Identifier, ct).ConfigureAwait(false),
             InternalCompanies = await CompaniesAsync(write.CompanyPartyId is { } id ? [id] : [], ct).ConfigureAwait(false),
+            Address = write.Address is { } address ? await AddressFactsAsync(address, ct).ConfigureAwait(false) : new AddressFacts(),
+            Location = write.LocationId is { } locationId ? await parties.FindLocationAsync(locationId, Today, ct).ConfigureAwait(false) : null,
         };
         var outcome = change(party!, await OperationAsync(actor.Value, facts, ct).ConfigureAwait(false));
         if (outcome.IsFailure)
@@ -87,7 +97,7 @@ internal sealed class PartyWriter(IPartyRepository parties, IUnitOfWork unitOfWo
             return Fail(actor.Error);
         }
 
-        var data = read(PartyClock.Today(clock));
+        var data = read(BusinessClock.Today(clock));
         var facts = new PartyFacts
         {
             CodeTaken = await parties.CodeExistsAsync(data.Code, ct).ConfigureAwait(false),
@@ -106,13 +116,17 @@ internal sealed class PartyWriter(IPartyRepository parties, IUnitOfWork unitOfWo
         return await SaveAsync(new PartyWritten(party.PartyId, party.Version), ct).ConfigureAwait(false);
     }
 
-    public DateOnly Today => PartyClock.Today(clock);
+    public DateOnly Today => BusinessClock.Today(clock);
 
     private string? CheckBefore(Party party, PartyWrite write) =>
         write.Locate(party, Today) ?? (party.Version == write.ExpectedVersion ? null : ApplicationErrors.VersionMismatch);
 
     private Task<IReadOnlySet<Guid>> CompaniesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         parties.CurrentCompaniesAsync(ids, Today, ct);
+
+    private async Task<AddressFacts> AddressFactsAsync(AddressInput address, CancellationToken ct) => AddressTexts.FactsOf(
+        address,
+        await addresses.DescribeAsync(new AddressLookup(address.CountryCode ?? string.Empty, address.GeoPlaceId, Today), ct).ConfigureAwait(false));
 
     private async Task<PartyOperation> OperationAsync(ActorId actor, PartyFacts facts, CancellationToken ct) =>
         new(actor, Today, await parties.GetCatalogsAsync(ct).ConfigureAwait(false), facts) { Now = clock.GetUtcNow() };
@@ -124,12 +138,4 @@ internal sealed class PartyWriter(IPartyRepository parties, IUnitOfWork unitOfWo
     }
 
     private static Result<PartyWritten> Fail(string error) => Result<PartyWritten>.Failure(error);
-}
-
-/// <summary>Día civil de las vigencias: el de Lima, sin horario de verano (supuesto G-575 del contrato).</summary>
-internal static class PartyClock
-{
-    private static readonly TimeSpan Lima = TimeSpan.FromHours(-5);
-
-    public static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetUtcNow().ToOffset(Lima).DateTime);
 }

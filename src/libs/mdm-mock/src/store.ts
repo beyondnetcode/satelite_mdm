@@ -1,5 +1,5 @@
 import { COUNTRY_SETTINGS, CURRENCIES } from './regional-seed.ts';
-import type { RoleNature, EstablishmentPurpose, BusinessUnitSystemStatus, CountrySettings, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
+import type { GeoPoint, LocationScheme, SiteLocationStatus, RoleNature, EstablishmentPurpose, BusinessUnitSystemStatus, CountrySettings, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
 import type { AddressRecord } from './address-places.ts';
 import { isoInstant } from './clock.ts';
 import { BUSINESS_UNITS, CONTACT_TYPES, EXTERNAL_SYSTEMS, FILLING_SITE_KINDS, IDENTIFIER_SCHEMES, RELATIONSHIP_KINDS, ROLE_TYPES } from './catalogs.ts';
@@ -8,10 +8,12 @@ import { seedPortInstitutions, type PortInstitutionRecord } from './port-institu
 import { seedVesselsAndProducts, type ProductRecord, type VesselRecord } from './vessel-product-seed.ts';
 import { seedServiceAssignments } from './service-assignment-seed.ts';
 import { seedContacts } from './contact-seed.ts';
+import { seedSiteLocations } from './site-location-seed.ts';
 import { seedFillingSites } from './filling-site-seed.ts';
 import { createGeoSeed } from './geo-seed.ts';
 import type { GeoCountryRecord, GeoCorrespondenceRecord, GeoPlaceRecord, GeoSeedData } from './geo-store.ts';
 import { seedImports, type ImportBatchRecord } from './geo-imports.ts';
+import { seedGeoChanges, type PostalZoneRecord, type SuccessionRecord } from './geo-changes.ts';
 import { createSeed } from './seed.ts';
 import { ADDITIONAL_DATA_PROFILES, DETRACTION_CODES, SERVICE_CATEGORIES, TAX_AFFECTATION_TYPES, UNITS_OF_MEASURE } from './service-catalogs.ts';
 import { createServiceSeed } from './service-seed.ts';
@@ -88,7 +90,10 @@ export interface EstablishmentRecord {
   isClosed: boolean;
   closedAt: string | null;
   closedBy: string | null;
+  /** Con `locationId`, copia de la de la ubicación: corregirla allí la actualiza aquí en la misma escritura. */
   address: AddressRecord;
+  /** Ubicación registrada que usa (ADR-MDM-003); ausente, dirección propia. */
+  locationId?: string;
   /** Para qué sirve la dirección (D-074); ausente, sin propósito. */
   purposes?: readonly EstablishmentPurpose[];
 }
@@ -273,11 +278,40 @@ export interface FillingSiteRecord extends AuditRecord {
   acceptsDangerousGoods: boolean;
   /** IMO admitidos (API-MDM-002 0.26.0 §5.10), por código, ordenados y sin repetir; vacía = sin precisar. */
   acceptedDangerousGoodsCodes: readonly string[];
+  /** Ubicación registrada (ADR-MDM-003); ausente, ninguna. */
+  locationId?: string | null;
   scheduleNotes: string | null;
   observations: string | null;
   closedAt: string | null;
   closedBy: string | null;
   readonly zones: FillingZoneRecord[];
+}
+
+export interface LocationIdentifierRecord {
+  readonly identifierId: string;
+  readonly scheme: LocationScheme;
+  readonly value: string;
+  readonly externalSystemId: string | null;
+  readonly validFrom: string;
+  validTo: string | null;
+}
+
+/** Ubicación del tenant (API-MDM-007). `address` lleva su país y su lugar, que son los de la ubicación. */
+export interface SiteLocationRecord extends AuditRecord {
+  readonly id: string;
+  readonly code: string;
+  name: string;
+  locationTypeCode: string;
+  readonly countryCode: string;
+  status: SiteLocationStatus;
+  version: number;
+  geoPlaceId: string | null;
+  address: AddressRecord | null;
+  point: GeoPoint | null;
+  parentLocationId: string | null;
+  validFrom: string;
+  validTo: string | null;
+  readonly identifiers: LocationIdentifierRecord[];
 }
 
 /** Unidad de negocio del catálogo (C-27 a C-31, PROP-MDM-006): agregado propio con su versión; el código no cambia. */
@@ -399,6 +433,9 @@ export class MdmMockStore {
   readonly geoCorrespondences = new Map<string, GeoCorrespondenceRecord>();
   /** Lotes de importación (API-MDM-003 §3.8), por id. Existen también con `seed: 'empty'`: son de la geografía. */
   readonly geoImports = new Map<string, ImportBatchRecord>();
+  /** Sucesiones y zonas postales (0.20.0), por id. Son de la plataforma; las decisiones sobre direcciones, del tenant del almacén. */
+  readonly geoSuccessions = new Map<string, SuccessionRecord>();
+  readonly geoPostalZones = new Map<string, PostalZoneRecord>();
   readonly codeSchemes = new Map<string, CodeScheme>();
   readonly sources = new Map<string, Source>();
   readonly services = new Map<string, ServiceRecord>();
@@ -428,6 +465,8 @@ export class MdmMockStore {
   readonly portInstitutions = new Map<string, PortInstitutionRecord>();
   /** Naves y productos (VS-01 a VS-07 y PD-01 a PD-06, PROP-MDM-009), por id. Solo con datos de ejemplo. */
   readonly vessels = new Map<string, VesselRecord>();
+  /** Ubicaciones del tenant (LO-01 a LO-11), por id. Solo con datos de ejemplo. */
+  readonly siteLocations = new Map<string, SiteLocationRecord>();
   readonly products = new Map<string, ProductRecord>();
   /** Tenants (ADR-0270), por id. Solo con datos de ejemplo: con `seed: 'empty'` no hay organizaciones a las que vincularlos. */
   readonly tenants = new Map<string, TenantRecord>();
@@ -447,12 +486,14 @@ export class MdmMockStore {
     this.loadGeography(geography);
     this.loadRegional();
     seedImports(this);
+    seedGeoChanges(this);
     this.loadServiceCatalogs();
     this.loadLogisticsCatalogs();
     if (seed === 'empty') return;
     this.loadParties(seed);
     seedContacts(this);
     seedFillingSites(this);
+    seedSiteLocations(this);
     seedBusinessUnitAssignments(this);
     seedPortInstitutions(this);
     seedVesselsAndProducts(this);

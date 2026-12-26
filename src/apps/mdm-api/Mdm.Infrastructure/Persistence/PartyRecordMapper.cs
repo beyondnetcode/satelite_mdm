@@ -1,3 +1,5 @@
+using Mdm.Domain.Kernel;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Infrastructure.Persistence.Records;
 using Unimar.Shells.Net.Ddd;
@@ -75,15 +77,8 @@ internal static class PartyRecordMapper
         row.IsClosed = item.IsClosed;
         row.ClosedAt = item.Closure?.At;
         row.ClosedBy = item.Closure?.By;
-        row.AddressLine1 = address.Line1;
-        row.AddressLine2 = address.Line2;
-        row.AddressCountryCode = address.CountryCode;
-        row.Ubigeo = address.Ubigeo;
-        row.Department = address.Department;
-        row.Province = address.Province;
-        row.District = address.District;
-        row.PostalCode = address.PostalCode;
-        row.AddressReference = address.Reference;
+        row.LocationId = item.Data.LocationId;
+        ApplyAddress(address, row);
 
         row.Purposes.RemoveAll(p => item.Purposes.All(kept => kept.Purpose.Id != p.PurposeId));
         foreach (var purpose in item.Purposes)
@@ -102,17 +97,9 @@ internal static class PartyRecordMapper
     private static Establishment ToEstablishment(EstablishmentRecord row) => new(
         row.Id,
         row.Code,
-        new EstablishmentData(row.KindCode, row.Name, new PostalAddress(row.AddressLine1, row.AddressCountryCode)
+        new EstablishmentData(row.KindCode, row.Name, AddressOf(row))
         {
-            Line2 = row.AddressLine2,
-            Ubigeo = row.Ubigeo,
-            Department = row.Department,
-            Province = row.Province,
-            District = row.District,
-            PostalCode = row.PostalCode,
-            Reference = row.AddressReference,
-        })
-        {
+            LocationId = row.LocationId,
             TaxEstablishmentCode = row.TaxEstablishmentCode,
             IsPrincipal = row.IsPrincipal,
             Purposes = [.. row.Purposes.OrderBy(p => p.PurposeId).Select(p => new EstablishmentPurpose(Of<AddressPurpose>(p.PurposeId), p.IsDefault))],
@@ -120,6 +107,29 @@ internal static class PartyRecordMapper
         row.IsActive)
     {
         Closure = row.IsClosed ? new EstablishmentClosure(row.ClosedAt!.Value, row.ClosedBy ?? string.Empty) : null,
+    };
+
+    /// <summary>Sin dirección propia, las columnas quedan nulas: está en su ubicación.</summary>
+    private static void ApplyAddress(PostalAddress? address, EstablishmentRecord row)
+    {
+        row.AddressLine1 = address?.Line1;
+        row.AddressLine2 = address?.Line2;
+        row.AddressCountryCode = address?.CountryCode;
+        row.GeoPlaceId = address?.GeoPlaceId;
+        row.LocalityText = address?.LocalityText;
+        row.AdministrativeAreaText = address?.AdministrativeAreaText;
+        row.PostalCode = address?.PostalCode;
+        row.AddressReference = address?.Reference;
+    }
+
+    private static PostalAddress? AddressOf(EstablishmentRecord row) => row.AddressLine1 is null ? null : new PostalAddress(row.AddressLine1, row.AddressCountryCode!)
+    {
+        Line2 = row.AddressLine2,
+        GeoPlaceId = row.GeoPlaceId,
+        LocalityText = row.LocalityText,
+        AdministrativeAreaText = row.AdministrativeAreaText,
+        PostalCode = row.PostalCode,
+        Reference = row.AddressReference,
     };
 
     /// <summary>La fila de esa parte; si no existe, la crea con el mismo tenant que su Party.</summary>

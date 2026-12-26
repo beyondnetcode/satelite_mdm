@@ -1,10 +1,10 @@
-import { ESTABLISHMENT_PURPOSE_CODES, normalizeCode, type Establishment, type EstablishmentInput, type EstablishmentPurpose, type EstablishmentPurposeCode, type EstablishmentStatusFilter, type OpenEstablishmentRequest } from '@mdm/contracts';
+import { ESTABLISHMENT_PURPOSE_CODES, normalizeCode, type AddressField, type Establishment, type EstablishmentInput, type EstablishmentPurpose, type EstablishmentPurposeCode, type EstablishmentStatusFilter, type LocatedEstablishmentInput, type OpenEstablishmentRequest } from '@mdm/contracts';
 
 /**
  * Una sede con la forma de un establecimiento, sea de una organización o propia de un Tenant (API-MDM-001 1.0.0): el
- * formulario y sus reglas no dependen de quién la contiene. Los propósitos (D-074) son solo de las de una organización.
+ * formulario y sus reglas no dependen de quién la contiene. Los propósitos (D-074) y el sitio registrado (ADR-MDM-003) son solo de las de una organización.
  */
-export type SiteRecord = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes'> & Partial<Pick<Establishment, 'purposes'>>;
+export type SiteRecord = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes' | 'locationId' | 'location'> & Partial<Pick<Establishment, 'purposes' | 'locationId' | 'location'>>;
 import { checkText, type FieldIssue } from './field-rules.ts';
 import { DEFAULT_COUNTRY } from './service-form.ts';
 
@@ -67,6 +67,10 @@ export interface PreviousAddressText {
 const NO_PREVIOUS_TEXT: PreviousAddressText = { ubigeo: null, department: null, province: null, district: null };
 
 export interface EstablishmentDraft {
+  /** `true`: usa un sitio registrado y su dirección es la de él; `false`: escribe la suya. */
+  readonly usesLocation: boolean;
+  /** Sitio registrado (ADR-MDM-003), `''` sin elegir. */
+  readonly locationId: string;
   readonly code: string;
   readonly kindCode: string;
   readonly name: string;
@@ -79,7 +83,7 @@ export interface EstablishmentDraft {
   /** Lugares elegidos en los niveles superiores (departamento, provincia), de arriba abajo. */
   readonly ancestorIds: readonly string[];
   readonly postalCode: string;
-  /** País sin escalera territorial: la ciudad y la región en texto libre sin catálogo (O8). Se envían como `district` y `department`. */
+  /** País sin escalera territorial: la ciudad y la región en texto libre sin catálogo (O8). Se envían como `localityText` y `administrativeAreaText`. */
   readonly city: string;
   readonly region: string;
   readonly countryCode: string;
@@ -89,7 +93,7 @@ export interface EstablishmentDraft {
   readonly purposes: readonly EstablishmentPurpose[];
 }
 
-export type EstablishmentDraftField = Exclude<keyof EstablishmentDraft, 'ancestorIds' | 'previousText'>;
+export type EstablishmentDraftField = Exclude<keyof EstablishmentDraft, 'ancestorIds' | 'previousText' | 'usesLocation'>;
 
 /**
  * En el orden del formulario: el resumen de errores los lista así. En «Ubicación» el país va primero y después la
@@ -102,6 +106,7 @@ export const ESTABLISHMENT_DRAFT_FIELDS: readonly EstablishmentDraftField[] = [
   'taxEstablishmentCode',
   'isPrincipal',
   'purposes',
+  'locationId',
   'countryCode',
   'geoPlaceId',
   'region',
@@ -132,6 +137,8 @@ export interface DefaultPlace {
  */
 export function emptyEstablishmentDraft(defaultCountryCode: string = FALLBACK_COUNTRY_CODE, defaultPlace: DefaultPlace | null = null): EstablishmentDraft {
   return {
+    usesLocation: false,
+    locationId: '',
     code: '',
     kindCode: '',
     name: '',
@@ -168,7 +175,7 @@ export function findDefaultFor<T extends SiteRecord>(sites: readonly T[], code: 
 
 /** `true` si el borrador cambió respecto de `initial` (incluye la selección en cascada). */
 export function isEstablishmentDraftDirty(initial: EstablishmentDraft, draft: EstablishmentDraft): boolean {
-  return ESTABLISHMENT_DRAFT_FIELDS.some((key) => key !== 'purposes' && initial[key] !== draft[key]) || purposesKey(initial.purposes) !== purposesKey(draft.purposes) || initial.ancestorIds.join('|') !== draft.ancestorIds.join('|');
+  return initial.usesLocation !== draft.usesLocation || ESTABLISHMENT_DRAFT_FIELDS.some((key) => key !== 'purposes' && initial[key] !== draft[key]) || purposesKey(initial.purposes) !== purposesKey(draft.purposes) || initial.ancestorIds.join('|') !== draft.ancestorIds.join('|');
 }
 
 /** Lugar propuesto para una sede sin lugar, resuelto desde su ubigeo guardado. */
@@ -185,6 +192,8 @@ export interface PlaceSuggestion {
 export function draftFromEstablishment(establishment: SiteRecord, ancestorIds: readonly string[] = [], suggestion: PlaceSuggestion | null = null): EstablishmentDraft {
   const { address } = establishment;
   return {
+    usesLocation: (establishment.locationId ?? null) !== null,
+    locationId: establishment.locationId ?? '',
     code: establishment.code,
     kindCode: establishment.kindCode,
     name: establishment.name,
@@ -204,7 +213,7 @@ export function draftFromEstablishment(establishment: SiteRecord, ancestorIds: r
 /** Sin lugar, los textos de la sede (ciudad = distrito, región = departamento) siguen editables si el país no tiene escalera (O8). */
 function freeTexts(address: Establishment['address']): Pick<EstablishmentDraft, 'city' | 'region'> {
   const free = address.geoPlaceId === null;
-  return { city: free ? (address.district ?? '') : '', region: free ? (address.department ?? '') : '' };
+  return { city: free ? (address.localityText ?? address.district ?? '') : '', region: free ? (address.administrativeAreaText ?? address.department ?? '') : '' };
 }
 
 type PlaceFields = Pick<EstablishmentDraft, 'geoPlaceId' | 'ancestorIds' | 'previousText'>;
@@ -232,12 +241,14 @@ export interface EstablishmentRules {
   readonly hadPlace: boolean;
   /** G-781: el país de la dirección declara una escalera territorial con nivel de dirección, y por eso el lugar es obligatorio. */
   readonly countryHasLadder: boolean;
+  /** Lo que exige el formato de dirección del país (CO-08); vacío si aún no se conoce. */
+  readonly requiredFields: readonly AddressField[];
 }
 
 /** Reglas de la Party y de la sede que se edita (`null` al abrir una nueva). */
-export function establishmentRulesFor(establishments: readonly SiteRecord[], editing: SiteRecord | null, countryHasLadder: boolean): EstablishmentRules {
+export function establishmentRulesFor(establishments: readonly SiteRecord[], editing: SiteRecord | null, country: Pick<EstablishmentRules, 'countryHasLadder' | 'requiredFields'>): EstablishmentRules {
   return {
-    countryHasLadder,
+    ...country,
     creating: editing === null,
     takenCodes: establishments.map((item) => normalizeCode(item.code)),
     hadPlace: editing !== null && editing.address.geoPlaceId !== null,
@@ -284,6 +295,19 @@ export function countryPatch(draft: EstablishmentDraft, value: string): Partial<
   return { countryCode: value, geoPlaceId: '', ancestorIds: [], previousText: NO_PREVIOUS_TEXT };
 }
 
+/** Campo del formulario → parte de la dirección del formato del país. */
+const FORMAT_FIELD = { city: 'locality', region: 'administrativeArea', postalCode: 'postalCode' } as const satisfies Partial<Record<EstablishmentDraftField, AddressField>>;
+
+/** ¿El formato del país exige este campo? La ciudad y la región solo se escriben sin lugar ni escalera: con ella, las da el lugar. */
+export function isFormatRequired(draft: Pick<EstablishmentDraft, 'geoPlaceId'>, rules: Pick<EstablishmentRules, 'countryHasLadder' | 'requiredFields'>, field: keyof typeof FORMAT_FIELD): boolean {
+  if (field !== 'postalCode' && (rules.countryHasLadder || draft.geoPlaceId !== '')) return false;
+  return rules.requiredFields.includes(FORMAT_FIELD[field]);
+}
+
+function formatIssue(draft: EstablishmentDraft, rules: EstablishmentRules, field: keyof typeof FORMAT_FIELD): FieldIssue | null {
+  return checkText(draft[field], { required: isFormatRequired(draft, rules, field), max: ESTABLISHMENT_LIMITS[field] });
+}
+
 function countryIssue(country: string): FieldIssue | null {
   if (country === '') return { kind: 'required' };
   return COUNTRY.test(country) ? null : { kind: 'format' };
@@ -291,22 +315,31 @@ function countryIssue(country: string): FieldIssue | null {
 
 /** Problemas locales (UX-MDM-001 §6.3). El aviso de principal no es un error: no bloquea el envío. */
 export function validateEstablishmentDraft(draft: EstablishmentDraft, rules: EstablishmentRules): Partial<Record<EstablishmentDraftField, FieldIssue>> {
-  const country = normalizeCountry(draft.countryCode);
-  const found: Array<readonly [EstablishmentDraftField, FieldIssue | null]> = [
+  const found: ReadonlyArray<readonly [EstablishmentDraftField, FieldIssue | null]> = [
     ['code', codeIssue(draft, rules)],
     ['kindCode', draft.kindCode === '' ? { kind: 'required' } : null],
     ['name', checkText(draft.name, { required: true, max: ESTABLISHMENT_LIMITS.name })],
     ['taxEstablishmentCode', taxCodeIssue(draft.taxEstablishmentCode)],
+    ...(draft.usesLocation ? locationIssues(draft) : addressIssues(draft, rules)),
+  ];
+  return Object.fromEntries(found.filter(([, issue]) => issue !== null));
+}
+
+function locationIssues({ locationId }: EstablishmentDraft): ReadonlyArray<readonly [EstablishmentDraftField, FieldIssue | null]> {
+  return [['locationId', locationId === '' ? { kind: 'required' } : null]];
+}
+
+function addressIssues(draft: EstablishmentDraft, rules: EstablishmentRules): ReadonlyArray<readonly [EstablishmentDraftField, FieldIssue | null]> {
+  return [
     ['line1', checkText(draft.line1, { required: true, max: ESTABLISHMENT_LIMITS.line1 })],
     ['line2', optional(draft.line2, ESTABLISHMENT_LIMITS.line2)],
     ['geoPlaceId', placeIssue(draft, rules)],
-    ['city', optional(draft.city, ESTABLISHMENT_LIMITS.city)],
-    ['region', optional(draft.region, ESTABLISHMENT_LIMITS.region)],
-    ['postalCode', optional(draft.postalCode, ESTABLISHMENT_LIMITS.postalCode)],
-    ['countryCode', countryIssue(country)],
+    ['city', formatIssue(draft, rules, 'city')],
+    ['region', formatIssue(draft, rules, 'region')],
+    ['postalCode', formatIssue(draft, rules, 'postalCode')],
+    ['countryCode', countryIssue(normalizeCountry(draft.countryCode))],
     ['reference', optional(draft.reference, ESTABLISHMENT_LIMITS.reference)],
   ];
-  return Object.fromEntries(found.filter(([, issue]) => issue !== null));
 }
 
 export function normalizeCountry(value: string): string {
@@ -315,6 +348,22 @@ export function normalizeCountry(value: string): string {
 
 const orNull = (value: string): string | null => (value.trim() === '' ? null : value.trim());
 
+/** Lo que no depende de dónde está. */
+function commonInput(draft: EstablishmentDraft, savedPurposes: readonly EstablishmentPurpose[]): Omit<LocatedEstablishmentInput, 'locationId'> {
+  return {
+    kindCode: draft.kindCode,
+    name: draft.name.trim(),
+    taxEstablishmentCode: orNull(draft.taxEstablishmentCode),
+    isPrincipal: draft.isPrincipal,
+    ...(purposesKey(draft.purposes) === purposesKey(savedPurposes) ? {} : { purposes: draft.purposes }),
+  };
+}
+
+/** Cuerpo de P-18 y P-19 con un sitio registrado: sin dirección, que es la de él. */
+export function toLocatedEstablishmentInput(draft: EstablishmentDraft, savedPurposes: readonly EstablishmentPurpose[] = []): LocatedEstablishmentInput {
+  return { ...commonInput(draft, savedPurposes), locationId: draft.locationId };
+}
+
 /**
  * Cuerpo de P-19 (y base de P-18). `savedPurposes`: los guardados. Solo viajan si cambian: las sedes de un Tenant y un servidor
  * anterior a 0.33.0 no los admiten, y omitidos no cambian.
@@ -322,14 +371,10 @@ const orNull = (value: string): string | null => (value.trim() === '' ? null : v
 export function toEstablishmentInput(draft: EstablishmentDraft, savedPurposes: readonly EstablishmentPurpose[] = []): EstablishmentInput {
   const country = normalizeCountry(draft.countryCode);
   const linked = draft.geoPlaceId !== '';
-  // Con lugar, los textos los deriva el servidor; sin él, la ciudad y la región son texto libre (O8) y el ubigeo y la provincia, los de la sede anterior.
-  const texts = linked ? NO_PREVIOUS_TEXT : { ubigeo: draft.previousText.ubigeo, province: draft.previousText.province, department: orNull(draft.region), district: orNull(draft.city) };
+  // Con lugar, los textos los deriva el servidor; sin él, la ciudad y la región son texto libre (O8) y el ubigeo y la provincia, los de la sede anterior; los nombres anteriores no viajan (0.34.0).
+  const texts = linked ? NO_PREVIOUS_TEXT : { ubigeo: draft.previousText.ubigeo, province: draft.previousText.province, department: null, district: null, localityText: orNull(draft.city), administrativeAreaText: orNull(draft.region) };
   return {
-    kindCode: draft.kindCode,
-    name: draft.name.trim(),
-    taxEstablishmentCode: orNull(draft.taxEstablishmentCode),
-    isPrincipal: draft.isPrincipal,
-    ...(purposesKey(draft.purposes) === purposesKey(savedPurposes) ? {} : { purposes: draft.purposes }),
+    ...commonInput(draft, savedPurposes),
     address: {
       line1: draft.line1.trim(),
       line2: orNull(draft.line2),

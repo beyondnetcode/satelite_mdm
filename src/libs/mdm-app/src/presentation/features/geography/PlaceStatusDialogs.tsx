@@ -39,7 +39,7 @@ export function ExpirePlaceCodeDialog({ place, code, schemeName, cache, onClose 
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
-    if (validTo !== '' && validTo < code.validFrom) {
+    if (validTo !== '' && code.validFrom !== null && validTo < code.validFrom) {
       setDateError(T.expireBeforeStart);
       document.getElementById(dateId)?.focus();
       return { kind: 'invalid' };

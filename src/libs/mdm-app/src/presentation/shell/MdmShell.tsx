@@ -21,6 +21,7 @@ import { OPERATION_TYPE_PAGE_TEXTS } from '../features/operation-types/texts.ts'
 import { CONTAINER_PAGE_TEXTS } from '../features/containers/texts.ts';
 import { CARGO_TYPES_PAGE_TEXTS } from '../features/cargo-types/texts.ts';
 import { DANGEROUS_GOODS_PAGE_TEXTS } from '../features/dangerous-goods/texts.ts';
+import { LOCATION_TEXTS } from '../features/locations/texts.ts';
 import { PORT_TEXTS } from '../features/ports/texts.ts';
 import { PORT_INSTITUTION_TEXTS } from '../features/port-institutions/texts.ts';
 import { VESSEL_TEXTS } from '../features/vessels/texts.ts';
@@ -49,6 +50,7 @@ import {
   ROLE_TYPES_PATH,
   SERVICE_CATEGORIES_PATH,
   SERVICES_PATH,
+  SITE_LOCATIONS_PATH,
   UNITS_OF_MEASURE_PATH,
   COUNTRY_SETTINGS_PATH,
   CURRENCIES_PATH,
@@ -85,10 +87,12 @@ function destinations(): readonly SystemEntry[] {
     {
       id: 'ubicaciones',
       label: T.locations,
+      // «Sitios» (API-MDM-007) son los almacenes, plantas o patios concretos; «Geografía», los lugares donde están.
       // «Geografía» (D-048) y «Puertos» (P-CEX-05, UX-MDM-005 §4.1): los lugares UN/LOCODE con su importación. «Puertos e
       // instituciones» (PROP-MDM-008 §6) va tras «Puertos»: leer es `logistics.read`, de todos; mantener, `logistics.maintain`.
       items: [
         { path: GEOGRAPHY_PATH, label: T.geography, icon: 'public' },
+        { path: SITE_LOCATIONS_PATH, label: LOCATION_TEXTS.title, icon: 'warehouse' },
         { path: PORTS_PATH, label: PORT_TEXTS.title, icon: 'anchor' },
         { path: PORT_INSTITUTIONS_PATH, label: PORT_INSTITUTION_TEXTS.title, icon: 'link' },
       ],

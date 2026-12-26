@@ -1,5 +1,7 @@
 namespace Mdm.Application.Parties.DTOs;
 
+using Mdm.Application.Locations.DTOs;
+
 using System.Text.Json.Serialization;
 
 // La lectura de Party tiene la forma del contrato API-MDM-002: la presentación la publica tal cual.
@@ -44,14 +46,23 @@ public sealed record PartyClassificationDto(Guid ClassificationId, string Scheme
 
 public sealed record EstablishmentPurposeDto(string PurposeCode, bool IsDefault);
 
-/// <summary>Dirección. <c>GeoPlaceId</c> y <c>GeoPlace</c> van siempre nulos mientras MDM no guarde los lugares de Geografía.</summary>
+/// <summary>
+/// Dirección. <c>FormattedLines</c> la trae escrita como en su país. <c>Ubigeo</c>, <c>Department</c>, <c>Province</c> y
+/// <c>District</c> no se guardan: se calculan del lugar, por los consumidores que aún los leen (G-615).
+/// </summary>
 public sealed record AddressDto(string Line1, string CountryCode)
 {
     public string? Line2 { get; init; }
 
-    public Guid? GeoPlaceId { get; }
+    public Guid? GeoPlaceId { get; init; }
 
-    public object? GeoPlace { get; }
+    public AddressPlaceDto? GeoPlace { get; init; }
+
+    public string? LocalityText { get; init; }
+
+    public string? AdministrativeAreaText { get; init; }
+
+    public IReadOnlyList<string> FormattedLines { get; init; } = [];
 
     public string? Ubigeo { get; init; }
 
@@ -80,6 +91,12 @@ public sealed record EstablishmentDto(Guid Id, Guid PartyId, string Code, string
 
     public string? ClosedBy { get; init; }
 
+    /// <summary>Su ubicación; nula en una sede que aún guarda su propia dirección.</summary>
+    public Guid? LocationId { get; init; }
+
+    public LocationRefDto? Location { get; init; }
+
+    /// <summary>La de su ubicación o, si no la tiene, la propia.</summary>
     public required AddressDto Address { get; init; }
 
     public IReadOnlyList<EstablishmentPurposeDto> Purposes { get; init; } = [];

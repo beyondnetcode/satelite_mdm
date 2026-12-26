@@ -14,6 +14,7 @@ import {
 } from '@mdm/contracts';
 import type { CountryFilter, PlaceCursorQuery, PlaceQuery, ResolveQuery, TradeLocationQuery, CorrespondenceQuery, CodeSchemeFilter } from '@mdm/contracts';
 import { isWithin } from './clock.ts';
+import { successorsOf } from './geo-changes.ts';
 import { hasText, LISTING_FILTERS, requireAnyFilter } from './listing-rules.ts';
 import { badRequest, conflict, filterRequired, invalid, notFound, schemaNotDeclared, unprocessable } from './errors.ts';
 import type { MockContext } from './context.ts';
@@ -251,7 +252,7 @@ export function resolvePlace(context: MockContext, query: ResolveQuery): PlaceRe
   const asOf = query.asOf === null ? context.clock.today() : checkDate('asOf', query.asOf);
   const matches = [...context.store.geoPlaces.values()].flatMap((place) =>
     place.codes
-      .filter((code) => code.value === value && code.validFrom <= asOf && (query.scheme === null || code.schemeCode === query.scheme))
+      .filter((code) => code.value === value && (code.validFrom === null || code.validFrom <= asOf) && (query.scheme === null || code.schemeCode === query.scheme))
       .map((code) => ({ place, code })),
   );
   const distinct = new Map(matches.map((match) => [match.place.id, match]));
@@ -265,7 +266,7 @@ export function resolvePlace(context: MockContext, query: ResolveQuery): PlaceRe
     resolution: {
       matchedCode: { ...code, isCurrent: isWithin(code.validFrom, code.validTo, asOf) },
       placeStatus: place.statusHistory.find((item) => isWithin(item.validFrom, item.validTo, asOf))?.status ?? 'Historical',
-      successors: [],
+      successors: successorsOf(context, place.id),
     },
   };
 }

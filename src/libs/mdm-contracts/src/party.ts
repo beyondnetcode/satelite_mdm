@@ -94,14 +94,28 @@ export interface Address {
   readonly postalCode: string | null;
   readonly countryCode: string;
   readonly reference: string | null;
+  /** Ciudad y región en texto libre (0.34.0): solo en un país sin niveles cargados; con lugar, `null`. */
+  readonly localityText: string | null;
+  readonly administrativeAreaText: string | null;
+  /** La dirección escrita como en su país (0.34.0, AddressFormat); vacía si el servidor no la calcula. Solo lectura. */
+  readonly formattedLines: readonly string[];
 }
 
 /**
  * Dirección en entrada (P-18, P-19): `geoPlaceId` opcional; `geoPlace` no se envía; los textos son obsoletos y solo
  * se admiten sin `geoPlaceId` (países sin escalera o sedes anteriores).
  */
-export interface AddressInput extends Omit<Address, 'geoPlaceId' | 'geoPlace'> {
+export interface AddressInput extends Omit<Address, 'geoPlaceId' | 'geoPlace' | 'formattedLines' | 'localityText' | 'administrativeAreaText'> {
   readonly geoPlaceId?: string | null;
+  readonly localityText?: string | null;
+  readonly administrativeAreaText?: string | null;
+}
+
+/** Cómo se nombra la ubicación de un establecimiento. */
+export interface EstablishmentLocation {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
 }
 
 export interface Establishment {
@@ -117,7 +131,11 @@ export interface Establishment {
   readonly isClosed: boolean;
   readonly closedAt: string | null;
   readonly closedBy: string | null;
+  /** La suya o, con `locationId`, la de la ubicación. */
   readonly address: Address;
+  /** Ubicación registrada que usa (0.35.0, ADR-MDM-003), o `null` si su dirección es propia o el servidor aún no la emite. */
+  readonly locationId: string | null;
+  readonly location: EstablishmentLocation | null;
   /** Para qué sirve su dirección (0.33.0, D-074); vacío si no se ha dicho o si el servidor aún no lo emite. */
   readonly purposes: readonly EstablishmentPurpose[];
   /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
@@ -295,6 +313,10 @@ export const parseAddress: Parser<Address> = object<Address>({
   postalCode: optionalText(20),
   countryCode,
   reference: optionalText(200),
+  // Un servidor anterior a 0.34.0 no las emite.
+  localityText: absentAs(optionalText(100), null),
+  administrativeAreaText: absentAs(optionalText(100), null),
+  formattedLines: absentAs(array(text({ min: 1, max: 700 }), 5), []),
 });
 
 export const parseEstablishment: Parser<Establishment> = withRedactedFields(object<Establishment>({
@@ -310,6 +332,8 @@ export const parseEstablishment: Parser<Establishment> = withRedactedFields(obje
   closedAt: nullable(instant),
   closedBy: nullable(actor),
   address: parseAddress,
+  locationId: absentAsNull(uuid),
+  location: absentAsNull(object<EstablishmentLocation>({ id: uuid, code: partyCode, name: name200 })),
   purposes: absentAs(array(parseEstablishmentPurpose, ESTABLISHMENT_PURPOSE_CODES.length), []),
 }));
 

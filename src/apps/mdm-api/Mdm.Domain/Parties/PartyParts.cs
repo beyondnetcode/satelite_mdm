@@ -1,12 +1,6 @@
 namespace Mdm.Domain.Parties;
 
-/// <summary>Vigencia en fechas civiles, cerrada por los dos lados; sin «hasta» es indefinida.</summary>
-public readonly record struct Validity(DateOnly From, DateOnly? To)
-{
-    public bool Includes(DateOnly day) => From <= day && (To is null || day <= To);
-
-    public bool Overlaps(Validity other) => (other.To is null || From <= other.To) && (To is null || other.From <= To);
-}
+using Mdm.Domain.Locations;
 
 /// <summary>Identificador oficial de la Party. Es único en su tenant para siempre (<c>INV-PTY-02</c>).</summary>
 public sealed record PartyIdentifier(Guid Id, IdentifierKey Key, bool IsPrimary, Validity Validity);
@@ -33,27 +27,14 @@ public sealed record PartyClassification(Guid Id, string SchemeCode, string Valu
 /// <summary>Uso de la dirección de una sede; <c>IsDefault</c>, la que se propone para ese uso.</summary>
 public sealed record EstablishmentPurpose(AddressPurpose Purpose, bool IsDefault);
 
-/// <summary>Dirección postal en texto. Sin lugar de Geografía mientras MDM no guarde la escalera territorial.</summary>
-public sealed record PostalAddress(string Line1, string CountryCode)
+/// <summary>
+/// Datos editables de una sede. Su sitio es una ubicación del tenant (<c>LocationId</c>) o, en las que aún no la tienen, una dirección
+/// propia: siempre una de las dos y nunca ambas (ADR-MDM-003 D4).
+/// </summary>
+public sealed record EstablishmentData(string KindCode, string Name, PostalAddress? Address)
 {
-    public string? Line2 { get; init; }
+    public Guid? LocationId { get; init; }
 
-    public string? Ubigeo { get; init; }
-
-    public string? Department { get; init; }
-
-    public string? Province { get; init; }
-
-    public string? District { get; init; }
-
-    public string? PostalCode { get; init; }
-
-    public string? Reference { get; init; }
-}
-
-/// <summary>Datos editables de una sede.</summary>
-public sealed record EstablishmentData(string KindCode, string Name, PostalAddress Address)
-{
     public string? TaxEstablishmentCode { get; init; }
 
     public bool IsPrincipal { get; init; }

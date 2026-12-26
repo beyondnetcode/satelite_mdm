@@ -83,6 +83,17 @@ public sealed class AislamientoYAuditoriaTest
     [InlineData(typeof(CountryRecord))]
     [InlineData(typeof(CountrySettingsRecord))]
     [InlineData(typeof(UnitOfMeasureRecord))]
+    [InlineData(typeof(GeoPlaceRecord))]
+    [InlineData(typeof(GeoPlaceNameRecord))]
+    [InlineData(typeof(OfficialCodeRecord))]
+    [InlineData(typeof(CodeSchemeRecord))]
+    [InlineData(typeof(SourceLicenseRecord))]
+    [InlineData(typeof(CountryTerritorialSchemaRecord))]
+    [InlineData(typeof(CountryTerritorialLevelRecord))]
+    [InlineData(typeof(TradeLocationFunctionRecord))]
+    [InlineData(typeof(ImportBatchRecord))]
+    [InlineData(typeof(ImportFileRecord))]
+    [InlineData(typeof(ImportDiffRecord))]
     public void Los_datos_de_la_plataforma_no_llevan_tenant(Type record)
     {
         using var context = ContextFor(TenantA);
@@ -121,6 +132,31 @@ public sealed class AislamientoYAuditoriaTest
         var act = () => context.SaveChanges();
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*No hay tenant*");
+    }
+
+    [Fact]
+    public void Sin_tenant_y_con_escrituras_de_plataforma_tampoco_se_guarda_un_dato_de_un_tenant()
+    {
+        using var context = ContextFor(null);
+        context.EnablePlatformWrites();
+        context.Tenants.Add(NewRecord());
+
+        var act = () => context.SaveChanges();
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void Un_lugar_cargado_a_medias_no_se_guarda_porque_su_evento_saldria_incompleto()
+    {
+        using var context = ContextFor(TenantA);
+        var place = new GeoPlaceRecord { Id = Guid.NewGuid(), Path = "PE/PECLL", PathSegment = "PECLL", OfficialName = "Callao", NormalizedName = "callao", CreatedBy = "prueba", Version = 1 };
+        context.GeoPlaces.Attach(place);
+        place.OfficialName = "El Callao";
+
+        var act = () => context.SaveChanges();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*sin cargar sus nombres*");
     }
 
     [Fact]

@@ -1,9 +1,9 @@
 import { isReconciled, type Establishment, type ExternalReference, type ExternalSystem, type Party, type PartyBusinessUnit, type PartyClassification, type PartyIdentifier, type PartyRelationship, type PartyRole, type PartySummary } from '@mdm/contracts';
-import { addressGeoPlace } from './address-places.ts';
+import { toAddress } from './address-places.ts';
 import { isWithin } from './clock.ts';
 import type { GeoCountryRecord, GeoPlaceRecord } from './geo-store.ts';
 import { toLocation } from './party-location.ts';
-import type { ClassificationRecord, EstablishmentRecord, ExternalReferenceRecord, IdentifierRecord, PartyRecord, RelationshipRecord, RoleRecord } from './store.ts';
+import type { ClassificationRecord, EstablishmentRecord, ExternalReferenceRecord, IdentifierRecord, PartyRecord, RelationshipRecord, RoleRecord, SiteLocationRecord } from './store.ts';
 
 /*
  * Lecturas: copias nuevas de los registros con los campos que el servidor calcula al leer (`isCurrent`).
@@ -44,10 +44,18 @@ export function toClassification(classification: ClassificationRecord, today: st
 }
 
 /** `geoPlace` se deriva al leer del lugar vigente; los textos son la instantánea guardada (§5.5, regla 4). */
-export function toEstablishment(establishment: EstablishmentRecord, partyId: string, places: ReadonlyMap<string, GeoPlaceRecord>): Establishment {
+export function toEstablishment(establishment: EstablishmentRecord, partyId: string, geography: Pick<PartyGeography, 'places' | 'locations'>): Establishment {
   const { address } = establishment;
   const purposes = (establishment.purposes ?? []).map((purpose) => ({ ...purpose }));
-  return { ...establishment, partyId, purposes, address: { ...address, geoPlace: addressGeoPlace(places, address.geoPlaceId) } };
+  const location = geography.locations.get(establishment.locationId ?? '');
+  return {
+    ...establishment,
+    partyId,
+    purposes,
+    address: toAddress(geography.places, address),
+    locationId: location?.id ?? null,
+    location: location === undefined ? null : { id: location.id, code: location.code, name: location.name },
+  };
 }
 
 export function currentPrimary(party: PartyRecord, today: string): IdentifierRecord | undefined {
@@ -59,6 +67,7 @@ export interface PartyGeography {
   readonly parties: ReadonlyMap<string, PartyRecord>;
   readonly places: ReadonlyMap<string, GeoPlaceRecord>;
   readonly countries: ReadonlyMap<string, GeoCountryRecord>;
+  readonly locations: ReadonlyMap<string, SiteLocationRecord>;
 }
 
 /** La ficha (P-03). `businessUnits` (PROP-MDM-006 §5.1) lo calcula quien tiene el almacén entero (`partyBusinessUnits`). */
@@ -74,7 +83,7 @@ export function toParty(party: PartyRecord, today: string, geography: PartyGeogr
     version: party.version,
     identifiers: party.identifiers.map((identifier) => toIdentifier(identifier, today)),
     roles: party.roles.map((role) => toRole(role, today, parties)),
-    establishments: party.establishments.map((establishment) => toEstablishment(establishment, party.id, places)),
+    establishments: party.establishments.map((establishment) => toEstablishment(establishment, party.id, geography)),
     businessUnits,
     // D-1057: el nombre del país y la ruta se derivan al leer, de la geografía vigente.
     location: toLocation(party.location, countries, places),

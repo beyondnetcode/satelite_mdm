@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 using Mdm.Application.Reference.DTOs;
 using Mdm.Domain.Regional;
+using Mdm.Presentation.Endpoints.Geography;
 
 namespace Mdm.Presentation.Endpoints.Reference;
 
@@ -18,9 +19,7 @@ public sealed record CurrencyResponse(string Code, string NumericCode, string Na
     }
 }
 
-/// <summary>
-/// País en la lista (<c>CountrySummary</c>). <c>levelCount</c> es 0: la escalera territorial (CO-05, CO-06) aún no se construye.
-/// </summary>
+/// <summary>País en la lista (<c>CountrySummary</c>). <c>levelCount</c> es 0 si nadie declaró su escalera (CO-05).</summary>
 public record CountrySummaryResponse(
     Guid PlaceId,
     string Alpha2,
@@ -36,16 +35,12 @@ public record CountrySummaryResponse(
     {
         ArgumentNullException.ThrowIfNull(dto);
         return new CountrySummaryResponse(
-            dto.Id, dto.Alpha2, dto.Alpha3, dto.NumericCode, dto.OfficialName, dto.EnglishName, dto.Status, 0, dto.Version);
+            dto.Id, dto.Alpha2, dto.Alpha3, dto.NumericCode, dto.OfficialName, dto.EnglishName, dto.Status, dto.LevelCount, dto.Version);
     }
 }
 
 /// <summary>Resumen de la escalera territorial del país (<c>TerritorialSchemaSummary</c>).</summary>
-public sealed record TerritorialSchemaResponse(bool Declared, int LevelCount, bool? UsesPostalCode, long? Version)
-{
-    /// <summary>Ningún país la tiene todavía: el contexto de lugares no se ha construido.</summary>
-    internal static readonly TerritorialSchemaResponse NotDeclared = new(false, 0, null, null);
-}
+public sealed record TerritorialSchemaResponse(bool Declared, int LevelCount, bool? UsesPostalCode, long? Version);
 
 /// <summary>Configuración regional publicada (<c>CountrySettings</c> de API-MDM-006).</summary>
 public sealed record CountrySettingsResponse(
@@ -85,10 +80,10 @@ public sealed record CountryResponse : CountrySummaryResponse
 
     public DateOnly? ValidTo { get; init; }
 
-    /// <summary>Códigos oficiales con su vigencia y su fuente: vacío hasta que se construyan los lugares.</summary>
-    public IReadOnlyList<object> Codes { get; init; } = [];
+    /// <summary>Códigos oficiales con su vigencia y su fuente.</summary>
+    public IReadOnlyList<OfficialCodeResponse> Codes { get; init; } = [];
 
-    public TerritorialSchemaResponse TerritorialSchema { get; init; } = TerritorialSchemaResponse.NotDeclared;
+    public required TerritorialSchemaResponse TerritorialSchema { get; init; }
 
     public DateTimeOffset? CreatedAt { get; init; }
 
@@ -105,6 +100,8 @@ public sealed record CountryResponse : CountrySummaryResponse
         {
             ValidFrom = dto.ValidFrom,
             ValidTo = dto.ValidTo,
+            Codes = [.. dto.Codes.Select(OfficialCodeResponse.From)],
+            TerritorialSchema = new TerritorialSchemaResponse(dto.Schema is not null, dto.Summary.LevelCount, dto.Schema?.UsesPostalCode, dto.Schema?.Version),
             CreatedAt = dto.Audit.CreatedAt,
             CreatedBy = dto.Audit.CreatedBy,
             UpdatedAt = dto.Audit.UpdatedAt,

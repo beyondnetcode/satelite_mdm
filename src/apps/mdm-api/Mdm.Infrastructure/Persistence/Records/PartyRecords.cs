@@ -106,19 +106,20 @@ public sealed class EstablishmentRecord : PartyPartRecord
 
     public string? ClosedBy { get; set; }
 
-    public string AddressLine1 { get; set; } = string.Empty;
+    /// <summary>Su ubicación. Con ella, las columnas de dirección van nulas: la dirección está allí.</summary>
+    public Guid? LocationId { get; set; }
+
+    public string? AddressLine1 { get; set; }
 
     public string? AddressLine2 { get; set; }
 
-    public string AddressCountryCode { get; set; } = string.Empty;
+    public string? AddressCountryCode { get; set; }
 
-    public string? Ubigeo { get; set; }
+    public Guid? GeoPlaceId { get; set; }
 
-    public string? Department { get; set; }
+    public string? LocalityText { get; set; }
 
-    public string? Province { get; set; }
-
-    public string? District { get; set; }
+    public string? AdministrativeAreaText { get; set; }
 
     public string? PostalCode { get; set; }
 

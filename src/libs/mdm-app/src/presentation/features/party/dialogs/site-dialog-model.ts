@@ -1,10 +1,12 @@
-import { hasProblemCode, type EstablishmentInput, type EstablishmentKind, type MdmErrorCode, type OpenEstablishmentRequest, type Place } from '@mdm/contracts';
+import { hasProblemCode, normalizeCode, type EstablishmentInput, type EstablishmentKind, type LocatedEstablishmentInput, type MdmErrorCode, type OpenEstablishmentRequest, type Place } from '@mdm/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
-import { useInPartyApiArea } from '../../../../application/party-api.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
 import {
   ESTABLISHMENT_DRAFT_FIELDS,
+  toEstablishmentInput,
+  toLocatedEstablishmentInput,
+  toOpenEstablishmentRequest,
   type DefaultPlace,
   type EstablishmentDraft,
   type EstablishmentDraftField,
@@ -35,6 +37,11 @@ export interface SiteOwner {
   readonly afterWrite: () => Promise<void>;
   readonly open: (request: OpenEstablishmentRequest, ifMatch: number) => Promise<unknown>;
   readonly change: (siteId: string, input: EstablishmentInput, ifMatch: number) => Promise<unknown>;
+  /** Abrir o cambiar con un sitio registrado (ADR-MDM-003); `null`: quien la contiene solo admite direcciones propias. */
+  readonly located: {
+    readonly open: (request: LocatedEstablishmentInput & { readonly code: string }, ifMatch: number) => Promise<unknown>;
+    readonly change: (siteId: string, input: LocatedEstablishmentInput, ifMatch: number) => Promise<unknown>;
+  } | null;
   /** Operaciones que se registran ante un error de programa (P-18 y P-19, T-14 y T-16). */
   readonly operations: { readonly open: string; readonly change: string };
   /** `409` de código repetido y de principal ocupado, que se pintan en su campo. */
@@ -62,8 +69,18 @@ export interface SiteDialogTexts {
   readonly principalHelp: string;
 }
 
+/** Abre o cambia la sede con lo que se eligió: el sitio registrado o su propia dirección. */
+export function writeSite(owner: SiteOwner, draft: EstablishmentDraft, { editing, version }: { readonly editing: SiteRecord | null; readonly version: number }): Promise<unknown> {
+  if (owner.located !== null && draft.usesLocation) {
+    return editing === null
+      ? owner.located.open({ ...toLocatedEstablishmentInput(draft), code: normalizeCode(draft.code) }, version)
+      : owner.located.change(editing.id, toLocatedEstablishmentInput(draft, editing.purposes), version);
+  }
+  return editing === null ? owner.open(toOpenEstablishmentRequest(draft), version) : owner.change(editing.id, toEstablishmentInput(draft, editing.purposes), version);
+}
+
 export type Errors = Partial<Record<EstablishmentDraftField, string>>;
-export type TextFieldName = Exclude<EstablishmentDraftField, 'kindCode' | 'isPrincipal' | 'purposes' | 'geoPlaceId' | 'countryCode'>;
+export type TextFieldName = Exclude<EstablishmentDraftField, 'kindCode' | 'isPrincipal' | 'purposes' | 'geoPlaceId' | 'countryCode' | 'locationId'>;
 
 export const KIND: Readonly<Record<EstablishmentDraftField, FieldKind>> = {
   code: 'establishmentCode',
@@ -75,6 +92,7 @@ export const KIND: Readonly<Record<EstablishmentDraftField, FieldKind>> = {
   line1: 'addressLine1',
   line2: 'addressLine2',
   geoPlaceId: 'geoPlace',
+  locationId: 'registeredSite',
   city: 'addressCity',
   region: 'addressRegion',
   postalCode: 'postalCode',
@@ -91,11 +109,15 @@ const GEO_PLACE_CODES = [
   'address.geo_place.text_mismatch',
 ] as const;
 
+/** `422` del sitio registrado, que se pintan en su selector. */
+const LOCATION_CODES = ['establishment.location_not_found', 'establishment.location_not_usable', 'establishment.location_without_address', 'establishment.location_required'] as const;
+
 /** `422` del tipo de establecimiento y del enlace con el lugar: cada uno se pinta en su campo. */
 export function catalogRejection(error: unknown): Errors | null {
   if (hasProblemCode(error, 'establishment.kind_unknown') || hasProblemCode(error, 'establishment.kind_not_supported')) {
     return { kindCode: problemSentence(error) };
   }
+  if (LOCATION_CODES.some((code) => hasProblemCode(error, code))) return { locationId: problemSentence(error) };
   if (hasProblemCode(error, 'address.geo_place.country_mismatch') || hasProblemCode(error, 'address.country_unknown')) return { countryCode: problemSentence(error) };
   return GEO_PLACE_CODES.some((code) => hasProblemCode(error, code)) ? { geoPlaceId: problemSentence(error) } : null;
 }
@@ -103,8 +125,8 @@ export function catalogRejection(error: unknown): Errors | null {
 /** Campo del cuerpo de P-18/P-19 (`address.line1`) → campo del formulario. */
 export function draftFieldOf(contractField: string): EstablishmentDraftField | undefined {
   const name = contractField.startsWith('address.') ? contractField.slice('address.'.length) : contractField;
-  // Sin escalera, la ciudad viaja como `district` y la región como `department` (O8).
-  const field = name === 'district' ? 'city' : name === 'department' ? 'region' : name;
+  // Sin escalera, la ciudad viaja como `localityText` y la región como `administrativeAreaText` (0.34.0).
+  const field = name === 'localityText' ? 'city' : name === 'administrativeAreaText' ? 'region' : name;
   return ESTABLISHMENT_DRAFT_FIELDS.find((candidate) => candidate === field);
 }
 
@@ -138,9 +160,7 @@ function legacyUbigeo(address: SiteRecord['address']): string | null {
 export function useLegacySuggestion(mode: EstablishmentDialogMode): { readonly suggestion: LegacySuggestion; readonly pending: boolean } {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
-  // En el área de `mdm-api` no se propone un lugar: aún no lo guarda (G-741).
-  const inPartyApi = useInPartyApiArea();
-  const ubigeo = mode.kind === 'edit' && !inPartyApi ? legacyUbigeo(mode.establishment.address) : null;
+  const ubigeo = mode.kind === 'edit' ? legacyUbigeo(mode.establishment.address) : null;
   const resolved = useQuery({
     queryKey: ['mdm', role, 'geo', 'resolve', UBIGEO_SCHEME, ubigeo],
     queryFn: ({ signal }) => gateway.resolvePlace({ scheme: UBIGEO_SCHEME, value: ubigeo ?? '', asOf: null }, { signal }),

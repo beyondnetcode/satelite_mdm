@@ -2,6 +2,7 @@ namespace Mdm.Application.Reference.Queries;
 
 using System.Globalization;
 using Mdm.Application.Abstractions.Messaging;
+using Mdm.Application.Common;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 using Mdm.Domain.Kernel;
@@ -35,11 +36,11 @@ internal sealed class ListUnitsOfMeasureQueryHandler(IReferenceReadStore store) 
         Result<IReadOnlyList<UnitOfMeasureDto>>.Success(await store.ListUnitsOfMeasureAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
 }
 
-internal sealed class GetCountryQueryHandler(IReferenceReadStore store) : IQueryHandler<GetCountryQuery, CountryDto>
+internal sealed class GetCountryQueryHandler(IReferenceReadStore store, TimeProvider clock) : IQueryHandler<GetCountryQuery, CountryDto>
 {
     public async Task<Result<CountryDto>> Handle(GetCountryQuery request, CancellationToken cancellationToken)
     {
-        var country = await store.GetCountryAsync(request.Alpha2, cancellationToken).ConfigureAwait(false);
+        var country = await store.GetCountryAsync(request.Alpha2, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
         return country is null
             ? Result<CountryDto>.Failure(DomainErrors.Geography.CountryNotFound)
             : Result<CountryDto>.Success(country);

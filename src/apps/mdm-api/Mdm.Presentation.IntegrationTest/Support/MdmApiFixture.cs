@@ -70,7 +70,8 @@ public sealed class MdmApiFixture : IAsyncLifetime
             await ProjectTenantAsync(TestJwtIssuer.InternalTenant);
             IsAvailable = true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        // Sin contenedor se saltan; con él, un fallo de la migración es un fallo de la prueba.
+        catch (Exception ex) when (ex is not OperationCanceledException && _factory is null)
         {
             UnavailableReason = $"Docker/SQL Server no disponible: {ex.GetType().Name}: {ex.Message.Split('\n', 2)[0].Trim()}";
         }

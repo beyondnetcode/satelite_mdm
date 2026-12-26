@@ -12,7 +12,7 @@
 > **Decisiones que lo enmarcan:** [D-043](../../DECISIONS.md#decisiones-locales) (MDM centrado en Party), [D-044](../../DECISIONS.md#decisiones-locales) (interfaz web contra un mock de este contrato) y [D-046](../../DECISIONS.md#decisiones-locales) (mantenimiento del catálogo de tipos de rol)
 > **Diseño de dominio:** [DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)
 > **Documento máquina:** [OpenAPI 3.1](./openapi-party-mdm-002.yaml), fuente del mock `mdm-mock` del frontend
-> **Versión vigente del contrato:** 0.33.0, en el [OpenAPI de diseño](../02-diseno/openapi-party-mdm-002.yaml): añade el rol por empresa, la clasificación, el propósito de la dirección y la naturaleza del rol ([D-074](../../DECISIONS.md#decisiones-locales)). `mdm-api` implementa la 0.32.0. Este texto y su copia del OpenAPI van por detrás ([G-711](../../GAPS-backlog.md))
+> **Versión vigente del contrato:** 0.34.0, en el [OpenAPI de diseño](../02-diseno/openapi-party-mdm-002.yaml): añade el rol por empresa, la clasificación, el propósito de la dirección y la naturaleza del rol ([D-074](../../DECISIONS.md#decisiones-locales)). La 0.34.0 hace neutral la dirección ([D-075](../../DECISIONS.md#decisiones-locales)). `mdm-api` implementa 28 de sus operaciones ([G-741](../../GAPS.md)). Este texto y su copia del OpenAPI van por detrás ([G-711](../../GAPS-backlog.md))
 > **Estado:** Borrador. El backend de Party **no se escribe** hasta que el satélite vincule la versión del estándar que publique ADR-0264 y ADR-0265 ([G-552](../../GAPS.md), [G-554](../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---

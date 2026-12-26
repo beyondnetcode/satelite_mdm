@@ -34,6 +34,7 @@ const ConfigurationPage =
 // Organizaciones es la pantalla de entrada (LCP) y va en el chunk de la entrada; las demás se cargan al navegar a ellas.
 const PartyPage = lazy(() => import('./features/party/PartyPage.tsx').then((m) => ({ default: m.PartyPage })));
 const NewOrganizationPage = lazy(() => import('./features/registration/NewOrganizationPage.tsx').then((m) => ({ default: m.NewOrganizationPage })));
+const LocationsPage = lazy(() => import('./features/locations/LocationsPage.tsx').then((m) => ({ default: m.LocationsPage })));
 const RoleTypesPage = lazy(() => import('./features/role-types/RoleTypesPage.tsx').then((m) => ({ default: m.RoleTypesPage })));
 const ExternalSystemsPage = lazy(() => import('./features/external-systems/ExternalSystemsPage.tsx').then((m) => ({ default: m.ExternalSystemsPage })));
 const RelationshipKindsPage = lazy(() => import('./features/relationship-kinds/RelationshipKindsPage.tsx').then((m) => ({ default: m.RelationshipKindsPage })));
@@ -43,6 +44,9 @@ const IdentifierSchemesPage = lazy(() => import('./features/identifier-schemes/I
 const GeographyPage = lazy(() => import('./features/geography/GeographyPage.tsx').then((m) => ({ default: m.GeographyPage })));
 const CountryDetailPage = lazy(() => import('./features/geography/CountryDetailPage.tsx').then((m) => ({ default: m.CountryDetailPage })));
 const PlaceDetailPage = lazy(() => import('./features/geography/PlaceDetailPage.tsx').then((m) => ({ default: m.PlaceDetailPage })));
+const SuccessionsPage = lazy(() => import('./features/geography/SuccessionsPage.tsx').then((m) => ({ default: m.SuccessionsPage })));
+const SuccessionReviewPage = lazy(() => import('./features/geography/SuccessionReviewPage.tsx').then((m) => ({ default: m.SuccessionReviewPage })));
+const PostalZonesPage = lazy(() => import('./features/geography/PostalZonesPage.tsx').then((m) => ({ default: m.PostalZonesPage })));
 const CodeSchemesPage = lazy(() => import('./features/geo-catalogs/CodeSchemesPage.tsx').then((m) => ({ default: m.CodeSchemesPage })));
 const CodeSchemeDetailPage = lazy(() => import('./features/geo-catalogs/CodeSchemeDetailPage.tsx').then((m) => ({ default: m.CodeSchemeDetailPage })));
 const SourcesPage = lazy(() => import('./features/geo-catalogs/SourcesPage.tsx').then((m) => ({ default: m.SourcesPage })));
@@ -118,7 +122,7 @@ function ConfigurationHome() {
 /**
  * Rutas de MDM, relativas a `/mdm` (D-026, SU-MDM-13): `/mdm/socios-de-negocio` (P-MDM-01),
  * `/mdm/socios-de-negocio/nuevo` (P-MDM-03), `/mdm/socios-de-negocio/{id}` (P-MDM-02), `/mdm/tipos-de-rol` (P-MDM-04,
- * D-046), `/mdm/sistemas-externos` (P-MDM-05, G-564), `/mdm/tipos-de-documento` (P-MDM-06, 0.7.0), `/mdm/tipos-de-relacion` (P-MDM-07, 0.21.0), `/mdm/tipos-de-contacto` (P-MDM-09, 0.20.0), `/mdm/servicios` con su alta y su ficha (UI-MDM-003, D-058), `/mdm/categorias-de-servicio` y `/mdm/unidades-de-medida` (P-SRV-04 y P-SRV-05, UI-MDM-003 §6), `/mdm/afectaciones-igv` y `/mdm/detracciones` (P-SRV-06 y P-SRV-07, UI-MDM-003 §7), `/mdm/tipos-de-operacion` con su pestaña `/regimenes` (P-CEX-01 y P-CEX-02), `/mdm/contenedores/tipos|tamanos|tecnologias` (P-CEX-03; sin pestaña o con una desconocida, a «Tipos»), `/mdm/clases-imo/categorias|imo` (API-MDM-005 0.6.0; sin pestaña o con una desconocida, a «Categorías»), `/mdm/tipos-de-carga/productos|embarques` (API-MDM-005 0.7.0, propuesta; sin pestaña o con una desconocida, a «Tipos de producto»), `/mdm/geografia` con su ficha de lugar y `/mdm/puertos` con su ficha por UN/LOCODE y sus importaciones (P-CEX-05 a P-CEX-08), `/mdm/puertos-instituciones` (PROP-MDM-008 §6), `/mdm/naves` y `/mdm/productos` (API-MDM-005 0.8.0, PROP-MDM-009 §9.1), y `/mdm/inquilinos` con la ficha del Tenant y su pestaña `/sedes` (API-MDM-001 1.0.0). Una dirección desconocida dentro de MDM es el 404 de MDM; también `/mdm/paquetes`, retirada el 2026-11-04 (el servicio
+ * D-046), `/mdm/sistemas-externos` (P-MDM-05, G-564), `/mdm/tipos-de-documento` (P-MDM-06, 0.7.0), `/mdm/tipos-de-relacion` (P-MDM-07, 0.21.0), `/mdm/tipos-de-contacto` (P-MDM-09, 0.20.0), `/mdm/servicios` con su alta y su ficha (UI-MDM-003, D-058), `/mdm/categorias-de-servicio` y `/mdm/unidades-de-medida` (P-SRV-04 y P-SRV-05, UI-MDM-003 §6), `/mdm/afectaciones-igv` y `/mdm/detracciones` (P-SRV-06 y P-SRV-07, UI-MDM-003 §7), `/mdm/tipos-de-operacion` con su pestaña `/regimenes` (P-CEX-01 y P-CEX-02), `/mdm/contenedores/tipos|tamanos|tecnologias` (P-CEX-03; sin pestaña o con una desconocida, a «Tipos»), `/mdm/clases-imo/categorias|imo` (API-MDM-005 0.6.0; sin pestaña o con una desconocida, a «Categorías»), `/mdm/tipos-de-carga/productos|embarques` (API-MDM-005 0.7.0, propuesta; sin pestaña o con una desconocida, a «Tipos de producto»), `/mdm/geografia` con su ficha de lugar, `/sucesiones` y `/zonas-postales`, `/mdm/puertos` con su ficha por UN/LOCODE y sus importaciones (P-CEX-05 a P-CEX-08), `/mdm/puertos-instituciones` (PROP-MDM-008 §6), `/mdm/naves` y `/mdm/productos` (API-MDM-005 0.8.0, PROP-MDM-009 §9.1), y `/mdm/inquilinos` con la ficha del Tenant y su pestaña `/sedes` (API-MDM-001 1.0.0). Una dirección desconocida dentro de MDM es el 404 de MDM; también `/mdm/paquetes`, retirada el 2026-11-04 (el servicio
  * integral es un booleano del servicio): no redirige, porque ninguna pantalla la sustituye.
  */
 export function MdmRoutes() {
@@ -127,14 +131,25 @@ export function MdmRoutes() {
       <Route index element={<MdmHome />} />
       <Route path="organizaciones/*" element={<FormerOrganizationsRedirect />} />
       <Route element={<AreaGuard />}>
-        {/* Socios de negocio y sus catálogos: con `mdm-api` detrás, leen y escriben en ella (D-074). */}
+        {/* Socios de negocio, sus catálogos, sitios, puertos y Geografía: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079). */}
         <Route element={<PartyArea />}>
           <Route path="socios-de-negocio" element={<OrganizationsPage />} />
           <Route path="socios-de-negocio/nuevo" element={<NewOrganizationPage />} />
           <Route path="socios-de-negocio/:partyId" element={<PartyPage />} />
           <Route path="socios-de-negocio/:partyId/:section" element={<PartySectionRedirect />} />
+          <Route path="sitios" element={<LocationsPage />} />
           <Route path="tipos-de-rol" element={<RoleTypesPage />} />
           <Route path="tipos-de-documento" element={<IdentifierSchemesPage />} />
+          <Route path="puertos" element={<PortsPage />} />
+          <Route path="puertos/importaciones" element={<PortImportsPage />} />
+          <Route path="puertos/importaciones/:importId" element={<PortImportReviewPage />} />
+          <Route path="puertos/:unLocode" element={<PortDetailPage />} />
+          <Route path="geografia" element={<GeographyPage />} />
+          <Route path="geografia/paises/:countryCode" element={<CountryDetailPage />} />
+          <Route path="geografia/lugares/:placeId" element={<PlaceDetailPage />} />
+          <Route path="geografia/sucesiones" element={<SuccessionsPage />} />
+          <Route path="geografia/sucesiones/:successionId" element={<SuccessionReviewPage />} />
+          <Route path="geografia/zonas-postales" element={<PostalZonesPage />} />
         </Route>
         <Route path="configuracion" element={<ConfigurationHome />} />
         {ConfigurationPage !== null && <Route path="configuracion/comunicacion" element={<ConfigurationPage />} />}
@@ -161,18 +176,11 @@ export function MdmRoutes() {
         {/* «Naves» y «Productos» (API-MDM-005 0.8.0 §3.12 y §3.13, PROP-MDM-009 §9.1): lista que abre vacía y filtra. */}
         <Route path="naves" element={<VesselsPage />} />
         <Route path="productos" element={<ProductsPage />} />
-        <Route path="geografia" element={<GeographyPage />} />
-        <Route path="geografia/paises/:countryCode" element={<CountryDetailPage />} />
-        <Route path="geografia/lugares/:placeId" element={<PlaceDetailPage />} />
         {/* P-GEO-14 y P-GEO-15 (UX-MDM-002 §5.13 y §5.14): catálogos de esquemas de código y fuentes, con su ficha. */}
         <Route path="geografia/esquemas-de-codigo" element={<CodeSchemesPage />} />
         <Route path="geografia/esquemas-de-codigo/:schemeCode" element={<CodeSchemeDetailPage />} />
         <Route path="geografia/fuentes" element={<SourcesPage />} />
         <Route path="geografia/fuentes/:sourceCode" element={<SourceDetailPage />} />
-        <Route path="puertos" element={<PortsPage />} />
-        <Route path="puertos/importaciones" element={<PortImportsPage />} />
-        <Route path="puertos/importaciones/:importId" element={<PortImportReviewPage />} />
-        <Route path="puertos/:unLocode" element={<PortDetailPage />} />
         {/* «Puertos e instituciones» (PROP-MDM-008 §6): asociaciones puerto ↔ institución portuaria. */}
         <Route path="puertos-instituciones" element={<PortInstitutionsPage />} />
         {/* «Inquilinos» (API-MDM-001 1.0.0): listado y ficha, con la pestaña «Sedes» en la dirección. */}

@@ -208,7 +208,7 @@ function matchesEstablishmentStatus(establishment: EstablishmentRecord, status: 
 /** P-16. */
 export function listEstablishments(context: MockContext, partyId: string, status: EstablishmentStatusFilter | null): readonly Establishment[] {
   const party = findParty(context, partyId);
-  return party.establishments.filter((item) => matchesEstablishmentStatus(item, status)).map((item) => toEstablishment(item, party.id, context.store.geoPlaces));
+  return party.establishments.filter((item) => matchesEstablishmentStatus(item, status)).map((item) => toEstablishment(item, party.id, { places: context.store.geoPlaces, locations: context.store.siteLocations }));
 }
 
 /** R-01. */

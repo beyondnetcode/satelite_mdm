@@ -3,7 +3,11 @@ namespace Mdm.Application.Organization;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Organization.Abstractions;
+using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Geography.Names;
+using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 /// <summary>
@@ -33,17 +37,25 @@ internal static class PersistenceErrors
         }
     }
 
-    private static string? CodeOf(string constraint) => constraint switch
+    private static readonly Dictionary<string, string> Codes = new(StringComparer.Ordinal)
     {
-        DuplicateKeyConflictException.TenantCode => DomainErrors.Tenant.CodeNotUnique,
-        DuplicateKeyConflictException.TenantCompanyReference => DomainErrors.Tenant.CompanyReferenceNotUnique,
-        DuplicateKeyConflictException.TenantBranchCode => DomainErrors.Tenant.BranchCodeNotUnique,
-        DuplicateKeyConflictException.PartyCode => PartyErrors.CodeNotUnique,
-        DuplicateKeyConflictException.PartyIdentifier => PartyErrors.IdentifierDuplicate,
+        [DuplicateKeyConflictException.TenantCode] = DomainErrors.Tenant.CodeNotUnique,
+        [DuplicateKeyConflictException.TenantCompanyReference] = DomainErrors.Tenant.CompanyReferenceNotUnique,
+        [DuplicateKeyConflictException.TenantBranchCode] = DomainErrors.Tenant.BranchCodeNotUnique,
+        [DuplicateKeyConflictException.PartyCode] = PartyErrors.CodeNotUnique,
+        [DuplicateKeyConflictException.PartyIdentifier] = PartyErrors.IdentifierDuplicate,
+        [DuplicateKeyConflictException.LocationCode] = LocationErrors.CodeNotUnique,
+        [DuplicateKeyConflictException.LocationIdentifier] = LocationErrors.IdentifierDuplicate,
+        [DuplicateKeyConflictException.GeoImportFile] = GeoImportErrors.DuplicateFile,
+        [DuplicateKeyConflictException.PlaceName] = PlaceNameErrors.Duplicate,
+        [DuplicateKeyConflictException.PostalZoneCode] = PostalZoneErrors.CodeDuplicate,
+        // Otra persona del tenant decidió primero sobre esa dirección.
+        [DuplicateKeyConflictException.AddressReview] = ApplicationErrors.VersionMismatch,
         // Otra persona guardó primero la configuración del país: es una versión que cambió, no un duplicado (RS-03 → 412).
-        DuplicateKeyConflictException.CountrySettings
-            or DuplicateKeyConflictException.CountrySettingsCurrency
-            or DuplicateKeyConflictException.CountrySettingsTimeZone => ApplicationErrors.VersionMismatch,
-        _ => null,
+        [DuplicateKeyConflictException.CountrySettings] = ApplicationErrors.VersionMismatch,
+        [DuplicateKeyConflictException.CountrySettingsCurrency] = ApplicationErrors.VersionMismatch,
+        [DuplicateKeyConflictException.CountrySettingsTimeZone] = ApplicationErrors.VersionMismatch,
     };
+
+    private static string? CodeOf(string constraint) => Codes.GetValueOrDefault(constraint);
 }

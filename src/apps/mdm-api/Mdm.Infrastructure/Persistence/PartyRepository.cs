@@ -86,6 +86,12 @@ internal sealed class PartyRepository(MdmDbContext dbContext) : IPartyRepository
         return found.ToHashSet();
     }
 
+    public async Task<SiteLocation?> FindLocationAsync(Guid id, DateOnly day, CancellationToken cancellationToken = default)
+    {
+        var row = await dbContext.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
+        return row is null ? null : new SiteLocation(LocationRecordMapper.ToLocation(row).IsUsableOn(day), row.AddressLine1 is not null);
+    }
+
     public Task AddAsync(Party party, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(party);

@@ -434,7 +434,6 @@ function addPort(context: MockContext, batch: ImportBatchRecord, entry: Publicat
     codes: [{ codeId: context.store.newId(), schemeCode: 'UN-LOCODE', value: entry.unLocode, authority: 'United Nations Economic Commission for Europe', isCanonical: true, validFrom: today, validTo: null, isCurrent: true, source, license }],
     geoReference: null,
     tradeLocation: { unLocode: entry.unLocode, siteCode: null, siteKind: null, functions: [...entry.functions], uneceStatus: entry.uneceStatus, uneceStatusDate: batch.dataCutoffDate, iataCode: null, usableInTradeDocuments: false, siteCount: 0, origin: 'Unece' },
-    successions: [],
     license,
     createdAt: context.clock.now(),
     createdBy: context.actor,

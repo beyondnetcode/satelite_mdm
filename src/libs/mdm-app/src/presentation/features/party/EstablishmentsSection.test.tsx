@@ -634,3 +634,46 @@ describe('El código de la tarjeta abre su hoja (patrón de la suite)', () => {
     expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
   });
 });
+
+describe('Establecimientos con un sitio registrado (ADR-MDM-003)', () => {
+  it('un almacén que ya usa otra empresa se elige y no se vuelve a registrar', async () => {
+    const { user, store } = await openEstablishments('ORG');
+    const sites = store.siteLocations.size;
+    const dialog = await openForm(user);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'LURIN-COMPARTIDO');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo (obligatorio)' }), 'Planta');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Almacén compartido');
+    await user.click(within(dialog).getByRole('checkbox', { name: /Usar un sitio registrado/ }));
+    expect(within(dialog).queryByRole('textbox', { name: 'Dirección (obligatorio)' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
+    expect(await within(dialog).findByRole('link', { name: 'Elige un sitio de la lista.' })).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('combobox', { name: /Sitio registrado/ }), 'ALM-LURIN');
+    await user.click(await within(dialog).findByRole('option', { name: 'ALM-LURIN · Almacén Lurín' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
+    await waitFor(() => expect(store.parties.get(ORG_PARTY_ID)?.establishments.some((item) => item.code === 'LURIN-COMPARTIDO')).toBe(true));
+    const added = store.parties.get(ORG_PARTY_ID)?.establishments.find((item) => item.code === 'LURIN-COMPARTIDO');
+    const site = [...store.siteLocations.values()].find((item) => item.code === 'ALM-LURIN');
+    expect(added?.locationId).toBe(site?.id);
+    expect(added?.address.line1).toBe(site?.address?.line1);
+    expect(store.siteLocations.size).toBe(sites);
+  });
+
+  it('al escribir la dirección de un sitio registrado, ofrece usarlo', async () => {
+    const { user } = await openEstablishments('ORG');
+    const dialog = await openForm(user);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Dirección (obligatorio)' }), 'Antigua Panamericana Sur km 0');
+    await choosePlace(user, dialog);
+    await user.click(await within(dialog).findByRole('button', { name: 'Usar ALM-LURIN' }));
+    expect(await within(dialog).findByDisplayValue('ALM-LURIN · Almacén Lurín')).toBeInTheDocument();
+  });
+
+  it('quien ya usa uno lo cambia, pero no vuelve a escribir su dirección', async () => {
+    const { user } = await openEstablishments('ALMACENES-PACIFICO-SUR');
+    await user.click(await screen.findByRole('button', { name: /LURIN · / }));
+    expect(await screen.findByRole('link', { name: 'ALM-LURIN · Almacén Lurín' })).toBeInTheDocument();
+    await chooseAction(user, 'LURIN', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar el establecimiento LURIN' });
+    expect(await within(dialog).findByDisplayValue('ALM-LURIN · Almacén Lurín')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox', { name: /Usar un sitio registrado/ })).not.toBeInTheDocument();
+  });
+});

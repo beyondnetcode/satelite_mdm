@@ -3,7 +3,6 @@ import { LoadError, LoadingBar, SelectField, TextField } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useLadder } from '../../../application/place-ladder.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { DIALOG_TEXTS as T } from './texts.ts';
@@ -180,7 +179,6 @@ function selectionAfterPick(selection: PlaceSelection, index: number, last: numb
  * servidor del lugar elegido.
  */
 export function PlaceCascade({ fieldId, countryCode, selection, onChange, required, readOnly, error, previousText, freeFields, freeText }: Props) {
-  const freeDefault = useInPartyApiArea() ? T.placeFreeText : T.placeFreeCountry;
   const ladder = useLadder(countryCode);
   switch (ladder.kind) {
     case 'idle':
@@ -192,7 +190,7 @@ export function PlaceCascade({ fieldId, countryCode, selection, onChange, requir
     case 'free':
       return (
         <div className="flex flex-col gap-4">
-          <p className="text-body-small text-on-surface-variant">{freeText ?? freeDefault}</p>
+          <p className="text-body-small text-on-surface-variant">{freeText ?? T.placeFreeCountry}</p>
           {freeFields}
         </div>
       );

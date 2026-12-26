@@ -10,6 +10,10 @@ import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
 const PARTY_ID = '0196f000-0000-7000-8000-000000000001';
 const SITE_ID = '0196f000-0000-7000-8000-000000000002';
+const COUNTRY_ID = '0196f000-0000-7000-8000-000000000010';
+const DEPARTMENT_ID = '0196f000-0000-7000-8000-000000000011';
+const PROVINCE_ID = '0196f000-0000-7000-8000-000000000012';
+const DISTRICTS = { Lima: '0196f000-0000-7000-8000-000000000013', Miraflores: '0196f000-0000-7000-8000-000000000014' } as const;
 const IDENTIFIER = {
   identifierId: '0196f000-0000-7000-8000-000000000003',
   countryCode: 'PE',
@@ -32,7 +36,7 @@ const SITE = {
   isClosed: false,
   closedAt: null,
   closedBy: null,
-  address: { line1: 'Av. Real 100', line2: null, geoPlaceId: null, geoPlace: null, ubigeo: '150101', department: 'Lima', province: 'Lima', district: 'Lima', postalCode: null, countryCode: 'PE', reference: null },
+  address: { line1: 'Av. Real 100', line2: null, geoPlaceId: DISTRICTS.Lima, geoPlace: { id: DISTRICTS.Lima, officialName: 'Lima', canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '150101' } }, ubigeo: '150101', department: 'Lima', province: 'Lima', district: 'Lima', postalCode: null, countryCode: 'PE', reference: null },
   purposes: [{ purposeCode: 'BILLING', isDefault: true }],
 };
 const PARTY = {
@@ -92,11 +96,65 @@ const ROLE_TYPE = {
   updatedBy: null,
 };
 
+const AUDIT = { createdAt: '2026-12-25T10:00:00Z', createdBy: 'mdm', updatedAt: null, updatedBy: null };
+const LICENSE = { redistribution: 'InternalOnly', attributionText: null };
+const LEVEL_NAMES = ['Departamento', 'Provincia', 'Distrito'] as const;
+const levelOf = (order: 1 | 2 | 3) => ({
+  order,
+  canonicalLabel: `ADM${String(order)}`,
+  localLabel: LEVEL_NAMES[order - 1],
+  canonicalSchemeCode: 'UBIGEO-INEI',
+  isAddressLevel: order === 3,
+  placeCount: 1,
+});
+const ref = (id: string, level: number, officialName: string, value: string | null) => ({
+  id,
+  type: level === 0 ? 'Country' : 'AdministrativeDivision',
+  status: 'Active',
+  level,
+  officialName,
+  canonicalCode: value === null ? null : { schemeCode: 'UBIGEO-INEI', value },
+});
+const summary = (place: ReturnType<typeof ref>, parentId: string, path: string) => ({
+  ...place, countryCode: 'PE', matchedName: null, parentId, path, displayPath: place.officialName, redactedSchemes: [], version: 1,
+});
+const DEPARTMENT = summary(ref(DEPARTMENT_ID, 1, 'Lima', '15'), COUNTRY_ID, 'PE/15');
+const PROVINCE = summary(ref(PROVINCE_ID, 2, 'Lima', '1501'), DEPARTMENT_ID, 'PE/15/1501');
+const LIMA = summary(ref(DISTRICTS.Lima, 3, 'Lima', '150101'), PROVINCE_ID, 'PE/15/1501/150101');
+const MIRAFLORES = summary(ref(DISTRICTS.Miraflores, 3, 'Miraflores', '150122'), PROVINCE_ID, 'PE/15/1501/150122');
+const pageOf = (items: readonly unknown[]) => ({ items, page: 1, pageSize: 100, totalCount: items.length, totalPages: 1 });
+
+/** PL-01 según el padre que se pide, como hace la cascada. */
+function placesUnder(query: URLSearchParams) {
+  const parent = query.get('parentId');
+  if (parent === PROVINCE_ID) return pageOf([LIMA, MIRAFLORES]);
+  return pageOf(parent === DEPARTMENT_ID ? [PROVINCE] : [DEPARTMENT]);
+}
+
 /** Rutas que la API sirve hoy; cualquier otra responde `404`, como el servidor. */
 const SERVED: Readonly<Record<string, unknown>> = {
+  '/api/mdm/geo/countries': { items: [{ alpha2: 'PE', alpha3: 'PER', numeric: '604', placeId: '33333333-3333-4333-8333-333333333333', officialName: 'Perú', status: 'Active' }] },
   '/api/mdm/parties': { items: [SUMMARY], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 },
   [`/api/mdm/parties/${PARTY_ID}`]: PARTY,
   [`/api/mdm/parties/${PARTY_ID}/establishments`]: { items: [SITE] },
+  '/api/mdm/geo/countries/PE/territorial-schema': { ...AUDIT, countryCode: 'PE', levels: [levelOf(1), levelOf(2), levelOf(3)], usesPostalCode: true, postalCodePattern: '^[0-9]{5}$', version: 1 },
+  '/api/mdm/geo/countries/PE/address-format': {
+    countryCode: 'PE',
+    isGeneric: false,
+    lineOrder: [['line1'], ['line2'], ['locality', 'postalCode'], ['administrativeArea']],
+    requiredFields: ['line1', 'locality'],
+    labels: { line1: 'Dirección', line2: 'Complemento', locality: 'Distrito', administrativeArea: 'Provincia y departamento', postalCode: 'Código postal' },
+    version: 1,
+  },
+  '/api/mdm/geo/places': placesUnder,
+  // Al editar una dirección propia se mira si ya hay un sitio en ella (LO-10).
+  '/api/mdm/locations/duplicate-candidates': { items: [] },
+  [`/api/mdm/geo/places/${DISTRICTS.Lima}`]: {
+    ...AUDIT, ...LIMA, levelLabel: 'Distrito', validFrom: null, validTo: null, isCurrent: true,
+    names: [], geoReference: null, tradeLocation: null, successions: [], childCount: 0, license: LICENSE,
+    codes: [{ codeId: '0196f000-0000-7000-8000-000000000015', schemeCode: 'UBIGEO-INEI', value: '150101', authority: 'INEI', isCanonical: true, validTo: null, isCurrent: true, source: { code: 'INEI', version: null }, license: LICENSE }],
+    ancestors: [ref(COUNTRY_ID, 0, 'Perú', null), ref(DEPARTMENT_ID, 1, 'Lima', '15'), ref(PROVINCE_ID, 2, 'Lima', '1501')],
+  },
   '/api/mdm/catalogs/party-role-types': { items: [ROLE_TYPE] },
   '/api/mdm/catalogs/identifier-schemes': { items: [] },
   '/api/mdm/catalogs/party-classification-schemes': { items: [] },
@@ -118,7 +176,8 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   sent.push({ method, path: url.pathname, query: url.searchParams, body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
   const headers = { 'Content-Type': 'application/json' };
   if (method === 'PUT') return Promise.resolve(new Response(null, { status: 204, headers: { ETag: '"4"' } }));
-  const body = SERVED[url.pathname];
+  const served = SERVED[url.pathname];
+  const body = typeof served === 'function' ? (served as (query: URLSearchParams) => unknown)(url.searchParams) : served;
   return Promise.resolve(body === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(body), { status: 200, headers }));
 }
 
@@ -161,21 +220,21 @@ describe('socios de negocio con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
-  it('al editar una sede no propone un lugar del simulador y guarda la dirección como texto', async () => {
+  it('al editar una sede elige el lugar en Geografía de la API y envía su identificador, no sus nombres', async () => {
     const { user } = renderMdm({ partyApi: true, path: party('establecimientos') });
     await user.click(await screen.findByRole('button', { name: /CENTRAL/, expanded: false }));
     await user.click(await screen.findByRole('menuitem', { name: /Editar/ }));
     const dialog = await screen.findByRole('dialog');
-    const city = await within(dialog).findByLabelText(/Ciudad/);
-    expect(city).toHaveValue('Lima');
-    await user.clear(city);
-    await user.type(city, 'Miraflores');
+    const district = await within(dialog).findByRole('combobox', { name: 'Distrito (obligatorio)' });
+    await waitFor(() => expect(district).toHaveDisplayValue('Lima'));
+    await user.selectOptions(district, await within(district).findByRole('option', { name: 'Miraflores' }));
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(sent.some(({ method }) => method === 'PUT')).toBe(true));
     const put = sent.find(({ method }) => method === 'PUT');
     expect(put?.path).toBe(`/api/mdm/parties/${PARTY_ID}/establishments/${SITE_ID}`);
-    expect(put?.body).toMatchObject({ address: { district: 'Miraflores', countryCode: 'PE' } });
-    expect((put?.body as { address: object }).address).not.toHaveProperty('geoPlaceId');
+    const { address } = put?.body as { address: Record<string, unknown> };
+    expect(address).toMatchObject({ geoPlaceId: DISTRICTS.Miraflores, countryCode: 'PE' });
+    for (const name of ['ubigeo', 'department', 'province', 'district', 'localityText', 'administrativeAreaText']) expect(address[name] ?? null, name).toBeNull();
     expect(unserved()).toEqual([]);
   });
 

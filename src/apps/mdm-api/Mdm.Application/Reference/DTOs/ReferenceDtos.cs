@@ -1,5 +1,7 @@
 namespace Mdm.Application.Reference.DTOs;
 
+using Mdm.Application.Geography.DTOs;
+
 /// <summary>Moneda de ISO 4217 (RS-04 de API-MDM-006).</summary>
 public sealed record CurrencyDto(string Code, string NumericCode, string Name, int MinorUnits, bool IsActive, long Version);
 
@@ -12,7 +14,11 @@ public sealed record CountrySummaryDto(
     string OfficialName,
     string? EnglishName,
     string Status,
-    long Version);
+    long Version)
+{
+    /// <summary>Niveles de su escalera territorial; 0 si no la tiene declarada.</summary>
+    public int LevelCount { get; init; }
+}
 
 /// <summary>Quién y cuándo, como lo guarda la fila.</summary>
 public sealed record AuditDto(DateTimeOffset? CreatedAt, string? CreatedBy, DateTimeOffset? UpdatedAt, string? UpdatedBy);
@@ -30,7 +36,16 @@ public sealed record CountrySettingsDto(
     AuditDto Audit);
 
 /// <summary>Ficha del país (CO-03): un lugar. Su configuración regional es otro dato, en API-MDM-006 (D-070).</summary>
-public sealed record CountryDto(CountrySummaryDto Summary, DateOnly? ValidFrom, DateOnly? ValidTo, AuditDto Audit);
+public sealed record CountryDto(CountrySummaryDto Summary, DateOnly? ValidFrom, DateOnly? ValidTo, AuditDto Audit)
+{
+    public IReadOnlyList<OfficialCodeDto> Codes { get; init; } = [];
+
+    /// <summary>Resumen de su escalera territorial; nulo si no la tiene declarada.</summary>
+    public CountrySchemaDto? Schema { get; init; }
+}
+
+/// <summary>Resumen de la escalera territorial de un país; entera, en CO-05.</summary>
+public sealed record CountrySchemaDto(bool UsesPostalCode, long Version);
 
 /// <summary>
 /// Unidad de medida (SC-02 de API-MDM-004). <c>Factor</c> es cuánto vale una unidad en la de referencia de su magnitud;

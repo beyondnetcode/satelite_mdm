@@ -95,3 +95,24 @@ describe('Ficha del país: nombre y estado (US-GEO-024, UX-MDM-002 §5.15)', () 
     expect(screen.queryByRole('button', { name: 'Desactivar país' })).not.toBeInTheDocument();
   });
 });
+
+describe('Ficha del país: códigos disponibles y formato de dirección', () => {
+  it('lista los códigos del país y los comunes, con el principal primero, su autoridad y cuántos hay cargados', async () => {
+    renderMdm({ path: '/mdm/geografia/paises/PE', role: 'CONSULTOR' });
+    const list = await screen.findByRole('list', { name: 'Códigos disponibles' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows[0]).toHaveTextContent('INEI');
+    expect(rows[0]).toHaveTextContent('Código principal');
+    expect(list).toHaveTextContent('RENIEC');
+    expect(list).toHaveTextContent('Todos los países');
+    expect(rows[0]).toHaveTextContent(/códigos? cargados?/);
+    // Los de otro país no son suyos.
+    expect(list).not.toHaveTextContent('Chile');
+  });
+
+  it('dice cómo se escribe una dirección y qué es obligatorio', async () => {
+    renderMdm({ path: '/mdm/geografia/paises/PE', role: 'CONSULTOR' });
+    const section = await screen.findByRole('region', { name: 'Formato de dirección' });
+    expect(await within(section).findByText(/^Obligatorio: /)).toBeInTheDocument();
+  });
+});

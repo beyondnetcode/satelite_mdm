@@ -17,7 +17,7 @@ internal sealed class FakeReferenceReadStore : IReferenceReadStore
     public Task<IReadOnlyList<CountrySummaryDto>> ListCountriesAsync(CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<CountrySummaryDto>>([]);
 
-    public Task<CountryDto?> GetCountryAsync(string alpha2, CancellationToken ct) => Task.FromResult<CountryDto?>(null);
+    public Task<CountryDto?> GetCountryAsync(string alpha2, DateOnly today, CancellationToken ct) => Task.FromResult<CountryDto?>(null);
 
     public Task<IReadOnlyList<UnitOfMeasureDto>> ListUnitsOfMeasureAsync(bool includeInactive, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<UnitOfMeasureDto>>([]);

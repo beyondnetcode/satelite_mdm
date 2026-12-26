@@ -38,6 +38,8 @@ const NOT_FOUND_SUBJECT: Readonly<Record<NotFoundSubject, string>> = {
   'el país': 'the country',
   'el puerto': 'the port',
   'la importación': 'the import',
+  'la sucesión': 'the succession',
+  'la zona postal': 'the postal zone',
   'el esquema': 'the scheme',
   'la fuente': 'the source',
   'la categoría': 'the category',
@@ -51,6 +53,7 @@ const NOT_FOUND_SUBJECT: Readonly<Record<NotFoundSubject, string>> = {
   'la asociación': 'the association',
   'la nave': 'the vessel',
   'el producto': 'the product',
+  'el sitio': 'the site',
 };
 
 /** «A», «A or B», «A, B or C». */
@@ -236,6 +239,25 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   'party.role.already_active': ROLE_CHANGED,
   'party.role.already_suspended': ROLE_CHANGED,
   'party.role.terminated': ROLE_CHANGED,
+  'establishment.location_not_found': { message: 'That site is no longer registered.', hint: 'Choose another one.' },
+  'establishment.location_not_usable': { message: 'That site is inactive or not currently valid: it can’t be chosen.', hint: 'Choose another one or reactivate it in “Sites”.' },
+  'establishment.location_without_address': { message: 'That site has no address, and an establishment needs one.', hint: 'Add it in “Sites” or choose another one.' },
+  'establishment.location_required': { message: 'This establishment uses a registered site: it can’t go back to its own address.', hint: 'Choose another site.', reload: true },
+  'filling_site.location_not_found': { message: 'That site is no longer registered.', hint: 'Choose another one.' },
+  'filling_site.location_not_usable': { message: 'That site is inactive or not currently valid: it can’t be chosen.', hint: 'Choose another one or reactivate it in “Sites”.' },
+  'location.code_not_unique': { message: 'There is already a site with this code, even if it is inactive.', hint: 'Use another code.' },
+  'location.already_active': { message: 'The site was already active. Someone else changed it recently.', reload: true },
+  'location.already_inactive': { message: 'The site was already inactive. Someone else changed it recently.', reload: true },
+  'location.type_unknown': { message: 'This site type is no longer available.', hint: 'Choose another one.' },
+  'location.country_immutable': { message: 'The country of a site can’t be changed: in another country it is another site.', hint: 'Register a new one.' },
+  'location.address_cannot_be_removed': { message: 'The address of a site can be corrected but not removed.', hint: 'Enter the right address.' },
+  'location.point_source_not_storable': { message: 'That point comes from a source that doesn’t allow saving it.', hint: 'Suggest it again or enter it by hand.' },
+  'geocoding.not_configured': { message: 'The point can’t be suggested yet: the service isn’t set up.', hint: 'Enter it by hand.' },
+  'geocoding.unavailable': { message: 'The service that suggests the point isn’t responding.', hint: 'Try again later or enter it by hand.' },
+  'location.parent_not_found': { message: 'The site that contains it is no longer registered.', hint: 'Choose another one.' },
+  'location.parent_cycle': { message: 'A site can’t be inside itself or inside one it already contains.', hint: 'Choose another one.' },
+  'location.identifier.duplicate': { message: 'That identifier already belongs to this site or another one on those dates.', hint: 'Check the value or end the other one first.' },
+  'location.identifier.already_ended': { message: 'This identifier had already ended. Someone else changed it recently.', reload: true },
   'establishment.kind_unknown': {
     message: 'This establishment type is no longer available.',
     hint: 'Choose another type.',
@@ -384,7 +406,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     reload: true,
   },
   'geo.place.type_not_supported': {
-    message: 'This place type cannot be created at this stage yet.',
+    message: 'This type of place does not support this change.',
   },
   'party_role_type.code_duplicate': {
     message: 'A role type with this code already exists, even if it is deactivated.',
@@ -1169,6 +1191,70 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'The official name does not expire: the place must always have one.',
     hint: 'Register the new official name first.',
   },
+  'geo.name.official_not_in_language': {
+    message: 'This place does not have an official name in that language.',
+    hint: 'Correct the one it has or add the name as an alternative.',
+  },
+  'geo.succession.participants_invalid': {
+    message: 'The places do not match the type of change.',
+    hint: 'Check that they belong to the same country and level, are not repeated, and leave the number of places the type requires.',
+  },
+  'geo.succession.pending_review': {
+    message: 'One of the places is already in another unfinished succession.',
+    hint: 'Decide that succession, or wait until it is applied, first.',
+  },
+  'geo.succession.successor_not_active': {
+    message: 'One of the places that remain is not active.',
+    hint: 'Activate it before approving.',
+  },
+  'geo.succession.already_decided': {
+    message: 'This succession was already approved or rejected.',
+    reload: true,
+  },
+  'geo.succession.same_actor': {
+    message: 'You cannot decide a succession you proposed.',
+    hint: 'Ask someone else with approval permission to review it.',
+  },
+  'geo.succession.not_approved': {
+    message: 'The succession is not approved yet.',
+    hint: 'Its addresses are decided once it is approved.',
+  },
+  'geo.succession.participant_not_failed': {
+    message: 'That place has not failed.',
+    reload: true,
+  },
+  'geo.address_review.target_invalid': {
+    message: 'That place is not one of those that remain after the change.',
+    hint: 'Choose one from the list.',
+  },
+  'geo.address_review.already_resolved': {
+    message: 'What to do with this address was already decided.',
+    reload: true,
+  },
+  'geo.postal_zone.code_duplicate': {
+    message: 'The country already has a current zone with that postal code.',
+    hint: 'Change the places of the existing one.',
+  },
+  'geo.postal_zone.already_expired': {
+    message: 'This postal zone has already expired.',
+    reload: true,
+  },
+  'geo.postal_zone.not_used_by_country': {
+    message: 'This country does not use postal codes.',
+    hint: 'This is set in its territorial division.',
+  },
+  'geo.postal_zone.invalid_format': {
+    message: 'The postal code does not have the form the country uses.',
+    hint: 'See the form on the country page.',
+  },
+  'geo.postal_zone.place_country_mismatch': {
+    message: 'One of the places belongs to another country.',
+    hint: 'Remove it: the zone and its places belong to the same country.',
+  },
+  'geo.postal_zone.place_unknown': {
+    message: 'One of the places no longer exists.',
+    hint: 'Remove it and search for it again.',
+  },
   'geo.correspondence.duplicate': {
     message: 'That correspondence between codes is already registered.',
   },
@@ -1397,6 +1483,8 @@ export const EN_VALIDATION_DETAIL: Readonly<Record<ValidationDetailCode, Problem
   'validation.location_invalid': {
     message: 'Check the location: latitude from -90 to 90, longitude from -180 to 180, up to six decimals, and radius from 10 to 5,000 meters.',
   },
+  'validation.address_or_location': { message: 'An establishment has its own address or a registered site, not both.' },
+  'validation.external_system_not_allowed': { message: 'The source system only applies to codes from another system.' },
   'validation.capacity_out_of_range': { message: 'The capacity ranges from 1 to 99 containers.' },
   'validation.too_many_systems': { message: 'A business unit uses at most 20 systems at a time.', hint: 'Remove some.' },
   'validation.valid_to_required': { message: 'Enter the end date: the Group company role has an end date.' },

@@ -98,12 +98,23 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
 
     private static IEnumerable<string?> Codes(JsonElement page) => page.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("code").GetString());
 
-    private static object Site(string code, params object[] purposes) => new
+    /// <summary>El Callao; su identificador es el mismo en toda base.</summary>
+    private Guid _callao;
+
+    private async Task<Guid> PlaceAsync(string code) => (await GetAsync("/api/v1/geo/places/resolve?value=" + code)).GetProperty("place").GetProperty("id").GetGuid();
+
+    private async Task<object> SiteAsync(string code, params object[] purposes)
+    {
+        _callao = _callao == Guid.Empty ? await PlaceAsync("070101") : _callao;
+        return Site(code, purposes);
+    }
+
+    private object Site(string code, params object[] purposes) => new
     {
         code,
         kindCode = "BRANCH",
         name = "Sede " + code,
-        address = new { line1 = "Av. Argentina 100", countryCode = "PE", ubigeo = "070101" },
+        address = new { line1 = "Av. Argentina 100", countryCode = "PE", geoPlaceId = _callao },
         purposes,
     };
 
@@ -132,13 +143,15 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
         RequireApi();
         var partner = await RegisterAsync("A", new { roleTypeCode = "CUSTOMER" });
         await AddAsync(partner, "classifications", new { schemeCode = "LEGAL_FORM", value = "PE-SA", replacesCurrent = false });
-        var site = await AddAsync(partner, "establishments", Site("S1", new { purposeCode = "PICKUP", isDefault = false }, new { purposeCode = "FISCAL", isDefault = true }));
+        var site = await AddAsync(partner, "establishments", await SiteAsync("S1", new { purposeCode = "PICKUP", isDefault = false }, new { purposeCode = "FISCAL", isDefault = true }));
 
         var party = await GetAsync(partner.Url);
 
         party.GetProperty("version").GetInt64().Should().Be(3);
         party.GetProperty("identifiers")[0].GetProperty("value").GetString().Should().Be(partner.Ruc);
         party.GetProperty("classifications")[0].GetProperty("isCurrent").GetBoolean().Should().BeTrue();
+        party.GetProperty("establishments")[0].GetProperty("address").GetProperty("formattedLines").EnumerateArray().Select(l => l.GetString())
+            .Should().Equal("Av. Argentina 100", "Callao", "Callao, Callao");
         party.GetProperty("location").ValueKind.Should().Be(JsonValueKind.Null);
         party.GetProperty("businessUnits").GetArrayLength().Should().Be(0);
         var establishment = await GetAsync($"{partner.Url}/establishments/{site}");
@@ -147,6 +160,32 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
 
         using var cached = await SendAsync(new Call(HttpMethod.Get, partner.Url) { IfNoneMatch = Quote(3) });
         cached.StatusCode.Should().Be(HttpStatusCode.NotModified);
+    }
+
+    [Fact]
+    public async Task La_misma_direccion_sirve_en_Peru_en_Chile_y_en_un_pais_sin_niveles()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A");
+        var (callao, nunoa) = (await PlaceAsync("070101"), await PlaceAsync("13120"));
+        Step Open(string code, object address) => new(HttpMethod.Post, "/establishments", new { code, kindCode = "BRANCH", name = code, address });
+
+        await RejectedAsync(partner, Open("X", new { line1 = "Av.", countryCode = "PE" }), "address.geo_place.required");
+        await RejectedAsync(partner, Open("X", new { line1 = "Av.", countryCode = "CL" }), "address.geo_place.required");
+        await RejectedAsync(partner, Open("X", new { line1 = "Av.", countryCode = "PE", geoPlaceId = nunoa }), "address.geo_place.country_mismatch");
+        await RejectedAsync(partner, Open("X", new { line1 = "Av.", countryCode = "PE", geoPlaceId = await PlaceAsync("0701") }), "address.geo_place.not_address_level");
+        await RejectedAsync(partner, Open("X", new { line1 = "Av.", countryCode = "PE", geoPlaceId = callao, district = "Ventanilla" }), "address.geo_place.text_mismatch");
+        using var ubigeo = await WriteAsync(partner, Open("X", new { line1 = "Av.", countryCode = "BR", ubigeo = "070101" }));
+        (await JsonOf(ubigeo)).GetProperty("errors").GetProperty("address.ubigeo")[0].GetString().Should().Be("validation.ubigeo_requires_pe");
+
+        var chile = await AddAsync(partner, "establishments", new { code = "CL", kindCode = "BRANCH", name = "CL", address = new { line1 = "Av. Irarrázaval 1", countryCode = "CL", geoPlaceId = nunoa, postalCode = "7750000" } });
+        var brazil = await AddAsync(partner, "establishments", new { code = "BR", kindCode = "BRANCH", name = "BR", address = new { line1 = "Rua Um", countryCode = "BR", localityText = "Santos", administrativeAreaText = "São Paulo" } });
+
+        var linked = (await GetAsync($"{partner.Url}/establishments/{chile}")).GetProperty("address");
+        linked.GetProperty("geoPlace").GetProperty("canonicalCode").GetProperty("schemeCode").GetString().Should().Be("CUT-CL");
+        linked.GetProperty("ubigeo").ValueKind.Should().Be(JsonValueKind.Null);
+        linked.GetProperty("formattedLines")[1].GetString().Should().Be("7750000 Ñuñoa");
+        (await GetAsync($"{partner.Url}/establishments/{brazil}")).GetProperty("address").GetProperty("district").GetString().Should().Be("Santos");
     }
 
     [Fact]
@@ -232,8 +271,8 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
         var identifier = await AddAsync(partner, "identifiers", new { countryCode = "PE", schemeCode = "PE-PARTIDA", value = NewRuc()[2..10] });
         await DoneAsync(partner, HttpMethod.Post, $"/identifiers/{identifier}/expire");
         var billing = new { purposeCode = "BILLING", isDefault = true };
-        var site = await AddAsync(partner, "establishments", Site("S1", billing));
-        await RejectedAsync(partner, new Step(HttpMethod.Post, "/establishments", Site("S2", billing)), "establishment.purpose_default_exists");
+        var site = await AddAsync(partner, "establishments", await SiteAsync("S1", billing));
+        await RejectedAsync(partner, new Step(HttpMethod.Post, "/establishments", await SiteAsync("S2", billing)), "establishment.purpose_default_exists");
         await DoneAsync(partner, HttpMethod.Post, $"/establishments/{site}/deactivate");
         await DoneAsync(partner, HttpMethod.Post, $"/establishments/{site}/reactivate");
         await DoneAsync(partner, HttpMethod.Delete, $"/establishments/{site}");

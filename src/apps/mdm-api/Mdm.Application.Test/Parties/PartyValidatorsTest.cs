@@ -5,6 +5,7 @@ using Mdm.Application.Common;
 using Mdm.Application.Parties;
 using Mdm.Application.Parties.Commands;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 /// <summary>Forma de las escrituras de Party: el primer error es el código que llega al cliente.</summary>
@@ -51,11 +52,13 @@ public sealed class PartyValidatorsTest
         { Site with { Name = "" }, DomainErrors.Validation.NameRequired },
         { Site with { TaxEstablishmentCode = "12A4" }, PartyErrors.Validation.TaxEstablishmentCodeInvalid },
         { Site with { Address = null }, PartyErrors.Validation.AddressRequired },
-        { Site with { Address = new AddressInput(null, "PE") }, PartyErrors.Validation.AddressLine1Required },
+        { Site with { Address = new AddressInput(null, "PE") }, AddressErrors.Validation.Line1Required },
         { Site with { Address = new AddressInput("Av.", "Perú") }, PartyErrors.Validation.CountryCodeInvalid },
         { Site with { Address = new AddressInput("Av.", "PE") { Ubigeo = "15" } }, PartyErrors.Validation.UbigeoInvalid },
-        { Site with { Address = new AddressInput("Av.", "CL") { Ubigeo = "150101" } }, PartyErrors.Validation.UbigeoRequiresPe },
-        { Site with { Address = new AddressInput("Av.", "PE") { District = new string('x', 101) } }, PartyErrors.Validation.AddressTextTooLong },
+        { Site with { Address = new AddressInput("Av.", "PE") { GeoPlaceId = Guid.Empty } }, AddressErrors.Validation.GeoPlaceIdInvalid },
+        { Site with { Address = new AddressInput("Av.", "CL") { LocalityText = new string('x', 101) } }, AddressErrors.Validation.TextTooLong },
+        { Site with { Address = new AddressInput("Av.", "CL") { AdministrativeAreaText = new string('x', 101) } }, AddressErrors.Validation.TextTooLong },
+        { Site with { Address = new AddressInput("Av.", "PE") { District = new string('x', 101) } }, AddressErrors.Validation.TextTooLong },
         { Site with { Purposes = [new("NOPE", true)] }, PartyErrors.Validation.PurposeCodeInvalid },
         { Site with { Purposes = [null!] }, PartyErrors.Validation.PurposeCodeInvalid },
         { Site with { Purposes = [new("FISCAL", true), new("FISCAL", false)] }, PartyErrors.Validation.PurposesDuplicate },

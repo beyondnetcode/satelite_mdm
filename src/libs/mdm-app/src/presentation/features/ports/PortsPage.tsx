@@ -29,6 +29,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { portQueries } from '../../../application/port-queries.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import {
@@ -187,6 +188,21 @@ function ImportsLink({ showPending }: { readonly showPending: boolean }) {
 
 type Dialog = 'none' | 'new' | 'upload';
 
+/** Acciones de la cabecera. `mdm-api` aún no da de alta puertos a mano: con ella detrás, solo llegan por importación (D-077). */
+function PortActions({ onOpen }: { readonly onOpen: (dialog: Dialog) => void }) {
+  const session = useMdmSession();
+  const inApi = useInPartyApiArea();
+  const canApprove = session.can('port.approve');
+  const canMaintain = session.can('geography.maintain');
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {(canMaintain || canApprove) && <ImportsLink showPending={canApprove} />}
+      {canMaintain && <Button variant="outlined" onClick={() => onOpen('upload')}>{T.importUnLocode}</Button>}
+      {canApprove && !inApi && <Button variant="tonal" onClick={() => onOpen('new')}>{T.newPort}</Button>}
+    </div>
+  );
+}
+
 /**
  * P-CEX-05 «Puertos» (US-CEX-020 y 022): búsqueda con filtro mínimo, alta manual e importación de UN/LOCODE. Calca
  * Geografía (UX-MDM-005 §5): la `ListSearchBar` de la suite con sus recientes y sugerencias y la línea de chips.
@@ -202,8 +218,6 @@ export function PortsPage() {
   const countries = useQuery(mdmQueries.countries(gateway, session.role));
   const [dialog, setDialog] = useState<Dialog>('none');
   const heading = useRef<HTMLHeadingElement>(null);
-  const canApprove = session.can('port.approve');
-  const canMaintain = session.can('geography.maintain');
   const panel = useAdvancedSearch();
   const optionsApplied = portOptionsCount(search);
   const change = (next: Partial<PortSearch>): void => setSearchParams(portSearchToParams({ ...search, ...next }));
@@ -227,13 +241,7 @@ export function PortsPage() {
           title={T.title}
           help={MDM_PAGE_HELP.ports}
           titleRef={heading}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {(canMaintain || canApprove) && <ImportsLink showPending={canApprove} />}
-              {canMaintain && <Button variant="outlined" onClick={() => setDialog('upload')}>{T.importUnLocode}</Button>}
-              {canApprove && <Button variant="tonal" onClick={() => setDialog('new')}>{T.newPort}</Button>}
-            </div>
-          }
+          actions={<PortActions onOpen={setDialog} />}
         />
       }
       search={

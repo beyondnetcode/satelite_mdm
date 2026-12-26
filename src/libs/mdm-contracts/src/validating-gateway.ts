@@ -17,6 +17,7 @@ import {
   parsePartyBusinessUnitOf,
   parsePartyBusinessUnitsOf,
 } from './business-units.ts';
+import { parsePointProposals, parseSimilarLocations, parseSiteLocation, parseSiteLocationPage, parseSiteLocationTypes, parseSiteLocationUses } from './site-locations.ts';
 import { parseFillingSiteBatch, parseFillingSiteKind, parseFillingZone, parseFillingSiteOf, parseFillingSitePage, parseFillingSitesOf } from './filling-sites.ts';
 import {
   parseCodeScheme,
@@ -28,11 +29,13 @@ import {
   parsePlacePage,
   parsePlaceResolution,
   parseSource,
+  parseAddressFormat,
   parseTerritorialSchema,
   parseTradeLocationList,
   parseTradeLocationPage,
 } from './geography.ts';
 import { parseCountrySettings, parseCountrySettingsList, parseCurrencyList } from './regional.ts';
+import { parseAffectedAddressPage, parsePostalZone, parsePostalZonePage, parseSuccession, parseSuccessionApproval, parseSuccessionPage } from './geo-changes.ts';
 import { parseImportAccepted, parseImportBatch, parseImportBatchPage, parseImportDiffPage } from './geo-imports.ts';
 import {
   parseDetractionCode,
@@ -103,6 +106,7 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     updateCountry: (countryCode, request, ifMatch) => checked('CO-04', written, base.updateCountry(countryCode, request, ifMatch)),
     getTerritorialSchema: (countryCode, options) =>
       checked('CO-05', parseTerritorialSchema, base.getTerritorialSchema(countryCode, options)),
+    getAddressFormat: (countryCode, options) => checked('CO-08', parseAddressFormat, base.getAddressFormat(countryCode, options)),
     declareTerritorialSchema: (countryCode, input) =>
       checked('CO-06', written, base.declareTerritorialSchema(countryCode, input)),
     changeTerritorialSchema: (countryCode, input, ifMatch) =>
@@ -118,6 +122,8 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     registerPlace: (request) => checked('PL-03', created, base.registerPlace(request)),
     correctOfficialName: (placeId, request, ifMatch) =>
       checked('PL-05', written, base.correctOfficialName(placeId, request, ifMatch)),
+    addPlaceName: (placeId, request, ifMatch) => checked('PL-07', created, base.addPlaceName(placeId, request, ifMatch)),
+    expirePlaceName: (placeId, nameId, request, ifMatch) => checked('PL-08', written, base.expirePlaceName(placeId, nameId, request, ifMatch)),
     deactivatePlace: (placeId, request, ifMatch) =>
       checked('PL-09', written, base.deactivatePlace(placeId, request, ifMatch)),
     reactivatePlace: (placeId, request, ifMatch) =>
@@ -139,6 +145,21 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     registerTradeLocation: (request) => checked('TL-02', created, base.registerTradeLocation(request)),
     updateTradeAttributes: (placeId, request, ifMatch) => checked('TL-04', written, base.updateTradeAttributes(placeId, request, ifMatch)),
     listSites: (placeId, options) => checked('TL-06', parseTradeLocationList, base.listSites(placeId, options)),
+    listSuccessions: (query, options) => checked('SU-01', parseSuccessionPage, base.listSuccessions(query, options)),
+    proposeSuccession: (request) => checked('SU-02', created, base.proposeSuccession(request)),
+    getSuccession: (successionId, options) => checked('SU-03', parseSuccession, base.getSuccession(successionId, options)),
+    approveSuccession: (successionId, request, ifMatch) => checked('SU-04', parseSuccessionApproval, base.approveSuccession(successionId, request, ifMatch)),
+    rejectSuccession: (successionId, request, ifMatch) => checked('SU-05', written, base.rejectSuccession(successionId, request, ifMatch)),
+    listAffectedAddresses: (successionId, query, options) => checked('SU-06', parseAffectedAddressPage, base.listAffectedAddresses(successionId, query, options)),
+    resolveAffectedAddress: (successionId, reviewId, request, ifMatch) =>
+      checked('SU-07', written, base.resolveAffectedAddress(successionId, reviewId, request, ifMatch)),
+    retrySuccessionParticipant: (successionId, participantId, request, ifMatch) =>
+      checked('SU-08', written, base.retrySuccessionParticipant(successionId, participantId, request, ifMatch)),
+    listPostalZones: (query, options) => checked('PZ-01', parsePostalZonePage, base.listPostalZones(query, options)),
+    registerPostalZone: (request) => checked('PZ-02', created, base.registerPostalZone(request)),
+    getPostalZone: (postalZoneId, options) => checked('PZ-03', parsePostalZone, base.getPostalZone(postalZoneId, options)),
+    replacePostalZonePlaces: (postalZoneId, placeIds, ifMatch) => checked('PZ-04', written, base.replacePostalZonePlaces(postalZoneId, placeIds, ifMatch)),
+    expirePostalZone: (postalZoneId, request, ifMatch) => checked('PZ-05', written, base.expirePostalZone(postalZoneId, request, ifMatch)),
     listImports: (query, options) => checked('IM-01', parseImportBatchPage, base.listImports(query, options)),
     uploadImport: (request) => checked('IM-02', parseImportAccepted, base.uploadImport(request)),
     getImport: (importId, options) => checked('IM-03', parseImportBatch, base.getImport(importId, options)),
@@ -190,6 +211,19 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     linkEstablishmentPlaces: (request, limit) => checked('P-24', parsePlaceLinkReport, base.linkEstablishmentPlaces(request, limit)),
     listEstablishmentsByPlace: (placeId, query, options) =>
       checked('P-25', parsePlaceEstablishmentPage, base.listEstablishmentsByPlace(placeId, query, options)),
+    // Ubicaciones (API-MDM-007, LO-01 a LO-12).
+    listSiteLocations: (query, options) => checked('LO-01', parseSiteLocationPage, base.listSiteLocations(query, options)),
+    registerSiteLocation: (request) => checked('LO-02', created, base.registerSiteLocation(request)),
+    getSiteLocation: (locationId, options) => checked('LO-03', parseSiteLocation, base.getSiteLocation(locationId, options)),
+    changeSiteLocation: (locationId, request, ifMatch) => checked('LO-04', written, base.changeSiteLocation(locationId, request, ifMatch)),
+    deactivateSiteLocation: (locationId, request, ifMatch) => checked('LO-05', written, base.deactivateSiteLocation(locationId, request, ifMatch)),
+    activateSiteLocation: (locationId, request, ifMatch) => checked('LO-06', written, base.activateSiteLocation(locationId, request, ifMatch)),
+    addSiteLocationIdentifier: (locationId, request, ifMatch) => checked('LO-07', created, base.addSiteLocationIdentifier(locationId, request, ifMatch)),
+    endSiteLocationIdentifier: (ref, request, ifMatch) => checked('LO-08', written, base.endSiteLocationIdentifier(ref, request, ifMatch)),
+    listSiteLocationUses: (locationId, options) => checked('LO-09', parseSiteLocationUses, base.listSiteLocationUses(locationId, options)),
+    findSimilarSiteLocations: (query, options) => checked('LO-10', parseSimilarLocations, base.findSimilarSiteLocations(query, options)),
+    listSiteLocationTypes: (options) => checked('LO-11', parseSiteLocationTypes, base.listSiteLocationTypes(options)),
+    proposeSiteLocationPoints: (request) => checked('LO-12', parsePointProposals, base.proposeSiteLocationPoints(request)),
     listRelationships: (query, options) => checked('R-01', parsePartyRelationshipPage, base.listRelationships(query, options)),
     startRelationship: (request) => checked('R-02', created, base.startRelationship(request)),
     endRelationship: (relationshipId, request, ifMatch) => checked('R-04', written, base.endRelationship(relationshipId, request, ifMatch)),

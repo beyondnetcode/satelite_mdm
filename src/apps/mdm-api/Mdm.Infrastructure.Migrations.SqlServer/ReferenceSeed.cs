@@ -94,7 +94,7 @@ internal static class ReferenceSeed
     ];
 
     /// <summary>ISO 3166-1: alfa-2, alfa-3, número y nombres.</summary>
-    private static readonly (string Id, string Alpha2, string Alpha3, string Numeric, string Name, string EnglishName)[] Countries =
+    internal static readonly (string Id, string Alpha2, string Alpha3, string Numeric, string Name, string EnglishName)[] Countries =
     [
         ("b6f61a36-f14d-54df-9467-38f1e99fe5f7", "AR", "ARG", "032", "Argentina", "Argentina"),
         ("284b50df-c1c6-5cb7-9134-d1016fdd8b17", "BO", "BOL", "068", "Bolivia", "Bolivia"),

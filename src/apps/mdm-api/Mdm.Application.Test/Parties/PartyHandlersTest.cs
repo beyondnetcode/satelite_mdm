@@ -3,12 +3,16 @@ namespace Mdm.Application.Test.Parties;
 using Moq;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
+using Mdm.Application.Geography.Abstractions;
+using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Organization;
 using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Parties;
 using Mdm.Application.Parties.Commands;
+using Mdm.Domain.Geography;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 /// <summary>Orden de los errores, persistencia y auditoría de las escrituras de Party, con puertos simulados.</summary>
@@ -16,7 +20,12 @@ public sealed class PartyHandlersTest
 {
     private static readonly DateOnly Today = new(2026, 6, 14);
 
+    private static readonly Guid Bellavista = Guid.NewGuid();
+    private static readonly PlaceNodeDto BellavistaNode = new(
+        new PlaceRefDto(Bellavista, "AdministrativeDivision", "Active", 3, "Bellavista", new CodeRefDto("UBIGEO-INEI", "070102")), "PE", null, "PE/07/0701/070102", [], 1);
+
     private readonly Mock<IPartyRepository> _parties = new();
+    private readonly Mock<IAddressReadStore> _addresses = new();
     private readonly Mock<IUnitOfWork> _unitOfWork = new();
     private readonly Mock<ICurrentUser> _user = new();
     private readonly List<AuditEntry> _audit = [];
@@ -30,7 +39,11 @@ public sealed class PartyHandlersTest
         var clock = new Mock<TimeProvider>();
         // Las 02:00 UTC del día 15 son todavía el 14 en Lima.
         clock.Setup(c => c.GetUtcNow()).Returns(new DateTimeOffset(2026, 6, 15, 2, 0, 0, TimeSpan.Zero));
-        _writer = new PartyWriter(_parties.Object, _unitOfWork.Object, new RequestAudit(_user.Object, trail.Object), clock.Object);
+        _writer = new PartyWriter(_parties.Object, _addresses.Object, _unitOfWork.Object, new RequestAudit(_user.Object, trail.Object), clock.Object);
+
+        // Bellavista existe; cualquier otro lugar, no.
+        _addresses.Setup(a => a.DescribeAsync(It.IsAny<AddressLookup>(), It.IsAny<CancellationToken>())).ReturnsAsync((AddressLookup l, CancellationToken _) =>
+            new AddressGeography(true, AddressFormat.Generic, l.PlaceId == Bellavista ? BellavistaNode : null, IsAddressLevel: true));
 
         HashSet<PartyType> organization = [PartyType.ORGANIZATION];
         _parties.Setup(p => p.GetCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new PartyCatalogs(
@@ -180,20 +193,22 @@ public sealed class PartyHandlersTest
     }
 
     [Fact]
-    public async Task Una_sede_recorre_su_ciclo_y_no_admite_un_lugar_de_Geografia()
+    public async Task Una_sede_recorre_su_ciclo_con_un_lugar_de_Geografia_que_existe()
     {
         var party = await StoredAsync();
         var id = party.PartyId;
-        var data = new EstablishmentInput("BRANCH", "Callao", new AddressInput("Av. Uno", "PE")) { Purposes = [new("PICKUP", false), new("FISCAL", true)] };
-        var withPlace = data with { Address = data.Address! with { GeoPlaceId = Guid.NewGuid() } };
+        var data = new EstablishmentInput("BRANCH", "Callao", new AddressInput("Av. Uno", "PE") { GeoPlaceId = Bellavista }) { Purposes = [new("PICKUP", false), new("FISCAL", true)] };
+        var unknown = data with { Address = data.Address! with { GeoPlaceId = Guid.NewGuid() } };
 
-        (await new OpenEstablishmentCommandHandler(_writer).Handle(new OpenEstablishmentCommand(id, 1, "s1", withPlace), Ct))
-            .Error.Should().Be(PartyErrors.AddressPlaceNotFound);
+        (await new OpenEstablishmentCommandHandler(_writer).Handle(new OpenEstablishmentCommand(id, 1, "s1", unknown), Ct))
+            .Error.Should().Be(AddressErrors.PlaceNotFound);
         var site = (await new OpenEstablishmentCommandHandler(_writer).Handle(new OpenEstablishmentCommand(id, 1, "s1", data), Ct)).Value.Id;
+        party.FindEstablishment(site)!.Data.Address!.GeoPlaceId.Should().Be(Bellavista);
+        _addresses.Verify(a => a.DescribeAsync(new AddressLookup("PE", Bellavista, Today), It.IsAny<CancellationToken>()));
         party.FindEstablishment(site)!.Purposes.Select(p => p.Purpose.Name).Should().Equal("FISCAL", "PICKUP");
 
-        (await new ChangeEstablishmentCommandHandler(_writer).Handle(new ChangeEstablishmentCommand(id, 2, site, withPlace), Ct))
-            .Error.Should().Be(PartyErrors.AddressPlaceNotFound);
+        (await new ChangeEstablishmentCommandHandler(_writer).Handle(new ChangeEstablishmentCommand(id, 2, site, unknown), Ct))
+            .Error.Should().Be(AddressErrors.PlaceNotFound);
         await new ChangeEstablishmentCommandHandler(_writer).Handle(new ChangeEstablishmentCommand(id, 2, site, data with { Name = "Lurín" }), Ct);
         var status = new ChangeEstablishmentStatusCommandHandler(_writer);
         await status.Handle(new ChangeEstablishmentStatusCommand(id, 3, site, EstablishmentTransition.Deactivate), Ct);

@@ -1,4 +1,6 @@
+using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 namespace Mdm.Domain.Test.Parties;

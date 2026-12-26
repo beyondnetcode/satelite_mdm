@@ -51,7 +51,7 @@ public sealed class ReferenceQueriesTest
     [Fact]
     public async Task Un_pais_que_MDM_no_tiene_es_country_not_found()
     {
-        var result = await new GetCountryQueryHandler(_store.Object).Handle(new GetCountryQuery("XX"), CancellationToken.None);
+        var result = await new GetCountryQueryHandler(_store.Object, TimeProvider.System).Handle(new GetCountryQuery("XX"), CancellationToken.None);
 
         result.Error.Should().Be(DomainErrors.Geography.CountryNotFound);
     }

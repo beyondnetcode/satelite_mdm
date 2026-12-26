@@ -130,6 +130,14 @@ export const PORT_INSTITUTIONS_PATH = `/${MDM_ROOT}/puertos-instituciones`;
 export const VESSELS_PATH = `/${MDM_ROOT}/naves`;
 export const PRODUCTS_PATH = `/${MDM_ROOT}/productos`;
 
+/** «Sitios» (API-MDM-007): almacenes, plantas, patios… registrados una vez y usados por varios socios. */
+export const SITE_LOCATIONS_PATH = `/${MDM_ROOT}/sitios`;
+
+/** «Sitios» buscando uno por su código. */
+export function siteLocationsPath(code: string): string {
+  return `${SITE_LOCATIONS_PATH}?${new URLSearchParams({ q: code }).toString()}`;
+}
+
 /** Explorador del catálogo geográfico (API-MDM-003). */
 export const GEOGRAPHY_PATH = `/${MDM_ROOT}/geografia`;
 
@@ -140,6 +148,15 @@ export function placePath(placeId: string): string {
 export function countryPath(countryCode: string): string {
   return `${GEOGRAPHY_PATH}/paises/${encodeURIComponent(countryCode)}`;
 }
+
+/** «Sucesiones» y «Zonas postales» (API-MDM-003 0.20.0, D-079): se abren desde Geografía, sin entrada en el menú. */
+export const SUCCESSIONS_PATH = `${GEOGRAPHY_PATH}/sucesiones`;
+
+export function successionPath(successionId: string): string {
+  return `${SUCCESSIONS_PATH}/${encodeURIComponent(successionId)}`;
+}
+
+export const POSTAL_ZONES_PATH = `${GEOGRAPHY_PATH}/zonas-postales`;
 
 /** P-GEO-14 «Esquemas de código» (UX-MDM-002 §5.13): destino propio del grupo «Ubicaciones», bajo Geografía. */
 export const CODE_SCHEMES_PATH = `${GEOGRAPHY_PATH}/esquemas-de-codigo`;

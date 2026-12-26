@@ -281,8 +281,9 @@ describe('P-GEO-01 Explorador geográfico', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Perú' })).toBeInTheDocument();
     expect(screen.getByText('PER')).toBeInTheDocument();
-    expect(await screen.findByText(/Departamento/)).toBeInTheDocument();
-    expect(screen.getByText(/Distrito/)).toBeInTheDocument();
+    // El formato de dirección también nombra los niveles: basta con que la escalera los diga.
+    expect((await screen.findAllByText(/Departamento/)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Distrito/).length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Ver lugares de Perú' })).toHaveAttribute('href', '/mdm/geografia?pais=PE');
   });
 

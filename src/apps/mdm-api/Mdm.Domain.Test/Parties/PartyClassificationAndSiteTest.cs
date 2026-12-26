@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using static Mdm.Domain.Test.Parties.PartyMother;
 
@@ -131,7 +132,7 @@ public sealed class PartyClassificationAndSiteTest
 
         Open(party, "S1", Site() with { KindCode = "NOPE" }).Error.Should().Be(PartyErrors.EstablishmentKindUnknown);
         Open(party, "S1", Site() with { KindCode = "HEAD_OFFICE" }).Error.Should().Be(PartyErrors.EstablishmentKindNotSupported);
-        Open(party, "S1", Site() with { Address = new PostalAddress("Calle", "XX") }).Error.Should().Be(PartyErrors.AddressCountryUnknown);
+        Open(party, "S1", Site() with { Address = new PostalAddress("Calle", "XX") }).Error.Should().Be(AddressErrors.CountryUnknown);
         party.ChangeEstablishment(Guid.NewGuid(), Site(), Operation()).Error.Should().Be(PartyErrors.NotFound);
         party.DeactivateEstablishment(Guid.NewGuid(), Operation()).Error.Should().Be(PartyErrors.NotFound);
         party.ReactivateEstablishment(Guid.NewGuid(), Operation()).Error.Should().Be(PartyErrors.NotFound);

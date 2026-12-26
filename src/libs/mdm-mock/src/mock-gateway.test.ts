@@ -517,6 +517,23 @@ describe('establecimientos (P-18 a P-22)', () => {
       expect(party.establishments.find((item) => item.id === chile.id)?.address).toMatchObject({ geoPlaceId: null, geoPlace: null, department: 'Región Metropolitana' });
     });
 
+    it('0.34.0: la ciudad y la región neutrales mandan, se publican también con los nombres anteriores y no viajan junto a un lugar', async () => {
+      const api = gateway();
+      await expectProblem(open(api, { localityText: 'Lurin' }), 422, 'address.geo_place.text_mismatch');
+      const chile = await open(api, { geoPlaceId: null, countryCode: 'CL', district: 'Otra', localityText: 'Santiago', administrativeAreaText: 'Región Metropolitana', postalCode: '8320000' });
+      const { establishments } = await api.getParty(ORG_PARTY_ID);
+      expect(establishments.find((item) => item.id === chile.id)?.address).toMatchObject({
+        localityText: 'Santiago',
+        administrativeAreaText: 'Región Metropolitana',
+        district: 'Santiago',
+        department: 'Región Metropolitana',
+        formattedLines: ['Av. Ejemplo 1', 'Santiago', 'Región Metropolitana', '8320000'],
+      });
+      const callao = establishments.find((item) => item.code === 'CALLAO')?.address;
+      expect(callao).toMatchObject({ localityText: null, administrativeAreaText: null });
+      expect(callao?.formattedLines.at(-1)).toBe('Callao, Callao');
+    });
+
     it('P-19: una sede antigua sin lugar acepta texto; con lugar no se puede volver al texto', async () => {
       const api = gateway();
       const party = await partyByCode(api, 'CORPORACION-PACIFICO-SUR');
@@ -531,7 +548,7 @@ describe('establecimientos (P-18 a P-22)', () => {
         422,
         'address.geo_place.required',
       );
-      const moved = await api.changeEstablishment(party.id, legacy.id, inputOf(legacy, { geoPlaceId: placeId('150119'), ubigeo: null, department: null, province: null, district: null }), edited.version);
+      const moved = await api.changeEstablishment(party.id, legacy.id, inputOf(legacy, { geoPlaceId: placeId('150119'), ubigeo: null, department: null, province: null, district: null, localityText: null, administrativeAreaText: null }), edited.version);
       const after = (await api.getParty(party.id)).establishments.find((item) => item.id === legacy.id);
       expect(after?.address).toMatchObject({ geoPlaceId: placeId('150119'), district: 'Lurin' });
       expect(moved.version).toBe(edited.version + 1);

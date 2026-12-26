@@ -20,9 +20,9 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** ¿`today` cae dentro de `[from, to]`? Las fechas ISO se comparan como texto. */
-export function isWithin(from: string, to: string | null, today: string): boolean {
-  return from <= today && (to === null || today <= to);
+/** ¿`today` cae dentro de `[from, to]`? Las fechas ISO se comparan como texto; un `from` nulo es «no se sabe desde cuándo». */
+export function isWithin(from: string | null, to: string | null, today: string): boolean {
+  return (from === null || from <= today) && (to === null || today <= to);
 }
 
 /** ¿Se cruzan dos vigencias cerradas? `null` en «hasta» es indefinido. */

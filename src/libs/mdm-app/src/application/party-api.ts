@@ -5,8 +5,8 @@ import type { MdmAction } from '../domain/permissions.ts';
 import type { MdmSession } from './session-context.ts';
 
 /*
- * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio; el resto de MDM sigue en el simulador.
- * El corte es por ÁREA, no por operación: las pantallas de socios y sus dos catálogos (tipos de rol y de documento) hablan solo
+ * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077) y Geografía (D-079); el resto de MDM sigue en el simulador.
+ * El corte es por ÁREA, no por operación: las pantallas de socios, sus dos catálogos, «Sitios», «Puertos» y «Geografía» (con sus sucesiones y zonas postales) hablan solo
  * con la API, con su propia caché, y las demás solo con el simulador. Así ninguna pantalla junta datos reales y de ejemplo.
  */
 
@@ -27,7 +27,7 @@ export const InPartyApiAreaContext = createContext(false);
 
 /**
  * ¿Esta pantalla lee de `mdm-api`? Entonces no pinta lo que la API aún no guarda (G-741): contactos, relaciones, unidades de
- * negocio, lugares de llenado, referencias externas, ubicación propia y el lugar de Geografía de una dirección.
+ * negocio, lugares de llenado, referencias externas y ubicación propia. Las sedes sí eligen su lugar en Geografía de la misma API.
  */
 export function useInPartyApiArea(): boolean {
   return use(InPartyApiAreaContext);

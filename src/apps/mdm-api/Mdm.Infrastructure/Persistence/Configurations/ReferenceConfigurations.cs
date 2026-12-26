@@ -65,6 +65,13 @@ internal sealed class CountryConfiguration : IEntityTypeConfiguration<CountryRec
         builder.Property(x => x.EnglishName).HasMaxLength(200).UseCollation(MdmDbContext.Collation);
         builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
         builder.ConfigureAudit();
+
+        // El país es un lugar: comparten Id.
+        builder.HasOne<GeoPlaceRecord>()
+            .WithOne()
+            .HasForeignKey<CountryRecord>(x => x.Id)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_Countries_Id");
     }
 }
 

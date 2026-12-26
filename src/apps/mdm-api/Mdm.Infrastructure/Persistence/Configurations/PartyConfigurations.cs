@@ -108,22 +108,37 @@ internal sealed class PartyConfiguration :
     public void Configure(EntityTypeBuilder<EstablishmentRecord> builder)
     {
         ConfigurePart(builder, "Establishments", null);
-        builder.ToTable(table => table.HasCheckConstraint(
-            "CK_Establishments_Closure",
-            "([IsClosed] = 0 AND [ClosedAt] IS NULL AND [ClosedBy] IS NULL) OR ([IsClosed] = 1 AND [ClosedAt] IS NOT NULL AND [IsActive] = 0)"));
+        builder.ToTable(table =>
+        {
+            table.HasCheckConstraint(
+                "CK_Establishments_Closure",
+                "([IsClosed] = 0 AND [ClosedAt] IS NULL AND [ClosedBy] IS NULL) OR ([IsClosed] = 1 AND [ClosedAt] IS NOT NULL AND [IsActive] = 0)");
+            // ADR-MDM-002 D12: con lugar, sus nombres se leen de Geografía y no se copian.
+            table.HasCheckConstraint("CK_Establishments_AddressText", "[GeoPlaceId] IS NULL OR ([LocalityText] IS NULL AND [AdministrativeAreaText] IS NULL)");
+            // ADR-MDM-003 D4: su ubicación o su dirección propia, una de las dos.
+            table.HasCheckConstraint(
+                "CK_Establishments_Location",
+                "([LocationId] IS NULL AND [AddressLine1] IS NOT NULL AND [AddressCountryCode] IS NOT NULL)"
+                + " OR ([LocationId] IS NOT NULL AND [AddressLine1] IS NULL AND [AddressLine2] IS NULL AND [AddressCountryCode] IS NULL AND [GeoPlaceId] IS NULL"
+                + " AND [LocalityText] IS NULL AND [AdministrativeAreaText] IS NULL AND [PostalCode] IS NULL AND [AddressReference] IS NULL)");
+        });
+        builder.HasOne<LocationRecord>().WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.LocationId })
+            .HasPrincipalKey(l => new { l.TenantId, l.Id })
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_Establishments_LocationId");
+        builder.HasIndex(x => new { x.TenantId, x.LocationId }).HasDatabaseName("IX_Establishments_TenantId_LocationId");
         builder.Property(x => x.Code).HasMaxLength(DomainCode.MaxLength).UseCollation(MdmDbContext.Collation).IsRequired();
         IsCatalogCode(builder.Property(x => x.KindCode));
         builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
         builder.Property(x => x.TaxEstablishmentCode).HasMaxLength(4).IsFixedLength().IsUnicode(false);
         builder.Property(x => x.ClosedAt).HasColumnType(AuditColumns.InstantType);
         builder.Property(x => x.ClosedBy).HasMaxLength(AuditColumns.ActorLength);
-        builder.Property(x => x.AddressLine1).HasMaxLength(200).IsRequired();
+        builder.Property(x => x.AddressLine1).HasMaxLength(200);
         builder.Property(x => x.AddressLine2).HasMaxLength(200);
-        builder.Property(x => x.AddressCountryCode).IsFixedCode(2);
-        builder.Property(x => x.Ubigeo).HasMaxLength(6).IsFixedLength().IsUnicode(false);
-        builder.Property(x => x.Department).HasMaxLength(100);
-        builder.Property(x => x.Province).HasMaxLength(100);
-        builder.Property(x => x.District).HasMaxLength(100);
+        builder.Property(x => x.AddressCountryCode).HasMaxLength(2).IsFixedLength().IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation);
+        builder.Property(x => x.LocalityText).HasMaxLength(100);
+        builder.Property(x => x.AdministrativeAreaText).HasMaxLength(100);
         builder.Property(x => x.PostalCode).HasMaxLength(20);
         builder.Property(x => x.AddressReference).HasMaxLength(200);
         // INV-PTY-08 e INV-PTY-09.
@@ -135,6 +150,9 @@ internal sealed class PartyConfiguration :
         builder.HasOne<EstablishmentKindRecord>().WithMany()
             .HasForeignKey(x => x.KindCode).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Establishments_KindCode");
         builder.HasIndex(x => x.KindCode).HasDatabaseName("IX_Establishments_KindCode");
+        builder.HasOne<GeoPlaceRecord>().WithMany()
+            .HasForeignKey(x => x.GeoPlaceId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_Establishments_GeoPlaceId");
+        builder.HasIndex(x => x.GeoPlaceId).HasDatabaseName("IX_Establishments_GeoPlaceId");
         builder.HasMany(x => x.Purposes).WithOne()
             .HasForeignKey(x => x.EstablishmentId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_EstablishmentPurposes_EstablishmentId");
     }

@@ -3,7 +3,7 @@ using Mdm.Application.Common;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Parties;
-using Microsoft.Extensions.Primitives;
+using Mdm.Presentation.Http;
 
 namespace Mdm.Presentation.Endpoints.Parties;
 
@@ -15,11 +15,11 @@ internal static class ListPartiesParameters
     public static Result<ListPartiesQuery> Read(IQueryCollection query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var includes = Values(query["include"]);
+        var includes = QueryValues.List(query["include"]);
         var error = FirstUnreadable(query)
             ?? (includes.Except(Includes).Any() ? PartyListErrors.IncludeInvalid : null)
             // Se rechaza: ignorarlo devolvería socios de otras unidades de negocio como si cumplieran el filtro.
-            ?? (Text(query["businessUnitCode"]) is null ? null : PartyListErrors.BusinessUnitFilterNotSupported);
+            ?? (QueryValues.Text(query["businessUnitCode"]) is null ? null : PartyListErrors.BusinessUnitFilterNotSupported);
         if (error is not null)
         {
             return Result<ListPartiesQuery>.Failure(error);
@@ -27,22 +27,22 @@ internal static class ListPartiesParameters
 
         return Result<ListPartiesQuery>.Success(new ListPartiesQuery
         {
-            Search = Text(query["search"]),
-            RoleTypeCodes = Values(query["roleTypeCode"]),
-            AsOf = Date(query["asOf"]),
+            Search = QueryValues.Text(query["search"]),
+            RoleTypeCodes = QueryValues.List(query["roleTypeCode"]),
+            AsOf = QueryValues.Date(query["asOf"]),
             UpdatedSince = Instant(query["updatedSince"]),
             IncludeRoles = includes.Count > 0,
-            Status = Text(query["status"]),
-            Type = Text(query["type"]),
-            CountryCode = Text(query["countryCode"]),
-            SchemeCode = Text(query["schemeCode"]),
-            IdentifierValue = Text(query["identifierValue"]),
-            SortBy = Text(query["sortBy"]),
-            SortOrder = Text(query["sortOrder"]),
-            Limit = Number(query["limit"]),
-            Cursor = Text(query["cursor"]),
-            Page = Number(query["page"]),
-            PageSize = Number(query["pageSize"]),
+            Status = QueryValues.Text(query["status"]),
+            Type = QueryValues.Text(query["type"]),
+            CountryCode = QueryValues.Text(query["countryCode"]),
+            SchemeCode = QueryValues.Text(query["schemeCode"]),
+            IdentifierValue = QueryValues.Text(query["identifierValue"]),
+            SortBy = QueryValues.Text(query["sortBy"]),
+            SortOrder = QueryValues.Text(query["sortOrder"]),
+            Limit = QueryValues.Number(query["limit"]),
+            Cursor = QueryValues.Text(query["cursor"]),
+            Page = QueryValues.Number(query["page"]),
+            PageSize = QueryValues.Number(query["pageSize"]),
         });
     }
 
@@ -50,26 +50,14 @@ internal static class ListPartiesParameters
     {
         (string Name, Func<string?, bool> IsReadable, string Error)[] rules =
         [
-            ("limit", v => Number(v) is not null, PartyListErrors.LimitInvalid),
-            ("page", v => Number(v) is not null, ApplicationErrors.Validation.PageInvalid),
-            ("pageSize", v => Number(v) is not null, ApplicationErrors.Validation.PageSizeInvalid),
-            ("asOf", v => Date(v) is not null, PartyErrors.Validation.DateInvalid),
+            ("limit", v => QueryValues.Number(v) is not null, PartyListErrors.LimitInvalid),
+            ("page", v => QueryValues.Number(v) is not null, ApplicationErrors.Validation.PageInvalid),
+            ("pageSize", v => QueryValues.Number(v) is not null, ApplicationErrors.Validation.PageSizeInvalid),
+            ("asOf", v => QueryValues.Date(v) is not null, PartyErrors.Validation.DateInvalid),
             ("updatedSince", v => Instant(v) is not null, PartyErrors.Validation.DateInvalid),
         ];
-        return Array.Find(rules, r => Text(query[r.Name]) is { } raw && !r.IsReadable(raw)).Error;
+        return Array.Find(rules, r => QueryValues.Text(query[r.Name]) is { } raw && !r.IsReadable(raw)).Error;
     }
-
-    /// <summary>Repetible o separado por comas.</summary>
-    private static List<string> Values(StringValues raw) =>
-        [.. raw.SelectMany(v => (v ?? string.Empty).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)).Distinct()];
-
-    private static string? Text(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
-
-    private static int? Number(string? raw) =>
-        int.TryParse(raw, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value) ? value : null;
-
-    private static DateOnly? Date(string? raw) =>
-        DateOnly.TryParseExact(raw, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value) ? value : null;
 
     // El «+» del desfase llega como espacio si el cliente no lo codifica: sin desfase claro, se toma como UTC.
     private static DateTimeOffset? Instant(string? raw) =>

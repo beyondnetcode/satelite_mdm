@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
+using Mdm.Domain.Geography;
 using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
 
@@ -12,9 +14,6 @@ namespace Mdm.Infrastructure.Persistence;
 /// </summary>
 internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceReadStore
 {
-    /// <summary>Nombres de <c>PlaceStatus</c> en API-MDM-003, por <c>StatusId</c> (MD-MDM-003 §5.1).</summary>
-    private static readonly string[] StatusNames = ["Active", "Inactive", "Historical"];
-
     public async Task<IReadOnlyList<CurrencyDto>> ListCurrenciesAsync(bool includeInactive, CancellationToken ct) =>
         await dbContext.Currencies.AsNoTracking()
             .Where(c => includeInactive || c.IsActive)
@@ -38,17 +37,33 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
     public async Task<IReadOnlyList<CountrySummaryDto>> ListCountriesAsync(CancellationToken ct)
     {
         var rows = await dbContext.Countries.AsNoTracking().OrderBy(c => c.Alpha2).ToListAsync(ct).ConfigureAwait(false);
-        return [.. rows.Select(ToSummary)];
+        var levels = await dbContext.CountryTerritorialLevels.AsNoTracking()
+            .GroupBy(l => l.CountryId)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Key, g => g.Count, ct)
+            .ConfigureAwait(false);
+        return [.. rows.Select(c => ToSummary(c, levels.GetValueOrDefault(c.Id)))];
     }
 
-    public async Task<CountryDto?> GetCountryAsync(string alpha2, CancellationToken ct)
+    public async Task<CountryDto?> GetCountryAsync(string alpha2, DateOnly today, CancellationToken ct)
     {
         var country = await dbContext.Countries.AsNoTracking()
             .FirstOrDefaultAsync(c => c.Alpha2 == alpha2, ct)
             .ConfigureAwait(false);
-        return country is null
-            ? null
-            : new CountryDto(ToSummary(country), country.ValidFrom, country.ValidTo, ToAudit(country));
+        if (country is null)
+        {
+            return null;
+        }
+
+        var schema = await dbContext.CountryTerritorialSchemas.AsNoTracking().Include(s => s.Levels)
+            .FirstOrDefaultAsync(s => s.CountryId == country.Id, ct)
+            .ConfigureAwait(false);
+        var place = await new PlaceReadStore(dbContext).GetAsync(new PlaceLookup(country.Id, today, Full: true), ct).ConfigureAwait(false);
+        return new CountryDto(ToSummary(country, schema?.Levels.Count ?? 0), country.ValidFrom, country.ValidTo, ToAudit(country))
+        {
+            Codes = place?.Codes ?? [],
+            Schema = schema is null ? null : new CountrySchemaDto(schema.UsesPostalCode, schema.Version),
+        };
     }
 
     public async Task<IReadOnlyList<UnitOfMeasureDto>> ListUnitsOfMeasureAsync(bool includeInactive, CancellationToken ct)
@@ -61,8 +76,11 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
         return [.. rows.Select(ToUnit)];
     }
 
-    private static CountrySummaryDto ToSummary(CountryRecord row) => new(
-        row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, StatusNames[row.StatusId - 1], row.Version);
+    private static CountrySummaryDto ToSummary(CountryRecord row, int levelCount) => new(
+        row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, ReferenceNames.Of<PlaceStatus>(row.StatusId), row.Version)
+    {
+        LevelCount = levelCount,
+    };
 
     private IQueryable<CountrySettingsRecord> Settings() => dbContext.CountrySettings.AsNoTracking()
         .Include(s => s.Currencies)

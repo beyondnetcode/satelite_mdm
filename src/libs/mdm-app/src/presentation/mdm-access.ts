@@ -10,6 +10,8 @@ type ReadAction = Extract<MdmAction, `${string}.read`>;
  */
 const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
   'socios-de-negocio': 'party.read',
+  // «Sitios» (API-MDM-007): `mdm-api` los protege con los permisos de los socios.
+  sitios: 'party.read',
   // «Tipos de rol» y los demás catálogos de partes tienen su propia lectura: UMS los concede aparte (G-163 de SSM).
   'tipos-de-rol': 'roleType.read',
   'sistemas-externos': 'partyCatalog.read',

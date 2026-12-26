@@ -1,0 +1,202 @@
+# Contrato de eventos de lugares y ubicaciones de MDM (D-077; ADR-MDM-002 D11, ADR-MDM-003 D11). MDM es el único productor.
+# Sobre CloudEvents 1.0 en modo binario: los atributos van en cabeceras ce_* y el cuerpo es el JSON del estado.
+asyncapi: 3.0.0
+info:
+  title: Estado de lugares y ubicaciones de MDM
+  version: 1.2.0
+  description: |
+    Con estos dos topics otro sistema mantiene su copia de los lugares (países, divisiones, puertos) y de las ubicaciones de cada
+    tenant sin llamar a la API de MDM. Reglas para quien consume:
+    - Cada registro trae el estado completo y sustituye al anterior de su clave. No hay eventos parciales.
+    - Entrega al menos una vez: se aplica un registro solo si su `sequence` es mayor que la guardada, o si no hay fila.
+    - Los topics están compactados: leerlos desde el principio reconstruye la copia completa.
+    - `mdm.location.removed` llega sin cuerpo: la ubicación se borró porque SSM pidió borrar los datos del tenant. Se quita de la copia.
+      Un lugar nunca se borra: deja de usarse con `status` Inactive o Historical.
+    - La copia es de solo lectura. Para cambiar un dato se llama a la API de MDM.
+    - Los lugares son comunes a toda la suite. Las ubicaciones son de un tenant: `tenantId` va en el cuerpo y en la cabecera `ce_tenantid`.
+    - Se añaden campos sin romper: quien consume ignora los que no conoce.
+    - `redistribution` InternalOnly prohíbe pasar ese lugar fuera de la suite (D-048).
+
+    1.2.0 (2026-12-26): un lugar añade `successorIds` (D-079). Es compatible.
+    1.1.0 (2026-12-26): el punto de una ubicación añade `source` y `sourceCode` (ADR-MDM-004). Es compatible.
+defaultContentType: application/json
+channels:
+  placeState:
+    address: mdm.place.state
+    description: Estado vigente de cada lugar (cleanup.policy=compact). Clave de partición, el identificador del lugar.
+    messages:
+      placeState:
+        $ref: '#/components/messages/PlaceState'
+  locationState:
+    address: mdm.location.state
+    description: Estado vigente de cada ubicación de cada tenant (cleanup.policy=compact). Clave de partición, el identificador de la ubicación.
+    messages:
+      locationState:
+        $ref: '#/components/messages/LocationState'
+      locationRemoved:
+        $ref: '#/components/messages/LocationRemoved'
+operations:
+  publishPlaceState:
+    action: send
+    channel:
+      $ref: '#/channels/placeState'
+  publishLocationState:
+    action: send
+    channel:
+      $ref: '#/channels/locationState'
+components:
+  messages:
+    PlaceState:
+      name: mdm.place.state
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        $ref: '#/components/schemas/PlaceStateRecord'
+    LocationState:
+      name: mdm.location.state
+      headers:
+        $ref: '#/components/schemas/TenantCloudEventHeaders'
+      payload:
+        $ref: '#/components/schemas/LocationStateRecord'
+    LocationRemoved:
+      name: mdm.location.removed
+      description: Sin cuerpo y sin cabecera content-type; en un topic compactado, quita la clave.
+      headers:
+        $ref: '#/components/schemas/TenantCloudEventHeaders'
+      payload:
+        type: 'null'
+  schemas:
+    CloudEventHeaders:
+      type: object
+      required: [ce_specversion, ce_id, ce_type, ce_source, ce_subject, ce_time]
+      properties:
+        ce_specversion: { type: string, const: '1.0' }
+        ce_id: { type: string, format: uuid, description: Identificador único del mensaje. }
+        ce_type: { type: string, enum: [mdm.place.state, mdm.location.state, mdm.location.removed] }
+        ce_source: { type: string, const: /mdm }
+        ce_subject: { type: string, format: uuid, description: Igual que la clave Kafka. }
+        ce_time: { type: string, format: date-time }
+        content-type: { type: string, const: application/json, description: Solo si hay cuerpo. }
+    TenantCloudEventHeaders:
+      allOf:
+        - $ref: '#/components/schemas/CloudEventHeaders'
+        - type: object
+          required: [ce_tenantid]
+          properties:
+            ce_tenantid: { type: string, format: uuid, description: El tenant dueño; permite filtrar sin leer el cuerpo. }
+    PlaceStateRecord:
+      type: object
+      required: [placeId, sequence, type, status, countryCode, path, officialName, names, codes, redistribution, updatedAt]
+      properties:
+        placeId: { type: string, format: uuid }
+        sequence: { type: integer, format: int64, minimum: 1, description: Versión del lugar; solo se aplica una mayor. }
+        type: { type: string, enum: [Country, AdministrativeDivision, Locality, TradeLocation] }
+        status: { type: string, enum: [Active, Inactive, Historical] }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        level: { type: [integer, 'null'], minimum: 0, maximum: 6, description: 0 en el país; nulo en localidades y lugares de comercio. }
+        parentId: { type: [string, 'null'], format: uuid }
+        path: { type: string, examples: [PE/15/1501/150122, EC/ECGYE] }
+        officialName: { type: string, maxLength: 200 }
+        validFrom: { type: [string, 'null'], format: date }
+        validTo: { type: [string, 'null'], format: date }
+        names:
+          type: array
+          items:
+            type: object
+            required: [name, languageCode, kind]
+            properties:
+              name: { type: string }
+              languageCode: { type: string, description: und si la fuente no dice el idioma. }
+              kind: { type: string }
+              validFrom: { type: [string, 'null'], format: date }
+              validTo: { type: [string, 'null'], format: date }
+        codes:
+          type: array
+          description: Todos sus códigos, también los vencidos, cada uno con su esquema (ISO-3166-1-A2, UBIGEO-INEI, UN-LOCODE…).
+          items:
+            type: object
+            required: [schemeCode, value]
+            properties:
+              schemeCode: { type: string }
+              value: { type: string }
+              validFrom: { type: [string, 'null'], format: date }
+              validTo: { type: [string, 'null'], format: date }
+        tradeLocation:
+          description: Solo en un puerto u otro lugar UN/LOCODE.
+          oneOf:
+            - type: object
+              required: [unLocode, functions, uneceStatus, usableInTradeDocuments]
+              properties:
+                unLocode: { type: string, pattern: '^[A-Z]{2}[A-Z2-9]{3}$' }
+                functions: { type: array, items: { type: string }, examples: [[SEAPORT, AIRPORT]] }
+                uneceStatus: { type: string }
+                iataCode: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
+                usableInTradeDocuments: { type: boolean }
+            - type: 'null'
+        point:
+          oneOf:
+            - $ref: '#/components/schemas/Point'
+            - type: 'null'
+        successorIds: { type: array, items: { type: string, format: uuid }, description: Los lugares que siguen a uno Historical. Vacío si ninguno; no indica que una dirección haya cambiado. }
+        redistribution: { type: string, enum: [InternalOnly, Redistributable, RedistributableWithAttribution], description: La más restrictiva de sus fuentes. }
+        updatedAt: { type: string, format: date-time }
+    LocationStateRecord:
+      type: object
+      required: [locationId, tenantId, sequence, code, name, typeCode, status, countryCode, validFrom, identifiers, updatedAt]
+      properties:
+        locationId: { type: string, format: uuid, description: El locationId que guarda quien usa el sitio. }
+        tenantId: { type: string, format: uuid }
+        sequence: { type: integer, format: int64, minimum: 1, description: Versión de la ubicación; solo se aplica una mayor. }
+        code: { type: string }
+        name: { type: string }
+        typeCode: { type: string }
+        status: { type: string }
+        countryCode: { type: string, pattern: '^[A-Z]{2}$' }
+        geoPlaceId: { type: [string, 'null'], format: uuid, description: Su lugar en mdm.place.state. }
+        parentLocationId: { type: [string, 'null'], format: uuid }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        address:
+          oneOf:
+            - type: object
+              required: [line1]
+              properties:
+                line1: { type: string }
+                line2: { type: [string, 'null'] }
+                localityText: { type: [string, 'null'] }
+                administrativeAreaText: { type: [string, 'null'] }
+                postalCode: { type: [string, 'null'] }
+                reference: { type: [string, 'null'] }
+            - type: 'null'
+        point:
+          oneOf:
+            - $ref: '#/components/schemas/LocationPoint'
+            - type: 'null'
+        identifiers:
+          type: array
+          items:
+            type: object
+            required: [schemeCode, value, validFrom]
+            properties:
+              schemeCode: { type: string }
+              value: { type: string }
+              externalSystemId: { type: [string, 'null'], format: uuid }
+              validFrom: { type: string, format: date }
+              validTo: { type: [string, 'null'], format: date }
+        updatedAt: { type: string, format: date-time }
+    LocationPoint:
+      allOf:
+        - $ref: '#/components/schemas/Point'
+        - type: object
+          required: [source]
+          properties:
+            source: { type: string, enum: [Manual, Device, Imported, Geocoded] }
+            sourceCode: { type: [string, 'null'], description: 'Solo con Geocoded: de quién es. Quien lo muestre debe mostrar su atribución, que está en la ficha de API-MDM-007.' }
+    Point:
+      type: object
+      description: WGS 84.
+      required: [latitude, longitude, precision]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        precision: { type: string }

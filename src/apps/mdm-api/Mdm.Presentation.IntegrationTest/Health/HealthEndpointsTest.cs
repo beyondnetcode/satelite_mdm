@@ -1,14 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using FluentAssertions;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Mdm.Presentation;
 using Mdm.Presentation.Endpoints.Health;
+using Mdm.Presentation.IntegrationTest.Support;
 
 namespace Mdm.Presentation.IntegrationTest.Health;
 
-public sealed class HealthEndpointsTest(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+/// <summary>Con la fábrica sin base de datos: la de por omisión arrancaría el trabajador de importaciones contra la base de desarrollo.</summary>
+public sealed class HealthEndpointsTest(SmokeApiFactory factory) : IClassFixture<SmokeApiFactory>
 {
     [Fact]
     public async Task Get_health_responde_200_con_estado_ok()
