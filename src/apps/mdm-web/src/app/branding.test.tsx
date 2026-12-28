@@ -1,6 +1,5 @@
-import { DEFAULT_BRAND_KIT, brandingKey, parseBrandingRecord, type BrandKit } from '@suite/studio';
-import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { DEFAULT_BRAND_KIT, brandingKey, type BrandKit } from '@suite/studio';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MDM_SESSION_KEY, createMdmSession } from '../session/mdm-session.ts';
 import { findTestUser } from '../session/mdm-test-users.ts';
@@ -15,99 +14,58 @@ function signInAs(tenant = ACME) {
   globalThis.sessionStorage.setItem(MDM_SESSION_KEY, JSON.stringify(createMdmSession(analyst, tenant, Date.now())));
 }
 
-const record = (tenant: string) => parseBrandingRecord(JSON.parse(globalThis.localStorage.getItem(brandingKey(tenant)) ?? 'null'));
 const tenantStyle = () => {
   const css = appliedTenantStyleSheet();
   return css === null ? null : { textContent: css };
 };
 
-/** White labeling por tenant (D-054): Studio administra la marca y MDM la aplica sin recompilar. */
+const acmeKit = (productName: string, primary: string): BrandKit => ({
+  ...DEFAULT_BRAND_KIT,
+  identity: { ...DEFAULT_BRAND_KIT.identity, companyName: 'Acme', productName },
+  palette: { ...DEFAULT_BRAND_KIT.palette, primary },
+});
+/** Lo que deja guardado el Studio de la suite, bajo la clave común del tenant. */
+const saveInSuite = (tenant: string, kits: { readonly draft: BrandKit | null; readonly published: BrandKit | null }) => {
+  const now = new Date().toISOString();
+  globalThis.localStorage.setItem(brandingKey(tenant), JSON.stringify({ schema: 1, ...kits, revision: 1, publishedAt: now, draftSavedAt: now }));
+};
+
+/** White labeling por tenant (D-054, D-063): el Studio de la suite administra la marca y MDM la aplica sin recompilar. */
 describe('marca del tenant', () => {
   beforeEach(() => {
     globalThis.sessionStorage.clear();
     globalThis.localStorage.clear();
-    globalThis.history.replaceState(null, '', '/mdm/configuracion/marca');
+    globalThis.history.replaceState(null, '', '/mdm/servicios');
   });
   afterEach(() => {
     globalThis.history.replaceState(null, '', '/');
   });
 
-  it('guarda un borrador sin cambiar lo publicado, lo muestra en toda la aplicación solo en esta pestaña y lo publica', async () => {
+  it('aplica la marca publicada en la suite y, si otra pestaña publica, la actualiza sin recargar', async () => {
+    saveInSuite('ACME', { draft: null, published: acmeKit('Acme Datos', '#b3261e') });
     signInAs();
-    const user = userEvent.setup();
     render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(document.title).toBe('Servicios · MDM · Acme Datos');
+    const before = tenantStyle()?.textContent;
+    expect(before).toContain('--md-sys-color-primary');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Marca del tenant' }, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByText(/^Sin publicar/u)).toBeInTheDocument();
-    // Sin nada publicado, el tenant ve la marca de la plataforma con su nombre y no hay hoja propia.
-    expect(tenantStyle()).toBeNull();
-
-    const product = screen.getByRole('textbox', { name: /Nombre comercial del producto/ });
-    await user.clear(product);
-    await user.type(product, 'Acme Datos');
-    await user.click(screen.getByRole('tab', { name: 'Paleta de colores' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Usar un color propio para primario' }));
-    const hex = screen.getByRole('textbox', { name: 'Primario (#rrggbb)' });
-    await user.clear(hex);
-    await user.type(hex, '#b3261e');
-    // La vista previa en vivo ya pinta el borrador, sin guardar.
-    expect(screen.getByRole('region', { name: 'Vista previa de la marca' }).style.getPropertyValue('--md-sys-color-primary')).not.toBe('');
-
-    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
-    expect(await screen.findByText('Borrador guardado. Los usuarios aún no lo ven.')).toBeInTheDocument();
-    expect(record('ACME')).toMatchObject({ published: null, draft: { identity: { productName: 'Acme Datos' }, palette: { primary: '#b3261e' } } });
-    expect(tenantStyle()).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Ver el borrador en toda la aplicación' }));
-    expect(await screen.findByRole('complementary', { name: 'Vista previa de la marca' })).toBeInTheDocument();
-    await waitFor(() => expect(tenantStyle()?.textContent).toContain('--md-sys-color-primary'));
-
-    await user.click(screen.getByRole('button', { name: 'Publicar' }));
-    const dialog = await screen.findByRole('dialog', { name: '¿Publicar la marca?' });
-    await user.click(within(dialog).getByRole('button', { name: 'Publicar' }));
-
-    expect(await screen.findByText('Marca publicada: los usuarios del tenant ya la ven.')).toBeInTheDocument();
-    expect(record('ACME')).toMatchObject({ draft: null, revision: 1, published: { identity: { productName: 'Acme Datos' } } });
-    expect(screen.queryByRole('complementary', { name: 'Vista previa de la marca' })).not.toBeInTheDocument();
-    expect(tenantStyle()?.textContent).toContain('--md-sys-color-primary');
-    await waitFor(() => expect(document.title).toBe('Marca del tenant · MDM · Acme Datos'));
-    expect(screen.getByText(/^Publicada: revisión 1/u)).toBeInTheDocument();
-    // Otro tenant no se entera (aislamiento).
-    expect(globalThis.localStorage.getItem(brandingKey('DEMO'))).toBeNull();
+    saveInSuite('ACME', { draft: null, published: acmeKit('Acme Central', '#1b6e3c') });
+    act(() => {
+      globalThis.dispatchEvent(new StorageEvent('storage', { key: brandingKey('ACME') }));
+    });
+    await waitFor(() => expect(document.title).toBe('Servicios · MDM · Acme Central'));
+    expect(tenantStyle()?.textContent).not.toBe(before);
   });
 
-  it('no guarda un borrador inválido: marca el campo y la pestaña', async () => {
+  it('no aplica un borrador ni la marca de otro tenant', async () => {
+    saveInSuite('ACME', { draft: acmeKit('Borrador', '#b3261e'), published: null });
+    saveInSuite('DEMO', { draft: null, published: acmeKit('Otra empresa', '#1b6e3c') });
     signInAs();
-    const user = userEvent.setup();
     render(<App />);
-    const company = await screen.findByRole('textbox', { name: /Nombre de la empresa/ }, { timeout: 5000 });
-    await user.clear(company);
-    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
-
-    expect(await screen.findByText('Revisa los campos marcados.')).toBeInTheDocument();
-    expect(company).toHaveAccessibleDescription(/Escribe el nombre de la empresa/);
-    expect(record('ACME')).toBeNull();
-  });
-
-  it('restaurar los valores predeterminados devuelve la paleta a la plataforma y conserva los nombres', async () => {
-    const kit: BrandKit = {
-      ...DEFAULT_BRAND_KIT,
-      identity: { ...DEFAULT_BRAND_KIT.identity, companyName: 'Acme', productName: 'Acme Datos' },
-      palette: { ...DEFAULT_BRAND_KIT.palette, primary: '#b3261e' },
-    };
-    globalThis.localStorage.setItem(brandingKey('ACME'), JSON.stringify({ schema: 1, draft: null, published: kit, revision: 1, publishedAt: new Date().toISOString(), draftSavedAt: null }));
-    signInAs();
-    const user = userEvent.setup();
-    render(<App />);
-
-    await user.click(await screen.findByRole('button', { name: 'Restaurar valores predeterminados' }, { timeout: 5000 }));
-    await user.click(within(await screen.findByRole('dialog', { name: '¿Restaurar los valores predeterminados?' })).getByRole('button', { name: 'Restaurar valores predeterminados' }));
-    await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
-
-    await waitFor(() => expect(record('ACME')?.draft?.palette.primary).toBeNull());
-    expect(record('ACME')?.draft?.identity.productName).toBe('Acme Datos');
-    // Lo publicado no cambia hasta publicar.
-    expect(record('ACME')?.published?.palette.primary).toBe('#b3261e');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(tenantStyle()).toBeNull();
+    expect(document.title).not.toMatch(/Borrador|Otra empresa/u);
   });
 });
 

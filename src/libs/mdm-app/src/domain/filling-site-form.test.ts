@@ -87,7 +87,7 @@ describe('qué se ofrece en la pestaña (rol y estado)', () => {
     expect(fillingSitesReadOnly('Active', open, as('CONSULTOR'))).toBe('no_permission');
   });
 
-  it('establecimiento cerrado u organización archivada: solo lectura con su motivo', () => {
+  it('establecimiento cerrado o socio de negocio archivado: solo lectura con su motivo', () => {
     expect(fillingSitesReadOnly('Active', { isClosed: true }, as('RESPONSABLE_MDM'))).toBe('establishment_closed');
     expect(fillingSiteAvailability('editFillingSite', 'Active', { isClosed: true }, as('RESPONSABLE_MDM'))).toEqual({ kind: 'hidden' });
     expect(fillingSitesReadOnly('Archived', open, as('RESPONSABLE_MDM'))).toBe('party_closed');

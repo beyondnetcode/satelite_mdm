@@ -203,7 +203,6 @@ export function registerCountry(context: MockContext, request: RegisterCountryRe
     codes,
     geoReference: null,
     tradeLocation: null,
-    successions: [],
     license,
     createdAt: now(context),
     createdBy: context.actor,
@@ -423,7 +422,7 @@ export function registerPlace(context: MockContext, request: RegisterPlaceReques
     id, type: request.type, status: 'Active', statusHistory: [{ status: 'Active', validFrom, validTo: null }],
     countryCode: parent.countryCode, level, levelLabel, officialName,
     canonicalCode: code === null ? null : { schemeCode: code.scheme.code, value: code.value }, ...(pathSegment === undefined ? {} : { pathSegment }), parentId: parent.id,
-    validFrom, validTo: null, version: 1, names: [name], codes: officialCode === null ? [] : [officialCode], geoReference: null, tradeLocation: null, successions: [],
+    validFrom, validTo: null, version: 1, names: [name], codes: officialCode === null ? [] : [officialCode], geoReference: null, tradeLocation: null,
     license, createdAt: now(context), createdBy: context.actor, updatedAt: null, updatedBy: null,
   };
   context.store.geoPlaces.set(id, place);
@@ -746,7 +745,7 @@ function buildSite(input: {
     }],
     geoReference,
     tradeLocation: { unLocode: null, siteCode, siteKind: request.siteKind, functions: [], uneceStatus: null, uneceStatusDate: null, iataCode: null, usableInTradeDocuments: false, siteCount: 0, origin: 'Manual' },
-    successions: [], license: { ...placeLicense }, createdAt: now(context), createdBy: context.actor, updatedAt: null, updatedBy: null,
+    license: { ...placeLicense }, createdAt: now(context), createdBy: context.actor, updatedAt: null, updatedBy: null,
   };
 }
 

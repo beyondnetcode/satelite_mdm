@@ -1,0 +1,180 @@
+namespace Mdm.Domain.Parties;
+
+/// <summary>
+/// Raíz del socio de negocio (ADR-0264, D-074): una persona u organización con sus identificadores, roles, clasificaciones y
+/// sedes. En pantallas y eventos se llama <c>BusinessPartner</c>; es la misma entidad.
+///
+/// <para><b>Versión.</b> Sube en toda escritura con éxito, también en la de una parte: es su <c>ETag</c> y su concurrencia.</para>
+///
+/// <para><b>Orden de los errores (contrato §2.2).</b> Cada verbo comprueba primero los catálogos (422), después que la Party se
+/// pueda modificar y sus reglas de estado (409), y solo entonces cambia algo.</para>
+/// </summary>
+public sealed partial class Party : AggregateRoot<Party, PartyProps>
+{
+    private readonly List<PartyIdentifier> _identifiers;
+    private readonly List<PartyRole> _roles;
+    private readonly List<PartyClassification> _classifications;
+    private readonly List<Establishment> _establishments;
+
+    private Party(PartySnapshot snapshot)
+        : base(new PartyProps(snapshot.Type, Code.Create(snapshot.Code), AuditValueObject.Load(snapshot.Audit)) { Names = snapshot.Names, Status = snapshot.Status })
+    {
+        PartyId = snapshot.Id;
+        SetId(snapshot.Id.ToString());
+        Version = snapshot.Version;
+        PersistedVersion = snapshot.Version;
+        _identifiers = [.. snapshot.Identifiers];
+        _roles = [.. snapshot.Roles];
+        _classifications = [.. snapshot.Classifications];
+        _establishments = [.. snapshot.Establishments];
+    }
+
+    public Guid PartyId { get; }
+
+    /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>.</summary>
+    public new long Version { get; private set; }
+
+    /// <summary>Versión con la que se leyó: el valor esperado de la concurrencia optimista.</summary>
+    public long PersistedVersion { get; }
+
+    public PartyType Type => Props.Type;
+
+    public Code Code => Props.Code;
+
+    public PartyNames Names => Props.Names;
+
+    public PartyStatus Status => Props.Status;
+
+    public AuditValueObject Audit => Props.Audit;
+
+    public IReadOnlyList<PartyIdentifier> Identifiers => _identifiers;
+
+    public IReadOnlyList<PartyRole> Roles => _roles;
+
+    public IReadOnlyList<PartyClassification> Classifications => _classifications;
+
+    public IReadOnlyList<Establishment> Establishments => _establishments;
+
+    /// <summary>Rehidrata una Party persistida.</summary>
+    public static Party Load(PartySnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return new Party(snapshot);
+    }
+
+    /// <summary>Alta: nace activa, con su identificador primario y sus roles iniciales, en la versión 1.</summary>
+    public static Result<Party> Register(NewParty data, PartyOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(operation);
+        var party = new Party(new PartySnapshot(Guid.NewGuid(), data.Type, data.Code.GetValue(), data.Names, PartyStatus.Active)
+        {
+            Audit = AuditValueObject.Create(operation.Actor.GetValue()).GetValue(),
+            Version = 1,
+            Identifiers = [new PartyIdentifier(Guid.NewGuid(), data.Identifier.Key, IsPrimary: true, new Validity(data.Identifier.ValidFrom, null))],
+        });
+
+        var error = party.CheckRegistration(data, operation);
+        if (error is not null)
+        {
+            return Result<Party>.Failure(error);
+        }
+
+        foreach (var role in data.Roles)
+        {
+            error = party.CheckRoleState(role, operation);
+            if (error is not null)
+            {
+                return Result<Party>.Failure(error);
+            }
+
+            party.AddRole(role);
+        }
+
+        return Result<Party>.Success(party);
+    }
+
+    /// <summary>Cambia la razón social y el nombre comercial.</summary>
+    public Result Rename(PartyNames names, PartyOperation operation) =>
+        Write(operation, CheckWritable(), () => SetProps(Props.With(names)));
+
+    /// <summary>Active → Suspended.</summary>
+    public Result Suspend(PartyOperation operation) =>
+        Write(
+            operation,
+            CheckWritable() ?? (Status == PartyStatus.Suspended ? PartyErrors.AlreadySuspended : null),
+            () => SetProps(Props.With(PartyStatus.Suspended)));
+
+    /// <summary>Suspended → Active.</summary>
+    public Result Activate(PartyOperation operation) =>
+        Write(
+            operation,
+            CheckWritable() ?? (Status == PartyStatus.Active ? PartyErrors.AlreadyActive : null),
+            () => SetProps(Props.With(PartyStatus.Active)));
+
+    /// <summary>→ Archived, terminal. No termina roles ni cierra sedes; su código y su identificador siguen ocupados.</summary>
+    public Result Archive(PartyOperation operation) =>
+        Write(operation, CheckWritable(), () => SetProps(Props.With(PartyStatus.Archived)));
+
+    private string? CheckRegistration(NewParty data, PartyOperation operation)
+    {
+        // Las personas esperan la decisión sobre datos personales (ADR-0293).
+        if (data.Type == PartyType.PERSON)
+        {
+            return PartyErrors.PersonNotSupported;
+        }
+
+        var error = CheckIdentifierValue(data.Identifier.Key, operation.Catalogs)
+            ?? data.Roles.Select(role => CheckRoleValue(role, operation)).FirstOrDefault(e => e is not null);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        if (operation.Facts.CodeTaken)
+        {
+            return PartyErrors.CodeNotUnique;
+        }
+
+        return operation.Facts.IdentifierTaken ? PartyErrors.IdentifierDuplicate : null;
+    }
+
+    /// <summary><c>INV-PTY-11</c>.</summary>
+    private string? CheckWritable()
+    {
+        if (Status == PartyStatus.Archived)
+        {
+            return PartyErrors.Archived;
+        }
+
+        return Status == PartyStatus.Merged ? PartyErrors.Merged : null;
+    }
+
+    /// <summary>Con la Party suspendida no se añade ni se reactiva nada.</summary>
+    private string? CheckActive() => CheckWritable() ?? (Status == PartyStatus.Active ? null : PartyErrors.NotActive);
+
+    /// <summary>Toda escritura con éxito pasa por aquí: aplica, sube la versión y sella la auditoría.</summary>
+    private Result Write(PartyOperation operation, string? error, Action apply)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        if (error is not null)
+        {
+            return Result.Failure(error);
+        }
+
+        apply();
+        Version++;
+        Props.Audit.Update(operation.Actor.GetValue());
+        TrackingState.MarkAsDirty();
+        return Result.Success();
+    }
+
+    private Result<Guid> Write(PartyOperation operation, string? error, Func<Guid> apply)
+    {
+        var id = Guid.Empty;
+        var written = Write(operation, error, () => { id = apply(); });
+        return written.IsFailure ? Result<Guid>.Failure(written.Error) : Result<Guid>.Success(id);
+    }
+
+    private static void Replace<T>(List<T> parts, T current, T changed) => parts[parts.IndexOf(current)] = changed;
+}

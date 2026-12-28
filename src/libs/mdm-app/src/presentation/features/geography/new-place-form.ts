@@ -11,6 +11,7 @@ import type { SubmitResult } from '../../common/dialogs/use-submit-action.ts';
 import { logProblem } from '../../common/problem-text.ts';
 import { serverFieldIssue } from '../../common/server-fields.ts';
 import { placePath } from '../../mdm-roots.ts';
+import { NEW_PLACE_TEXTS as N, PLACE_TYPE_TEXTS } from './texts.ts';
 
 /*
  * Reglas del alta de un lugar (PL-03): el borrador, su validación, el lugar superior, la escalera y el esquema del código, el pedido
@@ -38,7 +39,7 @@ interface PlaceSetup {
 /** Ayuda del código oficial, en palabras y desde el patrón del esquema (no se muestra la expresión regular). */
 function describePlaceCodeFormat(pattern: string): string {
   const description = describeSchemePattern(pattern);
-  return description === null ? 'Escribe el código con el formato que define el esquema.' : `Formato: ${description}.`;
+  return description === null ? N.codeFormatUnknown : N.codeFormat(description);
 }
 
 function findScheme(schemes: readonly CodeScheme[] | undefined, level: TerritorialSchema['levels'][number] | undefined) {
@@ -89,12 +90,12 @@ export function hasChanges(draft: Draft): boolean {
 function levelText(parent: PlaceSummary | undefined, level: TerritorialSchema['levels'][number] | undefined, schemaFailed: boolean): string {
   if (level !== undefined) return level.localLabel;
   if (parent === undefined) return '';
-  return schemaFailed ? 'No disponible' : 'Nivel no disponible';
+  return schemaFailed ? N.levelUnavailable : N.levelMissing;
 }
 
 export function levelHint(parent: PlaceSummary | undefined, level: TerritorialSchema['levels'][number] | undefined): string | undefined {
   return level === undefined && parent !== undefined
-    ? 'El lugar no tiene un nivel siguiente disponible en la escalera declarada.'
+    ? N.levelHint
     : undefined;
 }
 
@@ -115,16 +116,16 @@ export function parentOptions(parents: readonly PlaceSummary[]) {
 
 function validateName(name: string): string | undefined {
   return name.trim().length < 2 || name.trim().length > 200
-    ? 'El nombre admite de 2 a 200 caracteres.'
+    ? N.nameLength
     : undefined;
 }
 
 function validateCode(draft: Draft, setup: PlaceSetup | undefined): string | undefined {
   if (draft.type !== 'AdministrativeDivision') return undefined;
-  if (setup?.scheme === null || setup?.scheme === undefined) return 'Escribe el código oficial.';
-  if (draft.code.trim().length === 0) return 'Escribe el código oficial.';
+  if (setup?.scheme === null || setup?.scheme === undefined) return N.codeRequired;
+  if (draft.code.trim().length === 0) return N.codeRequired;
   return draft.code.trim().length > setup.scheme.maxLength
-    ? `El código admite hasta ${setup.scheme.maxLength} caracteres.`
+    ? N.codeTooLong(setup.scheme.maxLength)
     : undefined;
 }
 
@@ -134,7 +135,7 @@ function validateDraft(draft: Draft, setup: PlaceSetup | undefined): FieldErrors
   const codeError = validateCode(draft, setup);
   if (nameError !== undefined) errors.officialName = nameError;
   if (codeError !== undefined) errors.code = codeError;
-  if (draft.parentId.length === 0) errors.parentId = 'Elige un lugar superior vigente.';
+  if (draft.parentId.length === 0) errors.parentId = N.parentRequired;
   return errors;
 }
 
@@ -167,13 +168,11 @@ function formFieldOf(serverField: string, type: RegisterPlaceRequest['type']): M
 }
 
 /** El nombre de una localidad ya lo tiene un hermano (`409` `geo.place.name_duplicate`, D-1044): se marca en «Nombre oficial». */
-const NAME_DUPLICATE_TEXT = 'Ya hay un lugar con ese nombre dentro del mismo lugar superior. Revisa si ya está registrado o usa un nombre que lo distinga.';
-
-const SERVER_FIELD_TEXT: Readonly<Record<MarkableField, { readonly required: string; readonly other: string }>> = {
-  parentId: { required: 'Elige un lugar superior vigente.', other: 'Elige un lugar superior vigente.' },
-  officialName: { required: 'Escribe el nombre oficial.', other: 'El nombre admite de 2 a 200 caracteres.' },
-  code: { required: 'Escribe el código oficial.', other: 'El código no tiene el formato del esquema.' },
-};
+const SERVER_FIELD_TEXT = (): Readonly<Record<MarkableField, { readonly required: string; readonly other: string }>> => ({
+  parentId: { required: N.parentRequired, other: N.parentRequired },
+  officialName: { required: N.nameRequired, other: N.nameLength },
+  code: { required: N.codeRequired, other: N.codeFormatInvalid },
+});
 
 /**
  * Un `400` `validation.failed` de PL-03 en su campo (G-1473): solo si el campo está en el formulario. Si no lo está, no hay
@@ -181,11 +180,11 @@ const SERVER_FIELD_TEXT: Readonly<Record<MarkableField, { readonly required: str
  * `geo.place.name_duplicate` de una localidad (D-1044) se marca en «Nombre oficial», con su texto amable.
  */
 function placeFieldErrors(error: unknown, type: RegisterPlaceRequest['type']): FieldErrors | null {
-  if (hasProblemCode(error, 'geo.place.name_duplicate')) return { officialName: NAME_DUPLICATE_TEXT };
+  if (hasProblemCode(error, 'geo.place.name_duplicate')) return { officialName: N.nameDuplicate };
   const invalid = serverFieldIssue(error);
   const field = invalid === null ? null : formFieldOf(invalid.field, type);
   if (invalid === null || field === null) return null;
-  const text = SERVER_FIELD_TEXT[field];
+  const text = SERVER_FIELD_TEXT()[field];
   return { [field]: invalid.issue.kind === 'required' ? text.required : text.other };
 }
 
@@ -205,7 +204,7 @@ async function savePlace({ gateway, request, session, queryClient, snackbar, nav
   if (outcome.kind === 'saved') {
     await queryClient.invalidateQueries({ queryKey: ['mdm', session.role, 'geo', 'places'] });
     await queryClient.invalidateQueries({ queryKey: ['mdm', session.role, 'geo', 'place-parents'] });
-    snackbar.show({ text: `Lugar «${request.officialName}» registrado.` });
+    snackbar.show({ text: N.registered(request.officialName) });
     onClose();
     await navigate(placePath(outcome.value.id));
     return { kind: 'idle' };
@@ -316,7 +315,7 @@ function placeFormLevelLabel(
   level: TerritorialSchema['levels'][number] | undefined,
   schemaFailed: boolean,
 ): string {
-  return isDivision ? levelText(parent, level, schemaFailed) : 'Localidad';
+  return isDivision ? levelText(parent, level, schemaFailed) : PLACE_TYPE_TEXTS.Locality;
 }
 
 /** La fuente del código: la del esquema canónico o, sin esquema (localidad), la propia de Organización. */
@@ -325,7 +324,7 @@ function sourceCodeOf(scheme: CodeScheme | undefined): string {
 }
 
 function placeCodeHelp(scheme: CodeScheme | undefined): string {
-  return scheme === undefined ? 'El esquema canónico lo determina la escalera del país.' : describePlaceCodeFormat(scheme.valuePattern);
+  return scheme === undefined ? N.schemeFromLadder : describePlaceCodeFormat(scheme.valuePattern);
 }
 
 export function usePlaceFormResources({ gateway, role, draft, parent, parentsReady }: PlaceFormResourcesInput) {

@@ -24,7 +24,7 @@ ambito_runtime: dotnet
 
 ## 1. Contexto
 
-[D-031](../../../DECISIONS.md#decisiones-locales) autoriza a `mdm-api`, alojado provisionalmente en este satélite ([D-027](../../../DECISIONS.md#decisiones-locales), [G-257](../../../GAPS.md)), a construir el CRUD del maestro de organización (Tenant) y sede (Branch). Es la primera persistencia de MDM en este repositorio y necesita decisiones que el estándar deja al producto:
+[D-031](../../../DECISIONS.md#decisiones-locales) autoriza a `mdm-api`, con repositorio propio ([D-051](../../../DECISIONS.md#decisiones-locales), antes [D-027](../../../DECISIONS.md#decisiones-locales), [G-257](../../../GAPS.md)), a construir el CRUD del maestro de organización (Tenant) y sede (Branch). Es la primera persistencia de MDM en este repositorio y necesita decisiones que el estándar deja al producto:
 
 - **Nomenclatura.** [ADR-0054](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0054-estandares-diseno-normalizacion-base-datos.es.md) §3.3 (`Aceptado`) fija `PascalCase` y la clave primaria `Id` para .NET sobre SQL Server, pero no el idioma ni el número de los nombres de tabla. SIL los resolvió en español y en singular ([ADR-SIL-005](./SIL-005-nomenclatura-y-conceptos-no-portables-del-modelo-fisico.es.md) D1), y no sirve aquí: MDM publica a UMS, que nombra en inglés, y el contrato `TenantEvent` ya usa `Code`, `Name` y `Status`.
 - **Esquema.** [ADR-0031](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0031-esquema-por-contexto-catalogo-eventos-dominio.es.md) (`Aceptado`) pide un esquema por contexto acotado.

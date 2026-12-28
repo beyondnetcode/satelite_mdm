@@ -7,7 +7,7 @@ import { useMdmSession } from '../../../application/session-context.ts';
 import { changeGeographySearch, geographySearchToParams, hasGeographyFilters, hasPlaceMinimumFilter, parseGeographySearch, placeQueryOf, type GeographySearch } from '../../../domain/geography-search.ts';
 import { sortCountries } from '../../common/CountrySelect.tsx';
 import { optionText, type FilterOptionField, type FilterOptionValues } from '../../common/FilterOptionsDialog.tsx';
-import { GEOGRAPHY_LIST_TEXTS as T } from './texts.ts';
+import { GEOGRAPHY_LIST_TEXTS as T, PLACE_STATUS_TEXTS, PLACE_TYPE_TEXTS } from './texts.ts';
 
 /*
  * Estado y datos de P-GEO-01 «Geografía»: los filtros viven en la dirección y de ellos salen los países, la escalera del país y los
@@ -43,15 +43,16 @@ function useCountryLevels(countryCode: string | null) {
   });
 }
 
-export const TYPE_OPTIONS: readonly ChoiceOption[] = [
-  { id: 'AdministrativeDivision', name: 'División administrativa' },
-  { id: 'Locality', name: 'Localidad' },
+// Funciones y no constantes: los nombres se leen al pintar, en el idioma actual.
+export const typeOptions = (): readonly ChoiceOption[] => [
+  { id: 'AdministrativeDivision', name: PLACE_TYPE_TEXTS.AdministrativeDivision },
+  { id: 'Locality', name: PLACE_TYPE_TEXTS.Locality },
 ];
 
-export const STATUS_OPTIONS: readonly ChoiceOption[] = [
-  { id: 'Active', name: 'Vigente' },
-  { id: 'Inactive', name: 'Desactivado' },
-  { id: 'Historical', name: 'Histórico' },
+export const statusOptions = (): readonly ChoiceOption[] => [
+  { id: 'Active', name: PLACE_STATUS_TEXTS.active },
+  { id: 'Inactive', name: PLACE_STATUS_TEXTS.inactive },
+  { id: 'Historical', name: PLACE_STATUS_TEXTS.historical },
 ];
 
 /** La búsqueda por nombre pide al menos dos caracteres (ADR-0261, PL-01). */
@@ -74,7 +75,7 @@ interface SuggestionContext {
  * barra). Si lo escrito parece un código, esa búsqueda va primero y resaltada; si no, Intro busca por nombre.
  */
 export function geographyMatches(text: string, { apply, pickCountry, countries }: SuggestionContext): ListSearchMatches {
-  const byCode: SearchSuggestion = { id: 'codigo', label: `Buscar código oficial ${text.toUpperCase()}`, icon: 'tag', barText: '', onSelect: () => apply({ name: null, code: text }) };
+  const byCode: SearchSuggestion = { id: 'codigo', label: T.searchCode(text.toUpperCase()), icon: 'tag', barText: '', onSelect: () => apply({ name: null, code: text }) };
   const byCountry = sortCountries(matchingCountries(countries, text))
     .slice(0, COUNTRY_SUGGESTIONS)
     .map(
@@ -164,7 +165,7 @@ export function optionFields(countries: readonly CountrySummary[], countryCode: 
   if (countryCode !== null && levels.length > 0) {
     fields.push({ kind: 'select', id: 'level', label: T.levelFilter, options: levels.map((item) => ({ id: String(item.order), name: item.localLabel })), emptyText: T.levelAll, help: T.levelFieldHelp });
   }
-  fields.push({ kind: 'select', id: 'type', label: T.typeFilter, options: TYPE_OPTIONS, emptyText: T.typeAll }, { kind: 'select', id: 'status', label: T.statusFilter, options: STATUS_OPTIONS, emptyText: T.statusAny });
+  fields.push({ kind: 'select', id: 'type', label: T.typeFilter, options: typeOptions(), emptyText: T.typeAll }, { kind: 'select', id: 'status', label: T.statusFilter, options: statusOptions(), emptyText: T.statusAny });
   return fields;
 }
 

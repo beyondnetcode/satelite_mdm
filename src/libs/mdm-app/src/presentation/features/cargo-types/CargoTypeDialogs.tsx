@@ -25,7 +25,7 @@ import { MODALITY_LABEL, PRODUCT_TYPE_DIALOG_TEXTS as P, SHIPMENT_TYPE_DIALOG_TE
 
 const PRODUCT_FIELDS: readonly ContainerTechnologyField[] = ['code', 'name', 'validFrom', 'validTo'];
 const SHIPMENT_FIELDS: readonly ShipmentTypeField[] = ['code', 'name', 'modality', 'validFrom', 'validTo'];
-const MODALITY_OPTIONS = SHIPMENT_MODALITIES.map((id) => ({ id, name: MODALITY_LABEL[id] }));
+const modalityOptions = () => SHIPMENT_MODALITIES.map((id) => ({ id, name: MODALITY_LABEL[id] }));
 
 interface Props<T> extends CatalogFormProps<T> {
   readonly cache: LogisticsCache;
@@ -104,7 +104,7 @@ export function ShipmentTypeDialog({ item, takenCodes, cache, canValidate, onCre
         fieldId={form.id('modality')}
         label={S.modality}
         required
-        options={MODALITY_OPTIONS}
+        options={modalityOptions()}
         emptyText={S.modalityEmpty}
         value={draft.modality}
         help={S.modalityHelp}

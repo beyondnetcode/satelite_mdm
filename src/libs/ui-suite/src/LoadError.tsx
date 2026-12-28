@@ -1,5 +1,6 @@
 import { Button } from './Button.tsx';
 import { InlineNotice } from './InlineNotice.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface Props {
   /** Qué no se pudo cargar: «las solicitudes», «la solicitud». */
@@ -28,14 +29,14 @@ export function LoadError({ subject, error, onRetry }: Props) {
     <InlineNotice
       severity="error"
       announce
-      title={`No pudimos cargar ${subject}. Revisa tu conexión e inténtalo de nuevo.`}
+      title={UI_TEXTS.loadError(subject)}
       actions={
         <Button variant="text-inherit" onClick={onRetry}>
-          Reintentar
+          {UI_TEXTS.retry}
         </Button>
       }
     >
-      {correlation !== null && <>Si el problema continúa, comunica este código a soporte: {correlation}.</>}
+      {correlation !== null && UI_TEXTS.loadErrorSupport(correlation)}
     </InlineNotice>
   );
 }

@@ -268,9 +268,9 @@ export function AddIdentifierDialog(props: PartyDialogProps) {
       onClose={props.onClose}
     >
       {schemes.isError ? (
-        <LoadError subject="los esquemas de identificador" error={schemes.error} onRetry={() => void schemes.refetch()} />
+        <LoadError subject={T.schemesSubject} error={schemes.error} onRetry={() => void schemes.refetch()} />
       ) : (
-        <LoadingBar subject="los esquemas de identificador" />
+        <LoadingBar subject={T.schemesSubject} />
       )}
     </FormSheet>
   );

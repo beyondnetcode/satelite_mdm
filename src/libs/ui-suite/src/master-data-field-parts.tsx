@@ -5,6 +5,7 @@ import { RequiredMark } from './Fields.tsx';
 import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import type { MasterDataComboboxProps } from './master-data-combobox.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 /* Piezas del campo de un maestro (`master-data-combobox.tsx`) alrededor del texto: etiqueta, controles finales y apoyo. */
 
@@ -74,7 +75,7 @@ export function TrailingControls({ props, open, withSearch, onSearch }: Trailing
       {withSearch && (
         // `manage_search` (UI-SUITE-001 §4.4, PS-09): el «···» no decía qué hacía y se confundía con un menú de acciones.
         <IconButton
-          aria-label={`Buscar ${spoken} en la lista`}
+          aria-label={UI_TEXTS.masterSearch.openFromField(spoken)}
           aria-haspopup="dialog"
           disabled={disabled || props.loading === true}
           onClick={onSearch}

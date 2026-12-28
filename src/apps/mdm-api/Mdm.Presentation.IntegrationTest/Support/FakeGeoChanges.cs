@@ -1,0 +1,61 @@
+using Mdm.Application.Geography.Abstractions;
+using Mdm.Application.Geography.DTOs;
+using Mdm.Application.Geography.Imports.Abstractions;
+using Mdm.Application.Geography.Names;
+using Mdm.Application.Geography.PostalZones;
+using Mdm.Application.Geography.Successions;
+using Mdm.Domain.Geography.Names;
+using Mdm.Domain.Geography.PostalZones;
+using Mdm.Domain.Geography.Successions;
+
+namespace Mdm.Presentation.IntegrationTest.Support;
+
+/// <summary>Sucesiones, zonas postales y nombres vacíos para las pruebas sin base de datos: todo es un 404.</summary>
+public sealed class FakeGeoChanges : ISuccessionReadStore, ISuccessionRepository, IPostalZoneReadStore, IPostalZoneRepository, IPlaceNameRepository
+{
+    public Task<StorePage<SuccessionSummaryDto, SuccessionPosition>> ListAsync(SuccessionFilter filter, StoreSlice<SuccessionPosition> slice, CancellationToken ct) =>
+        Task.FromResult(new StorePage<SuccessionSummaryDto, SuccessionPosition>([], null));
+
+    public Task<SuccessionDto?> GetAsync(Guid id, CancellationToken ct) => Task.FromResult<SuccessionDto?>(null);
+
+    public Task<bool> ExistsAsync(Guid id, CancellationToken ct) => Task.FromResult(false);
+
+    public Task<StorePage<AffectedAddressDto, AddressPosition>> ListAffectedAsync(
+        (Guid SuccessionId, AddressReviewStatus? Status) filter, StoreSlice<AddressPosition> slice, CancellationToken ct) =>
+        Task.FromResult(new StorePage<AffectedAddressDto, AddressPosition>([], null));
+
+    public Task<AffectedAddressDto?> FindAffectedAsync(Guid successionId, Guid reviewId, CancellationToken ct) => Task.FromResult<AffectedAddressDto?>(null);
+
+    public Task<(int Own, int Others)> CountAffectedAsync(Guid successionId, CancellationToken ct) => Task.FromResult((0, 0));
+
+    Task<Succession?> ISuccessionRepository.GetAsync(Guid id, CancellationToken ct) => Task.FromResult<Succession?>(null);
+
+    public Task<SuccessionFacts> DescribeAsync(SuccessionState state, CancellationToken ct) => Task.FromResult(new SuccessionFacts(new Dictionary<Guid, PlaceFacts>(), null));
+
+    public Task AddAsync(Succession succession, CancellationToken ct) => Task.CompletedTask;
+
+    public Task UpdateAsync(Succession succession, CancellationToken ct) => Task.CompletedTask;
+
+    public Task AddReviewAsync(AddressReview review, CancellationToken ct) => Task.CompletedTask;
+
+    public Task<StorePage<PostalZoneDto, PlacePosition>> ListAsync(PostalZoneFilter filter, StoreSlice<PlacePosition> slice, CancellationToken ct) =>
+        Task.FromResult(new StorePage<PostalZoneDto, PlacePosition>([], null));
+
+    public Task<PostalZoneDto?> GetAsync(Guid id, DateOnly day, CancellationToken ct) => Task.FromResult<PostalZoneDto?>(null);
+
+    Task<PostalZone?> IPostalZoneRepository.GetAsync(Guid id, CancellationToken ct) => Task.FromResult<PostalZone?>(null);
+
+    public Task<PostalPolicy?> GetPolicyAsync(string countryCode, CancellationToken ct) => Task.FromResult<PostalPolicy?>(null);
+
+    public Task<IReadOnlyList<PostalPlace>> GetPlacesAsync(IReadOnlyList<Guid> ids, CancellationToken ct) => Task.FromResult<IReadOnlyList<PostalPlace>>([]);
+
+    public Task<bool> CodeExistsAsync(string countryCode, string code, CancellationToken ct) => Task.FromResult(false);
+
+    public Task AddAsync(PostalZone zone, string actor, CancellationToken ct) => Task.CompletedTask;
+
+    public Task UpdateAsync(PostalZone zone, string actor, CancellationToken ct) => Task.CompletedTask;
+
+    Task<PlaceNames?> IPlaceNameRepository.GetAsync(Guid placeId, CancellationToken ct) => Task.FromResult<PlaceNames?>(null);
+
+    public Task UpdateAsync(PlaceNames names, string actor, CancellationToken ct) => Task.CompletedTask;
+}

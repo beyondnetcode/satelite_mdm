@@ -24,6 +24,21 @@ import type {
 } from './geo-requests.ts';
 import type { DiffDecisionsRequest, ImportAccepted, ImportBatch, ImportBatchPage, ImportDiffPage, ImportDiffQuery, ImportQuery, UploadImportRequest } from './geo-imports.ts';
 import type {
+  AddPlaceNameRequest,
+  AffectedAddressPage,
+  AffectedAddressQuery,
+  PostalZone,
+  PostalZonePage,
+  PostalZoneQuery,
+  ProposeSuccessionRequest,
+  RegisterPostalZoneRequest,
+  ResolveAffectedAddressRequest,
+  Succession,
+  SuccessionApproval,
+  SuccessionPage,
+  SuccessionQuery,
+} from './geo-changes.ts';
+import type {
   CodeScheme,
   CorrespondencePage,
   Country,
@@ -33,6 +48,7 @@ import type {
   PlacePage,
   PlaceResolution,
   Source,
+  AddressFormat,
   TerritorialSchema,
   TerritorialSchemaInput,
   TradeLocationList,
@@ -50,7 +66,7 @@ import type { RequiredReasonRequest } from './service-requests.ts';
  * el lugar, sus nombres, sus códigos y sus lugares propios hijos no; la de la escalera para la escalera; la de la
  * correspondencia para la correspondencia.
  *
- * Fuera de esta etapa (sin método todavía): sucesiones, zonas postales, nombres alternativos (PL-06 a PL-08), la ficha
+ * Fuera de esta etapa (sin método todavía): la lista PL-06 (los nombres van en la ficha `full`), la ficha
  * TL-03 (la pantalla de Puertos lee la ficha `full` de PL-04, que la contiene) e historial (PL-11).
  */
 export interface GeoGateway {
@@ -62,6 +78,8 @@ export interface GeoGateway {
   updateCountry(countryCode: string, request: UpdateCountryRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** `404` `geo.country.schema_not_declared` si el país aún no declaró su escalera. */
   getTerritorialSchema(countryCode: string, options?: ReadOptions): Promise<TerritorialSchema>;
+  /** CO-08: cómo se escribe una dirección del país y qué se exige; sin declarar, el genérico. */
+  getAddressFormat(countryCode: string, options?: ReadOptions): Promise<AddressFormat>;
   /** Primera declaración (`If-None-Match: *`): `412` si ya estaba declarada. */
   declareTerritorialSchema(countryCode: string, input: TerritorialSchemaInput): Promise<WriteResult>;
   /** Cambio con la versión de la escalera, no la del lugar país. */
@@ -76,6 +94,10 @@ export interface GeoGateway {
   getPlace(placeId: string, options?: ReadOptions): Promise<Place>;
   registerPlace(request: RegisterPlaceRequest): Promise<CreatedResponse>;
   correctOfficialName(placeId: string, request: CorrectOfficialNameRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** PL-07 (`geo.maintain`): un nombre que no es el oficial. Devuelve su id con la versión del lugar. */
+  addPlaceName(placeId: string, request: AddPlaceNameRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
+  /** PL-08 (`geo.maintain`): `409` `geo.name.official_not_expirable`, `geo.name.already_expired`. */
+  expirePlaceName(placeId: string, nameId: string, request: EndValidityRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   deactivatePlace(placeId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   reactivatePlace(placeId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /**
@@ -110,6 +132,30 @@ export interface GeoGateway {
   listSites(placeId: string, options?: ReadOptions): Promise<TradeLocationList>;
   /** Crea otro agregado: lee el padre sin escribirlo, sin `If-Match`. */
   registerSite(placeId: string, request: RegisterSiteRequest): Promise<CreatedResponse>;
+
+  // Sucesiones (SU-01 a SU-08, §3.5): agregado propio. Quien propone no decide (`409` `geo.succession.same_actor`).
+  listSuccessions(query: SuccessionQuery, options?: ReadOptions): Promise<SuccessionPage>;
+  getSuccession(successionId: string, options?: ReadOptions): Promise<Succession>;
+  /** SU-02 (`geo.maintain`): no cambia ningún lugar. */
+  proposeSuccession(request: ProposeSuccessionRequest): Promise<CreatedResponse>;
+  /** SU-04 (`geo.approve`): devuelve las direcciones afectadas y no cambia ninguna. */
+  approveSuccession(successionId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<SuccessionApproval>;
+  /** SU-05 (`geo.approve`): motivo obligatorio. */
+  rejectSuccession(successionId: string, request: RequiredReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** SU-08 (`geo.approve`): vuelve a intentar el cambio de un lugar que falló. */
+  retrySuccessionParticipant(successionId: string, participantId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** SU-06: solo las del tenant que pregunta. */
+  listAffectedAddresses(successionId: string, query: AffectedAddressQuery, options?: ReadOptions): Promise<AffectedAddressPage>;
+  /** SU-07: con la versión de la decisión, no la de la sucesión. */
+  resolveAffectedAddress(successionId: string, reviewId: string, request: ResolveAffectedAddressRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
+
+  // Zonas postales (PZ-01 a PZ-05, §3.7): agregado propio.
+  listPostalZones(query: PostalZoneQuery, options?: ReadOptions): Promise<PostalZonePage>;
+  getPostalZone(postalZoneId: string, options?: ReadOptions): Promise<PostalZone>;
+  registerPostalZone(request: RegisterPostalZoneRequest): Promise<CreatedResponse>;
+  /** PZ-04: reemplaza el conjunto entero. */
+  replacePostalZonePlaces(postalZoneId: string, placeIds: readonly string[], ifMatch: ExpectedVersion): Promise<WriteResult>;
+  expirePostalZone(postalZoneId: string, request: EndValidityRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
 
   // Importaciones (IM-01 a IM-07, §3.8): agregado `ImportBatch` con su propia versión.
   listImports(query: ImportQuery, options?: ReadOptions): Promise<ImportBatchPage>;

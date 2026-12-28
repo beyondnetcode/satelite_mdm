@@ -101,6 +101,8 @@ export interface FillingSite extends Audit {
   /** `Active` y dentro de su vigencia hoy (fecha de Lima): la vigencia no es el estado. */
   readonly isCurrent: boolean;
   readonly location: FillingSiteLocation | null;
+  /** Ubicación registrada del lugar (ADR-MDM-003); la geocerca sigue siendo del lugar. `null` si no la tiene. */
+  readonly locationId: string | null;
   readonly accessReference: string | null;
   readonly maxSimultaneousContainers: number | null;
   readonly acceptsReefer: boolean;
@@ -126,6 +128,8 @@ export interface FillingSiteInput {
   /** Inclusivo; `null` es indefinido. */
   readonly validTo: string | null;
   readonly location: FillingSiteLocation | null;
+  /** Omitida, no cambia; `null`, la quita. */
+  readonly locationId?: string | null;
   readonly accessReference: string | null;
   readonly maxSimultaneousContainers: number | null;
   readonly acceptsReefer: boolean;
@@ -227,6 +231,7 @@ export const parseFillingSite: Parser<FillingSite> = object<FillingSite>({
   validTo: absentAsNull(civilDate),
   isCurrent: boolean,
   location: absentAsNull(parseFillingSiteLocation),
+  locationId: absentAsNull(uuid),
   accessReference: absentAsNull(text({ max: FILLING_SITE_ACCESS_REFERENCE_MAX })),
   maxSimultaneousContainers: capacity,
   acceptsReefer: boolean,

@@ -1,4 +1,4 @@
-import { matchesSearchText, type IconName, type ListSearchMatches, type SearchSuggestion } from '@suite/ui';
+import { localized, matchesSearchText, type IconName, type ListSearchMatches, type SearchSuggestion } from '@suite/ui';
 
 /** Coincidencias que ofrece la barra de un catálogo que se carga entero: pocas, para que la vista quepa sin desplazarse. */
 const LOCAL_MATCHES = 5;
@@ -28,9 +28,19 @@ export function localSearchMatches(text: string, items: readonly LocalSearchItem
   return { items: found };
 }
 
-/** Texto de la barra de los catálogos pequeños (UX-MDM-005 RC-01). */
-export const LOCAL_SEARCH_LABEL = 'Buscar por código o nombre';
-
-/** Vacío tras filtrar con texto, distinto del vacío del catálogo (ADR-0283: «sin resultados» no es «sin buscar»). */
-export const LOCAL_SEARCH_NONE = (text: string): string => `Nada coincide con «${text}».`;
-export const LOCAL_SEARCH_NONE_HINT = 'Revisa lo escrito o bórralo con la X de la barra para ver todo el catálogo.';
+/**
+ * Textos de la barra de los catálogos pequeños (UX-MDM-005 RC-01) y de su vacío tras filtrar con texto, distinto del vacío del
+ * catálogo (ADR-0283: «sin resultados» no es «sin buscar»). Se leen al pintar (G-703).
+ */
+export const LOCAL_SEARCH_TEXTS = localized({
+  es: {
+    label: 'Buscar por código o nombre',
+    none: (text: string): string => `Nada coincide con «${text}».`,
+    noneHint: 'Revisa lo escrito o bórralo con la X de la barra para ver todo el catálogo.',
+  },
+  en: {
+    label: 'Search by code or name',
+    none: (text: string): string => `Nothing matches “${text}”.`,
+    noneHint: 'Check what you typed or clear it with the X in the bar to see the whole catalog.',
+  },
+});

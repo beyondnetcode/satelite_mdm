@@ -1,6 +1,16 @@
 import { parsePartyBusinessUnit, type PartyBusinessUnit } from './business-units.ts';
 import { absentAs, absentAsNull, array, boolean, civilDate, instant, integer, isRecord, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
-import { PARTY_STATUSES, PARTY_TYPES, ROLE_STATUSES, MAX_PAGE_SIZE, type PartyStatus, type PartyType, type RoleStatus } from './vocabulary.ts';
+import {
+  ESTABLISHMENT_PURPOSE_CODES,
+  MAX_PAGE_SIZE,
+  PARTY_STATUSES,
+  PARTY_TYPES,
+  ROLE_STATUSES,
+  type EstablishmentPurposeCode,
+  type PartyStatus,
+  type PartyType,
+  type RoleStatus,
+} from './vocabulary.ts';
 
 /** Lecturas de Party (API-MDM-002 §5.2, `PartySummary`, `Party`, `PartyIdentifier`, `PartyRole`, `Establishment`). */
 
@@ -26,6 +36,38 @@ export interface PartyRole {
   readonly validTo: string | null;
   /** `Active` y dentro de su vigencia hoy: la vigencia manda sobre el estado. */
   readonly isCurrent: boolean;
+  /**
+   * Empresa del grupo para la que vale el rol (0.33.0, D-074), o `null` si vale para todo el tenant. Un servidor que aún no lo
+   * emite se lee como `null`.
+   */
+  readonly companyPartyId: string | null;
+  /** Código y razón social de esa empresa, para no pedir su ficha; `null` si el rol vale para todo el tenant. */
+  readonly companyParty: RoleCompany | null;
+}
+
+/** Cómo se nombra la empresa de un rol. */
+export interface RoleCompany {
+  readonly code: string;
+  readonly legalName: string;
+}
+
+/**
+ * Clasificación del socio de negocio (0.33.0, D-074): lo que ES, con vigencia (forma jurídica, sector, entidad pública). No es
+ * un rol. Como mucho una vigente por esquema (`INV-PTY-35`).
+ */
+export interface PartyClassification {
+  readonly classificationId: string;
+  readonly schemeCode: string;
+  readonly value: string;
+  readonly validFrom: string;
+  readonly validTo: string | null;
+  readonly isCurrent: boolean;
+}
+
+/** Propósito de la dirección de un establecimiento; `isDefault`, el que se propone para ese uso (como mucho uno por propósito). */
+export interface EstablishmentPurpose {
+  readonly purposeCode: EstablishmentPurposeCode;
+  readonly isDefault: boolean;
 }
 
 /** Vista mínima del lugar de geografía al que enlaza una dirección (API-MDM-002 0.5.0 §5.5; solo lectura). */
@@ -52,14 +94,28 @@ export interface Address {
   readonly postalCode: string | null;
   readonly countryCode: string;
   readonly reference: string | null;
+  /** Ciudad y región en texto libre (0.34.0): solo en un país sin niveles cargados; con lugar, `null`. */
+  readonly localityText: string | null;
+  readonly administrativeAreaText: string | null;
+  /** La dirección escrita como en su país (0.34.0, AddressFormat); vacía si el servidor no la calcula. Solo lectura. */
+  readonly formattedLines: readonly string[];
 }
 
 /**
  * Dirección en entrada (P-18, P-19): `geoPlaceId` opcional; `geoPlace` no se envía; los textos son obsoletos y solo
  * se admiten sin `geoPlaceId` (países sin escalera o sedes anteriores).
  */
-export interface AddressInput extends Omit<Address, 'geoPlaceId' | 'geoPlace'> {
+export interface AddressInput extends Omit<Address, 'geoPlaceId' | 'geoPlace' | 'formattedLines' | 'localityText' | 'administrativeAreaText'> {
   readonly geoPlaceId?: string | null;
+  readonly localityText?: string | null;
+  readonly administrativeAreaText?: string | null;
+}
+
+/** Cómo se nombra la ubicación de un establecimiento. */
+export interface EstablishmentLocation {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
 }
 
 export interface Establishment {
@@ -75,7 +131,13 @@ export interface Establishment {
   readonly isClosed: boolean;
   readonly closedAt: string | null;
   readonly closedBy: string | null;
+  /** La suya o, con `locationId`, la de la ubicación. */
   readonly address: Address;
+  /** Ubicación registrada que usa (0.35.0, ADR-MDM-003), o `null` si su dirección es propia o el servidor aún no la emite. */
+  readonly locationId: string | null;
+  readonly location: EstablishmentLocation | null;
+  /** Para qué sirve su dirección (0.33.0, D-074); vacío si no se ha dicho o si el servidor aún no lo emite. */
+  readonly purposes: readonly EstablishmentPurpose[];
   /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
   readonly redactedFields?: readonly string[];
 }
@@ -129,6 +191,8 @@ export interface Party extends Audit {
   readonly businessUnits: readonly PartyBusinessUnit[];
   /** Ubicación propia (D-1057), o `null` si no la tiene. Un servidor que aún no la emite se lee como `null`. */
   readonly location: PartyLocation | null;
+  /** Clasificaciones (0.33.0, D-074), también las terminadas. Un servidor que aún no las emite se lee como lista vacía. */
+  readonly classifications: readonly PartyClassification[];
   /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
   readonly redactedFields?: readonly string[];
 }
@@ -160,6 +224,16 @@ export interface PageInfo {
 export interface PartyPage extends PageInfo {
   readonly items: readonly PartySummary[];
 }
+
+/** P-01 por cursor (API-MDM-002 §4, ADR-0261 D5): sin total; `hasMore` y `nextCursor` dicen si hay otra página. */
+export interface PartyCursorPage {
+  readonly items: readonly PartySummary[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
+}
+
+/** Tope de `limit` de P-01 por cursor (ADR-0261 D4). */
+export const PARTY_CURSOR_LIMIT_MAX = 200;
 
 // Analizadores: la forma exacta del OpenAPI (longitudes, patrones y enumeraciones).
 
@@ -202,6 +276,23 @@ export const parsePartyRole: Parser<PartyRole> = object<PartyRole>({
   validFrom: civilDate,
   validTo: nullable(civilDate),
   isCurrent: boolean,
+  // 0.33.0, lector tolerante: sin ámbito, el rol vale para todo el tenant.
+  companyPartyId: absentAsNull(uuid),
+  companyParty: absentAsNull(object<RoleCompany>({ code: partyCode, legalName: text({ min: 1, max: 200 }) })),
+});
+
+export const parsePartyClassification: Parser<PartyClassification> = object<PartyClassification>({
+  classificationId: uuid,
+  schemeCode: catalogCode,
+  value: catalogCode,
+  validFrom: civilDate,
+  validTo: nullable(civilDate),
+  isCurrent: boolean,
+});
+
+export const parseEstablishmentPurpose: Parser<EstablishmentPurpose> = object<EstablishmentPurpose>({
+  purposeCode: oneOf(ESTABLISHMENT_PURPOSE_CODES),
+  isDefault: boolean,
 });
 
 export const parseAddressGeoPlace: Parser<AddressGeoPlace> = object<AddressGeoPlace>({
@@ -222,6 +313,10 @@ export const parseAddress: Parser<Address> = object<Address>({
   postalCode: optionalText(20),
   countryCode,
   reference: optionalText(200),
+  // Un servidor anterior a 0.34.0 no las emite.
+  localityText: absentAs(optionalText(100), null),
+  administrativeAreaText: absentAs(optionalText(100), null),
+  formattedLines: absentAs(array(text({ min: 1, max: 700 }), 5), []),
 });
 
 export const parseEstablishment: Parser<Establishment> = withRedactedFields(object<Establishment>({
@@ -237,6 +332,9 @@ export const parseEstablishment: Parser<Establishment> = withRedactedFields(obje
   closedAt: nullable(instant),
   closedBy: nullable(actor),
   address: parseAddress,
+  locationId: absentAsNull(uuid),
+  location: absentAsNull(object<EstablishmentLocation>({ id: uuid, code: partyCode, name: name200 })),
+  purposes: absentAs(array(parseEstablishmentPurpose, ESTABLISHMENT_PURPOSE_CODES.length), []),
 }));
 
 export const parsePartyLocationStep: Parser<PartyLocationStep> = object<PartyLocationStep>({
@@ -288,6 +386,7 @@ const parsePartyFields = withRedactedFields(object<Party>({
   establishments: array(parseEstablishment),
   businessUnits: absentAs(array(parsePartyBusinessUnit), []),
   location: absentAsNull(parsePartyLocation),
+  classifications: absentAs(array(parsePartyClassification), []),
 }));
 
 /** La ficha (P-03). Además de la forma, comprueba que cada establecimiento y cada unidad de negocio sean de esta Party. */
@@ -338,3 +437,10 @@ export function pageOf<T extends PageInfo & { readonly items: readonly unknown[]
 }
 
 export const parsePartyPage: Parser<PartyPage> = pageOf(object<PartyPage>({ ...pageInfoShape, items: array(parsePartySummary) }));
+
+/** Página de P-01 por cursor: `hasMore` si y solo si hay `nextCursor`. */
+export const parsePartyCursorPage: Parser<PartyCursorPage> = (input, path) => {
+  const result = object<PartyCursorPage>({ items: array(parsePartySummary, PARTY_CURSOR_LIMIT_MAX), nextCursor: nullable(text({ min: 1, max: 500 })), hasMore: boolean })(input, path);
+  if (!result.ok) return result;
+  return result.value.hasMore === (result.value.nextCursor !== null) ? result : { ok: false, path: `${path}.nextCursor`, expected: 'cursor presente si y solo si hasMore' };
+};

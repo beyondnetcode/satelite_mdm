@@ -65,7 +65,7 @@ export function DescriptiveFields({ draft, errors, idOf, onChange, catalogs, loc
         options={withCurrent(activeOptions(catalogs.units), draft.unitOfMeasureCode, catalogs.units)}
         value={draft.unitOfMeasureCode}
         error={errors.unitOfMeasureCode}
-        help={locked ? 'Fija desde la activación' : undefined}
+        help={locked ? T.lockedHelp : undefined}
         disabled={readOnly || locked}
         onChange={(event) => onChange({ unitOfMeasureCode: event.target.value }, 'unitOfMeasureCode')}
       />
@@ -89,7 +89,7 @@ export function DescriptiveFields({ draft, errors, idOf, onChange, catalogs, loc
       />
       {locked ? (
         // Fecha civil en el formato del resto de la web (dd/mm/aaaa), como la ficha del servicio: no se edita.
-        <TextField fieldId={idOf('validFrom')} label={T.validFrom} value={formatCivilDate(draft.validFrom)} readOnly help="Fija desde la activación" />
+        <TextField fieldId={idOf('validFrom')} label={T.validFrom} value={formatCivilDate(draft.validFrom)} readOnly help={T.lockedHelp} />
       ) : (
         <DateField
           fieldId={idOf('validFrom')}
@@ -136,12 +136,12 @@ export function TreatmentFields({ draft, errors, idOf, onChange, catalogs, requi
     .map((item) => ({ id: item.code, name: `${item.name} (${item.officialCode})${item.ratePercent === null ? '' : ` · ${item.ratePercent} %`}` }));
   return (
     <>
-      <SelectField fieldId={idOf('countryCode')} label={T.country} options={[{ id: 'PE', name: 'Perú' }]} value={draft.countryCode} disabled emptyText="Perú" onChange={() => undefined} />
+      <SelectField fieldId={idOf('countryCode')} label={T.country} options={[{ id: 'PE', name: T.peru }]} value={draft.countryCode} disabled emptyText={T.peru} onChange={() => undefined} />
       <SelectField
         fieldId={idOf('taxAffectationTypeCode')}
         label={T.affectation}
         required={required}
-        emptyText={required ? 'Seleccionar' : T.noAffectation}
+        emptyText={required ? T.select : T.noAffectation}
         options={affectations}
         value={draft.taxAffectationTypeCode}
         error={errors.taxAffectationTypeCode}

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Hook pre-push de organizacion-mdm (G-684, D-006): la puerta local que bloquea el push. Es el paso 9 (punto
+# de extensión del satélite) de la plantilla husky-pre-push.sh del estándar:
+#   9.a Secretos en los commits que se empujan (gitleaks sobre el rango, con .gitleaks.toml).
+#   9.b La pipeline local completa sobre el commit empujado: scripts/verificar-commit.sh, que corre las
+#       puertas de `scripts/verify-local.sh prepush`.
+# Se activa una vez por clon con `bash scripts/instalar-hooks.sh`.
+set -euo pipefail
+# git exporta GIT_DIR y afines al hook; ningún git de aquí debe heredarlos.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_PREFIX
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+command -v gitleaks >/dev/null || { echo "✘ gitleaks no está instalado (brew install gitleaks)." >&2; exit 1; }
+
+shas=""
+# git entrega por stdin una línea por ref: <ref local> <sha local> <ref remota> <sha remoto>.
+while read -r _ sha_local _ sha_remoto; do
+  [[ "$sha_local" =~ ^0+$ ]] && continue               # borrado de rama: no hay commits que revisar
+  sha_local="$(git rev-parse "$sha_local^{commit}")"   # una etiqueta anotada apunta a su commit
+  rango="$sha_local --not --remotes"                   # rama nueva: solo lo que ningún remoto tiene aún
+  if [[ ! "$sha_remoto" =~ ^0+$ ]] && git cat-file -e "$sha_remoto" 2>/dev/null; then
+    rango="$sha_remoto..$sha_local"
+  fi
+  echo "▶ 9.a secretos en los commits empujados ($rango)"
+  gitleaks git . --no-banner --config .gitleaks.toml --redact --log-opts="$rango" </dev/null
+  case " $shas " in *" $sha_local "*) ;; *) shas="$shas $sha_local" ;; esac
+done
+
+for sha in $shas; do
+  bash "$ROOT/scripts/verificar-commit.sh" --omitir-aprobado "$sha" </dev/null
+done

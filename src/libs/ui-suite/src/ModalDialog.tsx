@@ -3,6 +3,7 @@ import { IconButton } from './Button.tsx';
 import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import { KeepHyphenated } from './reveal.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 export type DialogVariant = 'basic' | 'bottom-sheet' | 'rail' | 'side-sheet' | 'full-screen';
 
@@ -77,7 +78,7 @@ function TitleWithClose({ id, title, onClose }: { readonly id: string; readonly 
       <h2 id={id} className="min-w-0 flex-1 pt-2 text-headline-small text-balance">
         <KeepHyphenated text={title} />
       </h2>
-      <IconButton aria-label="Cerrar" onClick={onClose} className="-me-3 -mt-1">
+      <IconButton aria-label={UI_TEXTS.close} onClick={onClose} className="-me-3 -mt-1">
         <Icon name="close" />
       </IconButton>
     </div>
@@ -221,7 +222,7 @@ export function ModalDialog({ open, onClose, variant = 'basic', title, children,
       <DialogTitle variant={variant} title={title} titleId={titleId} header={header} closeButton={closeButton} onClose={onClose} />
       {OVERLAPPING.includes(variant) && (
         <header className="flex min-h-16 shrink-0 items-center gap-1 px-2 py-2">
-          <IconButton aria-label="Cerrar" onClick={onClose}>
+          <IconButton aria-label={UI_TEXTS.close} onClick={onClose}>
             <Icon name="close" />
           </IconButton>
           <div className="min-w-0 flex-1">

@@ -91,11 +91,6 @@ public sealed class TenantReadStore(MdmDbContext dbContext) : ITenantReadStore
         ProjectBranches(dbContext.TenantBranches.AsNoTracking().Where(b => b.TenantId == tenantId && b.Id == branchId))
             .FirstOrDefaultAsync(ct);
 
-    // Con los filtros globales activos: el de tenant descarta las sedes de otro tenant; el de sede, si ya hay
-    // una seleccionada, solo deja ver esa misma, que es la que se consulta.
-    public Task<bool> BranchExistsAsync(Guid branchId, CancellationToken ct) =>
-        dbContext.TenantBranches.AsNoTracking().AnyAsync(b => b.Id == branchId, ct);
-
     // La sede no tiene versión propia: su ETag es la del tenant, que se lee en la misma consulta.
     private static IQueryable<BranchDto> ProjectBranches(IQueryable<TenantBranchRecord> branches) =>
         branches.Select(b => new BranchDto(

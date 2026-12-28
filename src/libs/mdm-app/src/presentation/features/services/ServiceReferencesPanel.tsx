@@ -103,7 +103,7 @@ function ReferencesTable({ items, canUnlink, open, onOpen }: { readonly items: r
       rowKey={(reference) => reference.id}
       columns={columns}
       preference={preference}
-      rowActions={{ label: 'Acciones', render: (reference) => <ReferenceMenu reference={reference} canUnlink={canUnlink} open={open} /> }}
+      rowActions={{ label: T.rowActionsLabel, render: (reference) => <ReferenceMenu reference={reference} canUnlink={canUnlink} open={open} /> }}
     />
   );
 }

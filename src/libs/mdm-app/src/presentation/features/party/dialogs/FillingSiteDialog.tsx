@@ -25,6 +25,7 @@ import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
 import { logProblem, problemSentence } from '../../../common/problem-text.ts';
+import { LocationPicker } from '../../locations/LocationPicker.tsx';
 import { FILLING_SITE_DIALOG_TEXTS as T, fillingSiteFieldMessage } from '../filling-site-texts.ts';
 import type { PartyDialogProps } from './party-dialog.ts';
 
@@ -60,6 +61,8 @@ const FIELD_OF_CODE = [
   ['filling_site.dangerous_goods_not_accepted', 'acceptedDangerousGoodsCodes'],
   ['filling_site.dangerous_goods_unknown', 'acceptedDangerousGoodsCodes'],
   ['filling_site.dangerous_goods_inactive', 'acceptedDangerousGoodsCodes'],
+  ['filling_site.location_not_found', 'locationId'],
+  ['filling_site.location_not_usable', 'locationId'],
 ] as const;
 
 function rejectionErrors(error: unknown): Errors | null {
@@ -163,7 +166,7 @@ function FillingSiteForm({ party, cache, onClose, establishment, mode, kinds, si
     const outcome = await attemptWrite(() =>
       editing === null
         ? gateway.openFillingSite(party.id, establishment.id, toOpenFillingSiteRequest(draft), loaded.version)
-        : gateway.changeFillingSite({ partyId: party.id, establishmentId: establishment.id, fillingSiteId: editing.id }, toFillingSiteInput(draft), loaded.version),
+        : gateway.changeFillingSite({ partyId: party.id, establishmentId: establishment.id, fillingSiteId: editing.id }, toFillingSiteInput(draft, editing.locationId), loaded.version),
     );
     if (outcome.kind === 'saved') {
       saved.current = true;
@@ -324,6 +327,7 @@ function FillingSiteForm({ party, cache, onClose, establishment, mode, kinds, si
       <fieldset className="flex flex-col gap-4">
         <legend className="mb-2 text-title-medium">{T.locationGroup}</legend>
         <p className="text-body-small text-on-surface-variant">{T.locationHelp}</p>
+        <LocationPicker fieldId={id('locationId')} label={T.registeredSite} help={T.registeredSiteHelp} locationId={draft.locationId} readOnly={submit.pending} error={errors.locationId} onPick={(locationId) => change({ locationId }, 'locationId')} />
         {decimal('latitude', T.latitude, T.latitudeHelp, false)}
         {decimal('longitude', T.longitude, T.longitudeHelp, false)}
         {decimal('geofenceRadiusMeters', T.geofence, T.geofenceHelp, true)}

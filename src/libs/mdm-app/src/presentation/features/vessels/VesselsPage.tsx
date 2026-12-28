@@ -46,7 +46,7 @@ import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { CursorListResults } from '../../common/CursorListResults.tsx';
 const SECONDARY = 'block text-body-small text-on-surface-variant';
 
-const STATUS_OPTIONS: readonly ChoiceOption[] = [
+const statusOptions = (): readonly ChoiceOption[] => [
   { id: 'active', name: T.statusActive },
   { id: 'inactive', name: T.statusInactive },
 ];
@@ -246,7 +246,7 @@ function FilterLine({ search, applied, line, flagName, onChange, onClear }: Filt
       )}
       {flagText !== null && <InputChip icon="public" label={T.flagChip(flagText)} removeLabel={T.removeFlag(flagText)} onRemove={() => onChange({ flagCountryCode: null })} />}
       <ToggleChip label={T.ineligible} title={T.ineligibleHelp} selected={search.ineligible} onChange={(selected) => onChange({ ineligible: selected })} />
-      <ChoiceChip label={T.status} options={STATUS_OPTIONS} value={search.status} anyText={T.statusAny} onChange={(value) => onChange({ status: value === 'active' || value === 'inactive' ? value : null })} />
+      <ChoiceChip label={T.status} options={statusOptions()} value={search.status} anyText={T.statusAny} onChange={(value) => onChange({ status: value === 'active' || value === 'inactive' ? value : null })} />
       {applied && (
         <Button onClick={onClear} className="h-8">
           {T.clear}

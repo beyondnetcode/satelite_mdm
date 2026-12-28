@@ -1,13 +1,19 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.15.1
+  version: 0.16.1
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.16.1 (sin cambio de forma; D-069, 2026-12-23): mdm-api sirve SC-02, con la equivalencia de cada unidad. Es dato de la plataforma, igual
+    para todos los tenants. Su ETag es un entero que resume el contenido de la lista. Las demás operaciones siguen sin servidor.
+
+    0.16.0 (aditiva, PROPUESTA; D-068, decisión del propietario del 2026-12-22): la unidad de medida dice su magnitud, su sistema y a cuánto equivale
+    (dimension, measurementSystem y conversion, null sin dato).
 
     0.15.1 (contrato 0.16.0): nombres de topic en inglés en un solo corte (D-1043, ADR-0249 v1.2.0 D16 §2), en las descripciones y en la clave de webhooks; sin cambio HTTP ni de cuerpo.
 
@@ -2467,6 +2473,18 @@ components:
           properties:
             unEce20Code: { type: [string, 'null'], maxLength: 3, description: UN/ECE Recomendación 20 (SU-SRV-05). }
             sunatCode: { type: [string, 'null'], maxLength: 3, description: SUNAT catálogo 03 (SU-SRV-05). }
+            dimension: { type: [string, 'null'], enum: [mass, volume, length, time, count, null], description: 0.16.0. Solo se convierte entre unidades de la misma magnitud. }
+            measurementSystem: { type: [string, 'null'], enum: [metric, imperial, null], description: 0.16.0. null si no es de ninguno. }
+            conversion:
+              description: 0.16.0. Cuánto vale en la unidad de referencia de su magnitud; null si no se convierte.
+              oneOf:
+                - type: object
+                  required: [referenceUnEce20Code, factor]
+                  properties:
+                    referenceUnEce20Code: { type: string, minLength: 2, maxLength: 3 }
+                    factor: { type: string, pattern: '^[0-9]+([.][0-9]+)?$', description: Decimal exacto en texto. }
+                  example: { referenceUnEce20Code: KGM, factor: '0.45359237' }
+                - type: 'null'
     UnitOfMeasureList:
       type: object
       required: [items]

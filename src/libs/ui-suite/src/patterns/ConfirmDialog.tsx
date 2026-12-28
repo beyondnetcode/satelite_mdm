@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '../Button.tsx';
 import { ModalDialog } from '../ModalDialog.tsx';
+import { UI_TEXTS } from '../ui-texts.ts';
 
 interface ConfirmDialogProps {
   readonly title: string;
@@ -17,7 +18,7 @@ interface ConfirmDialogProps {
  * Composición de M3 (D-021): diálogo básico de confirmación con dos acciones de texto, la que vuelve primero y
  * la que confirma al final («¿Descartar la solicitud?»). `Escape` y el fondo cierran sin confirmar.
  */
-export function ConfirmDialog({ title, open, onCancel, cancelLabel = 'Volver', confirm, children }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, open, onCancel, cancelLabel = UI_TEXTS.back, confirm, children }: ConfirmDialogProps) {
   return (
     <ModalDialog
       title={title}

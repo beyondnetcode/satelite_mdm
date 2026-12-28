@@ -30,7 +30,7 @@ import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
 import { logProblem, problemSentence } from '../../common/problem-text.ts';
 import { REDISTRIBUTION_LABEL, SOURCE_DIALOG_TEXTS as T, sourceFieldMessage } from './texts.ts';
 
-const REDISTRIBUTION_OPTIONS = REDISTRIBUTIONS.map((value) => ({ id: value, name: REDISTRIBUTION_LABEL[value] }));
+const redistributionOptions = () => REDISTRIBUTIONS.map((value) => ({ id: value, name: REDISTRIBUTION_LABEL[value] }));
 
 function isRedistribution(value: string): value is Redistribution {
   return REDISTRIBUTIONS.some((item) => item === value);
@@ -41,7 +41,7 @@ function validationField<F extends string>(error: unknown, fields: readonly F[])
   const body = problemFrom(error);
   if (body?.code !== 'validation.failed') return null;
   const field = fields.find((candidate) => Object.hasOwn(body.errors, candidate));
-  return field === undefined ? null : ({ [field]: 'Revisa este campo.' } as Partial<Record<F, string>>);
+  return field === undefined ? null : ({ [field]: T.checkField } as Partial<Record<F, string>>);
 }
 
 function withoutField<F extends string>(errors: Partial<Record<F, string>>, field: F): Partial<Record<F, string>> {
@@ -318,7 +318,7 @@ export function SourceLicenseDialog({ source, cache, onClose }: LicenseProps) {
         fieldId={id('redistribution')}
         label={T.redistribution}
         required
-        options={REDISTRIBUTION_OPTIONS}
+        options={redistributionOptions()}
         value={draft.redistribution}
         disabled={submit.pending}
         help={T.redistributionHelp}

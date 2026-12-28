@@ -9,13 +9,17 @@ public sealed class AuditEntryRecord
     public Guid Id { get; set; }
 
     /// <summary>Tenant de la suite del actor (ADR-0010); lo sella el <c>DbContext</c>.</summary>
-    public Guid OwnerTenantId { get; set; }
+    public Guid TenantId { get; set; }
 
     public string Action { get; set; } = string.Empty;
 
-    public Guid OrganizationId { get; set; }
+    /// <summary>Organización afectada; nula si el asiento es de un país.</summary>
+    public Guid? OrganizationId { get; set; }
 
     public Guid? BranchId { get; set; }
+
+    /// <summary>Código ISO del país cuya configuración regional cambió (D-069); nulo si el asiento es de una organización.</summary>
+    public string? CountryCode { get; set; }
 
     public string ActorId { get; set; } = string.Empty;
 

@@ -5,15 +5,11 @@ using Mdm.Application.Organization.DTOs;
 namespace Mdm.Presentation.IntegrationTest.Support;
 
 /// <summary>
-/// Almacén de lectura en memoria: una organización fija y ninguna sede listada. Para la cabecera
-/// <c>X-Branch-Id</c>, solo <see cref="KnownBranchId"/> existe en el tenant. No hay base de datos.
+/// Almacén de lectura en memoria: una organización fija y ninguna sede listada. No hay base de datos.
 /// </summary>
 internal sealed class FakeTenantReadStore : ITenantReadStore
 {
     public static readonly Guid KnownTenantId = Guid.Parse("0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11");
-
-    /// <summary>Única sede que «pertenece» al tenant del portador a efectos de <c>X-Branch-Id</c>.</summary>
-    public static readonly Guid KnownBranchId = Guid.Parse("0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c13");
 
     public const long KnownVersion = 7;
 
@@ -32,7 +28,4 @@ internal sealed class FakeTenantReadStore : ITenantReadStore
 
     public Task<BranchDto?> GetBranchAsync(Guid tenantId, Guid branchId, CancellationToken ct) =>
         Task.FromResult<BranchDto?>(null);
-
-    public Task<bool> BranchExistsAsync(Guid branchId, CancellationToken ct) =>
-        Task.FromResult(branchId == KnownBranchId);
 }

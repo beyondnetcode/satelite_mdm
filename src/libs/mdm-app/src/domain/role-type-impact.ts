@@ -27,7 +27,7 @@ export function proposalKey(draft: RoleTypeDraft): string {
 }
 
 export const IMPACT_REASON_TEXT: Readonly<Record<RoleTypeImpactReason, string>> = {
-  party_type_not_allowed: 'El tipo de organización ya no se admite',
+  party_type_not_allowed: 'El tipo de socio de negocio ya no se admite',
   fiscal_identifier_missing: 'No tiene un identificador fiscal vigente',
 };
 

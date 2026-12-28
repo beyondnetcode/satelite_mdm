@@ -23,11 +23,8 @@ internal readonly record struct TenantMutation(
 /// control de versión, verbo de dominio, persistencia y traducción de conflictos. Devuelve la NUEVA
 /// versión del agregado. Cada paso que falla corta con su código estable y no toca nada más.
 ///
-/// <para><b>Sede seleccionada.</b> El agregado se carga completo (todas sus sedes), porque sus invariantes
-/// —código de sede único, «sin sedes activas» al suspender o archivar— se evalúan sobre el conjunto. Por eso
-/// el acotamiento por sede de las escrituras se aplica aquí: con una sede seleccionada, una mutación dirigida
-/// a otra sede responde <c>tenant.branch_not_found</c>, igual que si no existiera. Las operaciones de nivel
-/// organización y el alta de sede (que aún no tiene identificador) no se acotan.</para>
+/// <para><b>Solo tenant.</b> El agregado se carga completo (todas sus sedes) dentro del tenant del portador; no
+/// hay acotamiento por sede (decisión del propietario 2026-12-18, deja sin efecto D-058).</para>
 /// </summary>
 internal sealed class TenantMutationExecutor
 {
@@ -68,11 +65,6 @@ internal sealed class TenantMutationExecutor
         if (tenant.Version != mutation.ExpectedVersion)
         {
             return Result<long>.Failure(ApplicationErrors.VersionMismatch);
-        }
-
-        if (_audit.IsOutsideSelectedBranch(mutation.BranchId))
-        {
-            return Result<long>.Failure(DomainErrors.Tenant.BranchNotFound);
         }
 
         var outcome = await operation(tenant, actor.Value).ConfigureAwait(false);

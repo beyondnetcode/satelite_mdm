@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.2.0
+  version: 0.2.2
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador, sin implementación).
@@ -80,17 +80,47 @@ paths:
             enum: [code, legalName, createdAt, updatedAt]
             default: code
         - $ref: '#/components/parameters/SortOrder'
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - name: limit
+          in: query
+          description: Paginación por cursor (ADR-0261 D4). Fuera de rango, 422 validation.limit_out_of_range.
+          schema: { type: integer, format: int32, minimum: 1, maximum: 200, default: 50 }
+        - name: cursor
+          in: query
+          description: >-
+            nextCursor opaco de la página anterior (ADR-0261 D3). Ilegible, de otra versión o de otros filtros u otro
+            orden, 400 validation.cursor_invalid.
+          schema: { type: string, minLength: 1, maxLength: 500 }
+        - name: page
+          in: query
+          deprecated: true
+          description: >-
+            Obsoleto (ADR-0261 D6): solo durante la migración, con Deprecation. page × pageSize ≤ 10 000; más allá,
+            400 validation.failed con errors.page = validation.page_too_deep. No se combina con limit ni cursor.
+          schema: { type: integer, format: int32, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          deprecated: true
+          description: Obsoleto (ADR-0261 D6), como page.
+          schema: { type: integer, format: int32, minimum: 1, maximum: 100, default: 20 }
       responses:
         '200':
-          description: Página de Parties.
+          description: >-
+            Página de Parties por cursor (PartyCursorPage, sin total). Con page/pageSize, la forma obsoleta PartyPage y
+            la cabecera Deprecation.
+          headers:
+            Deprecation:
+              description: Solo si la petición usó page/pageSize (RFC 9745).
+              schema: { type: string }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PartyPage' }
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/PartyCursorPage'
+                  - $ref: '#/components/schemas/PartyPage'
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
     post:
       tags: [Parties]
@@ -434,9 +464,7 @@ paths:
         - name: status
           in: query
           description: Ausente, todos (incluidos los cerrados). active e inactive excluyen los cerrados.
-          schema:
-            type: string
-            enum: [active, inactive, closed]
+          schema: { $ref: '#/components/schemas/EstablishmentStatus' }
         - $ref: '#/components/parameters/IfNoneMatch'
       responses:
         '200':
@@ -1280,6 +1308,11 @@ components:
     RelationshipStatus:
       type: string
       enum: [Active, Ended]
+    EstablishmentStatus:
+      type: string
+      description: Estado derivado del establecimiento (G-585). No se guarda; sale de los ejes independientes isActive e isClosed
+        (INV-PTY-10 de DOM-MDM-002) - closed si isClosed (terminal); si no, active o inactive según isActive (reversible).
+      enum: [active, inactive, closed]
     SyncStatus:
       type: string
       enum: [Linked, PendingSync, SyncFailed, Unlinked]
@@ -1359,6 +1392,7 @@ components:
         - external_reference.target_not_found
         - party_role_type.code_invalid
         - party_role_type.edifact_invalid
+        - validation.limit_out_of_range
 
     CreatedResponse:
       type: object
@@ -1663,7 +1697,19 @@ components:
         pageSize: { type: integer, format: int32, minimum: 1, maximum: 100 }
         totalCount: { type: integer, format: int64, minimum: 0 }
         totalPages: { type: integer, format: int32, minimum: 0 }
+    PartyCursorPage:
+      type: object
+      description: P-01 por cursor (ADR-0261 D5). hasMore es true si y solo si hay nextCursor.
+      required: [items, nextCursor, hasMore]
+      properties:
+        items:
+          type: array
+          maxItems: 200
+          items: { $ref: '#/components/schemas/PartySummary' }
+        nextCursor: { type: [string, 'null'], minLength: 1, maxLength: 500 }
+        hasMore: { type: boolean }
     PartyPage:
+      deprecated: true
       allOf:
         - $ref: '#/components/schemas/PageInfo'
         - type: object
@@ -1818,16 +1864,23 @@ components:
         allowedPartyTypes: [ORGANIZATION, PERSON]
         requiresFiscalIdentifier: false
     CreatePartyRoleTypeRequest:
-      allOf:
-        - $ref: '#/components/schemas/PartyRoleTypeInput'
-        - type: object
-          required: [code]
-          properties:
-            code:
-              type: string
-              minLength: 1
-              maxLength: 100
-              description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+      type: object
+      description: >-
+        Alta de un tipo de rol (C-05): code más lo editable de PartyRoleTypeInput. Se declara plano y no como allOf
+        porque additionalProperties false de PartyRoleTypeInput rechazaría code (G-578).
+      required: [code, name, allowedPartyTypes, requiresFiscalIdentifier]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Se normaliza (recorte, mayúsculas, espacios y guiones por _) y debe cumplir ^[A-Z][A-Z0-9_]{1,49}$ (422 party_role_type.code_invalid). Inmutable y no reutilizable.
+        name: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/name' }
+        description: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/description' }
+        unEdifact3035Code: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/unEdifact3035Code' }
+        allowedPartyTypes: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/allowedPartyTypes' }
+        requiresFiscalIdentifier: { $ref: '#/components/schemas/PartyRoleTypeInput/properties/requiresFiscalIdentifier' }
       example:
         code: consignee
         name: Consignatario

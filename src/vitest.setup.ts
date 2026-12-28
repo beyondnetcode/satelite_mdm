@@ -39,6 +39,9 @@ if (!('adoptedStyleSheets' in Document.prototype)) {
   });
 }
 
+// La región del navegador de las pruebas (jsdom dice `en-US`): decide cómo se escriben las fechas (D-061 de `satelite_ssm`).
+if (typeof navigator !== 'undefined') Object.defineProperty(navigator, 'languages', { configurable: true, get: () => ['es-PE'] });
+
 afterEach(() => {
   cleanup();
 });

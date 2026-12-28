@@ -80,6 +80,7 @@ export function SystemFrame(props: SystemFrameProps) {
           <TopBar
             systemName={systemName}
             portalLink={props.portalLink ?? true}
+            systemSwitcher={props.systemSwitcher}
             compact={compact}
             withPageHeader={pageHeader}
             onSlot={setSlot}

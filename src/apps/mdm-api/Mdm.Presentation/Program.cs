@@ -1,7 +1,12 @@
+using Doukast.Tenancy.Projection;
 using Mdm.Application;
 using Mdm.Infrastructure;
+using Mdm.Presentation.Endpoints.Geography;
 using Mdm.Presentation.Endpoints.Health;
+using Mdm.Presentation.Endpoints.Locations;
 using Mdm.Presentation.Endpoints.Organization;
+using Mdm.Presentation.Endpoints.Parties;
+using Mdm.Presentation.Endpoints.Reference;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
 
@@ -26,12 +31,22 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseMdmTransportHardening();
 app.UseAuthentication();
+// D-033: el tenant del portador debe operar en la suite (activo o en prueba, con MDM contratado) según la proyección de SSM.
+app.UseTenantProjectionGuard();
 // Después de autenticar: el cupo es por sujeto y tenant del portador (MDM-SEC-07).
 app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
 app.MapOrganizationEndpoints();
+app.MapReferenceEndpoints();
+app.MapPlaceEndpoints();
+app.MapTradeLocationEndpoints();
+app.MapGeoImportEndpoints();
+app.MapSuccessionEndpoints();
+app.MapPostalZoneEndpoints();
+app.MapPartyEndpoints();
+app.MapLocationEndpoints();
 
 await app.RunAsync();
 

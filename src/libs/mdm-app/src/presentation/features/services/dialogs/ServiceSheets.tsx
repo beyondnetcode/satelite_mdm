@@ -293,8 +293,6 @@ export function SupplierRoleSheet({ service, usage, cache, catalogs, onClose }: 
 /** Los tres datos del catálogo y la clave del servicio (el objeto lo fija la ruta). */
 type ChoiceDraft = ExternalKeyChoice & { readonly externalKey: string };
 
-const F_REQUIRED_KEY = 'Completa este dato.';
-
 /** Vincular con el ERP (S-23): crea otro agregado, sin `If-Match`. Carga el catálogo antes de abrir el formulario. */
 export function LinkReferenceSheet({ service, cache, onClose }: Omit<SheetBase, 'catalogs'>) {
   const { gateway } = useServiceGateway();
@@ -326,7 +324,7 @@ function LinkReferenceForm({ service, systems, cache, onClose }: Omit<SheetBase,
       return Object.fromEntries(
         REFERENCE_TEXT_FIELDS.flatMap((field) => {
           const issue = issues[field];
-          return issue === undefined ? [] : [[field, field === 'externalKey' ? F_REQUIRED_KEY : K.required[field]]];
+          return issue === undefined ? [] : [[field, field === 'externalKey' ? D.requiredKey : K.required[field]]];
         }),
       );
     },

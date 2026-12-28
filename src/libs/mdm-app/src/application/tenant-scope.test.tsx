@@ -7,8 +7,8 @@ import { mdmTestSession, renderMdm } from '../testing/mdm-harness.tsx';
 import { scopeOf } from './session-context.ts';
 
 /**
- * Regla del propietario: MDM filtra siempre por el tenant de la sesión y, de forma opcional, por la sede seleccionada. Aquí, que
- * la app recibe ese alcance del anfitrión y que llega hasta el origen de datos (el simulador: un almacén por tenant y la sede).
+ * Decisión del propietario (2026-12-18, deja sin efecto D-058): MDM filtra SOLO por el tenant de la sesión; no hay filtro por
+ * sede. Aquí, que la app recibe ese alcance del anfitrión y que llega hasta el origen de datos (el simulador: un almacén por tenant).
  */
 
 const ROLE_TYPE: CreateRoleTypeRequest = {
@@ -33,30 +33,28 @@ function establishmentId(store: MdmMockStore, code: string): string {
   return site.id;
 }
 
-describe('la app recibe el tenant y la sede de la sesión (scopeOf)', () => {
-  it('el tenant de la sesión y la sede del perfil vigente; sin id en MDM, la sede no lleva id', () => {
+describe('la app recibe solo el tenant de la sesión (scopeOf)', () => {
+  it('el tenant de la sesión; la sede del perfil no entra en el alcance', () => {
     const session = mdmTestSession();
-    expect(scopeOf({ session, currentProfile: profileOf(session) })).toEqual({ tenantCode: 'ORG', branch: { id: null, code: 'Callao', name: 'Callao' } });
+    expect(scopeOf({ session })).toEqual({ tenantCode: 'ORG' });
   });
 
-  it('con la sucursal de UMS, su código, su nombre y su id en MDM', () => {
+  it('con la sucursal de UMS y su id en MDM, tampoco: el alcance sigue siendo solo el tenant', () => {
     const session = { ...mdmTestSession(), tenant: { code: 'DOUKAST', name: 'Doukast' } };
     const currentProfile: GrantedProfile = {
       ...profileOf(session),
       site: null,
       siteRef: { code: 'UNI_PIURA', name: 'Sucursal Piura', mdmReferenceId: 'e0000000-0000-4000-8000-000000000001' },
     };
-    expect(scopeOf({ session, currentProfile })).toEqual({
-      tenantCode: 'DOUKAST',
-      branch: { id: 'e0000000-0000-4000-8000-000000000001', code: 'UNI_PIURA', name: 'Sucursal Piura' },
-    });
+    const context: Parameters<typeof scopeOf>[0] & { readonly currentProfile: GrantedProfile } = { session, currentProfile };
+    expect(scopeOf(context)).toEqual({ tenantCode: 'DOUKAST' });
   });
 });
 
 describe('el origen de datos sigue al tenant de la sesión', () => {
   it('lo creado en el tenant A no aparece al entrar con el tenant B', async () => {
     const stores = new MdmMockTenantStores();
-    await new MockMdmGateway({ store: stores.for('ACME'), actor: 'prueba', scope: { tenantCode: 'ACME', branch: null } }).createRoleType(ROLE_TYPE);
+    await new MockMdmGateway({ store: stores.for('ACME'), actor: 'prueba', scope: { tenantCode: 'ACME' } }).createRoleType(ROLE_TYPE);
 
     const inAcme = renderMdm({ stores, tenant: { code: 'ACME', name: 'Acme Logística S.A.' }, path: '/mdm/tipos-de-rol' });
     expect(await screen.findByText('Tipo solo de Acme')).toBeInTheDocument();
@@ -72,21 +70,24 @@ describe('el origen de datos sigue al tenant de la sesión', () => {
   });
 });
 
-describe('la sede seleccionada acota lo que tiene sede del tenant', () => {
+describe('la sede del perfil no acota los datos: se ve todo lo del tenant', () => {
   const path = `/mdm/servicios/${SERVICE_IDS.cubicStorage}/unidades`;
 
-  it('sin id de la sede (solo su nombre) se ve todo lo del tenant', async () => {
+  it('con una sede solo por nombre, todo lo del tenant', async () => {
     renderMdm({ role: 'RESPONSABLE_MDM', path });
     expect(await screen.findByRole('table', { name: 'Empresas y unidades de la venta, 2 resultados' })).toBeInTheDocument();
   });
 
-  it('con la sede y su id en MDM, solo las asociaciones que cuentan en ella', async () => {
+  it('con la sede y su id en MDM, también todo lo del tenant (incluida la de UNILOG, solo en Callao)', async () => {
     const store = new MdmMockStore();
     const piura = establishmentId(store, 'PIURA');
     renderMdm({ role: 'RESPONSABLE_MDM', path, store, site: null, siteRef: { code: 'PIURA', name: 'Piura', mdmReferenceId: piura } });
-    const table = await screen.findByRole('table', { name: 'Empresas y unidades de la venta, 1 resultado' });
-    // La que queda cuenta en Piura (y en Callao); la de UNILOG, solo en su sede de Callao, no sale.
-    expect(within(table).getByText(/Piura/u)).toBeInTheDocument();
-    expect(within(table).queryByRole('rowheader', { name: 'UNILOG' })).not.toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Empresas y unidades de la venta, 2 resultados' });
+    expect(within(table).getByRole('rowheader', { name: 'UNILOG' })).toBeInTheDocument();
+  });
+
+  it('un perfil sin sede (todas las sedes, OrgWide de UMS) abre MDM y ve todo lo del tenant', async () => {
+    renderMdm({ role: 'RESPONSABLE_MDM', path, site: null });
+    expect(await screen.findByRole('table', { name: 'Empresas y unidades de la venta, 2 resultados' })).toBeInTheDocument();
   });
 });

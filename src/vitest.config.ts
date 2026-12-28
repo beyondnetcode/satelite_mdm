@@ -2,9 +2,20 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
+/**
+ * Nx corre la prueba de cada proyecto en su propio proceso de Vitest y en paralelo, todos con esta
+ * configuración. Con una caché común, dos procesos escribían a la vez en `node_modules/.vitest-cache` y
+ * fallaban de forma intermitente con `ENOTEMPTY` (G-272). Cada proyecto guarda su caché aparte: Nx expone
+ * el proyecto de la tarea en `NX_TASK_TARGET_PROJECT`; fuera de Nx se usa `workspace`.
+ */
+const proyecto = process.env.NX_TASK_TARGET_PROJECT ?? 'workspace';
+
+/** Los instantes se pintan en la zona del navegador (D-061 de `satelite_ssm`): las pruebas fijan una para no depender de la del equipo o del CI. */
+process.env.TZ = 'America/Lima';
 
 export default defineConfig({
   plugins: [react()],
+  cacheDir: resolve(import.meta.dirname, 'node_modules/.vite/vitest', proyecto),
   resolve: {
     alias: {
       // Las entradas `/testing` van antes que su librería: el alias se resuelve por prefijo.
@@ -25,6 +36,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    fsModuleCachePath: resolve(import.meta.dirname, 'node_modules/.vitest-cache', proyecto),
     setupFiles: [resolve(import.meta.dirname, 'vitest.setup.ts')],
     include: ['apps/**/src/**/*.test.{ts,tsx}', 'libs/**/src/**/*.test.{ts,tsx}'],
     exclude: ['**/node_modules/**'],

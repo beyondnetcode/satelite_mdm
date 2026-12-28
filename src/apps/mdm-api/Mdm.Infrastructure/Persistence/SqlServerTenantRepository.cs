@@ -22,10 +22,8 @@ namespace Mdm.Infrastructure.Persistence;
 /// momento de guardar: así una fila que otro proceso avanzó entre la lectura y el guardado produce
 /// cero filas afectadas y no se pisa en silencio.</para>
 ///
-/// <para><b>Agregado completo aunque haya sede seleccionada.</b> Las cargas del agregado ignoran solo el filtro
-/// por sede (<see cref="MdmDbContext.BranchFilter"/>), nunca el de tenant: el código de sede único y «sin sedes
-/// activas» se evalúan sobre todas las sedes. El acotamiento de las escrituras por sede lo aplica la aplicación
-/// (<c>TenantMutationExecutor</c>) y, en defensa, el guardado del <c>DbContext</c>.</para>
+/// <para><b>Agregado completo.</b> El agregado se carga con todas sus sedes bajo el filtro de tenant, el único que
+/// hay (decisión del propietario 2026-12-18, deja sin efecto D-058).</para>
 /// </summary>
 public sealed class SqlServerTenantRepository(MdmDbContext dbContext)
     : ITenantRepository, AppUnitOfWork, ShellsUnitOfWork
@@ -39,7 +37,6 @@ public sealed class SqlServerTenantRepository(MdmDbContext dbContext)
         ArgumentNullException.ThrowIfNull(id);
         var guid = id.GetValue();
         var record = await dbContext.Tenants
-            .IgnoreQueryFilters([MdmDbContext.BranchFilter])
             .Include(t => t.Branches)
             .AsSingleQuery()
             .FirstOrDefaultAsync(t => t.Id == guid, cancellationToken)
@@ -52,7 +49,6 @@ public sealed class SqlServerTenantRepository(MdmDbContext dbContext)
         ArgumentNullException.ThrowIfNull(code);
         var value = code.GetValue();
         var record = await dbContext.Tenants
-            .IgnoreQueryFilters([MdmDbContext.BranchFilter])
             .Include(t => t.Branches)
             .AsSingleQuery()
             .FirstOrDefaultAsync(t => t.Code == value, cancellationToken)
@@ -97,8 +93,7 @@ public sealed class SqlServerTenantRepository(MdmDbContext dbContext)
         var guid = tenant.TenantId.GetValue();
         var record = dbContext.Tenants.Local.FirstOrDefault(t => t.Id == guid)
             ?? await dbContext.Tenants
-                .IgnoreQueryFilters([MdmDbContext.BranchFilter])
-                .Include(t => t.Branches)
+                    .Include(t => t.Branches)
                 .AsSingleQuery()
                 .FirstOrDefaultAsync(t => t.Id == guid, cancellationToken)
                 .ConfigureAwait(false)

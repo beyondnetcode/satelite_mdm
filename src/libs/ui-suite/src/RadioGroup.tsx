@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { RadioControl } from './selection-control.tsx';
 
 export interface RadioOption<T extends string> {
   readonly value: T;
@@ -20,8 +21,9 @@ interface Props<T extends string> {
 }
 
 /**
- * Grupo de radio nativo (`fieldset` + `legend`, WCAG 1.3.1) con objetivos de 48 dp (WCAG 2.5.8): las flechas mueven
- * la selección, como manda la plataforma. Promovido de MDM a `ui-suite`, con el mismo trazo que `Checkbox`.
+ * Grupo de botones de opción (`fieldset` + `legend`, WCAG 1.3.1) con objetivos de 48 dp (WCAG 2.5.8): las flechas mueven
+ * la selección, como manda la plataforma. Cada opción es un `input` nativo con la anatomía de M3 (círculo de 20 dp y capa
+ * de estado de 40 dp, G-365, `RadioControl`). Promovido de MDM a `ui-suite`, con el mismo trazo que `Checkbox`.
  */
 export function RadioGroup<T extends string>({ legend, options, value, onChange, fieldId, help, readOnly = false, initialFocus = false }: Props<T>) {
   const name = useId();
@@ -32,10 +34,9 @@ export function RadioGroup<T extends string>({ legend, options, value, onChange,
       {options.map((option, index) => {
         const id = index === 0 && fieldId !== undefined ? fieldId : `${name}-${option.value}`;
         return (
-          <label key={option.value} htmlFor={id} className="flex min-h-12 cursor-pointer items-center gap-3">
-            <input
+          <label key={option.value} htmlFor={id} className="flex min-h-12 cursor-pointer items-center gap-1">
+            <RadioControl
               id={id}
-              type="radio"
               name={name}
               value={option.value}
               checked={option.value === value}
@@ -43,14 +44,13 @@ export function RadioGroup<T extends string>({ legend, options, value, onChange,
               onChange={() => {
                 if (!readOnly) onChange(option.value);
               }}
-              className="size-5 shrink-0 cursor-pointer accent-primary"
             />
             <span className="text-body-large break-words">{option.label}</span>
           </label>
         );
       })}
       {help !== undefined && (
-        <p id={helpId} className="ps-8 text-body-small text-on-surface-variant">
+        <p id={helpId} className="ps-11 text-body-small text-on-surface-variant">
           {help}
         </p>
       )}

@@ -1,5 +1,6 @@
 import { joinClasses } from '@suite/ui';
 import type { ReactNode } from 'react';
+import { COMMON_TEXTS } from './common-texts.ts';
 
 interface Props {
   readonly fieldId: string;
@@ -27,7 +28,7 @@ export function FileField({ fieldId, label, accept, help, error, disabled = fals
     <div className="flex flex-col gap-1">
       <label htmlFor={fieldId} className="text-title-small text-on-surface">
         {label}
-        <span aria-hidden="true"> *</span> <span className="sr-only">(obligatorio)</span>
+        <span aria-hidden="true"> *</span> <span className="sr-only">{COMMON_TEXTS.requiredMark}</span>
       </label>
       <input
         id={fieldId}

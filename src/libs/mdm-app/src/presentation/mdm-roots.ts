@@ -6,8 +6,8 @@ export const MDM_ROUTE_ROOTS: readonly string[] = [MDM_ROOT];
 /** Base del gateway único para MDM (ADR-0246 D4; PROPUESTA G-977): `/api/mdm`, ruta del mismo origen; el remote la declara y el manifiesto debe coincidir. */
 export const MDM_BFF_BASE = '/api/mdm';
 
-export const ORGANIZATIONS_PATH = `/${MDM_ROOT}/organizaciones`;
-export const NEW_ORGANIZATION_PATH = `${ORGANIZATIONS_PATH}/nueva`;
+export const ORGANIZATIONS_PATH = `/${MDM_ROOT}/socios-de-negocio`;
+export const NEW_ORGANIZATION_PATH = `${ORGANIZATIONS_PATH}/nuevo`;
 
 /** P-MDM-04 «Tipos de rol» (D-046). */
 export const ROLE_TYPES_PATH = `/${MDM_ROOT}/tipos-de-rol`;
@@ -36,6 +36,12 @@ export const SERVICE_CATEGORIES_PATH = `/${MDM_ROOT}/categorias-de-servicio`;
 
 /** P-SRV-05 «Unidades de medida» (UI-MDM-003 §6): mantenimiento de SC-02. */
 export const UNITS_OF_MEASURE_PATH = `/${MDM_ROOT}/unidades-de-medida`;
+
+/** «Configuración regional» por país (D-070): moneda, hora, formato y medidas que se proponen en cada país. No es Geografía. */
+export const COUNTRY_SETTINGS_PATH = `/${MDM_ROOT}/configuracion-regional`;
+
+/** «Monedas» (D-068): el catálogo ISO 4217 con que cada país declara las suyas. */
+export const CURRENCIES_PATH = `/${MDM_ROOT}/monedas`;
 
 /** P-SRV-06 «Afectaciones IGV» y P-SRV-07 «Detracciones» (UI-MDM-003 §7, API-MDM-004 0.10.0 §3.10). */
 export const TAX_AFFECTATION_TYPES_PATH = `/${MDM_ROOT}/afectaciones-igv`;
@@ -124,6 +130,14 @@ export const PORT_INSTITUTIONS_PATH = `/${MDM_ROOT}/puertos-instituciones`;
 export const VESSELS_PATH = `/${MDM_ROOT}/naves`;
 export const PRODUCTS_PATH = `/${MDM_ROOT}/productos`;
 
+/** «Sitios» (API-MDM-007): almacenes, plantas, patios… registrados una vez y usados por varios socios. */
+export const SITE_LOCATIONS_PATH = `/${MDM_ROOT}/sitios`;
+
+/** «Sitios» buscando uno por su código. */
+export function siteLocationsPath(code: string): string {
+  return `${SITE_LOCATIONS_PATH}?${new URLSearchParams({ q: code }).toString()}`;
+}
+
 /** Explorador del catálogo geográfico (API-MDM-003). */
 export const GEOGRAPHY_PATH = `/${MDM_ROOT}/geografia`;
 
@@ -134,6 +148,15 @@ export function placePath(placeId: string): string {
 export function countryPath(countryCode: string): string {
   return `${GEOGRAPHY_PATH}/paises/${encodeURIComponent(countryCode)}`;
 }
+
+/** «Sucesiones» y «Zonas postales» (API-MDM-003 0.20.0, D-079): se abren desde Geografía, sin entrada en el menú. */
+export const SUCCESSIONS_PATH = `${GEOGRAPHY_PATH}/sucesiones`;
+
+export function successionPath(successionId: string): string {
+  return `${SUCCESSIONS_PATH}/${encodeURIComponent(successionId)}`;
+}
+
+export const POSTAL_ZONES_PATH = `${GEOGRAPHY_PATH}/zonas-postales`;
 
 /** P-GEO-14 «Esquemas de código» (UX-MDM-002 §5.13): destino propio del grupo «Ubicaciones», bajo Geografía. */
 export const CODE_SCHEMES_PATH = `${GEOGRAPHY_PATH}/esquemas-de-codigo`;
@@ -158,14 +181,17 @@ export function organizationEstablishmentsPath(partyId: string): string {
   return `${organizationPath(partyId)}?seccion=establecimientos`;
 }
 
-/** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes; grupo Configuración. */
+/** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Sin entrada en el menú: es de la plataforma, no del tenant (D-064). */
 export const TENANTS_PATH = `/${MDM_ROOT}/inquilinos`;
 
-/** «Configuración de MDM» (Studio, D-053): lo propio de MDM en el tenant vigente. */
+/** Entrada de la configuración de MDM (Studio, D-061): lleva a la primera sección que la persona puede abrir. */
 export const CONFIGURATION_PATH = `/${MDM_ROOT}/configuracion`;
 
-/** «Marca del tenant» (Studio, white labeling, D-054): la identidad visual del tenant, con borrador y publicación. */
-export const BRANDING_PATH = `/${MDM_ROOT}/configuracion/marca`;
+/** «Comunicación y red» (D-053): ajustes técnicos para probar el prototipo; fuera del menú y del build de producción (D-062). */
+export const COMMUNICATION_PATH = `${CONFIGURATION_PATH}/comunicacion`;
+
+/** «Conexiones» (Studio, prototipo de PADR-SSM-006 y 008 de satelite_ssm): los sistemas del tenant que consumen MDM. */
+export const CONNECTIONS_PATH = `${CONFIGURATION_PATH}/conexiones`;
 
 /** Pestañas de la ficha del Tenant: forman parte de la URL (`/mdm/inquilinos/{id}/sedes`). */
 export const TENANT_TABS = ['datos', 'sedes'] as const;

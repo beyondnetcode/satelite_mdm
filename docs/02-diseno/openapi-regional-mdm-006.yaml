@@ -1,0 +1,273 @@
+openapi: 3.1.0
+info:
+  title: MDM — configuración regional por país y monedas (Regional)
+  version: 0.1.0
+  summary: Contrato API-MDM-006 de mdm-api para la moneda, la hora, el formato y las medidas que se proponen en cada país.
+  description: |
+    Documento máquina del contrato `API-MDM-006` (Borrador). Construido en mdm-api. El modelo de datos está en `MD-MDM-003` §5.10.
+
+    No es Geografía (D-070, decisión del propietario del 2026-12-23). Geografía (`API-MDM-003`) dice dónde está un lugar y cómo se escribe
+    una dirección; esto dice cómo se personaliza el trabajo de quien opera en un país. Lo único en común es el código ISO 3166-1 alfa-2: un
+    país puede tener configuración regional sin estar cargado como lugar, y al revés.
+
+    Tampoco es lo que eligió un tenant: eso lo guarda ssm-api (`GET /api/ssm/v1/me/region`, D-062 de satelite_ssm). Aquí van los valores
+    que se le proponen.
+
+    Son datos de la plataforma, iguales para todos los tenants (D-069): los lee cualquier tenant con `regional.read`; RS-03 exige
+    `regional.approve` y además que el portador sea del tenant interno; un tenant cliente recibe 403.
+
+    0.1.0 (2026-12-23): RS-01 a RS-04. RS-03 sustituye a CO-07 y RS-04 a CU-01 de API-MDM-003, que dejan de existir desde su 0.15.0.
+servers:
+  - url: /api/v1
+    description: Prefijo común de mdm-api
+security:
+  - umsBearer: []
+tags:
+  - name: RegionalSettings
+    description: Configuración regional por país (agregado CountrySettings, con su versión) y monedas
+
+paths:
+  /catalogs/regional-settings:
+    get:
+      tags: [RegionalSettings]
+      operationId: listCountrySettings
+      summary: RS-01 Países con configuración regional (L)
+      description: Lista entera, por código, sin paginar. El ETag es un entero que resume el contenido de la lista.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Países con su configuración.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountrySettingsList' }
+        '304': { description: Sin cambios desde el If-None-Match enviado. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /catalogs/regional-settings/{countryCode}:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+    get:
+      tags: [RegionalSettings]
+      operationId: getCountrySettings
+      summary: RS-02 Configuración regional de un país (L)
+      description: 404 common.not_found si el código no es de ISO 3166-1 (errorCode regional.country_unknown) o el país aún no la tiene (errorCode regional.settings_not_found).
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: La configuración, con su versión en el ETag.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CountrySettings' }
+        '304': { description: Sin cambios desde el If-None-Match enviado. }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [RegionalSettings]
+      operationId: putCountrySettings
+      summary: RS-03 Declara o cambia la configuración regional de un país (A)
+      description: |
+        If-None-Match * declara (201); If-Match cambia (204). Sin ninguna → 428 precondition.required; con las dos, o con un If-None-Match
+        distinto de *, 400. 412 precondition.failed si la versión no es la vigente o ya estaba declarada. 400 validation.failed con
+        validation.unknown_currency, validation.unknown_time_zone o validation.unknown_locale en errors.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IfNoneMatchCreate'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CountrySettingsInput' }
+      responses:
+        '201':
+          description: Declarada.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Location: { schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeclaredCountrySettings' }
+        '204':
+          description: Cambiada.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /catalogs/currencies:
+    get:
+      tags: [RegionalSettings]
+      operationId: listCurrencies
+      summary: RS-04 Monedas ISO 4217 (L)
+      description: Catálogo acotado, entero y sin paginar. MDM dice qué monedas hay; los importes y los tipos de cambio son de cada sistema.
+      parameters:
+        - name: includeInactive
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Monedas, por código.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrencyList' }
+        '304': { description: Sin cambios desde el If-None-Match enviado. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    umsBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Portador JWT RS256 emitido por UMS y validado contra su JWKS (ADR-0157). Permisos regional.read y regional.approve, supuestos hasta que UMS publique la spec definitiva (G-622).
+
+  headers:
+    ETag:
+      description: Versión entera fuerte, entre comillas.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"3"'
+
+  parameters:
+    CountryCodePath:
+      name: countryCode
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/CountryCode' }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: Para cambiar la ya declarada. Excluyente con If-None-Match.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    IfNoneMatchCreate:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Solo `*`, para declararla por primera vez.
+      schema: { type: string, enum: ['*'] }
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Si coincide con el ETag (comparación débil) o es *, responde 304.
+      schema: { type: string }
+
+  responses:
+    Problem:
+      description: Problem Details (RFC 9457).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    CountryCode:
+      type: string
+      description: ISO 3166-1 alfa-2. No es una referencia a un lugar de Geografía.
+      pattern: '^[A-Z]{2}$'
+      examples: [CL]
+    Version:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Versión del agregado; igual al ETag sin comillas.
+    CountrySettingsInput:
+      type: object
+      required: [currencyCodes, timeZones, formatLocale, measurementSystem, weekStart, clockCycle]
+      properties:
+        currencyCodes:
+          type: array
+          description: Monedas en uso; la primera es la principal.
+          minItems: 1
+          maxItems: 10
+          uniqueItems: true
+          items: { type: string, pattern: '^[A-Z]{3}$' }
+        timeZones:
+          type: array
+          description: Zonas de la base IANA; la primera es la principal.
+          minItems: 1
+          maxItems: 40
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 64 }
+        formatLocale: { type: string, minLength: 2, maxLength: 35, description: Etiqueta BCP 47 para números y fechas. }
+        measurementSystem: { type: string, enum: [metric, imperial] }
+        weekStart: { type: integer, enum: [1, 6, 7], description: 'ISO 8601: 1 lunes, 6 sábado, 7 domingo.' }
+        clockCycle: { type: string, enum: [h23, h12] }
+      example: { currencyCodes: [CLP, USD], timeZones: [America/Santiago, Pacific/Easter], formatLocale: es-CL, measurementSystem: metric, weekStart: 1, clockCycle: h23 }
+    CountrySettings:
+      allOf:
+        - $ref: '#/components/schemas/CountrySettingsInput'
+        - type: object
+          required: [countryCode, version, createdAt, createdBy]
+          properties:
+            countryCode: { $ref: '#/components/schemas/CountryCode' }
+            version: { $ref: '#/components/schemas/Version' }
+            createdAt: { type: string, format: date-time }
+            createdBy: { type: string }
+            updatedAt: { type: [string, 'null'], format: date-time }
+            updatedBy: { type: [string, 'null'] }
+    CountrySettingsList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/CountrySettings' }
+    DeclaredCountrySettings:
+      type: object
+      required: [countryCode, version]
+      properties:
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        version: { $ref: '#/components/schemas/Version' }
+    Currency:
+      type: object
+      required: [code, numericCode, name, minorUnits, isActive, version]
+      properties:
+        code: { type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 alfabético. }
+        numericCode: { type: string, pattern: '^[0-9]{3}$', description: ISO 4217 numérico. }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        minorUnits: { type: integer, minimum: 0, maximum: 4, description: Decimales de la moneda. }
+        isActive: { type: boolean }
+        version: { $ref: '#/components/schemas/Version' }
+    CurrencyList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Currency' }
+    ProblemDetails:
+      type: object
+      description: RFC 9457 con las extensiones code y errorCode; el mismo de API-MDM-003.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        transactionId: { type: string }
+        code: { type: string, examples: [common.not_found] }
+        errorCode: { type: string, examples: [regional.settings_not_found] }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }

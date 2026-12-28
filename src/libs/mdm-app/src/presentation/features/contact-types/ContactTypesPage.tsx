@@ -28,7 +28,7 @@ import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { ContactTypeDialog } from './ContactTypeDialog.tsx';
 import { ToggleContactTypeDialog } from './ToggleContactTypeDialog.tsx';
@@ -235,7 +235,7 @@ function ContactTypesCatalog() {
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey="mdm.recientes.tipos-de-contacto"

@@ -26,14 +26,14 @@ import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
 import { logProblem, problemSentence } from '../../common/problem-text.ts';
-import { CODE_SCHEME_DIALOG_TEXTS as T, CODE_SCHEME_TEXTS, PLACE_TYPE_LABEL, PREFIX_RULE_LABEL, codeSchemeFieldMessage, placeTypesText } from './texts.ts';
+import { CODE_SCHEME_COLUMNS, CODE_SCHEME_DIALOG_TEXTS as T, CODE_SCHEME_TEXTS, PLACE_TYPE_LABEL, PREFIX_RULE_LABEL, codeSchemeFieldMessage, placeTypesText } from './texts.ts';
 
 type Field = CodeSchemeField | 'countryCode';
 type Errors = Readonly<Partial<Record<Field, string>>>;
 
 const ORDER: readonly Field[] = ['code', 'name', 'authority', 'countryCode', 'appliesTo', 'valuePattern', 'maxLength', 'prefixRule', 'defaultSourceCode'];
 const KNOWN_FIELDS: readonly string[] = ORDER;
-const PREFIX_OPTIONS = PREFIX_RULES.map((rule) => ({ id: rule, name: PREFIX_RULE_LABEL[rule] }));
+const prefixOptions = () => PREFIX_RULES.map((rule) => ({ id: rule, name: PREFIX_RULE_LABEL[rule] }));
 
 function isPrefixRule(value: string): value is PrefixRule {
   return PREFIX_RULES.some((rule) => rule === value);
@@ -49,7 +49,7 @@ function rejectionErrors(error: unknown): Errors | null {
   const body = problemFrom(error);
   if (body?.code !== 'validation.failed') return null;
   const [field] = Object.keys(body.errors);
-  return field !== undefined && KNOWN_FIELDS.includes(field) ? { [field]: 'Revisa este campo.' } : null;
+  return field !== undefined && KNOWN_FIELDS.includes(field) ? { [field]: T.checkField } : null;
 }
 
 interface Props {
@@ -112,7 +112,7 @@ function CreateFields({ draft, errors, pending, id, change, blur, normalizeCode 
       <fieldset aria-describedby={errors.appliesTo === undefined ? helpId : `${helpId} ${errorId}`} className="flex flex-col">
         <legend className="pb-1 text-body-medium text-on-surface-variant">
           {T.appliesTo}
-          <span aria-hidden="true"> *</span> <span className="sr-only">(obligatorio)</span>
+          <span aria-hidden="true"> *</span> <span className="sr-only">{T.required}</span>
         </legend>
         {PLACE_TYPES.map((type, index) => (
           <Checkbox
@@ -143,9 +143,9 @@ function FixedIdentity({ scheme }: { readonly scheme: CodeScheme }) {
   return (
     <div className="flex flex-col gap-1">
       <Fixed label={T.code} value={scheme.code} />
-      <Fixed label="País" value={scheme.countryCode === null ? CODE_SCHEME_TEXTS.global : countryNameOf(scheme.countryCode)} />
+      <Fixed label={CODE_SCHEME_COLUMNS.country} value={scheme.countryCode === null ? CODE_SCHEME_TEXTS.global : countryNameOf(scheme.countryCode)} />
       <Fixed label={T.appliesTo} value={placeTypesText(scheme.appliesTo)} />
-      <Fixed label="Canónico" value={scheme.isCanonical ? CODE_SCHEME_TEXTS.yes : CODE_SCHEME_TEXTS.no} />
+      <Fixed label={CODE_SCHEME_COLUMNS.canonical} value={scheme.isCanonical ? CODE_SCHEME_TEXTS.yes : CODE_SCHEME_TEXTS.no} />
     </div>
   );
 }
@@ -184,7 +184,7 @@ function ShapeFields({ locked, ...props }: FieldsProps & { readonly locked: Code
         fieldId={id('prefixRule')}
         label={T.prefixRule}
         required
-        options={PREFIX_OPTIONS}
+        options={prefixOptions()}
         value={draft.prefixRule}
         disabled={pending}
         help={T.prefixRuleHelp}
@@ -258,7 +258,7 @@ function SourceField({ draft, errors, pending, id, change }: FieldsProps) {
       label={T.defaultSource}
       required
       options={options}
-      emptyText={sources.isPending ? 'Cargando fuentes…' : 'Elige una fuente'}
+      emptyText={sources.isPending ? T.sourcesLoading : T.sourcePlaceholder}
       value={draft.defaultSourceCode}
       disabled={pending || sources.isPending}
       aria-busy={sources.isPending}

@@ -1,5 +1,5 @@
-import type { AddressInput } from './party.ts';
-import type { MdmObjectType, PartySortField, PartyStatus, PartyType, SortOrder, SyncStatus } from './vocabulary.ts';
+import type { AddressInput, EstablishmentPurpose } from './party.ts';
+import type { MdmObjectType, PartySortField, PartyStatus, PartyType, RoleNature, SortOrder, SyncStatus } from './vocabulary.ts';
 
 /**
  * Consultas y cuerpos de escritura (API-MDM-002 §4 y §5.3). Lo opcional del contrato se expresa con `null`
@@ -46,6 +46,16 @@ export interface PartyQuery {
   readonly pageSize: number;
 }
 
+/**
+ * P-01 por cursor (API-MDM-002 §4, ADR-0261, G-571): los mismos filtros y el mismo orden que `PartyQuery`, sin `page` ni
+ * `pageSize`. `limit` de 1 a 200 y el `cursor` opaco que devolvió la página anterior (`null` en la primera). Un cursor no se
+ * reutiliza con otros filtros ni con otro orden.
+ */
+export interface PartyCursorQuery extends Omit<PartyQuery, 'page' | 'pageSize'> {
+  readonly limit: number;
+  readonly cursor: string | null;
+}
+
 export interface IdentifierInput {
   readonly countryCode: string;
   readonly schemeCode: string;
@@ -60,6 +70,24 @@ export interface RoleInput {
   readonly validFrom: string | null;
   /** Inclusivo; `null` es indefinido. */
   readonly validTo: string | null;
+  /**
+   * 0.33.0 (D-074): empresa del grupo para la que vale; omitida o `null`, para todo el tenant. `422` `party.role.company_invalid` si
+   * no es otra Party con `INTERNAL_COMPANY` vigente, y `party.role.company_not_allowed` en el propio rol `INTERNAL_COMPANY`.
+   */
+  readonly companyPartyId?: string | null;
+}
+
+/** P-30 (0.33.0, D-074): clasifica la Party en un esquema de C-37. */
+export interface ClassifyPartyRequest {
+  readonly schemeCode: string;
+  readonly value: string;
+  /** Por defecto, hoy. */
+  readonly validFrom: string | null;
+  /**
+   * Con una vigente en el esquema: `true` la termina el día anterior (o corrige su valor si empieza el mismo día); `false` es `409`
+   * `party.classification.overlap`.
+   */
+  readonly replacesCurrent: boolean;
 }
 
 /** P-02. */
@@ -120,12 +148,24 @@ export interface EstablishmentInput {
   readonly taxEstablishmentCode: string | null;
   readonly isPrincipal: boolean;
   readonly address: AddressInput;
+  /** 0.33.0 (D-074): para qué sirve la dirección. Omitido, no cambia; con valor, reemplaza la lista entera. */
+  readonly purposes?: readonly EstablishmentPurpose[];
 }
 
 /** P-18. */
 export interface OpenEstablishmentRequest extends EstablishmentInput {
   readonly code: string;
 }
+
+/** P-19 con una ubicación registrada (0.35.0, ADR-MDM-003): su dirección es la de la ubicación, nunca las dos. */
+export interface LocatedEstablishmentInput extends Omit<EstablishmentInput, 'address'> {
+  readonly locationId: string;
+}
+
+export type PartyEstablishmentInput = EstablishmentInput | LocatedEstablishmentInput;
+
+/** P-18, con su dirección o con una ubicación. */
+export type OpenPartyEstablishmentRequest = PartyEstablishmentInput & { readonly code: string };
 
 /** R-02. */
 export interface StartRelationshipRequest {
@@ -207,6 +247,8 @@ export interface RoleTypeInput {
   /** Al menos uno, sin repetir. */
   readonly allowedPartyTypes: readonly PartyType[];
   readonly requiresFiscalIdentifier: boolean;
+  /** 0.33.0 (D-074): omitida, `STANDING` en el alta y sin cambio en la edición. */
+  readonly nature?: RoleNature;
 }
 
 /** C-05: el código se normaliza en el servidor y es inmutable y no reutilizable. */

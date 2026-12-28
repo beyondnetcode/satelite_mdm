@@ -15,7 +15,7 @@ interface Draft {
 
 const EMPTY_DRAFT: Draft = { text: '', port: null, institution: null, status: '' };
 
-const STATUS_OPTIONS: readonly SelectOption[] = [
+const statusOptions = (): readonly SelectOption[] => [
   { id: 'active', name: T.statusActive },
   { id: 'inactive', name: T.statusInactive },
 ];
@@ -65,7 +65,7 @@ export function PortInstitutionSearchDialog({ open, onClose, compact, search, po
         <>
           <SeaportPicker key={`puerto-${String(pickerKey)}`} fieldId={fieldId('puerto')} picked={draft.port} includeInactive onPick={(picked) => change({ port: picked })} />
           <InstitutionPicker key={`institucion-${String(pickerKey)}`} fieldId={fieldId('institucion')} picked={draft.institution} onPick={(picked) => change({ institution: picked })} />
-          <SelectField label={T.status} options={STATUS_OPTIONS} emptyText={T.statusAny} value={draft.status} onChange={(event) => change({ status: event.target.value })} />
+          <SelectField label={T.status} options={statusOptions()} emptyText={T.statusAny} value={draft.status} onChange={(event) => change({ status: event.target.value })} />
         </>
       )}
     </SearchOptionsForm>

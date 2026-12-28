@@ -11,6 +11,7 @@ import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-sub
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
 import { logProblem } from '../../common/problem-text.ts';
 import { countryPath } from '../../mdm-roots.ts';
+import { NEW_COUNTRY_TEXTS as T } from './texts.ts';
 
 interface Draft {
   readonly alpha2: string;
@@ -62,11 +63,11 @@ function countryRequest(draft: Draft): RegisterCountryRequest {
 
 function validate(draft: Draft): Errors {
   const errors: Errors = {};
-  if (!/^[A-Za-z]{2}$/.test(draft.alpha2.trim())) errors.alpha2 = 'Usa dos letras ISO 3166-1, por ejemplo PE.';
-  if (!/^[A-Za-z]{3}$/.test(draft.alpha3.trim())) errors.alpha3 = 'Usa tres letras ISO 3166-1, por ejemplo PER.';
-  if (!/^[0-9]{3}$/.test(draft.numeric.trim())) errors.numeric = 'Usa los tres dígitos ISO 3166-1, por ejemplo 604.';
+  if (!/^[A-Za-z]{2}$/.test(draft.alpha2.trim())) errors.alpha2 = T.alpha2Invalid;
+  if (!/^[A-Za-z]{3}$/.test(draft.alpha3.trim())) errors.alpha3 = T.alpha3Invalid;
+  if (!/^[0-9]{3}$/.test(draft.numeric.trim())) errors.numeric = T.numericInvalid;
   if (draft.officialName.trim().length < 1 || draft.officialName.trim().length > 200) {
-    errors.officialName = 'El nombre oficial admite de 1 a 200 caracteres.';
+    errors.officialName = T.nameLength;
   }
   return errors;
 }
@@ -89,7 +90,7 @@ async function saveCountry({
   await queryClient.invalidateQueries({ queryKey: ['mdm', session.role, 'geo', 'countries'] });
   await queryClient.invalidateQueries({ queryKey: ['mdm', session.role, 'geo', 'places'] });
   await queryClient.invalidateQueries({ queryKey: ['mdm', session.role, 'geo', 'place-parents'] });
-  snackbar.show({ text: `País «${request.officialName}» registrado.` });
+  snackbar.show({ text: T.registered(request.officialName) });
   onClose();
   await navigate(countryPath(request.alpha2));
   return { kind: 'idle' };
@@ -141,9 +142,9 @@ export function NewCountrySheet({ onClose }: { readonly onClose: () => void }) {
 
   return (
     <FormSheet
-      title="Nuevo país"
+      title={T.title}
       formId={formId}
-      submitLabel="Registrar país"
+      submitLabel={T.submit}
       onSubmit={submit.submit}
       pending={submit.pending}
       disabled={sources.isLoading || sources.isError || !hasIsoSource}
@@ -154,10 +155,10 @@ export function NewCountrySheet({ onClose }: { readonly onClose: () => void }) {
           <WriteNotice state={submit.state} />
           <ErrorSummary errors={submit.state.kind === 'invalid' ? summary : []} attempt={submit.state.kind === 'invalid' ? submit.state.attempt : 0} />
           {sources.isError ? (
-            <LoadError subject="las fuentes de datos" error={sources.error} onRetry={() => void sources.refetch()} />
+            <LoadError subject={T.sourcesSubject} error={sources.error} onRetry={() => void sources.refetch()} />
           ) : null}
           {sources.isSuccess && !hasIsoSource ? (
-            <p role="alert" className="text-body-small text-error">No está configurada la fuente ISO necesaria para registrar países.</p>
+            <p role="alert" className="text-body-small text-error">{T.noIsoSource}</p>
           ) : null}
           <p className="text-body-small text-on-surface-variant">
             La escalera territorial es opcional. Puedes declararla después desde la ficha del país.
@@ -165,10 +166,10 @@ export function NewCountrySheet({ onClose }: { readonly onClose: () => void }) {
         </>
       }
     >
-      <TextField label="Nombre oficial" required fieldId={idOf('officialName')} value={draft.officialName} maxLength={200} error={errors.officialName} onChange={(event) => update('officialName', event.target.value)} data-autofocus />
-      <TextField label="ISO alfa-2" required fieldId={idOf('alpha2')} value={draft.alpha2} maxLength={2} error={errors.alpha2} help="Dos letras, por ejemplo PE." onChange={(event) => update('alpha2', event.target.value)} />
-      <TextField label="ISO alfa-3" required fieldId={idOf('alpha3')} value={draft.alpha3} maxLength={3} error={errors.alpha3} help="Tres letras, por ejemplo PER." onChange={(event) => update('alpha3', event.target.value)} />
-      <TextField label="ISO numérico" required fieldId={idOf('numeric')} value={draft.numeric} maxLength={3} error={errors.numeric} help="Tres dígitos, por ejemplo 604." onChange={(event) => update('numeric', event.target.value)} />
+      <TextField label={T.officialName} required fieldId={idOf('officialName')} value={draft.officialName} maxLength={200} error={errors.officialName} onChange={(event) => update('officialName', event.target.value)} data-autofocus />
+      <TextField label={T.alpha2} required fieldId={idOf('alpha2')} value={draft.alpha2} maxLength={2} error={errors.alpha2} help={T.alpha2Help} onChange={(event) => update('alpha2', event.target.value)} />
+      <TextField label={T.alpha3} required fieldId={idOf('alpha3')} value={draft.alpha3} maxLength={3} error={errors.alpha3} help={T.alpha3Help} onChange={(event) => update('alpha3', event.target.value)} />
+      <TextField label={T.numeric} required fieldId={idOf('numeric')} value={draft.numeric} maxLength={3} error={errors.numeric} help={T.numericHelp} onChange={(event) => update('numeric', event.target.value)} />
     </FormSheet>
   );
 }

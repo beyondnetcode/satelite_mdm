@@ -8,6 +8,7 @@ import {
   type CreateRoleTypeRequest,
   type PartyRoleType,
   type PartyType,
+  type RoleNature,
   type RoleTypeInput,
 } from '@mdm/contracts';
 
@@ -24,6 +25,8 @@ export interface RoleTypeDraft {
   readonly organization: boolean;
   readonly person: boolean;
   readonly requiresFiscalIdentifier: boolean;
+  /** Papel estable o función en una operación (D-074). */
+  readonly nature: RoleNature;
 }
 
 /** Campos con error, en el orden del formulario (el del resumen de errores). */
@@ -42,11 +45,11 @@ export type RoleTypeIssue =
 
 export type RoleTypeIssues = Partial<Record<RoleTypeField, RoleTypeIssue>>;
 
-const DRAFT_KEYS = ['code', 'name', 'description', 'unEdifact3035Code', 'organization', 'person', 'requiresFiscalIdentifier'] as const;
+const DRAFT_KEYS = ['code', 'name', 'description', 'unEdifact3035Code', 'organization', 'person', 'requiresFiscalIdentifier', 'nature'] as const;
 
 /** Un tipo nuevo nace admitido para organizaciones, que es lo único que hoy se registra (G-534). */
 export function emptyRoleTypeDraft(): RoleTypeDraft {
-  return { code: '', name: '', description: '', unEdifact3035Code: '', organization: true, person: false, requiresFiscalIdentifier: false };
+  return { code: '', name: '', description: '', unEdifact3035Code: '', organization: true, person: false, requiresFiscalIdentifier: false, nature: 'STANDING' };
 }
 
 export function draftFromRoleType(type: PartyRoleType): RoleTypeDraft {
@@ -58,6 +61,7 @@ export function draftFromRoleType(type: PartyRoleType): RoleTypeDraft {
     organization: type.allowedPartyTypes.includes('ORGANIZATION'),
     person: type.allowedPartyTypes.includes('PERSON'),
     requiresFiscalIdentifier: type.requiresFiscalIdentifier,
+    nature: type.nature,
   };
 }
 
@@ -97,7 +101,8 @@ export function validateRoleTypeDraft(draft: RoleTypeDraft, rules: RoleTypeRules
   return Object.fromEntries(Object.entries(issues).filter(([, issue]) => issue !== undefined));
 }
 
-export function toRoleTypeInput(draft: RoleTypeDraft): RoleTypeInput {
+/** `savedNature`: la guardada (en el alta, la de omisión). La naturaleza solo viaja si cambia: un servidor anterior a 0.33.0 no la admite. */
+export function toRoleTypeInput(draft: RoleTypeDraft, savedNature: RoleNature = 'STANDING'): RoleTypeInput {
   const allowed: PartyType[] = [];
   if (draft.organization) allowed.push('ORGANIZATION');
   if (draft.person) allowed.push('PERSON');
@@ -108,6 +113,7 @@ export function toRoleTypeInput(draft: RoleTypeDraft): RoleTypeInput {
     unEdifact3035Code: normalizeEdifact3035Code(draft.unEdifact3035Code),
     allowedPartyTypes: allowed,
     requiresFiscalIdentifier: draft.requiresFiscalIdentifier,
+    ...(draft.nature === savedNature ? {} : { nature: draft.nature }),
   };
 }
 

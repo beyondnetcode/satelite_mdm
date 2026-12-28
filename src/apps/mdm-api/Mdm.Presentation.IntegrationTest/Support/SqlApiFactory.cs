@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Mdm.Application.Locations.Abstractions;
 using Mdm.Infrastructure;
 using Mdm.Infrastructure.Persistence;
 using Microsoft.Extensions.Configuration;
@@ -29,6 +30,7 @@ public sealed class SqlApiFactory(string connectionString, TestJwtIssuer issuer)
                 // Toda la colección E2E comparte sujeto y tenant: el cupo de producción la cortaría con 429.
                 ["HttpHardening:PermitsPerMinute"] = "100000",
                 ["HttpHardening:CreatePermitsPerMinute"] = "100000",
+                ["HttpHardening:GeocodePermitsPerMinute"] = "100000",
             }));
         builder.ConfigureTestServices(services =>
         {
@@ -42,6 +44,9 @@ public sealed class SqlApiFactory(string connectionString, TestJwtIssuer issuer)
                 sql.MigrationsAssembly(DependencyInjection.MigrationsAssembly);
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", MdmDbContext.Schema);
             }));
+
+            services.RemoveAll<IGeocoder>();
+            services.AddSingleton<IGeocoder>(FakeGeocodingServer.CreateGeocoder());
 
             services.RemoveAll<IConfigurationManager<JsonWebKeySet>>();
             services.AddSingleton(issuer.CreateJwksManager());

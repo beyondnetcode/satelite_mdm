@@ -1,5 +1,6 @@
 import { Icon } from '@suite/ui';
 import { useId, useState } from 'react';
+import { COMMON_TEXTS } from './common-texts.ts';
 
 /** Ayuda de una sección: qué es en una frase y, a demanda, cómo se usa. */
 export interface SectionHelpText {
@@ -27,7 +28,7 @@ export function SectionHelp({ help }: { readonly help: SectionHelpText }) {
             onClick={() => setOpen((value) => !value)}
             className="state-layer target-48 inline-flex items-center gap-1 rounded-full px-2 text-label-large text-primary"
           >
-            {open ? 'Menos información' : 'Más información'}
+            {open ? COMMON_TEXTS.lessInfo : COMMON_TEXTS.moreInfo}
             <Icon name={open ? 'expand_less' : 'expand_more'} className="size-4.5" />
           </button>
         )}

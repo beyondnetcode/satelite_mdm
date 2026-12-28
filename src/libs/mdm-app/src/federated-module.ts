@@ -2,6 +2,7 @@ import type { FederatedSystemModule } from '@suite/contracts';
 import { MDM_DESCRIPTOR } from './domain/mdm-descriptor.ts';
 import MdmEntry from './mdm-entry.tsx';
 import { MDM_BFF_BASE, MDM_ROUTE_ROOTS } from './presentation/mdm-roots.ts';
+import { localizedRoleLabel } from './presentation/role-label.ts';
 
 /**
  * MDM como módulo de un remote de Module Federation (ADR-0246 D2, PLAN-MFE-001 F3). A diferencia de `mdmModule`,
@@ -13,5 +14,5 @@ import { MDM_BFF_BASE, MDM_ROUTE_ROOTS } from './presentation/mdm-roots.ts';
  * MDM en su propio chunk perezoso.
  */
 export function mdmFederatedModule(contractVersion: string): FederatedSystemModule {
-  return { ...MDM_DESCRIPTOR, routeRoots: MDM_ROUTE_ROOTS, Entry: MdmEntry, contractVersion, bffBase: MDM_BFF_BASE };
+  return { ...MDM_DESCRIPTOR, roleLabel: localizedRoleLabel, routeRoots: MDM_ROUTE_ROOTS, Entry: MdmEntry, contractVersion, bffBase: MDM_BFF_BASE };
 }

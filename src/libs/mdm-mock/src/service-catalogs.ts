@@ -1,4 +1,4 @@
-import type { DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure } from '@mdm/contracts';
+import type { DetractionCode, MeasurementSystem, ServiceCatalogEntry, TaxAffectationType, UnitDimension, UnitMeasure, UnitOfMeasure } from '@mdm/contracts';
 
 /*
  * CATÁLOGOS DEL MAESTRO DE SERVICIOS (SC-01 a SC-05, API-MDM-004 §3.8). Fuentes oficiales consultadas el 2026-10-27
@@ -34,23 +34,37 @@ export const SERVICE_CATEGORIES: readonly ServiceCatalogEntry[] = [
 /** `[UN/ECE Rec. 20, SUNAT catálogo 03]`. */
 type UnitCodes = readonly [string | null, string | null];
 
-function unit(code: string, name: string, [unEce20Code, sunatCode]: UnitCodes, isActive = true): UnitOfMeasure {
-  return { ...entry(code, name, isActive), unEce20Code, sunatCode };
+function unit(code: string, name: string, [unEce20Code, sunatCode]: UnitCodes, measure: UnitMeasure): UnitOfMeasure {
+  return { ...entry(code, name), unEce20Code, sunatCode, ...measure };
 }
+
+/** Lo que vale una unidad en la de referencia de su magnitud (D-068): `KGM`, `MTR`, `MTQ` o `SEC`. */
+const measured = (dimension: UnitDimension, referenceUnEce20Code: string, factor: string, measurementSystem: MeasurementSystem | null): UnitMeasure => ({
+  dimension,
+  measurementSystem,
+  conversion: { referenceUnEce20Code, factor },
+});
+const counted: UnitMeasure = { dimension: 'count', measurementSystem: null, conversion: null };
 
 /**
  * SC-02 (`SU-SRV-05`): el catálogo 03 de SUNAT es la Rec. 20, así que el código SUNAT es el mismo salvo «Servicio»,
  * que en el comprobante suele ir como `ZZ`. «Contenedor» no tiene código propio en la Rec. 20 (supuesto del modelo).
+ * Las imperiales (D-068) van sin código SUNAT: no se verificó contra el catálogo 03. Sus factores son exactos por definición
+ * (libra y yarda internacionales de 1959).
  */
 export const UNITS_OF_MEASURE: readonly UnitOfMeasure[] = [
-  unit('SERVICE', 'Servicio', ['E48', 'ZZ']),
-  unit('CONTAINER', 'Contenedor', [null, null]),
-  unit('TRIP', 'Viaje', ['E54', 'E54']),
-  unit('TONNE', 'Tonelada', ['TNE', 'TNE']),
-  unit('DAY', 'Día', ['DAY', 'DAY']),
-  unit('CUBIC_METER', 'Metro cúbico', ['MTQ', 'MTQ']),
-  unit('HOUR', 'Hora', ['HUR', 'HUR']),
-  unit('PALLET', 'Paleta', ['PX', 'PX'], false),
+  unit('SERVICE', 'Servicio', ['E48', 'ZZ'], counted),
+  unit('CONTAINER', 'Contenedor', [null, null], counted),
+  unit('TRIP', 'Viaje', ['E54', 'E54'], counted),
+  unit('TONNE', 'Tonelada', ['TNE', 'TNE'], measured('mass', 'KGM', '1000', 'metric')),
+  unit('POUND', 'Libra', ['LBR', null], measured('mass', 'KGM', '0.45359237', 'imperial')),
+  unit('DAY', 'Día', ['DAY', 'DAY'], measured('time', 'SEC', '86400', null)),
+  unit('CUBIC_METER', 'Metro cúbico', ['MTQ', 'MTQ'], measured('volume', 'MTQ', '1', 'metric')),
+  unit('CUBIC_FOOT', 'Pie cúbico', ['FTQ', null], measured('volume', 'MTQ', '0.028316846592', 'imperial')),
+  unit('KILOMETER', 'Kilómetro', ['KMT', null], measured('length', 'MTR', '1000', 'metric')),
+  unit('MILE', 'Milla', ['SMI', null], measured('length', 'MTR', '1609.344', 'imperial')),
+  unit('HOUR', 'Hora', ['HUR', 'HUR'], measured('time', 'SEC', '3600', null)),
+  { ...unit('PALLET', 'Paleta', ['PX', 'PX'], counted), isActive: false },
 ];
 
 /**

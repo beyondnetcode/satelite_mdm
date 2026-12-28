@@ -27,5 +27,5 @@ export async function readAllAffected(gateway: MdmGateway, code: string, draft: 
     if (!read.hasMore || read.nextCursor === null) return items;
     cursor = read.nextCursor;
   }
-  throw new Error('La lista de organizaciones afectadas supera el tope de la descarga.');
+  throw new Error('La lista de socios de negocio afectados supera el tope de la descarga.');
 }

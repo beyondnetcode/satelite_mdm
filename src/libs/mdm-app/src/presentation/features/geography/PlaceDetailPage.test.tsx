@@ -62,13 +62,13 @@ function problem(status: number, code: string): MdmProblemError {
 }
 
 describe('P-25: sedes que usan este lugar', () => {
-  it('lista las sedes del lugar y de sus descendientes, con enlace a la organización y el lugar exacto', async () => {
+  it('lista las sedes del lugar y de sus descendientes, con enlace al socio de negocio y el lugar exacto', async () => {
     const { store, party, establishment, place, department } = seeded();
     renderMdm({ path: placeUrl(department.id), role: 'CONSULTOR', store });
 
     const panel = await screen.findByRole('region', { name: 'Sedes que usan este lugar' });
     const links = await within(panel).findAllByRole('link', { name: establishment.name });
-    expect(links.map((link) => link.getAttribute('href'))).toContain(`/mdm/organizaciones/${party.id}?seccion=establecimientos`);
+    expect(links.map((link) => link.getAttribute('href'))).toContain(`/mdm/socios-de-negocio/${party.id}?seccion=establecimientos`);
     if (place.id !== department.id) expect(within(panel).getAllByText(new RegExp(place.officialName)).length).toBeGreaterThan(0);
   });
 
@@ -96,7 +96,7 @@ describe('P-25: sedes que usan este lugar', () => {
     await waitFor(() => expect(within(panel).getAllByRole('listitem').length).toBeGreaterThan(1));
   });
 
-  it('un lugar sin sedes dice que se puede corregir o desactivar sin afectar a organizaciones', async () => {
+  it('un lugar sin sedes dice que se puede corregir o desactivar sin afectar a socios de negocio', async () => {
     const { store } = seeded();
     const empty = [...store.geoPlaces.values()].find((place) => place.type === 'AdministrativeDivision' && place.level === 3 && ![...store.parties.values()].some((party) => party.establishments.some((item) => item.address.geoPlaceId === place.id)));
     if (empty === undefined) throw new Error('La semilla debe traer un distrito sin sedes');

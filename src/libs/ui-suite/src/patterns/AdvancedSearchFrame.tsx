@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Button } from '../Button.tsx';
 import { ModalDialog } from '../ModalDialog.tsx';
+import { localized } from '../i18n.tsx';
 
 /** Textos fijos del marco; los de «Buscar» y «Restablecer» los da cada pantalla. */
-export const ADVANCED_SEARCH_TEXTS = {
-  cancel: 'Cancelar',
-} as const;
+export const ADVANCED_SEARCH_TEXTS = localized({
+  es: { cancel: 'Cancelar' },
+  en: { cancel: 'Cancel' },
+});
 
 interface Props {
   readonly open: boolean;

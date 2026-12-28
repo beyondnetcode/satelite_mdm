@@ -17,16 +17,34 @@ public sealed class AuthorizationScopeSettings
 
     public string Lifecycle { get; set; } = string.Empty;
 
-    /// <summary>Scope exigido por la política, o <c>null</c> si la política no exige scope.</summary>
-    public string? ScopeFor(string policy) => policy switch
-    {
-        MdmPolicies.Read => Read,
-        MdmPolicies.Create => Create,
-        MdmPolicies.Update => Update,
-        MdmPolicies.Lifecycle => Lifecycle,
-        _ => null,
-    };
+    public string GeographyRead { get; set; } = string.Empty;
 
-    public bool IsValid() =>
-        new[] { Read, Create, Update, Lifecycle }.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
+    public string GeographyMaintain { get; set; } = string.Empty;
+
+    public string GeographyApprove { get; set; } = string.Empty;
+
+    public string RegionalRead { get; set; } = string.Empty;
+
+    public string RegionalApprove { get; set; } = string.Empty;
+
+    public string ServicesRead { get; set; } = string.Empty;
+
+    /// <summary>Scope exigido por la política, o <c>null</c> si la política no exige scope.</summary>
+    public string? ScopeFor(string policy) => ByPolicy().GetValueOrDefault(policy);
+
+    public bool IsValid() => ByPolicy().Values.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
+
+    private Dictionary<string, string> ByPolicy() => new(StringComparer.Ordinal)
+    {
+        [MdmPolicies.Read] = Read,
+        [MdmPolicies.Create] = Create,
+        [MdmPolicies.Update] = Update,
+        [MdmPolicies.Lifecycle] = Lifecycle,
+        [MdmPolicies.GeographyRead] = GeographyRead,
+        [MdmPolicies.GeographyMaintain] = GeographyMaintain,
+        [MdmPolicies.GeographyApprove] = GeographyApprove,
+        [MdmPolicies.RegionalRead] = RegionalRead,
+        [MdmPolicies.RegionalApprove] = RegionalApprove,
+        [MdmPolicies.ServicesRead] = ServicesRead,
+    };
 }

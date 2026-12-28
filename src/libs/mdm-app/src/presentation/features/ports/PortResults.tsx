@@ -171,7 +171,7 @@ export function PortResults({ search, size, onClear }: ResultsProps) {
   const summary = T.shown(rows.length, result.hasNextPage);
   return (
     <div className="flex flex-col gap-3">
-      {result.isFetching && <LoadingBar subject="Cargando puertos" />}
+      {result.isFetching && <LoadingBar subject={T.loadingPorts} />}
       {rows.length === 0 ? (
         <EmptyState icon="search" title={T.none} action={<Button variant="outlined" onClick={onClear}>{T.clearFilters}</Button>} />
       ) : size === 'compact' ? (

@@ -47,8 +47,8 @@ interface Props {
   readonly search: OrganizationSearch;
   readonly schemes: readonly IdentifierScheme[];
   readonly roleOptions: readonly ChoiceOption[];
-  /** Unidades de negocio del catálogo (C-27), también las desactivadas: una empresa puede conservar una (DA-09). */
-  readonly businessUnitOptions: readonly ChoiceOption[];
+  /** Unidades de negocio del catálogo (C-27), también las desactivadas: una empresa puede conservar una (DA-09). `null`: no se filtra por ellas. */
+  readonly businessUnitOptions: readonly ChoiceOption[] | null;
   readonly onApply: (change: SearchOptionsChange) => void;
 }
 
@@ -155,14 +155,16 @@ export function SearchOptionsDialog({ open, onClose, compact, focusIdentifier, s
             className="medium:flex-1"
           />
         </div>
-        <MultiMasterDataField
-          label={T.businessUnitFilter}
-          options={businessUnitOptions}
-          selection={draft.businessUnitCodes}
-          help={T.businessUnitFilterHelp}
-          emptyText={T.anyBusinessUnit}
-          onValueChange={(businessUnitCodes) => setDraft({ ...draft, businessUnitCodes })}
-        />
+        {businessUnitOptions !== null && (
+          <MultiMasterDataField
+            label={T.businessUnitFilter}
+            options={businessUnitOptions}
+            selection={draft.businessUnitCodes}
+            help={T.businessUnitFilterHelp}
+            emptyText={T.anyBusinessUnit}
+            onValueChange={(businessUnitCodes) => setDraft({ ...draft, businessUnitCodes })}
+          />
+        )}
       </form>
     </AdvancedSearchFrame>
   );

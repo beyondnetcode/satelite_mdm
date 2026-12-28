@@ -1,0 +1,182 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using FluentAssertions;
+using Mdm.Presentation.IntegrationTest.Support;
+
+namespace Mdm.Presentation.IntegrationTest.EndToEnd;
+
+/// <summary>IM-01 a IM-07 y TL-01, TL-03 y TL-07 de extremo a extremo: el archivo se sube, otra persona lo revisa y los puertos se consultan.</summary>
+[Collection(MdmApiCollection.Name)]
+public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixture)
+{
+    private const string ImportsUrl = "/api/v1/geo/imports";
+    private const string TradeUrl = "/api/v1/geo/trade-locations";
+    private const string InternalUrl = "/api/v1/internal/trade-locations/";
+
+    private static readonly object Metadata = new { sourceCode = "UNECE", sourceVersion = "2026-1", dataCutoffDate = "2026-06-01", format = "UNLOCODE_CSV" };
+
+    private string TokenOf(string subject) => Fixture.Issue(new TokenSpec { Subject = subject, TenantClaim = TestJwtIssuer.InternalTenant.ToString() });
+
+    private Call Get(string url) => new(HttpMethod.Get, url) { Token = TokenOf("ana") };
+
+    private async Task<HttpResponseMessage> UploadAsync(byte[] content, object? metadata, string fileName = "unlocode.csv")
+    {
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(content), "file", fileName } };
+        if (metadata is not null)
+        {
+            form.Add(JsonContent.Create(metadata), "metadata");
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(ImportsUrl, UriKind.Relative)) { Content = form };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TokenOf("ana"));
+        return await Client.SendAsync(request, Ct);
+    }
+
+    private async Task<(JsonElement Body, long Version)> WaitForAsync(string url, params string[] statuses)
+    {
+        for (var i = 0; i < 100; i++)
+        {
+            using var response = await SendAsync(Get(url));
+            var body = await JsonOf(response);
+            if (statuses.Contains(body.GetProperty("status").GetString()))
+            {
+                return (body, VersionOf(response));
+            }
+
+            await Task.Delay(200, Ct);
+        }
+
+        throw new TimeoutException($"{url} no llegó a {string.Join(" ni a ", statuses)}.");
+    }
+
+#pragma warning disable S107 // Una petición con su versión, su cuerpo y quién la hace.
+    private Task<HttpResponseMessage> ReviewAsync(string url, long version, object? body = null, string subject = "bruno") =>
+#pragma warning restore S107
+        SendAsync(new Call(HttpMethod.Post, url) { Token = TokenOf(subject), IfMatch = Quote(version), Body = body });
+
+    private async Task<string> ImportAsync(string csv)
+    {
+        using var uploaded = await UploadAsync(Encoding.UTF8.GetBytes(csv), Metadata);
+        uploaded.StatusCode.Should().Be(HttpStatusCode.Accepted, await uploaded.Content.ReadAsStringAsync(Ct));
+        return uploaded.Headers.Location!.ToString();
+    }
+
+    [Fact]
+    public async Task Un_archivo_se_sube_se_revisa_por_otra_persona_y_sus_puertos_quedan_publicados()
+    {
+        RequireApi();
+        var url = await ImportAsync(",EC,GYE,Guayaquil,Guayaquil,G,AI,1--4----,0401,,0210S 07950W,\n,EC,TUL,Tulcan,Tulcan,C,AI,-------B,0401,,,\n");
+        var (batch, version) = await WaitForAsync(url, "ReadyForReview");
+        batch.GetProperty("counts").GetProperty("added").GetInt32().Should().Be(2);
+
+        using var unchanged = await SendAsync(Get(url) with { IfNoneMatch = Quote(version) });
+        unchanged.StatusCode.Should().Be(HttpStatusCode.NotModified);
+        using var own = await ReviewAsync(url + "/approve", version, subject: "ana");
+        await ShouldBeProblemAsync(own, HttpStatusCode.Conflict, "geo.import.same_actor");
+        using var old = await ReviewAsync(url + "/approve", version - 1);
+        old.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        using var approved = await ReviewAsync(url + "/approve", version, new { reason = "Revisado" });
+        approved.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await WaitForAsync(url, "Applied")).Body.GetProperty("decidedBy").GetString().Should().Be("bruno");
+
+        using var list = await SendAsync(Get(TradeUrl + "?countryCode=EC&function=SEAPORT&usableInTradeDocuments=true"));
+        var port = (await JsonOf(list)).GetProperty("items").EnumerateArray().Should().ContainSingle().Subject;
+        port.GetProperty("tradeLocation").GetProperty("unLocode").GetString().Should().Be("ECGYE");
+        using var detail = await SendAsync(Get($"{TradeUrl}/{port.GetProperty("id").GetGuid()}"));
+        (await JsonOf(detail)).GetProperty("tradeLocation").GetProperty("functions").GetArrayLength().Should().Be(2);
+        using var byCode = await SendAsync(Get(InternalUrl + "ecgye"));
+        byCode.Headers.CacheControl!.ToString().Should().Contain("must-revalidate").And.Contain("private");
+        using var again = await SendAsync(Get(InternalUrl + "ECGYE") with { IfNoneMatch = Quote(VersionOf(byCode)) });
+        again.StatusCode.Should().Be(HttpStatusCode.NotModified);
+        using var full = await SendAsync(Get($"/api/v1/geo/places/{port.GetProperty("id").GetGuid()}?view=full"));
+        (await JsonOf(full)).GetProperty("geoReference").GetProperty("precision").GetString().Should().Be("Locality");
+        using var border = await SendAsync(Get(InternalUrl + "ECTUL"));
+        (await JsonOf(border)).GetProperty("tradeLocation").GetProperty("usableInTradeDocuments").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Una_diferencia_que_pide_decision_bloquea_la_aprobacion_hasta_decidirla()
+    {
+        RequireApi();
+        var first = await ImportAsync(",BR,SSZ,Santos,Santos,SP,AI,1-------,0401,,,\n");
+        var ready = await WaitForAsync(first, "ReadyForReview");
+        (await ReviewAsync(first + "/approve", ready.Version)).Dispose();
+        await WaitForAsync(first, "Applied");
+        var url = await ImportAsync(",BR,SSZ,Puerto de Santos,Puerto de Santos,SP,AI,1-------,0401,,,\n");
+        var (batch, version) = await WaitForAsync(url, "ReadyForReview");
+        batch.GetProperty("counts").GetProperty("pendingDecisions").GetInt32().Should().Be(1);
+
+        using var early = await ReviewAsync(url + "/approve", version);
+        await ShouldBeProblemAsync(early, HttpStatusCode.Conflict, "geo.import.not_reviewed");
+        using var listed = await SendAsync(Get(url + "/diffs?kind=Changed&requiresDecision=true"));
+        var diff = (await JsonOf(listed)).GetProperty("items").EnumerateArray().Single();
+        diff.GetProperty("before").GetProperty("officialName").GetString().Should().Be("Santos");
+        using var unknown = await ReviewAsync(url + "/diff-decisions", version, new { decisions = new[] { new { diffId = Guid.NewGuid(), decision = "Accept" } } });
+        await ShouldBeProblemAsync(unknown, HttpStatusCode.UnprocessableEntity, "geo.import.diff_not_found");
+        using var decided = await ReviewAsync(url + "/diff-decisions", version, new { decisions = new[] { new { diffId = diff.GetProperty("id").GetGuid(), decision = "Exclude" } } });
+        decided.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var noReason = await ReviewAsync(url + "/reject", VersionOf(decided));
+        await ShouldBeProblemAsync(noReason, HttpStatusCode.BadRequest, "validation.failed");
+        using var approved = await ReviewAsync(url + "/approve", VersionOf(decided));
+        approved.StatusCode.Should().Be(HttpStatusCode.Accepted);
+
+        await WaitForAsync(url, "Applied");
+        using var port = await SendAsync(Get(InternalUrl + "BRSSZ"));
+        (await JsonOf(port)).GetProperty("officialName").GetString().Should().Be("Santos", "la diferencia se excluyó");
+    }
+
+    [Fact]
+    public async Task Una_subida_que_no_se_puede_leer_se_rechaza_con_su_motivo()
+    {
+        RequireApi();
+        var csv = Encoding.UTF8.GetBytes(",PY,ASU,Asuncion,Asuncion,,AI,1,,,,\n");
+
+        using var noMetadata = await UploadAsync(csv, null);
+        await ShouldBeProblemAsync(noMetadata, HttpStatusCode.BadRequest, "validation.failed");
+        using var empty = await UploadAsync([], Metadata);
+        await ShouldBeProblemAsync(empty, HttpStatusCode.BadRequest, "validation.failed");
+        using var excel = await UploadAsync(csv, Metadata, "unlocode.xlsx");
+        excel.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        using var other = await UploadAsync(Encoding.UTF8.GetBytes("hola"), Metadata);
+        await ShouldBeProblemAsync(other, HttpStatusCode.UnprocessableEntity, "geo.import.file_unsupported");
+        using var json = await SendAsync(new Call(HttpMethod.Post, ImportsUrl) { Token = TokenOf("ana"), Body = new { } });
+        json.StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+        (await UploadAsync(csv, Metadata)).Dispose();
+        using var twice = await UploadAsync(csv, Metadata);
+        await ShouldBeProblemAsync(twice, HttpStatusCode.Conflict, "geo.import.duplicate_file");
+    }
+
+    [Fact]
+    public async Task Un_archivo_de_mas_de_un_mega_se_admite_solo_al_importar_y_hasta_50()
+    {
+        RequireApi();
+        var padding = Encoding.UTF8.GetBytes(",BO,LPB,La Paz,La Paz,L,AI,---4----,0401,,,\n" + new string('\n', 2 * 1024 * 1024));
+
+        using var accepted = await UploadAsync(padding, Metadata);
+        using var tooBig = await UploadAsync(new byte[(50 * 1024 * 1024) + 1], Metadata);
+
+        accepted.StatusCode.Should().Be(HttpStatusCode.Accepted);
+        tooBig.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+    }
+
+    [Fact]
+    public async Task Las_listas_exigen_filtro_y_un_distrito_no_es_un_lugar_de_comercio()
+    {
+        RequireApi();
+        using var lists = await SendAsync(Get(ImportsUrl));
+        await ShouldBeProblemAsync(lists, HttpStatusCode.UnprocessableEntity, "validation.filter_required");
+        using var ports = await SendAsync(Get(TradeUrl + "?uneceStatus=AI"));
+        (await JsonOf(ports)).GetProperty("requiredFilters").GetArrayLength().Should().Be(3);
+        using var place = await SendAsync(Get("/api/v1/geo/places/resolve?value=150122&scheme=UBIGEO-INEI"));
+        var district = (await JsonOf(place)).GetProperty("place").GetProperty("id").GetGuid();
+        using var detail = await SendAsync(Get($"{TradeUrl}/{district}"));
+        await ShouldBeProblemAsync(detail, HttpStatusCode.UnprocessableEntity, "geo.trade_location.not_trade_location");
+        using var malformed = await SendAsync(Get(InternalUrl + "no-es-codigo"));
+        await ShouldBeProblemAsync(malformed, HttpStatusCode.NotFound, "common.not_found");
+        using var missing = await SendAsync(Get($"{ImportsUrl}/{Guid.NewGuid()}"));
+        await ShouldBeProblemAsync(missing, HttpStatusCode.NotFound, "common.not_found");
+    }
+}

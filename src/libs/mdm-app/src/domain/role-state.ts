@@ -64,13 +64,15 @@ export interface RoleDraft {
   readonly validFrom: string;
   /** Vacío es indefinido. */
   readonly validTo: string;
+  /** Empresa del grupo para la que vale (D-074); vacío es todo el tenant. */
+  readonly companyPartyId: string;
 }
 
 export type RoleDraftField = keyof RoleDraft;
-export const ROLE_DRAFT_FIELDS: readonly RoleDraftField[] = ['roleTypeCode', 'validFrom', 'validTo'];
+export const ROLE_DRAFT_FIELDS: readonly RoleDraftField[] = ['roleTypeCode', 'companyPartyId', 'validFrom', 'validTo'];
 
 export function emptyRoleDraft(today: string): RoleDraft {
-  return { roleTypeCode: '', validFrom: today, validTo: '' };
+  return { roleTypeCode: '', validFrom: today, validTo: '', companyPartyId: '' };
 }
 
 /** Vigencia del borrador ya resuelta, o `null` si sus fechas aún no son válidas. */
@@ -80,14 +82,19 @@ function validityOf(draft: RoleDraft, today: string): { readonly validFrom: stri
   return { validFrom, validTo: draft.validTo === '' ? null : draft.validTo };
 }
 
+/** Dos roles del mismo tipo chocan si son para la misma empresa o si uno es para todo el tenant (`INV-PTY-05`, D-074). */
+function sharesScope(role: Pick<PartyRole, 'companyPartyId'>, companyPartyId: string): boolean {
+  return role.companyPartyId === null || companyPartyId === '' || role.companyPartyId === companyPartyId;
+}
+
 /**
- * Rol cargado del mismo tipo, no terminado, cuya vigencia se cruza con la del borrador (`INV-PTY-05`). Es una ayuda:
+ * Rol cargado del mismo tipo y ámbito, no terminado, cuya vigencia se cruza con la del borrador (`INV-PTY-05`). Es una ayuda:
  * lo decide el servidor, porque otra persona pudo asignar uno después de cargar la ficha (UX-MDM-001 §4.3).
  */
 export function findLoadedOverlap(draft: RoleDraft, roles: readonly PartyRole[], today: string): PartyRole | null {
   const validity = validityOf(draft, today);
   if (validity === null || draft.roleTypeCode === '') return null;
-  return roles.find((role) => role.roleTypeCode === draft.roleTypeCode && role.status !== 'Terminated' && validitiesOverlap(role, validity)) ?? null;
+  return roles.find((role) => role.roleTypeCode === draft.roleTypeCode && role.status !== 'Terminated' && sharesScope(role, draft.companyPartyId) && validitiesOverlap(role, validity)) ?? null;
 }
 
 /** Problemas locales: tipo obligatorio, fechas válidas, «hasta» ≥ «desde» y solape con los roles cargados. */
@@ -107,12 +114,13 @@ export function validateRoleDraft(draft: RoleDraft, roles: readonly PartyRole[],
   return Object.fromEntries(found.filter(([, issue]) => issue !== null));
 }
 
-/** Cuerpo de P-12: lo vacío viaja como `null` (hoy e indefinido). */
+/** Cuerpo de P-12: lo vacío viaja como `null` (hoy e indefinido). La empresa solo viaja si se eligió: un servidor anterior a 0.33.0 no la admite. */
 export function toRoleInput(draft: RoleDraft): RoleInput {
   return {
     roleTypeCode: draft.roleTypeCode,
     validFrom: draft.validFrom === '' ? null : draft.validFrom,
     validTo: draft.validTo === '' ? null : draft.validTo,
+    ...(draft.companyPartyId === '' ? {} : { companyPartyId: draft.companyPartyId }),
   };
 }
 

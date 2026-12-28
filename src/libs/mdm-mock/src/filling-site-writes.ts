@@ -37,6 +37,7 @@ import { isWithin } from './clock.ts';
 import { assertActive, checkReason, findParty, found, optionalDate, optionalText, requireDate, requireOrderedValidity, requireText, writeParty, type MockContext } from './context.ts';
 import { cursorPage } from './cursor-page.ts';
 import { conflict, filterRequired, invalid, notFound, unprocessable, unprocessableIn } from './errors.ts';
+import { isUsable } from './site-location-writes.ts';
 import type { GeoPlaceRecord } from './geo-store.ts';
 import type { EstablishmentRecord, FillingSiteRecord, FillingZoneRecord, PartyRecord } from './store.ts';
 
@@ -55,6 +56,7 @@ export function toFillingSite(record: FillingSiteRecord, today: string): Filling
   const { latitude, longitude, geofenceRadiusMeters, zones, ...rest } = record;
   return {
     ...rest,
+    locationId: record.locationId ?? null,
     isCurrent: record.status === 'Active' && isWithin(record.validFrom, record.validTo, today),
     location: latitude === null || longitude === null ? null : { latitude, longitude, geofenceRadiusMeters },
     zones: zones.toSorted((a, b) => a.code.localeCompare(b.code)).map(({ id, code, name, status, maxSimultaneousContainers, observations }) => ({ id, code, name, status, maxSimultaneousContainers, observations })),
@@ -185,6 +187,7 @@ function checkSiteShape(input: FillingSiteInput, today: string): CheckedSite {
     validFrom,
     validTo,
     ...checkLocation(input.location),
+    ...(input.locationId === undefined ? {} : { locationId: input.locationId }),
     accessReference: optionalText('accessReference', input.accessReference, FILLING_SITE_ACCESS_REFERENCE_MAX, 'access_reference'),
     maxSimultaneousContainers: optionalCapacity(input.maxSimultaneousContainers),
     acceptsReefer: input.acceptsReefer,
@@ -232,6 +235,15 @@ function checkZoneCapacities(siteCapacity: number | null, zones: ReadonlyArray<P
   if (zones.some((zone) => zone.maxSimultaneousContainers !== null && zone.maxSimultaneousContainers > siteCapacity)) unprocessable('filling_zone.capacity_exceeds_site');
 }
 
+/** Una ubicación inactiva la conserva el lugar que ya la tenía. */
+function checkRegisteredLocation(context: MockContext, input: CheckedSite, current: string | null): void {
+  const locationId = input.locationId ?? null;
+  if (locationId === null || locationId === current) return;
+  const location = context.store.siteLocations.get(locationId);
+  if (location === undefined) return unprocessable('filling_site.location_not_found');
+  if (!isUsable(location, context.clock.today())) unprocessable('filling_site.location_not_usable');
+}
+
 function assertOpen(establishment: EstablishmentRecord): void {
   if (establishment.isClosed) conflict('filling_site.establishment_closed');
 }
@@ -254,6 +266,7 @@ export function openFillingSite(context: MockContext, { partyId, establishmentId
     validate: () => {
       checkKind(context, input.kindCode, null);
       checkDangerousGoods(context, input, []);
+      checkRegisteredLocation(context, input, null);
     },
     apply: (party) => {
       assertActive(party);
@@ -289,6 +302,7 @@ export function changeFillingSite(context: MockContext, ref: FillingSiteRef, req
       const site = siteOf(context, party, ref);
       checkKind(context, input.kindCode, site.kindCode);
       checkDangerousGoods(context, input, site.acceptedDangerousGoodsCodes);
+      checkRegisteredLocation(context, input, site.locationId ?? null);
       checkZoneCapacities(input.maxSimultaneousContainers, site.zones.filter((zone) => zone.status === 'Active'));
     },
     apply: (party) => {

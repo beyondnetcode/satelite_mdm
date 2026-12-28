@@ -130,7 +130,7 @@ export function IdentifierFields({
         label={T.country}
         required
         options={countries}
-        emptyText={countries.length === 0 ? T.noCountries : 'Seleccionar'}
+        emptyText={countries.length === 0 ? T.noCountries : T.select}
         value={draft.countryCode}
         error={errors.countryCode}
         onChange={(event) => onChange({ countryCode: event.target.value, schemeCode: '' }, 'countryCode')}
@@ -140,7 +140,7 @@ export function IdentifierFields({
         label={T.scheme}
         required
         options={countrySchemes}
-        emptyText={draft.countryCode !== '' && countrySchemes.length === 0 ? T.noSchemes : 'Seleccionar'}
+        emptyText={draft.countryCode !== '' && countrySchemes.length === 0 ? T.noSchemes : T.select}
         value={draft.schemeCode}
         error={errors.schemeCode}
         onChange={(event) => onChange({ schemeCode: event.target.value }, 'schemeCode')}

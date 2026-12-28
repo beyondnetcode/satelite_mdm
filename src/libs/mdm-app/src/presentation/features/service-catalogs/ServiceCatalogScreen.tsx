@@ -15,6 +15,7 @@ import {
   useDocumentTitle,
   useSnackbar,
   useWindowSizeClass,
+  intlLocale,
   viewPreferenceKey,
   type CollectionColumn,
   type MenuItem,
@@ -26,9 +27,10 @@ import { useCallback, useRef, useState } from 'react';
 import type { ServiceCatalogCache } from '../../../application/service-catalog-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { toggleOf, type ServiceCatalogItem, type ServiceCatalogKind, type ServiceCatalogToggle } from '../../../domain/service-catalog-form.ts';
+import { equivalenceOf } from '../../../domain/unit-measure.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
-import { LOCAL_SEARCH_LABEL, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
+import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
 import { SectionToolbar } from '../../common/SectionToolbar.tsx';
 import { MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
 import { ServiceCatalogDialog } from './ServiceCatalogDialog.tsx';
@@ -55,7 +57,14 @@ function unitCodes(item: ServiceCatalogItem): { readonly unEce20Code: string | n
   return 'unEce20Code' in item ? { unEce20Code: item.unEce20Code, sunatCode: item.sunatCode } : null;
 }
 
-const TOGGLE_LABEL: Readonly<Record<ServiceCatalogToggle, string>> = { activate: C.activate, deactivate: C.deactivate };
+/** «0,45359237 kg · Imperial»: a cuánto equivale la unidad y de qué sistema es (D-068); `null` en una categoría. */
+function unitEquivalence(item: ServiceCatalogItem): string | null {
+  if (!('conversion' in item)) return null;
+  const system = item.measurementSystem === null ? null : STATE.systems[item.measurementSystem];
+  return [equivalenceOf(item, intlLocale()), system].filter((part) => part !== null).join(' · ') || STATE.noEquivalence;
+}
+
+const toggleLabel = (): Readonly<Record<ServiceCatalogToggle, string>> => ({ activate: C.activate, deactivate: C.deactivate });
 
 interface RowProps<T> {
   readonly kind: ServiceCatalogKind;
@@ -80,7 +89,7 @@ function RowMenu<T extends ServiceCatalogItem>({ item, kind, texts, onCommand }:
   const toggle = toggleOf(item);
   const items: MenuItem[] = [
     { id: 'edit', label: C.edit, onSelect: () => onCommand('edit', item) },
-    { id: toggle, label: TOGGLE_LABEL[toggle], onSelect: () => onCommand(toggle, item) },
+    { id: toggle, label: toggleLabel()[toggle], onSelect: () => onCommand(toggle, item) },
   ];
   return (
     <div data-service-catalog-menu={`${kind}:${item.code}`}>
@@ -113,6 +122,7 @@ function ServiceCatalogTable<T extends ServiceCatalogItem>({
     { id: 'name', label: COLUMNS.name, primary: true, render: (item) => item.name },
     ...(units
       ? [
+          { id: 'equivalence', label: COLUMNS.equivalence, cellClassName: 'whitespace-nowrap', render: (item: T) => unitEquivalence(item) },
           { id: 'unEce20Code', label: COLUMNS.unEce20Code, cellClassName: 'whitespace-nowrap', render: (item: T) => unitCodes(item)?.unEce20Code ?? C.noCode },
           { id: 'sunatCode', label: COLUMNS.sunatCode, cellClassName: 'whitespace-nowrap', render: (item: T) => unitCodes(item)?.sunatCode ?? C.noCode },
         ]
@@ -153,7 +163,7 @@ function ServiceCatalogCards<T extends ServiceCatalogItem>({ items, kind, texts,
               </span>
               {codes !== null && (
                 <span className="text-body-medium text-on-surface-variant">
-                  {`${COLUMNS.unEce20Code} ${codes.unEce20Code ?? C.noCode} · ${COLUMNS.sunatCode} ${codes.sunatCode ?? C.noCode}`}
+                  {`${COLUMNS.equivalence} ${unitEquivalence(item) ?? STATE.noEquivalence} · ${COLUMNS.unEce20Code} ${codes.unEce20Code ?? C.noCode} · ${COLUMNS.sunatCode} ${codes.sunatCode ?? C.noCode}`}
                 </span>
               )}
               <ServiceCatalogStatusTag isActive={item.isActive} />
@@ -207,6 +217,7 @@ function ServiceCatalogDetails({ item, kind, onClose }: { readonly item: Service
     ...(codes === null
       ? []
       : [
+          { label: COLUMNS.equivalence, value: unitEquivalence(item) ?? STATE.noEquivalence },
           { label: COLUMNS.unEce20Code, value: codes.unEce20Code ?? C.noCode },
           { label: COLUMNS.sunatCode, value: codes.sunatCode ?? C.noCode },
         ]),
@@ -322,7 +333,7 @@ export function ServiceCatalogScreen<T extends ServiceCatalogItem>({ catalog, ca
       }
       search={
         <ListSearchBar
-          label={LOCAL_SEARCH_LABEL}
+          label={LOCAL_SEARCH_TEXTS.label}
           value={text}
           onSearch={setText}
           recentKey={`mdm.recientes.${kind}`}

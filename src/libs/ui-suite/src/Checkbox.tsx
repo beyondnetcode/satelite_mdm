@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { CheckboxControl } from './selection-control.tsx';
 
 interface Props {
   readonly label: string;
@@ -18,7 +19,8 @@ interface Props {
 }
 
 /**
- * Casilla nativa con su etiqueta y un objetivo de 48 dp (WCAG 2.5.8). Promovida de MDM a `ui-suite` (UI-MDM-001 §5.3).
+ * Casilla de M3 con su etiqueta y un objetivo de 48 dp (WCAG 2.5.8): contenedor de 18 dp con forma `xs` y capa de estado
+ * de 40 dp sobre un `input` nativo (G-365, `CheckboxControl`). Promovida de MDM a `ui-suite` (UI-MDM-001 §5.3).
  */
 export function Checkbox({ label, checked, onChange, description, readOnly = false, fieldId, error, hideLabel = false }: Props) {
   const autoId = useId();
@@ -27,22 +29,21 @@ export function Checkbox({ label, checked, onChange, description, readOnly = fal
   const hasError = error !== undefined && error !== '';
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className={hideLabel ? 'flex size-12 cursor-pointer items-center justify-center' : 'flex min-h-12 cursor-pointer items-center gap-3'}>
-        <input
+      <label htmlFor={id} className={hideLabel ? 'flex size-12 cursor-pointer items-center justify-center' : 'flex min-h-12 cursor-pointer items-center gap-1'}>
+        <CheckboxControl
           id={id}
-          type="checkbox"
           checked={checked}
+          invalid={hasError}
           aria-invalid={hasError ? true : undefined}
           aria-describedby={description !== undefined || hasError ? descriptionId : undefined}
           onChange={(event) => {
             if (!readOnly) onChange(event.target.checked);
           }}
-          className="size-5 shrink-0 cursor-pointer accent-primary"
         />
         <span className={hideLabel ? 'sr-only' : 'text-body-large'}>{label}</span>
       </label>
       {(description !== undefined || hasError) && (
-        <p id={descriptionId} className={hasError ? 'ps-8 text-body-small text-error' : 'ps-8 text-body-small text-on-surface-variant'}>
+        <p id={descriptionId} className={hasError ? 'ps-11 text-body-small text-error' : 'ps-11 text-body-small text-on-surface-variant'}>
           {hasError ? error : description}
         </p>
       )}

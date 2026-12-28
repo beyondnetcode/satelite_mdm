@@ -3,6 +3,7 @@ import { FieldError } from "./FieldError.tsx";
 import { layoutFor, type FieldDensity, type FieldLabelLayout } from "./field-density.ts";
 import { Icon } from "./Icon.tsx";
 import { joinClasses } from "./join-classes.ts";
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface FieldBase {
   readonly label: string;
@@ -226,7 +227,7 @@ export function SelectField({
   fieldId,
   changed,
   options,
-  emptyText = "Seleccionar",
+  emptyText = UI_TEXTS.select,
   className,
   ...rest
 }: SelectFieldProps) {

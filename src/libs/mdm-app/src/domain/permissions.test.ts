@@ -36,11 +36,30 @@ describe('matriz rol × acción (SUPUESTO, G-622)', () => {
 
   it('el responsable de servicios tiene exactamente su plantilla de UMS: leer, mantener y aprobar servicios y sus catálogos', () => {
     const granted = MDM_ACTIONS.filter((action) => can('RESPONSABLE_SERVICIOS', action));
-    expect(granted).toEqual(['service.read', 'service.maintain', 'service.approve', 'serviceCatalog.maintain']);
+    // Más la configuración de MDM (Studio), que hoy ve todo rol (G-654) y desde G-163 de SSM tiene su lectura propia.
+    expect(granted).toEqual(['configuration.read', 'connection.read', 'service.read', 'service.maintain', 'service.approve', 'serviceCatalog.maintain']);
+  });
+
+  it('el gestor de socios de negocio solo lee y mantiene Socios de negocio, sin suspender ni archivar (G-163 de SSM)', () => {
+    const granted = MDM_ACTIONS.filter((action) => can('GESTOR_ORGANIZACIONES', action));
+    expect(granted).toEqual([
+      'party.read',
+      'organization.register',
+      'organization.rename',
+      'identifier.add',
+      'role.assign',
+      'establishment.maintain',
+      'fillingSite.maintain',
+      'relationship.maintain',
+      'contact.read',
+      'contact.maintain',
+      'externalReference.maintain',
+      'businessUnit.assign',
+    ]);
   });
 
   it('leer cada área sigue siendo de todos los demás roles; el responsable de servicios solo lee Servicios', () => {
-    const areas = ['party.read', 'geography.read', 'logistics.read', 'vessel.read', 'product.read', 'tenant.read'] as const;
+    const areas = ['party.read', 'geography.read', 'regional.read', 'logistics.read', 'vessel.read', 'product.read', 'tenant.read'] as const;
     for (const role of ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'INTEGRADOR_ERP', 'CONSULTOR', 'RESPONSABLE_GEOGRAFIA'] as const) {
       expect([...areas, 'service.read' as const].every((action) => can(role, action))).toBe(true);
     }

@@ -16,10 +16,10 @@ afterAll(() => {
  * «Referencias externas» (vincular, desvincular, conciliar). Las pruebas de esa pestaña se retiraron con ella; la API sigue
  * igual hasta el ADR (expand/contract).
  */
-describe('Referencias externas en la organización (G-1799)', () => {
+describe('Referencias externas en el socio de negocio (G-1799)', () => {
   it('la pestaña no figura y un enlace antiguo a ?seccion=referencias cae en «Datos generales»', async () => {
     await openPartySection('ORG', { role: 'INTEGRADOR_ERP', section: 'referencias' });
-    const tabs = within(screen.getByRole('tablist', { name: 'Secciones de la organización' })).getAllByRole('tab');
+    const tabs = within(screen.getByRole('tablist', { name: 'Secciones del socio de negocio' })).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).not.toContain('Referencias externas');
     expect(screen.getByRole('tabpanel', { name: 'Datos generales' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Vincular' })).not.toBeInTheDocument();

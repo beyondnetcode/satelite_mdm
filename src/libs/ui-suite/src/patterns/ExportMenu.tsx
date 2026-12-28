@@ -1,5 +1,6 @@
 import { ActionMenu } from '../ActionMenu.tsx';
 import type { ExportFormat } from '../export/table-export.ts';
+import { UI_TEXTS } from '../ui-texts.ts';
 
 const FORMAT_LABEL: Readonly<Record<ExportFormat, string>> = {
   csv: 'CSV (.csv)',
@@ -28,10 +29,10 @@ interface ExportMenuProps {
 export function ExportMenu({ subject, onExport, formats = ['csv', 'xlsx'], iconOnly = false, busy = false, unavailableReason, className }: ExportMenuProps) {
   return (
     <ActionMenu
-      label={busy ? `Exportando ${subject}…` : 'Exportar'}
-      menuLabel={`Exportar ${subject}`}
+      label={busy ? UI_TEXTS.exportingSubject(subject) : UI_TEXTS.export}
+      menuLabel={UI_TEXTS.exportSubject(subject)}
       icon="download"
-      {...(iconOnly ? {} : { text: busy ? 'Exportando…' : 'Exportar' })}
+      {...(iconOnly ? {} : { text: busy ? UI_TEXTS.exporting : UI_TEXTS.export })}
       {...(className === undefined ? {} : { className })}
       busy={busy}
       items={formats.map((format) => ({

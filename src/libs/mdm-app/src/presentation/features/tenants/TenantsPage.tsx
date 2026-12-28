@@ -65,8 +65,8 @@ function filtersOf(params: URLSearchParams): Filters {
   };
 }
 
-const STATUS_OPTIONS: readonly ChoiceOption[] = TENANT_STATUSES.map((status) => ({ id: status, name: TENANT_STATUS_TEXT[status] }));
-const ORIGIN_OPTIONS: readonly ChoiceOption[] = [
+const statusOptions = (): readonly ChoiceOption[] => TENANT_STATUSES.map((status) => ({ id: status, name: TENANT_STATUS_TEXT[status] }));
+const originOptions = (): readonly ChoiceOption[] => [
   { id: 'vinculados', name: T.originLinked },
   { id: 'manuales', name: T.originManual },
 ];
@@ -297,14 +297,14 @@ export function TenantsPage() {
         <>
           <ChoiceChip
             label={T.statusLabel}
-            options={STATUS_OPTIONS}
+            options={statusOptions()}
             value={applied.status === '' ? null : applied.status}
             anyText={T.statusAny}
             onChange={(value) => change({ status: isStatus(value) ? value : '' })}
           />
           <ChoiceChip
             label={T.originLabel}
-            options={ORIGIN_OPTIONS}
+            options={originOptions()}
             value={applied.origin === '' ? null : applied.origin}
             anyText={T.originAny}
             onChange={(value) => change({ origin: value === 'vinculados' || value === 'manuales' ? value : '' })}
@@ -326,8 +326,8 @@ export function TenantsPage() {
         compact={sizeClass === 'compact'}
         text={{ label: T.textField, maxLength: 200, validate: () => null }}
         fields={[
-          { kind: 'select', id: 'status', label: T.statusLabel, options: STATUS_OPTIONS, emptyText: T.statusAny },
-          { kind: 'select', id: 'origin', label: T.originLabel, options: ORIGIN_OPTIONS, emptyText: T.originAny },
+          { kind: 'select', id: 'status', label: T.statusLabel, options: statusOptions(), emptyText: T.statusAny },
+          { kind: 'select', id: 'origin', label: T.originLabel, options: originOptions(), emptyText: T.originAny },
         ]}
         initial={{ text: applied.search, status: applied.status, origin: applied.origin }}
         empty={{ text: '', status: '', origin: '' }}

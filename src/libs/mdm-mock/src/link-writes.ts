@@ -110,12 +110,14 @@ export function endRelationship(context: MockContext, relationshipId: string, re
   return touch(relationship, context);
 }
 
-/** El dueño del objeto que se vincula: la Party o la Party del establecimiento. */
+/** El dueño del objeto que se vincula: la Party, o la del establecimiento o el rol (D-074). */
 function targetOf(context: MockContext, request: LinkExternalReferenceRequest): { readonly party: PartyRecord; readonly closed: boolean } {
   for (const party of context.store.parties.values()) {
     if (request.mdmObjectType === 'PARTY' && party.id === request.mdmObjectId) return { party, closed: false };
     const establishment = party.establishments.find((item) => item.id === request.mdmObjectId);
     if (request.mdmObjectType === 'ESTABLISHMENT' && establishment !== undefined) return { party, closed: establishment.isClosed };
+    const role = party.roles.find((item) => item.roleId === request.mdmObjectId);
+    if (request.mdmObjectType === 'PARTY_ROLE' && role !== undefined) return { party, closed: role.status === 'Terminated' };
   }
   return unprocessable('external_reference.target_not_found');
 }

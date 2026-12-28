@@ -59,7 +59,7 @@ describe('reglas de campo', () => {
     expect(emptyDraft(TODAY)).toMatchObject({ countryCode: '', schemeCode: '' });
   });
 
-  it('D-1056: en la ficha, el país de la organización va primero si tiene esquemas activos; si no, la precarga de siempre', () => {
+  it('D-1056: en la ficha, el país del socio de negocio va primero si tiene esquemas activos; si no, la precarga de siempre', () => {
     const cuit: IdentifierScheme = { ...RUC, code: 'AR-CUIT', countryCode: 'AR' };
     const dni: IdentifierScheme = { ...RUC, code: 'AR-DNI', countryCode: 'AR' };
     expect(defaultIdentifierChoice([RUC, cuit], 'AR')).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
@@ -144,7 +144,7 @@ describe('órdenes de la ficha según estado y rol', () => {
   });
 
   it('activa o suspendida: según la matriz supuesta; suspender y activar según el estado', () => {
-    const party = ['rename', 'addIdentifier'];
+    const party = ['rename', 'classify', 'endClassification', 'addIdentifier'];
     const roles = ['assignRole', 'suspendRole', 'activateRole'];
     const establishments = ['openEstablishment', 'editEstablishment', 'deactivateEstablishment', 'reactivateEstablishment'];
     // Contactos (P-27 a P-29, `party.maintain_contact`, ADR-0294): analista y responsable.
@@ -157,6 +157,8 @@ describe('órdenes de la ficha según estado y rol', () => {
       'rename',
       'suspend',
       'archive',
+      'classify',
+      'endClassification',
       'addIdentifier',
       'expireIdentifier',
       ...roles,
@@ -179,6 +181,8 @@ describe('órdenes de la ficha según estado y rol', () => {
       'rename',
       'activate',
       'archive',
+      'classify',
+      'endClassification',
       'addIdentifier',
       'expireIdentifier',
       'suspendRole',

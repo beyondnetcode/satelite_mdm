@@ -1,4 +1,5 @@
 import type { Address, AddressGeoPlace, AddressInput } from '@mdm/contracts';
+import { formattedLines } from './address-formats.ts';
 import { unprocessable } from './errors.ts';
 import type { MockContext } from './context.ts';
 import type { GeoPlaceRecord } from './geo-store.ts';
@@ -9,7 +10,7 @@ import type { GeoPlaceRecord } from './geo-store.ts';
  */
 
 /** Dirección tal como se guarda: sin `geoPlace` (se deriva al leer, del lugar vigente). */
-export type AddressRecord = Omit<Address, 'geoPlace'>;
+export type AddressRecord = Omit<Address, 'geoPlace' | 'localityText' | 'administrativeAreaText' | 'formattedLines'>;
 
 export const UBIGEO_SCHEME = 'UBIGEO-INEI';
 type Places = ReadonlyMap<string, GeoPlaceRecord>;
@@ -19,6 +20,18 @@ export function addressGeoPlace(places: Places, geoPlaceId: string | null): Addr
   const place = geoPlaceId === null ? undefined : places.get(geoPlaceId);
   if (place === undefined || place.canonicalCode === null) return null;
   return { id: place.id, officialName: place.officialName, canonicalCode: { schemeCode: place.canonicalCode.schemeCode, value: place.canonicalCode.value } };
+}
+
+/** Lo que se publica de una dirección guardada. Sin lugar, la ciudad y la región salen también con sus nombres neutrales (0.34.0). */
+export function toAddress(places: Places, address: AddressRecord): Address {
+  const free = address.geoPlaceId === null;
+  return {
+    ...address,
+    geoPlace: addressGeoPlace(places, address.geoPlaceId),
+    localityText: free ? address.district : null,
+    administrativeAreaText: free ? address.department : null,
+    formattedLines: formattedLines(address),
+  };
 }
 
 export interface DerivedTexts {
@@ -79,6 +92,8 @@ function assertTextsAgree(sent: AddressInput, derived: DerivedTexts): void {
     const value = sent[key] ?? null;
     if (value !== null && value !== derived[key]) unprocessable('address.geo_place.text_mismatch');
   }
+  // Con lugar, sus nombres no se copian.
+  if ((sent.localityText ?? null) !== null || (sent.administrativeAreaText ?? null) !== null) unprocessable('address.geo_place.text_mismatch');
 }
 
 export interface AddressWriteContext {
@@ -94,7 +109,10 @@ export interface AddressWriteContext {
  */
 export function resolveAddress(context: MockContext, input: AddressInput, write: AddressWriteContext): AddressRecord {
   // `geoPlace` es solo de lectura: se ignora aunque venga en el cuerpo, por eso se copian los campos uno a uno.
-  const { line1, line2, ubigeo, department, province, district, postalCode, countryCode, reference } = input;
+  const { line1, line2, ubigeo, province, postalCode, countryCode, reference } = input;
+  // El texto neutral manda sobre el nombre anterior (0.34.0).
+  const department = input.administrativeAreaText ?? input.department;
+  const district = input.localityText ?? input.district;
   const rest = { line1, line2, ubigeo, department, province, district, postalCode, countryCode, reference };
   const geoPlaceId = input.geoPlaceId ?? null;
   // G-778: sin cambiar el país ni el lugar, el estado de ninguno de los dos se revalida.

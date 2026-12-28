@@ -4,6 +4,7 @@ import {
   parseOrNull,
   parsePartyRoleType,
   parseParty,
+  parsePartyCursorPage,
   parsePartyPage,
   problemFrom,
   withResponseValidation,
@@ -11,6 +12,7 @@ import {
   type MdmErrorCode,
   type OpenEstablishmentRequest,
   type Party,
+  type PartyCursorQuery,
   type PartyQuery,
   type RegisterPartyRequest,
   type RoleTypeInput,
@@ -147,6 +149,57 @@ describe('semilla y lecturas', () => {
     await expectProblem(gateway().getParty('00000000-0000-4000-8000-000000000000'), 404, 'common.not_found');
     await expectProblem(gateway({ mode: 'error' }).listParties(QUERY), 500, 'server.unexpected_error');
     await expect(gateway({ mode: 'empty' }).listParties(QUERY)).resolves.toMatchObject({ items: [], totalCount: 0 });
+  });
+});
+
+describe('P-01 por cursor (ADR-0261, G-571)', () => {
+  const CURSOR_QUERY: PartyCursorQuery = { search: null, roleTypeCode: null, roleTypeCodes: [], asOf: null, status: null, type: 'ORGANIZATION', identifier: null, sortBy: 'code', sortOrder: 'asc', limit: 20, cursor: null };
+
+  it('recorre las mismas Parties y en el mismo orden que el desplazamiento, sin total y sin repetir', async () => {
+    const api = gateway();
+    const byNumber = await api.listParties({ ...QUERY, pageSize: 100 });
+    const pages = [await api.listPartiesByCursor(CURSOR_QUERY)];
+    for (let last = pages[0]; last?.hasMore === true; last = pages.at(-1)) pages.push(await api.listPartiesByCursor({ ...CURSOR_QUERY, cursor: last.nextCursor }));
+
+    for (const page of pages) expect(parseOrNull(parsePartyCursorPage, page)).not.toBeNull();
+    expect(pages.map((page) => page.items.length)).toEqual([20, 20, 20, 9]);
+    expect(pages.flatMap((page) => page.items.map((item) => item.id))).toEqual(byNumber.items.map((item) => item.id));
+    expect(pages.at(-1)).toMatchObject({ hasMore: false, nextCursor: null });
+    expect(pages[0]).not.toHaveProperty('totalCount');
+  });
+
+  it('una Party dada de alta antes del cursor entre dos páginas no repite filas (ADR-0261 V3)', async () => {
+    const api = gateway();
+    const first = await api.listPartiesByCursor(CURSOR_QUERY);
+    // «0-NUEVA» ordena antes que toda la semilla: con desplazamiento, la página 2 repetiría la última fila de la 1.
+    await api.registerParty(registration({ code: '0-NUEVA' }));
+    const second = await api.listPartiesByCursor({ ...CURSOR_QUERY, cursor: first.nextCursor });
+    const byNumber = await api.listParties({ ...QUERY, pageSize: 100 });
+    const ids = byNumber.items.map((item) => item.id);
+
+    expect(second.items.some((item) => first.items.some((seen) => seen.id === item.id))).toBe(false);
+    expect(second.items[0]?.id).toBe(ids[ids.indexOf(first.items.at(-1)?.id ?? '') + 1]);
+  });
+
+  it('el límite fuera de rango es 422 y un cursor ilegible o de otros filtros u otro orden es 400', async () => {
+    const api = gateway();
+    const page = await api.listPartiesByCursor(CURSOR_QUERY);
+    await expectProblem(api.listPartiesByCursor({ ...CURSOR_QUERY, limit: 0 }), 422, 'validation.limit_out_of_range');
+    await expectProblem(api.listPartiesByCursor({ ...CURSOR_QUERY, limit: 201 }), 422, 'validation.limit_out_of_range');
+    await expectProblem(api.listPartiesByCursor({ ...CURSOR_QUERY, cursor: 'roto' }), 400, 'validation.cursor_invalid');
+    await expectProblem(api.listPartiesByCursor({ ...CURSOR_QUERY, search: 'A', cursor: page.nextCursor }), 400, 'validation.cursor_invalid');
+    await expectProblem(api.listPartiesByCursor({ ...CURSOR_QUERY, sortOrder: 'desc', cursor: page.nextCursor }), 400, 'validation.cursor_invalid');
+  });
+
+  it('exige un filtro como el desplazamiento (ADR-0283) y en modo vacío no trae cursor', async () => {
+    await expectProblem(gateway().listPartiesByCursor({ ...CURSOR_QUERY, type: null }), 422, 'validation.filter_required');
+    await expect(gateway({ mode: 'empty' }).listPartiesByCursor(CURSOR_QUERY)).resolves.toEqual({ items: [], nextCursor: null, hasMore: false });
+  });
+
+  it('el desplazamiento en migración tiene tope de profundidad: page × pageSize > 10 000 es 400 (ADR-0261 D6)', async () => {
+    const api = gateway();
+    await expect(api.listParties({ ...QUERY, page: 100, pageSize: 100 })).resolves.toMatchObject({ items: [] });
+    await expectProblem(api.listParties({ ...QUERY, page: 101, pageSize: 100 }), 400, 'validation.failed');
   });
 });
 
@@ -464,6 +517,23 @@ describe('establecimientos (P-18 a P-22)', () => {
       expect(party.establishments.find((item) => item.id === chile.id)?.address).toMatchObject({ geoPlaceId: null, geoPlace: null, department: 'Región Metropolitana' });
     });
 
+    it('0.34.0: la ciudad y la región neutrales mandan, se publican también con los nombres anteriores y no viajan junto a un lugar', async () => {
+      const api = gateway();
+      await expectProblem(open(api, { localityText: 'Lurin' }), 422, 'address.geo_place.text_mismatch');
+      const chile = await open(api, { geoPlaceId: null, countryCode: 'CL', district: 'Otra', localityText: 'Santiago', administrativeAreaText: 'Región Metropolitana', postalCode: '8320000' });
+      const { establishments } = await api.getParty(ORG_PARTY_ID);
+      expect(establishments.find((item) => item.id === chile.id)?.address).toMatchObject({
+        localityText: 'Santiago',
+        administrativeAreaText: 'Región Metropolitana',
+        district: 'Santiago',
+        department: 'Región Metropolitana',
+        formattedLines: ['Av. Ejemplo 1', 'Santiago', 'Región Metropolitana', '8320000'],
+      });
+      const callao = establishments.find((item) => item.code === 'CALLAO')?.address;
+      expect(callao).toMatchObject({ localityText: null, administrativeAreaText: null });
+      expect(callao?.formattedLines.at(-1)).toBe('Callao, Callao');
+    });
+
     it('P-19: una sede antigua sin lugar acepta texto; con lugar no se puede volver al texto', async () => {
       const api = gateway();
       const party = await partyByCode(api, 'CORPORACION-PACIFICO-SUR');
@@ -478,7 +548,7 @@ describe('establecimientos (P-18 a P-22)', () => {
         422,
         'address.geo_place.required',
       );
-      const moved = await api.changeEstablishment(party.id, legacy.id, inputOf(legacy, { geoPlaceId: placeId('150119'), ubigeo: null, department: null, province: null, district: null }), edited.version);
+      const moved = await api.changeEstablishment(party.id, legacy.id, inputOf(legacy, { geoPlaceId: placeId('150119'), ubigeo: null, department: null, province: null, district: null, localityText: null, administrativeAreaText: null }), edited.version);
       const after = (await api.getParty(party.id)).establishments.find((item) => item.id === legacy.id);
       expect(after?.address).toMatchObject({ geoPlaceId: placeId('150119'), district: 'Lurin' });
       expect(moved.version).toBe(edited.version + 1);

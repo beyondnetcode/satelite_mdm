@@ -2,7 +2,7 @@ import type { CreatedResponse, EndValidityRequest, ReasonRequest, RoleInput, Wri
 import { endAssignmentsOfRole, isEnablingRole } from './business-unit-writes.ts';
 import { assertActive, checkReason, found, requireDate, requireOrderedValidity, requireText, writeParty, type MockContext, type PartyPart } from './context.ts';
 import { conflict, invalid } from './errors.ts';
-import { assertRoleTypeActive, checkRoleType, hasCurrentFiscalIdentifier } from './identifier-rules.ts';
+import { assertRoleTypeActive, checkRoleCompany, checkRoleType, hasCurrentFiscalIdentifier } from './identifier-rules.ts';
 import { findOverlappingRole } from './party-writes.ts';
 import type { PartyRecord, RoleRecord, RoleTypeRecord } from './store.ts';
 
@@ -11,8 +11,8 @@ function roleOf(party: PartyRecord, roleId: string): RoleRecord {
 }
 
 /**
- * P-12: exige la Party `Active` y el tipo de rol activo (D-046); `INV-PTY-05` (solape) e `INV-PTY-06` (fiscal para
- * `INTERNAL_COMPANY`).
+ * P-12: exige la Party `Active` y el tipo de rol activo (D-046); `INV-PTY-05` (solape), `INV-PTY-06` (fiscal para
+ * `INTERNAL_COMPANY`) e `INV-PTY-34` (empresa del rol, D-074).
  */
 export function assignRole(context: MockContext, partyId: string, request: RoleInput, ifMatch: number): CreatedResponse {
   const today = context.clock.today();
@@ -20,12 +20,13 @@ export function assignRole(context: MockContext, partyId: string, request: RoleI
   const validFrom = requireDate('validFrom', request.validFrom, today);
   const validTo = request.validTo === null ? null : requireDate('validTo', request.validTo, today);
   requireOrderedValidity(validFrom, validTo);
-  const candidate = { roleTypeCode, validFrom, validTo };
+  const candidate = { roleTypeCode, validFrom, validTo, companyPartyId: request.companyPartyId ?? null };
   const id = context.store.newId();
   let roleType: RoleTypeRecord | null = null;
   const { version } = writeParty(context, partyId, ifMatch, {
     validate: (party) => {
       roleType = checkRoleType(context.store, roleTypeCode, party.type);
+      checkRoleCompany(context.store, candidate, { partyId, today });
     },
     apply: (party) => {
       assertActive(party);

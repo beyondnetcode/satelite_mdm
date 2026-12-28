@@ -18,7 +18,7 @@ interface Draft {
 
 const EMPTY_DRAFT: Draft = { text: '', line: null, flag: '', ineligible: false, status: '' };
 
-const STATUS_OPTIONS = [
+const statusOptions = () => [
   { id: 'active', name: T.statusActive },
   { id: 'inactive', name: T.statusInactive },
 ];
@@ -72,7 +72,7 @@ export function VesselSearchDialog({ open, onClose, compact, search, line, onApp
           <ShippingLinePicker key={pickerKey} fieldId={fieldId('naviera')} picked={draft.line} onPick={(picked) => change({ line: picked })} />
           <CountrySelect fieldId={fieldId('bandera')} label={T.flag} value={draft.flag} onChange={(flag) => change({ flag })} />
           <Checkbox label={T.ineligibleField} description={T.ineligibleHelp} checked={draft.ineligible} onChange={(ineligible) => change({ ineligible })} />
-          <SelectField label={T.status} options={STATUS_OPTIONS} emptyText={T.statusAny} value={draft.status} onChange={(event) => change({ status: event.target.value })} />
+          <SelectField label={T.status} options={statusOptions()} emptyText={T.statusAny} value={draft.status} onChange={(event) => change({ status: event.target.value })} />
         </>
       )}
     </SearchOptionsForm>

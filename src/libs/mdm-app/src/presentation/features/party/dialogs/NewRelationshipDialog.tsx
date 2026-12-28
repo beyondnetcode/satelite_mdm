@@ -279,9 +279,9 @@ export function NewRelationshipDialog(props: PartyDialogProps) {
       onClose={props.onClose}
     >
       {kinds.isError ? (
-        <LoadError subject="los tipos de relación" error={kinds.error} onRetry={() => void kinds.refetch()} />
+        <LoadError subject={T.kindsSubject} error={kinds.error} onRetry={() => void kinds.refetch()} />
       ) : (
-        <LoadingBar subject="los tipos de relación" />
+        <LoadingBar subject={T.kindsSubject} />
       )}
     </FormSheet>
   );

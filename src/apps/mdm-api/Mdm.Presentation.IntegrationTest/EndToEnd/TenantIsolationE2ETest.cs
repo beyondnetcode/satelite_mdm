@@ -70,7 +70,7 @@ public sealed class TenantIsolationE2ETest(MdmApiFixture fixture) : EndToEndTest
         var stored = await StoredTenantAsync(org.Id);
         stored!.Name.Should().Be("Organización " + org.Code);
         stored.Version.Should().Be(org.Version, "ninguna escritura de B avanzó la versión");
-        stored.OwnerTenantId.Should().Be(TestJwtIssuer.TenantA);
+        stored.TenantId.Should().Be(TestJwtIssuer.TenantA);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class TenantIsolationE2ETest(MdmApiFixture fixture) : EndToEndTest
         var stored = await StoredTenantAsync(org.Id);
         stored!.Branches.Should().ContainSingle().Which.Should().Match<Mdm.Infrastructure.Persistence.Records.TenantBranchRecord>(
             b => b.Name == "Sede S1" && b.IsActive && !b.IsClosed);
-        (await AuditTrailOfAsync(org)).Should().OnlyContain(a => a.OwnerTenantId == TestJwtIssuer.TenantA);
+        (await AuditTrailOfAsync(org)).Should().OnlyContain(a => a.TenantId == TestJwtIssuer.TenantA);
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class TenantIsolationE2ETest(MdmApiFixture fixture) : EndToEndTest
         var id = (await JsonOf(created)).GetProperty("id").GetGuid();
         using var asA = await SendAsync(new Call(HttpMethod.Get, $"{TenantsUrl}/{id}"));
 
-        (await StoredTenantAsync(id))!.OwnerTenantId.Should().Be(TestJwtIssuer.TenantB);
+        (await StoredTenantAsync(id))!.TenantId.Should().Be(TestJwtIssuer.TenantB);
         asA.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 

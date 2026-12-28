@@ -1,5 +1,6 @@
-import { hasProblemCode, normalizeRoleTypeCode, type PartyRoleType } from '@mdm/contracts';
-import { Button, Checkbox, InlineNotice, TextField, useSnackbar } from '@suite/ui';
+import { ROLE_NATURES, hasProblemCode, normalizeRoleTypeCode, type PartyRoleType } from '@mdm/contracts';
+import { Button, Checkbox, InlineNotice, RadioGroup, TextField, useSnackbar } from '@suite/ui';
+import { useBusinessPartnerSupport } from '../../../application/business-partner-support.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useLoadedRoleType, type RoleTypeCache } from '../../../application/role-type-writes.ts';
 import {
@@ -19,7 +20,7 @@ import { useCatalogSave } from '../../common/dialogs/use-catalog-save.ts';
 import { fieldMessages, useDraftForm } from '../../common/dialogs/use-draft-form.ts';
 import { problemSentence } from '../../common/problem-text.ts';
 import { serverFieldIssue } from '../../common/server-fields.ts';
-import { ROLE_TYPE_DIALOG_TEXTS as T, PARTY_TYPE_LABEL, roleTypeFieldMessage } from './texts.ts';
+import { ROLE_TYPE_DIALOG_TEXTS as T, NATURE_LABEL, PARTY_TYPE_LABEL, roleTypeFieldMessage } from './texts.ts';
 import { useRoleTypeImpact } from './use-role-type-impact.ts';
 
 type Errors = Partial<Record<RoleTypeField, string>>;
@@ -80,6 +81,8 @@ function RoleTypeForm({ type, takenCodes, cache, onClose, version }: FormProps) 
   // 0.13.0 (G-604): con el impacto de las reglas propuestas a la vista, guardar de nuevo confirma el cambio.
   const impact = useRoleTypeImpact(type, draft);
   const shownImpact = impact.shown;
+  // D-074: sin C-37, el servidor aún no admite el uso del rol.
+  const natureSupported = useBusinessPartnerSupport();
 
   const request = toCreateRoleTypeRequest(draft);
   const submit = useCatalogSave({
@@ -87,7 +90,7 @@ function RoleTypeForm({ type, takenCodes, cache, onClose, version }: FormProps) 
     setErrors: form.setErrors,
     // Antes de guardar, cuántas organizaciones con este rol dejarían de cumplir la regla nueva (no bloquea: se avisa).
     beforeWrite: () => impact.review(),
-    write: () => (type === null || version === null ? gateway.createRoleType(request) : gateway.changeRoleType(type.code, toRoleTypeInput(draft), version.version)),
+    write: () => (type === null || version === null ? gateway.createRoleType(request) : gateway.changeRoleType(type.code, toRoleTypeInput(draft, type.nature), version.version)),
     afterWrite: () => cache.afterWrite(),
     successText: () => (creating ? T.created(request.code) : T.saved),
     showSnackbar: (text) => snackbar.show({ text }),
@@ -158,6 +161,16 @@ function RoleTypeForm({ type, takenCodes, cache, onClose, version }: FormProps) 
           </p>
         )}
       </fieldset>
+      {natureSupported && (
+        <RadioGroup
+          legend={T.nature}
+          help={T.natureHelp}
+          options={ROLE_NATURES.map((value) => ({ value, label: NATURE_LABEL[value] }))}
+          value={draft.nature}
+          readOnly={submit.pending}
+          onChange={(nature) => form.setDraft((previous) => ({ ...previous, nature }))}
+        />
+      )}
       <Checkbox
         label={T.fiscal}
         description={T.fiscalHelp}

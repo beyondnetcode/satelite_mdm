@@ -5,7 +5,7 @@ namespace Mdm.Presentation.Security;
 
 /// <summary>
 /// Eventos de seguridad estructurados de <c>mdm-api</c> (MDM-SEC-06): fallo de autenticación, petición sin
-/// credencial, denegación, sede seleccionada ajena al tenant y conflicto de unicidad. Nunca llevan el token ni el cuerpo; solo el tipo de fallo,
+/// credencial, denegación y conflicto de unicidad. Nunca llevan el token ni el cuerpo; solo el tipo de fallo,
 /// el sujeto, el tenant, el método y la ruta. El destino gobernado y el enmascarado de PII siguen en G-004.
 /// </summary>
 internal static partial class SecurityEvents
@@ -21,16 +21,6 @@ internal static partial class SecurityEvents
     public static void Denied(HttpContext http) =>
         LogDenied(
             LoggerOf(http),
-            http.User.FindFirst(CurrentUserClaims.Subject)?.Value,
-            CurrentUserClaims.TenantOf(http.User),
-            http.Request.Method,
-            http.Request.Path);
-
-    /// <summary>La sede de <c>X-Branch-Id</c> no pertenece al tenant del portador (403). Lleva la sede pedida.</summary>
-    public static void BranchDenied(HttpContext http) =>
-        LogBranchDenied(
-            LoggerOf(http),
-            BranchHeader.Read(http.Request).BranchId,
             http.User.FindFirst(CurrentUserClaims.Subject)?.Value,
             CurrentUserClaims.TenantOf(http.User),
             http.Request.Method,
@@ -61,10 +51,6 @@ internal static partial class SecurityEvents
     [LoggerMessage(EventId = 4030, EventName = "authz.denied", Level = LogLevel.Warning,
         Message = "Acceso denegado a {Subject} del tenant {TenantId} en {Method} {Path}")]
     private static partial void LogDenied(ILogger logger, string? subject, Guid? tenantId, string method, string path);
-
-    [LoggerMessage(EventId = 4031, EventName = "authz.branch_denied", Level = LogLevel.Warning,
-        Message = "Sede {BranchId} ajena al tenant {TenantId} pedida por {Subject} en {Method} {Path}")]
-    private static partial void LogBranchDenied(ILogger logger, Guid? branchId, string? subject, Guid? tenantId, string method, string path);
 
     [LoggerMessage(EventId = 4090, EventName = "conflict.uniqueness", Level = LogLevel.Warning,
         Message = "Conflicto de unicidad {Code} de {Subject} del tenant {TenantId} en {Method} {Path}")]

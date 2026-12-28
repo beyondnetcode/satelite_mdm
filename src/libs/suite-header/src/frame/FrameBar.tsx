@@ -1,8 +1,9 @@
-import { Icon, IconButton, Tooltip, iconButtonStyles, joinClasses } from '@suite/ui';
+import { ActionMenu, Icon, IconButton, Tooltip, iconButtonStyles, joinClasses, type MenuItem } from '@suite/ui';
 import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AccountMenu } from '../AccountMenu.tsx';
 import { HelpButton } from '../HelpButton.tsx';
+import { LanguageButton } from '../LanguageButton.tsx';
 import { useLeaveGuard } from '../LeaveGuardContext.tsx';
 import { BrandLink } from '../brand/BrandLink.tsx';
 import { NotificationsButton } from '../notifications/NotificationsButton.tsx';
@@ -12,7 +13,7 @@ import { useSuiteHeader } from '../SuiteHeaderContext.tsx';
 import { useSystemFrame } from './SystemFrameContext.tsx';
 import { barContextLine, businessUnitText } from './business-unit.ts';
 import { FRAME_TEXTS } from './frame-texts.ts';
-import type { SignInDetails, SystemFrameProps } from './system-frame-types.ts';
+import type { SignInDetails, SystemFrameProps, SystemSwitcher } from './system-frame-types.ts';
 
 /* Barra superior del marco (`SystemFrame.tsx`): marca, acceso al portal, datos de ingreso, campana, ayuda y cuenta. */
 
@@ -41,6 +42,30 @@ function BarBrand({ withText, systemName }: { readonly withText: boolean; readon
       <span className="text-title-large">{systemName}</span>
     </>
   );
+}
+
+/**
+ * «Cambiar de sistema» (D-037 de satelite_ssm): el mismo menú que el portal, con «Inicio de la suite» primero y los
+ * sistemas de la sesión. El sistema montado aparece, pero no se puede elegir. Salir pasa por la guarda de cambios.
+ */
+function SystemSwitcherMenu({ switcher, systemName }: { readonly switcher: SystemSwitcher; readonly systemName: string }) {
+  const { request } = useLeaveGuard();
+  const go = (href: string) => request(() => globalThis.location.assign(href));
+  const items: MenuItem[] = [
+    { id: 'inicio', label: FRAME_TEXTS.suiteHome, onSelect: () => go(switcher.suiteHome) },
+    ...switcher.systems.map((system): MenuItem =>
+      system.code === systemName
+        ? { id: system.code, label: `${system.code} · ${system.name}`, onSelect: () => undefined, disabled: true, reason: FRAME_TEXTS.currentSystem }
+        : { id: system.code, label: `${system.code} · ${system.name}`, onSelect: () => go(system.href) },
+    ),
+  ];
+  return <ActionMenu label={FRAME_TEXTS.switcher} icon="apps" items={items} />;
+}
+
+/** El menú completo si el sistema lo da; si no, la forma degradada «Ir al portal» (o nada, sin `portalLink`). */
+function SwitcherOrPortal({ systemName, systemSwitcher, portalLink }: { readonly systemName: string; readonly systemSwitcher: SystemSwitcher | undefined; readonly portalLink: boolean }) {
+  if (systemSwitcher !== undefined) return <SystemSwitcherMenu switcher={systemSwitcher} systemName={systemName} />;
+  return portalLink ? <PortalLink /> : null;
 }
 
 /** «Cambiar de sistema» en su forma degradada (anexo A1 §4, D4.5, G-520): un enlace que lleva a S-02. */
@@ -89,7 +114,7 @@ function SignInInAccount({ signIn, systemName }: { readonly signIn: SignInDetail
         </div>
       )}
       <div className="flex gap-1">
-        <dt>{FRAME_TEXTS.site}</dt>
+        <dt>{signIn.siteLabel ?? FRAME_TEXTS.site}</dt>
         <dd>{signIn.site}</dd>
       </div>
       {signIn.businessUnit !== undefined && (
@@ -119,6 +144,7 @@ interface BarProps {
   readonly systemName: string;
   /** El acceso «Ir al portal» de la barra desde `medium` (`SystemFrameProps.portalLink`). */
   readonly portalLink: boolean;
+  readonly systemSwitcher?: SystemSwitcher | undefined;
   readonly compact: boolean;
   /** La pantalla pinta su cabecera dentro de la barra (compact): el marco no repite el sistema ni el botón de menú. */
   readonly withPageHeader: boolean;
@@ -138,7 +164,7 @@ interface BarProps {
  * Sin `portalLink` no hay conmutador: la marca es la salida al portal. En `compact` el fondo cambia con el
  * desplazamiento en 200 ms (UI-04); con movimiento reducido es instantáneo.
  */
-export function TopBar({ systemName, portalLink, compact, withPageHeader, menuOpen, scrolled, onSlot, onMenu, children }: BarProps) {
+export function TopBar({ systemName, portalLink, systemSwitcher, compact, withPageHeader, menuOpen, scrolled, onSlot, onMenu, children }: BarProps) {
   const showBrand = !(compact && withPageHeader);
   return (
     // z-40: por encima de lo fijo del contenido (las pestañas pegajosas de los formularios van en z-30), así sus menús
@@ -157,7 +183,7 @@ export function TopBar({ systemName, portalLink, compact, withPageHeader, menuOp
           <Icon name="menu" />
         </IconButton>
       )}
-      {!compact && portalLink && <PortalLink />}
+      {!compact && <SwitcherOrPortal systemName={systemName} systemSwitcher={systemSwitcher} portalLink={portalLink} />}
       {showBrand && <BarBrand withText={!compact} systemName={systemName} />}
       <div ref={onSlot} className={compact && withPageHeader ? 'flex min-w-0 flex-1 items-center gap-1' : 'hidden'} />
       {showBrand && <div className="flex-1" />}
@@ -184,6 +210,8 @@ export function BarActions({
   return (
     <>
       {signIn !== undefined && <SignInIndicator signIn={signIn} />}
+      {/* «Idioma» como en el portal y UMS (D-037 de satelite_ssm, G-703). */}
+      <LanguageButton />
       {notifications && <NotificationsButton />}
       {settingsLink !== undefined && (
         <Tooltip text={settingsLink.label}>

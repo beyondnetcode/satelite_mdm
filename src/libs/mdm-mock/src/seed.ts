@@ -170,6 +170,44 @@ function enrich(parties: readonly PartyRecord[]): void {
   acme?.roles.push({ roleId: mockUuid('d0000000', 901), roleTypeCode: 'SUPPLIER', status: 'Active', validFrom: '2099-01-01', validTo: null });
 }
 
+/**
+ * Lo nuevo de D-074, con ejemplos: un cliente de dos empresas del grupo por separado, un proveedor de una sola, clasificaciones y
+ * para qué sirve cada sede. No añade organizaciones ni sedes, así que no mueve los turnos de los complementos.
+ */
+function addBusinessPartnerExamples(parties: readonly PartyRecord[]): void {
+  const scope = (code: string, roleTypeCode: string, companies: readonly string[]): void => {
+    const { roles } = partyNamed(parties, code);
+    const index = roles.findIndex((role) => role.roleTypeCode === roleTypeCode);
+    const role = roles[index];
+    if (role === undefined) throw new Error(`Semilla de MDM: ${code} no tiene el rol ${roleTypeCode}`);
+    const scoped = companies.map((company, position) => ({
+      ...role,
+      roleId: position === 0 ? role.roleId : mockUuid('d0000000', 950 + position),
+      companyPartyId: partyNamed(parties, company).id,
+    }));
+    roles.splice(index, 1, ...scoped);
+  };
+  scope('TEXTILES-INCA', 'CUSTOMER', [ORG_CODE, UNILOG_CODE]);
+  scope('GRUAS-PUERTO', 'SUPPLIER', [ORG_TRANSPORTES_CODE]);
+
+  const classified: ReadonlyArray<readonly [code: string, schemeCode: string, value: string]> = [
+    [ORG_CODE, 'LEGAL_FORM', 'PE-SA'],
+    [ORG_CODE, 'INDUSTRY', 'H'],
+    ['TEXTILES-INCA', 'LEGAL_FORM', 'PE-SA'],
+    ['TEXTILES-INCA', 'INDUSTRY', 'C'],
+    ['MINERA-COSTA', 'LEGAL_FORM', 'PE-SAA'],
+    ['MINERA-COSTA', 'INDUSTRY', 'B'],
+  ];
+  classified.forEach(([code, schemeCode, value], index) => {
+    const party = partyNamed(parties, code);
+    party.classifications = [...(party.classifications ?? []), { classificationId: mockUuid('d1000000', index + 1), schemeCode, value, validFrom: '2024-03-01', validTo: null }];
+  });
+
+  const [callao, piura] = partyNamed(parties, ORG_CODE).establishments;
+  if (callao !== undefined) callao.purposes = [{ purposeCode: 'FISCAL', isDefault: true }, { purposeCode: 'BILLING', isDefault: true }];
+  if (piura !== undefined) piura.purposes = [{ purposeCode: 'DELIVERY', isDefault: true }, { purposeCode: 'PICKUP', isDefault: false }];
+}
+
 function relationships(parties: readonly PartyRecord[]): RelationshipRecord[] {
   const idOf = (code: string): string => parties.find((party) => party.code === code)?.id ?? ORG_PARTY_ID;
   return [
@@ -1412,6 +1450,7 @@ export function createSeed(): SeedData {
   const parties = [organizacion(), ...PARTIES.map(toRecord), ...EXAMPLE_PARTIES.map(exampleRecord)];
   enrich(parties);
   addSites(parties);
+  addBusinessPartnerExamples(parties);
   const baseRelationships = [...relationships(parties), ...exampleRelationships(parties)];
   const baseReferences = [...externalReferences(), ...exampleReferences(parties)];
   return {

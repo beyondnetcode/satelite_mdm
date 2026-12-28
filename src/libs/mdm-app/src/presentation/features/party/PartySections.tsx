@@ -1,6 +1,7 @@
 import type { Establishment, Party, PartyBusinessUnit, PartyContact } from '@mdm/contracts';
 import { InlineNotice } from '@suite/ui';
 import type { ReactNode } from 'react';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { assignAvailability, canChangeAssignment, reassignableUnits, reassignmentDraft, type BusinessUnitTab } from '../../../domain/business-unit-assignment.ts';
 import { limaToday } from '../../../domain/field-rules.ts';
 import type { PartyCommand } from '../../../domain/party-policy.ts';
@@ -24,7 +25,9 @@ import { PARTY_TEXTS as T } from './texts.ts';
  * C-02, la bandera del tipo de rol aún no se conoce: no se avisa.
  */
 export function UnitsUnavailableNotice({ requested, shown, catalogLoaded }: { readonly requested: Section; readonly shown: Section; readonly catalogLoaded: boolean }) {
-  if (requested !== 'unidades-negocio' || shown !== 'datos' || !catalogLoaded) return null;
+  // Con `mdm-api` la pestaña falta porque aún no se sirve, no por los roles de la empresa: el aviso no aplica.
+  const inPartyApi = useInPartyApiArea();
+  if (inPartyApi || requested !== 'unidades-negocio' || shown !== 'datos' || !catalogLoaded) return null;
   return <InlineNotice severity="info">{T.businessUnitsUnavailable}</InlineNotice>;
 }
 
@@ -103,8 +106,8 @@ export function PartyContactsSection({
   );
 }
 
-/** Lugares y zonas de llenado del establecimiento (PROP-MDM-005 §7): solo organizaciones; los leen todos (`party.read`). */
-export function fillingSitesOf(party: Party): { readonly fillingSites?: (establishment: Establishment, level: 3 | 4) => ReactNode } {
-  if (party.type !== 'ORGANIZATION') return {};
+/** Lugares y zonas de llenado del establecimiento (PROP-MDM-005 §7): solo organizaciones, y si el servidor los sirve; los leen todos (`party.read`). */
+export function fillingSitesOf(party: Party, served: boolean): { readonly fillingSites?: (establishment: Establishment, level: 3 | 4) => ReactNode } {
+  if (!served || party.type !== 'ORGANIZATION') return {};
   return { fillingSites: (establishment, level) => <FillingSitesPanel party={party} establishment={establishment} headingLevel={level} /> };
 }

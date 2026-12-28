@@ -38,6 +38,8 @@ function contentSecurityPolicy(): Plugin {
 
 export default defineConfig({
   root: import.meta.dirname,
+  // Bajo `/mdm/` cuando MDM se sirve en el origen de la suite, detrás del borde (PI-SSM-SSO-001 PT 1.9a); `/` por omisión.
+  base: process.env.MDM_WEB_BASE ?? '/',
   plugins: [react(), tailwindcss(), themeColor(), contentSecurityPolicy()],
   resolve: {
     alias: {

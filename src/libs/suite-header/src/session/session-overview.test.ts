@@ -1,6 +1,6 @@
 import type { SuiteProfile, SuiteSession, SystemDescriptor } from '@suite/contracts';
 import { describe, expect, it } from 'vitest';
-import { homeChipText, limaTime, sessionOverview, systemChipText } from './session-overview.ts';
+import { homeChipText, sessionOverview, systemChipText } from './session-overview.ts';
 
 const SIL: SystemDescriptor = { code: 'SIL', roleLabel: (role) => ({ JEFATURA: 'Jefatura', NEGOCIO: 'Negocio' })[role] ?? null };
 const MDM: SystemDescriptor = { code: 'MDM', roleLabel: (role) => (role === 'ANALISTA' ? 'Analista' : null) };
@@ -63,9 +63,8 @@ describe('«Tu sesión» (UX-SIL-001-A2 §3.2)', () => {
     expect(sessionOverview(session([analyst]), [{ ...MDM, acceptsAllSites: true }]).systems[0]?.sites).toBe('Todas las sedes');
   });
 
-  it('la vigencia se dice en hora de Lima', () => {
-    expect(limaTime('2026-11-06T13:05:00Z')).toBe('08:05');
-    expect(sessionOverview(session([sil('p1', 'Callao')]), [SIL]).validity).toBe('Sesión iniciada a las 08:05; vence a las 16:05.');
+  it('la vigencia se dice en la hora del navegador', () => {
+    expect(sessionOverview(session([sil('p1', 'Callao')]), [SIL]).validity.replaceAll(/\s/g, ' ')).toBe('Sesión iniciada a las 8:05 a. m.; vence a las 4:05 p. m.');
   });
 
   it('el chip de contexto: en S-02 empresa y sede de trabajo; en un sistema, sede y unidad (§3.4)', () => {

@@ -15,7 +15,7 @@ public abstract class HandlerFixture
     {
         CurrentUser.SetupGet(u => u.ActorId).Returns(TenantMother.ActorName);
         AuditTrail.Setup(a => a.Append(It.IsAny<AuditEntry>())).Callback<AuditEntry>(Appended.Add);
-        Audit = new RequestAudit(CurrentUser.Object, AuditTrail.Object, BranchContext.Object);
+        Audit = new RequestAudit(CurrentUser.Object, AuditTrail.Object);
         Executor = new TenantMutationExecutor(Tenants.Object, UnitOfWork.Object, Audit);
     }
 
@@ -27,9 +27,6 @@ public abstract class HandlerFixture
 
     protected Mock<IAuditTrail> AuditTrail { get; } = new();
 
-    /// <summary>Sede seleccionada de la petición; por omisión ninguna (se ve todo el tenant).</summary>
-    protected Mock<IBranchContext> BranchContext { get; } = new();
-
     /// <summary>Asientos que la operación dejó en la pista de auditoría, en orden.</summary>
     protected List<AuditEntry> Appended { get; } = [];
 
@@ -39,10 +36,6 @@ public abstract class HandlerFixture
 
     protected void Returns(TenantAggregate? tenant) =>
         Tenants.Setup(r => r.GetByIdAsync(It.IsAny<TenantId>(), It.IsAny<CancellationToken>())).ReturnsAsync(tenant);
-
-    /// <summary>Simula la cabecera <c>X-Branch-Id</c> ya validada.</summary>
-    protected void SelectBranch(Guid? branchId) =>
-        BranchContext.SetupGet(b => b.SelectedBranchId).Returns(branchId);
 
     protected void SaveThrows(Exception exception) =>
         UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).ThrowsAsync(exception);

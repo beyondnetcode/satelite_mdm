@@ -150,7 +150,7 @@ function shapeUnit(request: UnitOfMeasureInput) {
 export function createUnitOfMeasure(context: MockContext, request: UnitOfMeasureInput): ServiceCatalogCreatedResponse {
   const input = shapeUnit(request);
   const code = newCode(context.store.unitsOfMeasure, input.rawCode, UNIT_CODES);
-  context.store.unitsOfMeasure.set(code, { code, name: input.name, description: null, isActive: false, version: 1, unEce20Code: input.unEce20Code, sunatCode: input.sunatCode });
+  context.store.unitsOfMeasure.set(code, { code, name: input.name, description: null, isActive: false, version: 1, unEce20Code: input.unEce20Code, sunatCode: input.sunatCode, dimension: null, measurementSystem: null, conversion: null });
   return { code, version: 1 };
 }
 

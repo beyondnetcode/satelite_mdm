@@ -24,7 +24,7 @@ export function PartyPage() {
   const party = useQuery(mdmQueries.party(gateway, session.role, partyId));
   const roleTypes = useQuery(mdmQueries.roleTypes(gateway));
   const roleNames: RoleNames = Object.fromEntries((roleTypes.data?.items ?? []).map((type) => [type.code, type.name]));
-  useDocumentTitle(party.data === undefined ? 'Ficha de la organización' : party.data.code, MDM_TITLE_SUFFIX);
+  useDocumentTitle(party.data === undefined ? T.documentTitle : party.data.code, MDM_TITLE_SUFFIX);
 
   if (party.isError && hasProblemCode(party.error, 'common.not_found')) return <NotFound message={T.notFound} />;
   return (

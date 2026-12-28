@@ -21,6 +21,7 @@ import {
   type Field,
   type FieldErrors,
 } from './new-place-form.ts';
+import { NEW_PLACE_TEXTS as N } from './texts.ts';
 
 export function NewPlaceSheet({ onClose }: { readonly onClose: () => void }) {
   const gateway = useMdmGateway();
@@ -89,9 +90,9 @@ export function NewPlaceSheet({ onClose }: { readonly onClose: () => void }) {
 
   return (
     <FormSheet
-      title="Nuevo lugar"
+      title={N.title}
       formId={formId}
-      submitLabel="Registrar lugar"
+      submitLabel={N.submit}
       onSubmit={submit.submit}
       pending={submit.pending}
       disabled={!ready}

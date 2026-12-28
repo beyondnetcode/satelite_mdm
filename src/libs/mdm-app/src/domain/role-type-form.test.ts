@@ -4,7 +4,7 @@ import { draftFromRoleType, emptyRoleTypeDraft, isRoleTypeDraftDirty, toCreateRo
 const CREATING = { creating: true, takenCodes: ['CARRIER', 'FREIGHT_FORWARDER'] };
 
 describe('formulario de tipo de rol (US-MDM-014, D-046)', () => {
-  it('un tipo nuevo nace admitido para organizaciones y sin errores de tipo de parte', () => {
+  it('un tipo nuevo nace admitido para socios de negocio y sin errores de tipo de parte', () => {
     const draft = emptyRoleTypeDraft();
     expect(draft).toMatchObject({ organization: true, person: false });
     expect(validateRoleTypeDraft(draft, CREATING)).toEqual({ code: { kind: 'required' }, name: { kind: 'required' } });
@@ -49,6 +49,7 @@ describe('formulario de tipo de rol (US-MDM-014, D-046)', () => {
       allowedPartyTypes: ['ORGANIZATION', 'PERSON'] as const,
       requiresFiscalIdentifier: false,
       allowsBusinessUnits: false,
+      nature: 'TRANSACTIONAL' as const,
       isActive: true,
       version: 1,
       createdAt: '2024-03-01T14:00:00.000+00:00',
@@ -59,6 +60,6 @@ describe('formulario de tipo de rol (US-MDM-014, D-046)', () => {
     const draft = draftFromRoleType(type);
     expect(isRoleTypeDraftDirty(draft, draft)).toBe(false);
     expect(isRoleTypeDraftDirty(draft, { ...draft, requiresFiscalIdentifier: true })).toBe(true);
-    expect(toRoleTypeInput(draft)).toEqual({ name: 'Consignatario', description: null, unEdifact3035Code: 'CN', allowedPartyTypes: ['ORGANIZATION', 'PERSON'], requiresFiscalIdentifier: false });
+    expect(toRoleTypeInput(draft, type.nature)).toEqual({ name: 'Consignatario', description: null, unEdifact3035Code: 'CN', allowedPartyTypes: ['ORGANIZATION', 'PERSON'], requiresFiscalIdentifier: false });
   });
 });

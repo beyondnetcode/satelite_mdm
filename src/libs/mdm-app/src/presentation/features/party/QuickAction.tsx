@@ -2,6 +2,7 @@ import { Button, InlineNotice, useSnackbar } from '@suite/ui';
 import { useCallback, useState, useTransition } from 'react';
 import { attemptWrite, type PartyCache } from '../../../application/party-writes.ts';
 import { logProblem, problemText, type ProblemContext } from '../../common/problem-text.ts';
+import { PARTY_TEXTS } from './texts.ts';
 
 /**
  * Acciones reversibles de un clic (UX-MDM-001 §5.1): activar la organización, suspender y reactivar un rol, desactivar
@@ -60,9 +61,6 @@ export function useQuickAction(cache: PartyCache): QuickActionRunner {
   return { state, pending, run, dismiss };
 }
 
-/** `412` en una acción de un clic: sin borrador que conservar, del texto de §6.1 solo vale la primera frase. */
-export const QUICK_ACTION_CONFLICT = 'Otra persona cambió esta organización mientras editabas.';
-
 interface NoticeProps {
   readonly state: QuickActionState;
   /** «Recargar»: descarta el aviso y vuelve a leer la ficha. */
@@ -71,7 +69,7 @@ interface NoticeProps {
 
 export function QuickActionNotice({ state, onReload }: NoticeProps) {
   if (state.kind === 'idle') return null;
-  const text = state.kind === 'conflict' ? { message: QUICK_ACTION_CONFLICT, hint: null, reload: true } : problemText(state.error, state.context);
+  const text = state.kind === 'conflict' ? { message: PARTY_TEXTS.conflict, hint: null, reload: true } : problemText(state.error, state.context);
   return (
     <InlineNotice
       severity="error"

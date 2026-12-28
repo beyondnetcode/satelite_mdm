@@ -1,5 +1,6 @@
 import {
   PARTY_TYPES,
+  ROLE_NATURES,
   ROLE_TYPE_DESCRIPTION_MAX,
   ROLE_TYPE_NAME_MAX,
   isValidEdifact3035Code,
@@ -10,6 +11,7 @@ import {
   type PartyRoleType,
   type PartyType,
   type ReasonRequest,
+  type RoleNature,
   type RoleTypeCreatedResponse,
   type RoleTypeFilter,
   type RoleTypeInput,
@@ -32,6 +34,8 @@ interface CheckedInput {
   readonly unEdifact3035Code: string | null;
   readonly allowedPartyTypes: readonly PartyType[];
   readonly requiresFiscalIdentifier: boolean;
+  /** Ausente si el cuerpo no la trae: en la edición no cambia (D-074). */
+  readonly nature?: RoleNature;
 }
 
 function checkInputShape(request: RoleTypeInput): CheckedInput {
@@ -40,6 +44,7 @@ function checkInputShape(request: RoleTypeInput): CheckedInput {
   const allowed = new Set(request.allowedPartyTypes);
   if (allowed.size === 0) invalid('allowedPartyTypes', 'validation.allowed_party_types_required');
   if (allowed.size !== request.allowedPartyTypes.length) invalid('allowedPartyTypes', 'validation.allowed_party_types_duplicate');
+  if (request.nature !== undefined && !ROLE_NATURES.includes(request.nature)) invalid('nature', 'validation.nature_invalid');
   const edifact = request.unEdifact3035Code === null ? null : normalizeEdifact3035Code(request.unEdifact3035Code);
   return {
     name,
@@ -48,6 +53,7 @@ function checkInputShape(request: RoleTypeInput): CheckedInput {
     // Orden canónico del contrato, sea cual sea el del cuerpo.
     allowedPartyTypes: PARTY_TYPES.filter((type) => allowed.has(type)),
     requiresFiscalIdentifier: request.requiresFiscalIdentifier,
+    ...(request.nature === undefined ? {} : { nature: request.nature }),
   };
 }
 
@@ -83,6 +89,7 @@ export function createRoleType(context: MockContext, request: CreateRoleTypeRequ
   if (context.store.roleTypes.has(code)) conflict('party_role_type.code_duplicate');
   context.store.roleTypes.set(code, {
     code,
+    nature: 'STANDING',
     ...input,
     // PROP-MDM-006 DA-06: la bandera la fija una migración, nunca C-05 (el cuerpo estricto la rechaza).
     allowsBusinessUnits: false,

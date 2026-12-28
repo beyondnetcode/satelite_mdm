@@ -266,7 +266,7 @@ export function NewServicePage() {
       <BackLink to={SERVICES_PATH}>{DETAIL_TEXTS.back}</BackLink>
       <h1 className="text-headline-small">{T.newTitle}</h1>
       {!session.can('service.maintain') ? (
-        <InlineNotice severity="neutral" title="No tienes permiso para dar de alta servicios.">
+        <InlineNotice severity="neutral" title={T.noPermission}>
           Pide el permiso a tu responsable.
         </InlineNotice>
       ) : (

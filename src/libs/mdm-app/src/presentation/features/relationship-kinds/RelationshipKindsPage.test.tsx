@@ -48,7 +48,7 @@ describe('P-MDM-07 Tipos de relación: consulta (0.21.0, D-971)', () => {
     const agent = rowOf('Agente de');
     expect(within(agent).getByText('AGENT_OF')).toBeInTheDocument();
     expect(within(agent).getByText('Exige al menos un rol')).toBeInTheDocument();
-    expect(within(agent).getByText('Cualquier organización')).toBeInTheDocument();
+    expect(within(agent).getByText('Cualquier socio de negocio')).toBeInTheDocument();
     expect(within(agent).getByText(/Agente de aduanas/)).toBeInTheDocument();
     expect(within(rowOf('Matriz de')).queryByText('Exige al menos un rol')).not.toBeInTheDocument();
   });
@@ -61,7 +61,7 @@ describe('P-MDM-07 Tipos de relación: consulta (0.21.0, D-971)', () => {
     expect(within(details).getByText('Código')).toBeInTheDocument();
     expect(within(details).getByText('AGENT_OF')).toBeInTheDocument();
     expect(within(details).getByText('Exige al menos un rol')).toBeInTheDocument();
-    expect(within(details).getByText('Cualquier organización')).toBeInTheDocument();
+    expect(within(details).getByText('Cualquier socio de negocio')).toBeInTheDocument();
     expect(within(details).queryByRole('checkbox')).not.toBeInTheDocument();
     expect(within(details).queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
     await user.click(within(details).getByRole('button', { name: 'Cerrar' }));

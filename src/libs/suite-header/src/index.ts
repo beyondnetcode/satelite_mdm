@@ -19,7 +19,9 @@ export {
 } from './SuiteHeaderContext.tsx';
 export { HeaderThemeContext, useHeaderTheme, type HeaderTheme, type HeaderEffectiveTheme } from './HeaderThemeContext.tsx';
 export { LeaveGuardContext, useLeaveGuard, type LeaveGuard } from './LeaveGuardContext.tsx';
+export { LanguageButton } from './LanguageButton.tsx';
 export { SystemFrame, type SystemFrameProps, type SignInDetails } from './frame/SystemFrame.tsx';
+export type { SwitchableSystem, SystemSwitcher } from './frame/system-frame-types.ts';
 export { SystemNavigation, type SystemNavigationProps, type SystemDestination, type SystemEntry, type SystemGroup, type SystemGroupItem, type SystemPrimaryAction } from './frame/SystemNavigation.tsx';
 export { SystemFrameContext, useSystemFrame, type SystemFrameControls } from './frame/SystemFrameContext.tsx';
 export { FRAME_TEXTS } from './frame/frame-texts.ts';
@@ -30,9 +32,10 @@ export { SESSION_TEXTS } from './session/session-texts.ts';
 export {
   sessionOverview,
   homeChipText,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- sigue publicado hasta la siguiente versión mayor: es un singleton compartido con los remotos.
+  limaTime,
   systemChipText,
   workSiteText,
-  limaTime,
   type SessionOverview,
   type SystemSessionGroup,
   type ProfileOption,

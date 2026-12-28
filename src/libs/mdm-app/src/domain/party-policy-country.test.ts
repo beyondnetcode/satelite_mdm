@@ -18,7 +18,7 @@ const derived = (identifiers: readonly PartyIdentifier[]) => ({ identifiers, loc
 
 const CHILE: PartyLocation = { countryCode: 'CL', countryName: 'Chile', placeId: null, path: [] };
 
-describe('D-1056: país de la organización sin ubicación propia', () => {
+describe('D-1056: país del socio de negocio sin ubicación propia', () => {
   it('es el del identificador primario vigente', () => {
     expect(organizationCountry(derived([{ ...RUC, isPrimary: false, countryCode: 'CL' }, RUC]))).toBe('PE');
   });

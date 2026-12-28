@@ -2,14 +2,10 @@ import type { PlaceType } from '@mdm/contracts';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { GEOGRAPHY_LIST_TEXTS as L, PATTERN_WORDS_TEXTS as W, PLACE_TYPE_TEXTS } from './texts.ts';
 
-/** Tipo de lugar en español: el valor del contrato es un identificador en inglés y no se muestra (G-761, U10). */
-export const PLACE_TYPE_NAME: Readonly<Record<PlaceType, string>> = {
-  Country: 'País',
-  AdministrativeDivision: 'División administrativa',
-  Locality: 'Localidad',
-  TradeLocation: 'Lugar de comercio exterior',
-};
+/** Tipo de lugar en el idioma actual: el valor del contrato es un identificador y no se muestra (G-761, U10). */
+export const PLACE_TYPE_NAME: Readonly<Record<PlaceType, string>> = PLACE_TYPE_TEXTS;
 
 /**
  * Nombre de cada sistema de códigos («Ubigeo INEI») para mostrarlo en lugar de su código técnico (`UBIGEO-INEI`,
@@ -33,9 +29,9 @@ const LETTERS = /^\^\[A-Z\]\{(\d+)(?:,(\d+))?\}\$$/;
 /** `^[A-Z0-9]{5,8}$` → «de 5 a 8 letras o dígitos». */
 const MIXED = /^\^\[A-Z0-9\]\{(\d+)(?:,(\d+))?\}\$$/;
 
-function lengthWords(min: string, max: string | undefined, singular: string, plural: string): string {
-  if (max === undefined) return min === '1' ? `1 ${singular}` : `${min} ${plural}`;
-  return `de ${min} a ${max} ${plural}`;
+function lengthWords(min: string, max: string | undefined, unit: (count: number) => string): string {
+  if (max === undefined) return W.exact(min, unit(Number(min)));
+  return W.range(min, max, unit(Number(max)));
 }
 
 /**
@@ -45,11 +41,11 @@ function lengthWords(min: string, max: string | undefined, singular: string, plu
 export function describePostalCodePattern(pattern: string | null): string | null {
   if (pattern === null) return null;
   const digits = DIGITS.exec(pattern);
-  if (digits?.[1] !== undefined) return lengthWords(digits[1], digits[2], 'dígito', 'dígitos');
+  if (digits?.[1] !== undefined) return lengthWords(digits[1], digits[2], W.digit);
   const letters = LETTERS.exec(pattern);
-  if (letters?.[1] !== undefined) return lengthWords(letters[1], letters[2], 'letra', 'letras');
+  if (letters?.[1] !== undefined) return lengthWords(letters[1], letters[2], W.letter);
   const mixed = MIXED.exec(pattern);
-  if (mixed?.[1] !== undefined) return lengthWords(mixed[1], mixed[2], 'letra o dígito', 'letras o dígitos');
+  if (mixed?.[1] !== undefined) return lengthWords(mixed[1], mixed[2], W.mixed);
   return null;
 }
 
@@ -72,9 +68,9 @@ export function useLevelLabel(countryCodes: readonly string[]): (countryCode: st
   });
   return (countryCode, level) => {
     if (level === null) return '—';
-    if (level === 0) return 'País';
+    if (level === 0) return PLACE_TYPE_TEXTS.Country;
     const index = distinct.indexOf(countryCode);
     const label = index < 0 ? undefined : schemas[index]?.data?.levels.find((item) => item.order === level)?.localLabel;
-    return label ?? `Nivel ${String(level)}`;
+    return label ?? L.levelN(level);
   };
 }

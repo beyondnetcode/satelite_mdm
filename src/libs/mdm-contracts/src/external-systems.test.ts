@@ -176,8 +176,8 @@ describe('regla única de la referencia externa', () => {
   });
 
   it('normaliza appliesTo como el servidor: omitido o vacío son todos, sin repetidos y ordenado', () => {
-    expect(normalizeAppliesTo(undefined)).toEqual(['ESTABLISHMENT', 'PARTY', 'SERVICE']);
-    expect(normalizeAppliesTo([])).toEqual(['ESTABLISHMENT', 'PARTY', 'SERVICE']);
+    expect(normalizeAppliesTo(undefined)).toEqual(['ESTABLISHMENT', 'PARTY', 'PARTY_ROLE', 'SERVICE']);
+    expect(normalizeAppliesTo([])).toEqual(['ESTABLISHMENT', 'PARTY', 'PARTY_ROLE', 'SERVICE']);
     expect(normalizeAppliesTo(['SERVICE', 'PARTY', 'PARTY'])).toEqual(['PARTY', 'SERVICE']);
     expect(normalizeAppliesTo(['COMPANY'])).toBeNull();
   });

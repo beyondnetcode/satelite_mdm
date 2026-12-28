@@ -8,6 +8,7 @@ import { useWindowSizeClass } from './use-window-size-class.ts';
 import type { SearchBarProps as Props, SearchOptionsTrigger, SearchSuggestion } from './search-bar-types.ts';
 import { useSearchCombobox, type Combobox } from './use-search-combobox.ts';
 import { Announcer, SearchViewPanel, SuggestionList, announcementOf, type SuggestionListProps } from './search-suggestion-list.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 export type { SearchOptionsTrigger, SearchOutcome, SearchSuggestion, SearchSuggestions } from './search-bar-types.ts';
 
@@ -87,7 +88,7 @@ function SearchField({ props, combobox, id, listId, optionId, inDialog }: FieldP
       />
       {combobox.typed !== '' && (
         <IconButton
-          aria-label="Borrar búsqueda"
+          aria-label={UI_TEXTS.clearSearch}
           onClick={() => {
             combobox.write('');
             if (inDialog) return;

@@ -44,11 +44,11 @@ export function LicenseLink({ name, url }: { readonly name: string; readonly url
 }
 
 function FichaNotFound({ backTo, backLabel, message }: { readonly backTo: string; readonly backLabel: string; readonly message: string }) {
-  useDocumentTitle('Página no encontrada', MDM_TITLE_SUFFIX);
+  useDocumentTitle(CODE_SCHEME_TEXTS.pageNotFound, MDM_TITLE_SUFFIX);
   return (
     <div className="flex flex-col gap-4 py-4">
       <BackLink to={backTo}>{backLabel}</BackLink>
-      <h1 className="text-headline-small">Página no encontrada</h1>
+      <h1 className="text-headline-small">{CODE_SCHEME_TEXTS.pageNotFound}</h1>
       <p className="max-w-prose text-body-large text-on-surface-variant">{message}</p>
     </div>
   );

@@ -31,17 +31,18 @@ function rowDetail(row: DangerousGoodsImportRow): string {
   return field === undefined ? cause : `${T.inField(field)}${cause}`;
 }
 
-const COUNTERS = [
-  ['processed', T.processed],
-  ['created', T.created],
-  ['updated', T.updated],
-  ['unchanged', T.unchanged],
-  ['rejected', T.rejected],
-] as const;
+const baseCounters = () =>
+  [
+    ['processed', T.processed],
+    ['created', T.created],
+    ['updated', T.updated],
+    ['unchanged', T.unchanged],
+    ['rejected', T.rejected],
+  ] as const;
 
 /** Contadores de la previsualización: procesadas, nuevas, con cambios, sin cambio y rechazadas (y omitidas, si las hay). */
 function Summary({ result }: { readonly result: DangerousGoodsImportResult }) {
-  const counters = result.summary.skipped > 0 ? [...COUNTERS, ['skipped', T.skipped] as const] : COUNTERS;
+  const counters = result.summary.skipped > 0 ? [...baseCounters(), ['skipped', T.skipped] as const] : baseCounters();
   return (
     <section aria-label={T.summary} className="flex flex-col gap-2">
       <h3 className="text-title-small text-on-surface">{T.summary}</h3>

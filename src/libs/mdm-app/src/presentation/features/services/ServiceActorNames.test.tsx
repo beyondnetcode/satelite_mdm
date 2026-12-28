@@ -28,7 +28,7 @@ describe('Ficha del servicio, pestaña «Datos»: quién hizo cada cosa sin GUID
     });
     const created = await screen.findByText(/· Rosa Medina$/);
     // D-1072: fecha y hora con segundos en la región del navegador (en-US en jsdom); el ISO, solo en `dateTime`.
-    expect(created.textContent).toMatch(/^.+\d{1,2}:\d{2}:\d{2}(\s[AP]M)? · Rosa Medina$/);
+    expect(created.textContent).toMatch(/^.+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)? · Rosa Medina$/);
     expect(created.querySelector('time')?.getAttribute('datetime')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(screen.getByText(/· otro usuario$/)).toBeInTheDocument();
     expect(screen.getByText(/solicitó Rosa Medina · aprobó otro usuario$/)).toBeInTheDocument();

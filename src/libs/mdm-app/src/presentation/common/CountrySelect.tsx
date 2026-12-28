@@ -1,15 +1,22 @@
 import type { CountrySummary } from '@mdm/contracts';
-import { LoadError, MasterDataSelect, type SelectOption } from '@suite/ui';
+import { LoadError, MasterDataSelect, localized, type SelectOption } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../application/gateway-context.ts';
 import { mdmQueries } from '../../application/queries.ts';
 import { useMdmSession } from '../../application/session-context.ts';
 
-const TEXTS = {
-  empty: 'Ningún país coincide con lo escrito.',
-  help: 'Escribe parte del nombre para buscar el país, o elígelo de la lista.',
-  subject: 'los países',
-} as const;
+const TEXTS = localized({
+  es: {
+    empty: 'Ningún país coincide con lo escrito.',
+    help: 'Escribe parte del nombre para buscar el país, o elígelo de la lista.',
+    subject: 'los países',
+  },
+  en: {
+    empty: 'No country matches what you typed.',
+    help: 'Type part of the name to search for the country, or choose it from the list.',
+    subject: 'the countries',
+  },
+});
 
 /** País que se ofrece primero (el de Organización); el resto, por nombre en español. */
 const FIRST_COUNTRY = 'PE';

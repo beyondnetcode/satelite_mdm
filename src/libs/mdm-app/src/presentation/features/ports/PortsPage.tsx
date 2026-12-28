@@ -29,6 +29,7 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { portQueries } from '../../../application/port-queries.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import {
@@ -51,9 +52,9 @@ import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { PortResults } from './PortResults.tsx';
 
 
-const FUNCTION_OPTIONS: readonly ChoiceOption[] = (['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL', ...TRADE_FUNCTIONS.filter((item) => !['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL'].includes(item))] as const).map((item) => ({ id: item, name: FUNCTION_NAME[item] }));
-const STATUS_OPTIONS: readonly ChoiceOption[] = UNECE_STATUSES.map((item) => ({ id: item, name: `${item} · ${UNECE_STATUS_NAME[item]}` }));
-const ORIGIN_OPTIONS: readonly ChoiceOption[] = TRADE_LOCATION_ORIGINS.map((item) => ({ id: item, name: ORIGIN_NAME[item] }));
+const functionOptions = (): readonly ChoiceOption[] => (['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL', ...TRADE_FUNCTIONS.filter((item) => !['SEAPORT', 'AIRPORT', 'BORDER_CROSSING', 'MULTIMODAL'].includes(item))] as const).map((item) => ({ id: item, name: FUNCTION_NAME[item] }));
+const statusOptions = (): readonly ChoiceOption[] => UNECE_STATUSES.map((item) => ({ id: item, name: `${item} · ${UNECE_STATUS_NAME[item]}` }));
+const originOptions = (): readonly ChoiceOption[] => TRADE_LOCATION_ORIGINS.map((item) => ({ id: item, name: ORIGIN_NAME[item] }));
 
 /** Funciones, estado UNECE y origen en la dirección: los valores conocidos, o ninguno. */
 const asFunction = (value: string | null): TradeFunction | null => TRADE_FUNCTIONS.find((item) => item === value) ?? null;
@@ -150,9 +151,9 @@ function PortFilters({ search, countries, onChange, onClear }: FiltersProps) {
   return (
     <>
       <ChoiceChip label={T.country} options={countryOptions} value={search.countryCode} anyText={T.countryAny} onChange={(value) => onChange({ countryCode: value })} />
-      <ChoiceChip label={T.function} options={FUNCTION_OPTIONS} value={search.function} anyText={T.functionAny} onChange={(value) => onChange({ function: asFunction(value) })} />
-      <ChoiceChip label={T.uneceStatus} options={STATUS_OPTIONS} value={search.uneceStatus} anyText={T.uneceStatusAny} onChange={(value) => onChange({ uneceStatus: asUneceStatus(value) })} />
-      <ChoiceChip label={T.origin} options={ORIGIN_OPTIONS} value={search.origin} anyText={T.originAny} onChange={(value) => onChange({ origin: asOrigin(value) })} />
+      <ChoiceChip label={T.function} options={functionOptions()} value={search.function} anyText={T.functionAny} onChange={(value) => onChange({ function: asFunction(value) })} />
+      <ChoiceChip label={T.uneceStatus} options={statusOptions()} value={search.uneceStatus} anyText={T.uneceStatusAny} onChange={(value) => onChange({ uneceStatus: asUneceStatus(value) })} />
+      <ChoiceChip label={T.origin} options={originOptions()} value={search.origin} anyText={T.originAny} onChange={(value) => onChange({ origin: asOrigin(value) })} />
       <ToggleChip label={T.usableOnly} selected={search.usableOnly} onChange={(usableOnly) => onChange({ usableOnly })} />
       <ToggleChip label={T.includeInactive} selected={search.includeInactive} onChange={(includeInactive) => onChange({ includeInactive })} />
       {hasPortFilters(search) && (
@@ -187,6 +188,21 @@ function ImportsLink({ showPending }: { readonly showPending: boolean }) {
 
 type Dialog = 'none' | 'new' | 'upload';
 
+/** Acciones de la cabecera. `mdm-api` aún no da de alta puertos a mano: con ella detrás, solo llegan por importación (D-077). */
+function PortActions({ onOpen }: { readonly onOpen: (dialog: Dialog) => void }) {
+  const session = useMdmSession();
+  const inApi = useInPartyApiArea();
+  const canApprove = session.can('port.approve');
+  const canMaintain = session.can('geography.maintain');
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {(canMaintain || canApprove) && <ImportsLink showPending={canApprove} />}
+      {canMaintain && <Button variant="outlined" onClick={() => onOpen('upload')}>{T.importUnLocode}</Button>}
+      {canApprove && !inApi && <Button variant="tonal" onClick={() => onOpen('new')}>{T.newPort}</Button>}
+    </div>
+  );
+}
+
 /**
  * P-CEX-05 «Puertos» (US-CEX-020 y 022): búsqueda con filtro mínimo, alta manual e importación de UN/LOCODE. Calca
  * Geografía (UX-MDM-005 §5): la `ListSearchBar` de la suite con sus recientes y sugerencias y la línea de chips.
@@ -202,8 +218,6 @@ export function PortsPage() {
   const countries = useQuery(mdmQueries.countries(gateway, session.role));
   const [dialog, setDialog] = useState<Dialog>('none');
   const heading = useRef<HTMLHeadingElement>(null);
-  const canApprove = session.can('port.approve');
-  const canMaintain = session.can('geography.maintain');
   const panel = useAdvancedSearch();
   const optionsApplied = portOptionsCount(search);
   const change = (next: Partial<PortSearch>): void => setSearchParams(portSearchToParams({ ...search, ...next }));
@@ -227,13 +241,7 @@ export function PortsPage() {
           title={T.title}
           help={MDM_PAGE_HELP.ports}
           titleRef={heading}
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              {(canMaintain || canApprove) && <ImportsLink showPending={canApprove} />}
-              {canMaintain && <Button variant="outlined" onClick={() => setDialog('upload')}>{T.importUnLocode}</Button>}
-              {canApprove && <Button variant="tonal" onClick={() => setDialog('new')}>{T.newPort}</Button>}
-            </div>
-          }
+          actions={<PortActions onOpen={setDialog} />}
         />
       }
       search={
@@ -261,7 +269,7 @@ export function PortsPage() {
       notices={
         <>
           <InternalUseBand />
-          {countries.isError && <LoadError subject="países" error={countries.error} onRetry={() => void countries.refetch()} />}
+          {countries.isError && <LoadError subject={T.countriesSubject} error={countries.error} onRetry={() => void countries.refetch()} />}
         </>
       }
     >
@@ -276,9 +284,9 @@ export function PortsPage() {
         text={{ label: T.textField, help: T.textFieldHelp, maxLength: 100, validate: (text) => (text.length < TRADE_LOCATION_SEARCH_MIN ? T.textTooShort : null) }}
         fields={[
           { kind: 'select', id: 'country', label: T.country, options: countryOptionsOf(countryList, search.countryCode), emptyText: T.countryAny },
-          { kind: 'select', id: 'function', label: T.function, options: FUNCTION_OPTIONS, emptyText: T.functionAny },
-          { kind: 'select', id: 'unece', label: T.uneceStatus, options: STATUS_OPTIONS, emptyText: T.uneceStatusAny },
-          { kind: 'select', id: 'origin', label: T.origin, options: ORIGIN_OPTIONS, emptyText: T.originAny },
+          { kind: 'select', id: 'function', label: T.function, options: functionOptions(), emptyText: T.functionAny },
+          { kind: 'select', id: 'unece', label: T.uneceStatus, options: statusOptions(), emptyText: T.uneceStatusAny },
+          { kind: 'select', id: 'origin', label: T.origin, options: originOptions(), emptyText: T.originAny },
           { kind: 'check', id: 'usable', label: T.usableOnly },
           { kind: 'check', id: 'inactive', label: T.includeInactive },
         ]}

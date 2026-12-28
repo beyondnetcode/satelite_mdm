@@ -320,6 +320,16 @@ describe('CampoFecha y CampoHora', () => {
     expect(screen.getByLabelText('ETD')).toHaveValue('24/10/2026');
   });
 
+  it('el selector acoplado lleva los tokens de M3: surface-container-high, forma large (16 dp) y elevación nivel 3 (G-366)', async () => {
+    const user = userEvent.setup();
+    render(<DateField label="ETD" value="" onValueChange={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: 'Elegir fecha de ETD' }));
+    const panel = screen.getByRole('dialog', { name: /ETD/ });
+    expect(panel).toHaveClass('bg-surface-container-high', 'rounded-lg', 'shadow-level-3');
+    expect(panel).not.toHaveClass('rounded-xl');
+    expect(panel).not.toHaveClass('shadow-level-2');
+  });
+
   it('la hora se escribe en 24 h, sin esfera de reloj', async () => {
     const user = userEvent.setup();
     render(<TimeField label="Hora de llenado" />);

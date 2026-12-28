@@ -1,6 +1,7 @@
 /* eslint-disable jsx-a11y/no-noninteractive-element-to-interactive-role -- patrón combobox del APG: la lista es un ul con role listbox y options; no hay elemento nativo equivalente con búsqueda en el servidor */
 import { Icon, RequiredMark, joinClasses } from '@suite/ui';
 import { useId, useState, type KeyboardEvent } from 'react';
+import { COMMON_TEXTS } from './common-texts.ts';
 
 export interface ComboboxOption {
   readonly id: string;
@@ -54,7 +55,7 @@ function rowsOf(results: ComboboxResults): readonly Row[] {
 
 /** Lo que se anuncia (y se ve) cuando no hay opciones que elegir. */
 function messageOf(results: ComboboxResults, emptyText: string): string | null {
-  if (results.kind === 'loading') return 'Buscando…';
+  if (results.kind === 'loading') return COMMON_TEXTS.searching;
   if (results.kind === 'ready' && results.options.length === 0) return emptyText;
   return null;
 }
@@ -64,9 +65,9 @@ function announcementOf(results: ComboboxResults, props: Pick<Props, 'emptyText'
     case 'idle':
       return '';
     case 'loading':
-      return 'Buscando…';
+      return COMMON_TEXTS.searching;
     case 'error':
-      return 'No pudimos buscar.';
+      return COMMON_TEXTS.searchFailed;
     case 'ready':
       return results.options.length === 0 ? props.emptyText : props.countText(results.options.length);
   }
@@ -109,7 +110,7 @@ function OptionList({ id, label, rows, active, optionId, onChoose }: ListProps) 
             row.kind === 'retry' && 'text-error',
           )}
         >
-          {row.kind === 'retry' ? 'No pudimos buscar. Reintentar' : row.option.label}
+          {row.kind === 'retry' ? COMMON_TEXTS.searchFailedRetry : row.option.label}
         </li>
       ))}
     </ul>

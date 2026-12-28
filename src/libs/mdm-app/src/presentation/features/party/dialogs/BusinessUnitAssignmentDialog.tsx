@@ -236,7 +236,7 @@ function AssignmentForm({ party, cache, onClose, mode, units, systems }: FormPro
             onDiscard={() => void reload(false)}
             reloading={loaded.reloading}
             conflictText={T.conflict}
-            context={{ partyStatus: party.status, notFoundSubject: 'la organización' }}
+            context={{ partyStatus: party.status, notFoundSubject: 'el socio de negocio' }}
           />
           <ErrorSummary errors={submit.state.kind === 'invalid' ? summary : []} attempt={submit.state.kind === 'invalid' ? submit.state.attempt : 0} />
         </>

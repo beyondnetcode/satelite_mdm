@@ -22,10 +22,10 @@ describe('texto de los errores de roles de una relación (G-790): qué pasó, po
     expect(roleListText(['A', 'B', 'C'])).toBe('A, B o C');
   });
 
-  it('role_required con un rol: nombre de la organización y del rol, y la acción', () => {
+  it('role_required con un rol: nombre del socio de negocio y del rol, y la acción', () => {
     const text = problemText(roleError('party_relationship.role_required'), { relationshipRoles: { partyName: 'Naviera Pacífico', roleNames: ['Agente marítimo'] } });
     expect(text.message).toBe('“Naviera Pacífico” no tiene el rol Agente marítimo, que esta relación exige.');
-    expect(text.hint).toBe('Asígnaselo primero en su ficha, pestaña Roles, o elige otra organización.');
+    expect(text.hint).toBe('Asígnaselo primero en su ficha, pestaña Roles, o elige otro socio de negocio.');
   });
 
   it('role_required con varios roles: «ninguno de los roles» y «uno de ellos»', () => {
@@ -33,7 +33,7 @@ describe('texto de los errores de roles de una relación (G-790): qué pasó, po
       relationshipRoles: { partyName: 'Naviera Pacífico', roleNames: ['Agente marítimo', 'Agente de aduanas', 'Agente de carga internacional'] },
     });
     expect(text.message).toBe('“Naviera Pacífico” no tiene ninguno de los roles Agente marítimo, Agente de aduanas o Agente de carga internacional, que esta relación exige.');
-    expect(text.hint).toBe('Asígnale uno de ellos en su ficha, pestaña Roles, o elige otra organización.');
+    expect(text.hint).toBe('Asígnale uno de ellos en su ficha, pestaña Roles, o elige otro socio de negocio.');
   });
 
   it('role_not_current dice cuál rol y por qué no vale, con la acción que corresponde a cada causa', () => {
@@ -49,9 +49,9 @@ describe('texto de los errores de roles de una relación (G-790): qué pasó, po
   });
 
   it('sin datos cargados: el texto genérico sigue diciendo qué pasó y qué hacer, sin códigos', () => {
-    expect(problemText(roleError('party_relationship.role_required')).message).toBe('Una de las dos organizaciones no tiene el rol que esta relación exige.');
+    expect(problemText(roleError('party_relationship.role_required')).message).toBe('Uno de los dos socios de negocio no tiene el rol que esta relación exige.');
     expect(problemText(roleError('party_relationship.role_not_current')).message).toBe(
-      'Una de las dos organizaciones tiene el rol que esta relación exige, pero no está vigente en la fecha de inicio.',
+      'Uno de los dos socios de negocio tiene el rol que esta relación exige, pero no está vigente en la fecha de inicio.',
     );
     expect(problemText(roleError('party_relationship.role_not_current')).hint).toBe('Revisa el rol en su ficha, pestaña Roles, o cambia la fecha “Desde”.');
   });
@@ -74,6 +74,6 @@ describe('código sin microcopia propia (G-1465): la web usa el detail de la API
 
   it('un código con microcopia propia la conserva aunque la API traiga detail', () => {
     const problem: MdmProblem = { ...BASE, detail: 'Texto de la API', status: 409, code: 'party.archived' };
-    expect(problemText(new MdmProblemError(problem, 'prueba')).message).toBe('Esta organización está archivada y ya no se puede modificar.');
+    expect(problemText(new MdmProblemError(problem, 'prueba')).message).toBe('Este socio de negocio está archivado y ya no se puede modificar.');
   });
 });

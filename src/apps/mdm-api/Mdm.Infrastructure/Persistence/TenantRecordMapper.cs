@@ -126,21 +126,7 @@ internal static class TenantRecordMapper
         record.NameSnapshot,
         record.Reason);
 
-    private static AuditProps ToAuditProps(AuditedRecord record) => new()
-    {
-        CreatedBy = record.CreatedBy,
-        CreatedAt = Instants.ToUtcDateTime(record.CreatedAt),
-        UpdatedBy = record.UpdatedBy,
-        UpdatedAt = Instants.ToUtcDateTime(record.UpdatedAt),
-        TimeSpan = record.AuditTimeSpan,
-    };
+    private static AuditProps ToAuditProps(AuditedRecord record) => AuditMapper.ToProps(record);
 
-    private static void ApplyAudit(AuditProps audit, AuditedRecord record)
-    {
-        record.CreatedBy = audit.CreatedBy;
-        record.CreatedAt = Instants.ToOffset(audit.CreatedAt);
-        record.UpdatedBy = audit.UpdatedBy;
-        record.UpdatedAt = Instants.ToOffset(audit.UpdatedAt);
-        record.AuditTimeSpan = audit.TimeSpan ?? string.Empty;
-    }
+    private static void ApplyAudit(AuditProps audit, AuditedRecord record) => AuditMapper.Apply(audit, record);
 }

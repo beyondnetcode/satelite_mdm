@@ -32,8 +32,8 @@ export interface SuiteProfile {
   /**
    * La sede del perfil por su nombre en el catálogo `SITES` (compatibilidad, D-952), o `null`: o el perfil no tiene sede
    * concreta (`OrgWide` en UMS, también `siteRef: null`) o su sede está fuera de `SITES` y solo la nombra `siteRef`. Sin
-   * `site` ni `siteRef`, un sistema que admite todas las sedes lo lee como «Todas las sedes» (D-030); uno que no —SIL,
-   * MDM—, como un usuario sin sede registrada, que no ingresa (US-SIL-004 escenario 4).
+   * `site` ni `siteRef`, un sistema que admite todas las sedes —MDM— lo lee como «Todas las sedes» (D-030); uno que no —SIL—,
+   * como un usuario sin sede registrada, que no ingresa (US-SIL-004 escenario 4).
    */
   readonly site: Site | null;
   /**

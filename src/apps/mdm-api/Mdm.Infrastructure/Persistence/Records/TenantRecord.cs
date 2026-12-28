@@ -11,9 +11,10 @@ public sealed class TenantRecord : AuditedRecord
 
     /// <summary>
     /// Tenant de la suite dueño de la fila (discriminador de ADR-0010, capa 1): el <c>tenant_id</c> del
-    /// portador de UMS que la creó. Lo sella el <c>DbContext</c>; nunca viene del cliente.
+    /// portador de UMS que la creó. Lo sella el <c>DbContext</c>; nunca viene del cliente. Es clave foránea al
+    /// <c>SsmTenantParentId</c> de la proyección del tenant de SSM (D-033): no hay datos de un tenant que la suite no conozca.
     /// </summary>
-    public Guid OwnerTenantId { get; set; }
+    public Guid TenantId { get; set; }
 
     public string Code { get; set; } = string.Empty;
 

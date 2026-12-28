@@ -1,35 +1,18 @@
-import { branchIdOf, type MdmScope, type WriteResult } from '@mdm/contracts';
+import type { MdmScope, WriteResult } from '@mdm/contracts';
 import type { MockClock } from './clock.ts';
 import { conflict, invalid, notFound, preconditionFailed } from './errors.ts';
 import type { MdmMockStore, PartyRecord } from './store.ts';
 
 /**
  * Lo que cada operación del mock necesita: el almacén, el reloj, quién escribe (el `sub` del portador) y el alcance de la
- * sesión —tenant y sede seleccionada—. El tenant ya eligió el almacén (uno por tenant, `MdmMockTenantStores`); la sede acota
- * las consultas de lo que pertenece a una sede del tenant (`scopedBranchId`). `null`: sin alcance (pruebas del contrato).
+ * sesión, que es SOLO el tenant (decisión del propietario 2026-12-18: no hay filtro por sede). El tenant ya eligió el
+ * almacén (uno por tenant, `MdmMockTenantStores`): dentro de él se ve todo. `null`: sin alcance (pruebas del contrato).
  */
 export interface MockContext {
   readonly store: MdmMockStore;
   readonly clock: MockClock;
   readonly actor: string;
   readonly scope: MdmScope | null;
-}
-
-/**
- * El id de la sede por la que se acota, o `null`: sin sede se ve todo lo del tenant, y una sede de la que la sesión solo conoce
- * el nombre (sin id en MDM) tampoco acota, como la API sin `X-Branch-Id`.
- */
-export function scopedBranchId(context: Pick<MockContext, 'scope'>): string | null {
-  return branchIdOf(context.scope);
-}
-
-/**
- * Regla común del filtro por sede sobre lo que lista sus sedes del tenant: sin sede seleccionada, todo; con ella, solo lo que
- * la lista. Lo que no informa sede (lista vacía, como lo emite `mdm-api`, G-1256) no se acota.
- */
-export function withinBranch(context: Pick<MockContext, 'scope'>, branchIds: readonly string[]): boolean {
-  const branchId = scopedBranchId(context);
-  return branchId === null || branchIds.length === 0 || branchIds.includes(branchId);
 }
 
 const CIVIL_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -74,8 +57,8 @@ export function requireCountry(field: string, value: string): string {
 }
 
 /** «Hasta» ≥ «desde». */
-export function requireOrderedValidity(from: string, to: string | null, field = 'validTo'): void {
-  if (to !== null && to < from) invalid(field, 'validation.valid_to_before_valid_from');
+export function requireOrderedValidity(from: string | null, to: string | null, field = 'validTo'): void {
+  if (from !== null && to !== null && to < from) invalid(field, 'validation.valid_to_before_valid_from');
 }
 
 export function checkReason(reason: string | null): void {

@@ -21,7 +21,6 @@ import { logProblem, problemSentence } from '../../../common/problem-text.ts';
 import { FILLING_SITE_DIALOG_TEXTS as D, fillingZoneFieldMessage } from '../filling-site-texts.ts';
 import type { PartyDialogProps } from './party-dialog.ts';
 
-const T = D.zone;
 
 /** Alta (F-08) o cambio (F-09) de una zona de llenado. */
 export type FillingZoneDialogMode = { readonly kind: 'add' } | { readonly kind: 'edit'; readonly zone: FillingZone };
@@ -57,6 +56,7 @@ interface Props extends PartyDialogProps {
  * valen las del lugar. `412` con «Recargar y revisar»; `409` y `422` en su campo.
  */
 export function FillingZoneDialog({ party, cache, onClose, establishment, site, mode }: Props) {
+  const T = D.zone;
   const gateway = useMdmGateway();
   const snackbar = useSnackbar();
   const formId = useId();

@@ -16,7 +16,8 @@ La marca es del **tenant**, igual en todos sus sistemas ([D-054](../../../DECISI
 
 - `BrandKit`: identidad, recursos gráficos, paleta (semillas), tipografía y elementos. `DEFAULT_BRAND_KIT` es la marca de la
   plataforma; `defaultBrandKit(nombre)`, la de un tenant que aún no definió la suya.
-- `BrandingRecord`: lo publicado y el borrador, con la revisión y las fechas. Se guarda en `studio.v1.<tenant>.branding`.
+- `BrandingRecord`: lo publicado y el borrador, con la revisión y las fechas. En el modo simulado se guarda en
+  `studio.v1.<tenant>.branding`; detrás del gateway, MDM lee lo publicado del servidor de la suite ([D-065](../../../DECISIONS.md#decisiones-locales)).
 - `createBrandingPort`: el puerto que entrega el anfitrión con el tenant de la sesión (`SystemContext.branding`): guardar el
   borrador, publicar, descartar y previsualizar el borrador en una sola pestaña.
 - `brandKitTheme` da la entrada del tema en tiempo de ejecución de `@sil/ui-tokens` (`compileTheme`, `themeStyleSheet`), que

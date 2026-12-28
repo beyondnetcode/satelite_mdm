@@ -22,6 +22,8 @@ function role(fields: Partial<PartyRole>): PartyRole {
     validFrom: '2024-03-01',
     validTo: null,
     isCurrent: true,
+    companyPartyId: null,
+    companyParty: null,
     ...fields,
   };
 }
@@ -68,14 +70,14 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
   const loaded = [role({ roleTypeCode: 'CARRIER', validFrom: '2024-03-01', validTo: '2025-12-31', isCurrent: false })];
 
   it('tipo obligatorio y «hasta» no anterior a «desde»', () => {
-    expect(validateRoleDraft({ roleTypeCode: '', validFrom: TODAY, validTo: '2026-01-01' }, [], TODAY)).toEqual({
+    expect(validateRoleDraft({ roleTypeCode: '', companyPartyId: '', validFrom: TODAY, validTo: '2026-01-01' }, [], TODAY)).toEqual({
       roleTypeCode: { kind: 'required' },
       validTo: { kind: 'before', from: TODAY },
     });
   });
 
   it('detecta el solape con un rol cargado del mismo tipo no terminado (INV-PTY-05)', () => {
-    const draft = { roleTypeCode: 'CARRIER', validFrom: '2025-06-01', validTo: '' };
+    const draft = { roleTypeCode: 'CARRIER', companyPartyId: '', validFrom: '2025-06-01', validTo: '' };
     expect(findLoadedOverlap(draft, loaded, TODAY)?.roleTypeCode).toBe('CARRIER');
     expect(validateRoleDraft(draft, loaded, TODAY).validTo).toEqual({ kind: 'overlap', roleTypeCode: 'CARRIER', validFrom: '2024-03-01', validTo: '2025-12-31' });
     // Sin cruce de fechas, terminado o de otro tipo: no hay solape.
@@ -84,8 +86,18 @@ describe('D-MDM-04 Asignar rol (US-MDM-007)', () => {
     expect(findLoadedOverlap({ ...draft, roleTypeCode: 'CUSTOMER' }, loaded, TODAY)).toBeNull();
   });
 
+  it('por empresa (D-074): choca con la misma empresa o con uno para todo el tenant, no con otra empresa', () => {
+    const scoped = [role({ roleTypeCode: 'CUSTOMER', companyPartyId: 'empresa-a' })];
+    const draft = { roleTypeCode: 'CUSTOMER', companyPartyId: 'empresa-b', validFrom: TODAY, validTo: '' };
+    expect(findLoadedOverlap(draft, scoped, TODAY)).toBeNull();
+    expect(findLoadedOverlap({ ...draft, companyPartyId: 'empresa-a' }, scoped, TODAY)).not.toBeNull();
+    expect(findLoadedOverlap({ ...draft, companyPartyId: '' }, scoped, TODAY)).not.toBeNull();
+    expect(findLoadedOverlap(draft, [role({ roleTypeCode: 'CUSTOMER' })], TODAY)).not.toBeNull();
+    expect(toRoleInput(draft).companyPartyId).toBe('empresa-b');
+  });
+
   it('lo vacío viaja como null: hoy e indefinido (P-12)', () => {
-    expect(toRoleInput({ roleTypeCode: 'CUSTOMER', validFrom: '', validTo: '' })).toEqual({ roleTypeCode: 'CUSTOMER', validFrom: null, validTo: null });
+    expect(toRoleInput({ roleTypeCode: 'CUSTOMER', companyPartyId: '', validFrom: '', validTo: '' })).toEqual({ roleTypeCode: 'CUSTOMER', validFrom: null, validTo: null });
   });
 });
 

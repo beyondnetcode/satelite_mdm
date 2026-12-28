@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Parties;
 using Mdm.Presentation.Security;
 
 namespace Mdm.Presentation.Http;
@@ -13,7 +14,10 @@ public static class Problems
     /// Problem Details de un código de error. Un código desconocido es un defecto nuestro, no del
     /// cliente: se registra y responde 500 en vez de disfrazarlo de 400.
     /// </summary>
-    public static IResult FromError(HttpContext http, string error)
+    /// <param name="http">Petición.</param>
+    /// <param name="error">Código de error del resultado.</param>
+    /// <param name="limits">Extensiones propias del endpoint; si faltan, las del listado de Party.</param>
+    public static IResult FromError(HttpContext http, string error, IReadOnlyList<KeyValuePair<string, object>>? limits = null)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(error);
@@ -31,7 +35,8 @@ public static class Problems
             return Create(http, spec);
         }
 
-        if (error is DomainErrors.Tenant.CodeNotUnique or DomainErrors.Tenant.CompanyReferenceNotUnique)
+        if (error is DomainErrors.Tenant.CodeNotUnique or DomainErrors.Tenant.CompanyReferenceNotUnique
+            or PartyErrors.CodeNotUnique or PartyErrors.IdentifierDuplicate)
         {
             // Un 409 de unicidad revela que el código o la referencia ya existen: se registra (MDM-SEC-09).
             SecurityEvents.UniquenessConflict(http, error);
@@ -44,6 +49,11 @@ public static class Problems
             {
                 [DomainErrorStatusMapper.FieldOf(error)] = [error],
             };
+        }
+
+        foreach (var (name, value) in limits ?? PartyErrorSpecs.LimitsOf(error))
+        {
+            problem.Extensions[name] = value;
         }
 
         return TypedResults.Problem(problem);

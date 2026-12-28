@@ -124,7 +124,7 @@ export function catalogCodeSelector(kind: CatalogKind, code: string): string {
   return `[data-catalog-code="${kind}:${code}"]`;
 }
 
-const TOGGLE_LABEL: Readonly<Record<CatalogToggle, string>> = { activate: T.activate, reactivate: T.reactivate, deactivate: T.deactivate };
+const toggleLabel = (toggle: CatalogToggle): string => ({ activate: T.activate, reactivate: T.reactivate, deactivate: T.deactivate })[toggle];
 
 /** Estado del elemento (RC-04 y RC-06): icono y texto; la fila inactiva no se atenúa. */
 export function CatalogStatusTag({ view }: { readonly view: CatalogStateView }) {
@@ -187,7 +187,7 @@ function RowMenu<T extends LogisticsCatalogItem>({ item, kind, texts, onCommand,
   const toggle = toggleOf(item);
   const items: MenuItem[] = [{ id: 'edit', label: T.edit, onSelect: () => onCommand('edit', item) }];
   // Validar un sembrado es su primera activación: solo se ofrece a quien valida (decisión del propietario).
-  if (!(toggle === 'activate' && isPendingValidation(item) && !canValidate)) items.push({ id: toggle, label: TOGGLE_LABEL[toggle], onSelect: () => onCommand(toggle, item) });
+  if (!(toggle === 'activate' && isPendingValidation(item) && !canValidate)) items.push({ id: toggle, label: toggleLabel(toggle), onSelect: () => onCommand(toggle, item) });
   return (
     <div data-catalog-menu={`${kind}:${item.code}`}>
       <ActionMenu scrollable label={texts.moreActions(item.name)} items={items} />
@@ -216,10 +216,10 @@ function CatalogTable<T extends LogisticsCatalogItem>({
   const session = useMdmSession();
   const { kind, texts, onCommand, onOpen, selection } = parts;
   const listColumns: ReadonlyArray<CollectionColumn<T>> = [
-    { id: 'code', label: 'Código', required: true, cellClassName: 'py-2 whitespace-nowrap', render: (item) => <CodeButton item={item} kind={kind} onOpen={onOpen} /> },
-    { id: 'name', label: 'Nombre', primary: true, render: (item) => item.name },
+    { id: 'code', label: T.code, required: true, cellClassName: 'py-2 whitespace-nowrap', render: (item) => <CodeButton item={item} kind={kind} onOpen={onOpen} /> },
+    { id: 'name', label: T.name, primary: true, render: (item) => item.name },
     ...columns.map((column) => ({ id: column.id, label: column.heading, primary: column.inMedium === true, required: column.required === true, cellClassName: 'py-2', render: column.cell })),
-    { id: 'status', label: 'Estado', primary: true, cellClassName: 'py-2', render: (item) => (parts.statusCell === undefined ? <StatusCell item={item} today={today} /> : parts.statusCell(item)) },
+    { id: 'status', label: T.status, primary: true, cellClassName: 'py-2', render: (item) => (parts.statusCell === undefined ? <StatusCell item={item} today={today} /> : parts.statusCell(item)) },
   ];
   const preference = useCollectionViewPreference({
     storageKey: viewPreferenceKey(`mdm.catalogo-logistico.${kind}`, session.userId),
@@ -298,8 +298,8 @@ interface DetailsProps<T extends LogisticsCatalogItem> {
 export function CatalogDetailsSheet<T extends LogisticsCatalogItem>({ item, texts, today, columns, statusCell, extra = [], onClose }: DetailsProps<T>) {
   const validity = columns.some((column) => column.id === 'validity') ? [] : [{ label: T.validityHeading, value: T.validity(item.validFrom, item.validTo) }];
   const items: DetailsItem[] = [
-    { label: 'Código', value: item.code },
-    { label: 'Nombre', value: item.name },
+    { label: T.code, value: item.code },
+    { label: T.name, value: item.name },
     ...columns.map((column) => ({ label: column.heading, value: (column.detail ?? column.cell)(item) })),
     ...extra,
     ...validity,

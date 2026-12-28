@@ -2,6 +2,7 @@ import { IconButton } from './Button.tsx';
 import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import { SEARCH_PAGE_SIZE, SEARCH_PAGE_SIZES } from './use-master-data-search.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 /* El pie de la tabla de la búsqueda ampliada (`MasterDataSearchDialog.tsx`): solo presentación. */
 
@@ -41,9 +42,9 @@ export function Pagination({ compact, text, total, current, pages, pageSize, onP
         </p>
         {total > SEARCH_PAGE_SIZE && (
           <label className="flex items-center gap-2 text-body-small text-on-surface-variant">
-            Filas
+            {UI_TEXTS.pagination.rows}
             <select
-              aria-label="Filas por página"
+              aria-label={UI_TEXTS.pagination.rowsPerPage}
               value={pageSize}
               onChange={(event) => onPageSize(Number(event.target.value))}
               className="min-h-8 cursor-pointer rounded-xs border border-outline bg-surface px-2 text-body-medium text-on-surface"
@@ -58,8 +59,8 @@ export function Pagination({ compact, text, total, current, pages, pageSize, onP
         )}
       </div>
       {pages > 1 && (
-        <nav aria-label="Páginas de resultados" className="flex items-center gap-1">
-          <IconButton aria-label="Página anterior" aria-disabled={current === 0} onClick={() => onPage(current - 1)}>
+        <nav aria-label={UI_TEXTS.pagination.pages} className="flex items-center gap-1">
+          <IconButton aria-label={UI_TEXTS.pagination.previous} aria-disabled={current === 0} onClick={() => onPage(current - 1)}>
             <Icon name="navigate_before" />
           </IconButton>
           {compact && (
@@ -77,7 +78,7 @@ export function Pagination({ compact, text, total, current, pages, pageSize, onP
                 <button
                   key={item}
                   type="button"
-                  aria-label={`Página ${item + 1}`}
+                  aria-label={UI_TEXTS.pagination.page(item + 1)}
                   aria-current={item === current ? 'page' : undefined}
                   onClick={() => onPage(item)}
                   className={joinClasses(
@@ -89,7 +90,7 @@ export function Pagination({ compact, text, total, current, pages, pageSize, onP
                 </button>
               ),
             )}
-          <IconButton aria-label="Página siguiente" aria-disabled={current >= pages - 1} onClick={() => onPage(current + 1)}>
+          <IconButton aria-label={UI_TEXTS.pagination.next} aria-disabled={current >= pages - 1} onClick={() => onPage(current + 1)}>
             <Icon name="navigate_next" />
           </IconButton>
         </nav>

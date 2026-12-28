@@ -31,7 +31,19 @@ export type RelationshipStatus = (typeof RELATIONSHIP_STATUSES)[number];
 export const SYNC_STATUSES = ['Linked', 'PendingSync', 'SyncFailed', 'Unlinked'] as const;
 export type SyncStatus = (typeof SYNC_STATUSES)[number];
 
-export const MDM_OBJECT_TYPES = ['PARTY', 'ESTABLISHMENT'] as const;
+/**
+ * Naturaleza de un tipo de rol (D-074): `STANDING`, papel estable (cliente, proveedor); `TRANSACTIONAL`, función en un documento
+ * (consignatario, parte a notificar), que en el maestro solo dice que el socio de negocio es elegible para ella.
+ */
+export const ROLE_NATURES = ['STANDING', 'TRANSACTIONAL'] as const;
+export type RoleNature = (typeof ROLE_NATURES)[number];
+
+/** Para qué sirve la dirección de un establecimiento (D-074). Enumeración cerrada, en el orden en que se muestra. */
+export const ESTABLISHMENT_PURPOSE_CODES = ['FISCAL', 'BILLING', 'DELIVERY', 'PICKUP'] as const;
+export type EstablishmentPurposeCode = (typeof ESTABLISHMENT_PURPOSE_CODES)[number];
+
+/** Desde 0.33.0 (D-074) una referencia externa también apunta a un rol: el cliente de un ERP en una empresa. */
+export const MDM_OBJECT_TYPES = ['PARTY', 'ESTABLISHMENT', 'PARTY_ROLE'] as const;
 export type MdmObjectType = (typeof MDM_OBJECT_TYPES)[number];
 
 /** Filtro `status` de P-16. */

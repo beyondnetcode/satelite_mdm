@@ -1,15 +1,20 @@
 namespace Mdm.Application.Common;
 
 /// <summary>
-/// Una acción de escritura sobre el maestro de organización: qué se hizo, sobre qué, quién y por qué.
+/// Una acción de escritura: qué se hizo, sobre qué, quién y por qué. Afecta a una organización del tenant o, si es un
+/// dato de la plataforma, a un país (<see cref="CountryCode"/>); siempre a una de las dos.
 /// El tenant del llamante y el instante los sella la persistencia, no el llamador.
 /// </summary>
 /// <param name="Action">Acción estable, p. ej. <c>tenant.suspended</c>.</param>
-/// <param name="OrganizationId">Organización afectada.</param>
-/// <param name="BranchId">Sede afectada, si la acción es de una sede.</param>
+/// <param name="OrganizationId">Organización o socio de negocio (<c>party.*</c>, <c>establishment.*</c>) ubicación (<c>location.*</c>) o lote de importación (<c>geo.import.*</c>) afectados, o <c>null</c> si la acción es sobre un país.</param>
+/// <param name="BranchId">Sede afectada; en un socio, la parte afectada: identificador, rol, clasificación o sede; en una ubicación, su identificador.</param>
 /// <param name="ActorId">Sujeto autenticado (<c>sub</c> del portador).</param>
 /// <param name="Reason">Motivo declarado por el usuario, si lo dio.</param>
-public sealed record AuditEntry(string Action, Guid OrganizationId, Guid? BranchId, string ActorId, string? Reason);
+public sealed record AuditEntry(string Action, Guid? OrganizationId, Guid? BranchId, string ActorId, string? Reason)
+{
+    /// <summary>Código ISO del país afectado (D-069), si la acción es sobre su configuración regional.</summary>
+    public string? CountryCode { get; init; }
+}
 
 /// <summary>
 /// Pista de auditoría de solo inserción (ADR-0016). Se guarda en la misma transacción que el agregado:

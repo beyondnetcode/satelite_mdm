@@ -1,4 +1,5 @@
 import { Icon, IconButton, SelectionMenu } from '@suite/ui';
+import { COMMON_TEXTS } from './common-texts.ts';
 
 interface Props<S extends number> {
   readonly page: number;
@@ -12,10 +13,10 @@ interface Props<S extends number> {
 
 /** «1–20 de 134». */
 export function rangeText(page: number, pageSize: number, totalCount: number): string {
-  if (totalCount === 0) return '0 de 0';
+  if (totalCount === 0) return COMMON_TEXTS.rangeEmpty;
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, totalCount);
-  return `${from}–${to} de ${totalCount}`;
+  return COMMON_TEXTS.range(from, to, totalCount);
 }
 
 /**
@@ -25,15 +26,15 @@ export function rangeText(page: number, pageSize: number, totalCount: number): s
  */
 export function Pagination<S extends number>({ page, pageSize, pageSizes, totalCount, totalPages, onPage, onPageSize }: Props<S>) {
   return (
-    <nav aria-label="Paginación" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
-      <span className="text-body-small text-on-surface-variant">Filas por página</span>
-      <SelectionMenu label="Filas por página" options={pageSizes} value={pageSize} onChange={onPageSize} />
+    <nav aria-label={COMMON_TEXTS.pagination} className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1">
+      <span className="text-body-small text-on-surface-variant">{COMMON_TEXTS.rowsPerPage}</span>
+      <SelectionMenu label={COMMON_TEXTS.rowsPerPage} options={pageSizes} value={pageSize} onChange={onPageSize} />
       <p className="text-body-small text-on-surface-variant tabular-nums">{rangeText(page, pageSize, totalCount)}</p>
       <div className="flex">
-        <IconButton aria-label="Página anterior" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        <IconButton aria-label={COMMON_TEXTS.previousPage} disabled={page <= 1} onClick={() => onPage(page - 1)}>
           <Icon name="navigate_before" />
         </IconButton>
-        <IconButton aria-label="Página siguiente" disabled={page >= totalPages} onClick={() => onPage(page + 1)}>
+        <IconButton aria-label={COMMON_TEXTS.nextPage} disabled={page >= totalPages} onClick={() => onPage(page + 1)}>
           <Icon name="navigate_next" />
         </IconButton>
       </div>

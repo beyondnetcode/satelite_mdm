@@ -1,5 +1,6 @@
 import { Button, InlineNotice, ModalDialog, useWindowSizeClass } from '@suite/ui';
 import { useEffect, useRef, useState, type SubmitEvent, type ReactNode } from 'react';
+import { COMMON_TEXTS } from '../common-texts.ts';
 
 interface Props {
   readonly title: string;
@@ -27,7 +28,7 @@ interface Props {
  * foco inicial va al campo marcado con `data-autofocus`. Con cambios sin guardar, `Escape`, «Cerrar» y «Cancelar»
  * piden confirmación en lugar de cerrar (AC-09). Mientras se envía, el botón queda en progreso sin perder el foco.
  */
-export function FormSheet({ title, formId, submitLabel, pendingLabel = 'Guardando…', onSubmit, pending, disabled = false, dirty, onClose, notices, children }: Props) {
+export function FormSheet({ title, formId, submitLabel, pendingLabel = COMMON_TEXTS.saving, onSubmit, pending, disabled = false, dirty, onClose, notices, children }: Props) {
   const compact = useWindowSizeClass() === 'compact';
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
   const keepEditing = useRef<HTMLButtonElement>(null);
@@ -52,7 +53,7 @@ export function FormSheet({ title, formId, submitLabel, pendingLabel = 'Guardand
       onClose={requestClose}
       actions={
         <>
-          <Button onClick={requestClose}>Cancelar</Button>
+          <Button onClick={requestClose}>{COMMON_TEXTS.cancel}</Button>
           <Button type="submit" form={formId} variant="filled" aria-disabled={pending || disabled ? true : undefined} aria-busy={pending}>
             {pending ? pendingLabel : submitLabel}
           </Button>
@@ -83,19 +84,19 @@ export function FormSheet({ title, formId, submitLabel, pendingLabel = 'Guardand
             <InlineNotice
               severity="warning"
               announce
-              title="¿Descartar los cambios sin guardar?"
+              title={COMMON_TEXTS.discardTitle}
               actions={
                 <>
                   <Button ref={keepEditing} variant="text-inherit" onClick={() => setConfirmingDiscard(false)}>
-                    Seguir editando
+                    {COMMON_TEXTS.keepEditing}
                   </Button>
                   <Button variant="text-inherit" onClick={onClose}>
-                    Descartar
+                    {COMMON_TEXTS.discard}
                   </Button>
                 </>
               }
             >
-              Se perderá lo que escribiste.
+              {COMMON_TEXTS.discardBody}
             </InlineNotice>
           )}
           {notices}

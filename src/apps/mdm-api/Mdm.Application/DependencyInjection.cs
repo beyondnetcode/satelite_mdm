@@ -4,7 +4,14 @@ using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Mdm.Application.Common.Behaviors;
+using Mdm.Application.Geography;
+using Mdm.Application.Geography.Imports.Commands;
+using Mdm.Application.Geography.Names;
+using Mdm.Application.Geography.PostalZones;
+using Mdm.Application.Geography.Successions;
+using Mdm.Application.Locations;
 using Mdm.Application.Organization;
+using Mdm.Application.Parties;
 
 /// <summary>Registro de la capa Application en el contenedor nativo (ADR-0041).</summary>
 public static class DependencyInjection
@@ -27,6 +34,13 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(ApplicationAssembly.Reference, includeInternalTypes: true);
         services.AddScoped<RequestAudit>();
         services.AddScoped<TenantMutationExecutor>();
+        services.AddScoped<PartyWriter>();
+        services.AddScoped<LocationWriter>();
+        services.AddScoped<GeoImportReviewer>();
+        services.AddScoped<GeographyWriter>();
+        services.AddScoped<PlaceNameWriter>();
+        services.AddScoped<SuccessionReviewer>();
+        services.AddScoped<PostalZoneWriter>();
         return services;
     }
 }

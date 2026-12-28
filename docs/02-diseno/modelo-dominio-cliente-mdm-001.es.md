@@ -8,7 +8,7 @@
 
 > **Código:** `DOM-MDM-001`
 > **Fase:** 2 — Diseño
-> **Sistema:** MDM (Datos Maestros), alojado provisionalmente en este satélite ([D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
+> **Sistema:** MDM (Datos Maestros), con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
 > **Estado:** Borrador **en realineación por [D-043](../../DECISIONS.md#decisiones-locales)**. Es un diseño: **no hay código ni migración**. Lee primero la sección 0: qué sigue vigente y qué pasa al [modelo base de MDM (DOM-MDM-002)](./modelo-dominio-organizacion-erp-mdm-002.es.md).
 > **Depende de:** [DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) (Party, roles y establecimientos). Las referencias a Tenant y Branch de [D-031](../../DECISIONS.md#decisiones-locales) en el resto del documento son históricas.
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)

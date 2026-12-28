@@ -44,7 +44,7 @@ export const SUITE_CATALOG: Readonly<Record<SystemCode, { readonly name: string;
   CNS: { name: 'Sistema de Contenedores' },
   DT: { name: 'Sistema de Depósito Temporal' },
   // P-MDM-01 «Organizaciones» (UX-MDM-001 §5.2, SU-MDM-13).
-  MDM: { name: 'Sistema de Datos Maestros', path: '/mdm/organizaciones' },
+  MDM: { name: 'Sistema de Datos Maestros', path: '/mdm/socios-de-negocio' },
   // La bandeja (P-01), en inglés desde ADR-0248 D2.
   SIL: { name: 'Sistema de Servicios Logísticos', path: '/jobs' },
   UMS: { name: 'Sistema de Usuarios' },

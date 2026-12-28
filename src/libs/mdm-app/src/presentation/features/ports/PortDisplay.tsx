@@ -23,7 +23,7 @@ export function InternalUseBand() {
 export function FunctionChips({ functions }: { readonly functions: readonly TradeFunction[] }) {
   if (functions.length === 0) return <span>—</span>;
   return (
-    <ul className="flex flex-wrap gap-1" aria-label="Funciones">
+    <ul className="flex flex-wrap gap-1" aria-label={T.columns.functions}>
       {functions.map((item) => (
         <li key={item} className="inline-flex h-6 items-center rounded-sm border border-outline-variant px-2 text-label-medium text-on-surface-variant">
           {item === 'BORDER_CROSSING' ? `${FUNCTION_NAME[item]} (heredada)` : FUNCTION_NAME[item]}

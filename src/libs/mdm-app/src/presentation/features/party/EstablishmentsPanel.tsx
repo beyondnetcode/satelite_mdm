@@ -1,24 +1,24 @@
 import type { Establishment } from '@mdm/contracts';
-import { EmptyState, ActionMenu, DetailsSheet, Icon, LoadError, LoadingBar, Skeleton, joinClasses, useWindowSizeClass } from '@suite/ui';
+import { EmptyState, ActionMenu, DetailsSheet, Icon, LoadError, LoadingBar, Skeleton, joinClasses, useWindowSizeClass, SecondaryTabs, secondaryTabId } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
 import { establishmentRowCommands, type EstablishmentFilter, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
 import { FILLING_SITE_TEXTS as F } from './filling-site-texts.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
-import { placePath } from '../../mdm-roots.ts';
+import { placePath, siteLocationsPath } from '../../mdm-roots.ts';
 import { SyncStatusTag } from '../../common/SyncStatusTag.tsx';
-import { SecondaryTabs, secondaryTabId } from '../../common/SecondaryTabs.tsx';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { useFocusRescue } from '../../common/use-focus-rescue.ts';
 import { EstablishmentStatusTags } from './EstablishmentStatusTags.tsx';
 import { hasEnabledItem, rowMenuItems, type Availability } from './row-menu.ts';
-import { ESTABLISHMENT_TEXTS as T, REFERENCE_TEXTS as R } from './texts.ts';
+import { ESTABLISHMENT_TEXTS as T, REFERENCE_TEXTS as R, PURPOSE_LABELS } from './texts.ts';
 
 type FilterId = 'active' | 'inactive' | 'closed' | 'all';
 
@@ -158,12 +158,19 @@ interface PairNames {
   readonly actorName: (actor: string | null | undefined) => string;
 }
 
+/** «Facturación (por omisión), Entrega» (D-074). */
+function purposesText({ purposes }: Establishment): string {
+  return purposes.map(({ purposeCode, isDefault }) => (isDefault ? T.purposeDefault(PURPOSE_LABELS[purposeCode]) : PURPOSE_LABELS[purposeCode])).join(', ');
+}
+
 function establishmentPairs(establishment: Establishment, kinds: KindNames, { countryNameOf, actorName }: PairNames): ReadonlyArray<readonly [string, ReactNode]> {
   const { address } = establishment;
   return [
     [T.code, establishment.code],
     [T.kind, kindName(establishment, kinds)],
     [T.taxCode, establishment.taxEstablishmentCode ?? T.noTaxCode],
+    ...(establishment.purposes.length === 0 ? [] : [[T.purposes, purposesText(establishment)] as const]),
+    ...(establishment.location === null ? [] : [[T.registeredSite, <Link key="site" to={siteLocationsPath(establishment.location.code)} className="text-primary underline">{`${establishment.location.code} · ${establishment.location.name}`}</Link>] as const]),
     [T.address, present([address.line1, address.line2]).join(', ')],
     [T.country, countryNameOf(address.countryCode)],
     [T.place, <Location key="place" address={address} />],
@@ -230,6 +237,7 @@ function Detail({
 
 /** Datos del establecimiento y sus referencias externas. */
 function DataList({ partyId, establishment, pairs }: { readonly partyId: string; readonly establishment: Establishment; readonly pairs: ReadonlyArray<readonly [string, ReactNode]> }) {
+  const inPartyApi = useInPartyApiArea();
   return (
       <dl className="grid gap-x-6 gap-y-3 large:grid-cols-2">
         {pairs.map(([term, value]) => (
@@ -238,12 +246,14 @@ function DataList({ partyId, establishment, pairs }: { readonly partyId: string;
             <dd className="text-body-large break-words tabular-nums">{value}</dd>
           </div>
         ))}
-        <div className="flex flex-col gap-1 large:col-span-2">
-          <dt className="text-body-small text-on-surface-variant">{R.establishmentReferences}</dt>
-          <dd>
-            <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />
-          </dd>
-        </div>
+        {!inPartyApi && (
+          <div className="flex flex-col gap-1 large:col-span-2">
+            <dt className="text-body-small text-on-surface-variant">{R.establishmentReferences}</dt>
+            <dd>
+              <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />
+            </dd>
+          </div>
+        )}
       </dl>
   );
 }
@@ -315,6 +325,7 @@ function Cards({
   onOpen,
   ...menu
 }: { readonly partyId: string; readonly items: readonly Establishment[]; readonly kinds: KindNames; readonly onOpen: OpenEstablishment } & Pick<Props, 'availability' | 'onCommand' | 'fillingSites'>) {
+  const inPartyApi = useInPartyApiArea();
   const countryNameOf = useCountryName();
   const [shown, setShown] = useState<string | null>(null);
   return (
@@ -331,7 +342,7 @@ function Cards({
             <span className="text-body-medium text-on-surface-variant tabular-nums">{summaryLine(establishment, kinds)}</span>
             <EstablishmentStatusTags establishment={establishment} />
             <span className="text-body-medium text-on-surface-variant break-words">{addressLine(establishment, countryNameOf)}</span>
-            <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />
+            {!inPartyApi && <EstablishmentReferences partyId={partyId} establishmentId={establishment.id} />}
             {fillingSites !== undefined && (
               <>
                 <button

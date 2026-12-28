@@ -81,8 +81,8 @@ describe('toXlsx', () => {
 });
 
 describe('exportFileName', () => {
-  it('base, fecha y hora de Lima y la extensión', () => {
-    // 21/10/2026 19:30 UTC = 14:30 en Lima.
+  it('base, fecha y hora del navegador y la extensión', () => {
+    // 21/10/2026 19:30 UTC = 14:30 en Lima, la zona de las pruebas.
     expect(exportFileName('bandeja-expedientes', 'xlsx', new Date('2026-10-21T19:30:00Z'))).toBe('bandeja-expedientes-20261021-1430.xlsx');
   });
 });

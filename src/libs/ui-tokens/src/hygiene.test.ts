@@ -42,7 +42,7 @@ function code(file: string): string {
 }
 
 /**
- * Excepciones declaradas a la rejilla de 4 dp (UI-SIL-001 §3.7): la geometría del interruptor de M3 (pista de
+ * Excepciones declaradas a la rejilla de 4 dp (UI-SIL-001 §3.7; UI-MDM-001 §7.1 DV-05): la geometría del interruptor de M3 (pista de
  * 52 × 32 dp con un óvalo de 16 dp en reposo y de 24 dp activo) se construye con pasos de 2 dp.
  */
 const GRID_EXCEPTIONS: ReadonlySet<string> = new Set(['libs/ui-suite/src/Switch.tsx']);

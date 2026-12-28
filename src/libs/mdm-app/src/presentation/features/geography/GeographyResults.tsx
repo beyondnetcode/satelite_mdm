@@ -7,15 +7,16 @@ import { useMdmSession } from '../../../application/session-context.ts';
 import { StatusTag } from '../../common/StatusTag.tsx';
 import { placePath } from '../../mdm-roots.ts';
 import { useLevelLabel, useSchemeName } from './place-display.ts';
-import { GEOGRAPHY_LIST_TEXTS as T } from './texts.ts';
+import { GEOGRAPHY_LIST_TEXTS as T, PLACE_STATUS_TEXTS } from './texts.ts';
 
 /* Resultados de P-GEO-01 «Geografía»: tabla o tarjetas de lugares, «Cargar más» y su espera, error o vacío (G-1867). */
 
-const STATUS: Readonly<Record<PlaceStatus, { readonly text: string; readonly tone: 'ready' | 'quiet' | 'outline'; readonly icon: 'check_circle' | 'pause' | 'history' }>> = {
-  Active: { text: 'Vigente', tone: 'ready', icon: 'check_circle' },
-  Inactive: { text: 'Desactivado', tone: 'quiet', icon: 'pause' },
-  Historical: { text: 'Histórico', tone: 'outline', icon: 'history' },
-};
+/** Se lee al pintar (no al importar): el texto sigue el idioma actual. */
+function placeStatus(status: PlaceStatus): { readonly text: string; readonly tone: 'ready' | 'quiet' | 'outline'; readonly icon: 'check_circle' | 'pause' | 'history' } {
+  if (status === 'Active') return { text: PLACE_STATUS_TEXTS.active, tone: 'ready', icon: 'check_circle' };
+  if (status === 'Inactive') return { text: PLACE_STATUS_TEXTS.inactive, tone: 'quiet', icon: 'pause' };
+  return { text: PLACE_STATUS_TEXTS.historical, tone: 'outline', icon: 'history' };
+}
 
 /** Cabeceras y celdas de las tablas de MDM (como P-MDM-01). */
 const SECONDARY_LINE = 'block text-body-small text-on-surface-variant';
@@ -30,7 +31,7 @@ function ancestorsOf(place: PlaceCursorPage['items'][number]): string {
 
 /** Solo lo que no es lo normal habla: un lugar vigente no lleva etiqueta (UI-GEO §2, DV-GEO-08). */
 function NotCurrentTag({ status }: { readonly status: PlaceStatus }) {
-  return status === 'Active' ? null : <StatusTag {...STATUS[status]} />;
+  return status === 'Active' ? null : <StatusTag {...placeStatus(status)} />;
 }
 
 interface ResultsProps {
@@ -59,7 +60,7 @@ function PlaceCards({ items, levelLabel, schemeName }: { readonly items: PlaceCu
             )}
           </span>
           {ancestorsOf(place) !== '' && <span className={SECONDARY_LINE}>{ancestorsOf(place)}</span>}
-          {place.matchedName !== null && <span className={SECONDARY_LINE}>Coincidencia: {place.matchedName}</span>}
+          {place.matchedName !== null && <span className={SECONDARY_LINE}>{T.matched(place.matchedName)}</span>}
           {place.status !== 'Active' && <span><NotCurrentTag status={place.status} /></span>}
         </>
       )}
@@ -86,7 +87,7 @@ function PlaceTable({
   const columns: ReadonlyArray<CollectionColumn<Place>> = [
     {
       id: 'place',
-      label: 'Lugar',
+      label: T.placeColumn,
       required: true,
       cellClassName: 'py-2',
       render: (place) => {
@@ -101,15 +102,15 @@ function PlaceTable({
               <NotCurrentTag status={place.status} />
             </span>
             {secondary !== '' && <span className={SECONDARY_LINE}>{secondary}</span>}
-            {place.matchedName !== null && <span className={SECONDARY_LINE}>Coincidencia: {place.matchedName}</span>}
+            {place.matchedName !== null && <span className={SECONDARY_LINE}>{T.matched(place.matchedName)}</span>}
           </>
         );
       },
     },
-    { id: 'level', label: 'Nivel', primary: true, cellClassName: 'py-2', render: (place) => levelLabel(place.countryCode, place.level) },
+    { id: 'level', label: T.levelColumn, primary: true, cellClassName: 'py-2', render: (place) => levelLabel(place.countryCode, place.level) },
     {
       id: 'officialCode',
-      label: 'Código oficial',
+      label: T.officialCodeColumn,
       primary: true,
       cellClassName: 'py-2',
       render: (place) => (
@@ -187,7 +188,7 @@ export function PlaceResults({
 }) {
   if (idle && noCountries) return <EmptyState icon="public" title={T.countryNoneRegistered} />;
   if (idle) return <EmptyState icon="search" title={T.placesIdleTitle}>{T.placesIdleHelp}</EmptyState>;
-  if (result.isError) return <LoadError subject="lugares" error={result.error} onRetry={onRetry} />;
+  if (result.isError) return <LoadError subject={T.placesSubject} error={result.error} onRetry={onRetry} />;
   if (result.data === undefined) return <div className="flex flex-col gap-2" aria-hidden="true"><Skeleton className="h-14 w-full" /><Skeleton className="h-14 w-full" /><Skeleton className="h-14 w-full" /></div>;
   if (noCountries && result.data.pages.every((page) => page.items.length === 0)) return <EmptyState icon="public" title={T.countryNoneRegistered} />;
   return <Results result={{ ...result, data: result.data }} size={size} />;

@@ -34,17 +34,15 @@ const date = (value: string) => formatCivilDate(value);
 export function assignmentFieldMessage(field: AssignmentField, issue: AssignmentIssue): string {
   switch (issue.kind) {
     case 'required':
-      if (field === 'businessUnitCode') return 'Elige la unidad de negocio.';
-      if (field === 'company') return 'Elige la empresa del grupo.';
-      return 'Escribe la fecha de inicio.';
+      if (field === 'businessUnitCode') return T.unitRequired;
+      if (field === 'company') return T.companyRequired;
+      return T.fromRequired;
     case 'date_invalid':
-      return 'Escribe una fecha válida, con el formato dd/mm/aaaa.';
+      return T.dateInvalid;
     case 'before_from':
-      return 'La fecha de fin no puede ser anterior a la de inicio.';
+      return T.beforeFrom;
     case 'outside_unit':
-      return issue.to === null
-        ? `La unidad está asignada a la empresa desde el ${date(issue.from)}: elige una fecha desde ese día.`
-        : `La unidad está asignada a la empresa del ${date(issue.from)} al ${date(issue.to)}: elige una fecha dentro de ese periodo.`;
+      return issue.to === null ? T.fromOpen(date(issue.from)) : T.fromRange(date(issue.from), date(issue.to));
   }
 }
 

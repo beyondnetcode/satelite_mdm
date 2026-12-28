@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.1-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Para:** equipo de `organizacion-ums`
@@ -63,7 +63,7 @@ Ejemplos completos en [DOM-MDM-002 §7](./modelo-dominio-organizacion-erp-mdm-00
 ### 3.4 Transporte y domicilio del contrato
 
 - El contrato pasa al repositorio del **emisor**, MDM ([ADR-0097](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0097-integracion-entre-sistemas-suite-eventos-xms.es.md) D6), con AsyncAPI; UMS lo cita por versión.
-- Si el bus es Kafka (ADR-0249, aceptado en `develop` de `organizacion_arch` y aún no en el estándar que vincula este satélite, [G-312](../../GAPS.md)), proponemos topics por agregado con clave = `subject`: `mdm.party.estado`, `mdm.establishment.estado`, `mdm.party-relationship.estado` (compactados). Sustituyen a los `mdm.inquilino.*` de `organizacion-ums#G-577`.
+- Si el bus es Kafka (ADR-0249, aceptado en `develop` de `organizacion_arch` y aún no en el estándar que vincula este satélite, [G-312](../../GAPS.md)), proponemos topics por agregado con clave = `subject`: `mdm.party.state`, `mdm.establishment.state`, `mdm.party-relationship.state` (compactados). Sustituyen a los `mdm.inquilino.*` de `organizacion-ums#G-577`.
 - `source` = `mdm`, no `mms` ([ADR-0225](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0225-el-sistema-de-data-maestra-se-llama-mdm.es.md), `Borrador`).
 
 ## 4. Preguntas para UMS
@@ -89,6 +89,7 @@ Ejemplos completos en [DOM-MDM-002 §7](./modelo-dominio-organizacion-erp-mdm-00
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
 | 0.1.0 | 2026-10-24 | aarroyo, con el agente `organizacion-architect` | Versión inicial tras medir el contrato y el consumidor actuales de UMS |
+| 0.1.1 | 2026-12-22 | aarroyo, con Claude Code | §3.4: los topics propuestos pasan a inglés (`.state`), por decisión del propietario (D-060 de `satelite_ssm`). Los de UMS se citan como estaban |
 
 ---
 

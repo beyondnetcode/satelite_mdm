@@ -18,6 +18,7 @@ import {
   assertRoleTypeActive,
   checkIdentifierShape,
   checkIdentifierValue,
+  checkRoleCompany,
   checkRoleType,
   hasCurrentFiscalIdentifier,
   isFiscalScheme,
@@ -31,6 +32,7 @@ interface CheckedRole {
   readonly roleTypeCode: string;
   readonly validFrom: string;
   readonly validTo: string | null;
+  readonly companyPartyId?: string | null;
 }
 
 function checkRoleShape(role: RoleInput, today: string, prefix: string): CheckedRole {
@@ -38,15 +40,21 @@ function checkRoleShape(role: RoleInput, today: string, prefix: string): Checked
   const validFrom = requireDate(`${prefix}validFrom`, role.validFrom, today);
   const validTo = role.validTo === null ? null : requireDate(`${prefix}validTo`, role.validTo, today);
   requireOrderedValidity(validFrom, validTo, `${prefix}validTo`);
-  return { roleTypeCode, validFrom, validTo };
+  return { roleTypeCode, validFrom, validTo, companyPartyId: role.companyPartyId ?? null };
 }
 
-/** `INV-PTY-05`: otro rol del mismo tipo, no terminado, cuya vigencia se cruza. */
+/** Ámbitos que chocan (`INV-PTY-05`, D-074): la misma empresa, o uno de los dos para todo el tenant. */
+function sharesScope(a: string | null | undefined, b: string | null | undefined): boolean {
+  return (a ?? null) === null || (b ?? null) === null || a === b;
+}
+
+/** `INV-PTY-05`: otro rol del mismo tipo, no terminado y para la misma empresa, cuya vigencia se cruza. */
 export function findOverlappingRole(roles: ReadonlyArray<CheckedRole & { readonly status?: RoleStatus }>, candidate: CheckedRole): boolean {
   return roles.some(
     (role) =>
       role.roleTypeCode === candidate.roleTypeCode &&
       role.status !== 'Terminated' &&
+      sharesScope(role.companyPartyId, candidate.companyPartyId) &&
       overlaps({ from: role.validFrom, to: role.validTo }, { from: candidate.validFrom, to: candidate.validTo }),
   );
 }
@@ -75,7 +83,10 @@ export function registerParty(context: MockContext, request: RegisterPartyReques
   const roles = request.roles.map((role, index) => checkRoleShape(role, today, `roles[${index}].`));
   if (request.type === 'PERSON') unprocessable('party.person_not_supported');
   checkIdentifierValue(context.store, identifier, request.type);
-  for (const role of roles) checkRoleType(context.store, role.roleTypeCode, request.type);
+  for (const role of roles) {
+    checkRoleType(context.store, role.roleTypeCode, request.type);
+    checkRoleCompany(context.store, role, { partyId: null, today });
+  }
   if ([...context.store.parties.values()].some((party) => party.code === code)) conflict('party.code_not_unique');
   assertIdentifierFree(context, identifier);
   assertInitialRoles(context.store, roles, identifier, today);

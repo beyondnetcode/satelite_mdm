@@ -85,14 +85,14 @@ describe('SystemFrame: marco común de un sistema (ADR-0245 D4.1)', () => {
     expect(within(header).getByText('MDM')).toBeInTheDocument();
     expect(within(header).getByText('Analista de datos maestros · Callao')).toBeInTheDocument();
     const order = [...header.querySelectorAll('a, button')].map((control) => control.getAttribute('aria-label') ?? control.textContent);
-    expect(order).toEqual(['Ir al portal', 'Suite, inicio', 'Ayuda', 'Cuenta de Rosa Medina']);
+    expect(order).toEqual(['Ir al portal', 'Suite, inicio', 'Idioma: Español', 'Ayuda', 'Cuenta de Rosa Medina']);
   });
 
   it('sin «Ir al portal» (SIL, D-081) la cabecera empieza por la marca, que es la salida al portal', () => {
     renderFrame({ width: WIDTHS.medium, props: { portalLink: false } });
     const header = screen.getByRole('banner');
     const order = [...header.querySelectorAll('a, button')].map((control) => control.getAttribute('aria-label') ?? control.textContent);
-    expect(order).toEqual(['Suite, inicio', 'Ayuda', 'Cuenta de Rosa Medina']);
+    expect(order).toEqual(['Suite, inicio', 'Idioma: Español', 'Ayuda', 'Cuenta de Rosa Medina']);
     expect(within(header).getByRole('link', { name: 'Suite, inicio' })).toHaveAttribute('href', '/');
   });
 

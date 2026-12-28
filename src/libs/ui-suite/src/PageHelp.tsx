@@ -4,6 +4,7 @@ import { Icon } from './Icon.tsx';
 import { joinClasses } from './join-classes.ts';
 import { useAnchoredPopover } from './use-anchored-popover.ts';
 import { usePointerOutside } from './use-pointer-outside.ts';
+import { UI_TEXTS } from './ui-texts.ts';
 
 /** Qué es la pantalla, en una a tres frases cortas: qué es, para qué sirve y su relación clave con otras. */
 export interface PageHelpContent {
@@ -23,6 +24,7 @@ interface PageHelpProps {
 /** Capa del globo: transparente; el relleno superior o inferior es el puente del puntero entre icono y texto. */
 const PANEL_LAYER = 'm-0 w-max max-w-sm overflow-visible border-0 bg-transparent p-0';
 
+/** El rótulo en español, por compatibilidad de la API pública; el componente usa el del idioma actual (`UI_TEXTS.pageHelp`). */
 export const PAGE_HELP_LABEL = 'Qué es esta pantalla';
 
 /** Espera antes de mostrar el globo al pasar el puntero: cruzar el encabezado no lo abre por accidente. */
@@ -66,7 +68,7 @@ function keyboardFocus(target: EventTarget): boolean {
  * El botón lleva `aria-expanded` y `aria-controls`; el globo sigue al botón en el orden del DOM, de modo que `Tab` llega a
  * sus enlaces.
  */
-export function PageHelp({ help, children, label = PAGE_HELP_LABEL }: PageHelpProps) {
+export function PageHelp({ help, children, label = UI_TEXTS.pageHelp }: PageHelpProps) {
   const [pinned, setPinned] = useState(false);
   const [peek, setPeek] = useState(false);
   const open = pinned || peek;

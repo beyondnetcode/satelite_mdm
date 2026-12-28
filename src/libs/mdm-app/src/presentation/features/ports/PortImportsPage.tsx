@@ -133,7 +133,7 @@ export function PortImportsPage() {
         backLabel={T.back}
         actions={canUpload ? <Button variant="tonal" onClick={() => setUploading(true)}>{T.upload}</Button> : undefined}
       />
-      {result.isFetching && <LoadingBar subject="Cargando importaciones" />}
+      {result.isFetching && <LoadingBar subject={T.loadingImports} />}
       {result.isError && <LoadError subject="importaciones" error={result.error} onRetry={() => void result.refetch()} />}
       {result.data === undefined && !result.isError && <Skeleton className="h-28 w-full" />}
       {items?.length === 0 && <EmptyState icon="upload" title={T.empty} />}

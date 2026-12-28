@@ -32,11 +32,11 @@ function functionsText(value: readonly string[]): string {
     .join(', ');
 }
 
-const STATUS_WORD: Readonly<Record<string, string>> = { Active: PORT_TEXTS.active, Inactive: PORT_TEXTS.inactive };
+const statusWord = (status: string): string | undefined => ({ Active: PORT_TEXTS.active, Inactive: PORT_TEXTS.inactive } as Readonly<Record<string, string>>)[status];
 
 function scalarText(field: string, value: string | number | boolean): string {
   const text = String(value);
-  if (field === 'status') return STATUS_WORD[text] ?? text;
+  if (field === 'status') return statusWord(text) ?? text;
   if (field === 'uneceStatusDate' && typeof value === 'string') return formatCivilDate(value);
   const origin = field === 'origin' ? TRADE_LOCATION_ORIGINS.find((item) => item === text) : undefined;
   return origin === undefined ? text : ORIGIN_NAME[origin];

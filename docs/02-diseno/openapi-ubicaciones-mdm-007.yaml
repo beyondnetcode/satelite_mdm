@@ -1,0 +1,733 @@
+openapi: 3.1.0
+info:
+  title: MDM — ubicaciones del tenant (Location)
+  version: 0.2.0
+  summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
+  description: |
+    Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
+    análisis en `AA-MDM-002` §6.
+
+    Una ubicación es un sitio concreto (un almacén, una planta, un patio) que se registra una vez y usan varios. No es un lugar de
+    Geografía (`API-MDM-003`), que es territorial y común a todos los tenants; la ubicación es del tenant y dice en qué lugar está.
+    El establecimiento de un socio (`API-MDM-002`) la referencia con `locationId` y toma de ella su dirección.
+
+    Permisos, los de Organización de API-MDM-002; L lee, E escribe. Todo se limita al tenant del portador; la de otro tenant es 404.
+
+    Cada cambio se publica en mdm.location.state (`asyncapi-ubicaciones-mdm-008.yaml`, D-077).
+
+    No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
+
+    0.2.0 (2026-12-26): LO-12 propone puntos con un geocodificador (ADR-MDM-004). Un punto admite la fuente Geocoded, con su sourceCode, y
+    la ficha publica su licencia. Quien no use LO-12 no cambia nada.
+    0.1.0 (2026-12-25): LO-01 a LO-11.
+servers:
+  - url: /api/v1
+    description: Prefijo común de mdm-api
+security:
+  - umsBearer: []
+tags:
+  - name: Locations
+    description: Ubicaciones (agregado Location, con su versión), sus identificadores y sus tipos
+
+paths:
+  /locations:
+    get:
+      tags: [Locations]
+      operationId: listLocations
+      summary: LO-01 Ubicaciones del tenant (L)
+      description: Paginada por cursor y por código. Exige al menos un filtro (422 validation.filter_required con requiredFilters; ADR-0283).
+      parameters:
+        - name: search
+          in: query
+          description: Parte del código, del nombre o de un identificador vigente.
+          schema: { type: string, minLength: 2, maxLength: 200 }
+        - name: locationTypeCode
+          in: query
+          schema: { $ref: '#/components/schemas/TypeName' }
+        - name: countryCode
+          in: query
+          schema: { $ref: '#/components/schemas/CountryCode' }
+        - name: geoPlaceId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/LocationStatus' }
+        - name: scheme
+          in: query
+          description: Va siempre con identifierValue.
+          schema: { $ref: '#/components/schemas/IdentifierScheme' }
+        - name: identifierValue
+          in: query
+          description: Valor exacto; va siempre con scheme.
+          schema: { type: string, minLength: 1, maxLength: 50 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+        - name: cursor
+          in: query
+          description: El nextCursor de la página anterior, tal cual.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Encontrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationPage' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [Locations]
+      operationId: registerLocation
+      summary: LO-02 Registra una ubicación (E)
+      description: Al menos una de geoPlaceId, address y point. Las reglas de su dirección son las de una sede (API-MDM-002).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterLocationRequest' }
+      responses:
+        '201':
+          description: Creado.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Location: { schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /locations/duplicate-candidates:
+    get:
+      tags: [Locations]
+      operationId: findSimilarLocations
+      summary: LO-10 Ubicaciones parecidas (L)
+      description: Aviso para no registrar dos veces el mismo sitio. Nunca impide registrar ni fusiona. Primero las que coinciden en más cosas.
+      parameters:
+        - name: countryCode
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/CountryCode' }
+        - name: name
+          in: query
+          schema: { type: string, maxLength: 200 }
+        - name: geoPlaceId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: line1
+          in: query
+          description: Cuenta con geoPlaceId.
+          schema: { type: string, maxLength: 200 }
+        - name: latitude
+          in: query
+          description: Va con longitude.
+          schema: { type: number, minimum: -90, maximum: 90 }
+        - name: longitude
+          in: query
+          schema: { type: number, minimum: -180, maximum: 180 }
+        - name: excludeId
+          in: query
+          description: La que se está editando.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Encontrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimilarLocationList' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /locations/point-proposals:
+    post:
+      tags: [Locations]
+      operationId: proposeLocationPoints
+      summary: LO-12 Proponer puntos para una dirección (E)
+      description: |
+        Pregunta al geocodificador y no guarda nada. Una persona elige una propuesta y la envía en LO-02 o LO-04 con source Geocoded y el
+        sourceCode de license. Es POST para que la dirección no quede en la URL.
+
+        Salen de MDM hacia el proveedor el país, la primera línea, el lugar (o los textos) y el código postal. No salen la segunda línea ni
+        la referencia, aunque se envíen. Tiene su propio límite de consultas por minuto y sujeto (429 con Retry-After).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PointProposalRequest' }
+      responses:
+        '200':
+          description: De más a menos parecida; vacía si no encontró nada.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PointProposals' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+        '503':
+          description: geocoding.not_configured o geocoding.unavailable. El punto se escribe a mano.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  /locations/{locationId}:
+    parameters:
+      - $ref: '#/components/parameters/LocationId'
+    get:
+      tags: [Locations]
+      operationId: getLocation
+      summary: LO-03 Una ubicación (L)
+      description: Sin 304 - el nombre del lugar y el de quien la contiene cambian sin que cambie su versión.
+      responses:
+        '200':
+          description: Encontrado.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Location' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+    put:
+      tags: [Locations]
+      operationId: changeLocation
+      summary: LO-04 Corrige una ubicación (E)
+      description: Reemplaza los datos. La corrección les llega a todos los que la usan. El país no cambia y una dirección se corrige pero no se quita.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LocationInput' }
+      responses:
+        '204':
+          description: Hecho.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /locations/{locationId}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/LocationId'
+    post:
+      tags: [Locations]
+      operationId: deactivateLocation
+      summary: LO-05 Desactiva (E)
+      description: No admite usos nuevos y conserva los que tiene.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '204':
+          description: Hecho.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /locations/{locationId}/activate:
+    parameters:
+      - $ref: '#/components/parameters/LocationId'
+    post:
+      tags: [Locations]
+      operationId: activateLocation
+      summary: LO-06 Reactiva (E)
+      description: Vuelve a admitir usos nuevos si está dentro de su vigencia.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonRequest' }
+      responses:
+        '204':
+          description: Hecho.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /locations/{locationId}/identifiers:
+    parameters:
+      - $ref: '#/components/parameters/LocationId'
+    post:
+      tags: [Locations]
+      operationId: addLocationIdentifier
+      summary: LO-07 Agrega un identificador (E)
+      description: El mismo código no puede ser de dos ubicaciones del tenant en las mismas fechas (409 location.identifier.duplicate).
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddIdentifierRequest' }
+      responses:
+        '201':
+          description: Creado.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Location: { schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Created' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /locations/{locationId}/identifiers/{identifierId}/end:
+    parameters:
+      - $ref: '#/components/parameters/LocationId'
+      - name: identifierId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [Locations]
+      operationId: endLocationIdentifier
+      summary: LO-08 Termina un identificador (E)
+      description: No se borra; desde el día siguiente a validTo deja de regir y otra ubicación puede tenerlo.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EndIdentifierRequest' }
+      responses:
+        '204':
+          description: Hecho.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /locations/{locationId}/uses:
+    parameters:
+      - $ref: '#/components/parameters/LocationId'
+    get:
+      tags: [Locations]
+      operationId: listLocationUses
+      summary: LO-09 Quién la usa (L)
+      description: Hoy, los establecimientos de los socios. Un lugar de llenado también la puede referenciar, pero solo en el simulador (G-753).
+      responses:
+        '200':
+          description: Encontrado.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationUseList' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /catalogs/location-types:
+    get:
+      tags: [Locations]
+      operationId: listLocationTypes
+      summary: LO-11 Tipos de ubicación (L)
+      description: Catálogo acotado, entero. El ETag resume su contenido.
+      parameters:
+        - name: includeInactive
+          in: query
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: Encontrado.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocationTypeList' }
+        '304': { description: Sin cambios desde el If-None-Match enviado. }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    umsBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Portador JWT RS256 emitido por UMS y validado contra su JWKS (ADR-0157).
+
+  headers:
+    ETag:
+      description: Versión entera fuerte, entre comillas.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+      example: '"3"'
+
+  parameters:
+    LocationId:
+      name: locationId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: La versión leída. Sin ella, 428 precondition.required; si no es la vigente, 412 precondition.failed.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: Si coincide con el ETag, responde 304.
+      schema: { type: string }
+
+  responses:
+    Problem:
+      description: Problem Details (RFC 9457).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+
+  schemas:
+    CountryCode: { type: string, pattern: '^[A-Z]{2}$', description: ISO 3166-1 alfa-2., examples: [CL] }
+    TypeName: { type: string, minLength: 1, maxLength: 50, examples: [WAREHOUSE] }
+    Version: { type: integer, format: int64, minimum: 1 }
+    LocationStatus: { type: string, enum: [Active, Inactive] }
+    IdentifierScheme:
+      type: string
+      enum: [GLN, ERP, INTERNAL]
+      description: GLN, el de GS1 (trece dígitos con su verificador); ERP, el que le da un sistema externo; INTERNAL, uno propio del tenant.
+    LocationAddressInput:
+      type: object
+      description: Las líneas. El país y el lugar son los de la ubicación. El texto libre de ciudad y región solo vale sin geoPlaceId.
+      required: [line1]
+      properties:
+        line1: { type: string, minLength: 1, maxLength: 200 }
+        line2: { type: [string, 'null'], maxLength: 200 }
+        localityText: { type: [string, 'null'], maxLength: 100 }
+        administrativeAreaText: { type: [string, 'null'], maxLength: 100 }
+        postalCode: { type: [string, 'null'], maxLength: 20 }
+        reference: { type: [string, 'null'], maxLength: 200 }
+    LocationAddress:
+      allOf:
+        - $ref: '#/components/schemas/LocationAddressInput'
+        - type: object
+          required: [formattedLines]
+          properties:
+            formattedLines: { type: array, maxItems: 5, items: { type: string }, description: Escrita como en su país. }
+    GeoPointInput:
+      type: object
+      description: Punto en WGS 84 (EPSG:4326). No se deduce de la dirección ni al revés.
+      required: [latitude, longitude, precision, source]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        elevationMeters: { type: [number, 'null'], minimum: -500, maximum: 9000 }
+        precision: { type: string, enum: [Exact, Address, Locality, Area], description: 'Con cuánto detalle señala el sitio.' }
+        source: { type: string, enum: [Manual, Device, Imported, Geocoded] }
+        sourceCode: { type: [string, 'null'], maxLength: 20, description: 'Obligatorio con Geocoded y solo con Geocoded: el que dio LO-12. Su licencia debe permitir conservar el punto.' }
+        capturedAt: { type: [string, 'null'], format: date-time, description: 'Omitido, el momento de la escritura.' }
+    GeoPoint:
+      type: object
+      description: El punto guardado. Con source Geocoded trae siempre sourceCode y license.
+      required: [latitude, longitude, precision, source, capturedAt]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+        elevationMeters: { type: [number, 'null'] }
+        precision: { type: string, enum: [Exact, Address, Locality, Area] }
+        source: { type: string, enum: [Manual, Device, Imported, Geocoded] }
+        sourceCode: { type: [string, 'null'] }
+        license:
+          oneOf: [{ $ref: '#/components/schemas/PointLicense' }, { type: 'null' }]
+        capturedAt: { type: string, format: date-time }
+    PointLicense:
+      type: object
+      description: Con qué licencia se conserva. Quien muestre el punto debe mostrar attributionText.
+      required: [sourceCode, authority, name]
+      properties:
+        sourceCode: { type: string, maxLength: 20, examples: [AMAZON_LOCATION] }
+        authority: { type: string }
+        name: { type: string }
+        url: { type: [string, 'null'] }
+        attributionText: { type: [string, 'null'] }
+    PointProposalRequest:
+      type: object
+      required: [countryCode, address]
+      properties:
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        geoPlaceId: { type: [string, 'null'], format: uuid, description: 'Lugar de Geografía, del mismo país.' }
+        address: { $ref: '#/components/schemas/LocationAddressInput' }
+    PointProposals:
+      type: object
+      required: [items, license]
+      properties:
+        items:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            required: [latitude, longitude, precision, label, isEstimated]
+            properties:
+              latitude: { type: number, minimum: -90, maximum: 90 }
+              longitude: { type: number, minimum: -180, maximum: 180 }
+              precision: { type: string, enum: [Address, Locality], description: 'Locality también si solo encontró la calle. Nunca Exact: eso lo dice una persona.' }
+              label: { type: string, description: Cómo llama el proveedor a lo que encontró. }
+              confidence: { type: [number, 'null'], minimum: 0, maximum: 1, description: Cuánto coincide con lo escrito. }
+              isEstimated: { type: boolean, description: Calculado entre dos números vecinos. }
+        license: { $ref: '#/components/schemas/PointLicense' }
+    LocationInput:
+      type: object
+      required: [name, locationTypeCode, countryCode]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        locationTypeCode: { $ref: '#/components/schemas/TypeName' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        geoPlaceId: { type: [string, 'null'], format: uuid, description: 'Lugar de Geografía, del mismo país.' }
+        address:
+          oneOf: [{ $ref: '#/components/schemas/LocationAddressInput' }, { type: 'null' }]
+        point:
+          oneOf: [{ $ref: '#/components/schemas/GeoPointInput' }, { type: 'null' }]
+        parentLocationId: { type: [string, 'null'], format: uuid, description: 'La que la contiene, sin ciclos.' }
+        validFrom: { type: [string, 'null'], format: date, description: 'Omitido, hoy.' }
+        validTo: { type: [string, 'null'], format: date }
+    RegisterLocationRequest:
+      allOf:
+        - type: object
+          required: [code]
+          properties:
+            code: { type: string, minLength: 1, maxLength: 100, description: 'Único en el tenant, en mayúsculas; no cambia.' }
+        - $ref: '#/components/schemas/LocationInput'
+      example: { code: ALM-LURIN, name: Almacén Lurín, locationTypeCode: WAREHOUSE, countryCode: PE, geoPlaceId: 3f2b6c1e-0a4d-4e8b-9c71-5d2a8e6f2001, address: { line1: Antigua Panamericana Sur km 40 }, point: { latitude: -12.2745, longitude: -76.867, precision: Exact, source: Manual } }
+    AddIdentifierRequest:
+      type: object
+      required: [scheme, value]
+      properties:
+        scheme: { $ref: '#/components/schemas/IdentifierScheme' }
+        value: { type: string, minLength: 1, maxLength: 50 }
+        externalSystemId: { type: [string, 'null'], format: uuid, description: 'Obligatorio con ERP y solo con ERP.' }
+        validFrom: { type: [string, 'null'], format: date, description: 'Omitido, hoy.' }
+        validTo: { type: [string, 'null'], format: date }
+    EndIdentifierRequest:
+      type: object
+      required: [validTo]
+      properties:
+        validTo: { type: string, format: date }
+        reason: { type: [string, 'null'], maxLength: 500 }
+    ReasonRequest:
+      type: object
+      properties:
+        reason: { type: [string, 'null'], maxLength: 500 }
+    Created:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { $ref: '#/components/schemas/Version' }
+    LocationRef:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+    LocationIdentifier:
+      type: object
+      required: [identifierId, scheme, value, externalSystemId, validFrom, validTo, isCurrent]
+      properties:
+        identifierId: { type: string, format: uuid }
+        scheme: { $ref: '#/components/schemas/IdentifierScheme' }
+        value: { type: string }
+        externalSystemId: { type: [string, 'null'], format: uuid }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isCurrent: { type: boolean }
+    Location:
+      type: object
+      required: [id, code, name, locationTypeCode, countryCode, status, version, geoPlaceId, geoPlace, address, point, parentLocationId, parent, validFrom, validTo, isUsable, identifiers, createdAt, createdBy]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        locationTypeCode: { $ref: '#/components/schemas/TypeName' }
+        countryCode: { $ref: '#/components/schemas/CountryCode' }
+        status: { $ref: '#/components/schemas/LocationStatus' }
+        version: { $ref: '#/components/schemas/Version' }
+        geoPlaceId: { type: [string, 'null'], format: uuid }
+        geoPlace: { type: [object, 'null'], description: El mismo de la dirección de una sede (AddressGeoPlace de API-MDM-002). }
+        address:
+          oneOf: [{ $ref: '#/components/schemas/LocationAddress' }, { type: 'null' }]
+        point:
+          oneOf: [{ $ref: '#/components/schemas/GeoPoint' }, { type: 'null' }]
+        parentLocationId: { type: [string, 'null'], format: uuid }
+        parent:
+          oneOf: [{ $ref: '#/components/schemas/LocationRef' }, { type: 'null' }]
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
+        isUsable: { type: boolean, description: Activa y vigente hoy; admite usos nuevos. }
+        identifiers: { type: array, items: { $ref: '#/components/schemas/LocationIdentifier' } }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
+    LocationPage:
+      type: object
+      required: [items, nextCursor, hasMore]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Location' } }
+        nextCursor: { type: [string, 'null'] }
+        hasMore: { type: boolean }
+    SimilarLocationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [location, matchedBy]
+            properties:
+              location: { $ref: '#/components/schemas/Location' }
+              matchedBy: { type: array, minItems: 1, items: { type: string, enum: [NAME, ADDRESS, POINT] } }
+    LocationUseList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [kind, id, code, name, isActive, partyId, partyCode, partyLegalName]
+            properties:
+              kind: { type: string, enum: [ESTABLISHMENT] }
+              id: { type: string, format: uuid }
+              code: { type: string }
+              name: { type: string }
+              isActive: { type: boolean }
+              partyId: { type: string, format: uuid }
+              partyCode: { type: string }
+              partyLegalName: { type: string }
+    LocationTypeList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [code, name, isActive]
+            properties:
+              code: { $ref: '#/components/schemas/TypeName' }
+              name: { type: string }
+              isActive: { type: boolean }
+    ConflictCode:
+      type: string
+      enum:
+        - location.code_not_unique
+        - location.already_active
+        - location.already_inactive
+        - location.identifier.duplicate
+        - location.identifier.already_ended
+    UnprocessableCode:
+      type: string
+      description: Además, los de la dirección de una sede - address.country_unknown y address.geo_place.* de API-MDM-002.
+      enum:
+        - validation.filter_required
+        - location.type_unknown
+        - location.parent_not_found
+        - location.parent_cycle
+        - location.country_immutable
+        - location.address_cannot_be_removed
+        - location.point_source_not_storable
+    ValidationCode:
+      type: string
+      description: En errors, por campo, de un 400 validation.failed.
+      enum:
+        - validation.location_type_code_required
+        - validation.location_type_code_too_long
+        - validation.location_position_required
+        - validation.latitude_invalid
+        - validation.longitude_invalid
+        - validation.elevation_invalid
+        - validation.point_precision_invalid
+        - validation.point_source_invalid
+        - validation.point_source_code_required
+        - validation.point_source_code_not_allowed
+        - validation.point_captured_at_invalid
+        - validation.parent_location_id_invalid
+        - validation.location_scheme_invalid
+        - validation.external_system_id_invalid
+        - validation.external_system_required
+        - validation.external_system_not_allowed
+        - validation.gln_invalid
+        - validation.location_identifier_filter_incomplete
+        - validation.duplicate_filter_required
+    ProblemDetails:
+      type: object
+      description: RFC 9457 con las extensiones code y errorCode; el mismo de API-MDM-003.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer, format: int32 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        transactionId: { type: string }
+        code: { type: string, examples: [common.not_found] }
+        errorCode: { type: string, examples: [location.not_found] }
+        errors:
+          type: object
+          additionalProperties: { type: array, items: { type: string } }

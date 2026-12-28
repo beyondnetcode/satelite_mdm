@@ -142,6 +142,59 @@
       "steps": [
         { "op": "listParties", "args": [ { "search": null, "roleTypeCode": null, "roleTypeCodes": [], "businessUnitCodes": [ "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9", "U10" ], "asOf": null, "status": null, "type": null, "identifier": null, "sortBy": "code", "sortOrder": "asc", "page": 1, "pageSize": 20 } ], "expect": { "status": 400, "code": "validation.failed", "field": "businessUnitCode" } }
       ]
+    },
+    {
+      "id": "role-type.alta-y-codigo-duplicado",
+      "title": "C-05 normaliza el código y nace activo en versión 1; el mismo código normalizado es 409 aunque el tipo esté desactivado (G-608)",
+      "pending": null,
+      "steps": [
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "save": "a", "expect": { "ok": true }, "check": [ { "path": "code", "equals": "CNF_{u}" }, { "path": "version", "equals": 1 } ] },
+        { "op": "getRoleType", "args": [ "CNF_{u}" ], "expect": { "ok": true }, "check": [ { "path": "isActive", "equals": true }, { "path": "unEdifact3035Code", "equals": "CN" }, { "path": "allowedPartyTypes", "equals": [ "ORGANIZATION", "PERSON" ] } ] },
+        { "op": "createRoleType", "args": [ { "code": " CNF {u} ", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "expect": { "status": 409, "code": "party_role_type.code_duplicate" } },
+        { "op": "deactivateRoleType", "args": [ "CNF_{u}", { "reason": null }, { "$": "a.version" } ], "expect": { "ok": true } },
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "expect": { "status": 409, "code": "party_role_type.code_duplicate" } }
+      ]
+    },
+    {
+      "id": "role-type.cambio-con-version",
+      "title": "C-06 cambia lo editable con la versión vigente y la avanza; con la de antes es 412 y sobre un código inexistente, 404 (G-608)",
+      "pending": null,
+      "steps": [
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "save": "a", "expect": { "ok": true } },
+        { "op": "changeRoleType", "args": [ "CNF_{u}", { "name": "Cambiado {u}", "description": "Nueva descripción", "unEdifact3035Code": null, "allowedPartyTypes": [ "ORGANIZATION" ], "requiresFiscalIdentifier": true }, { "$": "a.version" } ], "save": "b", "expect": { "ok": true }, "check": [ { "path": "version", "equals": 2 } ] },
+        { "op": "getRoleType", "args": [ "CNF_{u}" ], "expect": { "ok": true }, "check": [ { "path": "name", "equals": "Cambiado {u}" }, { "path": "code", "equals": "CNF_{u}" }, { "path": "requiresFiscalIdentifier", "equals": true }, { "path": "allowedPartyTypes", "equals": [ "ORGANIZATION" ] }, { "path": "version", "equals": 2 } ] },
+        { "op": "changeRoleType", "args": [ "CNF_{u}", { "name": "Otra vez {u}", "description": "Otra", "unEdifact3035Code": null, "allowedPartyTypes": [ "ORGANIZATION" ], "requiresFiscalIdentifier": true }, { "$": "a.version" } ], "expect": { "status": 412, "code": "precondition.failed" } },
+        { "op": "changeRoleType", "args": [ "NOEXISTE_{u}", { "name": "Nada {u}", "description": "Nada", "unEdifact3035Code": null, "allowedPartyTypes": [ "ORGANIZATION" ], "requiresFiscalIdentifier": true }, 1 ], "expect": { "status": 404, "code": "common.not_found" } }
+      ]
+    },
+    {
+      "id": "role-type.desactivar-y-reactivar",
+      "title": "C-07 y C-08: reactivar uno activo y desactivar uno inactivo son 409; cada cambio de estado avanza la versión (G-608)",
+      "pending": null,
+      "steps": [
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "save": "a", "expect": { "ok": true } },
+        { "op": "activateRoleType", "args": [ "CNF_{u}", { "reason": null }, { "$": "a.version" } ], "expect": { "status": 409, "code": "party_role_type.already_active" } },
+        { "op": "deactivateRoleType", "args": [ "CNF_{u}", { "reason": "Ya no se usa" }, { "$": "a.version" } ], "save": "b", "expect": { "ok": true }, "check": [ { "path": "version", "equals": 2 } ] },
+        { "op": "deactivateRoleType", "args": [ "CNF_{u}", { "reason": null }, { "$": "b.version" } ], "expect": { "status": 409, "code": "party_role_type.already_inactive" } },
+        { "op": "activateRoleType", "args": [ "CNF_{u}", { "reason": null }, { "$": "b.version" } ], "save": "c", "expect": { "ok": true }, "check": [ { "path": "version", "equals": 3 } ] },
+        { "op": "getRoleType", "args": [ "CNF_{u}" ], "expect": { "ok": true }, "check": [ { "path": "isActive", "equals": true }, { "path": "version", "equals": 3 } ] }
+      ]
+    },
+    {
+      "id": "role-type.cuerpo-invalido",
+      "title": "Escrituras de tipos de rol: el cuerpo mal formado es 400 en su campo; el código o el UN/EDIFACT fuera de regla, 422 (G-608)",
+      "pending": null,
+      "steps": [
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "   ", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "expect": { "status": 400, "code": "validation.failed", "field": "name" } },
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ ], "requiresFiscalIdentifier": false } ], "expect": { "status": 400, "code": "validation.failed", "field": "allowedPartyTypes" } },
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "PERSON" ], "requiresFiscalIdentifier": false } ], "expect": { "status": 400, "code": "validation.failed", "field": "allowedPartyTypes" } },
+        { "op": "createRoleType", "args": [ { "code": "9cnf{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "expect": { "status": 422, "code": "party_role_type.code_invalid" } },
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "C1", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "expect": { "status": 422, "code": "party_role_type.edifact_invalid" } },
+        { "op": "createRoleType", "args": [ { "code": "cnf-{u}", "name": "Conformidad {u}", "description": null, "unEdifact3035Code": "cn", "allowedPartyTypes": [ "PERSON", "ORGANIZATION" ], "requiresFiscalIdentifier": false } ], "save": "a", "expect": { "ok": true } },
+        { "op": "changeRoleType", "args": [ "CNF_{u}", { "name": "", "description": "x", "unEdifact3035Code": null, "allowedPartyTypes": [ "ORGANIZATION" ], "requiresFiscalIdentifier": true }, { "$": "a.version" } ], "expect": { "status": 400, "code": "validation.failed", "field": "name" } },
+        { "op": "deactivateRoleType", "args": [ "CNF_{u}", { "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }, { "$": "a.version" } ], "expect": { "status": 400, "code": "validation.failed", "field": "reason" } },
+        { "op": "activateRoleType", "args": [ "CNF_{u}", { "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }, { "$": "a.version" } ], "expect": { "status": 400, "code": "validation.failed", "field": "reason" } }
+      ]
     }
   ]
 }

@@ -7,7 +7,7 @@ import { SERVICE_IDS } from './service-seed.ts';
 import { MdmMockStore } from './store.ts';
 import { MdmMockTenantStores } from './tenant-stores.ts';
 
-/** Regla del propietario: MDM filtra siempre por el tenant de la sesión y, si hay sede seleccionada, por ella. */
+/** Decisión del propietario (2026-12-18, deja sin efecto D-058): MDM filtra SOLO por el tenant de la sesión; no hay filtro por sede. */
 
 const TODAY = '2026-10-27';
 
@@ -58,8 +58,8 @@ describe('un almacén por tenant', () => {
 
   it('lo creado en el tenant A no aparece en el tenant B, ni lo modificado', async () => {
     const stores = new MdmMockTenantStores();
-    const a = gatewayFor(stores.for('A'), { tenantCode: 'A', branch: null });
-    const b = gatewayFor(stores.for('B'), { tenantCode: 'B', branch: null });
+    const a = gatewayFor(stores.for('A'), { tenantCode: 'A'});
+    const b = gatewayFor(stores.for('B'), { tenantCode: 'B'});
 
     await a.createRoleType(ROLE_TYPE);
     expect((await a.getRoleType('SOLO_EN_A')).name).toBe('Solo en el tenant A');
@@ -74,48 +74,41 @@ describe('un almacén por tenant', () => {
 
   it('un gateway con el alcance de otro tenant no abre el almacén: nunca se ve nada de otro tenant', () => {
     const stores = new MdmMockTenantStores();
-    expect(() => gatewayFor(stores.for('A'), { tenantCode: 'B', branch: null })).toThrow(/tenant A/u);
-    expect(() => gatewayFor(stores.for('A'), { tenantCode: 'a', branch: null })).not.toThrow();
+    expect(() => gatewayFor(stores.for('A'), { tenantCode: 'B'})).toThrow(/tenant A/u);
+    expect(() => gatewayFor(stores.for('A'), { tenantCode: 'a'})).not.toThrow();
     // Un almacén suelto de pruebas no tiene dueño: lo abre cualquier alcance.
-    expect(() => gatewayFor(new MdmMockStore(), { tenantCode: 'B', branch: null })).not.toThrow();
+    expect(() => gatewayFor(new MdmMockStore(), { tenantCode: 'B'})).not.toThrow();
   });
 });
 
-describe('filtro por sede: las asociaciones de los usos (sedes de la empresa del grupo, que son las del tenant)', () => {
-  it('sin sede seleccionada se ve todo lo del tenant', async () => {
+describe('sin filtro por sede: el alcance es solo el tenant', () => {
+  it('S-28 devuelve todo lo del tenant, de todas sus sedes, igual que sin alcance', async () => {
     const store = new MdmMockStore();
-    const page = await gatewayFor(store, { tenantCode: 'ORG', branch: null }).searchServiceUsageAssignments(SEARCH);
+    const page = await gatewayFor(store, { tenantCode: 'ORG' }).searchServiceUsageAssignments(SEARCH);
     const unscoped = await gatewayFor(store, null).searchServiceUsageAssignments(SEARCH);
     expect(page.items.map((item) => item.id)).toEqual(unscoped.items.map((item) => item.id));
     expect(new Set(page.items.map(sitesOf))).toEqual(new Set(['CALLAO', 'CALLAO+PIURA', 'PIURA', '-']));
   });
 
-  it('con sede seleccionada, S-28 deja solo las que cuentan en ella (y las que no informan sede, como la API)', async () => {
+  it('S-25 (la ficha del uso) tampoco se acota por sede', async () => {
     const store = new MdmMockStore();
-    const piura = { id: siteId(store, 'PIURA'), code: 'PIURA', name: 'Piura' };
-    const callao = { id: siteId(store, 'CALLAO'), code: 'CALLAO', name: 'Callao' };
-    const inPiura = await gatewayFor(store, { tenantCode: 'ORG', branch: piura }).searchServiceUsageAssignments(SEARCH);
-    expect(new Set(inPiura.items.map(sitesOf))).toEqual(new Set(['CALLAO+PIURA', 'PIURA', '-']));
-    const inCallao = await gatewayFor(store, { tenantCode: 'ORG', branch: callao }).searchServiceUsageAssignments(SEARCH);
-    expect(new Set(inCallao.items.map(sitesOf))).toEqual(new Set(['CALLAO', 'CALLAO+PIURA', '-']));
-    // Acota además del filtro de la pantalla: pedir Callao estando en Piura deja solo las de ambas o sin sede.
-    const both = await gatewayFor(store, { tenantCode: 'ORG', branch: piura }).searchServiceUsageAssignments({ ...SEARCH, establishmentId: callao.id });
-    expect(new Set(both.items.map(sitesOf))).toEqual(new Set(['CALLAO+PIURA', '-']));
+    const scoped = await gatewayFor(store, { tenantCode: 'ORG' }).listServiceUsageAssignments(SERVICE_IDS.cubicStorage, 'SALE', { status: null, asOf: null });
+    expect(scoped.items.map(sitesOf)).toEqual(['CALLAO+PIURA', 'CALLAO']);
   });
 
-  it('con sede seleccionada, S-25 (la ficha del uso) también se acota', async () => {
+  it('el alcance no admite sede: aunque el perfil traiga una, el simulador la ignora y ve todo el tenant', async () => {
     const store = new MdmMockStore();
-    const piura = { id: siteId(store, 'PIURA'), code: 'PIURA', name: 'Piura' };
-    const all = await gatewayFor(store, null).listServiceUsageAssignments(SERVICE_IDS.cubicStorage, 'SALE', { status: null, asOf: null });
-    const scoped = await gatewayFor(store, { tenantCode: 'ORG', branch: piura }).listServiceUsageAssignments(SERVICE_IDS.cubicStorage, 'SALE', { status: null, asOf: null });
-    expect(all.items.map(sitesOf)).toEqual(['CALLAO+PIURA', 'CALLAO']);
-    expect(scoped.items.map(sitesOf)).toEqual(['CALLAO+PIURA']);
+    // Un anfitrión antiguo que aún mande la sede del perfil en el alcance: no acota nada.
+    const legacy = { tenantCode: 'ORG', branch: { id: siteId(store, 'PIURA'), code: 'PIURA', name: 'Piura' } } as MdmScope;
+    const withSite = await gatewayFor(store, legacy).searchServiceUsageAssignments(SEARCH);
+    const tenantOnly = await gatewayFor(store, { tenantCode: 'ORG' }).searchServiceUsageAssignments(SEARCH);
+    expect(withSite.items.map((item) => item.id)).toEqual(tenantOnly.items.map((item) => item.id));
+    expect(new Set(withSite.items.map(sitesOf))).toContain('CALLAO');
   });
 
-  it('una sede de la que la sesión solo conoce el nombre (sin id en MDM) no acota: no se inventa el id', async () => {
+  it('el filtro de sede de la pantalla (establishmentId de S-28) sigue funcionando como filtro explícito', async () => {
     const store = new MdmMockStore();
-    const unscoped = await gatewayFor(store, null).searchServiceUsageAssignments(SEARCH);
-    const byName = await gatewayFor(store, { tenantCode: 'ORG', branch: { id: null, code: 'Piura', name: 'Piura' } }).searchServiceUsageAssignments(SEARCH);
-    expect(byName.items.map((item) => item.id)).toEqual(unscoped.items.map((item) => item.id));
+    const callao = await gatewayFor(store, { tenantCode: 'ORG' }).searchServiceUsageAssignments({ ...SEARCH, establishmentId: siteId(store, 'CALLAO') });
+    expect(new Set(callao.items.map(sitesOf))).toEqual(new Set(['CALLAO', 'CALLAO+PIURA', '-']));
   });
 });

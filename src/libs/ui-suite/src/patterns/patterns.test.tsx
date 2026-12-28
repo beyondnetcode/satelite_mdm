@@ -338,7 +338,7 @@ describe('densidad de Google Drive (D-994) en los patrones', () => {
       </>,
     );
     for (const cell of screen.getAllByRole('cell')) expect(cell).toHaveClass('h-row-one-line');
-    expect(screen.getByText('24/10/2026 14:00')).toHaveClass('whitespace-nowrap', 'tabular-nums');
+    expect(screen.getByText('24 oct. 2026, 2:00 p. m.')).toHaveClass('whitespace-nowrap', 'tabular-nums');
   });
 
   it('DataTable con selección: el clic en la fila la selecciona sin navegar y entrega su enlace; el enlace sigue navegando', async () => {

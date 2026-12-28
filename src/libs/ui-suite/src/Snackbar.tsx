@@ -1,6 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, IconButton } from './Button.tsx';
 import { Icon } from './Icon.tsx';
+import { UI_TEXTS } from './ui-texts.ts';
 
 interface Message {
   readonly text: string;
@@ -75,7 +76,7 @@ export function SnackbarProvider({ children }: { readonly children: ReactNode })
                 {message.action.label}
               </Button>
             )}
-            <IconButton aria-label="Cerrar" inverse onClick={dismiss}>
+            <IconButton aria-label={UI_TEXTS.close} inverse onClick={dismiss}>
               <Icon name="close" />
             </IconButton>
           </div>

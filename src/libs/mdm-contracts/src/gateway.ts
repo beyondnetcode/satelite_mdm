@@ -1,8 +1,8 @@
 import type { IdentifierSchemeInput, CreateIdentifierSchemeRequest, IdentifierSchemeCreatedResponse } from './identifier-schemes.ts';
 import type { ExternalSystem, ExternalSystemFilter, ExternalSystemInput, CreateExternalSystemRequest, ExternalSystemCreatedResponse } from './external-systems.ts';
-import type { CatalogPage, EstablishmentKind, IdentifierScheme, PartyRoleType, RelationshipKind } from './catalogs.ts';
+import type { CatalogPage, ClassificationScheme, EstablishmentKind, IdentifierScheme, PartyRoleType, RelationshipKind } from './catalogs.ts';
 import { absentAsNull, integer, object, uuid, type Parser } from './parse.ts';
-import { catalogCode, parsePartyLocation, type Establishment, type Party, type PartyLocation, type PartyPage } from './party.ts';
+import { catalogCode, parsePartyLocation, type Establishment, type Party, type PartyCursorPage, type PartyLocation, type PartyPage } from './party.ts';
 import type { GeoGateway } from './geo-gateway.ts';
 import type { ServiceGateway } from './service-gateway.ts';
 import type { LogisticsGateway } from './logistics-gateway.ts';
@@ -11,13 +11,15 @@ import type { RoleTypeImpact, RoleTypeImpactQuery } from './role-types.ts';
 import type { RelationshipKindImpact, RelationshipKindImpactQuery, RelationshipKindRoleRulesInput } from './relationship-kinds.ts';
 import type {
   AddIdentifierRequest,
+  ClassifyPartyRequest,
   CreateRoleTypeRequest,
   EndValidityRequest,
-  EstablishmentInput,
+  OpenPartyEstablishmentRequest,
+  PartyEstablishmentInput,
   ExternalReferenceQuery,
   IdentifierSchemeFilter,
   LinkExternalReferenceRequest,
-  OpenEstablishmentRequest,
+  PartyCursorQuery,
   PartyQuery,
   ReasonRequest,
   RegisterPartyRequest,
@@ -33,12 +35,14 @@ import type { EstablishmentStatusFilter } from './vocabulary.ts';
 import type { TaxCatalogGateway } from './tax-catalogs.ts';
 import type { ContactGateway } from './contacts.ts';
 import type { FillingSiteGateway } from './filling-sites.ts';
+import type { SiteLocationGateway } from './site-locations.ts';
 import type { BusinessUnitGateway } from './business-units.ts';
 import type { TenantGateway } from './tenants.ts';
 
 export interface ReadOptions {
   readonly signal?: AbortSignal;
 }
+import type { RegionalGateway } from './regional-gateway.ts';
 
 /**
  * Versión que se envía en `If-Match` (API-MDM-002 §2.1): la del agregado que se escribe. Para la Party y sus
@@ -87,12 +91,15 @@ export const parseWriteResult: Parser<WriteResult> = object<WriteResult>({ versi
  * (`ServiceGateway`, API-MDM-004; su mantenimiento tributario, `TaxCatalogGateway`, desde la 0.10.0) y los catálogos de
  * operación logística (`LogisticsGateway`, API-MDM-005), los contactos de la organización con su catálogo
  * (`ContactGateway`, API-MDM-002 0.20.0), el Tenant con sus sedes (`TenantGateway`, ADR-0270) y los lugares y zonas
- * de llenado del establecimiento (`FillingSiteGateway`, PROP-MDM-005) y las unidades de negocio de las empresas del grupo
+ * de llenado del establecimiento (`FillingSiteGateway`, PROP-MDM-005), las ubicaciones (`SiteLocationGateway`, API-MDM-007) y las unidades de negocio de las empresas del grupo
  * (`BusinessUnitGateway`, PROP-MDM-006): un solo puerto para MDM.
  */
-export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, BusinessUnitGateway {
+export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, SiteLocationGateway, BusinessUnitGateway, RegionalGateway {
   // Party (P-01 a P-07)
+  /** P-01 por desplazamiento: en migración (ADR-0261 D6), con `Deprecation` y tope `page × pageSize ≤ 10 000`. */
   listParties(query: PartyQuery, options?: ReadOptions): Promise<PartyPage>;
+  /** P-01 por cursor (ADR-0261, G-571): el maestro de Parties no tiene cota natural; sin total, «cargar más» con `nextCursor`. */
+  listPartiesByCursor(query: PartyCursorQuery, options?: ReadOptions): Promise<PartyCursorPage>;
   getParty(partyId: string, options?: ReadOptions): Promise<Party>;
   registerParty(request: RegisterPartyRequest): Promise<PartyCreatedResponse>;
   renameParty(partyId: string, request: RenamePartyRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
@@ -111,10 +118,16 @@ export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGatewa
   activateRole(partyId: string, roleId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   terminateRole(partyId: string, roleId: string, request: EndValidityRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
 
+  // Clasificación (P-30, P-31; 0.33.0, D-074). La lectura va en la ficha (P-03).
+  classifyParty(partyId: string, request: ClassifyPartyRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
+  endClassification(partyId: string, classificationId: string, request: EndValidityRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** C-37: esquemas de clasificación con sus valores. `404` en un servidor anterior a 0.33.0. */
+  listClassificationSchemes(options?: ReadOptions): Promise<CatalogPage<ClassificationScheme>>;
+
   // Establecimientos (P-16 a P-22)
   listEstablishments(partyId: string, status: EstablishmentStatusFilter | null, options?: ReadOptions): Promise<readonly Establishment[]>;
-  openEstablishment(partyId: string, request: OpenEstablishmentRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
-  changeEstablishment(partyId: string, establishmentId: string, request: EstablishmentInput, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  openEstablishment(partyId: string, request: OpenPartyEstablishmentRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
+  changeEstablishment(partyId: string, establishmentId: string, request: PartyEstablishmentInput, ifMatch: ExpectedVersion): Promise<WriteResult>;
   deactivateEstablishment(partyId: string, establishmentId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   reactivateEstablishment(partyId: string, establishmentId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** Cierra (terminal). */

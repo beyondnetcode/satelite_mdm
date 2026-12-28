@@ -1,4 +1,4 @@
-import { SUITE_SYSTEM_NAMES, type BusinessUnit, type ContactType, type ExternalSystem, type ExternalSystemObjectType, type EstablishmentKind, type FillingSiteKind, type IdentifierScheme, type PartyRoleType, type RelationshipKind } from '@mdm/contracts';
+import { SUITE_SYSTEM_NAMES, type BusinessUnit, type ClassificationScheme, type ContactType, type ExternalSystem, type ExternalSystemObjectType, type EstablishmentKind, type FillingSiteKind, type IdentifierScheme, type PartyRoleType, type RelationshipKind } from '@mdm/contracts';
 
 /**
  * Catálogos de ejemplo (C-01 a C-04). Ilustrativos: la administración de los tipos de establecimiento y de
@@ -165,11 +165,18 @@ const ROLE_TYPE_SEEDS: readonly RoleTypeSeed[] = [
   },
 ];
 
+/**
+ * Funciones en un documento de embarque o de aduana (D-074): el mismo socio cambia de una a otra según la operación. Los demás
+ * son papeles estables.
+ */
+const TRANSACTIONAL_ROLES: ReadonlySet<string> = new Set(['CONSIGNEE', 'CONSIGNOR', 'NOTIFY_PARTY', 'EXPORTER', 'IMPORTER']);
+
 /** Tipos de rol de la carga inicial, todos activos y en su versión 1. */
 const INITIAL_ROLE_TYPES: readonly PartyRoleType[] = ROLE_TYPE_SEEDS.map((seed) => ({
   ...seed,
   // PROP-MDM-006 DA-06: la migración fija la bandera, `true` solo en INTERNAL_COMPANY; no se edita por API.
   allowsBusinessUnits: seed.code === 'INTERNAL_COMPANY',
+  nature: TRANSACTIONAL_ROLES.has(seed.code) ? 'TRANSACTIONAL' : 'STANDING',
   isActive: true,
   version: 1,
   createdAt: CATALOG_LOADED_AT,
@@ -192,6 +199,7 @@ const EXAMPLE_ROLE_TYPES: readonly PartyRoleType[] = [
     allowedPartyTypes: ['PERSON'],
     requiresFiscalIdentifier: false,
     allowsBusinessUnits: false,
+    nature: 'STANDING',
     isActive: true,
     version: 1,
     createdAt: '2025-02-10T15:30:00.000+00:00',
@@ -207,6 +215,7 @@ const EXAMPLE_ROLE_TYPES: readonly PartyRoleType[] = [
     allowedPartyTypes: ORGANIZATION_ONLY,
     requiresFiscalIdentifier: false,
     allowsBusinessUnits: false,
+    nature: 'STANDING',
     isActive: false,
     version: 2,
     createdAt: '2024-06-03T16:00:00.000+00:00',
@@ -222,6 +231,7 @@ const EXAMPLE_ROLE_TYPES: readonly PartyRoleType[] = [
     allowedPartyTypes: ORGANIZATION_ONLY,
     requiresFiscalIdentifier: true,
     allowsBusinessUnits: false,
+    nature: 'STANDING',
     isActive: false,
     version: 3,
     createdAt: '2024-09-12T14:20:00.000+00:00',
@@ -233,6 +243,66 @@ const EXAMPLE_ROLE_TYPES: readonly PartyRoleType[] = [
 
 /** Catálogo de tipos de rol del mock: la carga inicial más los de ejemplo. Cada almacén parte de una copia. */
 export const ROLE_TYPES: readonly PartyRoleType[] = [...INITIAL_ROLE_TYPES, ...EXAMPLE_ROLE_TYPES];
+
+/**
+ * Esquemas de clasificación (C-37, D-074). DATOS DE EJEMPLO por validar con datos maestros (G-738): las formas jurídicas son las
+ * del Perú y el sector usa las letras de sección de la CIIU Rev. 4, con el nombre abreviado.
+ */
+export const CLASSIFICATION_SCHEMES: readonly ClassificationScheme[] = [
+  {
+    code: 'LEGAL_FORM',
+    name: 'Forma jurídica',
+    isActive: true,
+    values: [
+      { code: 'PE-SA', name: 'Sociedad anónima (S.A.)', isActive: true },
+      { code: 'PE-SAC', name: 'Sociedad anónima cerrada (S.A.C.)', isActive: true },
+      { code: 'PE-SAA', name: 'Sociedad anónima abierta (S.A.A.)', isActive: true },
+      { code: 'PE-SRL', name: 'Sociedad comercial de responsabilidad limitada (S.R.L.)', isActive: true },
+      { code: 'PE-EIRL', name: 'Empresa individual de responsabilidad limitada (E.I.R.L.)', isActive: true },
+      { code: 'PE-SACS', name: 'Sociedad por acciones cerrada simplificada (S.A.C.S.)', isActive: true },
+      { code: 'OTHER', name: 'Otra forma jurídica', isActive: true },
+    ],
+  },
+  {
+    code: 'INDUSTRY',
+    name: 'Sector (CIIU)',
+    isActive: true,
+    values: [
+      { code: 'A', name: 'Agricultura, ganadería, silvicultura y pesca', isActive: true },
+      { code: 'B', name: 'Explotación de minas y canteras', isActive: true },
+      { code: 'C', name: 'Industrias manufactureras', isActive: true },
+      { code: 'D', name: 'Suministro de electricidad, gas, vapor y aire acondicionado', isActive: true },
+      { code: 'E', name: 'Suministro de agua, saneamiento y gestión de residuos', isActive: true },
+      { code: 'F', name: 'Construcción', isActive: true },
+      { code: 'G', name: 'Comercio al por mayor y al por menor', isActive: true },
+      { code: 'H', name: 'Transporte y almacenamiento', isActive: true },
+      { code: 'I', name: 'Alojamiento y servicios de comida', isActive: true },
+      { code: 'J', name: 'Información y comunicaciones', isActive: true },
+      { code: 'K', name: 'Actividades financieras y de seguros', isActive: true },
+      { code: 'L', name: 'Actividades inmobiliarias', isActive: true },
+      { code: 'M', name: 'Actividades profesionales, científicas y técnicas', isActive: true },
+      { code: 'N', name: 'Servicios administrativos y de apoyo', isActive: true },
+      { code: 'O', name: 'Administración pública y defensa', isActive: true },
+      { code: 'P', name: 'Enseñanza', isActive: true },
+      { code: 'Q', name: 'Salud y asistencia social', isActive: true },
+      { code: 'R', name: 'Actividades artísticas, de entretenimiento y recreativas', isActive: true },
+      { code: 'S', name: 'Otras actividades de servicios', isActive: true },
+      { code: 'T', name: 'Hogares como empleadores', isActive: true },
+      { code: 'U', name: 'Organizaciones extraterritoriales', isActive: true },
+    ],
+  },
+  {
+    code: 'PUBLIC_ENTITY',
+    name: 'Entidad pública',
+    isActive: true,
+    values: [
+      { code: 'NATIONAL', name: 'Gobierno nacional', isActive: true },
+      { code: 'REGIONAL', name: 'Gobierno regional', isActive: true },
+      { code: 'LOCAL', name: 'Gobierno local', isActive: true },
+      { code: 'STATE_OWNED', name: 'Empresa del Estado', isActive: true },
+    ],
+  },
+];
 
 export const ESTABLISHMENT_KINDS: readonly EstablishmentKind[] = [
   // Retirado (O16, 0.9.0): «principal» es el indicador `isPrincipal`; se conserva legible en las sedes que ya lo tienen.

@@ -47,14 +47,14 @@ async function chooseRowAction(user: User, name: string, action: 'Editar' | 'Des
 describe('Ficha: pestaña «Contactos» (API-MDM-002 0.20.0, ADR-0294)', () => {
   it.each<MdmRole>(['CONSULTOR', 'INTEGRADOR_ERP'])('%s no ve la pestaña y la dirección cae a «Datos generales»', async (role) => {
     await openPartySection('ORG', { role, section: 'contactos' });
-    const tabs = within(screen.getByRole('tablist', { name: 'Secciones de la organización' }));
+    const tabs = within(screen.getByRole('tablist', { name: 'Secciones del socio de negocio' }));
     expect(tabs.queryByRole('tab', { name: 'Contactos' })).not.toBeInTheDocument();
     expect(tabs.getByRole('tab', { name: 'Datos generales' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it.each<MdmRole>(['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM'])('%s ve la pestaña tras «Establecimientos», con el aviso de dato personal y la tabla', async (role) => {
     await openContacts('ORG', { role });
-    const tabs = within(screen.getByRole('tablist', { name: 'Secciones de la organización' })).getAllByRole('tab');
+    const tabs = within(screen.getByRole('tablist', { name: 'Secciones del socio de negocio' })).getAllByRole('tab');
     const labels = tabs.map((tab) => tab.textContent);
     expect(labels.indexOf('Contactos')).toBe(labels.indexOf('Establecimientos (2)') + 1);
     expect(screen.getByText(/Datos personales \(Ley 29733\)/)).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('Ficha: pestaña «Contactos» (API-MDM-002 0.20.0, ADR-0294)', () => {
 
   it('sin contactos, el estado vacío lo dice', async () => {
     await openContacts('ANDINA-FOODS');
-    expect(await screen.findByText('Esta organización no tiene contactos activos.')).toBeInTheDocument();
+    expect(await screen.findByText('Este socio de negocio no tiene contactos activos.')).toBeInTheDocument();
   });
 
   it('en compact, tarjetas en lugar de tabla', async () => {
@@ -103,7 +103,7 @@ describe('Ficha: pestaña «Contactos» (API-MDM-002 0.20.0, ADR-0294)', () => {
     expect(screen.queryByRole('table', { name: /^Contactos de ORG/ })).not.toBeInTheDocument();
   });
 
-  it('organización suspendida: «Agregar contacto» deshabilitado con su motivo; editar sigue disponible', async () => {
+  it('socio de negocio suspendido: «Agregar contacto» deshabilitado con su motivo; editar sigue disponible', async () => {
     const store = new MdmMockStore();
     const party = store.parties.get(ORG_PARTY_ID);
     if (party === undefined) throw new Error('Sin ORG');
@@ -111,7 +111,7 @@ describe('Ficha: pestaña «Contactos» (API-MDM-002 0.20.0, ADR-0294)', () => {
     await openContacts('ORG', { store });
     await table();
     expect(screen.getByRole('button', { name: 'Agregar contacto' })).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByText('No disponible mientras la organización esté suspendida.')).toBeInTheDocument();
+    expect(screen.getByText('No disponible mientras el socio de negocio esté suspendido.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Más acciones del contacto Lucía Ejemplo Ramos' })).toBeInTheDocument();
   });
 });
@@ -236,7 +236,7 @@ describe('El nombre del contacto abre su hoja (patrón de la suite)', () => {
     await waitFor(async () => expect(within(await rowOf('Rosa Demostración Vera')).getByRole('button', { name: 'Rosa Demostración Vera' })).toHaveFocus());
   });
 
-  it('organización archivada (solo lectura): el nombre abre la hoja de detalles con los datos de la fila', async () => {
+  it('socio de negocio archivado (solo lectura): el nombre abre la hoja de detalles con los datos de la fila', async () => {
     const store = new MdmMockStore();
     const party = store.parties.get(ORG_PARTY_ID);
     if (party === undefined) throw new Error('Sin ORG');

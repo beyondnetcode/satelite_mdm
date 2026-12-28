@@ -31,7 +31,7 @@ import { PORT_INSTITUTION_TEXTS as T } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 import { Results, RowWarnings, codeSelector, menuSelector, type OnCommand, type OnOpen } from './PortInstitutionResults.tsx';
 
-const STATUS_OPTIONS: readonly ChoiceOption[] = [
+const statusOptions = (): readonly ChoiceOption[] => [
   { id: 'active', name: T.statusActive },
   { id: 'inactive', name: T.statusInactive },
 ];
@@ -66,7 +66,7 @@ function FilterLine({ search, port, institution, onChange, onClear }: FilterLine
       {institutionText !== null && (
         <InputChip icon="account_tree" label={T.institutionChip(institutionText)} removeLabel={T.removeInstitution(institutionText)} onRemove={() => onChange({ institutionPartyId: null })} />
       )}
-      <ChoiceChip label={T.status} options={STATUS_OPTIONS} value={search.status} anyText={T.statusAny} onChange={(value) => onChange({ status: value === 'active' || value === 'inactive' ? value : null })} />
+      <ChoiceChip label={T.status} options={statusOptions()} value={search.status} anyText={T.statusAny} onChange={(value) => onChange({ status: value === 'active' || value === 'inactive' ? value : null })} />
       {hasPortInstitutionFilters(search) && (
         <Button onClick={onClear} className="h-8">
           {T.clear}

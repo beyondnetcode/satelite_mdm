@@ -97,7 +97,6 @@ export function registerTradeLocation(context: MockContext, request: RegisterTra
     codes: [{ codeId: context.store.newId(), schemeCode: 'UN-LOCODE', value: unLocode, authority: 'United Nations Economic Commission for Europe', isCanonical: true, validFrom: today, validTo: null, isCurrent: true, source, license: internal }],
     geoReference: null,
     tradeLocation: { unLocode, siteCode: null, siteKind: null, functions: [...functions], uneceStatus, uneceStatusDate, iataCode, usableInTradeDocuments: false, siteCount: 0, origin: 'Manual' },
-    successions: [],
     license: internal,
     createdAt: context.clock.now(),
     createdBy: context.actor,

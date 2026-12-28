@@ -6,8 +6,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import type { AccessBlock } from '../../../application/access-override.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useActorLabel, useMdmSession, type MdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { tenantQueries, useTenantCache, type TenantCache } from '../../../application/tenant-queries.ts';
-import { FALLBACK_COUNTRY_CODE, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
+import type { EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
 import { tenantCapabilities, type TenantCapabilities } from '../../../domain/tenant-form.ts';
 import { AuditStamp } from '../../common/AuditStamp.tsx';
 import { BackLink } from '../../common/BackLink.tsx';
@@ -42,6 +43,7 @@ function backTarget(state: unknown): string {
 /** El Tenant como contenedor de sedes propias para el formulario del establecimiento (T-14, T-16). */
 function useBranchOwner(tenant: Tenant, cache: TenantCache): SiteOwner {
   const gateway = useMdmGateway();
+  const tenantCountry = useTenantCountry();
   return useMemo<SiteOwner>(
     () => ({
       version: tenant.version,
@@ -53,15 +55,17 @@ function useBranchOwner(tenant: Tenant, cache: TenantCache): SiteOwner {
       afterWrite: cache.afterWrite,
       open: (request, ifMatch) => gateway.openTenantBranch(tenant.id, request, ifMatch),
       change: (branchId, input, ifMatch) => gateway.changeTenantBranch(tenant.id, branchId, input, ifMatch),
+      located: null,
       operations: { open: 'T-14', change: 'T-16' },
       conflicts: { codeNotUnique: 'tenant.branch.code_not_unique', principalExists: 'tenant.branch.principal_exists' },
       texts: { openTitle: B.openTitle, editTitle: B.editTitle, opened: B.opened, codeHelp: B.codeHelp, principalHelp: B.principalHelp },
-      // D-1056: el Tenant aún no tiene país propio; sus sedes nacen en el de omisión, sin aviso de sede fuera del país.
-      defaultCountryCode: FALLBACK_COUNTRY_CODE,
+      // D-1056 y D-070: sus sedes nacen en el país que el tenant eligió en la suite (o el de omisión), sin aviso de sede fuera del país.
+      defaultCountryCode: tenantCountry,
       defaultCountryOrigin: 'fallback',
       defaultPlace: null,
+      offersPurposes: false,
     }),
-    [tenant, cache, gateway],
+    [tenant, cache, gateway, tenantCountry],
   );
 }
 
@@ -78,7 +82,7 @@ function Field({ label, children }: { readonly label: string; readonly children:
 function TenantDataPanel({ tenant }: { readonly tenant: Tenant }) {
   const organization = tenant.organization;
   return (
-    <dl className="grid gap-4 sm:grid-cols-2">
+    <dl className="grid gap-4 medium:grid-cols-2">
       <Field label={T.code}>{tenant.code}</Field>
       <Field label={T.name}>{tenant.name}</Field>
       <Field label={T.identifier}>
@@ -108,7 +112,7 @@ function TenantDataPanel({ tenant }: { readonly tenant: Tenant }) {
           </Link>
         )}
       </Field>
-      <div className="flex flex-col gap-1 text-body-medium text-on-surface-variant sm:col-span-2">
+      <div className="flex flex-col gap-1 text-body-medium text-on-surface-variant medium:col-span-2">
         <span>
           {T.created}
           <AuditStamp at={tenant.createdAt} by={tenant.createdBy} />
@@ -311,7 +315,7 @@ export function TenantPage() {
   const tenant = useQuery(tenantQueries.tenant(gateway, session.role, tenantId));
   useDocumentTitle(tenant.data === undefined ? 'Inquilino' : tenant.data.code, MDM_TITLE_SUFFIX);
 
-  if (tab !== undefined && !isTenantTab(tab)) return <NotFound message="La dirección que abriste no existe en MDM." />;
+  if (tab !== undefined && !isTenantTab(tab)) return <NotFound message={T.badAddress} />;
   if (tenant.isError && hasProblemCode(tenant.error, 'common.not_found')) return <NotFound message={T.notFound} />;
   return (
     <div className="flex flex-col gap-6 py-2">
