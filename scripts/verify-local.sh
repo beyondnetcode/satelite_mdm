@@ -9,7 +9,7 @@
 #
 # Uso:
 #   scripts/verify-local.sh fast     # solución completa + build (rápido)
-#   scripts/verify-local.sh prepush  # lo que corre .husky/pre-push (paso 9)
+#   scripts/verify-local.sh prepush  # las puertas que corre .husky/pre-push sobre el commit (instálalo: bash scripts/instalar-hooks.sh)
 #   scripts/verify-local.sh full     # prepush + E2E de navegador (Playwright) del frontend
 #   scripts/verify-local.sh <gate>   # uno: secrets|deps|solucion|build|tests-dotnet|coverage|node|openapi|e2e
 #
@@ -82,7 +82,10 @@ gate_deps() {           # vulnerabilidades en dependencias NuGet (directas y tra
     credencial_nuget
     local sln
     for sln in "${SOLUCIONES[@]}"; do
-      if ! salida="$(dotnet list "$sln" package --vulnerable --include-transitive 2>&1)"; then
+      # Los avisos de vulnerabilidad los publica nuget.org. Se pregunta solo ahí: si también se pregunta al feed
+      # «shells», un token sin permiso sobre él da 403 y la puerta queda roja por un motivo ajeno al código.
+      if ! salida="$(dotnet list "$sln" package --vulnerable --include-transitive \
+          --source https://api.nuget.org/v3/index.json 2>&1)"; then
         # Un fallo del comando (p. ej. 401 del feed) no es «sin vulnerables»: se muestra y bloquea.
         echo "$salida"; ok=1
       elif echo "$salida" | grep -qiE "has the following vulnerable packages|tiene los siguientes paquetes vulnerables"; then

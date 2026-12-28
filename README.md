@@ -146,7 +146,13 @@ Este repositorio no lleva el estándar dentro. Lo obtiene del plugin `organizaci
    claude plugin install organizacion-core@organizacion
    ```
 
-2. **Localiza la versión instalada y activa el hook** (una vez por clon; git no lo activa solo, por diseño):
+2. **Activa el hook** (una vez por clon; git no lo activa solo, por diseño). Cada `git push` busca secretos y corre la pipeline local sobre el commit que subes; necesita `gitleaks` y Docker en marcha:
+
+   ```bash
+   bash scripts/instalar-hooks.sh
+   ```
+
+   Para validar la gobernanza (paso 3), **localiza la versión instalada** del estándar:
 
    ```bash
    # La copia instalada la declara el cliente en installed_plugins.json: se lee
@@ -166,7 +172,6 @@ Este repositorio no lleva el estándar dentro. Lo obtiene del plugin `organizaci
      }
      console.log(entrada.installPath);
    ')
-   node "$ORG_CORE/scripts/install-hooks.mjs"
    ```
 
 3. **Valida la gobernanza** antes de tu primer commit:
@@ -233,7 +238,7 @@ src/                 raíz de fuente (ADR-0107) — todo el código bajo src/
   libs/mdm-*         interfaz, contratos y mock de MDM
   libs/suite-*       copia del contrato y del marco común de la suite (G-648)
   libs/ui-*          copia de los tokens y componentes de diseño (G-648)
-scripts/             verify-local.sh: la puerta local de build y pruebas; borde-demo.mjs: solo en desarrollo, entrega las conexiones (D-073)
+scripts/             verify-local.sh: la puerta local de build y pruebas; verificar-commit.sh: la corre sobre un commit (pre-push); instalar-hooks.sh: activa el hook; borde-demo.mjs: solo en desarrollo, entrega las conexiones (D-073)
 docs/                artefactos SDLC por fase
 reference/           corpus propio (ADRs locales, propuestas al núcleo, vistas)
 DECISIONS.md  GAPS.md  MADUREZ.md  CLAUDE.md  CONTRIBUTING.md  AGENTS.md

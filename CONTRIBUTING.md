@@ -67,13 +67,15 @@ Este repositorio es un **satélite** de [`organizacion_arch`](https://github.com
 
    Sin ninguna de las dos, el script avisa con «⚠ Sin credencial para el feed «shells»» y sigue: si el paquete ya está en la caché local de NuGet, la puerta pasa; si no, `dotnet restore` falla con **401** y la puerta queda roja por un motivo ajeno al código. Ese rojo se corrige provisionando el token, no tocando el código.
 
-7. **Hook de pre-commit.** No se activa al clonar: git se niega por diseño a ejecutar la configuración de un repositorio ajeno. Una vez por clon:
+7. **Hook de pre-push.** No se activa al clonar: git se niega por diseño a ejecutar la configuración de un repositorio ajeno. Una vez por clon:
 
    ```bash
-   node "$ORG_CORE/scripts/install-hooks.mjs"
+   bash scripts/instalar-hooks.sh
    ```
 
-   El hook local se evade con `--no-verify`. **La puerta inevadible es el CI**, que fija la versión del estándar en `STANDARD_REF`.
+   Cada `git push` busca secretos en los commits que subes (gitleaks) y corre las puertas de `verify-local.sh prepush` sobre el **commit**, no sobre tu carpeta: [`scripts/verificar-commit.sh`](./scripts/verificar-commit.sh) lo extrae en un worktree aparte (`../.satelite_mdm-prepush`, junto al repositorio), así que los cambios sin commit no cuentan y un `mdm-api` que corra desde este checkout no se ve afectado. Un contenido que ya pasó no se repite. Necesita Docker en marcha: sin él, las pruebas con contenedor se saltarían y el verde sería falso. Los registros quedan en `.git/verificacion-local/logs`.
+
+   El hook se evade con `--no-verify` y **no hay una puerta de servidor que lo repita** ([G-684](./GAPS-backlog.md)). Los validadores de gobernanza del paso 5 no se encadenan en él: córrelos a mano.
 
 ## Contribuir al núcleo
 
