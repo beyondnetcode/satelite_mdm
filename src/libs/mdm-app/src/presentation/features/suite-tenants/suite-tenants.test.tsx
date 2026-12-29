@@ -95,6 +95,11 @@ describe('inquilinos con mdm-api', () => {
     expect(screen.queryByRole('link', { name: 'Administrar en la suite' })).not.toBeInTheDocument();
   });
 
+  it.each(['/mdm/inquilinos', own])('avisa a la vista de que se crean y se modifican en la suite (%s)', async (path) => {
+    open(path);
+    expect(await screen.findByText('Los inquilinos se crean y se modifican en la suite. MDM solo los consulta.')).toBeInTheDocument();
+  });
+
   it('los filtros de la dirección llegan a la API, y un estado que no existe se ignora', async () => {
     const view = open('/mdm/inquilinos?q=ac&estado=TRIAL');
     await screen.findByRole('link', { name: 'ACME' });

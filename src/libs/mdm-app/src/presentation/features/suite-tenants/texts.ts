@@ -5,7 +5,8 @@ import { localized } from '@suite/ui';
 export const SUITE_TENANT_TEXTS = localized({
   es: {
     title: 'Inquilinos',
-    help: 'Las empresas que usan la suite. Se crean y se administran en la suite, no aquí: MDM solo las consulta. En la ficha del tuyo puedes indicar qué socio de negocio es tu empresa.',
+    help: 'Las empresas que usan la suite. En la ficha del tuyo puedes indicar qué socio de negocio es tu empresa.',
+    readOnly: 'Los inquilinos se crean y se modifican en la suite. MDM solo los consulta.',
     manage: 'Administrar en la suite',
     searchLabel: 'Buscar por código o nombre',
     status: 'Estado',
@@ -53,7 +54,8 @@ export const SUITE_TENANT_TEXTS = localized({
   },
   en: {
     title: 'Tenants',
-    help: 'The companies that use the suite. They are created and managed in the suite, not here: MDM only reads them. In your own tenant you can choose which business partner is your company.',
+    help: 'The companies that use the suite. In your own tenant you can choose which business partner is your company.',
+    readOnly: 'Tenants are created and changed in the suite. MDM only reads them.',
     manage: 'Manage in the suite',
     searchLabel: 'Search by code or name',
     status: 'Status',
