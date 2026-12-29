@@ -8,7 +8,6 @@ import {
   type ChangeTenantRequest,
   type CreatedResponse,
   type EstablishmentInput,
-  type LinkTenantOrganizationRequest,
   type OpenEstablishmentRequest,
   type RegisterTenantRequest,
   type Tenant,
@@ -308,29 +307,7 @@ export function changeTenant(context: MockContext, tenantId: string, request: Ch
   });
 }
 
-// --- Organización (T-08 a T-11) ---
-
-/** T-08: con sedes propias abiertas queda la propuesta pendiente (DP-TEN-02 b); si no, rigen los establecimientos. */
-export function linkTenantOrganization(context: MockContext, tenantId: string, request: LinkTenantOrganizationRequest, ifMatch: number): WriteResult {
-  const partyId = requirePartyId(request.partyId);
-  return writeTenant(context, tenantId, ifMatch, {
-    validate: () => {
-      const party = context.store.parties.get(partyId);
-      if (party === undefined) unprocessable('tenant.party_not_found');
-      if (party.type !== 'ORGANIZATION') unprocessable('tenant.party_not_organization');
-    },
-    apply: (tenant) => {
-      linkableOrganization(context, partyId);
-      assertWritable(tenant);
-      if (tenant.partyId !== null) conflict('tenant.already_linked');
-      assertPartyFree(context, partyId, tenant.id);
-      const pending = tenant.branches.some((branch) => !branch.isClosed);
-      tenant.partyId = partyId;
-      tenant.branchProposalAt = pending ? context.clock.now() : null;
-      tenant.branchProposalBy = pending ? context.actor : null;
-    },
-  });
-}
+// --- Organización (T-09 a T-11) ---
 
 /**
  * T-09 (D4): cada establecimiento pasa a ser sede propia con su `Guid` y su código; si ya existía (vinculación anterior a

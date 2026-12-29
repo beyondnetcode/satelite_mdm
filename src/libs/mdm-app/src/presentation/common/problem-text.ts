@@ -1420,10 +1420,6 @@ const ES_ENTRIES = {
     message: 'Ese socio de negocio ya está vinculado a otro inquilino. Un socio de negocio es, como mucho, un inquilino.',
     hint: 'Elige otro socio de negocio o desvincúlalo del otro inquilino.',
   },
-  'tenant.already_linked': {
-    message: 'El inquilino ya estaba vinculado a un socio de negocio. Otra persona lo cambió hace poco.',
-    reload: true,
-  },
   'tenant.not_linked': {
     message: 'El inquilino ya no estaba vinculado. Otra persona lo cambió hace poco.',
     reload: true,
