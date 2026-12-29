@@ -343,7 +343,7 @@ public sealed class MdmDbContext : DbContext
     /// </summary>
     private static bool IsProjectionWrite(object entity, Guid tenant)
     {
-        if (entity is not (TenantProjection or ProcessedTenantMessage))
+        if (entity is not (TenantProjection or TenantRegion or ProcessedTenantMessage))
         {
             return false;
         }
