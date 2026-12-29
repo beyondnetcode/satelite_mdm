@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
@@ -167,9 +167,21 @@ describe('inquilinos con mdm-api', () => {
     expect(await screen.findByText('Este socio de negocio ya no está activo como empresa del grupo.')).toBeInTheDocument();
   });
 
-  it('sin mdm-api detrás, sigue la pantalla del simulador', async () => {
+  it.each([['/mdm/inquilinos', 'Inquilinos'], [own, 'DOUKAST']])('en %s, «Inquilinos» va en «Partes» y es el único destino activo (D-081)', async (path, heading) => {
+    open(path);
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    const parties = within(screen.getByRole('list', { name: 'Partes' })).getAllByRole('link');
+    expect(parties.map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([['Socios de negocio', null], ['Inquilinos', 'page']]);
+  });
+
+  it('las direcciones del simulador, con pestaña, son el 404 de MDM', async () => {
+    open(`${own}/sedes`);
+    expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
+  });
+
+  it('sin mdm-api detrás no existe, y no pide nada (D-084)', async () => {
     renderMdm({ role: 'RESPONSABLE_MDM', path: '/mdm/inquilinos' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Inquilinos' })).toBeInTheDocument();
-    await waitFor(() => expect(toApi()).toEqual([]));
+    expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
+    expect(toApi()).toEqual([]);
   });
 });

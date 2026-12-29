@@ -36,7 +36,6 @@ export type FieldKind =
   | 'systemInstance'
   | 'externalObjectType'
   | 'externalKey'
-  | 'tenantName'
   | 'organization';
 
 /** Piezas de los mensajes de formato de un esquema, por idioma. */
@@ -241,7 +240,6 @@ const FIELD_TEXTS = localized<FieldTexts>({
       systemInstance: 'Escribe la instancia.',
       externalObjectType: 'Escribe el tipo de objeto.',
       externalKey: 'Escribe la clave.',
-      tenantName: 'Escribe el nombre del inquilino.',
       organization: 'Elige el socio de negocio.',
     },
     tooLong: {
@@ -261,7 +259,6 @@ const FIELD_TEXTS = localized<FieldTexts>({
       systemInstance: 'La instancia admite hasta 50 caracteres.',
       externalObjectType: 'El tipo de objeto admite hasta 50 caracteres.',
       externalKey: 'La clave admite hasta 100 caracteres.',
-      tenantName: 'El nombre admite hasta 200 caracteres.',
     },
     format: {
       taxEstablishmentCode: 'El anexo tiene 4 dígitos, por ejemplo 0001.',
@@ -313,7 +310,6 @@ const FIELD_TEXTS = localized<FieldTexts>({
       systemInstance: 'Enter the instance.',
       externalObjectType: 'Enter the object type.',
       externalKey: 'Enter the key.',
-      tenantName: 'Enter the tenant name.',
       organization: 'Choose the business partner.',
     },
     tooLong: {
@@ -333,7 +329,6 @@ const FIELD_TEXTS = localized<FieldTexts>({
       systemInstance: 'The instance allows up to 50 characters.',
       externalObjectType: 'The object type allows up to 50 characters.',
       externalKey: 'The key allows up to 100 characters.',
-      tenantName: 'The name allows up to 200 characters.',
     },
     format: {
       taxEstablishmentCode: 'The establishment code (anexo) has 4 digits, for example 0001.',

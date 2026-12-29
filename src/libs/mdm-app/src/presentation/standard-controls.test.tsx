@@ -23,7 +23,6 @@ const LISTS: ReadonlyArray<readonly [path: string, title: string, label: string]
   ['/mdm/servicios', 'Servicios', 'Buscar por código o nombre'],
   ['/mdm/geografia', 'Geografía', 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre'],
   ['/mdm/puertos', 'Puertos', 'Buscar por UN/LOCODE o nombre'],
-  ['/mdm/inquilinos', 'Inquilinos', 'Buscar por código o nombre'],
   ['/mdm/tipos-de-rol', 'Tipos de rol', LOCAL],
   ['/mdm/tipos-de-relacion', 'Tipos de relación', LOCAL],
   ['/mdm/tipos-de-documento', 'Tipos de documento', LOCAL],

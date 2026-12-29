@@ -181,7 +181,8 @@ export function rolesLabelIn(grants: readonly TenantUmsGrant[], branchId: string
  * Qué abre cada función en las pantallas reales de MDM (acciones de `mdm-app`). `party.read` abre también los catálogos de la Party
  * (tipos de rol, de documento, sistemas externos), que MDM lee con ella. Lo que no figura aquí no lo concede ninguna función del
  * prototipo y queda oculto (geografía, servicios, logística, naves, productos…: módulos que el manifiesto simulado no publica).
- * `DATA_EXPORT` y `AUDIT_VIEW` aún no tienen pantalla en MDM.
+ * `BRANCHES_VIEW`, `BRANCHES_EDIT`, `DATA_EXPORT` y `AUDIT_VIEW` no tienen pantalla en el prototipo: las sedes por tenant se
+ * retiraron con el simulador de «Inquilinos» (D-084).
  */
 export const ACTIONS_BY_FUNCTION: Readonly<Record<MdmFunctionCode, readonly MdmAction[]>> = {
   PARTIES_VIEW: ['party.read'],

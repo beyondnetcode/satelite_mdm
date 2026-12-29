@@ -2,7 +2,7 @@ import type { MdmRole, SuiteTenantGateway, SuiteTenantQuery } from '@mdm/contrac
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { createContext, use } from 'react';
 
-/** El cliente de los tenants reales; `null` fuera del área atendida por `mdm-api`: entonces «Inquilinos» sale del simulador. */
+/** El cliente de los tenants reales; `null` fuera del área atendida por `mdm-api`: entonces «Inquilinos» no existe (D-084). */
 export const SuiteTenantGatewayContext = createContext<SuiteTenantGateway | null>(null);
 
 export function useSuiteTenantGateway(): SuiteTenantGateway {

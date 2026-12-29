@@ -49,26 +49,26 @@ describe('Marco de MDM: el mismo riel que SIL (UI-MDM-001 §3.1, G-584)', () => 
     expect(within(rail()).queryByRole('link', { name: 'Comunicación y red' })).not.toBeInTheDocument();
   });
 
-  it('el riel agrupa los veintiséis destinos de quien administra en Partes, Ubicaciones, Comercio exterior, Servicios, Catálogos y Configuración, con «Servicios» activo', async () => {
+  it('el riel agrupa los veinticinco destinos de quien administra en Partes, Ubicaciones, Comercio exterior, Servicios, Catálogos y Configuración, con «Servicios» activo', async () => {
     renderMdm({ path: '/mdm/servicios' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
     const groups = ['Partes', 'Ubicaciones', 'Comercio exterior', 'Servicios', 'Catálogos', 'Configuración'].map((name) =>
       within(within(rail()).getByRole('list', { name })).getAllByRole('link').map((link) => link.textContent),
     );
-    expect(groups).toEqual([['Socios de negocio', 'Inquilinos'], ['Geografía', 'Sitios', 'Puertos', 'Puertos e instituciones'], ['Tipos de operación', 'Contenedores', 'Clases IMO', 'Tipos de carga', 'Naves', 'Productos'], ['Servicios', 'Categorías de servicio', 'Unidades de medida'], ['Tipos de rol', 'Tipos de relación', 'Tipos de documento', 'Tipos de contacto', 'Unidades de negocio', 'Sistemas', 'Configuración regional', 'Monedas', 'Esquemas de código', 'Fuentes y licencias'], ['Conexiones']]);
+    expect(groups).toEqual([['Socios de negocio'], ['Geografía', 'Sitios', 'Puertos', 'Puertos e instituciones'], ['Tipos de operación', 'Contenedores', 'Clases IMO', 'Tipos de carga', 'Naves', 'Productos'], ['Servicios', 'Categorías de servicio', 'Unidades de medida'], ['Tipos de rol', 'Tipos de relación', 'Tipos de documento', 'Tipos de contacto', 'Unidades de negocio', 'Sistemas', 'Configuración regional', 'Monedas', 'Esquemas de código', 'Fuentes y licencias'], ['Conexiones']]);
     expect(within(rail()).getByRole('link', { name: 'Servicios' })).toHaveAttribute('aria-current', 'page');
     const studio = within(within(rail()).getByRole('list', { name: 'Configuración' }));
     expect(studio.getByRole('link', { name: 'Conexiones' })).toHaveAttribute('href', '/mdm/configuracion/conexiones');
-    expect(within(rail()).getAllByRole('link')).toHaveLength(26);
+    expect(within(rail()).getAllByRole('link')).toHaveLength(25);
   });
 
-  it('el responsable de MDM ve los veintiocho destinos, con los tributarios en Servicios y «Tipos de contacto» en Catálogos', async () => {
+  it('el responsable de MDM ve los veintisiete destinos, con los tributarios en Servicios y «Tipos de contacto» en Catálogos', async () => {
     renderMdm({ path: '/mdm/servicios', role: 'RESPONSABLE_MDM' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
     const services = within(within(rail()).getByRole('list', { name: 'Servicios' })).getAllByRole('link');
     expect(services.map((link) => link.textContent)).toEqual(['Servicios', 'Categorías de servicio', 'Unidades de medida', 'Afectaciones IGV', 'Detracciones']);
     expect(within(within(rail()).getByRole('list', { name: 'Catálogos' })).getByRole('link', { name: 'Tipos de contacto' })).toHaveAttribute('href', '/mdm/tipos-de-contacto');
-    expect(within(rail()).getAllByRole('link')).toHaveLength(28);
+    expect(within(rail()).getAllByRole('link')).toHaveLength(27);
   });
 
   it('«Tipos de contacto» (P-MDM-09) va en Catálogos, activo en su dirección y con un icono que no repite otro destino', async () => {
@@ -176,25 +176,15 @@ describe('Marco de MDM: el mismo riel que SIL (UI-MDM-001 §3.1, G-584)', () => 
     expect(new Set(icons).size).toBe(icons.length);
   });
 
-  it.each([
-    ['/mdm/inquilinos', 'Inquilinos'],
-    ['/mdm/inquilinos/f1000000-0000-4000-8000-000000000001', 'ORG'],
-    ['/mdm/inquilinos/f1000000-0000-4000-8000-000000000001/sedes', 'ORG'],
-  ])('«Inquilinos» va en Partes, junto a «Socios de negocio», y es el único activo en %s (D-081)', async (path, heading) => {
-    renderMdm({ path, role: 'RESPONSABLE_MDM' });
-    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
-    const parties = within(within(rail()).getByRole('list', { name: 'Partes' }));
-    expect(parties.getAllByRole('link').map((link) => link.textContent)).toEqual(['Socios de negocio', 'Inquilinos']);
-    expect(parties.getByRole('link', { name: 'Inquilinos' })).toHaveAttribute('href', '/mdm/inquilinos');
-    expect(within(rail()).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Inquilinos']);
-    const icons = within(rail())
-      .getAllByRole('link')
-      .map((link) => link.querySelector('svg path')?.getAttribute('d'));
-    expect(new Set(icons).size).toBe(icons.length);
+  it('sin `mdm-api` detrás, «Inquilinos» no figura en el riel y su dirección es el 404 de MDM (D-084)', async () => {
+    renderMdm({ path: '/mdm/inquilinos', role: 'RESPONSABLE_MDM' });
+    expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
+    expect(within(rail()).getByRole('link', { name: 'Socios de negocio' })).toBeInTheDocument();
+    expect(within(rail()).queryByRole('link', { name: 'Inquilinos' })).not.toBeInTheDocument();
   });
 
   it('sin `tenant.read`, «Inquilinos» no figura en el riel', async () => {
-    renderMdm({ path: '/mdm/servicios', role: 'RESPONSABLE_SERVICIOS' });
+    renderMdm({ path: '/mdm/servicios', role: 'RESPONSABLE_SERVICIOS', partyApi: true });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
     expect(within(rail()).queryByRole('link', { name: 'Inquilinos' })).not.toBeInTheDocument();
   });

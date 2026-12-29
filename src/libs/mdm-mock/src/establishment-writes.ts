@@ -11,7 +11,7 @@ function establishmentOf(party: PartyRecord, establishmentId: string): Establish
   return found(party.establishments.find((establishment) => establishment.id === establishmentId));
 }
 
-/** Forma del cuerpo de P-18 y P-19 (`400`); también la de las sedes propias de un Tenant (T-11, T-12). */
+/** Forma del cuerpo de P-18 y P-19 (`400`); también la de las sedes propias de un Tenant (T-14, T-16). */
 export function checkInput(input: EstablishmentInput): EstablishmentInput {
   const base = checkBase(input);
   const line1 = requireText('address.line1', input.address.line1, 200, 'address_line1');

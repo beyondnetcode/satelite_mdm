@@ -1424,15 +1424,6 @@ const ES_ENTRIES = {
     message: 'El inquilino ya no estaba vinculado. Otra persona lo cambió hace poco.',
     reload: true,
   },
-  'tenant.branch_proposal_pending': {
-    message: 'Hay una propuesta de sedes del socio de negocio sin decidir.',
-    hint: 'Confírmala o recházala antes de seguir.',
-    reload: true,
-  },
-  'tenant.no_branch_proposal': {
-    message: 'Ya no hay propuesta de sedes que decidir. Otra persona la decidió hace poco.',
-    reload: true,
-  },
   'tenant.branches_from_organization': {
     message: 'Las sedes de un inquilino vinculado son los establecimientos de su socio de negocio y se editan en él.',
     hint: 'Abre el socio de negocio para cambiarlas.',

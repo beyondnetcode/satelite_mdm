@@ -750,8 +750,6 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     activateTenant: (tenantId, ifMatch) => write('POST', `${tenant(tenantId)}/activate`, ifMatch),
     archiveTenant: (tenantId, ifMatch) => write('DELETE', tenant(tenantId), ifMatch),
     unlinkTenantOrganization: (tenantId, ifMatch) => write('POST', `${tenant(tenantId)}/unlink-organization`, ifMatch),
-    confirmTenantBranchProposal: (tenantId, ifMatch) => write('POST', `${tenant(tenantId)}/branch-proposal/confirm`, ifMatch),
-    rejectTenantBranchProposal: (tenantId, ifMatch) => write('POST', `${tenant(tenantId)}/branch-proposal/reject`, ifMatch),
     openTenantBranch: (tenantId, request, ifMatch) => create<CreatedResponse>(`${tenant(tenantId)}/branches`, lean(request), ifMatch),
     changeTenantBranch: (tenantId, branchId, request, ifMatch) => write('PUT', tenantBranch(tenantId, branchId), ifMatch, lean(request)),
     deactivateTenantBranch: (tenantId, branchId, ifMatch) => write('POST', `${tenantBranch(tenantId, branchId)}/deactivate`, ifMatch),

@@ -74,10 +74,10 @@ export function configurationHomePath(can: (action: MdmAction) => boolean): stri
 
 /**
  * Pantalla de inicio del rol en MDM: «Organizaciones» (la entrada habitual) si lee partes; si no, «Servicios» (el responsable de
- * servicios, `SERVICE_OWNER` de `permissions.ts`). Quien solo lee el Tenant y sus sedes (un rol del acceso simulado del
- * prototipo, p. ej. «Analista de sedes») empieza en «Inquilinos». Sin ninguna lectura, «Servicios», que dirá «Sin acceso».
+ * servicios, `SERVICE_OWNER` de `permissions.ts`). Quien solo lee los tenants empieza en «Inquilinos», si `mdm-api`
+ * está detrás (`servesTenants`, D-084). Sin ninguna lectura, «Servicios», que dirá «Sin acceso».
  */
-export function mdmHomePath(can: (action: MdmAction) => boolean): string {
+export function mdmHomePath(can: (action: MdmAction) => boolean, servesTenants: boolean): string {
   if (can('party.read')) return ORGANIZATIONS_PATH;
-  return !can('service.read') && can('tenant.read') ? TENANTS_PATH : SERVICES_PATH;
+  return servesTenants && !can('service.read') && can('tenant.read') ? TENANTS_PATH : SERVICES_PATH;
 }

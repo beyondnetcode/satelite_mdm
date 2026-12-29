@@ -441,8 +441,6 @@ describe('cliente HTTP de MdmGateway', () => {
     await gateway.activateTenant(id, 4);
     await gateway.archiveTenant(id, 4);
     await gateway.unlinkTenantOrganization(id, 4);
-    await gateway.confirmTenantBranchProposal(id, 4);
-    await gateway.rejectTenantBranchProposal(id, 4);
     const address = { line1: 'Av. 1', line2: null, ubigeo: null, department: null, province: null, district: null, postalCode: null, countryCode: 'PE', reference: null };
     await gateway.openTenantBranch(id, { code: 'LIMA', kindCode: 'BRANCH', name: 'Lima', taxEstablishmentCode: null, isPrincipal: false, address }, 4);
     await gateway.changeTenantBranch(id, branch, { kindCode: 'BRANCH', name: 'Lima', taxEstablishmentCode: null, isPrincipal: false, address }, 4);
@@ -458,8 +456,6 @@ describe('cliente HTTP de MdmGateway', () => {
       `POST ${tenant}/activate`,
       `DELETE ${tenant}`,
       `POST ${tenant}/unlink-organization`,
-      `POST ${tenant}/branch-proposal/confirm`,
-      `POST ${tenant}/branch-proposal/reject`,
       `POST ${tenant}/branches`,
       `PUT ${tenant}/branches/${branch}`,
       `POST ${tenant}/branches/${branch}/deactivate`,

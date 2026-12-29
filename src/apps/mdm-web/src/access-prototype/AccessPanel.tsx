@@ -1,6 +1,5 @@
 import { Button, Icon, IconButton, SelectField, Switch, Tag, joinClasses } from '@suite/ui';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router';
 import { DEMO_BRANCHES, DEMO_PEOPLE, DEMO_TENANT, MDM_FUNCTIONS, type DemoPerson } from './access-data.ts';
 import {
   grantIn,
@@ -15,7 +14,6 @@ import {
   type OpenEntry,
   type TenantUmsGrant,
 } from './access-model.ts';
-import { DEMO_BRANCHES_PATH } from './demo-records.ts';
 import { ALL_BRANCHES_CODE, type PrototypeChoice, type PrototypeSettings } from './prototype-session.ts';
 import { TENANT_UMS_URL, type TenantUmsData } from './tenant-ums-feed.ts';
 import { ACCESS_TEXTS as T } from './texts.ts';
@@ -274,11 +272,6 @@ export function AccessPanel(props: AccessPanelProps) {
       {opensMdm(entry) && <Grants entry={entry} branchId={branchId} roles={ums.roles} />}
       {entry.kind === 'roles' && <PerBranch entry={entry} branchId={branchId} roles={ums.roles} />}
       <footer className="flex flex-wrap items-center gap-2 border-t border-outline-variant pt-4">
-        {opensMdm(entry) && (
-          <Link to={DEMO_BRANCHES_PATH} className="text-label-large text-primary underline-offset-4 hover:underline">
-            {T.goToBranches}
-          </Link>
-        )}
         <Button variant="text" className="ml-auto" onClick={onSignOut}>
           {T.signOut}
         </Button>

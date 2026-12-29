@@ -1,6 +1,6 @@
 import { lazy } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
-import { useInPartyApiArea } from '../application/party-api.ts';
+import { useInPartyApiArea, useServesTenants } from '../application/party-api.ts';
 import { useMdmSession } from '../application/session-context.ts';
 import { NoAccess } from './common/NoAccess.tsx';
 import { NotFound } from './common/NotFound.tsx';
@@ -72,8 +72,6 @@ const CountrySettingsPage = lazy(() => import('./features/country-settings/Count
 const CurrenciesPage = lazy(() => import('./features/currencies/CurrenciesPage.tsx').then((m) => ({ default: m.CurrenciesPage })));
 const TaxAffectationTypesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.TaxAffectationTypesPage })));
 const DetractionCodesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.DetractionCodesPage })));
-const TenantsPage = lazy(() => import('./features/tenants/TenantsPage.tsx').then((m) => ({ default: m.TenantsPage })));
-const TenantPage = lazy(() => import('./features/tenants/TenantPage.tsx').then((m) => ({ default: m.TenantPage })));
 const SuiteTenantsPage = lazy(() => import('./features/suite-tenants/SuiteTenantsPage.tsx').then((m) => ({ default: m.SuiteTenantsPage })));
 const SuiteTenantPage = lazy(() => import('./features/suite-tenants/SuiteTenantPage.tsx').then((m) => ({ default: m.SuiteTenantPage })));
 
@@ -94,18 +92,20 @@ function PartySectionRedirect() {
  */
 function AreaGuard() {
   const session = useMdmSession();
+  const servesTenants = useServesTenants();
   const { pathname } = useLocation();
   if (canOpen(pathname, session.can)) return <Outlet />;
-  if (pathname === ORGANIZATIONS_PATH || pathname === `${ORGANIZATIONS_PATH}/`) return <Navigate to={mdmHomePath(session.can)} replace />;
+  if (pathname === ORGANIZATIONS_PATH || pathname === `${ORGANIZATIONS_PATH}/`) return <Navigate to={mdmHomePath(session.can, servesTenants)} replace />;
   return <NoAccess />;
 }
 
+/** «Inquilinos» solo existe con `mdm-api` detrás (D-084): sin ella, su dirección es el 404 de MDM. */
 function TenantsScreen() {
-  return useInPartyApiArea() ? <SuiteTenantsPage /> : <TenantsPage />;
+  return useInPartyApiArea() ? <SuiteTenantsPage /> : <NotFound message={ROUTES_TEXTS.notFound} />;
 }
 
 function TenantScreen() {
-  return useInPartyApiArea() ? <SuiteTenantPage /> : <TenantPage />;
+  return useInPartyApiArea() ? <SuiteTenantPage /> : <NotFound message={ROUTES_TEXTS.notFound} />;
 }
 
 /** La dirección anterior de «Socios de negocio» (D-074): los enlaces guardados y los de otros sistemas siguen llegando, con su consulta. */
@@ -119,7 +119,7 @@ function FormerOrganizationsRedirect() {
 /** `/mdm` lleva a la pantalla de inicio del rol (`mdmHomePath`). */
 function MdmHome() {
   const session = useMdmSession();
-  return <Navigate to={mdmHomePath(session.can)} replace />;
+  return <Navigate to={mdmHomePath(session.can, useServesTenants())} replace />;
 }
 
 /** `/mdm/configuracion` lleva a la primera sección de la configuración que la persona puede abrir (D-061). */
@@ -133,7 +133,7 @@ function ConfigurationHome() {
 /**
  * Rutas de MDM, relativas a `/mdm` (D-026, SU-MDM-13): `/mdm/socios-de-negocio` (P-MDM-01),
  * `/mdm/socios-de-negocio/nuevo` (P-MDM-03), `/mdm/socios-de-negocio/{id}` (P-MDM-02), `/mdm/tipos-de-rol` (P-MDM-04,
- * D-046), `/mdm/sistemas-externos` (P-MDM-05, G-564), `/mdm/tipos-de-documento` (P-MDM-06, 0.7.0), `/mdm/tipos-de-relacion` (P-MDM-07, 0.21.0), `/mdm/tipos-de-contacto` (P-MDM-09, 0.20.0), `/mdm/servicios` con su alta y su ficha (UI-MDM-003, D-058), `/mdm/categorias-de-servicio` y `/mdm/unidades-de-medida` (P-SRV-04 y P-SRV-05, UI-MDM-003 §6), `/mdm/afectaciones-igv` y `/mdm/detracciones` (P-SRV-06 y P-SRV-07, UI-MDM-003 §7), `/mdm/tipos-de-operacion` con su pestaña `/regimenes` (P-CEX-01 y P-CEX-02), `/mdm/contenedores/tipos|tamanos|tecnologias` (P-CEX-03; sin pestaña o con una desconocida, a «Tipos»), `/mdm/clases-imo/categorias|imo` (API-MDM-005 0.6.0; sin pestaña o con una desconocida, a «Categorías»), `/mdm/tipos-de-carga/productos|embarques` (API-MDM-005 0.7.0, propuesta; sin pestaña o con una desconocida, a «Tipos de producto»), `/mdm/geografia` con su ficha de lugar, `/sucesiones` y `/zonas-postales`, `/mdm/puertos` con su ficha por UN/LOCODE y sus importaciones (P-CEX-05 a P-CEX-08), `/mdm/puertos-instituciones` (PROP-MDM-008 §6), `/mdm/naves` y `/mdm/productos` (API-MDM-005 0.8.0, PROP-MDM-009 §9.1), y `/mdm/inquilinos` con la ficha del Tenant y su pestaña `/sedes` (API-MDM-001 1.0.0). Una dirección desconocida dentro de MDM es el 404 de MDM; también `/mdm/paquetes`, retirada el 2026-11-04 (el servicio
+ * D-046), `/mdm/sistemas-externos` (P-MDM-05, G-564), `/mdm/tipos-de-documento` (P-MDM-06, 0.7.0), `/mdm/tipos-de-relacion` (P-MDM-07, 0.21.0), `/mdm/tipos-de-contacto` (P-MDM-09, 0.20.0), `/mdm/servicios` con su alta y su ficha (UI-MDM-003, D-058), `/mdm/categorias-de-servicio` y `/mdm/unidades-de-medida` (P-SRV-04 y P-SRV-05, UI-MDM-003 §6), `/mdm/afectaciones-igv` y `/mdm/detracciones` (P-SRV-06 y P-SRV-07, UI-MDM-003 §7), `/mdm/tipos-de-operacion` con su pestaña `/regimenes` (P-CEX-01 y P-CEX-02), `/mdm/contenedores/tipos|tamanos|tecnologias` (P-CEX-03; sin pestaña o con una desconocida, a «Tipos»), `/mdm/clases-imo/categorias|imo` (API-MDM-005 0.6.0; sin pestaña o con una desconocida, a «Categorías»), `/mdm/tipos-de-carga/productos|embarques` (API-MDM-005 0.7.0, propuesta; sin pestaña o con una desconocida, a «Tipos de producto»), `/mdm/geografia` con su ficha de lugar, `/sucesiones` y `/zonas-postales`, `/mdm/puertos` con su ficha por UN/LOCODE y sus importaciones (P-CEX-05 a P-CEX-08), `/mdm/puertos-instituciones` (PROP-MDM-008 §6), `/mdm/naves` y `/mdm/productos` (API-MDM-005 0.8.0, PROP-MDM-009 §9.1), y `/mdm/inquilinos` con la ficha del tenant (D-082), solo con `mdm-api` detrás (D-084). Una dirección desconocida dentro de MDM es el 404 de MDM; también `/mdm/paquetes`, retirada el 2026-11-04 (el servicio
  * integral es un booleano del servicio): no redirige, porque ninguna pantalla la sustituye.
  */
 export function MdmRoutes() {
@@ -149,9 +149,9 @@ export function MdmRoutes() {
           <Route path="socios-de-negocio/:partyId" element={<PartyPage />} />
           <Route path="socios-de-negocio/:partyId/:section" element={<PartySectionRedirect />} />
           <Route path="sitios" element={<LocationsPage />} />
-          {/* «Inquilinos»: con `mdm-api`, los tenants reales en solo lectura (D-082); sin ella, el listado y la ficha del simulador (API-MDM-001 1.0.0), con la pestaña «Sedes» en la dirección. */}
+          {/* «Inquilinos»: con `mdm-api`, los tenants reales en solo lectura (D-082); sin ella, no existe (D-084). */}
           <Route path="inquilinos" element={<TenantsScreen />} />
-          <Route path="inquilinos/:tenantId/:tab?" element={<TenantScreen />} />
+          <Route path="inquilinos/:tenantId" element={<TenantScreen />} />
           <Route path="tipos-de-rol" element={<RoleTypesPage />} />
           <Route path="tipos-de-documento" element={<IdentifierSchemesPage />} />
           <Route path="puertos" element={<PortsPage />} />

@@ -29,9 +29,9 @@ import type { EstablishmentRecord, PartyRecord, TenantRecord } from './store.ts'
 import { currentPrimary } from './views.ts';
 
 /*
- * Tenant y sus sedes en el mock (ADR-0270 1.1.0 D2 a D4, DP-TEN-02 b), con las reglas y el orden del agregado `Tenant` de
+ * Tenant y sus sedes en el mock (ADR-0270 1.1.0 D2 a D4), con las reglas y el orden del agregado `Tenant` de
  * `mdm-api`: forma (`400`) → existencia (`404`) → versión (`412`) → catálogo o regla sin estado (`422`) → estado (`409`).
- * Con organización vinculada y sin propuesta, el nombre, el identificador y las sedes publicados son los de la Party; las
+ * Con organización vinculada, el nombre, el identificador y las sedes publicados son los de la Party; las
  * sedes propias solo se gestionan en el Tenant manual.
  */
 
@@ -47,7 +47,7 @@ function organizationOf(context: MockContext, tenant: TenantRecord): PartyRecord
 }
 
 function isOrganizationSource(tenant: TenantRecord): boolean {
-  return tenant.partyId !== null && tenant.branchProposalAt === null;
+  return tenant.partyId !== null;
 }
 
 function toBranch(context: MockContext, branch: EstablishmentRecord): TenantBranch {
@@ -98,7 +98,7 @@ export function toTenant(context: MockContext, tenant: TenantRecord): Tenant {
             primaryIdentifier: primaryOf(context, organization),
           },
     branchSource: fromOrganization ? 'Organization' : 'Own',
-    branchProposal: tenant.branchProposalAt === null ? null : { proposedAt: tenant.branchProposalAt, proposedBy: tenant.branchProposalBy ?? '' },
+    branchProposal: null,
     parent: parentOf(context, tenant),
     branches: branches.map((branch) => toBranch(context, branch)),
     createdAt: tenant.createdAt,
@@ -129,7 +129,7 @@ function toSummary(context: MockContext, tenant: TenantRecord): TenantSummary {
     organizationCode: organization?.code ?? null,
     parentTenantId: tenant.parentTenantId,
     branchSource: isOrganizationSource(tenant) ? 'Organization' : 'Own',
-    branchProposalPending: tenant.branchProposalAt !== null,
+    branchProposalPending: false,
     updatedAt: tenant.updatedAt,
   };
 }
@@ -195,9 +195,8 @@ function assertActive(tenant: TenantRecord): void {
   if (tenant.status !== 'Active') conflict('tenant.not_active');
 }
 
-/** D4: las sedes propias se gestionan solo en el Tenant manual y sin propuesta pendiente. */
+/** D4: las sedes propias se gestionan solo en el Tenant manual. */
 function assertOwnBranches(tenant: TenantRecord): void {
-  if (tenant.branchProposalAt !== null) conflict('tenant.branch_proposal_pending');
   if (tenant.partyId !== null) conflict('tenant.branches_from_organization');
 }
 
@@ -272,8 +271,6 @@ export function registerTenant(context: MockContext, request: RegisterTenantRequ
     partyId,
     parentTenantId: null,
     status: 'Active',
-    branchProposalAt: null,
-    branchProposalBy: null,
     version: 1,
     branches: [],
     createdAt: context.clock.now(),
@@ -286,7 +283,7 @@ export function registerTenant(context: MockContext, request: RegisterTenantRequ
 
 /**
  * T-04 (D3): reemplaza el nombre y el identificador PROPIOS del Tenant manual; sin identificador, se retira. Con
- * organización vinculada o propuesta pendiente, `409` `tenant.data_from_organization`. Sin cambios no sube la versión.
+ * organización vinculada, `409` `tenant.data_from_organization`. Sin cambios no sube la versión.
  */
 export function changeTenant(context: MockContext, tenantId: string, request: ChangeTenantRequest, ifMatch: number): WriteResult {
   const name = requireText('name', request.name, TENANT_NAME_MAX, 'name');
@@ -307,7 +304,7 @@ export function changeTenant(context: MockContext, tenantId: string, request: Ch
   });
 }
 
-// --- Organización (T-09 a T-11) ---
+// --- Organización (T-09) ---
 
 /**
  * T-09 (D4): cada establecimiento pasa a ser sede propia con su `Guid` y su código; si ya existía (vinculación anterior a
@@ -318,7 +315,6 @@ export function unlinkTenantOrganization(context: MockContext, tenantId: string,
     apply: (tenant) => {
       assertWritable(tenant);
       if (tenant.partyId === null) conflict('tenant.not_linked');
-      if (tenant.branchProposalAt !== null) conflict('tenant.branch_proposal_pending');
       const organization = found(organizationOf(context, tenant) ?? undefined);
       const clash = organization.establishments.some((item) => tenant.branches.some((branch) => branch.id !== item.id && branch.code === item.code));
       if (clash) conflict('tenant.branch.code_conflict');
@@ -332,37 +328,6 @@ export function unlinkTenantOrganization(context: MockContext, tenantId: string,
       if (primary !== undefined) tenant.identifier = { countryCode: primary.countryCode, schemeCode: primary.schemeCode, value: primary.value };
       tenant.name = organization.legalName;
       tenant.partyId = null;
-    },
-  });
-}
-
-function assertProposal(tenant: TenantRecord): void {
-  assertWritable(tenant);
-  if (tenant.branchProposalAt === null) conflict('tenant.no_branch_proposal');
-}
-
-/** T-10: rigen los establecimientos; las sedes propias abiertas se cierran (su código queda ocupado). */
-export function confirmTenantBranchProposal(context: MockContext, tenantId: string, ifMatch: number): WriteResult {
-  return writeTenant(context, tenantId, ifMatch, {
-    apply: (tenant) => {
-      assertProposal(tenant);
-      for (const branch of tenant.branches.filter((item) => !item.isClosed)) {
-        Object.assign(branch, { isClosed: true, isActive: false, closedAt: context.clock.now(), closedBy: context.actor });
-      }
-      tenant.branchProposalAt = null;
-      tenant.branchProposalBy = null;
-    },
-  });
-}
-
-/** T-11: se deshace la vinculación; el Tenant vuelve a ser manual con sus sedes intactas. */
-export function rejectTenantBranchProposal(context: MockContext, tenantId: string, ifMatch: number): WriteResult {
-  return writeTenant(context, tenantId, ifMatch, {
-    apply: (tenant) => {
-      assertProposal(tenant);
-      tenant.partyId = null;
-      tenant.branchProposalAt = null;
-      tenant.branchProposalBy = null;
     },
   });
 }

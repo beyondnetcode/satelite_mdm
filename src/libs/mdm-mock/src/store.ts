@@ -365,9 +365,6 @@ export interface TenantRecord extends AuditRecord {
   partyId: string | null;
   parentTenantId: string | null;
   status: TenantStatus;
-  /** DP-TEN-02 (b): propuesta de sedes de la organización pendiente; `null` sin propuesta. */
-  branchProposalAt: string | null;
-  branchProposalBy: string | null;
   version: number;
   readonly branches: EstablishmentRecord[];
 }
