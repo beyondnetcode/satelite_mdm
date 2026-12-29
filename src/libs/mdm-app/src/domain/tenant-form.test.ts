@@ -58,8 +58,8 @@ describe('Alta y datos propios del Tenant (API-MDM-001 1.0.0 T-02 y T-04)', () =
 
   it('capacidades: el vinculado no edita datos ni sedes; con propuesta se decide antes; archivado es solo lectura', () => {
     const organization: Tenant['organization'] = { partyId: 'p', code: 'U', legalName: 'U', tradeName: null, status: 'Active', primaryIdentifier: null };
-    expect(tenantCapabilities({ status: 'Active', organization: null, branchProposal: null })).toMatchObject({ editData: true, link: true, unlink: false, openBranch: true });
-    expect(tenantCapabilities({ status: 'Active', organization, branchProposal: null })).toMatchObject({ editData: false, link: false, unlink: true, maintainBranches: false });
+    expect(tenantCapabilities({ status: 'Active', organization: null, branchProposal: null })).toMatchObject({ editData: true, unlink: false, openBranch: true });
+    expect(tenantCapabilities({ status: 'Active', organization, branchProposal: null })).toMatchObject({ editData: false, unlink: true, maintainBranches: false });
     expect(tenantCapabilities({ status: 'Active', organization, branchProposal: { proposedAt: 'x', proposedBy: 'y' } })).toMatchObject({ unlink: false, decideProposal: true });
     expect(tenantCapabilities({ status: 'Suspended', organization: null, branchProposal: null })).toMatchObject({ openBranch: false, maintainBranches: true, activate: true, suspend: false });
     expect(Object.values(tenantCapabilities({ status: 'Archived', organization: null, branchProposal: null })).some(Boolean)).toBe(false);

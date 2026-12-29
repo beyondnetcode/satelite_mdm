@@ -1382,10 +1382,6 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'That business partner is already linked to another tenant. A business partner can be at most one tenant.',
     hint: 'Choose another business partner or unlink it from the other tenant.',
   },
-  'tenant.already_linked': {
-    message: 'The tenant was already linked to a business partner. Someone else changed it recently.',
-    reload: true,
-  },
   'tenant.not_linked': {
     message: 'The tenant was no longer linked. Someone else changed it recently.',
     reload: true,

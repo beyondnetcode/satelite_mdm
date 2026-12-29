@@ -82,7 +82,6 @@ export const TENANT_PAGE_TEXTS = localized({
     tabsLabel: 'Secciones del inquilino',
     moreActions: 'Más acciones del inquilino',
     edit: 'Editar datos',
-    link: 'Vincular a socio de negocio',
     unlink: 'Desvincular',
     suspend: 'Suspender',
     activate: 'Reactivar',
@@ -118,7 +117,6 @@ export const TENANT_PAGE_TEXTS = localized({
     tabsLabel: 'Tenant sections',
     moreActions: 'More tenant actions',
     edit: 'Edit details',
-    link: 'Link to business partner',
     unlink: 'Unlink',
     suspend: 'Suspend',
     activate: 'Reactivate',
@@ -230,12 +228,6 @@ export const TENANT_DIALOG_TEXTS = localized({
     noMatches: 'Ningún socio de negocio activo o suspendido coincide.',
     matches: (count: number) => `${String(count)} ${count === 1 ? 'socio de negocio' : 'socios de negocio'}`,
     schemesLoading: 'los tipos de documento',
-    linkTitle: (code: string) => `Vincular ${code} a un socio de negocio`,
-    linkSubmit: 'Vincular',
-    linked: (code: string) => `Inquilino ${code} vinculado.`,
-    linkBody: 'El nombre, el identificador y las sedes del inquilino pasarán a ser los del socio de negocio.',
-    linkPendingNotice: (count: number) =>
-      `El inquilino tiene ${String(count)} ${count === 1 ? 'sede propia abierta' : 'sedes propias abiertas'}: no se reemplazan al vincular. Quedará una propuesta de sedes que tendrás que confirmar o rechazar.`,
   },
   en: {
     newTitle: 'New tenant',
@@ -260,12 +252,6 @@ export const TENANT_DIALOG_TEXTS = localized({
     noMatches: 'No active or suspended business partner matches.',
     matches: (count: number) => `${String(count)} ${count === 1 ? 'organization' : 'organizations'}`,
     schemesLoading: 'the document types',
-    linkTitle: (code: string) => `Link ${code} to a business partner`,
-    linkSubmit: 'Link',
-    linked: (code: string) => `Tenant ${code} linked.`,
-    linkBody: 'The tenant\'s name, identifier and sites will become those of the business partner.',
-    linkPendingNotice: (count: number) =>
-      `The tenant has ${String(count)} own open ${count === 1 ? 'site' : 'sites'}: they aren't replaced when linking. A site proposal will remain for you to confirm or reject.`,
   },
 });
 
@@ -275,7 +261,7 @@ export const TENANT_CONFIRM_TEXTS = localized({
     unlink: {
       title: (code: string) => `¿Desvincular ${code} de su socio de negocio?`,
       body: (organization: string) =>
-        `Las sedes de ${organization} pasarán a ser sedes propias del inquilino, con el mismo código, y desde entonces se editarán aquí. El nombre y el identificador actuales quedarán como propios. El socio de negocio no cambia.`,
+        `Las sedes de ${organization} pasarán a ser sedes propias del inquilino, con el mismo código, y desde entonces se editarán aquí. El nombre y el identificador actuales quedarán como propios. El socio de negocio no cambia. No podrás volver a vincularlo.`,
       confirm: 'Desvincular',
       done: (code: string) => `Inquilino ${code} desvinculado. Sus sedes ahora son propias.`,
     },
@@ -330,7 +316,7 @@ export const TENANT_CONFIRM_TEXTS = localized({
     unlink: {
       title: (code: string) => `Unlink ${code} from its business partner?`,
       body: (organization: string) =>
-        `The sites of ${organization} will become the tenant's own sites, with the same code, and from then on will be edited here. The current name and identifier will become its own. The business partner doesn't change.`,
+        `The sites of ${organization} will become the tenant's own sites, with the same code, and from then on will be edited here. The current name and identifier will become its own. The business partner doesn't change. You won't be able to link it again.`,
       confirm: 'Unlink',
       done: (code: string) => `Tenant ${code} unlinked. Its sites are now its own.`,
     },

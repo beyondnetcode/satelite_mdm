@@ -1,20 +1,25 @@
 openapi: 3.1.0
 info:
   title: MDM — mantenimiento del Tenant y sus sedes
-  version: 1.2.1
-  summary: Contrato API-MDM-001 1.1.0 de mdm-api para administrar el Tenant y sus sedes desde la web de MDM.
+  version: 2.0.0
+  summary: Contrato API-MDM-001 2.0.0 de mdm-api para administrar el Tenant y sus sedes desde la web de MDM.
   description: |
-    Documento máquina del contrato `API-MDM-001` 1.1.0 (Borrador): Tenant (T-01 a T-12) y sus sedes (T-13 a T-19). La
+    Documento máquina del contrato `API-MDM-001` 2.0.0 (Borrador): Tenant (T-01 a T-07 y T-09 a T-12) y sus sedes (T-13 a T-19). La
     prosa y el porqué de cada regla están en `contrato-api-organizacion-sede-mdm-001.es.md`; la norma en ADR-0270 1.1.0
     (D-078). MDM es la única fuente del Tenant; UMS y SIL lo reciben por el topic compactado mdm.tenant.state y no
     leen esta API (no hay superficie de consumidores).
+
+    2.0.0 (incompatible; D-083 y G-769 de organizacion-mdm): se retira T-08, vincular un Tenant existente a una organización, con su
+    ruta, su cuerpo y el código tenant.already_linked. Solo la implementaba el simulador. La empresa de un tenant se elige con
+    P-32 a P-34 (/tenant-company, API-MDM-002; D-080). El número T-08 no se reutiliza. Quedan 18 operaciones.
 
     1.2.1 (contrato 1.2.0): nombres de topic en inglés en un solo corte (D-1043, ADR-0249 v1.2.0 D16 §2), en las descripciones y en la clave de webhooks; sin cambio HTTP ni de cuerpo.
 
     Organización (D3): el Tenant es manual (nombre e identificador propios, sedes propias) o vinculado a una Party
     ORGANIZATION (nombre, identificador primario y sedes se leen de ella en cada consulta). Al desvincular, los
-    establecimientos pasan a ser sedes propias con su mismo id y código (D4). Vincular un Tenant con sedes propias
-    abiertas deja una propuesta pendiente (DP-TEN-02 b) que se confirma o se rechaza.
+    establecimientos pasan a ser sedes propias con su mismo id y código (D4). El vínculo solo se
+    establece en el alta (T-02). T-10 y T-11 deciden una propuesta de sedes pendiente (DP-TEN-02 b); desde 2.0.0 ninguna
+    operación crea propuestas nuevas.
 
     Reglas comunes (§1): ETag fuerte con la versión entera del Tenant, también para sus sedes; toda escritura sobre un
     Tenant existente exige If-Match (428 sin él, 400 mal formado, 412 distinto). Cuerpos estrictos (400
@@ -226,39 +231,6 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
-        '500': { $ref: '#/components/responses/InternalError' }
-
-  /tenants/{tenantId}/link-organization:
-    parameters:
-      - $ref: '#/components/parameters/TenantId'
-    post:
-      tags: [Tenants]
-      operationId: linkTenantOrganization
-      summary: T-08 Vincula a una organización
-      description: |
-        Sin sedes propias abiertas, las sedes pasan a ser los establecimientos. Con alguna abierta queda la propuesta
-        pendiente (branchProposal) y las propias siguen rigiendo hasta T-10 o T-11. Party inexistente o no organización 422;
-        ya vinculado 409 tenant.already_linked; Party archivada o fusionada 409 tenant.party_not_linkable; Party de otro
-        Tenant 409 tenant.party_already_linked.
-      x-required-permission: tenant.maintain
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/LinkTenantOrganizationRequest' }
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
-        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -771,7 +743,6 @@ components:
         - tenant.not_active
         - tenant.party_not_linkable
         - tenant.party_already_linked
-        - tenant.already_linked
         - tenant.not_linked
         - tenant.branch_proposal_pending
         - tenant.no_branch_proposal
@@ -984,12 +955,6 @@ components:
           oneOf:
             - $ref: '#/components/schemas/TenantIdentifier'
             - type: 'null'
-    LinkTenantOrganizationRequest:
-      type: object
-      additionalProperties: false
-      required: [partyId]
-      properties:
-        partyId: { type: string, format: uuid }
     SetTenantParentRequest:
       type: object
       additionalProperties: false

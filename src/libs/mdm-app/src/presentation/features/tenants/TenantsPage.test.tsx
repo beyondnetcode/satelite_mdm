@@ -158,14 +158,14 @@ describe('Inquilinos: ficha (T-03 a T-11)', () => {
     expect(await within(dialog).findByText(/Chile \(CL\)/)).toBeInTheDocument();
   });
 
-  it('vincular un manual con sedes abiertas avisa de la propuesta; confirmarla deja las sedes del socio de negocio', async () => {
-    const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}`, 'UNILOG', { store: await storeWithManual(UNILOG_TENANT_ID) });
-    await menuAction(user, 'Más acciones del inquilino', 'Vincular a socio de negocio');
-    const dialog = await screen.findByRole('dialog', { name: 'Vincular UNILOG a un socio de negocio' });
-    expect(within(dialog).getByText(/1 sede propia abierta/)).toBeInTheDocument();
-    await user.type(within(dialog).getByRole('combobox', { name: /^Socio de negocio/ }), 'agroexport');
-    await user.click(await within(dialog).findByRole('option', { name: /AGROEXPORT-NORTE/ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Vincular' }));
+  it('con una propuesta de sedes pendiente, confirmarla deja las del socio de negocio', async () => {
+    const store = await storeWithManual(UNILOG_TENANT_ID);
+    const tenant = store.tenants.get(UNILOG_TENANT_ID);
+    const partyId = [...store.parties.values()].find((party) => party.code === 'AGROEXPORT-NORTE')?.id;
+    if (tenant === undefined || partyId === undefined) throw new Error('Faltan datos de la semilla');
+    // Ninguna operación del contrato crea la propuesta desde que se retiró T-08 (D-083).
+    Object.assign(tenant, { partyId, branchProposalAt: '2026-11-04T10:00:00Z', branchProposalBy: 'prueba' });
+    const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}`, 'UNILOG', { store });
     expect(await screen.findByText('Propuesta de sedes pendiente')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Usar las sedes del socio de negocio' }));
     const confirm = await screen.findByRole('dialog', { name: '¿Usar las sedes del socio de negocio?' });
@@ -175,14 +175,11 @@ describe('Inquilinos: ficha (T-03 a T-11)', () => {
     expect(await screen.findByText('PLANTA-PIURA')).toBeInTheDocument();
   });
 
-  it('vincular a un socio de negocio ya vinculado pinta el 409 en el buscador', async () => {
+  it('un manual no ofrece vincularse a un socio de negocio (D-083)', async () => {
     const { user } = await open(`/mdm/inquilinos/${UNILOG_TENANT_ID}`, 'UNILOG', { store: await storeWithManual(UNILOG_TENANT_ID) });
-    await menuAction(user, 'Más acciones del inquilino', 'Vincular a socio de negocio');
-    const dialog = await screen.findByRole('dialog', { name: 'Vincular UNILOG a un socio de negocio' });
-    await user.type(within(dialog).getByRole('combobox', { name: /^Socio de negocio/ }), 'organizacion');
-    await user.click(await within(dialog).findByRole('option', { name: /^ORG · ORG S\.A\./ }));
-    await user.click(within(dialog).getByRole('button', { name: 'Vincular' }));
-    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: /^Socio de negocio/ })).toHaveAccessibleDescription(/ya está vinculado a otro inquilino/));
+    await user.click(screen.getByRole('button', { name: 'Más acciones del inquilino' }));
+    expect(await screen.findByRole('menuitem', { name: 'Suspender' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /[Vv]incular/ })).not.toBeInTheDocument();
   });
 
   it('manual: abre, desactiva y cierra sedes propias; la versión cambiada da «Recargar y revisar»', async () => {

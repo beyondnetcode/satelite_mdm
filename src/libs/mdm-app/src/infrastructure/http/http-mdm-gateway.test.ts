@@ -440,7 +440,6 @@ describe('cliente HTTP de MdmGateway', () => {
     await gateway.suspendTenant(id, 4);
     await gateway.activateTenant(id, 4);
     await gateway.archiveTenant(id, 4);
-    await gateway.linkTenantOrganization(id, { partyId: branch }, 4);
     await gateway.unlinkTenantOrganization(id, 4);
     await gateway.confirmTenantBranchProposal(id, 4);
     await gateway.rejectTenantBranchProposal(id, 4);
@@ -458,7 +457,6 @@ describe('cliente HTTP de MdmGateway', () => {
       `POST ${tenant}/suspend`,
       `POST ${tenant}/activate`,
       `DELETE ${tenant}`,
-      `POST ${tenant}/link-organization`,
       `POST ${tenant}/unlink-organization`,
       `POST ${tenant}/branch-proposal/confirm`,
       `POST ${tenant}/branch-proposal/reject`,

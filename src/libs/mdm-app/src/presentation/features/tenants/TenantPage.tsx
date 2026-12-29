@@ -17,7 +17,6 @@ import { NotFound } from '../../common/NotFound.tsx';
 import type { SectionAction } from '../../common/SectionToolbar.tsx';
 import { MDM_TITLE_SUFFIX, TENANTS_PATH, isTenantTab, organizationPath, tenantPath, type TenantTab } from '../../mdm-roots.ts';
 import { SiteDialog, type EstablishmentDialogMode, type SiteOwner } from '../party/dialogs/EstablishmentDialog.tsx';
-import { LinkOrganizationDialog } from './LinkOrganizationDialog.tsx';
 import { TenantBranchesPanel, branchMenuSelector } from './TenantBranchesPanel.tsx';
 import { TenantConfirmDialog, type TenantAction } from './TenantConfirmDialog.tsx';
 import { TenantFormDialog } from './TenantFormDialog.tsx';
@@ -26,7 +25,6 @@ import { TENANT_BRANCH_TEXTS as B, TENANT_PAGE_TEXTS as T } from './texts.ts';
 
 type OpenDialog =
   | { readonly kind: 'edit' }
-  | { readonly kind: 'link' }
   | { readonly kind: 'confirm'; readonly action: TenantAction }
   | { readonly kind: 'site'; readonly mode: EstablishmentDialogMode };
 
@@ -132,8 +130,6 @@ function TenantDialog({ dialog, tenant, cache, owner, onClose }: { readonly dial
   switch (dialog.kind) {
     case 'edit':
       return <TenantFormDialog mode={{ kind: 'edit', tenant, cache }} onCreated={onClose} onClose={onClose} />;
-    case 'link':
-      return <LinkOrganizationDialog tenant={tenant} cache={cache} onClose={onClose} />;
     case 'confirm':
       return <TenantConfirmDialog tenant={tenant} action={dialog.action} cache={cache} onClose={onClose} />;
     case 'site':
@@ -144,11 +140,10 @@ function TenantDialog({ dialog, tenant, cache, owner, onClose }: { readonly dial
 /** Acciones del menú del Tenant según su estado y origen (D3, D4). */
 function tenantMenu(
   can: TenantCapabilities,
-  open: { readonly edit: () => void; readonly link: () => void; readonly confirm: (action: TenantAction) => void },
+  open: { readonly edit: () => void; readonly confirm: (action: TenantAction) => void },
 ): MenuItem[] {
   const entries: ReadonlyArray<readonly [boolean, string, string, () => void]> = [
     [can.editData, 'edit', T.edit, open.edit],
-    [can.link, 'link', T.link, open.link],
     [can.unlink, 'unlink', T.unlink, () => open.confirm({ kind: 'unlink' })],
     [can.suspend, 'suspend', T.suspend, () => open.confirm({ kind: 'suspend' })],
     [can.activate, 'activate', T.activate, () => open.confirm({ kind: 'activate' })],
@@ -253,7 +248,7 @@ function TenantDetail({ tenant, tab }: { readonly tenant: Tenant; readonly tab: 
   const fromMenu: FocusTarget = () => document.querySelector<HTMLElement>(TENANT_MENU_BUTTON);
 
   const confirm = (action: TenantAction, returnFocus: FocusTarget = fromMenu) => host.open({ kind: 'confirm', action }, returnFocus);
-  const actions = canMaintain ? tenantMenu(can, { edit: () => host.open({ kind: 'edit' }, fromMenu), link: () => host.open({ kind: 'link' }, fromMenu), confirm }) : [];
+  const actions = canMaintain ? tenantMenu(can, { edit: () => host.open({ kind: 'edit' }, fromMenu), confirm }) : [];
 
   const openBranch = openBranchAction(branches, can, (trigger) => host.open({ kind: 'site', mode: { kind: 'open' } }, () => (trigger.isConnected ? trigger : null)));
 

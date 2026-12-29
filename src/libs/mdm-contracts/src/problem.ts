@@ -195,7 +195,6 @@ export const CONFLICT_CODES = [
   'tenant.not_active',
   'tenant.party_not_linkable',
   'tenant.party_already_linked',
-  'tenant.already_linked',
   'tenant.not_linked',
   'tenant.branch_proposal_pending',
   'tenant.no_branch_proposal',

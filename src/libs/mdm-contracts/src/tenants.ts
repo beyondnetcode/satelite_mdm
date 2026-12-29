@@ -139,11 +139,6 @@ export interface ChangeTenantRequest {
   readonly identifier: TenantIdentifierInput | null;
 }
 
-/** T-08: vincular un Tenant existente a una organización (D3). */
-export interface LinkTenantOrganizationRequest {
-  readonly partyId: string;
-}
-
 // Analizadores. Lector tolerante con lo opcional: un campo nulo puede llegar omitido.
 
 const tenantName = text({ min: 1, max: TENANT_NAME_MAX });
@@ -268,8 +263,6 @@ export interface TenantGateway {
   activateTenant(tenantId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** T-07: archiva (terminal). */
   archiveTenant(tenantId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
-  /** T-08: vincula a una organización; con sedes propias abiertas queda la propuesta pendiente. */
-  linkTenantOrganization(tenantId: string, request: LinkTenantOrganizationRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** T-09: desvincula; los establecimientos pasan a ser sedes propias. */
   unlinkTenantOrganization(tenantId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** T-10: confirma la propuesta: rigen los establecimientos y las sedes propias abiertas se cierran. */

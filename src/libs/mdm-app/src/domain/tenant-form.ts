@@ -106,7 +106,6 @@ export function isTenantDraftDirty(initial: TenantDraft, draft: TenantDraft): bo
 export interface TenantCapabilities {
   /** Datos propios (T-04): solo el manual y no archivado. */
   readonly editData: boolean;
-  readonly link: boolean;
   readonly unlink: boolean;
   readonly decideProposal: boolean;
   readonly suspend: boolean;
@@ -124,7 +123,6 @@ export function tenantCapabilities(tenant: Pick<Tenant, 'status' | 'organization
   const ownBranches = writable && !linked && !pending;
   return {
     editData: writable && !linked,
-    link: writable && !linked,
     unlink: writable && linked && !pending,
     decideProposal: writable && pending,
     suspend: tenant.status === 'Active',

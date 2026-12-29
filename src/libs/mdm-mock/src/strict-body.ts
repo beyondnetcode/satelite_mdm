@@ -50,11 +50,10 @@ export const REGISTER_SITE_LOCATION = shape(['code', ...SITE_LOCATION_FIELDS], {
 export const POINT_PROPOSAL = shape(['countryCode', 'geoPlaceId', 'address'], { objects: { address: shape(['line1', 'localityText', 'administrativeAreaText', 'postalCode']) } });
 export const LOCATION_IDENTIFIER = shape(['scheme', 'value', 'externalSystemId', 'validFrom', 'validTo']);
 export const PLACE_LINK = shape(['apply', 'expectedLinkable']);
-/** Tenant (API-MDM-001 1.0.0): alta manual o vinculada, datos propios y vinculación posterior. */
+/** Tenant (API-MDM-001 1.0.0): alta manual o vinculada y datos propios. */
 const TENANT_IDENTIFIER = shape(['countryCode', 'schemeCode', 'value']);
 export const REGISTER_TENANT = shape(['code', 'name', 'partyId', 'identifier'], { objects: { identifier: TENANT_IDENTIFIER } });
 export const CHANGE_TENANT = shape(['name', 'identifier'], { objects: { identifier: TENANT_IDENTIFIER } });
-export const LINK_TENANT_ORGANIZATION = shape(['partyId']);
 export const START_RELATIONSHIP = shape(['fromPartyId', 'toPartyId', 'kindCode', 'validFrom', 'validTo']);
 export const RELATIONSHIP_KIND_ROLE_RULES = shape(['fromRoleTypeCodes', 'toRoleTypeCodes']);
 export const LINK_EXTERNAL_REFERENCE = shape(['systemCode', 'systemInstance', 'externalObjectType', 'externalKey', 'mdmObjectType', 'mdmObjectId']);

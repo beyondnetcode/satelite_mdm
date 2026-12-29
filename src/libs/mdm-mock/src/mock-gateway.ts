@@ -189,7 +189,6 @@ import type {
   UpdateCountryRequest,
   UpdateLicenseRequest,
   ChangeTenantRequest,
-  LinkTenantOrganizationRequest,
   RegisterTenantRequest,
   Tenant,
   TenantPage,
@@ -1328,10 +1327,6 @@ export class MockMdmGateway implements MdmGateway {
 
   archiveTenant(tenantId: string, ifMatch: number): Promise<WriteResult> {
     return this.write('T-07', () => tenants.archiveTenant(this.context, tenantId, ifMatch));
-  }
-
-  linkTenantOrganization(tenantId: string, request: LinkTenantOrganizationRequest, ifMatch: number): Promise<WriteResult> {
-    return this.logisticsWrite('T-08', request, bodies.LINK_TENANT_ORGANIZATION, (context) => tenants.linkTenantOrganization(context, tenantId, request, ifMatch));
   }
 
   unlinkTenantOrganization(tenantId: string, ifMatch: number): Promise<WriteResult> {
