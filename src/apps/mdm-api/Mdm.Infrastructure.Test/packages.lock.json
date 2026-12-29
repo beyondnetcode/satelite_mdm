@@ -423,7 +423,7 @@
         "type": "Project",
         "dependencies": {
           "Confluent.Kafka": "[2.16.0, )",
-          "Doukast.Tenancy.Projection": "[0.4.0, )",
+          "Doukast.Tenancy.Projection": "[0.5.0, )",
           "Mdm.Application": "[1.0.0, )",
           "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.7, )"
         }
@@ -439,9 +439,9 @@
       },
       "Doukast.Tenancy.Projection": {
         "type": "CentralTransitive",
-        "requested": "[0.4.0, )",
-        "resolved": "0.4.0",
-        "contentHash": "/npXHtIyRj5+RpW7Us1WeNVKQBNUaUuRiHGoD7Trv2E+AWfcLeOJIA+/1lvbA8ZOfumtJmml9MkYSF7CmRB45w==",
+        "requested": "[0.5.0, )",
+        "resolved": "0.5.0",
+        "contentHash": "3YQknjdrd6D55IYieuk1TlnhB2pxO2vrXB3nVo0mA0+3vFnjHJBUkAXWY17WYcWxyCoVmRkHGi8aqbCPWXo7LQ==",
         "dependencies": {
           "Confluent.Kafka": "2.16.0",
           "Microsoft.EntityFrameworkCore": "10.0.7",

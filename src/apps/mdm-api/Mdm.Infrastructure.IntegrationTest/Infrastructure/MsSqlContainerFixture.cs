@@ -76,8 +76,15 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
     private long _sequence;
 
     /// <summary>Aplica un estado de <c>ssm.tenant.state</c> como lo haría el consumidor (sin tenant de petición).</summary>
-    public async Task<ProjectionOutcome> ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements)
+    public Task<ProjectionOutcome> ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements) =>
+        ProjectAsync(tenant, (status, entitlements, null));
+
+    /// <summary>Un estado de un tenant activo con esa región, o sin ella.</summary>
+    public Task<ProjectionOutcome> ProjectRegionAsync(Guid tenant, TenantRegion? region) => ProjectAsync(tenant, (TenantStatuses.Active, [], region));
+
+    private async Task<ProjectionOutcome> ProjectAsync(Guid tenant, (string Status, string[] Entitlements, TenantRegion? Region) state)
     {
+        var (status, entitlements, region) = state;
         var payload = JsonSerializer.Serialize(new
         {
             tenantId = tenant,
@@ -87,6 +94,7 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
             type = "EXTERNAL",
             status,
             entitlements = entitlements.Length == 0 ? ["MDM"] : entitlements,
+            region,
         });
         await using var context = new MdmDbContext(Options());
         return await new TenantProjector<MdmDbContext>(context, "MDM", TimeProvider.System).ApplyAsync(Guid.NewGuid(), payload, CancellationToken.None);

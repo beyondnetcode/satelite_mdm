@@ -1,3 +1,4 @@
+using Doukast.Tenancy.Projection;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -22,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(13);
+        applied.Should().HaveCount(14);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_EmpresaDelTenant");
+        applied.Last().Should().EndWith("_RegionDelTenantEnSuTabla");
         history.Should().Equal("mdm");
     }
 
@@ -64,7 +65,7 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_Tenants_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
             "FK_CountrySettingsCurrencies_CurrencyCode", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
-            "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
+            "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_TenantRegion_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
 
     [Fact]
@@ -89,6 +90,37 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         await context.Database.ExecuteSqlRawAsync("UPDATE [mdm].[Establishments] SET [District] = NULL");
         await migrate.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task RegionDelTenantEnSuTabla_conserva_la_region_de_cada_tenant_al_subir_y_al_bajar()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmRegionDelTenant" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("EmpresaDelTenant");
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO [mdm].[tenant] ([Id], [SsmTenantParentId], [Code], [Name], [Type], [Status], [IsEntitled], [SourceSequence], [SyncedAt],
+                [RegionCountryCode], [RegionTimeZone], [RegionFormatLocale], [RegionDateFormat], [RegionClockCycle], [RegionWeekStart], [RegionCurrencyCode], [RegionMeasurementSystem])
+            VALUES (NEWID(), 'c1c1c1c1-0000-0000-0000-000000000001', N'CON', N'Con', N'EXTERNAL', N'ACTIVE', 1, 1, SYSDATETIMEOFFSET(),
+                N'CL', N'America/Santiago', N'es-CL', N'dd/MM/yyyy', N'h23', 1, N'CLP', N'metric'),
+                (NEWID(), 'c1c1c1c1-0000-0000-0000-000000000002', N'SIN', N'Sin', N'EXTERNAL', N'ACTIVE', 1, 1, SYSDATETIMEOFFSET(),
+                NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+            """);
+
+        await migrator.MigrateAsync("RegionDelTenantEnSuTabla");
+
+        var regions = await context.Set<TenantProjection>().AsNoTracking().ToDictionaryAsync(t => t.Code, t => t.Region);
+        regions["CON"].Should().Be(new TenantRegion("CL", "America/Santiago", "es-CL", "dd/MM/yyyy", "h23", 1, "CLP", "metric"));
+        regions["SIN"].Should().BeNull();
+
+        await migrator.MigrateAsync("EmpresaDelTenant");
+        (await context.Database.SqlQueryRaw<string>(
+            "SELECT CONCAT_WS(N'|', [Code], [RegionCountryCode], [RegionTimeZone], [RegionFormatLocale], [RegionDateFormat], [RegionClockCycle], [RegionWeekStart], "
+            + "[RegionCurrencyCode], [RegionMeasurementSystem]) AS [Value] FROM [mdm].[tenant]").ToListAsync())
+            .Should().BeEquivalentTo("CON|CL|America/Santiago|es-CL|dd/MM/yyyy|h23|1|CLP|metric", "SIN");
     }
 
     [Fact]

@@ -63,6 +63,33 @@ public sealed class ProyeccionDelTenantTest(MsSqlContainerFixture fixture) : MsS
     }
 
     [Fact]
+    public async Task La_region_se_guarda_se_cambia_y_se_quita_y_una_peticion_con_tenant_no_la_escribe()
+    {
+        RequireSqlServer();
+        var ct = TestContext.Current.CancellationToken;
+        var tenant = Guid.NewGuid();
+        var chile = new TenantRegion("CL", "America/Santiago", "es-CL", "dd/MM/yyyy", "h23", 1, "CLP", "metric");
+        foreach (var region in new[] { null, chile, chile with { CurrencyCode = "USD" } })
+        {
+            await Fixture.ProjectRegionAsync(tenant, region);
+            await using var reader = Fixture.CreateContext(tenant);
+            (await new TenantDirectory<MdmDbContext>(reader).FindAsync(tenant, ct))!.Region.Should().Be(region);
+        }
+
+        await using (var request = Fixture.CreateContext(tenant))
+        {
+            var row = await request.Set<TenantProjection>().SingleAsync(t => t.SsmTenantParentId == tenant, ct);
+            request.Entry(row.Region!).Property(r => r.CountryCode).CurrentValue = "PE";
+            var act = () => request.SaveChangesAsync(ct);
+            await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*solo la escribe el consumidor*");
+        }
+
+        await Fixture.ProjectRegionAsync(tenant, null);
+        await using var context = Fixture.CreateContext(tenant);
+        (await new TenantDirectory<MdmDbContext>(context).FindAsync(tenant, ct))!.Region.Should().BeNull();
+    }
+
+    [Fact]
     public async Task El_consumidor_aplica_solo_versiones_nuevas_y_no_repite()
     {
         RequireSqlServer();
