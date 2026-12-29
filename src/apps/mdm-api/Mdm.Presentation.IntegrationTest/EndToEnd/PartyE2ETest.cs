@@ -444,12 +444,12 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
 
         using var created = await CompanyAsync(HttpMethod.Put, 0, new { partyId = one.Id });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
-        VersionOf(created).Should().Be(1);
+        var first = VersionOf(created);
         using var again = await CompanyAsync(HttpMethod.Put, 0, new { partyId = two.Id });
         again.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
-        using var changed = await CompanyAsync(HttpMethod.Put, 1, new { partyId = two.Id });
+        using var changed = await CompanyAsync(HttpMethod.Put, first, new { partyId = two.Id });
         changed.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        VersionOf(changed).Should().Be(2);
+        VersionOf(changed).Should().Be(first + 1);
 
         // El vínculo no cambia al socio, y suspender al socio no falla ni quita el vínculo: la lectura avisa.
         var read = await GetAsync(Company);
@@ -463,11 +463,22 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
         using var asOther = await SendAsync(new Call(HttpMethod.Get, Company) { Token = TokenOfB });
         (await JsonOf(asOther)).GetProperty("partyId").ValueKind.Should().Be(JsonValueKind.Null, "cada tenant lee la suya");
 
-        using var stale = await CompanyAsync(HttpMethod.Delete, 1);
+        using var stale = await CompanyAsync(HttpMethod.Delete, first);
         stale.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
-        using var removed = await CompanyAsync(HttpMethod.Delete, 2, new { reason = "Prueba" });
+        using var removed = await CompanyAsync(HttpMethod.Delete, first + 1, new { reason = "Prueba" });
         removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        using var missing = await CompanyAsync(HttpMethod.Delete, 2);
+        using var missing = await CompanyAsync(HttpMethod.Delete, first + 1);
         await ShouldBeProblemAsync(missing, HttpStatusCode.NotFound, "common.not_found");
+
+        // Un vínculo nuevo no acepta los ETag del que se quitó.
+        using var recreated = await CompanyAsync(HttpMethod.Put, 0, new { partyId = one.Id });
+        recreated.StatusCode.Should().Be(HttpStatusCode.Created, await recreated.Content.ReadAsStringAsync(Ct));
+        foreach (var old in new[] { first, first + 1 })
+        {
+            using var change = await CompanyAsync(HttpMethod.Put, old, new { partyId = one.Id });
+            change.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+            using var removal = await CompanyAsync(HttpMethod.Delete, old);
+            removal.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        }
     }
 }

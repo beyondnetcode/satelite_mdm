@@ -513,6 +513,7 @@ paths:
       description: >-
         If-None-Match * hace el primer vínculo (201); If-Match lo cambia (204). Sin ninguna, 428; con las dos, 400. El socio debe ser una
         organización activa del mismo tenant con el rol INTERNAL_COMPANY vigente. No cambia el socio ni su versión.
+        La versión del primer vínculo no es 1: si se quita y se crea otro, los ETag del anterior responden 412.
       parameters:
         - $ref: '#/components/parameters/ChangeIfMatch'
         - $ref: '#/components/parameters/DeclareIfNoneMatch'

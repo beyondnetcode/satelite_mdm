@@ -31,13 +31,18 @@ public sealed class TenantCompany
 
     public static TenantCompany Load(Guid partyId, long version, AuditProps audit) => new(partyId, version, AuditValueObject.Load(audit));
 
-    /// <summary>Primer vínculo del tenant, en la versión 1.</summary>
-    public static Result<TenantCompany> Link(Party? party, DateOnly day, ActorId actor)
+    /// <summary>
+    /// Vincula a un tenant sin empresa. La versión empieza en los milisegundos de <paramref name="now"/> y no en 1: quitar el vínculo
+    /// borra su fila, y al crearlo de nuevo un <c>ETag</c> del anterior no debe volver a valer.
+    /// </summary>
+#pragma warning disable S107 // Un primer vínculo son cuatro piezas: con quién, en qué día civil, en qué instante y quién lo hace.
+    public static Result<TenantCompany> Link(Party? party, DateOnly day, DateTimeOffset now, ActorId actor)
+#pragma warning restore S107
     {
         ArgumentNullException.ThrowIfNull(actor);
         return Check(party, day) is { } error
             ? Result<TenantCompany>.Failure(error)
-            : Result<TenantCompany>.Success(new TenantCompany(party!.PartyId, 1, AuditValueObject.Create(actor.GetValue())));
+            : Result<TenantCompany>.Success(new TenantCompany(party!.PartyId, now.ToUnixTimeMilliseconds(), AuditValueObject.Create(actor.GetValue())));
     }
 
     /// <summary>Cambia de empresa. Pedir la que ya tiene también se comprueba.</summary>

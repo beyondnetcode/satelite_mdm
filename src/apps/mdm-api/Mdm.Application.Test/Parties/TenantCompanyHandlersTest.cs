@@ -72,7 +72,7 @@ public sealed class TenantCompanyHandlersTest
     {
         var id = Stored();
 
-        (await _link.Handle(new LinkTenantCompanyCommand(id, null), Ct)).Value.Should().Be(new TenantCompanyLinked(id, 1, Created: true));
+        (await _link.Handle(new LinkTenantCompanyCommand(id, null), Ct)).Value.Should().Be(new TenantCompanyLinked(id, _clock.Object.GetUtcNow().ToUnixTimeMilliseconds(), Created: true));
 
         _companies.Verify(c => c.AddAsync(It.Is<TenantCompany>(t => t.PartyId == id), It.IsAny<CancellationToken>()), Times.Once);
         _audit.Should().Equal(new AuditEntry(AuditActions.TenantCompanyLinked, id, null, "ana", null));

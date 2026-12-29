@@ -66,7 +66,9 @@ internal sealed class LinkTenantCompanyCommandHandler(
         var previous = current?.PartyId;
         var party = await parties.GetAsync(request.PartyId, cancellationToken).ConfigureAwait(false);
         var day = BusinessClock.Today(clock);
-        var linked = current is null ? TenantCompany.Link(party, day, actor.Value) : Changed(current, current.Change(party, day, actor.Value));
+        var linked = current is null
+            ? TenantCompany.Link(party, day, clock.GetUtcNow(), actor.Value)
+            : Changed(current, current.Change(party, day, actor.Value));
         if (linked.IsFailure)
         {
             return Fail(linked.Error);

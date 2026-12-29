@@ -17,6 +17,7 @@ namespace Mdm.Infrastructure.IntegrationTest;
 public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture)
 {
     private static readonly DateOnly Today = new(2026, 6, 15);
+    private static readonly DateTimeOffset Now = new(2026, 6, 15, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset Reset = new(2026, 12, 24, 10, 0, 0, TimeSpan.Zero);
 
     private readonly Guid _tenant = Guid.NewGuid();
@@ -50,7 +51,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
     private async Task LinkAsync(Party party)
     {
         await using var context = Fixture.CreateContext(_tenant);
-        await new TenantCompanyRepository(context).AddAsync(TenantCompany.Link(party, Today, Actor).Value);
+        await new TenantCompanyRepository(context).AddAsync(TenantCompany.Link(party, Today, Now, Actor).Value);
         await new SqlServerTenantRepository(context).SaveChangesAsync();
     }
 
@@ -74,7 +75,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
         await LinkAsync(party);
 
         var read = await store.GetAsync(Today, CancellationToken.None);
-        (read.PartyId, read.LegalName, read.Version, read.IsCurrentCompany).Should().Be((party.PartyId, party.Names.LegalName, 1L, true));
+        (read.PartyId, read.LegalName, read.Version, read.IsCurrentCompany).Should().Be((party.PartyId, party.Names.LegalName, Now.ToUnixTimeMilliseconds(), true));
         read.TaxId!.Value.Should().Be(party.Identifiers[0].Key.Value);
         (await store.GetAsync(new DateOnly(2025, 1, 1), CancellationToken.None)).Should()
             .Match<Mdm.Application.Parties.DTOs.TenantCompanyDto>(d => d.PartyId == party.PartyId && !d.IsCurrentCompany && d.TaxId == null);
@@ -120,7 +121,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
         var save = () => new SqlServerTenantRepository(slow).SaveChangesAsync();
 
         await save.Should().ThrowAsync<ConcurrencyConflictException>();
-        (await RowAsync()).Should().Match<TenantCompanyRecord>(r => r.PartyId == other.PartyId && r.Version == 2);
+        (await RowAsync()).Should().Match<TenantCompanyRecord>(r => r.PartyId == other.PartyId && r.Version == Now.ToUnixTimeMilliseconds() + 1);
     }
 
     [Theory]
@@ -151,7 +152,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
         await Fixture.ProjectTenantAsync(gone);
         var company = await CompanyAsync(gone);
         await using var context = Fixture.CreateContext(gone);
-        await new TenantCompanyRepository(context).AddAsync(TenantCompany.Link(company, Today, Actor).Value);
+        await new TenantCompanyRepository(context).AddAsync(TenantCompany.Link(company, Today, Now, Actor).Value);
         await new SqlServerTenantRepository(context).SaveChangesAsync();
         context.ChangeTracker.Clear();
 
