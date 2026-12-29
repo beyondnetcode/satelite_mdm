@@ -128,6 +128,7 @@ export function SuiteTenantPage() {
             <SuiteTenantStatusTag status={tenant.data.status} />
             <ManageInSuiteLink />
           </header>
+          <InlineNotice severity="info">{T.readOnly}</InlineNotice>
           <TenantData tenant={tenant.data} />
           {tenant.data.isOwn && session.can('party.read') && <CompanySection />}
         </>

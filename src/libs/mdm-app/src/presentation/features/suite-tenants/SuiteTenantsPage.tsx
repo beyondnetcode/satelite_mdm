@@ -6,6 +6,7 @@ import {
   ChoiceChip,
   CollectionView,
   EmptyState,
+  InlineNotice,
   ListPage,
   ListSearchBar,
   LoadError,
@@ -162,6 +163,7 @@ export function SuiteTenantsPage() {
           )}
         </>
       }
+      notices={<InlineNotice severity="info">{T.readOnly}</InlineNotice>}
     >
       <div className="h-1">{results.isFetching && <LoadingBar subject={T.loading} />}</div>
       {content()}
