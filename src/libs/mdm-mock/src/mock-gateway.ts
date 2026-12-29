@@ -1333,14 +1333,6 @@ export class MockMdmGateway implements MdmGateway {
     return this.write('T-09', () => tenants.unlinkTenantOrganization(this.context, tenantId, ifMatch));
   }
 
-  confirmTenantBranchProposal(tenantId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-10', () => tenants.confirmTenantBranchProposal(this.context, tenantId, ifMatch));
-  }
-
-  rejectTenantBranchProposal(tenantId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-11', () => tenants.rejectTenantBranchProposal(this.context, tenantId, ifMatch));
-  }
-
   openTenantBranch(tenantId: string, request: OpenEstablishmentRequest, ifMatch: number): Promise<CreatedResponse> {
     return this.logisticsWrite('T-14', request, bodies.OPEN_TENANT_BRANCH, (context) => tenants.openTenantBranch(context, tenantId, request, ifMatch));
   }

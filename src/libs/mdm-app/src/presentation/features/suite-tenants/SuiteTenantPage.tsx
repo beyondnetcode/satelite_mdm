@@ -103,15 +103,14 @@ function CompanySection() {
 
 /** Ficha de un tenant de la suite (`/mdm/inquilinos/{id}`; P-36, D-082), en solo lectura salvo la empresa del propio. */
 export function SuiteTenantPage() {
-  const { tenantId = '', tab } = useParams();
+  const { tenantId = '' } = useParams();
   const location = useLocation();
   const gateway = useSuiteTenantGateway();
   const session = useMdmSession();
   const tenant = useQuery(suiteTenantQueries.tenant(gateway, session.role, tenantId));
   useDocumentTitle(tenant.data?.code ?? T.title, MDM_TITLE_SUFFIX);
 
-  // Las sedes por tenant son del modelo del simulador: con datos reales, esa dirección no existe.
-  if (tab !== undefined || (tenant.isError && hasProblemCode(tenant.error, 'common.not_found'))) return <NotFound message={T.notFound} />;
+  if (tenant.isError && hasProblemCode(tenant.error, 'common.not_found')) return <NotFound message={T.notFound} />;
   return (
     <div className="flex flex-col gap-6 py-2">
       <BackLink to={backTarget(location.state)}>{T.back}</BackLink>

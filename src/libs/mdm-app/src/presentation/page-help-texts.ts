@@ -20,10 +20,6 @@ const MDM_PAGE_HELP_ES = {
     summary:
       'Las empresas y personas con las que trabaja Organización —clientes, proveedores, transportistas, agentes—, registradas una sola vez para toda la suite. Lo que hace cada una para Organización se indica con sus roles, en su ficha. Busca antes de registrar una nueva, para no duplicarla.',
   },
-  tenants: {
-    summary:
-      'Cada inquilino es una empresa que usa la suite. Puede estar vinculado a un socio de negocio, del que toma el nombre, el RUC y las sedes, o llevar sus propios datos. La gestión de usuarios y los demás sistemas lo reciben de aquí.',
-  },
   roleTypes: {
     summary:
       'Los papeles que un socio de negocio puede cumplir para Organización: cliente, transportista, consignatario… Se asignan como roles en la ficha de cada socio de negocio, y los demás sistemas buscan socios de negocio por su rol.',
@@ -139,10 +135,6 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
     organizations: {
       summary:
         "The companies and people Organización works with —customers, suppliers, carriers, agents—, registered once for the whole suite. What each one does for Organización is shown by its roles, in its record. Search before registering a new one, so you don't duplicate it.",
-    },
-    tenants: {
-      summary:
-        'Each tenant is a company that uses the suite. It can be linked to a business partner, from which it takes its name, RUC and sites, or carry its own data. User management and the other systems receive it from here.',
     },
     roleTypes: {
       summary:

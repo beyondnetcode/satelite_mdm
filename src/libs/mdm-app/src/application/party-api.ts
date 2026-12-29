@@ -35,6 +35,11 @@ export function useInPartyApiArea(): boolean {
   return use(InPartyApiAreaContext);
 }
 
+/** ¿Hay tenants que mostrar en «Inquilinos»? Solo los reales de `mdm-api` (D-082, D-084); vale dentro y fuera del área. */
+export function useServesTenants(): boolean {
+  return use(PartyAreaDataContext) !== null;
+}
+
 /** Acciones cuya operación `mdm-api` aún no sirve: en el área de socios no se ofrecen, tenga el rol que tenga la persona. */
 const NOT_SERVED: ReadonlySet<MdmAction> = new Set<MdmAction>([
   'contact.read',

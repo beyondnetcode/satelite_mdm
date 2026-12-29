@@ -40,11 +40,10 @@ describe('prototipo «niveles de acceso»: MDM consulta al UMS del tenant y suma
     expect(within(panel).getByText('Sin UMS contratado, MDM no consulta: aplica el rol predeterminado.')).toBeInTheDocument();
     expect(within(panel).getByRole('heading', { name: 'Lo que MDM concede en Todas las sedes' })).toBeInTheDocument();
 
-    await user.click(within(panel).getByRole('link', { name: 'Ir a las sedes de Demo Logística' }));
-    expect(await screen.findByRole('button', { name: 'Abrir sede' })).not.toHaveAttribute('aria-disabled');
+    expect(await screen.findByRole('link', { name: 'Nuevo socio de negocio' })).toBeInTheDocument();
   });
 
-  it('Bruno: sin UMS, MDM suspendido; con UMS, suma Consulta y Analista de sedes y edita sedes en Callao, no en «Todas»', async () => {
+  it('Bruno: sin UMS, MDM suspendido; con UMS, suma Consulta y Analista de sedes, que edita sedes en Callao y no en «Todas»', async () => {
     const user = userEvent.setup();
     const panel = await startPrototype(user);
     await user.selectOptions(within(panel).getByRole('combobox', { name: 'Persona' }), 'u-bruno');
@@ -57,12 +56,10 @@ describe('prototipo «niveles de acceso»: MDM consulta al UMS del tenant y suma
     expect(within(panel).getByText('MDM pregunta: asignaciones de (DEMO, u-bruno, MDM)')).toBeInTheDocument();
     expect(within(panel).getByText('Consulta + Analista de sedes', { selector: 'p' })).toBeInTheDocument();
 
-    await user.click(within(panel).getByRole('link', { name: 'Ir a las sedes de Demo Logística' }));
-    const open = await screen.findByRole('button', { name: 'Abrir sede' });
-    await waitFor(() => expect(open).toHaveAccessibleDescription(/^Tus roles en Todas las sedes \(Consulta \+ Analista de sedes\) no incluyen «Editar sedes»/u));
-
+    const editSites = () => within(within(panel).getByRole('list', { name: 'Funciones del manifiesto de MDM' })).getByText(/BRANCHES_EDIT/u).closest('li');
+    expect(editSites()).toHaveTextContent('No incluida.');
     await user.selectOptions(within(panel).getByRole('combobox', { name: 'Sede' }), 'sede-callao');
-    expect(await screen.findByRole('button', { name: 'Abrir sede' })).not.toHaveAttribute('aria-disabled');
+    await waitFor(() => expect(editSites()).toHaveTextContent(/(?<!No )Incluida\./u));
   });
 
   it('Carla en Paita con UMS es Auditor: consulta Parties sin poder crearlas', async () => {

@@ -5,10 +5,11 @@ import { canOpen, configurationHomePath, CONFIGURATION_SECTIONS } from '../mdm-a
 import { sessionRoleLabel } from '../role-label.ts';
 import { localized } from '@suite/ui';
 import { TAX_CATALOG_KIND_TEXTS } from '../features/tax-catalogs/texts.ts';
+import { useServesTenants } from '../../application/party-api.ts';
 import { useMdmSession } from '../../application/session-context.ts';
 import { useSystemSwitcher } from './suite-systems.ts';
 import { ORGANIZATIONS_TEXTS } from '../features/organizations/texts.ts';
-import { TENANT_TEXTS } from '../features/tenants/texts.ts';
+import { SUITE_TENANT_TEXTS } from '../features/suite-tenants/texts.ts';
 import { IDENTIFIER_SCHEME_TEXTS } from '../features/identifier-schemes/texts.ts';
 import { EXTERNAL_SYSTEM_TEXTS } from '../features/external-systems/texts.ts';
 import { ROLE_TYPE_TEXTS } from '../features/role-types/texts.ts';
@@ -83,10 +84,10 @@ function destinations(): readonly SystemEntry[] {
       id: 'partes',
       label: T.parties,
       // «Organizaciones» (P-MDM-01), activo también en la ficha y en el alta. Los roles (cliente, proveedor…) son un
-      // filtro de esta pantalla, no destinos propios. «Inquilinos» va a su lado, solo con `tenant.read` (D-081).
+      // filtro de esta pantalla, no destinos propios. «Inquilinos» va a su lado, solo con `tenant.read` (D-081) y con `mdm-api` detrás (D-084).
       items: [
         { path: ORGANIZATIONS_PATH, label: ORGANIZATIONS_TEXTS.title, icon: 'group' },
-        { path: TENANTS_PATH, label: TENANT_TEXTS.title, icon: 'grid_view' },
+        { path: TENANTS_PATH, label: SUITE_TENANT_TEXTS.title, icon: 'grid_view' },
       ],
     },
     {
@@ -186,13 +187,13 @@ const REQUIRED_ACTION: ReadonlyMap<string, MdmAction> = new Map<string, MdmActio
 ]);
 
 /**
- * Los destinos que ve el rol: los de las áreas que lee (`canOpen`) cuyo permiso propio tiene (`REQUIRED_ACTION`). Un grupo sin
+ * Los destinos que ve el rol: los de las áreas que lee (`canOpen`) cuyo permiso propio tiene (`REQUIRED_ACTION`); «Inquilinos», solo si `mdm-api` lo sirve (D-084). Un grupo sin
  * destinos no figura.
  */
-function destinationsFor(can: (action: MdmAction) => boolean): readonly SystemEntry[] {
+function destinationsFor(can: (action: MdmAction) => boolean, servesTenants: boolean): readonly SystemEntry[] {
   const hidden = (path: string) => {
     const required = REQUIRED_ACTION.get(path);
-    return !canOpen(path, can) || (required !== undefined && !can(required));
+    return !canOpen(path, can) || (path === TENANTS_PATH && !servesTenants) || (required !== undefined && !can(required));
   };
   return destinations().flatMap<SystemEntry>((entry) => {
     if (!('items' in entry)) return hidden(entry.path) ? [] : [entry];
@@ -230,12 +231,13 @@ export function MdmShell({
   readonly children: ReactNode;
 }) {
   const session = useMdmSession();
+  const servesTenants = useServesTenants();
   const systemSwitcher = useSystemSwitcher(tenantCode);
   return (
     <SystemFrame
       systemName="MDM"
       systemSwitcher={systemSwitcher}
-      destinations={destinationsFor(session.can)}
+      destinations={destinationsFor(session.can, servesTenants)}
       signIn={{ fullName: session.displayName, roleLabel: sessionRoleLabel(session), site: tenantName, siteLabel: FRAME_TEXTS.tenant }}
       screenKey={mdmScreenKey}
       {...studioLinkFor(session.can)}

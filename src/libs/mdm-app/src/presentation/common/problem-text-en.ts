@@ -1386,15 +1386,6 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'The tenant was no longer linked. Someone else changed it recently.',
     reload: true,
   },
-  'tenant.branch_proposal_pending': {
-    message: 'There is an undecided proposal of sites from the business partner.',
-    hint: 'Confirm or reject it before continuing.',
-    reload: true,
-  },
-  'tenant.no_branch_proposal': {
-    message: 'There is no longer a site proposal to decide. Someone else decided it recently.',
-    reload: true,
-  },
   'tenant.branches_from_organization': {
     message: 'A linked tenant’s sites are its business partner’s establishments and are edited there.',
     hint: 'Open the business partner to change them.',

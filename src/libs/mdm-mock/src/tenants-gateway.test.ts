@@ -6,7 +6,7 @@ import { UNILOG_PARTY_ID, ORG_PARTY_ID, ORG_TRANSPORTES_PARTY_ID } from './seed.
 import { MdmMockStore } from './store.ts';
 import { UNILOG_TENANT_ID, ORG_TENANT_ID, ORG_TRANSPORTES_TENANT_ID } from './tenant-seed.ts';
 
-/** Tenant y sus sedes en el mock (ADR-0270 1.1.0 D2 a D4, DP-TEN-02 b; T-01 a T-15). */
+/** Tenant y sus sedes en el mock (ADR-0270 1.1.0 D2 a D4; T-01 a T-19). */
 
 function gateway({ store = new MdmMockStore(), role = null }: { store?: MdmMockStore; role?: MdmRole | null } = {}): MdmGateway {
   return withResponseValidation(new MockMdmGateway({ store, clock: fixedClock('2026-11-04'), actor: 'prueba', role }));
@@ -42,18 +42,6 @@ const CHANGE: EstablishmentInput = { kindCode: BRANCH.kindCode, name: BRANCH.nam
 async function unlink(api: MdmGateway, tenantId: string): Promise<number> {
   const { version } = await api.getTenant(tenantId);
   return (await api.unlinkTenantOrganization(tenantId, version)).version;
-}
-
-/**
- * Deja un Tenant manual con una propuesta de sedes pendiente. Se escribe en el almacén porque ninguna operación del contrato la
- * crea desde que se retiró T-08 (D-083). Devuelve la versión vigente.
- */
-async function withProposal(store: MdmMockStore, api: MdmGateway, tenantId: string, partyId: string): Promise<number> {
-  const version = await unlink(api, tenantId);
-  const tenant = store.tenants.get(tenantId);
-  if (tenant === undefined) throw new Error(`Sin el inquilino ${tenantId}`);
-  Object.assign(tenant, { partyId, branchProposalAt: '2026-11-04T10:00:00Z', branchProposalBy: 'prueba' });
-  return version;
 }
 
 /** Id de una organización de ejemplo sin Tenant. */
@@ -138,29 +126,6 @@ describe('MockMdmGateway — Tenant (API-MDM-001 1.0.0, T-01 a T-19)', () => {
       status: 422,
       code: 'party.identifier.check_digit_invalid',
     });
-  });
-
-  it('T-10: con la propuesta pendiente no se abren sedes; confirmarla cierra las propias y rigen los establecimientos', async () => {
-    const store = new MdmMockStore();
-    const api = gateway({ store });
-    const partyId = partyIdOf(store, 'AGROEXPORT-NORTE');
-    const version = await withProposal(store, api, UNILOG_TENANT_ID, partyId);
-    const pending = await api.getTenant(UNILOG_TENANT_ID);
-    expect(pending).toMatchObject({ branchSource: 'Own', branchProposal: { proposedBy: 'prueba' }, organization: { partyId } });
-    expect(await failure(api.openTenantBranch(UNILOG_TENANT_ID, BRANCH, version))).toMatchObject({ status: 409, code: 'tenant.branch_proposal_pending' });
-    await api.confirmTenantBranchProposal(UNILOG_TENANT_ID, version);
-    const confirmed = await api.getTenant(UNILOG_TENANT_ID);
-    expect(confirmed).toMatchObject({ branchSource: 'Organization', branchProposal: null });
-    expect(confirmed.branches.map((branch) => branch.code)).toEqual(['PLANTA-PIURA']);
-    expect(store.tenants.get(UNILOG_TENANT_ID)?.branches.every((branch) => branch.isClosed)).toBe(true);
-  });
-
-  it('T-11: rechazar la propuesta deshace la vinculación y el Tenant sigue con sus sedes', async () => {
-    const store = new MdmMockStore();
-    const api = gateway({ store });
-    const version = await withProposal(store, api, UNILOG_TENANT_ID, partyIdOf(store, 'ACME'));
-    await api.rejectTenantBranchProposal(UNILOG_TENANT_ID, version);
-    expect(await api.getTenant(UNILOG_TENANT_ID)).toMatchObject({ organization: null, branchProposal: null, name: 'UNILOG S.A.C.', branches: [{ code: 'CALLAO', isClosed: false }] });
   });
 
   it('T-09: desvincular copia los establecimientos como sedes propias, con su id y su código', async () => {

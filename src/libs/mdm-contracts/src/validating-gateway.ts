@@ -450,8 +450,6 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     activateTenant: (tenantId, ifMatch) => checked('T-06', written, base.activateTenant(tenantId, ifMatch)),
     archiveTenant: (tenantId, ifMatch) => checked('T-07', written, base.archiveTenant(tenantId, ifMatch)),
     unlinkTenantOrganization: (tenantId, ifMatch) => checked('T-09', written, base.unlinkTenantOrganization(tenantId, ifMatch)),
-    confirmTenantBranchProposal: (tenantId, ifMatch) => checked('T-10', written, base.confirmTenantBranchProposal(tenantId, ifMatch)),
-    rejectTenantBranchProposal: (tenantId, ifMatch) => checked('T-11', written, base.rejectTenantBranchProposal(tenantId, ifMatch)),
     openTenantBranch: (tenantId, request, ifMatch) => checked('T-14', created, base.openTenantBranch(tenantId, request, ifMatch)),
     changeTenantBranch: (tenantId, branchId, request, ifMatch) => checked('T-16', written, base.changeTenantBranch(tenantId, branchId, request, ifMatch)),
     deactivateTenantBranch: (tenantId, branchId, ifMatch) => checked('T-17', written, base.deactivateTenantBranch(tenantId, branchId, ifMatch)),

@@ -70,7 +70,7 @@ npm run dev:mdm-web -- --port 4233        # http://127.0.0.1:4233/acceso → «P
 - la consulta al UMS del tenant y lo que responde;
 - las funciones que MDM concede con la suma de roles, y los roles que valen en cada sede. La sede no filtra los datos: MDM segmenta solo por tenant (D-059).
 
-MDM lo aplica en vivo. Sin `PARTIES_EDIT`, «Nuevo socio de negocio» queda deshabilitado; sin `BRANCHES_EDIT`, también «Abrir sede» y las órdenes de cada sede de Demo Logística. El motivo y qué hacer van en el tooltip. El menú solo ofrece lo que el rol deja leer.
+MDM lo aplica en vivo. Sin `PARTIES_EDIT`, «Nuevo socio de negocio» queda deshabilitado. `BRANCHES_VIEW` y `BRANCHES_EDIT` solo se ven en el panel: aún no abren ninguna pantalla ([D-084](../../../DECISIONS.md#decisiones-locales)). El motivo y qué hacer van en el tooltip. El menú solo ofrece lo que el rol deja leer.
 
 | Persona | Sin UMS | Con UMS |
 | :--- | :--- | :--- |

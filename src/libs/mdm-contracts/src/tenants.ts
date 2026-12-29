@@ -47,7 +47,7 @@ export interface TenantOrganization {
   readonly primaryIdentifier: TenantIdentifier | null;
 }
 
-/** DP-TEN-02 (b): quién vinculó con sedes propias abiertas y cuándo. */
+/** DP-TEN-02 (b): quién vinculó con sedes propias abiertas y cuándo. Desde API-MDM-001 3.0.0 siempre es `null` (D-084). */
 export interface TenantBranchProposal {
   readonly proposedAt: string;
   readonly proposedBy: string;
@@ -265,10 +265,6 @@ export interface TenantGateway {
   archiveTenant(tenantId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** T-09: desvincula; los establecimientos pasan a ser sedes propias. */
   unlinkTenantOrganization(tenantId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
-  /** T-10: confirma la propuesta: rigen los establecimientos y las sedes propias abiertas se cierran. */
-  confirmTenantBranchProposal(tenantId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
-  /** T-11: rechaza la propuesta: se deshace la vinculación y siguen las sedes propias. */
-  rejectTenantBranchProposal(tenantId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** T-14: abre una sede propia (Tenant manual y activo). Mismo cuerpo que un establecimiento. */
   openTenantBranch(tenantId: string, request: OpenEstablishmentRequest, ifMatch: ExpectedVersion): Promise<CreatedResponse>;
   /** T-16: cambia lo editable de una sede propia; el código es inmutable. */

@@ -1,4 +1,4 @@
-import type { MdmGateway, PlaceCursorQuery, ServiceQuery, TenantQuery, TradeLocationQuery } from '@mdm/contracts';
+import type { MdmGateway, PlaceCursorQuery, ServiceQuery, TradeLocationQuery } from '@mdm/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installDialogPolyfill } from '../../testing/dialog-polyfill.ts';
@@ -6,7 +6,7 @@ import { renderMdm } from '../../testing/mdm-harness.tsx';
 import { overrideGateway } from '../../testing/override-gateway.ts';
 
 /**
- * «Opciones de búsqueda» en Puertos, Geografía, Inquilinos y Servicios (UI-MDM-001 §5.4, G-1653): el botón `tune` de la barra
+ * «Opciones de búsqueda» en Puertos, Geografía y Servicios (UI-MDM-001 §5.4, G-1653): el botón `tune` de la barra
  * abre `AdvancedSearchFrame`; «Buscar» aplica todo junto; la X, «Cancelar» y `Escape` cierran sin consultar (ADR-0283).
  */
 
@@ -49,14 +49,6 @@ const SCREENS: readonly Screen[] = [
     spy: (calls) => (base) => overrideGateway(base, { searchPlacesByCursor: (query: PlaceCursorQuery, options) => (calls.push(query), base.searchPlacesByCursor(query, options)) }),
     select: { label: 'País', value: 'PE' },
     expected: { countryCode: 'PE' },
-  },
-  {
-    name: 'Inquilinos',
-    path: '/mdm/inquilinos',
-    heading: 'Inquilinos',
-    spy: (calls) => (base) => overrideGateway(base, { listTenants: (query: TenantQuery, options) => (calls.push(query), base.listTenants(query, options)) }),
-    select: { label: 'Origen', value: 'vinculados' },
-    expected: { linked: true },
   },
   {
     name: 'Servicios',

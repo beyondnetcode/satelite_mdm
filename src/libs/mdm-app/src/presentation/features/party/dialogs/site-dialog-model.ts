@@ -25,8 +25,7 @@ import { problemSentence } from '../../../common/problem-text.ts';
 export type EstablishmentDialogMode = { readonly kind: 'open' } | { readonly kind: 'edit'; readonly establishment: SiteRecord };
 
 /**
- * Quién contiene las sedes que se abren o editan: la organización (P-18, P-19) o un Tenant manual (API-MDM-001 1.0.0
- * T-14, T-16). El formulario, sus reglas y sus mensajes son los mismos; cambian la escritura, la caché y los `409`.
+ * Quién contiene las sedes que se abren o editan, con su escritura, su caché y sus `409`: la organización (P-18, P-19).
  */
 export interface SiteOwner {
   /** Versión del agregado cargada al abrir: la que viaja en `If-Match`. */
@@ -42,7 +41,7 @@ export interface SiteOwner {
     readonly open: (request: LocatedEstablishmentInput & { readonly code: string }, ifMatch: number) => Promise<unknown>;
     readonly change: (siteId: string, input: LocatedEstablishmentInput, ifMatch: number) => Promise<unknown>;
   } | null;
-  /** Operaciones que se registran ante un error de programa (P-18 y P-19, T-14 y T-16). */
+  /** Operaciones que se registran ante un error de programa (P-18 y P-19). */
   readonly operations: { readonly open: string; readonly change: string };
   /** `409` de código repetido y de principal ocupado, que se pintan en su campo. */
   readonly conflicts: { readonly codeNotUnique: MdmErrorCode; readonly principalExists: MdmErrorCode };

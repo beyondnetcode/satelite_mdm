@@ -1,10 +1,9 @@
-import { MdmMockStore, UNILOG_TENANT_ID } from '@mdm/mock';
+import type { MdmMockStore } from '@mdm/mock';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { chooseOption } from '../../../testing/choose-option.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
-import { renderMdm } from '../../../testing/mdm-harness.tsx';
-import { fixtureGateway, openPartySection, partyIdOf, storeWithoutLocation } from '../../../testing/party-fixtures.ts';
+import { openPartySection, partyIdOf, storeWithoutLocation } from '../../../testing/party-fixtures.ts';
 
 // D-1056: sin ubicación propia (D-1057), el país de la organización se deriva del identificador primario vigente (P-01,
 // D-973). Estos casos quitan la ubicación de la semilla; los de la ubicación están en `OrganizationLocation.test.tsx`.
@@ -148,19 +147,6 @@ describe('D-MDM-05: ubicación con el país del socio de negocio (D-1056)', () =
   it('sin primario vigente, la sede nace en Perú «por omisión» y no hay aviso de otro país', async () => {
     const { user } = await openPartySection('ORG', { section: 'establecimientos', store: storeWithoutIdentifiers('ORG') });
     const dialog = await openSiteForm(user);
-    expect(await within(dialog).findByText('Perú (PE) · por omisión')).toBeInTheDocument();
-    await changeCountry(user, dialog, 'Chile');
-    expect(within(dialog).queryByText(/Esta sede está fuera de/)).not.toBeInTheDocument();
-  });
-
-  it('el Tenant sin país sigue en PE: su sede nace en Perú «por omisión», sin aviso de otro país', async () => {
-    const store = new MdmMockStore();
-    const api = fixtureGateway(store);
-    await api.unlinkTenantOrganization(UNILOG_TENANT_ID, (await api.getTenant(UNILOG_TENANT_ID)).version);
-    const { user } = renderMdm({ role: 'RESPONSABLE_MDM', store, path: `/mdm/inquilinos/${UNILOG_TENANT_ID}/sedes` });
-    await screen.findByRole('heading', { level: 1, name: 'UNILOG' });
-    await user.click(await screen.findByRole('button', { name: 'Abrir sede' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Abrir sede' });
     expect(await within(dialog).findByText('Perú (PE) · por omisión')).toBeInTheDocument();
     await changeCountry(user, dialog, 'Chile');
     expect(within(dialog).queryByText(/Esta sede está fuera de/)).not.toBeInTheDocument();

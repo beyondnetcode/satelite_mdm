@@ -86,8 +86,6 @@ export function dangerousGoodsDivisionsByClassPath(classCode: string): string {
  */
 export function mdmScreenKey(pathname: string): string {
   if (pathname === OPERATION_REGIMES_PATH) return OPERATION_TYPES_PATH;
-  // La pestaña «Sedes» de la ficha del Tenant comparte pantalla con «Datos».
-  if (pathname.startsWith(`${TENANTS_PATH}/`) && pathname.endsWith('/sedes')) return pathname.slice(0, -'/sedes'.length);
   if (pathname.startsWith(`${DANGEROUS_GOODS_PATH}/`)) return DANGEROUS_GOODS_PATH;
   if (pathname.startsWith(`${CARGO_TYPES_PATH}/`)) return CARGO_TYPES_PATH;
   return pathname.startsWith(`${CONTAINERS_PATH}/`) ? CONTAINERS_PATH : pathname;
@@ -181,7 +179,7 @@ export function organizationEstablishmentsPath(partyId: string): string {
   return `${organizationPath(partyId)}?seccion=establecimientos`;
 }
 
-/** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. En el menú, en «Partes», junto a «Socios de negocio» (D-081). */
+/** «Inquilinos» (D-082): los tenants de la suite. En el menú, en «Partes», junto a «Socios de negocio» (D-081), solo con `mdm-api` detrás (D-084). */
 export const TENANTS_PATH = `/${MDM_ROOT}/inquilinos`;
 
 /** Entrada de la configuración de MDM (Studio, D-061): lleva a la primera sección que la persona puede abrir. */
@@ -193,17 +191,8 @@ export const COMMUNICATION_PATH = `${CONFIGURATION_PATH}/comunicacion`;
 /** «Conexiones» (Studio, prototipo de PADR-SSM-006 y 008 de satelite_ssm): los sistemas del tenant que consumen MDM. */
 export const CONNECTIONS_PATH = `${CONFIGURATION_PATH}/conexiones`;
 
-/** Pestañas de la ficha del Tenant: forman parte de la URL (`/mdm/inquilinos/{id}/sedes`). */
-export const TENANT_TABS = ['datos', 'sedes'] as const;
-export type TenantTab = (typeof TENANT_TABS)[number];
-
-export function isTenantTab(value: string | undefined): value is TenantTab {
-  return TENANT_TABS.some((tab) => tab === value);
-}
-
-export function tenantPath(tenantId: string, tab: TenantTab = 'datos'): string {
-  const base = `${TENANTS_PATH}/${encodeURIComponent(tenantId)}`;
-  return tab === 'datos' ? base : `${base}/${tab}`;
+export function tenantPath(tenantId: string): string {
+  return `${TENANTS_PATH}/${encodeURIComponent(tenantId)}`;
 }
 
 /** Sufijo del título del documento de cada pantalla de MDM (WCAG 2.4.2). */

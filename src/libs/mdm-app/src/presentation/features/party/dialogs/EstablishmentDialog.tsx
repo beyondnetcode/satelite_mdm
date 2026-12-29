@@ -55,8 +55,6 @@ import {
   writeSite,
 } from './site-dialog-model.ts';
 
-// Quien abre el diálogo fuera de la ficha (Inquilinos, T-14 y T-16) sigue importándolos de aquí.
-export type { DefaultCountryOrigin, EstablishmentDialogMode, SiteDialogTexts, SiteOwner } from './site-dialog-model.ts';
 
 /** Textos del establecimiento de la organización (D-MDM-05). */
 const ESTABLISHMENT_DIALOG_TEXTS: SiteDialogTexts = {
@@ -342,7 +340,7 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
 }
 
 /** Carga los tipos de establecimiento (C-03) y, al editar una sede con lugar, el lugar, antes de abrir el formulario. */
-export function SiteDialog({ owner, mode, onClose }: { readonly owner: SiteOwner; readonly mode: EstablishmentDialogMode; readonly onClose: () => void }) {
+function SiteDialog({ owner, mode, onClose }: { readonly owner: SiteOwner; readonly mode: EstablishmentDialogMode; readonly onClose: () => void }) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const kinds = useQuery(mdmQueries.establishmentKinds(gateway));

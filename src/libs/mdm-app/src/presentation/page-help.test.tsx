@@ -48,7 +48,6 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['puertos', '/mdm/puertos', 'Puertos', 'ports'],
   ['puertos/importaciones', '/mdm/puertos/importaciones', 'Importaciones de UN/LOCODE', 'portImports'],
   ['puertos-instituciones', '/mdm/puertos-instituciones', 'Puertos e instituciones', 'portInstitutions'],
-  ['inquilinos', '/mdm/inquilinos', 'Inquilinos', 'tenants'],
   ['configuracion/comunicacion', '/mdm/configuracion/comunicacion', 'Comunicación y red', 'configuration'],
   ['configuracion/conexiones', '/mdm/configuracion/conexiones', 'Conexiones', 'connections'],
 ];
@@ -73,7 +72,8 @@ const WITHOUT_HELP: Readonly<Record<string, string>> = {
   'geografia/fuentes/:sourceCode': 'ficha de la fuente; la ayuda está en Fuentes y licencias',
   'puertos/importaciones/:importId': 'revisión de una importación; la ayuda está en Importaciones',
   'puertos/:unLocode': 'ficha del puerto; la ayuda está en Puertos',
-  'inquilinos/:tenantId/:tab?': 'ficha del inquilino; la ayuda está en Inquilinos',
+  inquilinos: 'solo existe con mdm-api (D-084); su ayuda va en SUITE_TENANT_TEXTS',
+  'inquilinos/:tenantId': 'ficha del inquilino; la ayuda está en Inquilinos',
   '*': '404 de MDM',
 };
 

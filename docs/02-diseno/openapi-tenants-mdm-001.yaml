@@ -1,13 +1,18 @@
 openapi: 3.1.0
 info:
   title: MDM — mantenimiento del Tenant y sus sedes
-  version: 2.0.0
-  summary: Contrato API-MDM-001 2.0.0 de mdm-api para administrar el Tenant y sus sedes desde la web de MDM.
+  version: 3.0.0
+  summary: Contrato API-MDM-001 3.0.0 de mdm-api para administrar el Tenant y sus sedes desde la web de MDM.
   description: |
-    Documento máquina del contrato `API-MDM-001` 2.0.0 (Borrador): Tenant (T-01 a T-07 y T-09 a T-12) y sus sedes (T-13 a T-19). La
+    Documento máquina del contrato `API-MDM-001` 3.0.0 (Borrador): Tenant (T-01 a T-07, T-09 y T-12) y sus sedes (T-13 a T-19). La
     prosa y el porqué de cada regla están en `contrato-api-organizacion-sede-mdm-001.es.md`; la norma en ADR-0270 1.1.0
     (D-078). MDM es la única fuente del Tenant; UMS y SIL lo reciben por el topic compactado mdm.tenant.state y no
     leen esta API (no hay superficie de consumidores).
+
+    3.0.0 (incompatible; D-084 y G-724 de organizacion-mdm): se retiran T-10 y T-11, confirmar y rechazar la propuesta de sedes, con los
+    códigos tenant.branch_proposal_pending y tenant.no_branch_proposal: sin T-08, nada creaba propuestas. Solo las implementaba el
+    simulador. branchProposal y branchProposalPending siguen, siempre null y false, porque mdm.tenant.state los lleva. Los números T-10 y
+    T-11 no se reutilizan. Quedan 16 operaciones.
 
     2.0.0 (incompatible; D-083 y G-769 de organizacion-mdm): se retira T-08, vincular un Tenant existente a una organización, con su
     ruta, su cuerpo y el código tenant.already_linked. Solo la implementaba el simulador. La empresa de un tenant se elige con
@@ -18,8 +23,7 @@ info:
     Organización (D3): el Tenant es manual (nombre e identificador propios, sedes propias) o vinculado a una Party
     ORGANIZATION (nombre, identificador primario y sedes se leen de ella en cada consulta). Al desvincular, los
     establecimientos pasan a ser sedes propias con su mismo id y código (D4). El vínculo solo se
-    establece en el alta (T-02). T-10 y T-11 deciden una propuesta de sedes pendiente (DP-TEN-02 b); desde 2.0.0 ninguna
-    operación crea propuestas nuevas.
+    establece en el alta (T-02).
 
     Reglas comunes (§1): ETag fuerte con la versión entera del Tenant, también para sus sedes; toda escritura sobre un
     Tenant existente exige If-Match (428 sin él, 400 mal formado, 412 distinto). Cuerpos estrictos (400
@@ -149,7 +153,7 @@ paths:
       operationId: changeTenant
       summary: T-04 Cambia name e identifier propios (solo manual)
       description: |
-        Reemplazo completo: sin identifier se retira. Vinculado (o con propuesta pendiente) 409 tenant.data_from_organization.
+        Reemplazo completo: sin identifier se retira. Vinculado 409 tenant.data_from_organization.
         Archivado 409 tenant.archived.
       x-required-permission: tenant.maintain
       parameters:
@@ -243,52 +247,7 @@ paths:
       summary: T-09 Desvincula; los establecimientos pasan a sedes propias
       description: |
         Sin cuerpo. Las sedes propias toman el id y el código de cada establecimiento y el nombre y el identificador propios
-        pasan a ser los de la organización. Manual 409 tenant.not_linked; propuesta pendiente 409
-        tenant.branch_proposal_pending; un código ocupado por otra sede propia 409 tenant.branch.code_conflict.
-      x-required-permission: tenant.maintain
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
-        '500': { $ref: '#/components/responses/InternalError' }
-
-  /tenants/{tenantId}/branch-proposal/confirm:
-    parameters:
-      - $ref: '#/components/parameters/TenantId'
-    post:
-      tags: [Tenants]
-      operationId: confirmTenantBranchProposal
-      summary: T-10 Confirma la propuesta; rigen los establecimientos y se cierran las sedes propias
-      description: Sin cuerpo. Sin propuesta 409 tenant.no_branch_proposal.
-      x-required-permission: tenant.maintain
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
-      responses:
-        '204': { $ref: '#/components/responses/NoContent' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '428': { $ref: '#/components/responses/PreconditionRequired' }
-        '500': { $ref: '#/components/responses/InternalError' }
-
-  /tenants/{tenantId}/branch-proposal/reject:
-    parameters:
-      - $ref: '#/components/parameters/TenantId'
-    post:
-      tags: [Tenants]
-      operationId: rejectTenantBranchProposal
-      summary: T-11 Rechaza la propuesta; se deshace la vinculación y siguen las sedes propias
-      description: Sin cuerpo. Sin propuesta 409 tenant.no_branch_proposal.
+        pasan a ser los de la organización. Manual 409 tenant.not_linked; un código ocupado por otra sede propia 409 tenant.branch.code_conflict.
       x-required-permission: tenant.maintain
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -369,8 +328,7 @@ paths:
       operationId: openTenantBranch
       summary: T-14 Abre una sede propia (solo Tenant manual y activo)
       description: |
-        Mismo cuerpo que un establecimiento. Vinculado 409 tenant.branches_from_organization; propuesta pendiente 409
-        tenant.branch_proposal_pending; suspendido 409 tenant.not_active; código usado 409 tenant.branch.code_not_unique;
+        Mismo cuerpo que un establecimiento. Vinculado 409 tenant.branches_from_organization; suspendido 409 tenant.not_active; código usado 409 tenant.branch.code_not_unique;
         segunda principal activa 409 tenant.branch.principal_exists.
       x-required-permission: tenant.maintain
       parameters:
@@ -423,7 +381,7 @@ paths:
       summary: T-16 Cambia una sede propia (el código no)
       description: |
         Vinculado 409 tenant.branches_from_organization (también si branchId es un establecimiento de la organización:
-        nunca 404); propuesta pendiente 409 tenant.branch_proposal_pending; sede cerrada 409 tenant.branch.closed.
+        nunca 404); sede cerrada 409 tenant.branch.closed.
       x-required-permission: tenant.maintain
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -744,8 +702,6 @@ components:
         - tenant.party_not_linkable
         - tenant.party_already_linked
         - tenant.not_linked
-        - tenant.branch_proposal_pending
-        - tenant.no_branch_proposal
         - tenant.branches_from_organization
         - tenant.data_from_organization
         - tenant.parent_cycle
@@ -804,7 +760,7 @@ components:
             - type: 'null'
     TenantBranchProposal:
       type: object
-      description: DP-TEN-02 (b), propuesta de sedes de la organización pendiente de decidir (T-10 o T-11).
+      description: DP-TEN-02 (b), propuesta de sedes de la organización pendiente de decidir. Desde 3.0.0 no hay propuestas y siempre es null.
       required: [proposedAt, proposedBy]
       properties:
         proposedAt: { $ref: '#/components/schemas/Instant' }
@@ -898,7 +854,7 @@ components:
         organizationCode: { type: [string, 'null'] }
         parentTenantId: { type: [string, 'null'], format: uuid }
         branchSource: { $ref: '#/components/schemas/BranchSource' }
-        branchProposalPending: { type: boolean }
+        branchProposalPending: { type: boolean, description: Siempre false desde 3.0.0. }
         updatedAt: { type: [string, 'null'], format: date-time }
     TenantPage:
       type: object
@@ -1024,7 +980,7 @@ components:
             - $ref: '#/components/schemas/TenantEventOrganization'
             - type: 'null'
         branchSource: { $ref: '#/components/schemas/BranchSource' }
-        branchProposalPending: { type: boolean }
+        branchProposalPending: { type: boolean, description: Siempre false desde 3.0.0. }
         branches:
           type: array
           items: { $ref: '#/components/schemas/TenantEventBranch' }
