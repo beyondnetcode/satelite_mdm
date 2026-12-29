@@ -28,6 +28,8 @@ public static class AuditActions
     public const string PartyRoleTerminated = "party.role_terminated";
     public const string PartyClassified = "party.classified";
     public const string PartyClassificationEnded = "party.classification_ended";
+    public const string TenantCompanyLinked = "tenant_company.linked";
+    public const string TenantCompanyUnlinked = "tenant_company.unlinked";
     public const string EstablishmentOpened = "establishment.opened";
     public const string EstablishmentChanged = "establishment.changed";
     public const string EstablishmentDeactivated = "establishment.deactivated";

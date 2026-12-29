@@ -254,6 +254,9 @@ export const UNPROCESSABLE_CODES = [
   'establishment.location_not_usable',
   'establishment.location_without_address',
   'establishment.location_required',
+  // 0.36.0 (D-080): la empresa del tenant.
+  'tenant_company.party_not_found',
+  'tenant_company.party_not_eligible',
   // Ubicaciones (API-MDM-007).
   'location.type_unknown',
   'location.parent_not_found',

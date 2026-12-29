@@ -51,6 +51,8 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.PostalZoneCode] = PostalZoneErrors.CodeDuplicate,
         // Otra persona del tenant decidió primero sobre esa dirección.
         [DuplicateKeyConflictException.AddressReview] = ApplicationErrors.VersionMismatch,
+        // Otra persona vinculó primero la empresa del tenant.
+        [DuplicateKeyConflictException.TenantCompany] = ApplicationErrors.VersionMismatch,
         // Otra persona guardó primero la configuración del país: es una versión que cambió, no un duplicado (RS-03 → 412).
         [DuplicateKeyConflictException.CountrySettings] = ApplicationErrors.VersionMismatch,
         [DuplicateKeyConflictException.CountrySettingsCurrency] = ApplicationErrors.VersionMismatch,

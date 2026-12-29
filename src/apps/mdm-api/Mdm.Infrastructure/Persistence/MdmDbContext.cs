@@ -109,6 +109,8 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<PartyRecord> Parties => Set<PartyRecord>();
 
+    public DbSet<TenantCompanyRecord> TenantCompanies => Set<TenantCompanyRecord>();
+
     public DbSet<PartyIdentifierRecord> PartyIdentifiers => Set<PartyIdentifierRecord>();
 
     public DbSet<PartyRoleRecord> PartyRoles => Set<PartyRoleRecord>();
@@ -273,8 +275,10 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<PartyClassificationRecord>(parties);
         modelBuilder.ApplyConfiguration<EstablishmentRecord>(parties);
         modelBuilder.ApplyConfiguration<EstablishmentPurposeRecord>(parties);
+        modelBuilder.ApplyConfiguration(new TenantCompanyConfiguration());
 
         modelBuilder.Entity<PartyRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<TenantCompanyRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyIdentifierRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyRoleRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyClassificationRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);

@@ -22,9 +22,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(12);
+        applied.Should().HaveCount(13);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_SucesionesYZonasPostales");
+        applied.Last().Should().EndWith("_EmpresaDelTenant");
         history.Should().Equal("mdm");
     }
 
@@ -59,12 +59,12 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code",
             "UX_Parties_TenantId_Code", "UX_Locations_TenantId_Code", "UX_LocationIdentifiers_TenantId_Key", "UX_PartyIdentifiers_TenantId_Key",
             "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
-            "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");
+            "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");
         constraints.Should().Contain(
             "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_Tenants_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
             "FK_CountrySettingsCurrencies_CurrencyCode", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
-            "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
+            "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
 
     [Fact]

@@ -1,14 +1,18 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.35.0
+  version: 0.36.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
-    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 97 operaciones. El simulador `mdm-mock` parte
-    de este contrato; `mdm-api` de este repositorio, 28: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 100 operaciones. El simulador `mdm-mock` parte
+    de este contrato; `mdm-api` de este repositorio, 31: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.36.0 (aditiva, expand; D-080, 2026-12-29): la empresa del tenant. P-32 a P-34 en /tenant-company dicen qué socio de negocio es la
+    propia empresa del tenant: como mucho uno, y puede no haber ninguno. 422 tenant_company.{party_not_found, party_not_eligible}.
+    mdm-api las implementa; el simulador y la web, todavía no (G-769).
 
     0.35.0 (aditiva, expand; D-076, ADR-MDM-003, 2026-12-25): la sede puede usar una ubicación registrada (API-MDM-007). mdm-api implementa
     (1) y (2). (1) P-18 y P-19 aceptan `locationId` en vez de `address`, uno de los dos (400 validation.address_or_location si van los dos);
@@ -472,6 +476,83 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenant-company:
+    get:
+      tags: [Parties]
+      operationId: getTenantCompany
+      x-required-permission: party.read
+      summary: P-32 La empresa del tenant (0.36.0, D-080)
+      description: >-
+        Qué socio de negocio es la propia empresa del tenant del portador. Sin vínculo responde 200 con partyId nulo y sin ETag. Los datos
+        del socio se leen en el momento: por eso nunca responde 304.
+      responses:
+        '200':
+          description: El vínculo, con los datos vigentes del socio.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantCompany' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Parties]
+      operationId: linkTenantCompany
+      x-required-permission: party.maintain
+      summary: P-33 Vincula o cambia la empresa del tenant (0.36.0, D-080)
+      description: >-
+        If-None-Match * hace el primer vínculo (201); If-Match lo cambia (204). Sin ninguna, 428; con las dos, 400. El socio debe ser una
+        organización activa del mismo tenant con el rol INTERNAL_COMPANY vigente. No cambia el socio ni su versión.
+      parameters:
+        - $ref: '#/components/parameters/ChangeIfMatch'
+        - $ref: '#/components/parameters/DeclareIfNoneMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkTenantCompanyRequest' }
+      responses:
+        '201':
+          description: Primer vínculo del tenant.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [partyId, version]
+                properties:
+                  partyId: { type: string, format: uuid }
+                  version: { type: integer, format: int64, minimum: 1 }
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Parties]
+      operationId: unlinkTenantCompany
+      x-required-permission: party.maintain
+      summary: P-34 Quita el vínculo con la empresa del tenant (0.36.0, D-080)
+      description: If-Match con la versión del vínculo. El socio no cambia. Responde sin ETag, porque ya no hay vínculo.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { description: Vínculo quitado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -3309,6 +3390,18 @@ components:
       description: ETag vigente del agregado dueño. Ausente, vacío o * → 428; mal formado → 400; distinto → 412.
       schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
       example: '"7"'
+    ChangeIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: P-33. ETag vigente del vínculo, para cambiarlo. Excluyente con If-None-Match.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    DeclareIfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: P-33. Solo *, para el primer vínculo. Excluyente con If-Match.
+      schema: { type: string, enum: ['*'] }
     IfNoneMatch:
       name: If-None-Match
       in: header
@@ -3690,6 +3783,8 @@ components:
         - establishment.location_required
         - filling_site.location_not_found
         - filling_site.location_not_usable
+        - tenant_company.party_not_found
+        - tenant_company.party_not_eligible
         - party_relationship.self_reference
         - party_relationship.kind_unknown
         - party_relationship.party_not_found
@@ -4421,6 +4516,40 @@ components:
         createdBy: { $ref: '#/components/schemas/Actor' }
         updatedAt: { type: [string, 'null'], format: date-time }
         updatedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
+    LinkTenantCompanyRequest:
+      type: object
+      additionalProperties: false
+      required: [partyId]
+      properties:
+        partyId: { type: string, format: uuid }
+    TenantCompany:
+      type: object
+      description: La empresa del tenant (P-32). Sin vínculo, todo es nulo menos tenantId e isCurrentCompany, que es false.
+      required: [tenantId, partyId, code, legalName, tradeName, taxId, isCurrentCompany, version, createdAt, createdBy, updatedAt, updatedBy]
+      properties:
+        tenantId: { type: string, format: uuid }
+        partyId: { type: [string, 'null'], format: uuid }
+        code: { type: [string, 'null'] }
+        legalName: { type: [string, 'null'] }
+        tradeName: { type: [string, 'null'] }
+        taxId:
+          description: Identificador fiscal vigente del socio; en el Perú, el RUC.
+          oneOf:
+            - type: object
+              required: [countryCode, schemeCode, value]
+              properties:
+                countryCode: { type: string }
+                schemeCode: { type: string }
+                value: { type: string }
+            - type: 'null'
+        isCurrentCompany:
+          type: boolean
+          description: false si el socio ya no está activo o su rol INTERNAL_COMPANY no está vigente. El vínculo se conserva.
+        version: { type: [integer, 'null'], format: int64 }
+        createdAt: { type: [string, 'null'], format: date-time }
+        createdBy: { type: [string, 'null'] }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
     PartySummary:
       type: object
       required: [id, type, code, legalName, tradeName, status, primaryIdentifier, currentRoleTypeCodes, version, updatedAt]

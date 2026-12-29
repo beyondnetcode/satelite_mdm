@@ -242,6 +242,8 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   'establishment.location_not_found': { message: 'That site is no longer registered.', hint: 'Choose another one.' },
   'establishment.location_not_usable': { message: 'That site is inactive or not currently valid: it can’t be chosen.', hint: 'Choose another one or reactivate it in “Sites”.' },
   'establishment.location_without_address': { message: 'That site has no address, and an establishment needs one.', hint: 'Add it in “Sites” or choose another one.' },
+  'tenant_company.party_not_found': { message: 'The business partner chosen as the tenant’s company no longer exists.', hint: 'Choose another partner.', reload: true },
+  'tenant_company.party_not_eligible': { message: 'That partner can’t be the tenant’s company: it must be active and have a current “Group company” role.', hint: 'Assign the role or choose another partner.', reload: true },
   'establishment.location_required': { message: 'This establishment uses a registered site: it can’t go back to its own address.', hint: 'Choose another site.', reload: true },
   'filling_site.location_not_found': { message: 'That site is no longer registered.', hint: 'Choose another one.' },
   'filling_site.location_not_usable': { message: 'That site is inactive or not currently valid: it can’t be chosen.', hint: 'Choose another one or reactivate it in “Sites”.' },

@@ -164,12 +164,13 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(61);
+        foreignKeys.Should().HaveCount(63);
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction);
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
             "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
             "FK_Tenants_tenant_TenantId",
+            "FK_TenantCompanies_tenant_TenantId", "FK_TenantCompanies_PartyId",
             "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
             "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
             "FK_Countries_Id", "FK_GeoPlaces_CountryPlaceId", "FK_GeoPlaces_ParentId", "FK_GeoPlaces_PointSourceLicenseId", "FK_TradeLocationFunctions_GeoPlaceId",
@@ -213,7 +214,7 @@ public sealed class MdmModelTest : IDisposable
     {
         var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
 
-        owned.Should().HaveCount(9);
+        owned.Should().HaveCount(10);
         owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
     }
 

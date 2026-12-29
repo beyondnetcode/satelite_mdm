@@ -36,6 +36,9 @@ public sealed class DuplicateKeyConflictException : Exception
     public const string CountrySettingsCurrency = "PK_CountrySettingsCurrencies";
     public const string CountrySettingsTimeZone = "PK_CountrySettingsTimeZones";
 
+    /// <summary>Dos primeros vínculos a la vez de la empresa del mismo tenant (D-080).</summary>
+    public const string TenantCompany = "PK_TenantCompanies";
+
     public DuplicateKeyConflictException(string constraint)
         : base($"Violación de unicidad en '{constraint}'.")
     {

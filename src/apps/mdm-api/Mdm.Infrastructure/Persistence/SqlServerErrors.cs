@@ -33,6 +33,7 @@ internal static partial class SqlServerErrors
         DuplicateKeyConflictException.PlaceName,
         DuplicateKeyConflictException.PostalZoneCode,
         DuplicateKeyConflictException.AddressReview,
+        DuplicateKeyConflictException.TenantCompany,
     ];
 
     /// <summary>
