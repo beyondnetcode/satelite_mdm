@@ -34,6 +34,7 @@ public static class PartyEndpoints
         parties.MapPartyPartEndpoints();
         parties.MapEstablishmentEndpoints();
         app.MapPartyCatalogEndpoints();
+        app.MapTenantCompanyEndpoints();
         return app;
     }
 

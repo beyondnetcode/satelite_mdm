@@ -1,6 +1,7 @@
 import {
   MdmGrantedScopesContext,
   MdmPartyApiContext,
+  MdmTenantAdminContext,
   MdmTenantRegionContext,
   mdmModule,
 } from "@mdm/app";
@@ -27,6 +28,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { TenantTheme } from "../studio/TenantTheme.tsx";
 import { networkSettingsOf } from "../studio/tenant-configuration.ts";
+import { useTenantAdminUrl } from "../studio/useTenantAdminUrl.ts";
 import { useTenantBranding } from "../studio/useTenantBranding.ts";
 import { useTenantRegion } from "../studio/useTenantRegion.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
@@ -131,6 +133,8 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   const brandKit = useTenantBranding(session.tenant);
   // La región que el tenant eligió en el Studio de la suite (D-070): MDM solo la aplica.
   const region = useTenantRegion(session.tenant.code);
+  // Los tenants se administran en la suite (D-082): MDM solo ofrece ir a quien puede.
+  const tenantAdminUrl = useTenantAdminUrl(session.sessionId);
   const [initialSearch] = useState(search);
   const network = configuration.resolved.network;
   const settings = useMemo(
@@ -209,7 +213,9 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
             <MdmTenantRegionContext value={region}>
               {/* Detrás del gateway está `mdm-api`: los socios de negocio son los reales (D-074). */}
               <MdmPartyApiContext value={GATEWAY_SESSION_ENABLED}>
-                <Entry key={context.currentProfile.profileId} context={context} />
+                <MdmTenantAdminContext value={tenantAdminUrl}>
+                  <Entry key={context.currentProfile.profileId} context={context} />
+                </MdmTenantAdminContext>
               </MdmPartyApiContext>
             </MdmTenantRegionContext>
           </MdmGrantedScopesContext>

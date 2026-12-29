@@ -7,6 +7,12 @@ public sealed partial class Party
 
     public PartyClassification? FindClassification(Guid id) => _classifications.Find(c => c.Id == id);
 
+    /// <summary>¿Es hoy una empresa del grupo utilizable? Organización activa con ese rol vigente (D-080).</summary>
+    public bool IsCurrentCompany(DateOnly day) =>
+        Type == PartyType.ORGANIZATION
+        && Status == PartyStatus.Active
+        && _roles.Exists(r => r.RoleTypeCode == RoleType.InternalCompany && r.IsCurrent(day));
+
     /// <summary>Asigna un rol, para todo el tenant o para una empresa del grupo.</summary>
     public Result<Guid> AssignRole(NewRole role, PartyOperation operation)
     {

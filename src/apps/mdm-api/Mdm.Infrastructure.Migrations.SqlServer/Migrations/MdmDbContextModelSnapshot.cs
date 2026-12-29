@@ -2864,6 +2864,55 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantCompanyRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("TenantId")
+                        .HasName("PK_TenantCompanies");
+
+                    b.HasIndex("PartyId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TenantCompanies_PartyId");
+
+                    b.HasIndex("TenantId", "PartyId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TenantCompanies_TenantId_PartyId");
+
+                    b.ToTable("TenantCompanies", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_TenantCompanies_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3578,6 +3627,25 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_TenantBranches_TenantId");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantCompanyRecord", b =>
+                {
+                    b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
+                        .WithOne()
+                        .HasForeignKey("Mdm.Infrastructure.Persistence.Records.TenantCompanyRecord", "TenantId")
+                        .HasPrincipalKey("Doukast.Tenancy.Projection.TenantProjection", "SsmTenantParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_TenantCompanies_tenant_TenantId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
+                        .WithOne()
+                        .HasForeignKey("Mdm.Infrastructure.Persistence.Records.TenantCompanyRecord", "TenantId", "PartyId")
+                        .HasPrincipalKey("Mdm.Infrastructure.Persistence.Records.PartyRecord", "TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_TenantCompanies_PartyId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>

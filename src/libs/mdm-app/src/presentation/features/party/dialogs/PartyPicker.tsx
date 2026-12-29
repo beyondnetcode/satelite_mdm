@@ -58,9 +58,9 @@ interface PickerTexts {
 /** Textos por omisión: «Otra organización» de una relación (D-MDM-06). */
 const RELATIONSHIP_PICKER: PickerTexts = { label: T.otherParty, help: T.otherPartyHelp, empty: T.noMatches };
 
-/** Con filtro de roles, la ayuda y el vacío lo explican (G-790). */
+/** Con filtro de roles, la ayuda y el vacío lo explican (G-790); quien trae sus propios textos ya lo explica en ellos. */
 function supportTexts(texts: PickerTexts, roleNames: readonly string[] | null): PickerTexts {
-  return roleNames === null ? texts : { label: texts.label, help: T.otherPartyRoleHelp(roleNames), empty: T.noMatchesWithRole(roleNames) };
+  return roleNames === null || texts !== RELATIONSHIP_PICKER ? texts : { label: texts.label, help: T.otherPartyRoleHelp(roleNames), empty: T.noMatchesWithRole(roleNames) };
 }
 
 export function partyOptionLabel(party: Pick<PartySummary, 'code' | 'legalName' | 'status'>): string {

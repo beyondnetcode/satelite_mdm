@@ -80,6 +80,8 @@ internal static class PartyErrorSpecs
     [
         new(PartyErrors.NotFound, new ProblemSpec(
             StatusCodes.Status404NotFound, "common.not_found", "Recurso no encontrado", "El socio de negocio, o la parte suya que se indica, no existe.")),
+        new(PartyErrors.TenantCompanyNotFound, new ProblemSpec(
+            StatusCodes.Status404NotFound, "common.not_found", "Recurso no encontrado", "El tenant no tiene una empresa vinculada.")),
         .. Unprocessable(),
         .. Conflicts(),
     ];
@@ -104,6 +106,8 @@ internal static class PartyErrorSpecs
         (PartyErrors.EstablishmentLocationNotUsable, "La ubicación no admite usos nuevos", "Está desactivada o fuera de su vigencia: elige otra o actívala."),
         (PartyErrors.EstablishmentLocationWithoutAddress, "La ubicación no tiene dirección", "Una sede necesita dirección postal: complétala en la ubicación."),
         (PartyErrors.EstablishmentLocationRequired, "La sede ya tiene ubicación", "Corrige la dirección en su ubicación o elige otra; no vuelve a tener una dirección propia."),
+        (PartyErrors.TenantCompanyPartyNotFound, "El socio elegido no existe", "Ningún socio del tenant tiene ese identificador."),
+        (PartyErrors.TenantCompanyPartyNotEligible, "El socio no puede ser la empresa del tenant", "Debe ser una organización activa con el rol de empresa del grupo vigente."),
         (AddressErrors.CountryUnknown, "El país de la dirección no está activo", "Elige un país activo del maestro."),
         (AddressErrors.PlaceNotFound, "El lugar de la dirección no existe", "Ningún lugar de Geografía tiene ese identificador."),
         (AddressErrors.PlaceNotActive, "El lugar de la dirección no está activo", "Elige un lugar activo del mismo país."),

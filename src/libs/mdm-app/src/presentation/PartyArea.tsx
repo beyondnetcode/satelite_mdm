@@ -4,6 +4,7 @@ import { Outlet } from 'react-router';
 import { MdmGatewayContext } from '../application/gateway-context.ts';
 import { InPartyApiAreaContext, PartyAreaDataContext, withServedActions } from '../application/party-api.ts';
 import { MdmSessionContext, useMdmSession } from '../application/session-context.ts';
+import { SuiteTenantGatewayContext } from '../application/suite-tenants.ts';
 
 /**
  * Rutas de socios de negocio y de sus catálogos. Si `mdm-api` está detrás, cambia para ellas el origen de datos, la caché y las
@@ -19,7 +20,9 @@ export function PartyArea() {
       <MdmSessionContext value={served}>
         <QueryClientProvider client={data.queryClient}>
           <MdmGatewayContext value={data.gateway}>
-            <Outlet />
+            <SuiteTenantGatewayContext value={data.tenants}>
+              <Outlet />
+            </SuiteTenantGatewayContext>
           </MdmGatewayContext>
         </QueryClientProvider>
       </MdmSessionContext>

@@ -7,6 +7,7 @@ using Mdm.Presentation.Endpoints.Locations;
 using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Endpoints.Reference;
+using Mdm.Presentation.Endpoints.SuiteTenants;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
 
@@ -47,6 +48,7 @@ app.MapSuccessionEndpoints();
 app.MapPostalZoneEndpoints();
 app.MapPartyEndpoints();
 app.MapLocationEndpoints();
+app.MapSuiteTenantEndpoints();
 
 await app.RunAsync();
 

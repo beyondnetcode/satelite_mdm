@@ -253,6 +253,8 @@ const ES_ENTRIES = {
   'establishment.location_not_found': { message: 'Ese sitio ya no está registrado.', hint: 'Elige otro.' },
   'establishment.location_not_usable': { message: 'Ese sitio está inactivo o fuera de vigencia: no se puede elegir.', hint: 'Elige otro o reactívalo en «Sitios».' },
   'establishment.location_without_address': { message: 'Ese sitio no tiene dirección, y un establecimiento la necesita.', hint: 'Complétala en «Sitios» o elige otro.' },
+  'tenant_company.party_not_found': { message: 'El socio elegido como empresa del tenant ya no existe.', hint: 'Elige otro socio.', reload: true },
+  'tenant_company.party_not_eligible': { message: 'Ese socio no puede ser la empresa del tenant: debe estar activo y tener vigente el rol «Empresa del grupo».', hint: 'Asígnale el rol o elige otro socio.', reload: true },
   'establishment.location_required': { message: 'Este establecimiento usa un sitio registrado: no puede volver a tener una dirección propia.', hint: 'Elige otro sitio.', reload: true },
   'filling_site.location_not_found': { message: 'Ese sitio ya no está registrado.', hint: 'Elige otro.' },
   'filling_site.location_not_usable': { message: 'Ese sitio está inactivo o fuera de vigencia: no se puede elegir.', hint: 'Elige otro o reactívalo en «Sitios».' },

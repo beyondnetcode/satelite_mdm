@@ -7,7 +7,7 @@ namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
 /// Borra físicamente lo que MDM guarda de un tenant cuando SSM lo pide: sus organizaciones, sus sedes y la bitácora de estas, sus
-/// socios de negocio, sus ubicaciones y lo que decidió sobre sus direcciones en una sucesión.
+/// socios de negocio, cuál de ellos es su empresa, sus ubicaciones y lo que decidió sobre sus direcciones en una sucesión.
 /// Es la única ruta de borrado físico del maestro, y corre en la transacción con que el consumidor guarda la proyección.
 ///
 /// <para><b>Qué se borra.</b> Si el tenant se eliminó, todo. Si empieza de cero, las organizaciones creadas hasta el instante
@@ -65,7 +65,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
 
     /// <summary>
     /// Socios de negocio (D-074), con la misma regla: todos, o los creados hasta el instante que da SSM. El rol de uno que se
-    /// conserva ante una empresa que se borra también se borra: dejarlo sin empresa lo ampliaría a todo el tenant.
+    /// conserva ante una empresa que se borra también se borra: dejarlo sin empresa lo ampliaría a todo el tenant. El vínculo con la
+    /// empresa del tenant (D-080) sale antes que su socio; si el socio se conserva, el vínculo también.
     /// </summary>
     private async Task ErasePartiesAsync(TenantErasure erasure, CancellationToken ct)
     {
@@ -74,6 +75,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
         var roles = dbContext.PartyRoles.IgnoreQueryFilters(IgnoredFilters).Where(r => r.TenantId == erasure.TenantId);
         var orphanRoles = roles.Where(r => erased.Any(p => p.Id == r.CompanyPartyId) && !erased.Any(p => p.Id == r.PartyId));
 
+        await dbContext.TenantCompanies.IgnoreQueryFilters(IgnoredFilters)
+            .Where(c => erased.Any(p => p.Id == c.PartyId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await own.Where(p => orphanRoles.Any(r => r.PartyId == p.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Version, p => p.Version + 1), ct).ConfigureAwait(false);
         await roles.Where(r => erased.Any(p => p.Id == r.PartyId || p.Id == r.CompanyPartyId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);

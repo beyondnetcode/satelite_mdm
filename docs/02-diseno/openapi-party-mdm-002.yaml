@@ -1,14 +1,21 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.35.0
+  version: 0.37.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
-    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 97 operaciones. El simulador `mdm-mock` parte
-    de este contrato; `mdm-api` de este repositorio, 28: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
+    de este contrato; `mdm-api` de este repositorio, 33: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.37.0 (aditiva, expand; D-082, 2026-12-29): los tenants de la suite, en solo lectura. P-35 y P-36 en /suite-tenants leen la copia que
+    MDM recibe de SSM. Un tenant interno los ve todos; los demás, solo el propio. mdm-api las implementa y la web las usa; el simulador, no.
+
+    0.36.0 (aditiva, expand; D-080, 2026-12-29): la empresa del tenant. P-32 a P-34 en /tenant-company dicen qué socio de negocio es la
+    propia empresa del tenant: como mucho uno, y puede no haber ninguno. 422 tenant_company.{party_not_found, party_not_eligible}.
+    mdm-api las implementa y la web las usa desde la 0.37.0; el simulador, no (G-769).
 
     0.35.0 (aditiva, expand; D-076, ADR-MDM-003, 2026-12-25): la sede puede usar una ubicación registrada (API-MDM-007). mdm-api implementa
     (1) y (2). (1) P-18 y P-19 aceptan `locationId` en vez de `address`, uno de los dos (400 validation.address_or_location si van los dos);
@@ -244,6 +251,8 @@ security:
 tags:
   - name: Parties
     description: Agregado Party (organizaciones)
+  - name: SuiteTenants
+    description: Tenants de la suite, en solo lectura (0.37.0, D-082); los administra SSM
   - name: Identifiers
     description: Identificadores de la Party (versión de la Party)
   - name: Roles
@@ -474,6 +483,140 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /tenant-company:
+    get:
+      tags: [Parties]
+      operationId: getTenantCompany
+      x-required-permission: party.read
+      summary: P-32 La empresa del tenant (0.36.0, D-080)
+      description: >-
+        Qué socio de negocio es la propia empresa del tenant del portador. Sin vínculo responde 200 con partyId nulo y sin ETag. Los datos
+        del socio se leen en el momento: por eso nunca responde 304.
+      responses:
+        '200':
+          description: El vínculo, con los datos vigentes del socio.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TenantCompany' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    put:
+      tags: [Parties]
+      operationId: linkTenantCompany
+      x-required-permission: party.maintain
+      summary: P-33 Vincula o cambia la empresa del tenant (0.36.0, D-080)
+      description: >-
+        If-None-Match * hace el primer vínculo (201); If-Match lo cambia (204). Sin ninguna, 428; con las dos, 400. El socio debe ser una
+        organización activa del mismo tenant con el rol INTERNAL_COMPANY vigente. No cambia el socio ni su versión.
+        La versión del primer vínculo no es 1: si se quita y se crea otro, los ETag del anterior responden 412.
+      parameters:
+        - $ref: '#/components/parameters/ChangeIfMatch'
+        - $ref: '#/components/parameters/DeclareIfNoneMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkTenantCompanyRequest' }
+      responses:
+        '201':
+          description: Primer vínculo del tenant.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [partyId, version]
+                properties:
+                  partyId: { type: string, format: uuid }
+                  version: { type: integer, format: int64, minimum: 1 }
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    delete:
+      tags: [Parties]
+      operationId: unlinkTenantCompany
+      x-required-permission: party.maintain
+      summary: P-34 Quita el vínculo con la empresa del tenant (0.36.0, D-080)
+      description: If-Match con la versión del vínculo. El socio no cambia. Responde sin ETag, porque ya no hay vínculo.
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        $ref: '#/components/requestBodies/OptionalReason'
+      responses:
+        '204': { description: Vínculo quitado. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /suite-tenants:
+    get:
+      tags: [SuiteTenants]
+      operationId: listSuiteTenants
+      x-required-permission: tenant.read
+      summary: P-35 Lista los tenants de la suite (0.37.0, D-082)
+      description: >-
+        En solo lectura y por código. Si el tenant del portador es interno, los devuelve todos; si no, solo el suyo. Sin status, todos menos
+        los eliminados.
+      parameters:
+        - name: search
+          in: query
+          description: Parte del código o del nombre.
+          schema: { type: string, maxLength: 200 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/SuiteTenantStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de tenants (`{ items, nextCursor, hasMore }`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteTenantPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /suite-tenants/{tenantId}:
+    get:
+      tags: [SuiteTenants]
+      operationId: getSuiteTenant
+      x-required-permission: tenant.read
+      summary: P-36 Un tenant de la suite (0.37.0, D-082)
+      description: >-
+        404 si no existe o si el portador no puede verlo, sin distinguirlos. Sin ETag, porque aquí no se modifica.
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          description: El identificador del tenant en SSM, que es el del portador.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: El tenant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteTenant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /parties/{partyId}/suspend:
@@ -3309,6 +3452,18 @@ components:
       description: ETag vigente del agregado dueño. Ausente, vacío o * → 428; mal formado → 400; distinto → 412.
       schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
       example: '"7"'
+    ChangeIfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: P-33. ETag vigente del vínculo, para cambiarlo. Excluyente con If-None-Match.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
+    DeclareIfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: P-33. Solo *, para el primer vínculo. Excluyente con If-Match.
+      schema: { type: string, enum: ['*'] }
     IfNoneMatch:
       name: If-None-Match
       in: header
@@ -3690,6 +3845,8 @@ components:
         - establishment.location_required
         - filling_site.location_not_found
         - filling_site.location_not_usable
+        - tenant_company.party_not_found
+        - tenant_company.party_not_eligible
         - party_relationship.self_reference
         - party_relationship.kind_unknown
         - party_relationship.party_not_found
@@ -4421,6 +4578,75 @@ components:
         createdBy: { $ref: '#/components/schemas/Actor' }
         updatedAt: { type: [string, 'null'], format: date-time }
         updatedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
+    SuiteTenantStatus:
+      type: string
+      enum: [TRIAL, ACTIVE, SUSPENDED, CANCELLED, DELETED]
+    SuiteTenant:
+      type: object
+      description: Un tenant tal como lo publica SSM (P-35, P-36).
+      required: [id, code, name, type, status, hasMdm, isOwn, region, syncedAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        type: { type: string, enum: [INTERNAL, EXTERNAL], description: 'INTERNAL, la empresa que opera la suite; EXTERNAL, un cliente.' }
+        status: { $ref: '#/components/schemas/SuiteTenantStatus' }
+        hasMdm: { type: boolean, description: Tiene MDM contratado. }
+        isOwn: { type: boolean, description: Es el tenant del portador. }
+        region:
+          description: Configuración regional; null si no la eligió.
+          oneOf:
+            - type: object
+              required: [countryCode, currencyCode, timeZone]
+              properties:
+                countryCode: { type: string }
+                currencyCode: { type: string }
+                timeZone: { type: string }
+            - type: 'null'
+        syncedAt: { type: string, format: date-time, description: Cuándo recibió MDM el último cambio de SSM. }
+    SuiteTenantPage:
+      allOf:
+        - $ref: '#/components/schemas/CursorInfo'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SuiteTenant' }
+    LinkTenantCompanyRequest:
+      type: object
+      additionalProperties: false
+      required: [partyId]
+      properties:
+        partyId: { type: string, format: uuid }
+    TenantCompany:
+      type: object
+      description: La empresa del tenant (P-32). Sin vínculo, todo es nulo menos tenantId e isCurrentCompany, que es false.
+      required: [tenantId, partyId, code, legalName, tradeName, taxId, isCurrentCompany, version, createdAt, createdBy, updatedAt, updatedBy]
+      properties:
+        tenantId: { type: string, format: uuid }
+        partyId: { type: [string, 'null'], format: uuid }
+        code: { type: [string, 'null'] }
+        legalName: { type: [string, 'null'] }
+        tradeName: { type: [string, 'null'] }
+        taxId:
+          description: Identificador fiscal vigente del socio; en el Perú, el RUC.
+          oneOf:
+            - type: object
+              required: [countryCode, schemeCode, value]
+              properties:
+                countryCode: { type: string }
+                schemeCode: { type: string }
+                value: { type: string }
+            - type: 'null'
+        isCurrentCompany:
+          type: boolean
+          description: false si el socio ya no está activo o su rol INTERNAL_COMPANY no está vigente. El vínculo se conserva.
+        version: { type: [integer, 'null'], format: int64 }
+        createdAt: { type: [string, 'null'], format: date-time }
+        createdBy: { type: [string, 'null'] }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        updatedBy: { type: [string, 'null'] }
     PartySummary:
       type: object
       required: [id, type, code, legalName, tradeName, status, primaryIdentifier, currentRoleTypeCodes, version, updatedAt]

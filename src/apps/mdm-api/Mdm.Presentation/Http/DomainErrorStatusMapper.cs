@@ -25,6 +25,7 @@ public static class DomainErrorStatusMapper
     private static readonly FrozenDictionary<string, ProblemSpec> Specs = new Dictionary<string, ProblemSpec>
     {
         [DomainErrors.Tenant.NotFound] = NotFound("La organización o la sede indicada no existe."),
+        [DomainErrors.Tenant.SuiteTenantNotFound] = NotFound("El tenant indicado no existe."),
         [DomainErrors.Tenant.BranchNotFound] = NotFound("La organización o la sede indicada no existe."),
         [DomainErrors.Geography.CountryNotFound] = NotFound("El país indicado no está en el maestro."),
         [DomainErrors.Regional.CountryUnknown] = NotFound("Ese código no es de ningún país de ISO 3166-1."),

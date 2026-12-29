@@ -413,4 +413,72 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
         second.StatusCode.Should().Be(HttpStatusCode.NotModified);
         invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    private const string Company = "/api/v1/tenant-company";
+
+    /// <summary>Con versión la cambia (<c>If-Match</c>); con <c>0</c> la declara (<c>If-None-Match: *</c>).</summary>
+    private Task<HttpResponseMessage> CompanyAsync(HttpMethod method, long? version, object? body = null) => SendAsync(new Call(method, Company)
+    {
+        Body = body,
+        IfMatch = version > 0 ? Quote(version.Value) : null,
+        IfNoneMatch = version == 0 ? "*" : null,
+    });
+
+    [Fact]
+    public async Task La_empresa_del_tenant_se_vincula_se_cambia_se_lee_del_socio_y_se_quita()
+    {
+        RequireApi();
+        var one = await RegisterAsync("T1", new { roleTypeCode = "INTERNAL_COMPANY" });
+        var two = await RegisterAsync("T2", new { roleTypeCode = "INTERNAL_COMPANY" });
+        var customer = await RegisterAsync("T3", new { roleTypeCode = "CUSTOMER" });
+        (await GetAsync(Company)).GetProperty("partyId").ValueKind.Should().Be(JsonValueKind.Null);
+
+        using var noPrecondition = await CompanyAsync(HttpMethod.Put, null, new { partyId = one.Id });
+        await ShouldBeProblemAsync(noPrecondition, HttpStatusCode.PreconditionRequired, "precondition.required");
+        using var noBody = await CompanyAsync(HttpMethod.Put, 0);
+        noBody.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var notCompany = await CompanyAsync(HttpMethod.Put, 0, new { partyId = customer.Id });
+        await ShouldBeProblemAsync(notCompany, HttpStatusCode.UnprocessableEntity, "tenant_company.party_not_eligible");
+        using var unknown = await CompanyAsync(HttpMethod.Put, 0, new { partyId = Guid.NewGuid() });
+        await ShouldBeProblemAsync(unknown, HttpStatusCode.UnprocessableEntity, "tenant_company.party_not_found");
+
+        using var created = await CompanyAsync(HttpMethod.Put, 0, new { partyId = one.Id });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        var first = VersionOf(created);
+        using var again = await CompanyAsync(HttpMethod.Put, 0, new { partyId = two.Id });
+        again.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        using var changed = await CompanyAsync(HttpMethod.Put, first, new { partyId = two.Id });
+        changed.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        VersionOf(changed).Should().Be(first + 1);
+
+        // El vínculo no cambia al socio, y suspender al socio no falla ni quita el vínculo: la lectura avisa.
+        var read = await GetAsync(Company);
+        read.GetProperty("taxId").GetProperty("value").GetString().Should().Be(two.Ruc);
+        read.GetProperty("isCurrentCompany").GetBoolean().Should().BeTrue();
+        await DoneAsync(two, HttpMethod.Post, "/suspend");
+        read = await GetAsync(Company);
+        read.GetProperty("partyId").GetGuid().Should().Be(two.Id);
+        read.GetProperty("isCurrentCompany").GetBoolean().Should().BeFalse();
+
+        using var asOther = await SendAsync(new Call(HttpMethod.Get, Company) { Token = TokenOfB });
+        (await JsonOf(asOther)).GetProperty("partyId").ValueKind.Should().Be(JsonValueKind.Null, "cada tenant lee la suya");
+
+        using var stale = await CompanyAsync(HttpMethod.Delete, first);
+        stale.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        using var removed = await CompanyAsync(HttpMethod.Delete, first + 1, new { reason = "Prueba" });
+        removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var missing = await CompanyAsync(HttpMethod.Delete, first + 1);
+        await ShouldBeProblemAsync(missing, HttpStatusCode.NotFound, "common.not_found");
+
+        // Un vínculo nuevo no acepta los ETag del que se quitó.
+        using var recreated = await CompanyAsync(HttpMethod.Put, 0, new { partyId = one.Id });
+        recreated.StatusCode.Should().Be(HttpStatusCode.Created, await recreated.Content.ReadAsStringAsync(Ct));
+        foreach (var old in new[] { first, first + 1 })
+        {
+            using var change = await CompanyAsync(HttpMethod.Put, old, new { partyId = one.Id });
+            change.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+            using var removal = await CompanyAsync(HttpMethod.Delete, old);
+            removal.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
+        }
+    }
 }

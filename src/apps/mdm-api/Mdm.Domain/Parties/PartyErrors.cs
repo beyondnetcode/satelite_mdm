@@ -8,6 +8,9 @@ public static class PartyErrors
     /// <summary>La Party, o la parte suya que nombra la ruta, no existe en el tenant.</summary>
     public const string NotFound = "party.not_found";
 
+    /// <summary>El tenant no tiene empresa vinculada (404).</summary>
+    public const string TenantCompanyNotFound = "tenant_company.not_found";
+
     /// <summary>Forma de la entrada (400).</summary>
     public static class Validation
     {
@@ -69,6 +72,12 @@ public static class PartyErrors
 
     /// <summary>La sede ya tiene ubicación: su dirección se corrige allí.</summary>
     public const string EstablishmentLocationRequired = "establishment.location_required";
+
+    /// <summary>El socio elegido como empresa del tenant no existe en él.</summary>
+    public const string TenantCompanyPartyNotFound = "tenant_company.party_not_found";
+
+    /// <summary>No es una organización activa con el rol de empresa del grupo vigente.</summary>
+    public const string TenantCompanyPartyNotEligible = "tenant_company.party_not_eligible";
 
     // 409: el estado de la Party no lo permite.
     public const string CodeNotUnique = "party.code_not_unique";

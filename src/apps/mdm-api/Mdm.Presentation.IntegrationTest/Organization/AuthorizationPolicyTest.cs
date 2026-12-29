@@ -91,6 +91,8 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", RegionUrl, TestJwtIssuer.RegionalApproveScope },
         { "GET", "/api/v1/catalogs/currencies", TestJwtIssuer.RegionalReadScope },
         { "GET", "/api/v1/catalogs/units-of-measure", TestJwtIssuer.ServicesReadScope },
+        { "GET", "/api/v1/suite-tenants", TestJwtIssuer.TenantsReadScope },
+        { "GET", "/api/v1/suite-tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c19", TestJwtIssuer.TenantsReadScope },
     };
 
     [Theory]
