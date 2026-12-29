@@ -91,6 +91,7 @@ public static class DependencyInjection
         services.AddScoped<IPartyReadStore, PartyReadStore>();
         services.AddScoped<ITenantCompanyRepository, TenantCompanyRepository>();
         services.AddScoped<ITenantCompanyReadStore, TenantCompanyReadStore>();
+        services.AddScoped<Mdm.Application.SuiteTenants.ISuiteTenantReadStore, SuiteTenantReadStore>();
         services.AddScoped<ILocationRepository, LocationRepository>();
         services.AddScoped<ILocationReadStore, LocationReadStore>();
         services.TryAddSingleton(TimeProvider.System);

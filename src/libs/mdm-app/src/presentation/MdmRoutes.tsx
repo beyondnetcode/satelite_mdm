@@ -1,5 +1,6 @@
 import { lazy } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
+import { useInPartyApiArea } from '../application/party-api.ts';
 import { useMdmSession } from '../application/session-context.ts';
 import { NoAccess } from './common/NoAccess.tsx';
 import { NotFound } from './common/NotFound.tsx';
@@ -73,6 +74,8 @@ const TaxAffectationTypesPage = lazy(() => import('./features/tax-catalogs/TaxCa
 const DetractionCodesPage = lazy(() => import('./features/tax-catalogs/TaxCatalogsPage.tsx').then((m) => ({ default: m.DetractionCodesPage })));
 const TenantsPage = lazy(() => import('./features/tenants/TenantsPage.tsx').then((m) => ({ default: m.TenantsPage })));
 const TenantPage = lazy(() => import('./features/tenants/TenantPage.tsx').then((m) => ({ default: m.TenantPage })));
+const SuiteTenantsPage = lazy(() => import('./features/suite-tenants/SuiteTenantsPage.tsx').then((m) => ({ default: m.SuiteTenantsPage })));
+const SuiteTenantPage = lazy(() => import('./features/suite-tenants/SuiteTenantPage.tsx').then((m) => ({ default: m.SuiteTenantPage })));
 
 /**
  * `/socios-de-negocio/{id}/roles` lleva a la sección de la ficha, que vive en `?seccion=` (como en Servicios, donde la
@@ -95,6 +98,14 @@ function AreaGuard() {
   if (canOpen(pathname, session.can)) return <Outlet />;
   if (pathname === ORGANIZATIONS_PATH || pathname === `${ORGANIZATIONS_PATH}/`) return <Navigate to={mdmHomePath(session.can)} replace />;
   return <NoAccess />;
+}
+
+function TenantsScreen() {
+  return useInPartyApiArea() ? <SuiteTenantsPage /> : <TenantsPage />;
+}
+
+function TenantScreen() {
+  return useInPartyApiArea() ? <SuiteTenantPage /> : <TenantPage />;
 }
 
 /** La dirección anterior de «Socios de negocio» (D-074): los enlaces guardados y los de otros sistemas siguen llegando, con su consulta. */
@@ -138,6 +149,9 @@ export function MdmRoutes() {
           <Route path="socios-de-negocio/:partyId" element={<PartyPage />} />
           <Route path="socios-de-negocio/:partyId/:section" element={<PartySectionRedirect />} />
           <Route path="sitios" element={<LocationsPage />} />
+          {/* «Inquilinos»: con `mdm-api`, los tenants reales en solo lectura (D-082); sin ella, el listado y la ficha del simulador (API-MDM-001 1.0.0), con la pestaña «Sedes» en la dirección. */}
+          <Route path="inquilinos" element={<TenantsScreen />} />
+          <Route path="inquilinos/:tenantId/:tab?" element={<TenantScreen />} />
           <Route path="tipos-de-rol" element={<RoleTypesPage />} />
           <Route path="tipos-de-documento" element={<IdentifierSchemesPage />} />
           <Route path="puertos" element={<PortsPage />} />
@@ -183,9 +197,6 @@ export function MdmRoutes() {
         <Route path="geografia/fuentes/:sourceCode" element={<SourceDetailPage />} />
         {/* «Puertos e instituciones» (PROP-MDM-008 §6): asociaciones puerto ↔ institución portuaria. */}
         <Route path="puertos-instituciones" element={<PortInstitutionsPage />} />
-        {/* «Inquilinos» (API-MDM-001 1.0.0): listado y ficha, con la pestaña «Sedes» en la dirección. */}
-        <Route path="inquilinos" element={<TenantsPage />} />
-        <Route path="inquilinos/:tenantId/:tab?" element={<TenantPage />} />
       </Route>
       <Route path="*" element={<NotFound message={ROUTES_TEXTS.notFound} />} />
     </Routes>

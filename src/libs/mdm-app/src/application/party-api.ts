@@ -1,4 +1,4 @@
-import type { MdmGateway } from '@mdm/contracts';
+import type { MdmGateway, SuiteTenantGateway } from '@mdm/contracts';
 import type { QueryClient } from '@tanstack/react-query';
 import { createContext, use } from 'react';
 import type { MdmAction } from '../domain/permissions.ts';
@@ -6,7 +6,7 @@ import type { MdmSession } from './session-context.ts';
 
 /*
  * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077) y Geografía (D-079); el resto de MDM sigue en el simulador.
- * El corte es por ÁREA, no por operación: las pantallas de socios, sus dos catálogos, «Sitios», «Puertos» y «Geografía» (con sus sucesiones y zonas postales) hablan solo
+ * El corte es por ÁREA, no por operación: las pantallas de socios, sus dos catálogos, «Sitios», «Puertos», «Inquilinos» (D-082) y «Geografía» (con sus sucesiones y zonas postales) hablan solo
  * con la API, con su propia caché, y las demás solo con el simulador. Así ninguna pantalla junta datos reales y de ejemplo.
  */
 
@@ -16,6 +16,8 @@ export const MdmPartyApiContext = createContext(false);
 /** Con qué se atiende el área de socios: el cliente de `mdm-api` y su caché, aparte de la del simulador. */
 export interface PartyAreaData {
   readonly gateway: MdmGateway;
+  /** Los tenants reales y la empresa del propio (D-082), que el simulador no tiene. */
+  readonly tenants: SuiteTenantGateway;
   readonly queryClient: QueryClient;
 }
 

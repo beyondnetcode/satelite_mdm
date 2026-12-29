@@ -1,18 +1,21 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.36.0
+  version: 0.37.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
-    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 100 operaciones. El simulador `mdm-mock` parte
-    de este contrato; `mdm-api` de este repositorio, 31: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
+    de este contrato; `mdm-api` de este repositorio, 33: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
 
+    0.37.0 (aditiva, expand; D-082, 2026-12-29): los tenants de la suite, en solo lectura. P-35 y P-36 en /suite-tenants leen la copia que
+    MDM recibe de SSM. Un tenant interno los ve todos; los demás, solo el propio. mdm-api las implementa y la web las usa; el simulador, no.
+
     0.36.0 (aditiva, expand; D-080, 2026-12-29): la empresa del tenant. P-32 a P-34 en /tenant-company dicen qué socio de negocio es la
     propia empresa del tenant: como mucho uno, y puede no haber ninguno. 422 tenant_company.{party_not_found, party_not_eligible}.
-    mdm-api las implementa; el simulador y la web, todavía no (G-769).
+    mdm-api las implementa y la web las usa desde la 0.37.0; el simulador, no (G-769).
 
     0.35.0 (aditiva, expand; D-076, ADR-MDM-003, 2026-12-25): la sede puede usar una ubicación registrada (API-MDM-007). mdm-api implementa
     (1) y (2). (1) P-18 y P-19 aceptan `locationId` en vez de `address`, uno de los dos (400 validation.address_or_location si van los dos);
@@ -248,6 +251,8 @@ security:
 tags:
   - name: Parties
     description: Agregado Party (organizaciones)
+  - name: SuiteTenants
+    description: Tenants de la suite, en solo lectura (0.37.0, D-082); los administra SSM
   - name: Identifiers
     description: Identificadores de la Party (versión de la Party)
   - name: Roles
@@ -555,6 +560,62 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /suite-tenants:
+    get:
+      tags: [SuiteTenants]
+      operationId: listSuiteTenants
+      x-required-permission: tenant.read
+      summary: P-35 Lista los tenants de la suite (0.37.0, D-082)
+      description: >-
+        En solo lectura y por código. Si el tenant del portador es interno, los devuelve todos; si no, solo el suyo. Sin status, todos menos
+        los eliminados.
+      parameters:
+        - name: search
+          in: query
+          description: Parte del código o del nombre.
+          schema: { type: string, maxLength: 200 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/SuiteTenantStatus' }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Página de tenants (`{ items, nextCursor, hasMore }`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteTenantPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /suite-tenants/{tenantId}:
+    get:
+      tags: [SuiteTenants]
+      operationId: getSuiteTenant
+      x-required-permission: tenant.read
+      summary: P-36 Un tenant de la suite (0.37.0, D-082)
+      description: >-
+        404 si no existe o si el portador no puede verlo, sin distinguirlos. Sin ETag, porque aquí no se modifica.
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          description: El identificador del tenant en SSM, que es el del portador.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: El tenant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuiteTenant' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /parties/{partyId}/suspend:
@@ -4516,6 +4577,41 @@ components:
         createdBy: { $ref: '#/components/schemas/Actor' }
         updatedAt: { type: [string, 'null'], format: date-time }
         updatedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
+    SuiteTenantStatus:
+      type: string
+      enum: [TRIAL, ACTIVE, SUSPENDED, CANCELLED, DELETED]
+    SuiteTenant:
+      type: object
+      description: Un tenant tal como lo publica SSM (P-35, P-36).
+      required: [id, code, name, type, status, hasMdm, isOwn, region, syncedAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        type: { type: string, enum: [INTERNAL, EXTERNAL], description: 'INTERNAL, la empresa que opera la suite; EXTERNAL, un cliente.' }
+        status: { $ref: '#/components/schemas/SuiteTenantStatus' }
+        hasMdm: { type: boolean, description: Tiene MDM contratado. }
+        isOwn: { type: boolean, description: Es el tenant del portador. }
+        region:
+          description: Configuración regional; null si no la eligió.
+          oneOf:
+            - type: object
+              required: [countryCode, currencyCode, timeZone]
+              properties:
+                countryCode: { type: string }
+                currencyCode: { type: string }
+                timeZone: { type: string }
+            - type: 'null'
+        syncedAt: { type: string, format: date-time, description: Cuándo recibió MDM el último cambio de SSM. }
+    SuiteTenantPage:
+      allOf:
+        - $ref: '#/components/schemas/CursorInfo'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/SuiteTenant' }
     LinkTenantCompanyRequest:
       type: object
       additionalProperties: false

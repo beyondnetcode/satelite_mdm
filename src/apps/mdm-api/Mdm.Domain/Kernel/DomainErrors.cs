@@ -71,6 +71,10 @@ public static class DomainErrors
     public static class Tenant
     {
         public const string NotFound = "tenant.not_found";
+
+        /// <summary>El tenant de la suite no existe o quien pide no puede verlo (D-082).</summary>
+        public const string SuiteTenantNotFound = "suite_tenant.not_found";
+
         public const string CodeNotUnique = "tenant.code_not_unique";
         public const string CompanyReferenceNotUnique = "tenant.company_reference_not_unique";
         public const string OrganizationTypeRequired = "tenant.organization_type_required";

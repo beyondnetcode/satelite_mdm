@@ -8,6 +8,7 @@ import { TAX_CATALOG_KIND_TEXTS } from '../features/tax-catalogs/texts.ts';
 import { useMdmSession } from '../../application/session-context.ts';
 import { useSystemSwitcher } from './suite-systems.ts';
 import { ORGANIZATIONS_TEXTS } from '../features/organizations/texts.ts';
+import { TENANT_TEXTS } from '../features/tenants/texts.ts';
 import { IDENTIFIER_SCHEME_TEXTS } from '../features/identifier-schemes/texts.ts';
 import { EXTERNAL_SYSTEM_TEXTS } from '../features/external-systems/texts.ts';
 import { ROLE_TYPE_TEXTS } from '../features/role-types/texts.ts';
@@ -55,6 +56,7 @@ import {
   COUNTRY_SETTINGS_PATH,
   CURRENCIES_PATH,
   TAX_AFFECTATION_TYPES_PATH,
+  TENANTS_PATH,
   CONFIGURATION_PATH,
   CONNECTIONS_PATH,
   VESSELS_PATH,
@@ -81,8 +83,11 @@ function destinations(): readonly SystemEntry[] {
       id: 'partes',
       label: T.parties,
       // «Organizaciones» (P-MDM-01), activo también en la ficha y en el alta. Los roles (cliente, proveedor…) son un
-      // filtro de esta pantalla, no destinos propios.
-      items: [{ path: ORGANIZATIONS_PATH, label: ORGANIZATIONS_TEXTS.title, icon: 'group' }],
+      // filtro de esta pantalla, no destinos propios. «Inquilinos» va a su lado, solo con `tenant.read` (D-081).
+      items: [
+        { path: ORGANIZATIONS_PATH, label: ORGANIZATIONS_TEXTS.title, icon: 'group' },
+        { path: TENANTS_PATH, label: TENANT_TEXTS.title, icon: 'grid_view' },
+      ],
     },
     {
       id: 'ubicaciones',
@@ -156,8 +161,8 @@ function destinations(): readonly SystemEntry[] {
       id: 'configuracion',
       label: T.configuration,
       // Todo lo que el tenant ajusta de MDM, cada cosa con su nombre (D-061): las conexiones de sus sistemas (D-060,
-      // prototipo). «Comunicación y red» es técnica (D-062), la marca es de toda la suite (D-063) e «Inquilinos» es el padrón
-      // de quienes la contratan, cosa de la plataforma (D-064): no van aquí. Hoy las ve todo rol; quién puede entrar, en G-654.
+      // prototipo). «Comunicación y red» es técnica (D-062), la marca es de toda la suite (D-063) e «Inquilinos» va en
+      // «Partes» (D-081): no van aquí. Hoy las ve todo rol; quién puede entrar, en G-654.
       items: [
         ...[
           { path: CONNECTIONS_PATH, label: CONNECTIONS_TEXTS.title, icon: 'send' as const },

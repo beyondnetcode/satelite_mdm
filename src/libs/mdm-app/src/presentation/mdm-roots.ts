@@ -181,7 +181,7 @@ export function organizationEstablishmentsPath(partyId: string): string {
   return `${organizationPath(partyId)}?seccion=establecimientos`;
 }
 
-/** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. Sin entrada en el menú: es de la plataforma, no del tenant (D-064). */
+/** «Inquilinos» (API-MDM-001 1.0.0, ADR-0270): el Tenant y sus sedes. En el menú, en «Partes», junto a «Socios de negocio» (D-081). */
 export const TENANTS_PATH = `/${MDM_ROOT}/inquilinos`;
 
 /** Entrada de la configuración de MDM (Studio, D-061): lleva a la primera sección que la persona puede abrir. */
