@@ -12,16 +12,15 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
     private readonly List<LocationIdentifier> _identifiers;
 
     private Location(LocationSnapshot snapshot)
-        : base(new LocationProps(Code.Create(snapshot.Code), AuditValueObject.Load(snapshot.Audit)) { Data = snapshot.Data, Status = snapshot.Status })
+        : base(LocationProps.From(snapshot))
     {
-        LocationId = snapshot.Id;
         SetId(snapshot.Id.ToString());
         Version = snapshot.Version;
         PersistedVersion = snapshot.Version;
         _identifiers = [.. snapshot.Identifiers];
     }
 
-    public Guid LocationId { get; }
+    public Guid LocationId => Props.Id;
 
     /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>. Es su <c>ETag</c>.</summary>
     public new long Version { get; private set; }
@@ -31,7 +30,7 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
 
     public Code Code => Props.Code;
 
-    public LocationData Data => Props.Data;
+    public LocationData Data => Props.Details.GetValue();
 
     public LocationStatus Status => Props.Status;
 
@@ -54,14 +53,23 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
         ArgumentNullException.ThrowIfNull(code);
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(operation);
+        if (operation.Actor.FirstErrorCode() is { } actorError)
+        {
+            return Result<Location>.Failure(actorError);
+        }
+
+        var location = new Location(new LocationSnapshot(Guid.NewGuid(), code.GetValue(), data, LocationStatus.Active)
+        {
+            Audit = AuditValueObject.Create(operation.Actor.GetValue()).GetValue(),
+            Version = 1,
+        });
+        if (!location.IsValid())
+        {
+            return Result<Location>.Failure(location.BrokenRules.FirstErrorCode());
+        }
+
         var error = CheckData(data, null, operation) ?? (operation.Facts.CodeTaken ? LocationErrors.CodeNotUnique : null);
-        return error is not null
-            ? Result<Location>.Failure(error)
-            : Result<Location>.Success(new Location(new LocationSnapshot(Guid.NewGuid(), code.GetValue(), data, LocationStatus.Active)
-            {
-                Audit = AuditValueObject.Create(operation.Actor.GetValue()).GetValue(),
-                Version = 1,
-            }));
+        return error is null ? Result<Location>.Success(location) : Result<Location>.Failure(error);
     }
 
     /// <summary>Corrige los datos. Vale también con la ubicación inactiva: sus usos anteriores la siguen leyendo.</summary>
@@ -69,7 +77,8 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(operation);
-        return Write(operation, CheckData(data, this, operation), () => SetProps(Props.With(data)));
+        var details = LocationDetails.Create(data);
+        return Write(operation, details.FirstErrorCode() ?? CheckData(data, this, operation), () => SetProps(Props with { Details = details }));
     }
 
     public Result Activate(LocationOperation operation) => Switch(LocationStatus.Active, LocationErrors.AlreadyActive, operation);
@@ -83,7 +92,9 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(operation);
-        var error = CheckKey(key) ?? (operation.Facts.IdentifierTaken ? LocationErrors.IdentifierDuplicate : null);
+        var error = LocationIdentifierCode.Create(key).FirstErrorCode()
+            ?? ValidityPeriod.Create(validity).FirstErrorCode()
+            ?? (operation.Facts.IdentifierTaken ? LocationErrors.IdentifierDuplicate : null);
         var added = new LocationIdentifier(Guid.NewGuid(), key, validity);
         var written = Write(operation, error, () => _identifiers.Add(added));
         return written.IsFailure ? Result<Guid>.Failure(written.Error) : Result<Guid>.Success(added.Id);
@@ -98,26 +109,17 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
             return Result.Failure(LocationErrors.NotFound);
         }
 
+        var ended = current.Validity with { To = validTo };
         return Write(
             operation,
-            current.Validity.To is null ? null : LocationErrors.IdentifierAlreadyEnded,
-            () => _identifiers[_identifiers.IndexOf(current)] = current with { Validity = current.Validity with { To = validTo } });
+            ValidityPeriod.Create(ended).FirstErrorCode() ?? (current.Validity.To is null ? null : LocationErrors.IdentifierAlreadyEnded),
+            () => _identifiers[_identifiers.IndexOf(current)] = current with { Validity = ended });
     }
 
-    /// <summary>El código de un sistema externo dice de cuál es; los demás esquemas no lo llevan.</summary>
-    private static string? CheckKey(LocationIdentifierKey key)
+    public override void AddValidators()
     {
-        if (!LocationSchemes.All.Contains(key.Scheme))
-        {
-            return LocationErrors.Validation.SchemeInvalid;
-        }
-
-        if (key.Scheme == LocationSchemes.Erp != key.ExternalSystemId is not null)
-        {
-            return key.ExternalSystemId is null ? LocationErrors.Validation.ExternalSystemRequired : LocationErrors.Validation.ExternalSystemNotAllowed;
-        }
-
-        return key.Scheme == LocationSchemes.Gln && !LocationSchemes.IsGln(key.Value) ? LocationErrors.Validation.GlnInvalid : null;
+        base.AddValidators();
+        ValidatorRules.Add(new LocationValidator(this));
     }
 
     private static string? CheckData(LocationData data, Location? current, LocationOperation operation) =>
@@ -131,32 +133,17 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
     private static string? CheckType(string code, string? current, LocationCatalogs catalogs) =>
         code == current || catalogs.Types.Contains(code) ? null : LocationErrors.TypeUnknown;
 
-    /// <summary>Un punto geocodificado dice de qué fuente es, y su licencia permite conservarlo. El que ya estaba guardado no se vuelve a mirar.</summary>
+    /// <summary>La licencia de la fuente de un punto geocodificado permite conservarlo. El que ya estaba guardado no se vuelve a mirar.</summary>
     private static string? CheckPoint(GeoPoint? point, GeoPoint? current, LocationCatalogs catalogs)
     {
-        if (point is null)
-        {
-            return null;
-        }
-
-        if (point.Source == GeoPointSource.Geocoded != point.SourceCode is not null)
-        {
-            return point.SourceCode is null ? LocationErrors.Validation.PointSourceCodeRequired : LocationErrors.Validation.PointSourceCodeNotAllowed;
-        }
-
-        return point.SourceCode is null || point.SourceCode == current?.SourceCode || catalogs.StorableSources.Contains(point.SourceCode)
+        return point?.SourceCode is null || point.SourceCode == current?.SourceCode || catalogs.StorableSources.Contains(point.SourceCode)
             ? null
             : LocationErrors.PointSourceNotStorable;
     }
 
-    /// <summary>Lo que siempre hace falta y lo que una corrección no puede cambiar: otro país es otro sitio, y hay usos que necesitan la dirección.</summary>
+    /// <summary>Lo que una corrección no puede cambiar: otro país es otro sitio, y hay usos que necesitan la dirección.</summary>
     private static string? CheckKept(LocationData data, LocationData? current)
     {
-        if (!data.HasPosition)
-        {
-            return LocationErrors.Validation.PositionRequired;
-        }
-
         if (current is null)
         {
             return null;
@@ -199,15 +186,15 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
     }
 
     private Result Switch(LocationStatus status, string already, LocationOperation operation) =>
-        Write(operation, Status == status ? already : null, () => SetProps(Props.With(status)));
+        Write(operation, Status == status ? already : null, () => SetProps(Props with { Status = status }));
 
     /// <summary>Toda escritura con éxito pasa por aquí: aplica, sube la versión y sella la auditoría.</summary>
     private Result Write(LocationOperation operation, string? error, Action apply)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        if (error is not null)
+        if ((operation.Actor.FirstErrorCode() ?? error) is { } broken)
         {
-            return Result.Failure(error);
+            return Result.Failure(broken);
         }
 
         apply();

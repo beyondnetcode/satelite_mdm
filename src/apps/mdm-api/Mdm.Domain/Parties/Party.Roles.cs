@@ -18,7 +18,11 @@ public sealed partial class Party
     {
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(operation);
-        return Write(operation, CheckRoleValue(role, operation) ?? CheckActive() ?? CheckRoleState(role, operation), () => AddRole(role));
+        var error = RoleAssignment.Create(role).FirstErrorCode()
+            ?? CheckRoleValue(role, operation)
+            ?? CheckActive()
+            ?? CheckRoleState(role, operation);
+        return Write(operation, error, () => AddRole(role));
     }
 
     public Result SuspendRole(Guid id, PartyOperation operation) =>
@@ -40,7 +44,7 @@ public sealed partial class Party
         ChangeRole(
             id,
             operation,
-            role => CheckWritable() ?? CheckNotTerminated(role),
+            role => ValidityPeriod.Create(role.Validity with { To = validTo }).FirstErrorCode() ?? CheckWritable() ?? CheckNotTerminated(role),
             role => role with { Status = PartyRoleStatus.Terminated, Validity = role.Validity with { To = validTo } });
 
     /// <summary>
@@ -54,7 +58,8 @@ public sealed partial class Party
         var candidate = new Validity(data.ValidFrom, null);
         var clashes = _classifications.FindAll(c => c.SchemeCode == data.SchemeCode && c.Validity.Overlaps(candidate));
         var replaceable = clashes.Count == 0 || (data.ReplacesCurrent && clashes.Count == 1 && clashes[0].Validity.From <= data.ValidFrom);
-        var error = CheckClassificationValue(data, operation.Catalogs)
+        var error = ClassificationAssignment.Create(data).FirstErrorCode()
+            ?? CheckClassificationValue(data, operation.Catalogs)
             ?? CheckWritable()
             ?? (replaceable ? null : PartyErrors.ClassificationOverlap);
         return Write(operation, error, () => PlaceClassification(data, clashes.FirstOrDefault()));
@@ -68,10 +73,13 @@ public sealed partial class Party
             return Result.Failure(PartyErrors.NotFound);
         }
 
+        var ended = classification.Validity with { To = validTo };
         return Write(
             operation,
-            CheckWritable() ?? (classification.Validity.To is null ? null : PartyErrors.ClassificationAlreadyEnded),
-            () => Replace(_classifications, classification, classification with { Validity = classification.Validity with { To = validTo } }));
+            ValidityPeriod.Create(ended).FirstErrorCode()
+                ?? CheckWritable()
+                ?? (classification.Validity.To is null ? null : PartyErrors.ClassificationAlreadyEnded),
+            () => Replace(_classifications, classification, classification with { Validity = ended }));
     }
 
     private Guid PlaceClassification(NewClassification data, PartyClassification? clash)

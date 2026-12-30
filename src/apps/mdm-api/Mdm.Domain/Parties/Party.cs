@@ -11,25 +11,22 @@ namespace Mdm.Domain.Parties;
 /// </summary>
 public sealed partial class Party : AggregateRoot<Party, PartyProps>
 {
-    private readonly List<PartyIdentifier> _identifiers;
     private readonly List<PartyRole> _roles;
     private readonly List<PartyClassification> _classifications;
     private readonly List<Establishment> _establishments;
 
     private Party(PartySnapshot snapshot)
-        : base(new PartyProps(snapshot.Type, Code.Create(snapshot.Code), AuditValueObject.Load(snapshot.Audit)) { Names = snapshot.Names, Status = snapshot.Status })
+        : base(PartyProps.From(snapshot))
     {
-        PartyId = snapshot.Id;
         SetId(snapshot.Id.ToString());
         Version = snapshot.Version;
         PersistedVersion = snapshot.Version;
-        _identifiers = [.. snapshot.Identifiers];
         _roles = [.. snapshot.Roles];
         _classifications = [.. snapshot.Classifications];
         _establishments = [.. snapshot.Establishments];
     }
 
-    public Guid PartyId { get; }
+    public Guid PartyId => Props.Id;
 
     /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>.</summary>
     public new long Version { get; private set; }
@@ -41,13 +38,13 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
 
     public Code Code => Props.Code;
 
-    public PartyNames Names => Props.Names;
+    public PartyNames Names => Props.Name.GetValue();
 
     public PartyStatus Status => Props.Status;
 
     public AuditValueObject Audit => Props.Audit;
 
-    public IReadOnlyList<PartyIdentifier> Identifiers => _identifiers;
+    public IReadOnlyList<PartyIdentifier> Identifiers => Props.Identifiers;
 
     public IReadOnlyList<PartyRole> Roles => _roles;
 
@@ -67,6 +64,11 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(operation);
+        if (operation.Actor.FirstErrorCode() is { } actorError)
+        {
+            return Result<Party>.Failure(actorError);
+        }
+
         var party = new Party(new PartySnapshot(Guid.NewGuid(), data.Type, data.Code.GetValue(), data.Names, PartyStatus.Active)
         {
             Audit = AuditValueObject.Create(operation.Actor.GetValue()).GetValue(),
@@ -74,7 +76,8 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
             Identifiers = [new PartyIdentifier(Guid.NewGuid(), data.Identifier.Key, IsPrimary: true, new Validity(data.Identifier.ValidFrom, null))],
         });
 
-        var error = party.CheckRegistration(data, operation);
+        var error = party.IsValid() ? CheckForm(data) : party.BrokenRules.FirstErrorCode();
+        error ??= party.CheckRegistration(data, operation);
         if (error is not null)
         {
             return Result<Party>.Failure(error);
@@ -95,26 +98,40 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
     }
 
     /// <summary>Cambia la razón social y el nombre comercial.</summary>
-    public Result Rename(PartyNames names, PartyOperation operation) =>
-        Write(operation, CheckWritable(), () => SetProps(Props.With(names)));
+    public Result Rename(PartyNames names, PartyOperation operation)
+    {
+        var name = PartyName.Create(names);
+        return Write(operation, name.FirstErrorCode() ?? CheckWritable(), () => SetProps(Props with { Name = name }));
+    }
 
     /// <summary>Active → Suspended.</summary>
     public Result Suspend(PartyOperation operation) =>
         Write(
             operation,
             CheckWritable() ?? (Status == PartyStatus.Suspended ? PartyErrors.AlreadySuspended : null),
-            () => SetProps(Props.With(PartyStatus.Suspended)));
+            () => SetProps(Props with { Status = PartyStatus.Suspended }));
 
     /// <summary>Suspended → Active.</summary>
     public Result Activate(PartyOperation operation) =>
         Write(
             operation,
             CheckWritable() ?? (Status == PartyStatus.Active ? PartyErrors.AlreadyActive : null),
-            () => SetProps(Props.With(PartyStatus.Active)));
+            () => SetProps(Props with { Status = PartyStatus.Active }));
 
     /// <summary>→ Archived, terminal. No termina roles ni cierra sedes; su código y su identificador siguen ocupados.</summary>
     public Result Archive(PartyOperation operation) =>
-        Write(operation, CheckWritable(), () => SetProps(Props.With(PartyStatus.Archived)));
+        Write(operation, CheckWritable(), () => SetProps(Props with { Status = PartyStatus.Archived }));
+
+    public override void AddValidators()
+    {
+        base.AddValidators();
+        ValidatorRules.Add(new PartyValidator(this));
+    }
+
+    /// <summary>La forma de las partes con que nace, que no están en sus Props.</summary>
+    private static string? CheckForm(NewParty data) =>
+        PartyIdentifierCode.Create(data.Identifier.Key).FirstErrorCode()
+        ?? data.Roles.Select(role => RoleAssignment.Create(role).FirstErrorCode()).FirstOrDefault(e => e is not null);
 
     private string? CheckRegistration(NewParty data, PartyOperation operation)
     {
@@ -157,9 +174,9 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
     private Result Write(PartyOperation operation, string? error, Action apply)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        if (error is not null)
+        if ((operation.Actor.FirstErrorCode() ?? error) is { } broken)
         {
-            return Result.Failure(error);
+            return Result.Failure(broken);
         }
 
         apply();
