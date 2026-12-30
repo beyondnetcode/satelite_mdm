@@ -1,4 +1,5 @@
 import { SITES, parseSession, type Site, type SiteRef, type SuiteSession } from '@suite/contracts';
+import { getLocale } from '@suite/ui';
 
 /**
  * SESIÓN DE MDM DESDE EL GATEWAY DE LA SUITE (PI-SSM-SSO-001 H4, PT 1.9a-b; `satelite_ssm/src/apps/suite-gateway`).
@@ -137,9 +138,12 @@ export function safeReturnPath(path: string): string {
   return /^\/mdm(\/[^\\]*)?$/u.test(path) && !path.startsWith('//') ? path : '/mdm/socios-de-negocio';
 }
 
-/** `/auth/mdm/login?returnTo=…&tenant_hint=…`: la pista solo preselecciona; el tenant lo decide el token (G-045). */
+/**
+ * `/auth/mdm/login?returnTo=…&ui_locales=…&tenant_hint=…`: el acceso de UMS abre en el idioma elegido (D-086). La pista solo
+ * preselecciona; el tenant lo decide el token (G-045).
+ */
 export function loginUrl(returnTo: string, tenantHint?: string): string {
-  const query = new URLSearchParams({ returnTo: safeReturnPath(returnTo) });
+  const query = new URLSearchParams({ returnTo: safeReturnPath(returnTo), ui_locales: getLocale() });
   if (tenantHint !== undefined) query.set('tenant_hint', tenantHint);
   return `${MDM_GATEWAY.login}?${query.toString()}`;
 }

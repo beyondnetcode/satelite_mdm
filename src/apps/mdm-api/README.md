@@ -163,7 +163,7 @@ Resumen; el contrato completo está [aquí](../../../docs/03-construccion/contra
 | `POST` | `…/establishments/{id}/deactivate` · `/reactivate` | Desactiva · reactiva la sede |
 | `GET` | `/api/v1/catalogs/identifier-schemes` · `party-role-types` · `party-classification-schemes` · `establishment-kinds` | Catálogos, solo lectura |
 
-Todo lo demás exige portador válido (`401` sin él). Los errores son `application/problem+json` (RFC 9457) con la extensión `code`. No hay documento OpenAPI todavía ([G-258](../../../GAPS.md)).
+Todo lo demás exige portador válido (`401` sin él). Los errores son `application/problem+json` (RFC 9457) con la extensión `code`; `title` y `detail` van en español o en inglés según `Accept-Language` (español si falta), y `code` no cambia (D-086). No hay documento OpenAPI todavía ([G-258](../../../GAPS.md)).
 
 ### Segmentación: solo por tenant
 

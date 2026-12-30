@@ -4,7 +4,7 @@ namespace Mdm.Presentation.Http;
 
 /// <summary>
 /// Completa los Problem Details que genera el propio framework (401, 403, 404 de ruta, excepciones) con
-/// <c>type</c>, <c>instance</c> y el <c>code</c> del contrato, para que toda respuesta de error lo lleve.
+/// <c>type</c>, <c>instance</c>, el <c>code</c> del contrato y los textos en el idioma pedido, para que toda respuesta de error los lleve.
 /// </summary>
 public static class ProblemDetailsDefaults
 {
@@ -20,27 +20,17 @@ public static class ProblemDetailsDefaults
         var status = problem.Status ?? http.Response.StatusCode;
         problem.Type = TypeFor(status);
         problem.Instance ??= http.Request.Path;
-        if (problem.Extensions.ContainsKey("code"))
+        if (problem.Extensions.ContainsKey("code") || FrameworkProblems.Of(status) is not { } own)
         {
             return;
         }
 
-        var code = CodeFor(status);
-        if (code is not null)
+        var language = ProblemLanguage.Of(http.Request);
+        (problem.Title, problem.Detail) = own.In(language);
+        ProblemLanguage.Announce(http.Response, language);
+        if (own.Code is not null)
         {
-            problem.Extensions["code"] = code;
+            problem.Extensions["code"] = own.Code;
         }
     }
-
-    private static string? CodeFor(int status) => status switch
-    {
-        StatusCodes.Status400BadRequest => "request.malformed",
-        StatusCodes.Status401Unauthorized => "auth.unauthenticated",
-        StatusCodes.Status403Forbidden => "auth.forbidden",
-        StatusCodes.Status404NotFound => "common.not_found",
-        StatusCodes.Status405MethodNotAllowed => "request.method_not_allowed",
-        StatusCodes.Status415UnsupportedMediaType => "request.unsupported_media_type",
-        >= StatusCodes.Status500InternalServerError => "server.unexpected_error",
-        _ => null,
-    };
 }

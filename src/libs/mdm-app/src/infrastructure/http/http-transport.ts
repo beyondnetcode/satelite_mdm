@@ -1,5 +1,6 @@
 import { SUITE_GATEWAY_PROTOCOL } from '@suite/contracts';
 import { GatewayInterruption, createGatewayFetch, type GatewayReply } from '@suite/http';
+import { getLocale } from '@suite/ui';
 import { MdmContractError, MdmNetworkError, MdmProblemError, parseProblemDetails, problemOf } from '@mdm/contracts';
 import { GatewayThrottledError } from '../../application/gateway-errors.ts';
 
@@ -172,7 +173,7 @@ function bodyOf(body: unknown): BodyInit | undefined {
 }
 
 export function createHttpTransport({ baseUrl, fetchFn, readCookie, onUnauthenticated, timeoutMs }: TransportConfig): HttpTransport {
-  const gateway = createGatewayFetch({ baseUrl, protocol: SUITE_GATEWAY_PROTOCOL, correlationPrefix: CORRELATION_PREFIX, fetchFn, readCookie, onUnauthenticated, timeoutMs });
+  const gateway = createGatewayFetch({ baseUrl, protocol: SUITE_GATEWAY_PROTOCOL, correlationPrefix: CORRELATION_PREFIX, fetchFn, readCookie, onUnauthenticated, timeoutMs, language: getLocale });
   return {
     async request(method, path, options = {}) {
       let reply: GatewayReply;

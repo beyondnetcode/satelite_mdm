@@ -1,0 +1,210 @@
+using System.Collections.Frozen;
+using Mdm.Application.Common;
+using Mdm.Application.Parties.Queries;
+using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Geography.Names;
+using Mdm.Domain.Geography.PostalZones;
+using Mdm.Domain.Geography.Successions;
+using Mdm.Domain.Kernel;
+using Mdm.Domain.Locations;
+using Mdm.Domain.Parties;
+
+namespace Mdm.Presentation.Http;
+
+/// <summary>
+/// Los textos de los errores en inglés, por el código del dominio y no por el <c>code</c> público, que varios comparten
+/// (<c>common.not_found</c>). El español va en cada <see cref="ProblemSpec"/>; una prueba exige que ningún código se quede sin su traducción.
+/// </summary>
+internal static class EnglishProblemTexts
+{
+    private const string NotFoundTitle = "Resource not found";
+    private const string CodeInUse = "The code is already in use";
+
+    private static readonly FrozenDictionary<string, ProblemText> Texts =
+        Organization().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
+            .Concat(Successions()).Concat(Locations())
+            .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
+
+    public static bool Contains(string error) => Texts.ContainsKey(error);
+
+    /// <summary>Los textos del error en ese idioma. Todos los <c>validation.*</c> comparten el suyo: el campo va en <c>errors</c>.</summary>
+    public static ProblemText In(string language, string error, ProblemSpec spec)
+    {
+        var key = spec.Code == DomainErrorStatusMapper.ValidationFailed ? DomainErrorStatusMapper.ValidationFailed : error;
+        return language == ProblemLanguage.English && Texts.TryGetValue(key, out var english) ? english : new ProblemText(spec.Title, spec.Detail);
+    }
+
+    private static (string Error, string Title, string Detail)[] Organization() =>
+    [
+        (DomainErrorStatusMapper.ValidationFailed, "The request is not valid", "Correct the fields listed in errors and try again."),
+        (DomainErrorStatusMapper.PreconditionRequired, "The If-Match precondition is missing", "Writing requires If-Match with the current ETag of the resource; If-Match: * is not accepted."),
+        (ApplicationErrors.VersionMismatch, "The version changed", "The current version is not the one in the precondition. Read the resource again and retry."),
+        (ApplicationErrors.UserRequired, "An authenticated user is required", "The bearer token does not identify a user (the sub claim is missing)."),
+        (DomainErrors.Tenant.NotFound, NotFoundTitle, "The organization or the site does not exist."),
+        (DomainErrors.Tenant.SuiteTenantNotFound, NotFoundTitle, "The tenant does not exist."),
+        (DomainErrors.Tenant.BranchNotFound, NotFoundTitle, "The organization or the site does not exist."),
+        (DomainErrors.Geography.CountryNotFound, NotFoundTitle, "The country is not in the master data."),
+        (DomainErrors.Regional.CountryUnknown, NotFoundTitle, "That code does not belong to any ISO 3166-1 country."),
+        (DomainErrors.Regional.SettingsNotFound, NotFoundTitle, "That country has no regional settings yet."),
+        (DomainErrors.Tenant.CodeNotUnique, "The organization code is already in use", "Another organization, even an archived one, uses that code; codes are not reused."),
+        (DomainErrors.Tenant.CompanyReferenceNotUnique, "The company reference is already in use", "Another organization uses that company reference."),
+        (DomainErrors.Tenant.BranchCodeNotUnique, "The site code is already in use", "Another site of the organization, even a closed one, uses that code; codes are not reused."),
+        (DomainErrors.Tenant.ParentInvalid, "The parent organization does not exist", "parentTenantId does not match an existing organization."),
+        (DomainErrors.Tenant.ParentArchived, "The parent organization is archived", "parentTenantId belongs to an archived organization, which does not accept new children."),
+        (DomainErrors.Tenant.Archived, "The organization is archived", "An archived organization is read-only."),
+        (DomainErrors.Tenant.NotActive, "The organization is not active", "The operation requires an active organization."),
+        (DomainErrors.Tenant.HasActiveBranches, "The organization has active sites", "Deactivate or close the active sites before suspending or archiving the organization."),
+        (DomainErrors.Tenant.AlreadyActive, "The organization is already active", "The organization is not suspended."),
+        (DomainErrors.Tenant.AlreadySuspended, "The organization is already suspended", "The organization is already in the suspended state."),
+        (DomainErrors.Tenant.BranchClosed, "The site is closed", "Closing is final: a closed site cannot be changed or reactivated."),
+        (DomainErrors.Tenant.BranchAlreadyActive, "The site is already active", "The site is not deactivated."),
+        (DomainErrors.Tenant.BranchAlreadyInactive, "The site is already deactivated", "The site is already in the deactivated state."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Parties() =>
+    [
+        (PartyErrors.NotFound, NotFoundTitle, "The business partner, or the part of it you indicated, does not exist."),
+        (PartyErrors.TenantCompanyNotFound, NotFoundTitle, "The tenant has no linked company."),
+        (PartyErrors.PersonNotSupported, "People are not supported yet", "Registering people awaits the decision on personal data. Register an organization."),
+        (PartyErrors.LocationNotSupported, "The location is not supported yet", "The partner's own location is not stored yet; the one of its sites is. Send the request without location."),
+        (PartyErrors.SchemeUnknown, "The identifier scheme does not exist", "That scheme does not exist, is inactive or belongs to another country."),
+        (PartyErrors.SchemeNotAllowed, "The scheme does not accept this type of partner", "Choose a scheme allowed for the type of partner."),
+        (PartyErrors.IdentifierFormat, "The identifier does not have the expected format", "The value does not match the length or the pattern of its scheme."),
+        (PartyErrors.IdentifierCheckDigit, "The check digit does not match", "Review the number: its check digit is not correct."),
+        (PartyErrors.RoleTypeUnknown, "The role type does not exist", "That role type is not in the catalogue."),
+        (PartyErrors.RoleTypeNotAllowed, "The role does not accept this type of partner", "Choose a role allowed for the type of partner."),
+        (PartyErrors.RoleCompanyInvalid, "The company of the role is not valid", "It must be another partner of the tenant with a current group company role."),
+        (PartyErrors.RoleCompanyNotAllowed, "This role does not accept a company", "The group company role applies to the whole tenant."),
+        (PartyErrors.ClassificationSchemeUnknown, "The classification does not exist", "That classification scheme is not active in the catalogue."),
+        (PartyErrors.ClassificationValueUnknown, "The classification value does not exist", "That value is not active in its scheme."),
+        (PartyErrors.EstablishmentKindUnknown, "The site type does not exist", "That site type is not active in the catalogue."),
+        (PartyErrors.EstablishmentKindNotSupported, "The site type is no longer used", "Choose another type; only the sites that already had it keep it."),
+        (PartyErrors.EstablishmentLocationNotFound, "The location of the site does not exist", "No location of the tenant has that identifier."),
+        (PartyErrors.EstablishmentLocationNotUsable, "The location does not accept new uses", "It is deactivated or outside its validity: choose another one or activate it."),
+        (PartyErrors.EstablishmentLocationWithoutAddress, "The location has no address", "A site needs a postal address: complete it in the location."),
+        (PartyErrors.EstablishmentLocationRequired, "The site already has a location", "Correct the address in its location or choose another one; it does not go back to having its own address."),
+        (PartyErrors.TenantCompanyPartyNotFound, "The chosen partner does not exist", "No partner of the tenant has that identifier."),
+        (PartyErrors.TenantCompanyPartyNotEligible, "The partner cannot be the tenant's company", "It must be an active organization with a current group company role."),
+        (PartyListErrors.FilterRequired, "A filter is missing", "Give at least one of the filters in requiredFilters."),
+        (PartyListErrors.LimitOutOfRange, "The limit is out of range", "limit goes from 1 to maxLimit."),
+        (PartyListErrors.RangeExceeded, "The period is too long", "Request at most the days in maxDays, or narrow the query further."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] PartyRules() =>
+    [
+        (PartyErrors.CodeNotUnique, CodeInUse, "Another partner, even an archived one, uses that code; codes are not reused."),
+        (PartyErrors.Archived, "The partner is archived", "An archived partner is read-only."),
+        (PartyErrors.Merged, "The partner is merged", "A merged partner is read-only."),
+        (PartyErrors.AlreadyActive, "The partner is already active", "The partner is not suspended."),
+        (PartyErrors.AlreadySuspended, "The partner is already suspended", "The partner is already in the suspended state."),
+        (PartyErrors.NotActive, "The partner is not active", "The operation requires an active partner."),
+        (PartyErrors.IdentifierDuplicate, "The identifier is already registered", "Another partner of the tenant, in any state, has or had that identifier."),
+        (PartyErrors.PrimaryExists, "There is already a primary identifier", "To change it, send replacesPrimary."),
+        (PartyErrors.PrimaryRequired, "The primary identifier cannot be expired", "Add another primary identifier that replaces it."),
+        (PartyErrors.FiscalRequired, "A tax identifier is required", "A group company always keeps a current tax identifier."),
+        (PartyErrors.IdentifierAlreadyExpired, "The identifier has already expired", "Its validity has already ended."),
+        (PartyErrors.RoleFiscalRequired, "The role requires a tax identifier", "Add a current tax identifier before assigning the role."),
+        (PartyErrors.RoleOverlap, "The role is already assigned on those dates", "It overlaps with the same role for the same company or for the whole tenant."),
+        (PartyErrors.RoleAlreadyActive, "The role is already active", "The role is not suspended."),
+        (PartyErrors.RoleAlreadySuspended, "The role is already suspended", "The role is already in the suspended state."),
+        (PartyErrors.RoleTerminated, "The role is terminated", "Terminating is final: assign the role again."),
+        (PartyErrors.RoleTypeInactive, "The role type is inactive", "An inactive type cannot be assigned."),
+        (PartyErrors.ClassificationOverlap, "There is already a classification on those dates", "To change the current one, send replacesCurrent."),
+        (PartyErrors.ClassificationAlreadyEnded, "The classification has already ended", "The classification already has an end date."),
+        (PartyErrors.EstablishmentCodeNotUnique, "The site code is already in use", "Another site of the partner, even a closed one, uses that code."),
+        (PartyErrors.PrincipalExists, "There is already a main site", "Remove the mark from the current main site."),
+        (PartyErrors.PurposeDefaultExists, "There is already a default site for that use", "Only one active site can be the suggested one for each use."),
+        (PartyErrors.EstablishmentAlreadyActive, "The site is already active", "The site is not deactivated."),
+        (PartyErrors.EstablishmentAlreadyInactive, "The site is already deactivated", "The site is already in the deactivated state."),
+        (PartyErrors.EstablishmentClosed, "The site is closed", "Closing is final: a closed site cannot be changed or reactivated."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Addresses() =>
+    [
+        (AddressErrors.CountryUnknown, "The country of the address is not active", "Choose an active country from the master data."),
+        (AddressErrors.PlaceNotFound, "The place of the address does not exist", "No place in Geography has that identifier."),
+        (AddressErrors.PlaceNotActive, "The place of the address is not active", "Choose an active place of the same country."),
+        (AddressErrors.PlaceNotAddressLevel, "The place cannot be used as an address", "Choose a place of the country's last level; in Peru, a district."),
+        (AddressErrors.PlaceCountryMismatch, "The place belongs to another country", "The place in geoPlaceId must belong to the country in countryCode."),
+        (AddressErrors.PlaceRequired, "The place of the address is missing", "The divisions of the country are loaded: send geoPlaceId."),
+        (AddressErrors.TextMismatch, "The texts are not those of the place", "With geoPlaceId, the names and the code are read from the place: do not send them."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Places() =>
+    [
+        (DomainErrors.Geography.PlaceNotFound, NotFoundTitle, "No place has that identifier or that code."),
+        (DomainErrors.Geography.SchemaNotDeclared, "The country has no declared levels", "The country exists, but its divisions have not been loaded yet."),
+        (DomainErrors.Geography.CodeAmbiguous, "The code belongs to more than one place", "Repeat the query with scheme: choose one of those in candidateSchemes."),
+        (DomainErrors.Geography.NotTradeLocation, "The place is not a trade location", "That place exists, but it is not a port or another place with a UN/LOCODE."),
+        (DomainErrors.Geography.PlaceHistorical, "The place no longer exists", "It ceased to exist by law: it is kept, but it does not change."),
+        (PlaceNameErrors.NotFound, NotFoundTitle, "The place does not have that name."),
+        (PlaceNameErrors.Duplicate, "The place already has that name", "It is a current name of the same kind and in the same language."),
+        (PlaceNameErrors.AlreadyExpired, "The name has already expired", "It accepts no more changes."),
+        (PlaceNameErrors.OfficialNotExpirable, "The official name cannot be expired", "Correct it, or propose a succession if it changed by law."),
+        (PlaceNameErrors.OfficialNotInLanguage, "There is no official name in that language", "Only an official name the place already has can be corrected."),
+        (PlaceNameErrors.PlaceTypeNotSupported, "This name is not corrected here", "The name of a country and that of a port come from their source."),
+        (PostalZoneErrors.NotFound, NotFoundTitle, "No postal zone has that identifier."),
+        (PostalZoneErrors.CodeDuplicate, "The country already has that postal code", "There is a current zone with that code."),
+        (PostalZoneErrors.AlreadyExpired, "The postal zone has already expired", "It accepts no more changes."),
+        (PostalZoneErrors.NotUsedByCountry, "MDM knows nothing about postal codes in that country", "The country does not use them, or nobody has declared what they look like."),
+        (PostalZoneErrors.InvalidFormat, "The postal code does not have its country's format", "See postalCodePattern in its levels."),
+        (PostalZoneErrors.PlaceCountryMismatch, "A place belongs to another country", "The zone and its places belong to the same country."),
+        (PostalZoneErrors.PlaceUnknown, "A place does not exist", "Review the identifiers in placeIds."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Imports() =>
+    [
+        (GeoImportErrors.NotFound, NotFoundTitle, "No import has that identifier."),
+        (GeoImportErrors.SourceUnknown, "The source does not exist", "sourceCode is not one of the MDM sources."),
+        (GeoImportErrors.FileUnsupported, "MDM cannot read this file", "Today only the UNECE UN/LOCODE publication in CSV (UNLOCODE_CSV format) can be imported, on its own or in its zip."),
+        (GeoImportErrors.DiffNotFound, "A difference does not belong to this batch", "No decision was saved: review the diffId values and try again."),
+        (GeoImportErrors.DuplicateFile, "That file was already uploaded", "Another batch of the same source has exactly that file."),
+        (GeoImportErrors.NotReady, "The batch is not ready for review", "Wait until it is in ReadyForReview; if it failed, upload the file again."),
+        (GeoImportErrors.AlreadyDecided, "The batch was already decided", "Someone already approved or rejected it."),
+        (GeoImportErrors.NotReviewed, "There are differences left to decide", "Accept or exclude all those that need a decision and approve again."),
+        (GeoImportErrors.Stale, "The places changed since the review", "Reject this batch and upload the file again to compare it with the current data."),
+        (GeoImportErrors.SameActor, "Another person must decide", "Whoever uploaded the file cannot approve or reject it."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Successions() =>
+    [
+        (SuccessionErrors.NotFound, NotFoundTitle, "No succession has that identifier."),
+        (SuccessionErrors.ParticipantNotFound, NotFoundTitle, "That participant does not belong to this succession."),
+        (SuccessionErrors.ReviewNotFound, NotFoundTitle, "That address is not affected by this succession."),
+        (SuccessionErrors.ParticipantsInvalid, "The participants do not match the type", "All must be divisions of the same country and level, without repeats, and with the roles the succession type requires."),
+        (SuccessionErrors.PendingReview, "A place is already in another succession", "Wait until it is rejected or applied, and try again."),
+        (SuccessionErrors.SuccessorNotActive, "A place that remains is not active", "Activate it before approving."),
+        (SuccessionErrors.AlreadyDecided, "The succession was already decided", "Someone already approved or rejected it."),
+        (SuccessionErrors.SameActor, "Another person must decide", "Whoever proposed the succession cannot approve or reject it."),
+        (SuccessionErrors.ParticipantNotFailed, "That place has not failed", "Only one that is no longer being attempted can be retried."),
+        (SuccessionErrors.NotApproved, "The succession is not approved", "Its addresses are decided once it is approved."),
+        (SuccessionErrors.ParentNotFound, "The new parent does not exist", "No place has that newParentId."),
+        (SuccessionErrors.ParentLevelInvalid, "That place cannot be the parent", "It must be another place, of the same country and of the level immediately above."),
+        (SuccessionErrors.ParentInactive, "The new parent is not active", "Choose an active one."),
+        (SuccessionErrors.HasChildren, "The place contains others", "First resolve the places that depend on it."),
+        (SuccessionErrors.SchemeUnknown, "The place has no code in that scheme", "Only a code it already has can be changed."),
+        (SuccessionErrors.CodeInvalidFormat, "The code does not have its scheme's format", "Review its length and its characters."),
+        (SuccessionErrors.CodeHierarchyMismatch, "The code does not start with its parent's", "In this scheme the code of a place starts with that of the place that contains it."),
+        (SuccessionErrors.CodeDuplicate, "Another place has or had that code", "A code belongs to a single place forever."),
+        (SuccessionErrors.TargetInvalid, "The chosen place is not valid", "With Reassign, targetPlaceId must be a candidate; with Keep, it is not sent."),
+        (SuccessionErrors.AlreadyResolved, "That address was already decided", "The decision is not repeated."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Locations() =>
+    [
+        (LocationErrors.NotFound, NotFoundTitle, "The location, or the identifier of it you indicated, does not exist."),
+        (LocationErrors.TypeUnknown, "The location type does not exist", "That type is not active in the catalogue."),
+        (LocationErrors.ParentNotFound, "The containing location does not exist", "No location of the tenant has that identifier."),
+        (LocationErrors.ParentCycle, "The location would contain itself", "Choose another location to contain it."),
+        (LocationErrors.CountryImmutable, "The country of a location does not change", "A site does not move to another country: register another location."),
+        (LocationErrors.AddressImmutable, "The address cannot be removed", "Correct it; whoever uses the location relies on it."),
+        (LocationErrors.PointSourceNotStorable, "The source of the point does not allow storing it", "That source does not exist or its licence does not allow storing the point."),
+        (GeocodingErrors.NotConfigured, "Geocoding is not configured", "There is no provider to suggest the point; enter it by hand."),
+        (GeocodingErrors.Unavailable, "The geocoder is not responding", "Try again later or enter the point by hand."),
+        (LocationErrors.CodeNotUnique, CodeInUse, "Another location, even a deactivated one, uses that code."),
+        (LocationErrors.AlreadyActive, "The location is already active", "The location is not deactivated."),
+        (LocationErrors.AlreadyInactive, "The location is already deactivated", "The location is already in the deactivated state."),
+        (LocationErrors.IdentifierDuplicate, "The identifier is already registered", "Another location of the tenant has it on those dates."),
+        (LocationErrors.IdentifierAlreadyEnded, "The identifier has already ended", "The identifier already has an end date."),
+    ];
+}

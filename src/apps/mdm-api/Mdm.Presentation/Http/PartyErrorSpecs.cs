@@ -117,7 +117,8 @@ internal static class PartyErrorSpecs
         (AddressErrors.TextMismatch, "Los textos no son los del lugar", "Con geoPlaceId, los nombres y el código se leen del lugar: no los envíes."),
         (PartyListErrors.FilterRequired, "Falta un filtro", "Indica al menos uno de los filtros de requiredFilters."),
         (PartyListErrors.LimitOutOfRange, "El límite está fuera de rango", "limit va de 1 a maxLimit."),
-        (PartyListErrors.RangeExceeded, "El periodo es demasiado largo", "updatedSince no puede ser anterior a maxDays días."),
+        // El listado de sucesiones usa este mismo código: el texto vale para los dos.
+        (PartyListErrors.RangeExceeded, "El periodo es demasiado largo", "Pide como mucho los días de maxDays, o acota más la consulta."),
     }.Select(s => new KeyValuePair<string, ProblemSpec>(s.Code, new ProblemSpec(StatusCodes.Status422UnprocessableEntity, s.Code, s.Title, s.Detail)));
 
     private static IEnumerable<KeyValuePair<string, ProblemSpec>> Conflicts() => new (string Code, string Title, string Detail)[]

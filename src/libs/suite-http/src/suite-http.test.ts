@@ -55,6 +55,19 @@ describe('transporte común hacia el gateway (G-1371)', () => {
     expect(newTraceparent()).not.toBe(newTraceparent());
   });
 
+  it('manda Accept-Language con el idioma del momento; sin él, deja el del navegador', async () => {
+    let language = 'es';
+    const chosen = recording(() => new Response('{}', { status: 200 }), { language: () => language });
+    await chosen.http.send('GET', '/cosas');
+    language = 'en';
+    await chosen.http.send('GET', '/cosas');
+    expect(chosen.calls.map((call) => new Headers(call.init.headers).get('Accept-Language'))).toEqual(['es', 'en']);
+
+    const unset = recording(() => new Response('{}', { status: 200 }));
+    await unset.http.send('GET', '/cosas');
+    expect(new Headers(unset.calls[0]?.init.headers).get('Accept-Language')).toBeNull();
+  });
+
   it('el sondeo automático lleva X-Suite-Background: 1; la carga inicial no, ni sin la cabecera en el protocolo (SU-30)', async () => {
     const withHeader = recording(() => new Response('{}', { status: 200 }), { protocol: { ...protocol(null), backgroundHeader: 'X-Suite-Background' } });
     await withHeader.http.send('GET', '/novedades');

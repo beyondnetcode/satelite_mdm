@@ -23,12 +23,8 @@ internal sealed class BadRequestExceptionHandler(IProblemDetailsService problems
         {
             HttpContext = httpContext,
             Exception = exception,
-            ProblemDetails = new ProblemDetails
-            {
-                Status = bad.StatusCode,
-                Title = "La solicitud no se pudo leer",
-                Detail = "El cuerpo o los parámetros de la solicitud no tienen el formato esperado.",
-            },
+            // `code` y textos, en el idioma pedido: ProblemDetailsDefaults.
+            ProblemDetails = new ProblemDetails { Status = bad.StatusCode },
         }).ConfigureAwait(false);
     }
 }

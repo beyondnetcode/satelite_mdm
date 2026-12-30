@@ -27,7 +27,7 @@ afterEach(() => {
 describe('MDM entra por el gateway de la suite (H4)', () => {
   it('sin sesión de MDM (401) va a /auth/mdm/login con la ruta pedida y la pista del lanzador, sin formulario de prueba', async () => {
     const ir = await montar('/mdm/organizaciones?tenant=DOUKAST', () => Promise.resolve(new Response(null, { status: 401 })));
-    await waitFor(() => expect(ir).toHaveBeenCalledWith('/auth/mdm/login?returnTo=%2Fmdm%2Forganizaciones&tenant_hint=DOUKAST'));
+    await waitFor(() => expect(ir).toHaveBeenCalledWith('/auth/mdm/login?returnTo=%2Fmdm%2Forganizaciones&ui_locales=es&tenant_hint=DOUKAST'));
     expect(screen.queryByText(/usuarios de prueba/iu)).toBeNull();
   });
 
