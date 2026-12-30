@@ -9,7 +9,7 @@ import { useSession } from '../session/SessionContext.tsx';
 import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
 import { MdmHost } from './MdmHost.tsx';
 import { SignInPage, type SignInState } from './SignInPage.tsx';
-import { ACCESS_ROUTE_TEXTS } from './app-texts.ts';
+import { ACCESS_REASON_PARAM, ACCESS_ROUTE_TEXTS } from './app-texts.ts';
 
 /**
  * Prototipo «niveles de acceso con UMS» (PADR-SSM-005, borrador): solo con el acceso de prueba y en un chunk perezoso. La
@@ -64,13 +64,13 @@ function GatewayEntry({ status, target, tenantHint }: { readonly status: string;
   return <PageLoading />;
 }
 
-/* Por qué no se pudo entrar (`/mdm/acceso?motivo=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como
+/* Por qué no se pudo entrar (`/mdm/acceso?reason=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como
    HTML. Los textos, en `ACCESS_ROUTE_TEXTS.reasons`. */
 
 function GatewayAccessDenied() {
   const { search } = useLocation();
-  const motivo = new URLSearchParams(search).get('motivo') ?? '';
-  return <AccessMessage title={ACCESS_ROUTE_TEXTS.deniedTitle} text={ACCESS_ROUTE_TEXTS.reasons[motivo] ?? ACCESS_ROUTE_TEXTS.defaultReason} />;
+  const reason = new URLSearchParams(search).get(ACCESS_REASON_PARAM) ?? '';
+  return <AccessMessage title={ACCESS_ROUTE_TEXTS.deniedTitle} text={ACCESS_ROUTE_TEXTS.reasons[reason] ?? ACCESS_ROUTE_TEXTS.defaultReason} />;
 }
 
 function AccessMessage({ title, text }: { readonly title: string; readonly text: string }) {

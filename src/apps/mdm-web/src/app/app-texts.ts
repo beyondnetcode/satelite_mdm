@@ -48,17 +48,20 @@ export const SIGN_IN_TEXTS = localized({
   },
 });
 
-/** Por qué no se pudo entrar (`/mdm/acceso?motivo=`), como lo dice el gateway. */
+/** Parámetro de `/mdm/acceso` con que el gateway dice por qué no se pudo entrar. Sus valores son las claves de abajo. */
+export const ACCESS_REASON_PARAM = 'reason';
+
+/** Por qué no se pudo entrar, por el código que da el gateway. */
 const REASONS_ES: Readonly<Record<string, string>> = {
-  'sin-acceso': 'Tu usuario no tiene un perfil de MDM en esta organización. Pídelo al administrador de tu organización.',
-  'ums-no-disponible': 'UMS no está disponible en este momento. Vuelve a intentarlo en unos minutos.',
-  expirada: 'Tu sesión venció. Entra de nuevo desde el lanzador de la suite.',
+  'no-access': 'Tu usuario no tiene un perfil de MDM en esta organización. Pídelo al administrador de tu organización.',
+  'ums-unavailable': 'UMS no está disponible en este momento. Vuelve a intentarlo en unos minutos.',
+  expired: 'Tu sesión venció. Entra de nuevo desde el lanzador de la suite.',
   error: 'El acceso no se completó. Entra de nuevo desde el lanzador de la suite.',
 };
 const REASONS_EN: Readonly<Record<string, string>> = {
-  'sin-acceso': 'Your user has no MDM profile in this organization. Ask your organization’s administrator for one.',
-  'ums-no-disponible': 'UMS is not available right now. Try again in a few minutes.',
-  expirada: 'Your session expired. Sign in again from the suite launcher.',
+  'no-access': 'Your user has no MDM profile in this organization. Ask your organization’s administrator for one.',
+  'ums-unavailable': 'UMS is not available right now. Try again in a few minutes.',
+  expired: 'Your session expired. Sign in again from the suite launcher.',
   error: 'Access was not completed. Sign in again from the suite launcher.',
 };
 
