@@ -43,7 +43,7 @@ describe('MDM entra por el gateway de la suite (H4)', () => {
   });
 
   it('/mdm/acceso muestra el motivo que dio el gateway, sin volver a entrar', async () => {
-    const ir = await montar('/mdm/acceso?motivo=sin-acceso', () => Promise.resolve(new Response(null, { status: 401 })));
+    const ir = await montar('/mdm/acceso?reason=no-access', () => Promise.resolve(new Response(null, { status: 401 })));
     expect(await screen.findByText(/no tiene un perfil de MDM/iu)).toBeTruthy();
     expect(ir).not.toHaveBeenCalled();
   });
