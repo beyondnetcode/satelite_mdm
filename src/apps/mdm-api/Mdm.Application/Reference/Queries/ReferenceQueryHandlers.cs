@@ -1,26 +1,31 @@
 namespace Mdm.Application.Reference.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using System.Globalization;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 using Mdm.Domain.Kernel;
 
 internal sealed class ListCurrenciesQueryHandler(IReferenceReadStore store) : IQueryHandler<ListCurrenciesQuery, IReadOnlyList<CurrencyDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<CurrencyDto>>> Handle(ListCurrenciesQuery request, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<CurrencyDto>>.Success(await store.ListCurrenciesAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
 }
 
 internal sealed class ListCountrySettingsQueryHandler(IReferenceReadStore store) : IQueryHandler<ListCountrySettingsQuery, IReadOnlyList<CountrySettingsDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<CountrySettingsDto>>> Handle(ListCountrySettingsQuery request, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<CountrySettingsDto>>.Success(await store.ListCountrySettingsAsync(cancellationToken).ConfigureAwait(false));
 }
 
 internal sealed class GetCountrySettingsQueryHandler(IReferenceReadStore store) : IQueryHandler<GetCountrySettingsQuery, CountrySettingsDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CountrySettingsDto>> Handle(GetCountrySettingsQuery request, CancellationToken cancellationToken)
     {
         var settings = await store.GetCountrySettingsAsync(request.CountryCode, cancellationToken).ConfigureAwait(false);
@@ -32,12 +37,14 @@ internal sealed class GetCountrySettingsQueryHandler(IReferenceReadStore store) 
 
 internal sealed class ListUnitsOfMeasureQueryHandler(IReferenceReadStore store) : IQueryHandler<ListUnitsOfMeasureQuery, IReadOnlyList<UnitOfMeasureDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<UnitOfMeasureDto>>> Handle(ListUnitsOfMeasureQuery request, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<UnitOfMeasureDto>>.Success(await store.ListUnitsOfMeasureAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
 }
 
 internal sealed class GetCountryQueryHandler(IReferenceReadStore store, TimeProvider clock) : IQueryHandler<GetCountryQuery, CountryDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CountryDto>> Handle(GetCountryQuery request, CancellationToken cancellationToken)
     {
         var country = await store.GetCountryAsync(request.Alpha2, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
@@ -55,6 +62,7 @@ internal sealed class ListCountriesQueryHandler(IReferenceReadStore store) : IQu
 {
     private const CompareOptions Loose = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<CountrySummaryDto>>> Handle(ListCountriesQuery request, CancellationToken cancellationToken)
     {
         var countries = await store.ListCountriesAsync(cancellationToken).ConfigureAwait(false);

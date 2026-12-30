@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="BeyondNetCode.Shell.Aop.DI" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" />
     <PackageReference Include="Confluent.Kafka" />
     <PackageReference Include="Doukast.Tenancy.Projection" />

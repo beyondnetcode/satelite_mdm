@@ -20,7 +20,7 @@ internal sealed class BranchLifecycleEntryConfiguration : IEntityTypeConfigurati
         {
             var episodes = string.Join(
                 ", ",
-                Unimar.Shells.Net.Ddd.DomainEnumeration.GetAll<BranchLifecycleEpisode>().Select(e => e.Id).Order());
+                BeyondNetCode.Shell.Ddd.DomainEnumeration.GetAll<BranchLifecycleEpisode>().Select(e => e.Id).Order());
             table.HasCheckConstraint("CK_BranchLifecycleEntries_EpisodeId", $"[EpisodeId] IN ({episodes})");
         });
 

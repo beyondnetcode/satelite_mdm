@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.Successions;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Domain.Geography;
@@ -64,6 +66,7 @@ internal sealed class ProposeSuccessionCommandHandler(ISuccessionRepository succ
     private const int MaxLegalAct = 300;
     private const int MaxNote = 500;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(ProposeSuccessionCommand request, CancellationToken cancellationToken)
     {
         var actor = writer.Actor();
@@ -158,6 +161,7 @@ internal sealed class ApproveSuccessionCommandHandler(SuccessionReviewer reviewe
 {
     private const int FirstPage = 100;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<SuccessionApprovalDto>> Handle(ApproveSuccessionCommand request, CancellationToken cancellationToken)
     {
         if (GeographyWriter.CheckReason(request.Reason) is { } error)
@@ -185,6 +189,7 @@ internal sealed class ApproveSuccessionCommandHandler(SuccessionReviewer reviewe
 
 internal sealed class RejectSuccessionCommandHandler(SuccessionReviewer reviewer) : ICommandHandler<RejectSuccessionCommand, GeographyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(RejectSuccessionCommand request, CancellationToken cancellationToken)
     {
         var error = GeographyWriter.Clean(request.Reason) is null ? GeoImportValidation.ReasonRequired : GeographyWriter.CheckReason(request.Reason);
@@ -200,6 +205,7 @@ internal sealed class RejectSuccessionCommandHandler(SuccessionReviewer reviewer
 
 internal sealed class RetryParticipantCommandHandler(SuccessionReviewer reviewer) : ICommandHandler<RetryParticipantCommand, GeographyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(RetryParticipantCommand request, CancellationToken cancellationToken) =>
         GeographyWriter.CheckReason(request.Reason) is { } error
             ? GeographyWriter.Fail(error)
@@ -216,6 +222,7 @@ internal sealed class ResolveAffectedAddressCommandHandler(ISuccessionRepository
     /// <summary>La versión de una revisión con decisión; antes de ella, 1.</summary>
     private const long Resolved = 2;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(ResolveAffectedAddressCommand request, CancellationToken cancellationToken)
     {
         var actor = writer.Actor();

@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.Names;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
@@ -88,6 +90,7 @@ internal sealed class PlaceNameWriter(IPlaceNameRepository places, GeographyWrit
 
 internal sealed class CorrectOfficialNameCommandHandler(PlaceNameWriter writer) : ICommandHandler<CorrectOfficialNameCommand, GeographyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(CorrectOfficialNameCommand request, CancellationToken cancellationToken)
     {
         var reason = GeographyWriter.Clean(request.Reason);
@@ -107,6 +110,7 @@ internal sealed class AddPlaceNameCommandHandler(PlaceNameWriter writer, ISource
 {
     private const int MaxSourceVersion = 50;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(AddPlaceNameCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request.Name);
@@ -141,6 +145,7 @@ internal sealed class AddPlaceNameCommandHandler(PlaceNameWriter writer, ISource
 
 internal sealed class ExpirePlaceNameCommandHandler(PlaceNameWriter writer) : ICommandHandler<ExpirePlaceNameCommand, GeographyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(ExpirePlaceNameCommand request, CancellationToken cancellationToken) =>
         GeographyWriter.CheckReason(request.Reason) is { } error
             ? GeographyWriter.Fail(error)

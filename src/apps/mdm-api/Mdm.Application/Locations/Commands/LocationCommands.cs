@@ -1,8 +1,10 @@
 namespace Mdm.Application.Locations.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using FluentValidation;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Application.Locations;
 using Mdm.Domain.Kernel;
@@ -98,12 +100,14 @@ internal sealed class EndLocationIdentifierCommandValidator : AbstractValidator<
 
 internal sealed class RegisterLocationCommandHandler(LocationWriter writer) : ICommandHandler<RegisterLocationCommand, LocationWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<LocationWritten>> Handle(RegisterLocationCommand request, CancellationToken cancellationToken) =>
         writer.RegisterAsync(Code.Create(request.Code), request.Data, cancellationToken);
 }
 
 internal sealed class ChangeLocationCommandHandler(LocationWriter writer) : ICommandHandler<ChangeLocationCommand, LocationWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<LocationWritten>> Handle(ChangeLocationCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new LocationWrite(request.LocationId, request.ExpectedVersion, AuditActions.LocationChanged) { Input = request.Data },
@@ -121,6 +125,7 @@ internal sealed class ChangeLocationCommandHandler(LocationWriter writer) : ICom
 
 internal sealed class SetLocationActiveCommandHandler(LocationWriter writer) : ICommandHandler<SetLocationActiveCommand, LocationWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<LocationWritten>> Handle(SetLocationActiveCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new LocationWrite(
@@ -134,6 +139,7 @@ internal sealed class SetLocationActiveCommandHandler(LocationWriter writer) : I
 
 internal sealed class AddLocationIdentifierCommandHandler(LocationWriter writer) : ICommandHandler<AddLocationIdentifierCommand, LocationWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<LocationWritten>> Handle(AddLocationIdentifierCommand request, CancellationToken cancellationToken)
     {
         var key = request.Data.ToKey();
@@ -147,6 +153,7 @@ internal sealed class AddLocationIdentifierCommandHandler(LocationWriter writer)
 
 internal sealed class EndLocationIdentifierCommandHandler(LocationWriter writer) : ICommandHandler<EndLocationIdentifierCommand, LocationWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<LocationWritten>> Handle(EndLocationIdentifierCommand request, CancellationToken cancellationToken)
     {
         var validTo = request.ValidTo ?? writer.Today;

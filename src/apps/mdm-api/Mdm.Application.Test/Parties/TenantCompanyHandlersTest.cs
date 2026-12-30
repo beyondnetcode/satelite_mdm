@@ -12,7 +12,7 @@ using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Parties;
-using Unimar.Shells.Net.Ddd.ValueObjects.Audit;
+using BeyondNetCode.Shell.Ddd.ValueObjects.Audit;
 
 /// <summary>Orden de los errores, persistencia y auditoría de la empresa del tenant (D-080), con puertos simulados.</summary>
 public sealed class TenantCompanyHandlersTest

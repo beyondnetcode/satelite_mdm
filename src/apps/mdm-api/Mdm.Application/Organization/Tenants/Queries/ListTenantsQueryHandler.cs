@@ -1,7 +1,9 @@
 namespace Mdm.Application.Organization.Tenants.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Organization.DTOs;
@@ -16,6 +18,7 @@ internal sealed class ListTenantsQueryHandler : IQueryHandler<ListTenantsQuery, 
         _store = store;
     }
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PagedResult<TenantDto>>> Handle(ListTenantsQuery request, CancellationToken cancellationToken)
     {
         // El store recibe el filtro ya normalizado: estado canónico, búsqueda recortada u omitida,

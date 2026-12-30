@@ -2,29 +2,29 @@
   "version": 2,
   "dependencies": {
     "net10.0": {
+      "BeyondNetCode.Shell.Ddd": {
+        "type": "Direct",
+        "requested": "[1.2.1, )",
+        "resolved": "1.2.1",
+        "contentHash": "DSXBOoKaV/0u5pHsMIvw4Rqp95SK36Mss7DlYlGnFVGx0H47RYkAcQw/E4zFPtRkWB2UiBWQWT/GB9dCMVY3aA==",
+        "dependencies": {
+          "MediatR": "12.4.1"
+        }
+      },
+      "BeyondNetCode.Shell.Ddd.ValueObjects": {
+        "type": "Direct",
+        "requested": "[1.2.1, )",
+        "resolved": "1.2.1",
+        "contentHash": "f/PDH+ZEgVOi+e73v1oUW96qNGfmx3hVZ1SOnXWimpFyxaS8ElNWnlO7E/2qY0tcoToTnUhyvtfNGKMm89/yuQ==",
+        "dependencies": {
+          "BeyondNetCode.Shell.Ddd": "1.2.1"
+        }
+      },
       "SonarAnalyzer.CSharp": {
         "type": "Direct",
         "requested": "[10.29.0.143774, )",
         "resolved": "10.29.0.143774",
         "contentHash": "YOBCHTjqb4ak7yjLQhQJ6S0+aTkgnuMcekjCrhWruyIIoWlB1C8W+Fgr18bWit+xx7Gd9sNl5sziOwh6D804Hg=="
-      },
-      "Unimar.Shells.Net.Ddd": {
-        "type": "Direct",
-        "requested": "[1.0.0, )",
-        "resolved": "1.0.0",
-        "contentHash": "9bSuqNkk+2VSVwIvEttz3eGz/v1gAb0WvCr7evbN7yFu4UpRbTUq92FQyJHPmX0cnH4Ex8bnEUNiwQ9/8VhYjQ==",
-        "dependencies": {
-          "MediatR": "12.4.1"
-        }
-      },
-      "Unimar.Shells.Net.Ddd.ValueObjects": {
-        "type": "Direct",
-        "requested": "[1.0.0, )",
-        "resolved": "1.0.0",
-        "contentHash": "ZBXIv7pmA6t4ecOQkRkNJycf6rQdQR650F36gBWCVxXcpYzf0r4Yy35JuhIvV1BIDJmhRf9oTgHTdaWbiN7y+Q==",
-        "dependencies": {
-          "Unimar.Shells.Net.Ddd": "1.0.0"
-        }
       },
       "MediatR.Contracts": {
         "type": "Transitive",

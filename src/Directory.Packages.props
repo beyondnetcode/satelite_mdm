@@ -13,10 +13,13 @@
     <PackageVersion Include="SonarAnalyzer.CSharp" Version="10.29.0.143774" />
   </ItemGroup>
 
-  <ItemGroup Label="Dominio (D-008)">
-    <!-- Shells corporativos: bases DDD (AggregateRoot, Entity, ValueObject, DomainEnumeration). Feed `organizacion` (src/NuGet.Config). -->
-    <PackageVersion Include="Unimar.Shells.Net.Ddd" Version="1.0.0" />
-    <PackageVersion Include="Unimar.Shells.Net.Ddd.ValueObjects" Version="1.0.0" />
+  <ItemGroup Label="Shells de la suite: DDD, aspectos y arranque (D-087)">
+    <!-- Familia pública BeyondNetCode.Shell (MIT, nuget.org), la misma que usa ssm-api: no necesita feed privado. -->
+    <PackageVersion Include="BeyondNetCode.Shell.Ddd" Version="1.2.1" />
+    <PackageVersion Include="BeyondNetCode.Shell.Ddd.ValueObjects" Version="1.2.1" />
+    <PackageVersion Include="BeyondNetCode.Shell.Aop.Aspects" Version="1.0.0" />
+    <PackageVersion Include="BeyondNetCode.Shell.Aop.DI" Version="1.0.0" />
+    <PackageVersion Include="BeyondNetCode.Shell.Bootstrapper" Version="1.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Aplicación (CQRS y validación, ADR-0041)">

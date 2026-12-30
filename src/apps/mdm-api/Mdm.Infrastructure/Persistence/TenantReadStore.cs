@@ -4,7 +4,7 @@ using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Organization.DTOs;
 using Mdm.Domain.Organization.Tenant;
 using Mdm.Infrastructure.Persistence.Records;
-using Unimar.Shells.Net.Ddd;
+using BeyondNetCode.Shell.Ddd;
 
 namespace Mdm.Infrastructure.Persistence;
 

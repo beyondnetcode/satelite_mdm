@@ -1,6 +1,8 @@
 namespace Mdm.Application.Geography.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Domain.Geography;
@@ -11,6 +13,7 @@ public sealed record ListCodeSchemesQuery(string? CountryCode, string? AppliesTo
 
 internal sealed class ListCodeSchemesQueryHandler(IPlaceReadStore store) : IQueryHandler<ListCodeSchemesQuery, IReadOnlyList<CodeSchemeDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<CodeSchemeDto>>> Handle(ListCodeSchemesQuery request, CancellationToken cancellationToken)
     {
         if (request.AppliesTo is not null && GeographyLiterals.Find<PlaceType>(request.AppliesTo) is null)

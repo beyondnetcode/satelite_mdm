@@ -1,7 +1,9 @@
 namespace Mdm.Application.Parties.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.DTOs;
 using Mdm.Domain.Kernel;
@@ -75,6 +77,7 @@ internal sealed class ListPartiesQueryHandler(IPartyReadStore store, TimeProvide
 {
     private const int DefaultLimit = 50;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PartyPageDto>> Handle(ListPartiesQuery request, CancellationToken cancellationToken)
     {
         var error = PartyListRules.Check(request, clock.GetUtcNow());

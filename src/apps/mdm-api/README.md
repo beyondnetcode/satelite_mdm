@@ -31,11 +31,11 @@ Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, co
 
 | Proyecto | Capa | Depende de |
 | :--- | :--- | :--- |
-| `Mdm.Domain` | Dominio: agregado `Tenant` con sus `Branch`, y agregado `Party` con identificadores, roles, clasificaciones y sedes | `Unimar.Shells.Net.Ddd` ([G-318](../../../GAPS.md)) |
-| `Mdm.Application` | Casos de uso (MediatR, FluentValidation) y puertos | Domain |
-| `Mdm.Infrastructure` | EF Core sobre SQL Server: repositorio, unidad de trabajo, almacén de lectura | Application |
+| `Mdm.Domain` | Dominio: agregado `Tenant` con sus `Branch`, y agregado `Party` con identificadores, roles, clasificaciones y sedes | `BeyondNetCode.Shell.Ddd` ([D-087](../../../DECISIONS.md#decisiones-locales), [G-318](../../../GAPS.md)) |
+| `Mdm.Application` | Casos de uso (MediatR, FluentValidation) y puertos; cada `Handle` lleva `[LoggerAspect]` | Domain, `BeyondNetCode.Shell.Aop.Aspects` |
+| `Mdm.Infrastructure` | EF Core sobre SQL Server: repositorio, unidad de trabajo, almacén de lectura; registro de los aspectos | Application, `BeyondNetCode.Shell.Aop.DI` |
 | `Mdm.Infrastructure.Migrations.SqlServer` | Migraciones de EF Core | Infrastructure |
-| `Mdm.Presentation` | API HTTP (Minimal API con `MapGroup`) y autenticación | Application, Infrastructure |
+| `Mdm.Presentation` | API HTTP (Minimal API con `MapGroup`) y autenticación, compuesta en bloques `IBootstrapper` | Application, Infrastructure, `BeyondNetCode.Shell.Bootstrapper` |
 | `Mdm.Domain.Test`, `Mdm.Application.Test`, `Mdm.Infrastructure.Test` | Pruebas unitarias y de arquitectura | su capa |
 | `Mdm.Infrastructure.IntegrationTest` | Migración, repositorio y lectura con SQL Server en contenedor | Infrastructure |
 | `Mdm.Presentation.IntegrationTest` | En proceso con `WebApplicationFactory` y E2E con SQL Server en contenedor | Presentation |
@@ -46,7 +46,6 @@ Las pruebas de arquitectura comprueban que Domain no referencia otra capa y que 
 
 - SDK de .NET 10 (`global.json` en la raíz fija la banda 10.0 y el ejecutor de pruebas Microsoft Testing Platform).
 - Node 24 y las dependencias de `src/` para usar Nx (opcional).
-- **Token de lectura del feed NuGet de `organizacion-peru`** para restaurar `Unimar.Shells.Net.Ddd` ([G-319](../../../GAPS.md)). `src/NuGet.Config` declara el feed; el token es de cada máquina y no se versiona (S-43).
 - **Docker** para las pruebas con SQL Server real (imagen `mcr.microsoft.com/mssql/server:2022-latest`; en Apple Silicon corre emulada, [G-320](../../../GAPS.md)).
 
 ## Uso
@@ -109,7 +108,6 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `Authentication:Audience` | Audiencia esperada | Defecto `mdm-api`; por confirmar ([G-315](../../../GAPS.md)) |
 | `Authentication:Jwks:Url` | URL del JWKS de UMS | **Marcador** `https://ums.invalid/…` en `appsettings.json`: hay que fijarla por entorno. Fuera de Development exige HTTPS. En Development, `http://ums.localhost:5293/.well-known/jwks.json`: el UMS del entorno local de la suite |
 | `Authentication:Jwks:CacheMinutes` / `MinRefreshMinutes` | Vida del JWKS en memoria / mínimo entre recargas forzadas | 60 y 5 (ADR-0157 §4.4) |
-| Token del feed NuGet | Restaurar `Unimar.Shells.Net.Ddd` | Solo en la máquina de quien compila ([G-319](../../../GAPS.md)) |
 | `TenantProjection:SystemCode` | Código de MDM en SSM | `MDM` en `appsettings.json`. Decide si el tenant tiene MDM contratado |
 | `TenantProjection:BootstrapServers` | Kafka de la suite | Sin él no se consume y la proyección queda como esté. En el entorno local de la suite: `127.0.0.1:59092` |
 | `Messaging:Kafka:BootstrapServers` | Kafka donde se publican lugares y ubicaciones | Sin él no se publica: los mensajes se acumulan en `mdm.OutboxMessages` y salen al configurarlo |

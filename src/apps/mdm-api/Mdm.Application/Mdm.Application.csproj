@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="BeyondNetCode.Shell.Aop.Aspects" />
     <PackageReference Include="MediatR" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
@@ -12,6 +13,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Mdm.Application.Test" />
+    <!-- El proxy de los aspectos se genera en este ensamblado dinámico y los manejadores son internos (D-087). -->
+    <InternalsVisibleTo Include="ProxyBuilder" />
   </ItemGroup>
 
 </Project>

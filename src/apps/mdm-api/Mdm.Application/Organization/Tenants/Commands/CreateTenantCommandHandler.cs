@@ -1,7 +1,9 @@
 namespace Mdm.Application.Organization.Tenants.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Kernel;
@@ -22,6 +24,7 @@ internal sealed class CreateTenantCommandHandler : ICommandHandler<CreateTenantC
         _audit = audit;
     }
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CreateTenantResult>> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
     {
         var actor = _audit.Actor();

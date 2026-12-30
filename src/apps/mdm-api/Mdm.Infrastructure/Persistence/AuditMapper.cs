@@ -1,5 +1,5 @@
 using Mdm.Infrastructure.Persistence.Records;
-using Unimar.Shells.Net.Ddd.ValueObjects.Audit;
+using BeyondNetCode.Shell.Ddd.ValueObjects.Audit;
 
 namespace Mdm.Infrastructure.Persistence;
 

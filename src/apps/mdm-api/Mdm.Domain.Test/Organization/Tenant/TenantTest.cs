@@ -6,7 +6,7 @@ using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Organization.Tenant;
 using Mdm.Domain.Organization.Tenant.Branch;
 using Mdm.Domain.Organization.Tenant.Events;
-using Unimar.Shells.Net.Ddd.ValueObjects.Audit;
+using BeyondNetCode.Shell.Ddd.ValueObjects.Audit;
 using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 public sealed class TenantTest

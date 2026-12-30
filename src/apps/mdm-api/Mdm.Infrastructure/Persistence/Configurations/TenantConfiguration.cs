@@ -72,6 +72,6 @@ internal sealed class TenantConfiguration : IEntityTypeConfiguration<TenantRecor
     }
 
     private static string IdsOf<T>()
-        where T : Unimar.Shells.Net.Ddd.DomainEnumeration =>
-        string.Join(", ", Unimar.Shells.Net.Ddd.DomainEnumeration.GetAll<T>().Select(e => e.Id).Order());
+        where T : BeyondNetCode.Shell.Ddd.DomainEnumeration =>
+        string.Join(", ", BeyondNetCode.Shell.Ddd.DomainEnumeration.GetAll<T>().Select(e => e.Id).Order());
 }

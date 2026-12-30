@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Reference.Abstractions;
@@ -19,6 +21,7 @@ public sealed record ResolvePlaceQuery(string? Value, string? SchemeCode, DateOn
 
 internal sealed class GetTerritorialSchemaQueryHandler(IPlaceReadStore store, IReferenceReadStore countries, TimeProvider clock) : IQueryHandler<GetTerritorialSchemaQuery, TerritorialSchemaDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<TerritorialSchemaDto>> Handle(GetTerritorialSchemaQuery request, CancellationToken cancellationToken)
     {
         var schema = await store.GetTerritorialSchemaAsync(request.CountryCode, cancellationToken).ConfigureAwait(false);
@@ -35,6 +38,7 @@ internal sealed class GetTerritorialSchemaQueryHandler(IPlaceReadStore store, IR
 
 internal sealed class GetPlaceQueryHandler(IPlaceReadStore store, TimeProvider clock) : IQueryHandler<GetPlaceQuery, PlaceDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlaceDto>> Handle(GetPlaceQuery request, CancellationToken cancellationToken)
     {
         var place = await store.GetAsync(new PlaceLookup(request.Id, request.AsOf ?? BusinessClock.Today(clock), request.Full), cancellationToken).ConfigureAwait(false);
@@ -44,6 +48,7 @@ internal sealed class GetPlaceQueryHandler(IPlaceReadStore store, TimeProvider c
 
 internal sealed class ResolvePlaceQueryHandler(IPlaceReadStore store, TimeProvider clock) : IQueryHandler<ResolvePlaceQuery, PlaceResolutionDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlaceResolutionDto>> Handle(ResolvePlaceQuery request, CancellationToken cancellationToken)
     {
         if (PlaceCodes.Check(request.Value) is { } error)

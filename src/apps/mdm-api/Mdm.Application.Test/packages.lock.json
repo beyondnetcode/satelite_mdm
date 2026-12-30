@@ -44,6 +44,11 @@
           "xunit.v3.mtp-v2": "[4.0.2]"
         }
       },
+      "BeyondNetCode.Shell.Aop": {
+        "type": "Transitive",
+        "resolved": "1.0.0",
+        "contentHash": "FtYF/XaBE7UBywrVf2eIdG3GbgBBeMBU6EkCl3obRVYu/YKqVK9yXOP6n85UUczg55VcPSnH0TPqaAdbFyF5tA=="
+      },
       "Castle.Core": {
         "type": "Transitive",
         "resolved": "5.1.1",
@@ -133,6 +138,11 @@
         "dependencies": {
           "Microsoft.Win32.SystemEvents": "6.0.0"
         }
+      },
+      "System.Linq.Dynamic.Core": {
+        "type": "Transitive",
+        "resolved": "1.7.2",
+        "contentHash": "11SGBy8DCywOVElSs2J+Cd4WFHruFrBnaaQ86q2HWHBGcCAQDLnbA0ivpFvMeXGPqcEPE+Q3HZtXaXN4F8JLQg=="
       },
       "System.Security.AccessControl": {
         "type": "Transitive",
@@ -231,6 +241,7 @@
       "mdm.application": {
         "type": "Project",
         "dependencies": {
+          "BeyondNetCode.Shell.Aop.Aspects": "[1.0.0, )",
           "FluentValidation": "[12.0.0, )",
           "FluentValidation.DependencyInjectionExtensions": "[12.0.0, )",
           "Mdm.Domain": "[1.0.0, )",
@@ -240,8 +251,36 @@
       "mdm.domain": {
         "type": "Project",
         "dependencies": {
-          "Unimar.Shells.Net.Ddd": "[1.0.0, )",
-          "Unimar.Shells.Net.Ddd.ValueObjects": "[1.0.0, )"
+          "BeyondNetCode.Shell.Ddd": "[1.2.1, )",
+          "BeyondNetCode.Shell.Ddd.ValueObjects": "[1.2.1, )"
+        }
+      },
+      "BeyondNetCode.Shell.Aop.Aspects": {
+        "type": "CentralTransitive",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "39RQQPIyhA1oENsGm3AfyaIJkzLrGbXLWFPT9niwCnIKtweYU3rPuU7xuf1JOQrF6rgE+Vm0sOJlsG8+Ye5Ssg==",
+        "dependencies": {
+          "BeyondNetCode.Shell.Aop": "1.0.0",
+          "System.Linq.Dynamic.Core": "1.7.2"
+        }
+      },
+      "BeyondNetCode.Shell.Ddd": {
+        "type": "CentralTransitive",
+        "requested": "[1.2.1, )",
+        "resolved": "1.2.1",
+        "contentHash": "DSXBOoKaV/0u5pHsMIvw4Rqp95SK36Mss7DlYlGnFVGx0H47RYkAcQw/E4zFPtRkWB2UiBWQWT/GB9dCMVY3aA==",
+        "dependencies": {
+          "MediatR": "12.4.1"
+        }
+      },
+      "BeyondNetCode.Shell.Ddd.ValueObjects": {
+        "type": "CentralTransitive",
+        "requested": "[1.2.1, )",
+        "resolved": "1.2.1",
+        "contentHash": "f/PDH+ZEgVOi+e73v1oUW96qNGfmx3hVZ1SOnXWimpFyxaS8ElNWnlO7E/2qY0tcoToTnUhyvtfNGKMm89/yuQ==",
+        "dependencies": {
+          "BeyondNetCode.Shell.Ddd": "1.2.1"
         }
       },
       "FluentValidation": {
@@ -268,24 +307,6 @@
         "dependencies": {
           "MediatR.Contracts": "[2.0.1, 3.0.0)",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "8.0.0"
-        }
-      },
-      "Unimar.Shells.Net.Ddd": {
-        "type": "CentralTransitive",
-        "requested": "[1.0.0, )",
-        "resolved": "1.0.0",
-        "contentHash": "9bSuqNkk+2VSVwIvEttz3eGz/v1gAb0WvCr7evbN7yFu4UpRbTUq92FQyJHPmX0cnH4Ex8bnEUNiwQ9/8VhYjQ==",
-        "dependencies": {
-          "MediatR": "12.4.1"
-        }
-      },
-      "Unimar.Shells.Net.Ddd.ValueObjects": {
-        "type": "CentralTransitive",
-        "requested": "[1.0.0, )",
-        "resolved": "1.0.0",
-        "contentHash": "ZBXIv7pmA6t4ecOQkRkNJycf6rQdQR650F36gBWCVxXcpYzf0r4Yy35JuhIvV1BIDJmhRf9oTgHTdaWbiN7y+Q==",
-        "dependencies": {
-          "Unimar.Shells.Net.Ddd": "1.0.0"
         }
       }
     }

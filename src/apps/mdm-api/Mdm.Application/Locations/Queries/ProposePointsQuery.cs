@@ -1,8 +1,10 @@
 namespace Mdm.Application.Locations.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using FluentValidation;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Locations.Abstractions;
 using Mdm.Application.Locations.DTOs;
@@ -28,6 +30,7 @@ internal sealed class ProposePointsQueryHandler(IGeocoder geocoder, ILocationRea
 #pragma warning restore S107
     : IQueryHandler<ProposePointsQuery, PointProposalsDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PointProposalsDto>> Handle(ProposePointsQuery request, CancellationToken cancellationToken)
     {
         // La licencia se mira antes de preguntar: lo que no se puede conservar ni se pide ni se paga (D4).

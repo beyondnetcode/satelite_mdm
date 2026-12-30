@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
-using Unimar.Shells.Net.Ddd;
+using BeyondNetCode.Shell.Ddd;
 
 namespace Mdm.Infrastructure.Persistence;
 

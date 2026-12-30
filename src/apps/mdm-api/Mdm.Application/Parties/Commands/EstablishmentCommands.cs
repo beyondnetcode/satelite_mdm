@@ -1,8 +1,10 @@
 namespace Mdm.Application.Parties.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using FluentValidation;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
@@ -60,6 +62,7 @@ internal sealed class ChangeEstablishmentStatusCommandValidator : AbstractValida
 
 internal sealed class OpenEstablishmentCommandHandler(PartyWriter writer) : ICommandHandler<OpenEstablishmentCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(OpenEstablishmentCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.EstablishmentOpened) { Address = request.Data.Address, LocationId = request.Data.LocationId },
@@ -69,6 +72,7 @@ internal sealed class OpenEstablishmentCommandHandler(PartyWriter writer) : ICom
 
 internal sealed class ChangeEstablishmentCommandHandler(PartyWriter writer) : ICommandHandler<ChangeEstablishmentCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(ChangeEstablishmentCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             Establishments.WriteOf(request, request.EstablishmentId, AuditActions.EstablishmentChanged) with { Address = request.Data.Address, LocationId = request.Data.LocationId },
@@ -78,6 +82,7 @@ internal sealed class ChangeEstablishmentCommandHandler(PartyWriter writer) : IC
 
 internal sealed class ChangeEstablishmentStatusCommandHandler(PartyWriter writer) : ICommandHandler<ChangeEstablishmentStatusCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(ChangeEstablishmentStatusCommand request, CancellationToken cancellationToken)
     {
         var id = request.EstablishmentId;

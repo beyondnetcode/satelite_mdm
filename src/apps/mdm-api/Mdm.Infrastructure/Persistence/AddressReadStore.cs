@@ -8,7 +8,7 @@ using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Infrastructure.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
-using Unimar.Shells.Net.Ddd;
+using BeyondNetCode.Shell.Ddd;
 
 namespace Mdm.Infrastructure.Persistence;
 
