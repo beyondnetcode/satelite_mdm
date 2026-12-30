@@ -1,7 +1,6 @@
 using System.Collections.Frozen;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Geography.Queries;
-using Mdm.Application.Geography.Successions;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
 using Mdm.Domain.Geography.PostalZones;
@@ -68,8 +67,6 @@ internal static class GeographyErrorSpecs
         [SuccessionErrors.NotFound] = Missing("Ninguna sucesión tiene ese identificador."),
         [SuccessionErrors.ParticipantNotFound] = Missing("Ese participante no es de esta sucesión."),
         [SuccessionErrors.ReviewNotFound] = Missing("Esa dirección no está afectada por esta sucesión."),
-        [SuccessionListErrors.RangeExceeded] = Unprocessable(
-            SuccessionListErrors.RangeExceeded, "El rango de fechas es demasiado largo", "Pide como mucho los días de maxDays, o filtra por lugar."),
         [SuccessionErrors.ParticipantsInvalid] = Unprocessable(
             SuccessionErrors.ParticipantsInvalid,
             "Los participantes no casan con el tipo",

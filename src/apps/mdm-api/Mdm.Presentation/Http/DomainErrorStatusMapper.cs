@@ -133,6 +133,10 @@ public static class DomainErrorStatusMapper
         [DomainErrors.Tenant.OrganizationTypeRequired] = "organizationType",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
+    /// <summary>Todos los códigos con fila propia en alguna tabla.</summary>
+    internal static IEnumerable<string> Errors =>
+        Specs.Keys.Concat(PartyErrorSpecs.All.Keys).Concat(GeographyErrorSpecs.All.Keys).Concat(LocationErrorSpecs.All.Keys);
+
     /// <summary>Resuelve el código; <c>false</c> si es desconocido (el llamador responde 500 y lo registra).</summary>
     public static bool TryMap(string error, out ProblemSpec spec)
     {

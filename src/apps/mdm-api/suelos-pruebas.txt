@@ -11,6 +11,7 @@
 # 2026-12-26: suben cuatro por las sucesiones, las zonas postales y la edición de nombres (D-079), con el total medido con Docker.
 # 2026-12-29: suben cuatro por la empresa del tenant (D-080), con el total medido con Docker.
 # 2026-12-29: suben dos por la lectura de los tenants de la suite (D-082), con el total medido con Docker.
+# 2026-12-30: Presentation.IntegrationTest sube a 431 con el idioma de los errores (D-086), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -21,4 +22,4 @@ Mdm.Domain.Test 253
 Mdm.Application.Test 441
 Mdm.Infrastructure.Test 110
 Mdm.Infrastructure.IntegrationTest 88
-Mdm.Presentation.IntegrationTest 418
+Mdm.Presentation.IntegrationTest 431

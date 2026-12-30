@@ -81,6 +81,8 @@ export interface GatewayFetchConfig {
   readonly onUnauthenticated?: (() => void) | undefined;
   /** Por omisión, `REQUEST_TIMEOUT_MS` (se acorta en las pruebas). */
   readonly timeoutMs?: number | undefined;
+  /** Idioma elegido, para `Accept-Language`: se lee en cada petición, porque puede cambiar. Sin él, el del navegador. */
+  readonly language?: (() => string) | undefined;
 }
 
 export interface GatewayRequest {
@@ -184,6 +186,7 @@ export function createGatewayFetch(config: GatewayFetchConfig): GatewayFetch {
     const background = request.background === true || (SAFE_METHODS.has(method) && isBackgroundSignal(request.signal));
     if (background && protocol.backgroundHeader !== undefined) headers[protocol.backgroundHeader] = '1';
     // El gateway exige un token antiforgery en todo método no seguro (G-977); el navegador pone `Origin`.
+    if (config.language !== undefined) headers['Accept-Language'] = config.language();
     const csrf = SAFE_METHODS.has(method) ? null : readCookie(protocol.csrfCookie);
     if (csrf !== null) headers[protocol.csrfHeader] = csrf;
     return headers;

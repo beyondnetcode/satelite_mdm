@@ -5,11 +5,9 @@ using Mdm.Presentation.Security;
 
 namespace Mdm.Presentation.Http;
 
-/// <summary>Construcción de Problem Details (RFC 9457) con la extensión <c>code</c> del contrato.</summary>
+/// <summary>Construcción de Problem Details (RFC 9457) con la extensión <c>code</c> del contrato y los textos en el idioma pedido.</summary>
 public static class Problems
 {
-    private const string UnexpectedCode = "server.unexpected_error";
-
     /// <summary>
     /// Problem Details de un código de error. Un código desconocido es un defecto nuestro, no del
     /// cliente: se registra y responde 500 en vez de disfrazarlo de 400.
@@ -27,12 +25,7 @@ public static class Problems
             http.RequestServices.GetService<ILoggerFactory>()?
                 .CreateLogger("Mdm.Presentation.Problems")
                 .LogError("Código de error sin correspondencia HTTP: {ErrorCode} en {Method} {Path}", error, http.Request.Method, http.Request.Path);
-            spec = new ProblemSpec(
-                StatusCodes.Status500InternalServerError,
-                UnexpectedCode,
-                "Error inesperado",
-                "El servidor no pudo completar la operación.");
-            return Create(http, spec);
+            return TypedResults.Problem(Unexpected(http));
         }
 
         if (error is DomainErrors.Tenant.CodeNotUnique or DomainErrors.Tenant.CompanyReferenceNotUnique
@@ -42,7 +35,7 @@ public static class Problems
             SecurityEvents.UniquenessConflict(http, error);
         }
 
-        var problem = Build(http, spec);
+        var problem = Build(http, error, spec);
         if (spec.Code == DomainErrorStatusMapper.ValidationFailed)
         {
             problem.Extensions["errors"] = new Dictionary<string, string[]>
@@ -59,17 +52,25 @@ public static class Problems
         return TypedResults.Problem(problem);
     }
 
-    /// <summary>Problem Details con un especificador ya resuelto (sin campo <c>errors</c>).</summary>
-    public static IResult Create(HttpContext http, ProblemSpec spec) => TypedResults.Problem(Build(http, spec));
-
-    private static ProblemDetails Build(HttpContext http, ProblemSpec spec)
+    /// <summary>500 sin <c>code</c>: se lo pone, con sus textos en el idioma pedido, <see cref="ProblemDetailsDefaults"/>.</summary>
+    private static ProblemDetails Unexpected(HttpContext http)
     {
+        var problem = new ProblemDetails { Status = StatusCodes.Status500InternalServerError };
+        ProblemDetailsDefaults.Apply(http, problem);
+        return problem;
+    }
+
+    private static ProblemDetails Build(HttpContext http, string error, ProblemSpec spec)
+    {
+        var language = ProblemLanguage.Of(http.Request);
+        var text = EnglishProblemTexts.In(language, error, spec);
+        ProblemLanguage.Announce(http.Response, language);
         var problem = new ProblemDetails
         {
             Type = ProblemDetailsDefaults.TypeFor(spec.Status),
-            Title = spec.Title,
+            Title = text.Title,
             Status = spec.Status,
-            Detail = spec.Detail,
+            Detail = text.Detail,
             Instance = http.Request.Path,
         };
         problem.Extensions["code"] = spec.Code;
