@@ -5,8 +5,8 @@ import type { MdmAction } from '../domain/permissions.ts';
 import type { MdmSession } from './session-context.ts';
 
 /*
- * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077) y Geografía (D-079); el resto de MDM sigue en el simulador.
- * El corte es por ÁREA, no por operación: las pantallas de socios, sus dos catálogos, «Sitios», «Puertos», «Inquilinos» (D-082) y «Geografía» (con sus sucesiones y zonas postales) hablan solo
+ * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077), Geografía (D-079) y la configuración regional con sus monedas (D-102); el resto de MDM sigue en el simulador.
+ * El corte es por ÁREA, no por operación: las pantallas de socios, sus dos catálogos, «Sitios», «Puertos», «Inquilinos» (D-082) «Geografía» (con sus sucesiones y zonas postales), «Configuración regional» y «Monedas» hablan solo
  * con la API, con su propia caché, y las demás solo con el simulador. Así ninguna pantalla junta datos reales y de ejemplo.
  */
 

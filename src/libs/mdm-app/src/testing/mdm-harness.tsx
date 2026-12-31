@@ -1,4 +1,4 @@
-import { MDM_ROLE_LABEL, type MdmGateway, type MdmRole } from '@mdm/contracts';
+import { MDM_ROLE_LABEL, type MdmGateway, type MdmRole, type SuiteTenantType } from '@mdm/contracts';
 import { MdmMockStore, type MdmMockTenantStores } from '@mdm/mock';
 import { SnackbarProvider } from '@suite/ui';
 import { WIDTHS, setWidth } from '@suite/ui/testing';
@@ -11,6 +11,7 @@ import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import './register-mock.ts';
 import { MdmPartyApiContext } from '../application/party-api.ts';
+import { MdmTenantTypeContext } from '../application/platform-data.ts';
 import { MdmTenantAdminContext } from '../application/suite-tenant-admin.ts';
 import { MdmTenantRegionContext, type TenantRegion } from '../application/tenant-region.ts';
 import { MdmTestDataContext, type MdmTestData } from '../infrastructure/MockMdmGatewayProvider.tsx';
@@ -89,6 +90,8 @@ export interface MdmRenderOptions {
   readonly partyApi?: boolean;
   /** Dónde administra los tenants la persona en la suite (D-082); sin ella, no puede. */
   readonly tenantAdminUrl?: string;
+  /** El tipo del tenant de la sesión (D-102); sin él, no se conoce. */
+  readonly tenantType?: SuiteTenantType;
   /** `sub` y nombre del usuario de la sesión, para probar cómo se nombra a quien hizo algo (G-565). */
   readonly user?: { readonly id: string; readonly fullName: string };
 }
@@ -152,9 +155,11 @@ export function renderMdm(options: MdmRenderOptions = {}) {
           <MdmTenantRegionContext value={options.tenantRegion ?? null}>
             <MdmPartyApiContext value={options.partyApi === true}>
               <MdmTenantAdminContext value={options.tenantAdminUrl ?? null}>
-                <MemoryRouter initialEntries={[options.path ?? '/mdm/socios-de-negocio']}>
-                  <TestHost session={session} settings={settings} />
-                </MemoryRouter>
+                <MdmTenantTypeContext value={options.tenantType ?? null}>
+                  <MemoryRouter initialEntries={[options.path ?? '/mdm/socios-de-negocio']}>
+                    <TestHost session={session} settings={settings} />
+                  </MemoryRouter>
+                </MdmTenantTypeContext>
               </MdmTenantAdminContext>
             </MdmPartyApiContext>
           </MdmTenantRegionContext>

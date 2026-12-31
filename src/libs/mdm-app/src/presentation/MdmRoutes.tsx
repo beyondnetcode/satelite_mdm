@@ -142,7 +142,7 @@ export function MdmRoutes() {
       <Route index element={<MdmHome />} />
       <Route path="organizaciones/*" element={<FormerOrganizationsRedirect />} />
       <Route element={<AreaGuard />}>
-        {/* Socios de negocio, sus catálogos, sitios, puertos y Geografía: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079). */}
+        {/* Socios de negocio, sus catálogos, sitios, puertos, Geografía y lo regional de cada país: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079, D-102). */}
         <Route element={<PartyArea />}>
           <Route path="socios-de-negocio" element={<OrganizationsPage />} />
           <Route path="socios-de-negocio/nuevo" element={<NewOrganizationPage />} />
@@ -164,6 +164,8 @@ export function MdmRoutes() {
           <Route path="geografia/sucesiones" element={<SuccessionsPage />} />
           <Route path="geografia/sucesiones/:successionId" element={<SuccessionReviewPage />} />
           <Route path="geografia/zonas-postales" element={<PostalZonesPage />} />
+          <Route path="configuracion-regional" element={<CountrySettingsPage />} />
+          <Route path="monedas" element={<CurrenciesPage />} />
         </Route>
         <Route path="configuracion" element={<ConfigurationHome />} />
         {ConfigurationPage !== null && <Route path="configuracion/comunicacion" element={<ConfigurationPage />} />}
@@ -178,8 +180,6 @@ export function MdmRoutes() {
         <Route path="servicios/:serviceId/:tab" element={<ServicePage />} />
         <Route path="categorias-de-servicio" element={<ServiceCategoriesPage />} />
         <Route path="unidades-de-medida" element={<UnitsOfMeasurePage />} />
-        <Route path="configuracion-regional" element={<CountrySettingsPage />} />
-        <Route path="monedas" element={<CurrenciesPage />} />
         <Route path="afectaciones-igv" element={<TaxAffectationTypesPage />} />
         <Route path="detracciones" element={<DetractionCodesPage />} />
         {/* Una sola ruta con la pestaña opcional: cambiar de pestaña no vuelve a montar la pantalla ni pierde el foco. */}
