@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.9-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.10-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-001`
@@ -307,9 +307,12 @@ Se derivan de las capas de [UI-SIL-001 §3.9](especificacion-ui-sistema-diseno-s
 | `container-color` | `surface-container-high` | `bg-surface-container-high` |
 | `container-shape` | `corner-large` (16 dp) | `rounded-lg` (`--md-sys-shape-corner-lg`, 1rem) |
 | `container-elevation` | `level3` | `shadow-level-3` |
-| `container-width` × `container-height` | 360 × 456 dp | 320 dp de ancho (`w-80`) con días de 40 dp: diferencia pendiente ([G-719](../../GAPS.md)) |
+| `container-width` × `container-height` | 360 × 456 dp | 360 dp de ancho (`w-90`) y 412 dp de alto: el panel no lleva fila de botones, porque elegir un día lo cierra. Reserva seis semanas y no cambia de alto al pasar de mes |
+| `date-container` | 48 × 48 dp | Celda y área pulsable de 48 × 48 dp |
+| `date-state-layer` | 40 × 40 dp | Círculo visible de 40 dp (`size-10`) |
+| Texto de días y de fechas | `body-large` | `text-body-large` |
 
-En `compact` el selector es modal y usa `ModalDialog` (forma `radius-xl`, `shadow-level-3`), como los diálogos de §3.5. La prueba «el selector acoplado lleva los tokens de M3» de `src/libs/ui-suite/src/fields-m3.test.tsx` guarda la forma, la elevación y el color ([G-366](../../GAPS-backlog.md)).
+En `compact` el selector es modal y usa `ModalDialog` (forma `radius-xl`, `shadow-level-3`), como los diálogos de §3.5. La prueba «el selector acoplado lleva los tokens de M3» de `src/libs/ui-suite/src/fields-m3.test.tsx` guarda la forma, la elevación y el color ([G-366](../../GAPS-backlog.md)); «el selector acoplado mide lo que M3», las medidas ([G-719](../../GAPS.md)). El panel se alinea al inicio del campo y, si así se saldría de la ventana, al final. En el modal los días son de 40 dp, como en `md.comp.date-picker.modal`.
 
 ### 4.2 Estados de carga, error, vacío, sin permiso y solo lectura
 
@@ -481,6 +484,7 @@ Propuestos para [GAPS.md](../../GAPS.md) en el rango G-580 a G-589 (este documen
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
 | 0.2.5 | 2026-12-22 | aarroyo, con Claude Code | §3.1: el grupo «Catálogos» suma «Monedas» (`receipt_long`, `/mdm/monedas`); la ficha del país suma su configuración regional; «Unidades de medida», la columna «Equivale a»; y «Conexiones» ofrece el socio de negocio con un rol por entidad ([D-067 y D-068](../../DECISIONS.md#decisiones-locales)). Las fechas con hora se ven según el navegador |
+| 0.2.10 | 2026-12-31 | aarroyo, con Claude Code | §4.1: el selector de fecha acoplado toma las medidas de M3 (360 dp de ancho, celdas de 48 dp con círculo de 40 dp) y se alinea al final del campo cuando no cabe; cierra [G-719](../../GAPS.md) |
 | 0.2.9 | 2026-12-29 | aarroyo, con Claude Code | «Inquilinos» se retira del simulador: sin `mdm-api` no figura en el riel ni se abre ([D-084](../../DECISIONS.md#decisiones-locales)) |
 | 0.2.8 | 2026-12-29 | aarroyo, con Claude Code | «Inquilinos», con `mdm-api`: lista y ficha de los tenants reales en solo lectura, sin alta, y «Empresa del inquilino» en la ficha del propio ([D-082](../../DECISIONS.md#decisiones-locales)) |
 | 0.2.7 | 2026-12-29 | aarroyo, con Claude Code | §3.1: «Inquilinos» (`grid_view`, `/mdm/inquilinos`) entra en «Partes», junto a «Socios de negocio» ([D-081](../../DECISIONS.md#decisiones-locales)) |
