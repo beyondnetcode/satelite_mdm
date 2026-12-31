@@ -3,7 +3,7 @@ import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { isPrototypeSession } from '../access-prototype/prototype-session.ts';
 import { TENANT_PARAM, requestedTenant, withoutTenantParam } from '../session/mdm-session.ts';
-import { GATEWAY_SESSION_ENABLED, loginUrl } from '../session/gateway-session.ts';
+import { GATEWAY_SESSION_ENABLED, loginUrl, reportLegacyAddress } from '../session/gateway-session.ts';
 import { navegacion } from '../session/salida-al-lanzador.ts';
 import { useSession } from '../session/SessionContext.tsx';
 import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
@@ -67,8 +67,11 @@ function GatewayEntry({ status, target, tenantHint }: { readonly status: string;
 /* Por qué no se pudo entrar (`/mdm/access?reason=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como
    HTML. Los textos, en `ACCESS_ROUTE_TEXTS.reasons`. */
 
-function GatewayAccessDenied() {
-  const { search } = useLocation();
+function GatewayAccessDenied({ legacyArea }: { readonly legacyArea?: string }) {
+  const { search, key } = useLocation();
+  useEffect(() => {
+    if (legacyArea !== undefined) reportLegacyAddress(legacyArea);
+  }, [legacyArea, key]);
   const reason = new URLSearchParams(search).get(ACCESS_REASON_PARAM) ?? '';
   return <AccessMessage title={ACCESS_ROUTE_TEXTS.deniedTitle} text={ACCESS_ROUTE_TEXTS.reasons[reason] ?? ACCESS_ROUTE_TEXTS.defaultReason} />;
 }
@@ -115,7 +118,8 @@ function AccessUnavailable() {
 export function AppRoutes() {
   return (
     <Routes>
-      {GATEWAY_SESSION_ENABLED && ['mdm/access', 'mdm/acceso'].map((path) => <Route key={path} path={path} element={<GatewayAccessDenied />} />)}
+      {GATEWAY_SESSION_ENABLED && <Route path="mdm/access" element={<GatewayAccessDenied />} />}
+      {GATEWAY_SESSION_ENABLED && <Route path="mdm/acceso" element={<GatewayAccessDenied legacyArea="acceso" />} />}
       <Route path="acceso" element={<FormerSignInRedirect />} />
       <Route path={SIGN_IN_PATH} element={!GATEWAY_SESSION_ENABLED && MOCK_ACCESS_ENABLED ? <SignInPage /> : <AccessUnavailable />} />
       <Route path="mdm/*" element={<MdmRoute />} />

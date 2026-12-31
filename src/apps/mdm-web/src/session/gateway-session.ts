@@ -25,6 +25,7 @@ export const MDM_GATEWAY = {
   session: '/auth/mdm/session',
   login: '/auth/mdm/login',
   logout: '/auth/mdm/logout',
+  legacyAddresses: '/auth/legacy-addresses',
 } as const;
 
 /** Cookie (legible) y cabecera del token anti-CSRF de doble envío del gateway (ADR-0165). */
@@ -168,4 +169,15 @@ export async function signOutOfGateway(fetcher: typeof fetch = globalThis.fetch,
   } catch {
     // Sin red: se sigue hacia el lanzador.
   }
+}
+
+/**
+ * `POST /auth/legacy-addresses/mdm-<área>`: el gateway cuenta el uso de una dirección en español (D-105; D-106 de SSM). Va sin
+ * cookies y no se espera: si falla, la persona no lo nota. Sin gateway no hay a quién avisar.
+ */
+export function reportLegacyAddress(area: string): void {
+  if (!GATEWAY_SESSION_ENABLED) return;
+  void globalThis
+    .fetch(`${MDM_GATEWAY.legacyAddresses}/mdm-${area}`, { method: 'POST', credentials: 'omit', keepalive: true })
+    .catch(() => undefined);
 }

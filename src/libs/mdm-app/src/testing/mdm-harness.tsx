@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import './register-mock.ts';
+import { MdmLegacyAddressContext, type LegacyAddressReport } from '../application/legacy-address-report.ts';
 import { MdmPartyApiContext } from '../application/party-api.ts';
 import { MdmTenantTypeContext } from '../application/platform-data.ts';
 import { MdmTenantAdminContext } from '../application/suite-tenant-admin.ts';
@@ -94,6 +95,8 @@ export interface MdmRenderOptions {
   readonly tenantType?: SuiteTenantType;
   /** `sub` y nombre del usuario de la sesión, para probar cómo se nombra a quien hizo algo (G-565). */
   readonly user?: { readonly id: string; readonly fullName: string };
+  /** Recibe cada dirección en español que se abre (D-105). */
+  readonly onLegacyAddress?: LegacyAddressReport;
 }
 
 function TestHost({ session, settings }: { readonly session: SuiteSession; readonly settings: NetworkSettings }) {
@@ -123,6 +126,8 @@ function testDataOf(store: MdmMockStore | undefined, { stores, decorateGateway }
     ...(decorateGateway === undefined ? {} : { decorateGateway }),
   };
 }
+
+const ignoreLegacyAddress: LegacyAddressReport = () => undefined;
 
 /** Monta MDM solo, con un almacén propio, sin latencia y con un perfil de prueba. */
 export function renderMdm(options: MdmRenderOptions = {}) {
@@ -156,9 +161,11 @@ export function renderMdm(options: MdmRenderOptions = {}) {
             <MdmPartyApiContext value={options.partyApi === true}>
               <MdmTenantAdminContext value={options.tenantAdminUrl ?? null}>
                 <MdmTenantTypeContext value={options.tenantType ?? null}>
-                  <MemoryRouter initialEntries={[options.path ?? '/mdm/business-partners']}>
-                    <TestHost session={session} settings={settings} />
-                  </MemoryRouter>
+                  <MdmLegacyAddressContext value={options.onLegacyAddress ?? ignoreLegacyAddress}>
+                    <MemoryRouter initialEntries={[options.path ?? '/mdm/business-partners']}>
+                      <TestHost session={session} settings={settings} />
+                    </MemoryRouter>
+                  </MdmLegacyAddressContext>
                 </MdmTenantTypeContext>
               </MdmTenantAdminContext>
             </MdmPartyApiContext>

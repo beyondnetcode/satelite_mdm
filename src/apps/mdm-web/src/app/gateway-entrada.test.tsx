@@ -18,6 +18,16 @@ async function montar(ruta: string, fetcher: typeof fetch) {
   return ir;
 }
 
+const OPEN_SESSION = {
+  person: { username: 'ana.torres', name: 'Ana Torres' },
+  tenant: { code: 'DOUKAST', name: 'Doukast' },
+  profile: { id: 'p-1', system: 'MDM', role: 'ANALISTA_DATOS_MAESTROS' },
+  branch: { code: 'CALLAO' },
+  scopes: [],
+  startedAt: new Date(Date.now() - 60_000).toISOString(),
+  expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+};
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -46,5 +56,34 @@ describe('MDM entra por el gateway de la suite (H4)', () => {
     const ir = await montar(`${path}?reason=no-access`, () => Promise.resolve(new Response(null, { status: 401 })));
     expect(await screen.findByText(/no tiene un perfil de MDM/iu)).toBeTruthy();
     expect(ir).not.toHaveBeenCalled();
+  });
+
+  describe('uso de las direcciones en español (D-105)', () => {
+    /** Con la sesión abierta; el contador falla, como un gateway que aún no conoce el nombre o una red caída. */
+    const gatewayWithSession = () =>
+      vi.fn<typeof fetch>((input) => {
+        const url = input instanceof Request ? input.url : input.toString();
+        if (url.startsWith('/auth/legacy-addresses/')) return Promise.reject(new TypeError('sin red'));
+        return Promise.resolve(url === '/auth/mdm/session' ? Response.json(OPEN_SESSION) : new Response(null, { status: 404 }));
+      });
+    const notices = (fetcher: ReturnType<typeof gatewayWithSession>) =>
+      fetcher.mock.calls.filter(([url]) => typeof url === 'string' && url.startsWith('/auth/legacy-addresses/'));
+
+    it('avisa una vez al gateway, sin cookies ni consulta, y abre la pantalla aunque el aviso falle', async () => {
+      const fetcher = gatewayWithSession();
+      await montar('/mdm/tipos-de-contacto?q=privado', fetcher);
+      await waitFor(() => expect(globalThis.location.pathname).toBe('/mdm/contact-types'));
+      expect(notices(fetcher)).toEqual([['/auth/legacy-addresses/mdm-tipos-de-contacto', { method: 'POST', credentials: 'omit', keepalive: true }]]);
+    });
+
+    it.each([
+      ['/mdm/acceso', ['/auth/legacy-addresses/mdm-acceso']],
+      ['/mdm/access', []],
+    ])('%s avisa de %j', async (path, expected) => {
+      const fetcher = gatewayWithSession();
+      await montar(`${path}?reason=no-access`, fetcher);
+      await screen.findByText(/no tiene un perfil de MDM/iu);
+      expect(notices(fetcher).map(([url]) => url)).toEqual(expected);
+    });
   });
 });

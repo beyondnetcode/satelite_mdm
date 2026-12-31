@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderMdm } from '../testing/mdm-harness.tsx';
 import { LEGACY_AREAS, currentAddress } from './legacy-addresses.ts';
 import { canOpen } from './mdm-access.ts';
@@ -61,6 +61,23 @@ describe('direcciones anteriores, en español (D-103)', () => {
   it('abre el alta', async () => {
     renderMdm({ path: '/mdm/organizaciones/nueva' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Nuevo socio de negocio' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['/mdm/organizaciones?q=acme', 'organizaciones'],
+    ['/mdm/socios-de-negocio/nuevo', 'socios-de-negocio'],
+  ])('avisa una vez del uso de %s, solo con su primer segmento (D-105)', async (path, area) => {
+    const onLegacyAddress = vi.fn();
+    renderMdm({ path, onLegacyAddress });
+    await screen.findByRole('heading', { level: 1 });
+    expect(onLegacyAddress.mock.calls).toEqual([[area]]);
+  });
+
+  it('la dirección actual no avisa', async () => {
+    const onLegacyAddress = vi.fn();
+    renderMdm({ path: '/mdm/business-partners?q=acme', onLegacyAddress });
+    await screen.findByRole('heading', { level: 1, name: 'Socios de negocio' });
+    expect(onLegacyAddress).not.toHaveBeenCalled();
   });
 
   it('la redirección no salta la guarda por área: sin la lectura, «Sin acceso»', async () => {
