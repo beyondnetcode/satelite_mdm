@@ -205,6 +205,22 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
     }
 
     [Fact]
+    public async Task Un_socio_cambia_de_nombre_y_sus_identificadores_se_listan()
+    {
+        RequireApi();
+        var partner = await RegisterAsync("A");
+
+        using var renamed = await WriteAsync(partner, new Step(HttpMethod.Put, string.Empty, new { legalName = "Nombre nuevo S.A.", tradeName = "Nuevo" }));
+
+        renamed.StatusCode.Should().Be(HttpStatusCode.NoContent, await renamed.Content.ReadAsStringAsync(Ct));
+        var party = await GetAsync(partner.Url);
+        party.GetProperty("legalName").GetString().Should().Be("Nombre nuevo S.A.");
+        party.GetProperty("tradeName").GetString().Should().Be("Nuevo");
+        var identifier = (await GetAsync(partner.Url + "/identifiers")).GetProperty("items").EnumerateArray().Should().ContainSingle().Subject;
+        identifier.GetProperty("value").GetString().Should().Be(partner.Ruc);
+    }
+
+    [Fact]
     public async Task El_mismo_RUC_se_repite_en_otro_tenant_pero_no_en_el_propio()
     {
         RequireApi();

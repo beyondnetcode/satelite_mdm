@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.2.0
+  version: 0.2.1
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,7 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.2.1 (2026-12-30, D-094): ProblemDetails declara requiredFilters, que LO-01 ya devolvía. El servidor no cambia.
     0.2.0 (2026-12-26): LO-12 propone puntos con un geocodificador (ADR-MDM-004). Un punto admite la fuente Geocoded, con su sourceCode, y
     la ficha publica su licencia. Quien no use LO-12 no cambia nada.
     0.1.0 (2026-12-25): LO-01 a LO-11.
@@ -731,3 +732,7 @@ components:
         errors:
           type: object
           additionalProperties: { type: array, items: { type: string } }
+        requiredFilters:
+          type: array
+          description: Solo en validation.filter_required (ADR-0283 D4); los filtros de los que debe llegar al menos uno.
+          items: { type: string }

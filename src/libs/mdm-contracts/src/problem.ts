@@ -233,6 +233,8 @@ export const UNPROCESSABLE_CODES = [
   'validation.range_exceeded',
   'validation.limit_out_of_range',
   'party.person_not_supported',
+  // 0.37.1 (D-094): mdm-api aún no guarda la ubicación del propio socio.
+  'party.location_not_supported',
   'party.identifier.scheme_unknown',
   'party.identifier.scheme_not_allowed',
   'party.identifier.invalid_format',

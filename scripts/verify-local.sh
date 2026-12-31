@@ -11,7 +11,7 @@
 #   scripts/verify-local.sh fast     # solución completa + build (rápido)
 #   scripts/verify-local.sh prepush  # las puertas que corre .husky/pre-push sobre el commit (instálalo: bash scripts/instalar-hooks.sh)
 #   scripts/verify-local.sh full     # prepush + E2E de navegador (Playwright) del frontend
-#   scripts/verify-local.sh <gate>   # uno: secrets|deps|solucion|build|tests-dotnet|coverage|node|openapi|e2e
+#   scripts/verify-local.sh <gate>   # uno: secrets|deps|solucion|build|tests-dotnet|contraste|coverage|node|openapi|e2e
 #
 # Requisitos locales: dotnet (SDK 10), node 24, gitleaks. Para el gate `e2e`: los navegadores de
 # Playwright (`cd src && npx playwright install chromium`).
@@ -21,6 +21,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 FAILED=0
 WEB="src/apps/mdm-web"
+# Lo que la API responde en las pruebas E2E: lo graba el gate `tests-dotnet` y lo lee `contraste` (D-094).
+# verificar-commit.sh corre cada gate en su proceso: indica la carpeta en MDM_GRABAR_TRAFICO, y la borra él.
+TRAFICO="${MDM_GRABAR_TRAFICO:-}"
+[ -n "$TRAFICO" ] || { TRAFICO="$(mktemp -d)"; trap 'rm -rf "$TRAFICO"' EXIT; }
 
 # Soluciones .NET: una por app, descubiertas como src/apps/<app>/*.slnx. Cada gate .NET las recorre
 # todas una sola vez; una app nueva entra en las puertas sin tocar este script.
@@ -132,9 +136,25 @@ gate_tests_dotnet() {   # unitarias + integración en proceso (WebApplicationFac
       proyecto="$(basename "$csproj" .csproj)"
       suelo="$(awk -v p="$proyecto" '$1 == p { print $2 }' "$suelos")"
       [ -n "$suelo" ] || { echo "  ✘ $proyecto no declara suelo en $suelos" >&2; return 1; }
-      _dotnet_test_mtp "$csproj" "$suelo" < /dev/null || return 1
+      MDM_GRABAR_TRAFICO="$TRAFICO" _dotnet_test_mtp "$csproj" "$suelo" < /dev/null || return 1
     done
   done
+}
+
+# Lo que `mdm-api` responde de verdad, contra docs/02-diseno/openapi-*.yaml (G-712, D-094). Necesita Docker, como las E2E:
+# sin él no hay respuestas que comparar y lo dice, igual que `tests-dotnet` las salta. Con Docker, no tener grabación es un fallo.
+gate_contraste() {
+  sin_solucion && return 0
+  if ! docker info >/dev/null 2>&1; then
+    echo "  ⚠ sin Docker: el contraste contra OpenAPI NO se ha verificado."
+    return 0
+  fi
+  instalar_node || return 1
+  if [ ! -s "$TRAFICO/intercambios.jsonl" ]; then   # se pidió este gate solo
+    MDM_GRABAR_TRAFICO="$TRAFICO" dotnet test --project src/apps/mdm-api/Mdm.Presentation.IntegrationTest \
+      $MSBUILD_SIN_GANCHOS -- --filter-namespace '*.EndToEnd' < /dev/null || return 1
+  fi
+  node scripts/contraste-openapi.mjs "$TRAFICO"
 }
 
 gate_coverage() {       # coverage de líneas de Domain + Application, umbral 80 % (coverage-dotnet.sh)
@@ -201,6 +221,7 @@ case "$MODE" in
     run "dependencias/vulnerab."    gate_deps
     run "build .NET"                gate_build
     run "pruebas .NET"              gate_tests_dotnet
+    run "contraste API ↔ OpenAPI"   gate_contraste
     run "coverage (≥ 80 %)"         gate_coverage
     run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
@@ -211,6 +232,7 @@ case "$MODE" in
     run "dependencias/vulnerab."    gate_deps
     run "build .NET"                gate_build
     run "pruebas .NET"              gate_tests_dotnet
+    run "contraste API ↔ OpenAPI"   gate_contraste
     run "coverage"                  gate_coverage
     run "OpenAPI (lint de Redocly)" gate_openapi
     run "frontend (typecheck, lint, pruebas, build)" gate_node
@@ -221,11 +243,12 @@ case "$MODE" in
   solucion)     run "solución completa" gate_solucion_completa ;;
   build)        run "build .NET" gate_build ;;
   tests-dotnet) run "pruebas .NET" gate_tests_dotnet ;;
+  contraste)    run "contraste API ↔ OpenAPI" gate_contraste ;;
   coverage)     run "coverage" gate_coverage ;;
   node)         run "frontend (typecheck, lint, pruebas, build)" gate_node ;;
   openapi)      run "OpenAPI (lint de Redocly)" gate_openapi ;;
   e2e)          run "E2E de navegador (Playwright + axe)" gate_e2e ;;
-  *) echo "modo desconocido: $MODE (fast|prepush|full|secrets|deps|solucion|build|tests-dotnet|coverage|node|openapi|e2e)"; exit 2 ;;
+  *) echo "modo desconocido: $MODE (fast|prepush|full|secrets|deps|solucion|build|tests-dotnet|contraste|coverage|node|openapi|e2e)"; exit 2 ;;
 esac
 
 if [ "$FAILED" -ne 0 ]; then

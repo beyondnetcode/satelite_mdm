@@ -129,6 +129,30 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
     }
 
     [Fact]
+    public async Task Un_lote_rechazado_no_publica_nada_y_el_listado_se_recorre_con_su_cursor()
+    {
+        RequireApi();
+        var url = await ImportAsync(",AR,ROS,Rosario,Rosario,S,AI,1-------,0401,,,\n");
+        var (_, version) = await WaitForAsync(url, "ReadyForReview");
+
+        using var rejected = await ReviewAsync(url + "/reject", version, new { reason = "Archivo equivocado" });
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.NoContent, await rejected.Content.ReadAsStringAsync(Ct));
+        VersionOf(rejected).Should().Be(version + 1);
+        (await WaitForAsync(url, "Rejected")).Version.Should().Be(version + 1);
+        using var port = await SendAsync(Get(InternalUrl + "ARROS"));
+        port.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await ImportAsync(",AR,BUE,Buenos Aires,Buenos Aires,C,AI,1-------,0401,,,\n");
+        using var first = await SendAsync(Get(ImportsUrl + "?sourceCode=UNECE&limit=1"));
+        var page = await JsonOf(first);
+        page.GetProperty("hasMore").GetBoolean().Should().BeTrue();
+        using var second = await SendAsync(Get($"{ImportsUrl}?sourceCode=UNECE&limit=1&cursor={page.GetProperty("nextCursor").GetString()}"));
+        var next = (await JsonOf(second)).GetProperty("items").EnumerateArray().Should().ContainSingle().Subject;
+        next.GetProperty("id").GetGuid().Should().NotBe(page.GetProperty("items")[0].GetProperty("id").GetGuid());
+    }
+
+    [Fact]
     public async Task Una_subida_que_no_se_puede_leer_se_rechaza_con_su_motivo()
     {
         RequireApi();
@@ -159,7 +183,7 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
         using var tooBig = await UploadAsync(new byte[(50 * 1024 * 1024) + 1], Metadata);
 
         accepted.StatusCode.Should().Be(HttpStatusCode.Accepted);
-        tooBig.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        await ShouldBeProblemAsync(tooBig, HttpStatusCode.RequestEntityTooLarge, "request.payload_too_large");
     }
 
     [Fact]

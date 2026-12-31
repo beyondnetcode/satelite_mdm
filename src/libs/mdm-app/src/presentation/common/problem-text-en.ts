@@ -129,6 +129,10 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   'party.person_not_supported': {
     message: 'For now, only organizations can be registered.',
   },
+  'party.location_not_supported': {
+    message: "The business partner's own location is not stored yet.",
+    hint: 'Register it in one of its establishments.',
+  },
   'party.code_not_unique': {
     message: 'A business partner with this code already exists, even if it is archived.',
     hint: 'Use a different code.',

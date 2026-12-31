@@ -58,6 +58,7 @@ public sealed class HttpHardeningTest : IClassFixture<HttpHardeningTest.LowLimit
         using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        (await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("\"code\":\"request.payload_too_large\"");
     }
 
     [Fact]
