@@ -1,5 +1,5 @@
 import type { ExpectedVersion, ReadOptions, WriteResult } from './gateway.ts';
-import type { CountrySettings, CountrySettingsInput, CountrySettingsList, CurrencyFilter, CurrencyList } from './regional.ts';
+import type { CountrySettings, CountrySettingsInput, CountrySettingsList, CurrencyFilter, CurrencyInput, CurrencyList, RegisterCurrencyRequest, RegisteredCurrency } from './regional.ts';
 
 /**
  * Puerto de la configuración regional (API-MDM-006, D-070), con permisos propios: `regional.read` y `regional.approve`. Es dato de la
@@ -14,4 +14,12 @@ export interface RegionalGateway {
   saveCountrySettings(countryCode: string, input: CountrySettingsInput, ifMatch: ExpectedVersion | null): Promise<WriteResult>;
   /** RS-04: monedas de ISO 4217; catálogo pequeño, entero. */
   listCurrencies(filter: CurrencyFilter, options?: ReadOptions): Promise<CurrencyList>;
+  /** RS-05: nace activa. `409` si otra, aunque esté desactivada, tiene ese código o ese número. */
+  registerCurrency(request: RegisterCurrencyRequest): Promise<RegisteredCurrency>;
+  /** RS-06: vale también con la moneda desactivada. */
+  changeCurrency(code: string, input: CurrencyInput, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** RS-07: `409` `currency.in_use` mientras un país la tenga en su configuración regional. */
+  deactivateCurrency(code: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** RS-08. */
+  activateCurrency(code: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
 }

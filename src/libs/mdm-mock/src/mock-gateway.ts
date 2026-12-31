@@ -156,6 +156,7 @@ import type {
   RelationshipKindRoleRulesInput,
   RelationshipQuery,
   RegisterCountryRequest,
+  RegisterCurrencyRequest,
   RenamePartyRequest,
   RoleInput,
   RoleTypeCreatedResponse,
@@ -171,6 +172,7 @@ import type {
   TerritorialSchemaInput,
   CountrySettingsInput,
   CurrencyFilter,
+  CurrencyInput,
   TradeLocationList,
   TradeLocationPage,
   TradeLocationQuery,
@@ -971,6 +973,22 @@ export class MockMdmGateway implements MdmGateway {
 
   listCurrencies(filter: CurrencyFilter, options?: ReadOptions) {
     return this.run(() => regional.listCurrencies(this.context, filter), options);
+  }
+
+  registerCurrency(request: RegisterCurrencyRequest) {
+    return this.write('RS-05', () => regional.registerCurrency(this.context, request));
+  }
+
+  changeCurrency(code: string, input: CurrencyInput, ifMatch: number) {
+    return this.write('RS-06', () => regional.changeCurrency(this.context, code, input, ifMatch));
+  }
+
+  deactivateCurrency(code: string, ifMatch: number) {
+    return this.write('RS-07', () => regional.deactivateCurrency(this.context, code, ifMatch));
+  }
+
+  activateCurrency(code: string, ifMatch: number) {
+    return this.write('RS-08', () => regional.activateCurrency(this.context, code, ifMatch));
   }
 
   listCountrySettings(options?: ReadOptions) {

@@ -25,7 +25,7 @@ export interface ProblemContext {
   /** Estado del establecimiento tras recargar (`establishment.already_*`). */
   readonly establishmentActive?: boolean;
   /** Qué no se encontró (`common.not_found`): por defecto, «la organización». */
-  readonly notFoundSubject?: 'el socio de negocio' | 'el establecimiento' | 'el rol' | 'la relación' | 'la clasificación' | 'la referencia' | 'el tipo de rol' | 'el contacto' | 'el tipo de contacto' | 'el lugar de llenado' | 'la zona de llenado' | 'el sistema externo' | 'el tipo de documento' | 'el servicio' | 'el tipo de operación' | 'el régimen' | 'el tipo de contenedor' | 'el tamaño de contenedor' | 'la tecnología de contenedor' | 'el tipo de producto' | 'el tipo de embarque' | 'la categoría IMO' | 'el IMO' | 'el lugar' | 'el país' | 'el puerto' | 'la importación' | 'la sucesión' | 'la zona postal' | 'el esquema' | 'la fuente' | 'la categoría' | 'la unidad de medida' | 'el tipo de relación' | 'el tipo de afectación' | 'el código de detracción' | 'el inquilino' | 'la sede' | 'la unidad de negocio' | 'la asociación' | 'la nave' | 'el producto' | 'el sitio';
+  readonly notFoundSubject?: 'el socio de negocio' | 'el establecimiento' | 'el rol' | 'la relación' | 'la clasificación' | 'la referencia' | 'el tipo de rol' | 'el contacto' | 'el tipo de contacto' | 'el lugar de llenado' | 'la zona de llenado' | 'el sistema externo' | 'el tipo de documento' | 'el servicio' | 'el tipo de operación' | 'el régimen' | 'el tipo de contenedor' | 'el tamaño de contenedor' | 'la tecnología de contenedor' | 'el tipo de producto' | 'el tipo de embarque' | 'la categoría IMO' | 'el IMO' | 'el lugar' | 'el país' | 'el puerto' | 'la importación' | 'la sucesión' | 'la zona postal' | 'el esquema' | 'la fuente' | 'la categoría' | 'la unidad de medida' | 'el tipo de relación' | 'el tipo de afectación' | 'el código de detracción' | 'el inquilino' | 'la sede' | 'la unidad de negocio' | 'la asociación' | 'la nave' | 'el producto' | 'el sitio' | 'la moneda';
   /** Nombre del principal cargado del tipo (`party_contact.primary_exists`). */
   readonly contactPrimary?: string;
   /** Nombre del tipo de relación del borrador (`party_relationship.overlap`). */
@@ -761,6 +761,27 @@ const ES_ENTRIES = {
     message: 'Este sistema ya estaba desactivado. Otra persona lo cambió hace poco.',
     reload: true,
   },
+  // Monedas (API-MDM-006, RS-05 a RS-08).
+  'currency.code_not_unique': {
+    message: 'Ya existe una moneda con este código, aunque esté desactivada.',
+    hint: 'Búscala con «Mostrar inactivas» y reactívala, o corrige el código.',
+  },
+  'currency.numeric_code_not_unique': {
+    message: 'Otra moneda, aunque esté desactivada, ya tiene este código numérico.',
+    hint: 'Comprueba el número en la norma ISO 4217.',
+  },
+  'currency.in_use': {
+    message: 'Algún país tiene esta moneda en su configuración regional.',
+    hint: 'Quítasela en «Configuración regional» y vuelve a desactivarla.',
+  },
+  'currency.already_active': {
+    message: 'Esta moneda ya estaba activa. Otra persona la cambió hace poco.',
+    reload: true,
+  },
+  'currency.already_inactive': {
+    message: 'Esta moneda ya estaba desactivada. Otra persona la cambió hace poco.',
+    reload: true,
+  },
   // Categorías de servicio y unidades de medida (SC-07 a SC-15, PROPUESTA del 2026-11-04).
   'service_category.code_not_unique': {
     message: 'Este código ya identifica a otra categoría. Un código no se reutiliza, aunque esté inactiva.',
@@ -1442,7 +1463,7 @@ const ES_VALIDATION_DETAIL = {
   'validation.valid_to_required': { message: 'Escribe la fecha de fin: el rol Empresa del grupo tiene fecha de fin.' },
   'validation.valid_to_after_current_valid_to': { message: 'La fecha de término no puede ser posterior a la fecha de fin actual.' },
   // RS-03 (API-MDM-006): la moneda y la zona salen de una lista, así que solo fallan si la lista cambió con el formulario abierto.
-  'validation.unknown_currency': { message: 'Una de las monedas ya no está en el catálogo o está repetida.', hint: 'Elige otra moneda.' },
+  'validation.unknown_currency': { message: 'Una de las monedas no está activa en el catálogo o está repetida.', hint: 'Elige otra moneda.' },
   'validation.unknown_time_zone': { message: 'Una de las zonas horarias no existe o está repetida.', hint: 'Elige otra zona horaria.' },
   'validation.unknown_locale': { message: 'El formato regional no es válido.', hint: 'Escribe el idioma y el país, por ejemplo es-PE.' },
   'validation.origin_immutable': { message: 'La procedencia «De la suite» no cambia, y un sistema no pasa a ser de la suite al editarlo.' },

@@ -20,6 +20,7 @@ import {
   type UsageCreatedResponse,
   type WriteResult,
   XLSX_MEDIA_TYPE,
+  type RegisteredCurrency,
 } from '@mdm/contracts';
 import { newCorrelation, type HttpTransport, type Query, type TransportResponse } from './http-transport.ts';
 
@@ -151,6 +152,10 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
       writeResult('CO-06', await transport.request('PUT', `${country(countryCode)}/territorial-schema`, { body: lean(input), createOnly: true })),
     changeTerritorialSchema: (countryCode, input, ifMatch) => write('PUT', `${country(countryCode)}/territorial-schema`, ifMatch, lean(input)),
     listCurrencies: (filter, options) => get('/catalogs/currencies', { includeInactive: filter.includeInactive ? true : null }, options?.signal),
+    registerCurrency: (request) => create<RegisteredCurrency>('/catalogs/currencies', request),
+    changeCurrency: (code, input, ifMatch) => write('PUT', `/catalogs/currencies/${segment(code)}`, ifMatch, input),
+    deactivateCurrency: (code, ifMatch) => write('POST', `/catalogs/currencies/${segment(code)}/deactivate`, ifMatch),
+    activateCurrency: (code, ifMatch) => write('POST', `/catalogs/currencies/${segment(code)}/activate`, ifMatch),
     listCountrySettings: (options) => get('/catalogs/regional-settings', undefined, options?.signal),
     getCountrySettings: (countryCode, options) => get(countrySettings(countryCode), undefined, options?.signal),
     saveCountrySettings: async (countryCode, input, ifMatch) =>

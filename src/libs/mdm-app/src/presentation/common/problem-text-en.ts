@@ -23,6 +23,7 @@ const NOT_FOUND_SUBJECT: Readonly<Record<NotFoundSubject, string>> = {
   'el lugar de llenado': 'the filling site',
   'la zona de llenado': 'the filling zone',
   'el sistema externo': 'the external system',
+  'la moneda': 'the currency',
   'el tipo de documento': 'the document type',
   'el servicio': 'the service',
   'el tipo de operación': 'the operation type',
@@ -742,6 +743,26 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'This system was already deactivated. Someone else changed it recently.',
     reload: true,
   },
+  'currency.code_not_unique': {
+    message: 'A currency with this code already exists, even if it is deactivated.',
+    hint: 'Find it with “Show inactive” and reactivate it, or correct the code.',
+  },
+  'currency.numeric_code_not_unique': {
+    message: 'Another currency, even if deactivated, already has this numeric code.',
+    hint: 'Check the number in the ISO 4217 standard.',
+  },
+  'currency.in_use': {
+    message: 'A country has this currency in its regional settings.',
+    hint: 'Remove it under “Regional settings” and deactivate it again.',
+  },
+  'currency.already_active': {
+    message: 'This currency was already active. Someone else changed it recently.',
+    reload: true,
+  },
+  'currency.already_inactive': {
+    message: 'This currency was already deactivated. Someone else changed it recently.',
+    reload: true,
+  },
   'service_category.code_not_unique': {
     message: 'This code already identifies another category. A code is never reused, even if it is inactive.',
     hint: 'Use a different code.',
@@ -1392,7 +1413,7 @@ export const EN_VALIDATION_DETAIL: Readonly<Record<ValidationDetailCode, Problem
   'validation.too_many_systems': { message: 'A business unit uses at most 20 systems at a time.', hint: 'Remove some.' },
   'validation.valid_to_required': { message: 'Enter the end date: the Group company role has an end date.' },
   'validation.valid_to_after_current_valid_to': { message: 'The termination date cannot be later than the current end date.' },
-  'validation.unknown_currency': { message: 'One of the currencies is no longer in the catalog or is repeated.', hint: 'Choose another currency.' },
+  'validation.unknown_currency': { message: 'One of the currencies is not active in the catalog or is repeated.', hint: 'Choose another currency.' },
   'validation.unknown_time_zone': { message: 'One of the time zones doesn’t exist or is repeated.', hint: 'Choose another time zone.' },
   'validation.unknown_locale': { message: 'The regional format isn’t valid.', hint: 'Enter the language and country, for example es-PE.' },
   'validation.origin_immutable': { message: 'The “From the suite” origin does not change, and a system does not become a suite system when edited.' },

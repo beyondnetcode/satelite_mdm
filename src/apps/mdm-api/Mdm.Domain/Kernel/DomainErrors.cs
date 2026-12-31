@@ -25,7 +25,7 @@ public static class DomainErrors
         // Configuración regional del país (D-070, RS-03 de API-MDM-006).
         public const string CurrenciesRequired = "validation.currencies_required";
 
-        /// <summary>Moneda que no es de ISO 4217, no está en el catálogo o se repite.</summary>
+        /// <summary>Moneda que no es de ISO 4217, no está activa en el catálogo o se repite.</summary>
         public const string UnknownCurrency = "validation.unknown_currency";
         public const string TimeZonesRequired = "validation.time_zones_required";
 

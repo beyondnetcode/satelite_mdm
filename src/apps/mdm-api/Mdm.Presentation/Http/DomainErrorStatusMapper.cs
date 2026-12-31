@@ -88,7 +88,7 @@ public static class DomainErrorStatusMapper
     /// <summary>Todos los códigos con fila propia en alguna tabla.</summary>
     internal static IEnumerable<string> Errors =>
         Specs.Keys.Concat(PartyErrorSpecs.All.Keys).Concat(GeographyErrorSpecs.All.Keys).Concat(LocationErrorSpecs.All.Keys)
-            .Concat(ExternalSystemErrorSpecs.All.Keys);
+            .Concat(ExternalSystemErrorSpecs.All.Keys).Concat(CurrencyErrorSpecs.All.Keys);
 
     /// <summary>Resuelve el código; <c>false</c> si es desconocido (el llamador responde 500 y lo registra).</summary>
     public static bool TryMap(string error, out ProblemSpec spec)
@@ -96,7 +96,7 @@ public static class DomainErrorStatusMapper
         ArgumentNullException.ThrowIfNull(error);
         if (Specs.TryGetValue(error, out spec) || PartyErrorSpecs.All.TryGetValue(error, out spec)
             || GeographyErrorSpecs.All.TryGetValue(error, out spec) || LocationErrorSpecs.All.TryGetValue(error, out spec)
-            || ExternalSystemErrorSpecs.All.TryGetValue(error, out spec))
+            || ExternalSystemErrorSpecs.All.TryGetValue(error, out spec) || CurrencyErrorSpecs.All.TryGetValue(error, out spec))
         {
             return true;
         }
@@ -117,7 +117,8 @@ public static class DomainErrorStatusMapper
         ArgumentNullException.ThrowIfNull(validationCode);
         return ValidationFields.GetValueOrDefault(validationCode) ?? PartyErrorSpecs.Fields.GetValueOrDefault(validationCode)
             ?? GeographyErrorSpecs.Fields.GetValueOrDefault(validationCode) ?? LocationErrorSpecs.Fields.GetValueOrDefault(validationCode)
-            ?? ExternalSystemErrorSpecs.Fields.GetValueOrDefault(validationCode, UnknownField);
+            ?? ExternalSystemErrorSpecs.Fields.GetValueOrDefault(validationCode)
+            ?? CurrencyErrorSpecs.Fields.GetValueOrDefault(validationCode, UnknownField);
     }
 
     private static ProblemSpec NotFound(string detail) => new(

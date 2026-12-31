@@ -1,13 +1,13 @@
 namespace Mdm.Application.Common;
 
 /// <summary>
-/// Una acción de escritura: qué se hizo, sobre qué, quién y por qué. Afecta a algo del tenant o, si es un
-/// dato de la plataforma, a un país (<see cref="CountryCode"/>); siempre a una de las dos.
+/// Una acción de escritura: qué se hizo, sobre qué, quién y por qué. Nombra lo afectado por su
+/// identificador o, si es la configuración regional de un país, por su código (<see cref="CountryCode"/>); siempre por uno de los dos.
 /// El tenant del llamante y el instante los sella la persistencia, no el llamador. Los asientos <c>tenant.*</c> y <c>branch.*</c> anteriores a
 /// D-095 son del modelo de organizaciones retirado; se conservan (ADR-0016).
 /// </summary>
 /// <param name="Action">Acción estable, p. ej. <c>party.suspended</c>.</param>
-/// <param name="OrganizationId">Socio de negocio (<c>party.*</c>, <c>establishment.*</c>), ubicación (<c>location.*</c>), sistema externo (<c>external_system.*</c>) o lote de importación (<c>geo.import.*</c>) afectados; en <c>*.republish_requested</c>, la propia republicación; o <c>null</c> si la acción es sobre un país.</param>
+/// <param name="OrganizationId">Socio de negocio (<c>party.*</c>, <c>establishment.*</c>), ubicación (<c>location.*</c>), sistema externo (<c>external_system.*</c>), moneda (<c>currency.*</c>) o lote de importación (<c>geo.import.*</c>) afectados; en <c>*.republish_requested</c>, la propia republicación; o <c>null</c> si la acción es sobre un país.</param>
 /// <param name="BranchId">En un socio, la parte afectada: identificador, rol, clasificación o sede; en una ubicación, su identificador; en <c>location.republish_requested</c>, el tenant, si es uno.</param>
 /// <param name="ActorId">Sujeto autenticado (<c>sub</c> del portador).</param>
 /// <param name="Reason">Motivo declarado por el usuario, si lo dio.</param>

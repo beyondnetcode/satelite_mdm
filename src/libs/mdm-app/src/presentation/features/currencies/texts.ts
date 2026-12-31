@@ -1,3 +1,4 @@
+import type { CurrencyField, CurrencyIssue } from '../../../domain/currency-form.ts';
 import { localized } from '@suite/ui';
 
 /** Microcopy de «Monedas» (D-068). */
@@ -17,6 +18,14 @@ export const CURRENCY_TEXTS = localized({
     none: 'No hay monedas activas.',
     noneAtAll: 'Aún no hay monedas.',
     hint: 'Activa «Mostrar inactivas» para ver también las que ya no se ofrecen.',
+    add: 'Nueva moneda',
+    onlyApprover: 'Solo quien administra la configuración regional puede cambiar las monedas.',
+    onlyPlatform: 'Las monedas son las mismas para todas las empresas de la suite y las cambia quien la opera.',
+    rowActions: 'Acciones',
+    moreActions: (name: string) => `Más acciones de la moneda ${name}`,
+    edit: 'Editar',
+    deactivate: 'Desactivar',
+    activate: 'Reactivar',
   },
   en: {
     title: 'Currencies',
@@ -33,5 +42,107 @@ export const CURRENCY_TEXTS = localized({
     none: 'There are no active currencies.',
     noneAtAll: 'There are no currencies yet.',
     hint: 'Turn on “Show inactive” to see the ones no longer offered as well.',
+    add: 'New currency',
+    onlyApprover: 'Only people who manage regional settings can change the currencies.',
+    onlyPlatform: 'Currencies are the same for every company in the suite, and whoever operates it changes them.',
+    rowActions: 'Actions',
+    moreActions: (name: string) => `More actions for currency ${name}`,
+    edit: 'Edit',
+    deactivate: 'Deactivate',
+    activate: 'Reactivate',
   },
 });
+
+/** Los diálogos de alta, edición, desactivar y reactivar (RS-05 a RS-08, G-729). */
+export const CURRENCY_DIALOG_TEXTS = localized({
+  es: {
+    createTitle: 'Nueva moneda',
+    editTitle: (name: string) => `Editar la moneda ${name}`,
+    create: 'Crear',
+    save: 'Guardar',
+    code: 'Código',
+    codeHelp: 'Las tres letras de la norma ISO 4217, por ejemplo GBP. No se puede cambiar después.',
+    codePreview: (code: string) => `Se guardará como ${code}. No se puede cambiar después.`,
+    codeFixed: (code: string) => `Código: ${code}. No se puede cambiar.`,
+    name: 'Nombre',
+    numericCode: 'Código numérico',
+    numericCodeHelp: 'Las tres cifras de la norma ISO 4217, con sus ceros: 826 o 032.',
+    minorUnits: 'Decimales',
+    minorUnitsHelp: 'Con ellos se escriben y se redondean los importes: 2 en el sol, 0 en el peso chileno.',
+    choose: 'Elige cuántos',
+    created: (code: string) => `Moneda ${code} creada.`,
+    saved: 'Cambios guardados.',
+    conflict: 'Otra persona cambió esta moneda mientras editabas. Tus cambios siguen aquí.',
+    toggleConflict: 'Otra persona cambió esta moneda mientras la veías.',
+    deactivateTitle: (name: string) => `¿Desactivar la moneda ${name}?`,
+    deactivateBody: 'Dejará de ofrecerse en la configuración regional de los países. No se borra, y podrás reactivarla.',
+    deactivateConfirm: 'Desactivar',
+    deactivated: (name: string) => `Moneda ${name} desactivada.`,
+    activateTitle: (name: string) => `¿Reactivar la moneda ${name}?`,
+    activateBody: 'Volverá a ofrecerse en la configuración regional de los países.',
+    activateConfirm: 'Reactivar',
+    activated: (name: string) => `Moneda ${name} reactivada.`,
+  },
+  en: {
+    createTitle: 'New currency',
+    editTitle: (name: string) => `Edit currency ${name}`,
+    create: 'Create',
+    save: 'Save',
+    code: 'Code',
+    codeHelp: 'The three letters of the ISO 4217 standard, for example GBP. It cannot be changed later.',
+    codePreview: (code: string) => `It will be saved as ${code}. It cannot be changed later.`,
+    codeFixed: (code: string) => `Code: ${code}. It cannot be changed.`,
+    name: 'Name',
+    numericCode: 'Numeric code',
+    numericCodeHelp: 'The three digits of the ISO 4217 standard, with their zeros: 826 or 032.',
+    minorUnits: 'Decimals',
+    minorUnitsHelp: 'Amounts are written and rounded with them: 2 for the sol, 0 for the Chilean peso.',
+    choose: 'Choose how many',
+    created: (code: string) => `Currency ${code} created.`,
+    saved: 'Changes saved.',
+    conflict: 'Someone else changed this currency while you were editing. Your changes are still here.',
+    toggleConflict: 'Someone else changed this currency while you were viewing it.',
+    deactivateTitle: (name: string) => `Deactivate currency ${name}?`,
+    deactivateBody: 'It will no longer be offered in the regional settings of the countries. It is not deleted, and you can reactivate it.',
+    deactivateConfirm: 'Deactivate',
+    deactivated: (name: string) => `Currency ${name} deactivated.`,
+    activateTitle: (name: string) => `Reactivate currency ${name}?`,
+    activateBody: 'It will be offered again in the regional settings of the countries.',
+    activateConfirm: 'Reactivate',
+    activated: (name: string) => `Currency ${name} reactivated.`,
+  },
+});
+
+const MESSAGES = localized<Readonly<Record<CurrencyField, Partial<Record<CurrencyIssue, string>>>>>({
+  es: {
+    code: {
+      required: 'Escribe el código.',
+      format: 'El código son tres letras sin tilde. Por ejemplo, GBP.',
+      taken: 'Ya existe una moneda con este código, aunque esté desactivada.',
+    },
+    name: { required: 'Escribe el nombre.', too_long: 'El nombre admite hasta 200 caracteres.' },
+    numericCode: {
+      required: 'Escribe el código numérico.',
+      format: 'El código numérico son tres cifras. Por ejemplo, 826.',
+      taken: 'Otra moneda, aunque esté desactivada, ya tiene este código numérico.',
+    },
+    minorUnits: { required: 'Elige cuántos decimales tiene.' },
+  },
+  en: {
+    code: {
+      required: 'Enter the code.',
+      format: 'The code is three unaccented letters. For example, GBP.',
+      taken: 'A currency with this code already exists, even if it is deactivated.',
+    },
+    name: { required: 'Enter the name.', too_long: 'The name allows up to 200 characters.' },
+    numericCode: {
+      required: 'Enter the numeric code.',
+      format: 'The numeric code is three digits. For example, 826.',
+      taken: 'Another currency, even if deactivated, already has this numeric code.',
+    },
+    minorUnits: { required: 'Choose how many decimals it has.' },
+  },
+});
+
+/** Qué falta en un campo y cómo corregirlo. */
+export const currencyFieldMessage = (field: CurrencyField, issue: CurrencyIssue): string => MESSAGES[field][issue] ?? MESSAGES[field].required ?? '';

@@ -71,6 +71,9 @@ public sealed class ErrorMappingTest
     [InlineData("validation.page_size_invalid", "pageSize")]
     [InlineData("validation.unknown_currency", "currencyCodes")]
     [InlineData("validation.unknown_time_zone", "timeZones")]
+    [InlineData("validation.currency_code_invalid", "code")]
+    [InlineData("validation.currency_numeric_code_invalid", "numericCode")]
+    [InlineData("validation.currency_minor_units_invalid", "minorUnits")]
     [InlineData("validation.unknown_locale", "formatLocale")]
     [InlineData("validation.regla_futura", "request")]
     public void El_campo_de_validacion_sale_de_una_tabla(string error, string field)

@@ -8,6 +8,7 @@ using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
+using Mdm.Domain.Regional;
 
 /// <summary>
 /// Convierte los conflictos de persistencia (excepciones de la unidad de trabajo) en códigos de
@@ -43,6 +44,8 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.LocationCode] = LocationErrors.CodeNotUnique,
         [DuplicateKeyConflictException.LocationIdentifier] = LocationErrors.IdentifierDuplicate,
         [DuplicateKeyConflictException.ExternalSystemCode] = ExternalSystemErrors.CodeDuplicate,
+        [DuplicateKeyConflictException.CurrencyCode] = CurrencyErrors.CodeNotUnique,
+        [DuplicateKeyConflictException.CurrencyNumericCode] = CurrencyErrors.NumericCodeNotUnique,
         [DuplicateKeyConflictException.GeoImportFile] = GeoImportErrors.DuplicateFile,
         [DuplicateKeyConflictException.PlaceName] = PlaceNameErrors.Duplicate,
         [DuplicateKeyConflictException.PostalZoneCode] = PostalZoneErrors.CodeDuplicate,
