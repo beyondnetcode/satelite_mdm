@@ -6,12 +6,12 @@ internal sealed class GeoPointValidator(ValueObject<GeoPoint> subject) : Abstrac
     public override void AddRules(RuleContext? context)
     {
         var point = Subject.GetValue();
-        if (Math.Abs(point.Latitude) > GeoPoint.MaxLatitude)
+        if (!GeoPoint.IsLatitude(point.Latitude))
         {
             AddBrokenRule(nameof(GeoPoint.Latitude), LocationErrors.Validation.LatitudeInvalid);
         }
 
-        if (Math.Abs(point.Longitude) > GeoPoint.MaxLongitude)
+        if (!GeoPoint.IsLongitude(point.Longitude))
         {
             AddBrokenRule(nameof(GeoPoint.Longitude), LocationErrors.Validation.LongitudeInvalid);
         }

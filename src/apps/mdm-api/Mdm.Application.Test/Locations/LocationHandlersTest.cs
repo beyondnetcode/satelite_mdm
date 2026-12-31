@@ -153,6 +153,7 @@ public sealed class LocationHandlersTest
         { Yard with { Point = Yard.Point! with { Precision = "Roof" } }, LocationErrors.Validation.PrecisionInvalid },
         { Yard with { Point = Yard.Point! with { Source = null } }, LocationErrors.Validation.PointSourceInvalid },
         { Yard with { Point = Yard.Point! with { CapturedAt = Now.AddHours(1) } }, LocationErrors.Validation.CapturedAtInvalid },
+        { Yard with { GeoPlaceId = null, Address = null, Point = null }, LocationErrors.Validation.PositionRequired },
     };
 
     [Theory]
@@ -166,9 +167,15 @@ public sealed class LocationHandlersTest
         IEnumerable<string> Errors(LocationIdentifierInput input) =>
             new AddLocationIdentifierCommandValidator(_clock.Object).Validate(new AddLocationIdentifierCommand(Guid.NewGuid(), 1, input)).Errors.Select(e => e.ErrorMessage);
 
-        Errors(new LocationIdentifierInput("X", null)).Should().Contain([LocationErrors.Validation.SchemeInvalid, PartyErrors.Validation.IdentifierValueRequired]);
+        Errors(new LocationIdentifierInput("X", null)).Should().Equal(LocationErrors.Validation.SchemeInvalid);
+        Errors(new LocationIdentifierInput("INTERNAL", " ")).Should().Equal(PartyErrors.Validation.IdentifierValueRequired);
+        Errors(new LocationIdentifierInput("INTERNAL", "1") { ValidTo = Today.AddDays(-1) }).Should().Equal(PartyErrors.Validation.ValidToBeforeValidFrom);
         Errors(new LocationIdentifierInput("ERP", "1", Guid.Empty)).Should().Equal(LocationErrors.Validation.ExternalSystemIdInvalid);
         Errors(new LocationIdentifierInput("GLN", "4006381333931")).Should().BeEmpty();
+
+        // Lo que ya solo comprobaba el dominio responde también antes de leer la base.
+        Errors(new LocationIdentifierInput("GLN", "4006381333932")).Should().Equal(LocationErrors.Validation.GlnInvalid);
+        Errors(new LocationIdentifierInput("ERP", "1")).Should().Equal(LocationErrors.Validation.ExternalSystemRequired);
     }
 
     public static TheoryData<ListLocationsQuery, string> InvalidLists => new()

@@ -9,6 +9,7 @@ using Mdm.Application.Locations.DTOs;
 using Mdm.Application.Parties;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Geography;
+using Mdm.Domain.Kernel.Validators;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
@@ -87,9 +88,9 @@ internal sealed class FindSimilarLocationsQueryHandler(ILocationReadStore store,
         var hasPoint = l.Latitude is not null || l.Longitude is not null;
         (bool Invalid, string Error)[] rules =
         [
-            (!PartyValidationRules.IsCountry(l.CountryCode), PartyErrors.Validation.CountryCodeInvalid),
-            (hasPoint && !GeoPointInputValidator.IsLatitude(l.Latitude), LocationErrors.Validation.LatitudeInvalid),
-            (hasPoint && !GeoPointInputValidator.IsLongitude(l.Longitude), LocationErrors.Validation.LongitudeInvalid),
+            (CountryForm.Check(l.CountryCode) is not null, PartyErrors.Validation.CountryCodeInvalid),
+            (hasPoint && (l.Latitude is not { } latitude || !GeoPoint.IsLatitude(latitude)), LocationErrors.Validation.LatitudeInvalid),
+            (hasPoint && (l.Longitude is not { } longitude || !GeoPoint.IsLongitude(longitude)), LocationErrors.Validation.LongitudeInvalid),
             (!hasPoint && l.Name is null && l.Line1 is null, LocationErrors.Validation.DuplicateFilterRequired),
         ];
         return Array.Find(rules, r => r.Invalid).Error;
@@ -149,7 +150,7 @@ internal sealed class ListLocationsQueryHandler(ILocationReadStore store, TimePr
         [
             (q.Status is not null && GeographyLiterals.Find<LocationStatus>(q.Status) is null, ApplicationErrors.Validation.StatusInvalid),
             (q.Search?.Trim().Length > SearchMaxLength, ApplicationErrors.Validation.SearchTooLong),
-            (q.CountryCode is not null && !PartyValidationRules.IsCountry(q.CountryCode), PartyErrors.Validation.CountryCodeInvalid),
+            (q.CountryCode is not null && CountryForm.Check(q.CountryCode) is not null, PartyErrors.Validation.CountryCodeInvalid),
             (q.Scheme is null != q.IdentifierValue is null, LocationErrors.Validation.IdentifierFilterIncomplete),
             (q.Scheme is not null && !LocationSchemes.All.Contains(q.Scheme), LocationErrors.Validation.SchemeInvalid),
         ];
