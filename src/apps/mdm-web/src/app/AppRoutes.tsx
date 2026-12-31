@@ -109,7 +109,8 @@ function AccessUnavailable() {
 
 /**
  * Rutas de MDM autónomo (D-051): `/sign-in` es el inicio de sesión propio y `/mdm/*` es MDM. Las URLs de MDM son
- * las mismas que dentro de la Shell, para que un enlace funcione en los dos sitios. Las dos de acceso en español (D-103) se conservan: el gateway aún envía a `/mdm/acceso`.
+ * las mismas que dentro de la Shell, para que un enlace funcione en los dos sitios. Las dos de acceso en español (D-103) se conservan
+ * mientras se usen: un gateway anterior a D-103 de `satelite_ssm` envía a `/mdm/acceso`.
  */
 export function AppRoutes() {
   return (

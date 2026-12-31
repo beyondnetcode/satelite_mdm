@@ -87,8 +87,8 @@ describe('inquilinos con mdm-api', () => {
   });
 
   it.each(['/mdm/tenants', own])('ofrece administrarlos en la suite solo a quien puede (%s)', async (path) => {
-    const allowed = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path, tenantAdminUrl: '/studio/plataforma/tenants' });
-    expect(await screen.findByRole('link', { name: 'Administrar en la suite' })).toHaveAttribute('href', '/studio/plataforma/tenants');
+    const allowed = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path, tenantAdminUrl: '/studio/platform/tenants' });
+    expect(await screen.findByRole('link', { name: 'Administrar en la suite' })).toHaveAttribute('href', '/studio/platform/tenants');
     allowed.unmount();
     open(path);
     await screen.findByText(path === own ? 'Doukast Perú' : 'Acme');
