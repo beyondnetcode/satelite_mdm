@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text;
 using FluentAssertions;
 using Mdm.Application.Geography.Imports;
+using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 
 /// <summary>Leer la publicación UN/LOCODE y compararla con lo que MDM ya tiene.</summary>
@@ -66,6 +67,15 @@ public sealed class UnLocodeImportTest
 
         lines[0].Should().Match<UnLocodeLine>(l => l.Port == null && l.Error!.Contains(reason));
         lines[1].Port!.Code.Should().Be("PEPAI");
+    }
+
+    [Fact]
+    public void Un_lugar_que_unece_va_a_retirar_se_carga_con_el_estado_que_no_sirve_en_documentos()
+    {
+        var port = Read("X,BR,CXF,Capixaba FPSO,Capixaba FPSO,ES,RL,1-------,0907,,,\n").Lines[0].Port!;
+
+        port.Status.Should().Be("XX");
+        UnLocode.IsUsableInTradeDocuments(PlaceStatus.Active, UneceStatus.Xx, port.Functions).Should().BeFalse();
     }
 
     [Fact]

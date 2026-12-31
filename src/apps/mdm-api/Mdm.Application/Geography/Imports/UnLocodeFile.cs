@@ -167,6 +167,12 @@ public static partial class UnLocodeFile
             return new UnLocodeLine(number, null, null, "El código no tiene la forma de un UN/LOCODE.");
         }
 
+        // UNECE anuncia en «Change», y no en el estado, el código que retirará: hasta entonces no sirve en documentos (RN-GEO-08).
+        if (change == "X")
+        {
+            fields[6] = UneceStatus.Xx.Name;
+        }
+
         var error = CheckRow(fields);
         return new UnLocodeLine(number, code, error is null ? ToPort(code, fields) : null, error);
     }
