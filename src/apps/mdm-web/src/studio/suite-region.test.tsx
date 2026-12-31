@@ -13,9 +13,10 @@ afterEach(() => {
 });
 
 describe('fetchSuiteRegion', () => {
-  it('lee el país del tenant en el origen de la suite, sin decir qué tenant es', async () => {
+  it('lee el país y la zona horaria del tenant en el origen de la suite, sin decir qué tenant es', async () => {
     const fetcher = vi.fn<typeof fetch>(reply({ region: CHILE }));
-    expect(await fetchSuiteRegion(fetcher)).toEqual({ countryCode: 'CL' });
+    expect(await fetchSuiteRegion(fetcher)).toEqual({ countryCode: 'CL', timeZone: 'America/Santiago' });
+    expect(await fetchSuiteRegion(reply({ region: { countryCode: 'CL', timeZone: 7 } }))).toEqual({ countryCode: 'CL' });
     expect(fetcher).toHaveBeenCalledWith(SUITE_REGION, expect.objectContaining({ credentials: 'same-origin' }));
   });
 

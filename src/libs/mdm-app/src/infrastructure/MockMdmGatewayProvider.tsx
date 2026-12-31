@@ -1,10 +1,10 @@
 import { withResponseValidation, type MdmGateway } from '@mdm/contracts';
-import { MdmMockTenantStores, MockMdmGateway, type MdmMockStore, type MdmSimulationMode } from '@mdm/mock';
+import { MdmMockTenantStores, MockMdmGateway, systemClockIn, type MdmMockStore, type MdmSimulationMode } from '@mdm/mock';
 import type { NetworkMode } from '@suite/contracts';
 import { createContext, use, useCallback, useEffect, useMemo, useRef } from 'react';
 import { readBook } from '../application/data-connections.ts';
 import { demoEdgeAddress, publishToDemoEdge } from '../application/demo-edge-client.ts';
-import { useTenantCountry } from '../application/tenant-region.ts';
+import { useTenantCountry, useTenantTimeZone } from '../application/tenant-region.ts';
 import { DemoEdgeGatewayContext, MdmGatewayContext } from '../application/gateway-context.ts';
 import { useMdmSession } from '../application/session-context.ts';
 import type { MdmGatewayProviderProps } from './MdmGatewayProvider.tsx';
@@ -75,12 +75,14 @@ export function MockMdmGatewayProvider({ children, settings, actor, scope }: Mdm
   const decorate = testData?.decorateGateway;
   // El mock aplica la matriz supuesta y responde `403` como lo hará el servidor (SU-MDM-02).
   const { role } = useMdmSession();
-  const forDemoEdge = useMemo(() => new MockMdmGateway({ store, scope }), [store, scope]);
+  const timeZone = useTenantTimeZone();
+  const clock = useMemo(() => systemClockIn(timeZone), [timeZone]);
+  const forDemoEdge = useMemo(() => new MockMdmGateway({ store, scope, clock }), [store, scope, clock]);
   const onWrite = useWritesToDemoEdge(forDemoEdge, scope);
   const value = useMemo(() => {
-    const mock = new MockMdmGateway({ onWrite, store, latencyMs: settings.latencyMs, mode: simulationOf(settings.mode), actor, role, scope });
+    const mock = new MockMdmGateway({ onWrite, store, latencyMs: settings.latencyMs, mode: simulationOf(settings.mode), actor, role, scope, clock });
     return withResponseValidation(decorate === undefined ? mock : decorate(withOwnMethods(mock)));
-  }, [store, decorate, settings.latencyMs, settings.mode, actor, role, scope, onWrite]);
+  }, [store, decorate, settings.latencyMs, settings.mode, actor, role, scope, onWrite, clock]);
   return (
     <MdmGatewayContext value={value}>
       <DemoEdgeGatewayContext value={forDemoEdge}>{children}</DemoEdgeGatewayContext>

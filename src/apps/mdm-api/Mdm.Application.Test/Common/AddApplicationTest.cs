@@ -31,6 +31,7 @@ public sealed class AddApplicationTest
         services.AddSingleton(new Mock<IUnitOfWork>().Object);
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(currentUser.Object);
+        services.AddSingleton(new Mock<ITenantTimeZoneReader>().Object);
         services.AddSingleton(new Mock<IAuditTrail>().Object);
         services.AddApplication();
         return services.BuildServiceProvider(validateScopes: true);

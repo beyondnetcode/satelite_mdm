@@ -7,7 +7,7 @@ import { attemptWrite, useLoadedVersion } from '../../../../application/party-wr
 import { logisticsQueries } from '../../../../application/logistics-queries.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import {
   FILLING_SITE_FIELDS,
   dangerousGoodsFlagChange,
@@ -142,7 +142,7 @@ function FillingSiteForm({ party, cache, onClose, establishment, mode, kinds, si
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const saved = useRef(false);
-  const today = limaToday();
+  const today = useToday();
   const takenCodes = editing === null ? new Set(siblings.map((site) => site.code)) : null;
   const kindOptions = kinds.filter((kind) => kind.isActive || kind.code === editing?.kindCode).map((kind) => ({ id: kind.code, name: kind.name }));
   const inactiveKind = kinds.some((kind) => kind.code === draft.kindCode && !kind.isActive);

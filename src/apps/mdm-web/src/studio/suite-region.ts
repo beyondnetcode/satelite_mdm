@@ -15,8 +15,9 @@ export async function fetchSuiteRegion(fetcher: typeof fetch = globalThis.fetch)
     if (!response.ok) return null;
     const body: unknown = await response.json();
     const region = isObject(body) && isObject(body.region) ? body.region : null;
-    const countryCode = region?.countryCode;
-    return typeof countryCode === 'string' && /^[A-Z]{2}$/.test(countryCode) ? { countryCode } : null;
+    const { countryCode, timeZone } = region ?? {};
+    if (typeof countryCode !== 'string' || !/^[A-Z]{2}$/.test(countryCode)) return null;
+    return typeof timeZone === 'string' ? { countryCode, timeZone } : { countryCode };
   } catch {
     return null;
   }

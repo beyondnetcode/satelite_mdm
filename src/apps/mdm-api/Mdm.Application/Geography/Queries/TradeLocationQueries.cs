@@ -55,7 +55,7 @@ public static class TradeLocationErrors
     public const string OriginInvalid = "validation.trade_origin_invalid";
 }
 
-internal sealed partial class SearchTradeLocationsQueryHandler(ITradeLocationReadStore store, TimeProvider clock)
+internal sealed partial class SearchTradeLocationsQueryHandler(ITradeLocationReadStore store, BusinessClock clock)
     : IQueryHandler<SearchTradeLocationsQuery, CursorPage<PlaceSummaryDto>>
 {
     private const int MinText = 3;
@@ -78,7 +78,7 @@ internal sealed partial class SearchTradeLocationsQueryHandler(ITradeLocationRea
             return Result<CursorPage<PlaceSummaryDto>>.Failure(PartyListErrors.CursorInvalid);
         }
 
-        var filter = new TradeLocationFilter(request.AsOf ?? BusinessClock.Today(clock))
+        var filter = new TradeLocationFilter(request.AsOf ?? clock.Today)
         {
             CountryCode = request.CountryCode,
             CodePrefix = request.UnLocode,
@@ -122,12 +122,12 @@ internal sealed partial class SearchTradeLocationsQueryHandler(ITradeLocationRea
     }
 }
 
-internal sealed class GetTradeLocationQueryHandler(IPlaceReadStore places, TimeProvider clock) : IQueryHandler<GetTradeLocationQuery, PlaceDto>
+internal sealed class GetTradeLocationQueryHandler(IPlaceReadStore places, BusinessClock clock) : IQueryHandler<GetTradeLocationQuery, PlaceDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlaceDto>> Handle(GetTradeLocationQuery request, CancellationToken cancellationToken)
     {
-        var place = await places.GetAsync(new PlaceLookup(request.Id, BusinessClock.Today(clock), Full: false), cancellationToken).ConfigureAwait(false);
+        var place = await places.GetAsync(new PlaceLookup(request.Id, clock.Today, Full: false), cancellationToken).ConfigureAwait(false);
         if (place is null)
         {
             return Result<PlaceDto>.Failure(DomainErrors.Geography.PlaceNotFound);
@@ -137,7 +137,7 @@ internal sealed class GetTradeLocationQueryHandler(IPlaceReadStore places, TimeP
     }
 }
 
-internal sealed class GetTradeLocationByCodeQueryHandler(ITradeLocationReadStore store, IPlaceReadStore places, TimeProvider clock)
+internal sealed class GetTradeLocationByCodeQueryHandler(ITradeLocationReadStore store, IPlaceReadStore places, BusinessClock clock)
     : IQueryHandler<GetTradeLocationByCodeQuery, PlaceDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
@@ -145,7 +145,7 @@ internal sealed class GetTradeLocationByCodeQueryHandler(ITradeLocationReadStore
     {
         var id = await store.FindByCodeAsync(GeographyText.NormalizeCode(request.UnLocode), cancellationToken).ConfigureAwait(false);
         var place = id is { } found
-            ? await places.GetAsync(new PlaceLookup(found, BusinessClock.Today(clock), Full: false), cancellationToken).ConfigureAwait(false)
+            ? await places.GetAsync(new PlaceLookup(found, clock.Today, Full: false), cancellationToken).ConfigureAwait(false)
             : null;
         return place is null ? Result<PlaceDto>.Failure(DomainErrors.Geography.PlaceNotFound) : Result<PlaceDto>.Success(place);
     }

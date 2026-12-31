@@ -1,15 +1,10 @@
+import { civilDateIn } from '@mdm/contracts';
+
 /**
- * Fechas del mock. «Vigente» se calcula contra la fecha de hoy en `America/Lima` (UTC-5 sin horario de verano;
- * supuesto G-575) y las vigencias son intervalos cerrados `[desde, hasta]` con `hasta` nulo indefinido.
+ * Fechas del mock. «Vigente» se calcula contra la fecha de hoy en la zona horaria del tenant (G-731), como `mdm-api`, y las vigencias son intervalos cerrados `[desde, hasta]` con `hasta` nulo indefinido.
  */
 
-const LIMA_OFFSET_MS = 5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** Fecha civil de Lima (`aaaa-mm-dd`) del instante dado. */
-export function limaDate(epochMs: number): string {
-  return new Date(epochMs - LIMA_OFFSET_MS).toISOString().slice(0, 10);
-}
 
 /** Instante con milisegundos y desfase explícito, como el contrato (`2026-10-24T15:04:05.123+00:00`). */
 export function isoInstant(epochMs: number): string {
@@ -30,16 +25,16 @@ export function overlaps(a: { readonly from: string; readonly to: string | null 
   return (b.to === null || a.from <= b.to) && (a.to === null || b.from <= a.to);
 }
 
-/** Reloj del mock: la fecha de Lima y el instante de cada escritura. Inyectable para las pruebas. */
+/** Reloj del mock: la fecha de hoy y el instante de cada escritura. Inyectable para las pruebas. */
 export interface MockClock {
   readonly today: () => string;
   readonly now: () => string;
 }
 
-export const systemClock: MockClock = {
-  today: () => limaDate(Date.now()),
-  now: () => isoInstant(Date.now()),
-};
+/** Reloj real con el día de esa zona; `null`, la de omisión. */
+export function systemClockIn(timeZone: string | null): MockClock {
+  return { today: () => civilDateIn(timeZone), now: () => isoInstant(Date.now()) };
+}
 
 /** Reloj fijo: los datos y las pruebas no cambian con el día. */
 export function fixedClock(today: string): MockClock {

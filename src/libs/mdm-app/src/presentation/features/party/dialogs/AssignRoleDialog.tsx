@@ -7,7 +7,7 @@ import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { assignableRoleTypes, mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import {
   ROLE_DRAFT_FIELDS,
   emptyRoleDraft,
@@ -113,7 +113,7 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
   const snackbar = useSnackbar();
   const formId = useId();
   const loaded = useLoadedVersion(party.version, cache);
-  const today = limaToday();
+  const today = useToday();
   const [initial] = useState(() => emptyRoleDraft(today));
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});

@@ -165,12 +165,12 @@ public sealed class GeoImportHandlersTest
     [Theory]
     [MemberData(nameof(BusquedasNoAdmitidas))]
     public async Task Buscar_puertos_exige_un_filtro_que_acote(SearchTradeLocationsQuery query, string error) =>
-        (await new SearchTradeLocationsQueryHandler(_ports.Object, TimeProvider.System).Handle(query, Ct)).Error.Should().Be(error);
+        (await new SearchTradeLocationsQueryHandler(_ports.Object, new(TimeProvider.System)).Handle(query, Ct)).Error.Should().Be(error);
 
     [Fact]
     public async Task El_cursor_de_puertos_solo_vale_con_los_mismos_filtros()
     {
-        var handler = new SearchTradeLocationsQueryHandler(_ports.Object, TimeProvider.System);
+        var handler = new SearchTradeLocationsQueryHandler(_ports.Object, new(TimeProvider.System));
         _ports.Setup(p => p.SearchAsync(It.IsAny<TradeLocationFilter>(), It.IsAny<StoreSlice<PlacePosition>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PlaceRows([], new PlacePosition("PECLL", Id), null));
         var query = new SearchTradeLocationsQuery { CountryCode = "PE", Functions = ["SEAPORT"] };

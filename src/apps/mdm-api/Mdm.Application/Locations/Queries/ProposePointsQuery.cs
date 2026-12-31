@@ -37,7 +37,7 @@ internal sealed class ProposePointsQueryValidator : AbstractValidator<ProposePoi
 }
 
 #pragma warning disable S107 // Dependencias inyectadas: proveedor, licencia, territorio y reloj.
-internal sealed class ProposePointsQueryHandler(IGeocoder geocoder, ILocationReadStore store, IAddressReadStore addresses, TimeProvider clock)
+internal sealed class ProposePointsQueryHandler(IGeocoder geocoder, ILocationReadStore store, IAddressReadStore addresses, BusinessClock clock)
 #pragma warning restore S107
     : IQueryHandler<ProposePointsQuery, PointProposalsDto>
 {
@@ -52,7 +52,7 @@ internal sealed class ProposePointsQueryHandler(IGeocoder geocoder, ILocationRea
         }
 
         var country = request.CountryCode!;
-        var geography = await addresses.DescribeAsync(new AddressLookup(country, request.GeoPlaceId, BusinessClock.Today(clock)), cancellationToken).ConfigureAwait(false);
+        var geography = await addresses.DescribeAsync(new AddressLookup(country, request.GeoPlaceId, clock.Today), cancellationToken).ConfigureAwait(false);
         if (CheckPlace(request, geography) is { } error)
         {
             return Result<PointProposalsDto>.Failure(error);

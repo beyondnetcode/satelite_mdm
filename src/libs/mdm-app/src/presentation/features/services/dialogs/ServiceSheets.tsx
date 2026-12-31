@@ -6,8 +6,7 @@ import { mdmQueries } from '../../../../application/queries.ts';
 import type { ServiceCache } from '../../../../application/service-queries.ts';
 import { useServiceGateway } from '../../../../application/service-queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
-import { useTenantCountry } from '../../../../application/tenant-region.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useTenantCountry, useToday } from '../../../../application/tenant-region.ts';
 import {
   descriptiveDraftOf,
   emptyTreatment,
@@ -152,7 +151,8 @@ export function AddTreatmentSheet({ service, usage, cache, catalogs, onClose }: 
   const { gateway } = useServiceGateway();
   const formId = useId();
   const tenantCountry = useTenantCountry();
-  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(tenantCountry, limaToday()));
+  const today = useToday();
+  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(tenantCountry, today));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const submit = useSheetSubmit({
     operation: 'S-18',
@@ -196,7 +196,8 @@ export function AddUsageSheet({ service, cache, catalogs, onClose }: SheetBase) 
   const live = service.status === 'Active' || service.status === 'Blocked';
   const [supplierRole, setSupplierRole] = useState('');
   const tenantCountry = useTenantCountry();
-  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(tenantCountry, live ? limaToday() : ''));
+  const today = useToday();
+  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(tenantCountry, live ? today : ''));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const submit = useSheetSubmit({
     operation: 'S-13',

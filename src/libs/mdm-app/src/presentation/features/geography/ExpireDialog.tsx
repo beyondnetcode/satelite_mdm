@@ -1,7 +1,7 @@
 import type { EndValidityRequest } from '@mdm/contracts';
 import { DateField, TextAreaField } from '@suite/ui';
 import { useId, useState } from 'react';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { REASON_MAX } from '../../../domain/place-edit-form.ts';
 import { ConfirmDialog } from '../../common/dialogs/ConfirmDialog.tsx';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
@@ -25,7 +25,8 @@ interface Props {
 /** Vencer algo que no se borra (un nombre, una zona postal): «Vence el», hoy si se deja vacío, y motivo opcional. */
 export function ExpireDialog({ title, body, operation, validFrom, write, onSaved, onReload, onClose, context }: Props) {
   const dateId = useId();
-  const [validTo, setValidTo] = useState(() => limaToday());
+  const today = useToday();
+  const [validTo, setValidTo] = useState(() => today);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
   const submit = useGeoWrite({

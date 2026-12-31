@@ -17,8 +17,8 @@ using Mdm.Application.Parties;
 public static class DependencyInjection
 {
     /// <summary>
-    /// MediatR (handlers del ensamblado), validadores de FluentValidation y el
-    /// <see cref="ValidationBehavior{TRequest, TResponse}"/> como primer paso del pipeline. Los puertos
+    /// MediatR (handlers del ensamblado), validadores de FluentValidation y el pipeline: el día del tenant
+    /// (<see cref="TenantDayBehavior{TRequest, TResponse}"/>) y después <see cref="ValidationBehavior{TRequest, TResponse}"/>. Los puertos
     /// (los repositorios y almacenes de lectura, <c>IUnitOfWork</c>, <c>IAuditTrail</c>, <c>ICurrentUser</c>, <c>ITenantContext</c>) los
     /// registran Infrastructure y Presentation.
     /// </summary>
@@ -29,9 +29,11 @@ public static class DependencyInjection
         services.AddMediatR(cfg =>
         {
             cfg.RegisterServicesFromAssembly(ApplicationAssembly.Reference);
+            cfg.AddOpenBehavior(typeof(TenantDayBehavior<,>));
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
         services.AddValidatorsFromAssembly(ApplicationAssembly.Reference, includeInternalTypes: true);
+        services.AddScoped<BusinessClock>();
         services.AddScoped<RequestAudit>();
         services.AddScoped<PartyWriter>();
         services.AddScoped<LocationWriter>();

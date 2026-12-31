@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.37.2
+  version: 0.38.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,9 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.38.0 (cambia el servidor; D-099, G-731, 2026-12-31): «hoy» es el día en la zona horaria que el tenant eligió en la suite, no el de Lima. Afecta a
+    lo vigente y a las fechas por omisión. Sin región elegida, sigue siendo America/Lima. Ningún campo cambia.
 
     0.37.2 (aditiva; D-095, 2026-12-30): P-02 puede responder 429 request.too_many_requests con Retry-After. Las altas de socios y de ubicaciones comparten un cupo por
     minuto, sujeto y tenant.
@@ -324,7 +327,7 @@ paths:
           in: query
           description: |
             Fecha a la que se evalúa la vigencia de roles e identificadores (filtro roleTypeCode,
-            currentRoleTypeCodes, primaryIdentifier e isCurrent). Por defecto, hoy en America/Lima (G-575).
+            currentRoleTypeCodes, primaryIdentifier e isCurrent). Por defecto, hoy en la zona horaria del tenant (G-731).
             Mismo nombre y semántica que en API-MDM-003 (0.3.0).
           schema: { type: string, format: date }
         - name: updatedSince
@@ -1806,7 +1809,7 @@ paths:
           schema: { $ref: '#/components/schemas/BusinessUnitStatusFilter' }
         - name: asOf
           in: query
-          description: Fecha de consulta; por omisión, hoy en America/Lima (G-575).
+          description: Fecha de consulta; por omisión, hoy en la zona horaria del tenant (G-731).
           schema: { type: string, format: date }
         - $ref: '#/components/parameters/IfNoneMatch'
       responses:
@@ -2558,7 +2561,7 @@ paths:
       description: |
         Contrasta las reglas **propuestas** (`allowedPartyTypes` y `requiresFiscalIdentifier`; lo omitido es el valor
         actual del tipo) con las Parties vivas (`Active` o `Suspended`) que tienen un rol **vigente** del tipo hoy
-        (hora de Lima) y devuelve cuántas dejarían de cumplir `INV-PTY-06`: porque el tipo de Party ya no se admite
+        (en la zona horaria del tenant) y devuelve cuántas dejarían de cumplir `INV-PTY-06`: porque el tipo de Party ya no se admite
         o porque pasa a exigirse un identificador fiscal vigente y no lo tienen. No cambia nada ni bloquea: sirve a
         la confirmación de C-06. `partyCount` y `affectedCount` son del tipo entero; `items` son las afectadas, por
         cursor y ordenadas por `(code, partyId)`, con el motivo en `reasons`. Un código inexistente es
@@ -3999,7 +4002,7 @@ components:
         validTo:
           type: string
           format: date
-          description: Por defecto, hoy (America/Lima, supuesto G-575).
+          description: Por defecto, hoy en la zona horaria del tenant (G-731).
         reason: { $ref: '#/components/schemas/Reason' }
 
     IdentifierInput:
@@ -4348,7 +4351,7 @@ components:
       properties:
         kindCode: { $ref: '#/components/schemas/CatalogCode' }
         name: { type: string, minLength: 1, maxLength: 200 }
-        validFrom: { type: [string, 'null'], format: date, description: 'Ausente o null, hoy (America/Lima).' }
+        validFrom: { type: [string, 'null'], format: date, description: 'Ausente o null, hoy en la zona horaria del tenant.' }
         validTo: { type: [string, 'null'], format: date }
         location:
           oneOf:

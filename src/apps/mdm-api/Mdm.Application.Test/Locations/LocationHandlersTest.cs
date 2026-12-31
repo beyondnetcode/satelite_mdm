@@ -47,7 +47,7 @@ public sealed class LocationHandlersTest
         _locations.Setup(l => l.GetCatalogsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new LocationCatalogs(new HashSet<string> { "CONTAINER_YARD" }, new HashSet<string> { "PE" }));
         _locations.Setup(l => l.ChainOfAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
-        _writer = new LocationWriter(_locations.Object, addresses.Object, _unitOfWork.Object, new RequestAudit(_user.Object, trail.Object), _clock.Object);
+        _writer = new LocationWriter(_locations.Object, addresses.Object, _unitOfWork.Object, new RequestAudit(_user.Object, trail.Object), new(_clock.Object));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -157,13 +157,13 @@ public sealed class LocationHandlersTest
     [Theory]
     [MemberData(nameof(InvalidInputs), DisableDiscoveryEnumeration = true)]
     public void Cada_dato_con_mala_forma_tiene_su_codigo(LocationInput input, string error) =>
-        new RegisterLocationCommandValidator(_clock.Object).Validate(new RegisterLocationCommand("X", input)).Errors.Select(e => e.ErrorMessage).Should().Contain(error);
+        new RegisterLocationCommandValidator(new(_clock.Object)).Validate(new RegisterLocationCommand("X", input)).Errors.Select(e => e.ErrorMessage).Should().Contain(error);
 
     [Fact]
     public void Un_identificador_exige_esquema_conocido_y_valor()
     {
         IEnumerable<string> Errors(LocationIdentifierInput input) =>
-            new AddLocationIdentifierCommandValidator(_clock.Object).Validate(new AddLocationIdentifierCommand(Guid.NewGuid(), 1, input)).Errors.Select(e => e.ErrorMessage);
+            new AddLocationIdentifierCommandValidator(new(_clock.Object)).Validate(new AddLocationIdentifierCommand(Guid.NewGuid(), 1, input)).Errors.Select(e => e.ErrorMessage);
 
         Errors(new LocationIdentifierInput("X", null)).Should().Equal(LocationErrors.Validation.SchemeInvalid);
         Errors(new LocationIdentifierInput("INTERNAL", " ")).Should().Equal(PartyErrors.Validation.IdentifierValueRequired);
@@ -192,7 +192,7 @@ public sealed class LocationHandlersTest
     [MemberData(nameof(InvalidLists), DisableDiscoveryEnumeration = true)]
     public async Task Un_listado_con_filtros_invalidos_no_llega_a_la_base(ListLocationsQuery query, string error)
     {
-        (await new ListLocationsQueryHandler(_store.Object, _clock.Object).Handle(query, Ct)).Error.Should().Be(error);
+        (await new ListLocationsQueryHandler(_store.Object, new(_clock.Object)).Handle(query, Ct)).Error.Should().Be(error);
         _store.VerifyNoOtherCalls();
     }
 
@@ -201,7 +201,7 @@ public sealed class LocationHandlersTest
     {
         var last = new LocationPosition("A", Guid.NewGuid());
         _store.Setup(s => s.ListAsync(It.IsAny<LocationFilter>(), It.IsAny<LocationWindow>(), It.IsAny<CancellationToken>())).ReturnsAsync(new LocationRows([], last));
-        var handler = new ListLocationsQueryHandler(_store.Object, _clock.Object);
+        var handler = new ListLocationsQueryHandler(_store.Object, new(_clock.Object));
         var query = new ListLocationsQuery { CountryCode = "PE" };
 
         var cursor = (await handler.Handle(query, Ct)).Value.NextCursor;
@@ -214,7 +214,7 @@ public sealed class LocationHandlersTest
     [Fact]
     public async Task Buscar_parecidas_pide_pais_y_algo_con_que_comparar()
     {
-        var handler = new FindSimilarLocationsQueryHandler(_store.Object, _clock.Object);
+        var handler = new FindSimilarLocationsQueryHandler(_store.Object, new(_clock.Object));
         async Task<string> ErrorOf(LocationLikeness likeness) => (await handler.Handle(new FindSimilarLocationsQuery(likeness), Ct)).Error;
 
         (await ErrorOf(new LocationLikeness("") { Name = "x" })).Should().Be(PartyErrors.Validation.CountryCodeInvalid);
@@ -229,7 +229,7 @@ public sealed class LocationHandlersTest
         _store.Setup(s => s.ListTypesAsync(It.IsAny<CancellationToken>())).ReturnsAsync([new LocationTypeDto("A", "A", true), new LocationTypeDto("B", "B", false)]);
         var types = new ListLocationTypesQueryHandler(_store.Object);
 
-        (await new GetLocationQueryHandler(_store.Object, _clock.Object).Handle(new GetLocationQuery(Guid.NewGuid()), Ct)).Error.Should().Be(LocationErrors.NotFound);
+        (await new GetLocationQueryHandler(_store.Object, new(_clock.Object)).Handle(new GetLocationQuery(Guid.NewGuid()), Ct)).Error.Should().Be(LocationErrors.NotFound);
         (await new ListLocationUsesQueryHandler(_store.Object).Handle(new ListLocationUsesQuery(Guid.NewGuid()), Ct)).Error.Should().Be(LocationErrors.NotFound);
         (await types.Handle(new ListLocationTypesQuery(false), Ct)).Value.Should().ContainSingle();
         (await types.Handle(new ListLocationTypesQuery(true), Ct)).Value.Should().HaveCount(2);

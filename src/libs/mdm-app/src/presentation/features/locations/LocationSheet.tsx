@@ -9,8 +9,8 @@ import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLadder } from '../../../application/place-ladder.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { siteLocationQueries, type SiteLocationCache } from '../../../application/site-location-queries.ts';
-import { useTenantCountry } from '../../../application/tenant-region.ts';
-import { limaToday, type FieldIssue } from '../../../domain/field-rules.ts';
+import { useTenantCountry, useToday } from '../../../application/tenant-region.ts';
+import { type FieldIssue } from '../../../domain/field-rules.ts';
 import {
   LOCATION_FIELDS,
   draftFromLocation,
@@ -222,7 +222,7 @@ function LocationForm({ item, cache, onClose, onShow, ancestorIds, types }: Form
   const snackbar = useSnackbar();
   const tenantCountry = useTenantCountry();
   const saved = useRef(false);
-  const today = limaToday();
+  const today = useToday();
   const loaded = useLoadedItem<SiteLocation>(item?.version ?? 0, () => (item === null ? Promise.resolve(null) : cache.reload(item.id)));
   const rulesFor = (countryHasLadder: boolean) => ({ creating: item === null, countryHasLadder, hadAddress: item !== null && item.address !== null });
   const messagesOf = (draft: LocationDraft, hasLadder: boolean) => fieldMessages(LOCATION_FIELDS, validateLocationDraft(draft, rulesFor(hasLadder), today), locationFieldMessage);

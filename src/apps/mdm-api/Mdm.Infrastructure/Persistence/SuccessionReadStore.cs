@@ -13,7 +13,7 @@ namespace Mdm.Infrastructure.Persistence;
 /// Lectura de las sucesiones, sin rastreo. Las direcciones afectadas salen de las sedes y las ubicaciones que apuntan a un lugar que cambia: el
 /// filtro global las acota al tenant de la petición. Una que ya se corrigió deja de salir.
 /// </summary>
-internal sealed class SuccessionReadStore(MdmDbContext dbContext, TimeProvider clock) : ISuccessionReadStore
+internal sealed class SuccessionReadStore(MdmDbContext dbContext, BusinessClock clock) : ISuccessionReadStore
 {
     private static readonly string[] IgnoredFilters = [MdmDbContext.TenantFilter];
     private static readonly byte Predecessor = (byte)ParticipantRole.Predecessor.Id;
@@ -61,7 +61,7 @@ internal sealed class SuccessionReadStore(MdmDbContext dbContext, TimeProvider c
 
         var ids = row.Participants.Select(p => p.GeoPlaceId).ToArray();
         var places = await dbContext.GeoPlaces.AsNoTracking().Where(p => ids.Contains(p.Id)).ToListAsync(ct).ConfigureAwait(false);
-        var tree = await PlaceTree.LoadAsync(dbContext, places, BusinessClock.Today(clock), ct).ConfigureAwait(false);
+        var tree = await PlaceTree.LoadAsync(dbContext, places, clock.Today, ct).ConfigureAwait(false);
         var refs = places.ToDictionary(p => p.Id, p => tree.NodeOf(p).Self);
         return new SuccessionDto(ToSummary(row, await Affected().CountAsync(a => a.SuccessionId == id, ct).ConfigureAwait(false)))
         {

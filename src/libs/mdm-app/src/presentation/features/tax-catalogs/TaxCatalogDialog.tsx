@@ -4,7 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useLoadedTaxCatalogRow, type LoadedTaxCatalogRow, type TaxCatalogCache } from '../../../application/tax-catalog-queries.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import {
   TAX_CATALOG_NAME_UI_MAX,
   draftFromRow,
@@ -149,6 +149,7 @@ function TaxCatalogForm({ kind, row, countryCode, takenCodes, cache, onCreated, 
   const formId = useId();
   const texts = TAX_CATALOG_KIND_TEXTS[kind];
   const creating = row === null;
+  const today = useToday();
   const [initial] = useState<TaxCatalogDraft>(() => (row === null ? emptyTaxCatalogDraft(countryCode) : draftFromRow(row)));
   const [draft, setDraft] = useState(initial);
   const [messages, setMessages] = useState<Messages>({});
@@ -327,7 +328,7 @@ function TaxCatalogForm({ kind, row, countryCode, takenCodes, cache, onCreated, 
           messages={messages}
           readOnly={submit.pending}
           onChange={changeRate}
-          onAdd={() => change({ rates: [...draft.rates, emptyRate(limaToday())] }, 'rates')}
+          onAdd={() => change({ rates: [...draft.rates, emptyRate(today)] }, 'rates')}
           onRemove={(index) => change({ rates: draft.rates.filter((_, position) => position !== index) }, 'rates')}
         />
       )}

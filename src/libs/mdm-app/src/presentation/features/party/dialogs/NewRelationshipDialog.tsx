@@ -7,7 +7,7 @@ import { useLinkCache } from '../../../../application/link-writes.ts';
 import { attemptWrite } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import {
   RELATIONSHIP_DRAFT_FIELDS,
   emptyRelationshipDraft,
@@ -113,7 +113,7 @@ function NewRelationshipForm({ party, onClose, kinds }: FormProps) {
   const snackbar = useSnackbar();
   const links = useLinkCache(party.id);
   const formId = useId();
-  const today = limaToday();
+  const today = useToday();
   const loaded = useQuery(mdmQueries.relationships(gateway, role, party.id, false));
   const roleTypes = useQuery(mdmQueries.roleTypes(gateway));
   const roleNames = useMemo(() => Object.fromEntries((roleTypes.data?.items ?? []).map((type) => [type.code, type.name])), [roleTypes.data]);

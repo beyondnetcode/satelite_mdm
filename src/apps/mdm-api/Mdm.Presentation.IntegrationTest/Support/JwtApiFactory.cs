@@ -30,6 +30,9 @@ public sealed class JwtApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
         builder.ConfigureTestServices(services =>
         {
+            // Sin base de datos nadie eligió zona horaria: vale el día de la plataforma.
+            services.RemoveAll<Mdm.Application.Common.ITenantTimeZoneReader>();
+            services.AddSingleton<Mdm.Application.Common.ITenantTimeZoneReader, PlatformTimeZone>();
             services.RemoveAll<IPartyReadStore>();
             services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
             services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();

@@ -199,7 +199,7 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
 
         var batch = await context.ImportBatches.SingleAsync(b => b.Id == work.Id, ct).ConfigureAwait(false);
         var now = clock.GetUtcNow();
-        var stamp = new ImportStamp(batch.DecidedBy!, now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond)), BusinessClock.Today(clock), batch.SourceVersion);
+        var stamp = new ImportStamp(batch.DecidedBy!, now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond)), BusinessClock.PlatformToday(clock), batch.SourceVersion);
         await new PortApplier(context, stamp).ApplyAsync(work.Diffs, ct).ConfigureAwait(false);
         await CountAsync(context, work, ct).ConfigureAwait(false);
     }

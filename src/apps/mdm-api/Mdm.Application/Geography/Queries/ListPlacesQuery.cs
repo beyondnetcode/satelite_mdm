@@ -80,7 +80,7 @@ public static class PlaceQueryErrors
     public const string ViewInvalid = "validation.view_invalid";
 }
 
-internal sealed class ListPlacesQueryHandler(IPlaceReadStore store, TimeProvider clock) : IQueryHandler<ListPlacesQuery, PlacePageDto>
+internal sealed class ListPlacesQueryHandler(IPlaceReadStore store, BusinessClock clock) : IQueryHandler<ListPlacesQuery, PlacePageDto>
 {
     private const int DefaultLimit = 50;
 
@@ -92,7 +92,7 @@ internal sealed class ListPlacesQueryHandler(IPlaceReadStore store, TimeProvider
             return Result<PlacePageDto>.Failure(error);
         }
 
-        var filter = PlaceListRules.ToFilter(request, BusinessClock.Today(clock));
+        var filter = PlaceListRules.ToFilter(request, clock.Today);
         return request.ByOffset
             ? await ByOffsetAsync(request, filter, cancellationToken).ConfigureAwait(false)
             : await ByCursorAsync(request, filter, cancellationToken).ConfigureAwait(false);

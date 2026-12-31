@@ -4,7 +4,7 @@ export { MdmMockStore, mockUuid, type ConcurrentChange, type ContactTypeRecord, 
 export { CONTACT_READERS, MOCK_WRITE_OPERATIONS, SERVICE_APPROVERS, SERVICE_MAINTAINERS, canApproveServices, canReadContacts, isGranted, type MockWriteOperation } from './authorization.ts';
 export { COUNTRY_SETTINGS, CURRENCIES } from './regional-seed.ts';
 export { UNILOG_PARTY_ID, ORG_PARTY_ID, ORG_TRANSPORTES_PARTY_ID, createSeed } from './seed.ts';
-export { fixedClock, limaDate, systemClock, type MockClock } from './clock.ts';
+export { fixedClock, systemClockIn, type MockClock } from './clock.ts';
 export { CONTACT_TYPES, ESTABLISHMENT_KINDS, IDENTIFIER_SCHEMES, RELATIONSHIP_KINDS, EXTERNAL_SYSTEMS, ROLE_TYPES } from './catalogs.ts';
 export { SERVICE_ACTORS, SERVICE_IDS, createServiceSeed } from './service-seed.ts';
 export type { ServiceRecord, ServiceReferenceRecord, ServiceSeedData } from './service-store.ts';

@@ -11,9 +11,9 @@ using Mdm.Domain.Kernel;
 /// <summary>P-32: la empresa del tenant de la petición.</summary>
 public sealed record GetTenantCompanyQuery : IQuery<TenantCompanyDto>;
 
-internal sealed class GetTenantCompanyQueryHandler(ITenantCompanyReadStore store, TimeProvider clock) : IQueryHandler<GetTenantCompanyQuery, TenantCompanyDto>
+internal sealed class GetTenantCompanyQueryHandler(ITenantCompanyReadStore store, BusinessClock clock) : IQueryHandler<GetTenantCompanyQuery, TenantCompanyDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<TenantCompanyDto>> Handle(GetTenantCompanyQuery request, CancellationToken cancellationToken) =>
-        Result<TenantCompanyDto>.Success(await store.GetAsync(BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false));
+        Result<TenantCompanyDto>.Success(await store.GetAsync(clock.Today, cancellationToken).ConfigureAwait(false));
 }

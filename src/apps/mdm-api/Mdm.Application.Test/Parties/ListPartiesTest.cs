@@ -26,7 +26,7 @@ public sealed class ListPartiesTest
         _store.Setup(s => s.ListAsync(It.IsAny<PartyFilter>(), It.IsAny<PartyWindow>(), It.IsAny<CancellationToken>()))
             .Callback<PartyFilter, PartyWindow, CancellationToken>((filter, window, _) => (_filter, _window) = (filter, window))
             .ReturnsAsync(() => _rows);
-        _handler = new ListPartiesQueryHandler(_store.Object, clock.Object);
+        _handler = new ListPartiesQueryHandler(_store.Object, new(clock.Object));
     }
 
     private Task<Domain.Kernel.Result<PartyPageDto>> ListAsync(ListPartiesQuery query) => _handler.Handle(query, TestContext.Current.CancellationToken);

@@ -4,7 +4,7 @@ import { useCallback, useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { useLinkCache, useLinkVersion } from '../../../../application/link-writes.ts';
 import { attemptWrite } from '../../../../application/party-writes.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import { checkTerminationDate, defaultTerminationDate } from '../../../../domain/role-state.ts';
 import { ConfirmDialog } from '../../../common/dialogs/ConfirmDialog.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
@@ -32,7 +32,7 @@ export function EndRelationshipDialog({ party, relationship, onClose }: Props) {
   const snackbar = useSnackbar();
   const links = useLinkCache(party.id);
   const dateId = useId();
-  const today = limaToday();
+  const today = useToday();
   const kinds = useRelationshipKinds();
   const other = otherPartyText(relationship, party.id);
   const read = useCallback(() => links.readRelationship(relationship.id), [links, relationship.id]);

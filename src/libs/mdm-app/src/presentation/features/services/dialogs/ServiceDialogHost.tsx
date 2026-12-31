@@ -3,7 +3,7 @@ import { formatCivilDate } from '@suite/ui';
 import { useCountryName } from '../../../../application/countries.ts';
 import type { ServiceCache } from '../../../../application/service-queries.ts';
 import { useServiceGateway } from '../../../../application/service-queries.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import { earliestEndDate, proposedEndDate } from '../../../../domain/usage-assignment.ts';
 import { ASSIGNMENT_DIALOG_TEXTS as A, DIALOG_TEXTS as T, USAGE_LABEL } from '../texts.ts';
 import type { ServiceCatalogs } from '../use-service-catalogs.ts';
@@ -21,6 +21,12 @@ interface Props {
   readonly onClose: () => void;
 }
 
+/** Lo que necesita una confirmación que propone una fecha. */
+interface DatedWrite {
+  readonly gateway: Gateway;
+  readonly today: string;
+}
+
 type Confirm = Omit<ServiceActionDialogProps, 'cache' | 'onClose'>;
 
 const requirements = (error: unknown) => <RequirementsList error={error} />;
@@ -28,7 +34,8 @@ const requirements = (error: unknown) => <RequirementsList error={error} />;
 /** Resumen de usos y tributación de la versión leída: lo que aprueba quien aprueba (§3.2 regla 3). */
 function ApprovalSummary({ service, catalogs }: { readonly service: Service; readonly catalogs: ServiceCatalogs }) {
   const countryName = useCountryName();
-  const date = service.validFrom ?? limaToday();
+  const today = useToday();
+  const date = service.validFrom ?? today;
   return (
     <ul className="flex list-disc flex-col gap-1 ps-5">
       {service.usages.map((usage) => {
@@ -161,7 +168,7 @@ function lifecycleConfirm(dialog: ServiceDialog, service: Service, gateway: Gate
 }
 
 /** Confirmaciones sobre las partes: usos, tratamientos y referencias. */
-function partConfirm(dialog: ServiceDialog, service: Service, catalogs: ServiceCatalogs, gateway: Gateway): Confirm | null {
+function partConfirm(dialog: ServiceDialog, service: Service, catalogs: ServiceCatalogs, { gateway, today }: DatedWrite): Confirm | null {
   const { id, version } = service;
   switch (dialog.kind) {
     case 'removeUsage':
@@ -195,7 +202,7 @@ function partConfirm(dialog: ServiceDialog, service: Service, catalogs: ServiceC
         confirmLabel: T.endConfirm,
         tone: 'primary',
         children: <p>{`${T.endBody} Vigente desde el ${formatCivilDate(dialog.treatment.validFrom)}.`}</p>,
-        date: { label: T.endDate, help: T.endDateHelp, initial: limaToday() },
+        date: { label: T.endDate, help: T.endDateHelp, initial: today },
         note: { label: T.reasonOptional, required: false },
         operation: 'S-19',
         write: ({ note, date }) => gateway.endServiceTaxTreatment({ serviceId: id, usageKind: dialog.usage.kind, taxTreatmentId: dialog.treatment.id }, { validTo: date, reason: note }, version),
@@ -230,7 +237,7 @@ function partConfirm(dialog: ServiceDialog, service: Service, catalogs: ServiceC
 }
 
 /** Terminar una asociación del uso con empresa y unidad (S-27, 0.12.0): terminal, con fecha y motivo. */
-function assignmentConfirm(dialog: ServiceDialog, service: Service, gateway: Gateway): Confirm | null {
+function assignmentConfirm(dialog: ServiceDialog, service: Service, { gateway, today }: DatedWrite): Confirm | null {
   if (dialog.kind !== 'endAssignment') return null;
   const { id, version } = service;
   const { assignment } = dialog;
@@ -239,7 +246,7 @@ function assignmentConfirm(dialog: ServiceDialog, service: Service, gateway: Gat
     confirmLabel: A.endConfirm,
     tone: 'danger',
     children: <p>{A.endBody}</p>,
-    date: { label: A.endDate, help: A.endDateHelp, initial: proposedEndDate(assignment, limaToday()), min: earliestEndDate(assignment) },
+    date: { label: A.endDate, help: A.endDateHelp, initial: proposedEndDate(assignment, today), min: earliestEndDate(assignment) },
     note: { label: T.reasonOptional, required: false },
     operation: 'S-27',
     write: ({ note, date }) => gateway.endServiceUsageAssignment({ serviceId: id, usageKind: assignment.usageKind, assignmentId: assignment.id }, { validTo: date, reason: note }, version),
@@ -250,6 +257,7 @@ function assignmentConfirm(dialog: ServiceDialog, service: Service, gateway: Gat
 /** El diálogo abierto de la ficha: una confirmación o una hoja de formulario. */
 export function ServiceDialogHost({ dialog, service, cache, catalogs, onClose }: Props) {
   const { gateway } = useServiceGateway();
+  const today = useToday();
   const sheet = { service, cache, catalogs, onClose };
   switch (dialog.kind) {
     case 'edit':
@@ -266,7 +274,7 @@ export function ServiceDialogHost({ dialog, service, cache, catalogs, onClose }:
       return <AssignmentSheet service={service} usageKind={dialog.usageKind} cache={cache} onClose={onClose} />;
     default: {
       const confirm =
-        activationConfirm(dialog, service, catalogs, gateway) ?? lifecycleConfirm(dialog, service, gateway) ?? partConfirm(dialog, service, catalogs, gateway) ?? assignmentConfirm(dialog, service, gateway);
+        activationConfirm(dialog, service, catalogs, gateway) ?? lifecycleConfirm(dialog, service, gateway) ?? partConfirm(dialog, service, catalogs, { gateway, today }) ?? assignmentConfirm(dialog, service, { gateway, today });
       return confirm === null ? null : <ServiceActionDialog {...confirm} cache={cache} onClose={onClose} />;
     }
   }

@@ -8,8 +8,8 @@ import { useDangerousGoodsTemplate } from '../../../application/dangerous-goods-
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { logisticsQueries, useLogisticsCache } from '../../../application/logistics-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { dangerousGoodsIndicators, type IndicatorCount } from '../../../domain/dangerous-goods.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { logProblem } from '../../common/problem-text.ts';
 import { DANGEROUS_GOODS_CLASSES_PATH, DANGEROUS_GOODS_CLASS_PARAM, DANGEROUS_GOODS_DIVISIONS_PATH, MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
@@ -114,11 +114,11 @@ export function DangerousGoodsPage() {
   const fallback = useCallback<FocusTarget>(() => heading.current, []);
   const host = useDialogHost<'import'>(fallback, 0);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const today = useToday();
   const canMaintain = session.can('logistics.maintain');
 
   if (tab === null) return <Navigate to={DANGEROUS_GOODS_CLASSES_PATH} replace />;
 
-  const today = limaToday();
   const raw = params.get(DANGEROUS_GOODS_CLASS_PARAM);
   const classCode = raw !== null && DANGEROUS_GOODS_CLASS_CODE_PATTERN.test(raw) ? raw : null;
   const shared: Omit<DangerousGoodsTabProps, 'filter'> = { canMaintain, canValidate: canMaintain && session.can('logistics.approve'), today, cache, fallback };

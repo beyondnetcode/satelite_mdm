@@ -59,7 +59,7 @@ internal static class LocationCommandRules
 
 internal sealed class RegisterLocationCommandValidator : AbstractValidator<RegisterLocationCommand>
 {
-    public RegisterLocationCommandValidator(TimeProvider clock)
+    public RegisterLocationCommandValidator(BusinessClock clock)
     {
         RuleFor(c => c.Code!).MustBeCode();
         RuleFor(c => c.Data).SetValidator(new LocationInputValidator(clock));
@@ -68,7 +68,7 @@ internal sealed class RegisterLocationCommandValidator : AbstractValidator<Regis
 
 internal sealed class ChangeLocationCommandValidator : AbstractValidator<ChangeLocationCommand>
 {
-    public ChangeLocationCommandValidator(TimeProvider clock)
+    public ChangeLocationCommandValidator(BusinessClock clock)
     {
         this.AddWriteRules();
         RuleFor(c => c.Data).SetValidator(new LocationInputValidator(clock));
@@ -82,7 +82,7 @@ internal sealed class SetLocationActiveCommandValidator : AbstractValidator<SetL
 
 internal sealed class AddLocationIdentifierCommandValidator : AbstractValidator<AddLocationIdentifierCommand>
 {
-    public AddLocationIdentifierCommandValidator(TimeProvider clock)
+    public AddLocationIdentifierCommandValidator(BusinessClock clock)
     {
         this.AddWriteRules();
         RuleFor(c => c.Data).SetValidator(new LocationIdentifierInputValidator(clock));

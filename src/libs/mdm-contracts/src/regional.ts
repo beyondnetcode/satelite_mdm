@@ -148,6 +148,20 @@ export function isKnownTimeZone(timeZone: string): boolean {
   }
 }
 
+/** Zona con la que se decide «hoy» cuando el tenant aún no eligió la suya: la misma que usa `mdm-api`. */
+export const FALLBACK_TIME_ZONE = 'America/Lima';
+
+/**
+ * Fecha civil `AAAA-MM-DD` del instante en esa zona: el «hoy» de las vigencias (G-575), que es el del tenant (G-731). Sin zona, o con
+ * una que el entorno no conoce, la de omisión.
+ */
+export function civilDateIn(timeZone: string | null, epochMs: number = Date.now()): string {
+  const zone = timeZone !== null && isKnownTimeZone(timeZone) ? timeZone : FALLBACK_TIME_ZONE;
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(epochMs);
+  const part = (type: Intl.DateTimeFormatPartTypes): string => parts.find((item) => item.type === type)?.value ?? '';
+  return `${part('year')}-${part('month')}-${part('day')}`;
+}
+
 /** ¿`formatLocale` es una etiqueta BCP 47 bien formada? */
 export function isKnownLocale(formatLocale: string): boolean {
   try {

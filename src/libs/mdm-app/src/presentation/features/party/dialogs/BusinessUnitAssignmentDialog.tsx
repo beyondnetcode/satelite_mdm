@@ -7,6 +7,7 @@ import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import {
   ASSIGNMENT_FIELDS,
   assignableInstances,
@@ -23,7 +24,6 @@ import {
   type AssignmentField,
   type SystemChoice,
 } from '../../../../domain/business-unit-assignment.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
@@ -148,7 +148,7 @@ function AssignmentForm({ party, cache, onClose, mode, units, systems }: FormPro
   const snackbar = useSnackbar();
   const formId = useId();
   const loaded = useLoadedVersion(party.version, cache);
-  const today = limaToday();
+  const today = useToday();
   const editing = mode.kind === 'edit' ? mode.assignment : null;
   const [initial] = useState<AssignmentDraft>(() => (mode.kind === 'edit' ? draftFromAssignment(mode.assignment, today) : (mode.initial ?? emptyAssignmentDraft(mode.role, today))));
   const [draft, setDraft] = useState(initial);

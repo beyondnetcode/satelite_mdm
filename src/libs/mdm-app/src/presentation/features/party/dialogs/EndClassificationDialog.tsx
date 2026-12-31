@@ -5,8 +5,8 @@ import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import { classificationNames } from '../../../../domain/classification-form.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
 import { checkTerminationDate, defaultTerminationDate } from '../../../../domain/role-state.ts';
 import { ConfirmDialog } from '../../../common/dialogs/ConfirmDialog.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
@@ -22,7 +22,7 @@ export function EndClassificationDialog({ party, classification, cache, onClose 
   const snackbar = useSnackbar();
   const dateId = useId();
   const loaded = useLoadedVersion(party.version, cache);
-  const today = limaToday();
+  const today = useToday();
   const schemes = useQuery(mdmQueries.classificationSchemes(gateway)).data ?? [];
   const names = classificationNames(classification, schemes);
   const [validTo, setValidTo] = useState(() => defaultTerminationDate(classification, today));

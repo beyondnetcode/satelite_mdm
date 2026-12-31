@@ -39,7 +39,7 @@ internal sealed class RegisterPartyCommandValidator : AbstractValidator<Register
 {
     private const int MaxRoles = 20;
 
-    public RegisterPartyCommandValidator(TimeProvider clock)
+    public RegisterPartyCommandValidator(BusinessClock clock)
     {
         RuleFor(c => c.Type).Must(v => PartyCodes.TypeOf(v) is not null).WithMessage(PartyErrors.Validation.TypeInvalid);
         RuleFor(c => c.Code!).MustBeCode();

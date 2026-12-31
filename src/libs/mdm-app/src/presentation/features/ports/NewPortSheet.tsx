@@ -8,8 +8,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { portKeys } from '../../../application/port-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { useTenantCountry } from '../../../application/tenant-region.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useTenantCountry, useToday } from '../../../application/tenant-region.ts';
 import {
   PORT_NAME_MAX,
   normalizeLocationPart,
@@ -96,7 +95,8 @@ export function NewPortSheet({ onClose }: { readonly onClose: () => void }) {
   const [officialName, setOfficialName] = useState('');
   const [divisionText, setDivisionText] = useState('');
   const [division, setDivision] = useState<Division | null>(null);
-  const [attributes, setAttributes] = useState<PortAttributesDraft>(() => ({ functions: [], uneceStatus: null, uneceStatusDate: limaToday(), iataCode: '', reason: '' }));
+  const today = useToday();
+  const [attributes, setAttributes] = useState<PortAttributesDraft>(() => ({ functions: [], uneceStatus: null, uneceStatusDate: today, iataCode: '', reason: '' }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const saved = useRef(false);

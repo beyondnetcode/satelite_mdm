@@ -6,7 +6,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedPlace, type PlaceCache } from '../../../application/place-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import {
   PLACE_CODE_MAX,
   PLACE_NAME_MAX,
@@ -194,7 +194,8 @@ export function AddPlaceCodeSheet({ place, cache, onClose }: PlaceDialogProps) {
   });
   const sources = useQuery({ queryKey: ['mdm', session.role, 'geo', 'sources'], queryFn: ({ signal }) => gateway.listSources({ signal }) });
   const options: readonly CodeScheme[] = addableSchemes(schemes.data?.items ?? [], place);
-  const [initial] = useState(() => ({ schemeCode: '', value: '', validFrom: limaToday(), sourceCode: '' }));
+  const today = useToday();
+  const [initial] = useState(() => ({ schemeCode: '', value: '', validFrom: today, sourceCode: '' }));
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<CodeErrors>({});
   const saved = useRef(false);

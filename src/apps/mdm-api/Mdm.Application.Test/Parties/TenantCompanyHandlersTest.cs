@@ -34,7 +34,7 @@ public sealed class TenantCompanyHandlersTest
         // Las 02:00 UTC del día 15 son todavía el 14 en Lima.
         _clock.Setup(c => c.GetUtcNow()).Returns(new DateTimeOffset(2026, 6, 15, 2, 0, 0, TimeSpan.Zero));
         var audit = new RequestAudit(_user.Object, trail.Object);
-        _link = new LinkTenantCompanyCommandHandler(_companies.Object, _parties.Object, _unitOfWork.Object, audit, _clock.Object);
+        _link = new LinkTenantCompanyCommandHandler(_companies.Object, _parties.Object, _unitOfWork.Object, audit, new(_clock.Object));
         _unlink = new UnlinkTenantCompanyCommandHandler(_companies.Object, _unitOfWork.Object, audit);
     }
 
@@ -152,7 +152,7 @@ public sealed class TenantCompanyHandlersTest
         var dto = new TenantCompanyDto(Guid.NewGuid());
         store.Setup(s => s.GetAsync(Today, It.IsAny<CancellationToken>())).ReturnsAsync(dto);
 
-        (await new GetTenantCompanyQueryHandler(store.Object, _clock.Object).Handle(new GetTenantCompanyQuery(), Ct)).Value.Should().Be(dto);
+        (await new GetTenantCompanyQueryHandler(store.Object, new(_clock.Object)).Handle(new GetTenantCompanyQuery(), Ct)).Value.Should().Be(dto);
     }
 
     [Fact]

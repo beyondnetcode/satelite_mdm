@@ -26,8 +26,8 @@ internal sealed class IdentifierInputValidator : AbstractValidator<IdentifierInp
 
 internal sealed class RoleInputValidator : AbstractValidator<RoleInput>
 {
-    public RoleInputValidator(TimeProvider clock) =>
-        RuleFor(r => r).MustHold(r => RoleAssignment.Create(r.ToRole(BusinessClock.Today(clock))).FirstErrorCode());
+    public RoleInputValidator(BusinessClock clock) =>
+        RuleFor(r => r).MustHold(r => RoleAssignment.Create(r.ToRole(clock.Today)).FirstErrorCode());
 }
 
 /// <summary>

@@ -3,7 +3,7 @@ import { DateField, TextAreaField, formatCivilDate, useSnackbar } from '@suite/u
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import { checkExpiryDate } from '../../../../domain/identifier-form.ts';
 import { ConfirmDialog } from '../../../common/dialogs/ConfirmDialog.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
@@ -29,7 +29,8 @@ export function ExpireIdentifierDialog({ party, identifier, cache, onClose }: Pr
   const snackbar = useSnackbar();
   const dateId = useId();
   const loaded = useLoadedVersion(party.version, cache);
-  const [validTo, setValidTo] = useState(() => limaToday());
+  const today = useToday();
+  const [validTo, setValidTo] = useState(() => today);
   const [reason, setReason] = useState('');
   const [dateError, setDateError] = useState<string | undefined>(undefined);
   const saved = useRef(false);

@@ -44,7 +44,7 @@ public sealed class GeographyChangesTest
         var trail = new Mock<IAuditTrail>();
         trail.Setup(a => a.Append(It.IsAny<AuditEntry>())).Callback<AuditEntry>(_audit.Add);
         _user.SetupGet(u => u.ActorId).Returns("bruno");
-        _writer = new GeographyWriter(Mock.Of<IUnitOfWork>(), new RequestAudit(_user.Object, trail.Object), TimeProvider.System);
+        _writer = new GeographyWriter(Mock.Of<IUnitOfWork>(), new RequestAudit(_user.Object, trail.Object), new(TimeProvider.System));
         _sources.Setup(s => s.ExistsAsync("ORG", It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _successions.Setup(s => s.DescribeAsync(It.IsAny<SuccessionState>(), It.IsAny<CancellationToken>())).ReturnsAsync(new SuccessionFacts(
             new[] { A, B }.ToDictionary(id => id, id => new PlaceFacts(id, PlaceType.AdministrativeDivision, PlaceStatus.Active, Country) { Level = 3 }), null));
@@ -306,7 +306,7 @@ public sealed class GeographyChangesTest
         _zoneStore.Setup(z => z.ListAsync(It.IsAny<PostalZoneFilter>(), It.IsAny<StoreSlice<PlacePosition>>(), It.IsAny<CancellationToken>()))
             .Callback((PostalZoneFilter f, StoreSlice<PlacePosition> _, CancellationToken _) => asked = f)
             .ReturnsAsync(new StorePage<PostalZoneDto, PlacePosition>([], null));
-        var handler = new ListPostalZonesQueryHandler(_zoneStore.Object, TimeProvider.System);
+        var handler = new ListPostalZonesQueryHandler(_zoneStore.Object, new(TimeProvider.System));
 
         (await handler.Handle(new ListPostalZonesQuery(), Ct)).Error.Should().Be(PartyListErrors.FilterRequired);
         (await handler.Handle(new ListPostalZonesQuery { Code = "15" }, Ct)).Error.Should().Be(PartyListErrors.FilterRequired);
@@ -314,6 +314,6 @@ public sealed class GeographyChangesTest
         (await handler.Handle(new ListPostalZonesQuery { CountryCode = "PE", Cursor = "x" }, Ct)).Error.Should().Be(PartyListErrors.CursorInvalid);
         (await handler.Handle(new ListPostalZonesQuery { Code = "150", CurrentOnly = true }, Ct)).IsSuccess.Should().BeTrue();
         asked.Should().Match<PostalZoneFilter>(f => f.CodePrefix == "150" && f.CurrentOnly);
-        (await new GetPostalZoneQueryHandler(_zoneStore.Object, TimeProvider.System).Handle(new GetPostalZoneQuery(A), Ct)).Error.Should().Be(PostalZoneErrors.NotFound);
+        (await new GetPostalZoneQueryHandler(_zoneStore.Object, new(TimeProvider.System)).Handle(new GetPostalZoneQuery(A), Ct)).Error.Should().Be(PostalZoneErrors.NotFound);
     }
 }

@@ -15,7 +15,7 @@ public sealed class PartyCatalogQueriesTest
 
     [Fact]
     public async Task Una_Party_que_no_existe_es_no_encontrada() =>
-        (await new GetPartyQueryHandler(_store.Object, TimeProvider.System).Handle(new GetPartyQuery(Guid.NewGuid()), Ct)).Error.Should().Be(PartyErrors.NotFound);
+        (await new GetPartyQueryHandler(_store.Object, new(TimeProvider.System)).Handle(new GetPartyQuery(Guid.NewGuid()), Ct)).Error.Should().Be(PartyErrors.NotFound);
 
     [Fact]
     public async Task Los_esquemas_se_filtran_por_pais_tipo_y_estado()

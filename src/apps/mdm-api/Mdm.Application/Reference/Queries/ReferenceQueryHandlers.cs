@@ -42,12 +42,12 @@ internal sealed class ListUnitsOfMeasureQueryHandler(IReferenceReadStore store) 
         Result<IReadOnlyList<UnitOfMeasureDto>>.Success(await store.ListUnitsOfMeasureAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
 }
 
-internal sealed class GetCountryQueryHandler(IReferenceReadStore store, TimeProvider clock) : IQueryHandler<GetCountryQuery, CountryDto>
+internal sealed class GetCountryQueryHandler(IReferenceReadStore store, BusinessClock clock) : IQueryHandler<GetCountryQuery, CountryDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CountryDto>> Handle(GetCountryQuery request, CancellationToken cancellationToken)
     {
-        var country = await store.GetCountryAsync(request.Alpha2, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
+        var country = await store.GetCountryAsync(request.Alpha2, clock.Today, cancellationToken).ConfigureAwait(false);
         return country is null
             ? Result<CountryDto>.Failure(DomainErrors.Geography.CountryNotFound)
             : Result<CountryDto>.Success(country);

@@ -3,7 +3,7 @@ import { InlineNotice, SelectField, TextField } from '@suite/ui';
 import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import type { LogisticsCache } from '../../../application/logistics-queries.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import {
   draftFromOperationType,
   emptyOperationTypeDraft,
@@ -112,7 +112,8 @@ export function OperationTypeDialog({ item, takenCodes, regimes, regimeLabel, ca
     onClose,
   });
   const { draft, errors } = form;
-  const options = regimeChoices(regimes, limaToday(), item?.regimeCode ?? null).map((choice) => ({ id: choice.regime.code, name: choiceLabel(choice, regimeLabel) }));
+  const today = useToday();
+  const options = regimeChoices(regimes, today, item?.regimeCode ?? null).map((choice) => ({ id: choice.regime.code, name: choiceLabel(choice, regimeLabel) }));
 
   return (
     <CatalogFormSheet form={form} title={item === null ? T.createTitle : T.editTitle(item.name)} conflictText={T.conflict} notFoundSubject={T.notFoundSubject} onClose={onClose}>

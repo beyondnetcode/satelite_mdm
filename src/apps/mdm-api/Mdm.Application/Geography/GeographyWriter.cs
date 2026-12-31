@@ -15,19 +15,19 @@ public interface ISourceCatalog
 }
 
 /// <summary>Lo común de toda escritura de Geografía: quién la hace, cuándo y su asiento, en la misma transacción que el cambio.</summary>
-internal sealed class GeographyWriter(IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
+internal sealed class GeographyWriter(IUnitOfWork unitOfWork, RequestAudit audit, BusinessClock clock)
 {
     /// <summary>Al milisegundo, como lo guarda la columna.</summary>
     public DateTimeOffset Now
     {
         get
         {
-            var now = clock.GetUtcNow();
+            var now = clock.UtcNow;
             return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond));
         }
     }
 
-    public DateOnly Today => BusinessClock.Today(clock);
+    public DateOnly Today => clock.Today;
 
     public Result<ActorId> Actor() => audit.Actor();
 

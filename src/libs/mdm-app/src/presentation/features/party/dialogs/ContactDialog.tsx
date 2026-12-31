@@ -6,6 +6,7 @@ import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import {
   CONTACT_FIELDS,
   currentPrimaryOf,
@@ -17,7 +18,6 @@ import {
   type ContactDraft,
   type ContactField,
 } from '../../../../domain/contact-form.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
@@ -85,7 +85,7 @@ function ContactForm({ party, cache, onClose, mode, types, contacts }: FormProps
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const saved = useRef(false);
-  const today = limaToday();
+  const today = useToday();
   const primary = draft.contactTypeCode === '' ? undefined : currentPrimaryOf(contacts, draft.contactTypeCode, editing?.id ?? null);
   const typeOptions = types.filter((type) => type.isActive || type.code === editing?.contactTypeCode).map((type) => ({ id: type.code, name: type.name }));
   const inactiveType = types.some((type) => type.code === draft.contactTypeCode && !type.isActive);

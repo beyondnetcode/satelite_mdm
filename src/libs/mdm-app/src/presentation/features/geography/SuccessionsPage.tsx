@@ -10,7 +10,7 @@ import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { geoChangeQueries } from '../../../application/geo-change-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { defaultRange, rangeIssue, type SuccessionFilter } from '../../../domain/succession-form.ts';
 import { GEOGRAPHY_PATH, MDM_TITLE_SUFFIX, successionPath } from '../../mdm-roots.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
@@ -99,7 +99,8 @@ function Results({ filter }: { readonly filter: SuccessionFilter }) {
 export function SuccessionsPage() {
   useDocumentTitle(C.successions, MDM_TITLE_SUFFIX);
   const session = useMdmSession();
-  const [filter, setFilter] = useState<SuccessionFilter>(() => ({ status: 'Proposed', ...defaultRange(limaToday()) }));
+  const today = useToday();
+  const [filter, setFilter] = useState<SuccessionFilter>(() => ({ status: 'Proposed', ...defaultRange(today) }));
   const [proposing, setProposing] = useState(false);
   return (
     <div className="flex flex-col gap-4">
