@@ -58,7 +58,7 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
     public async Task UpdateAsync(GeoImport import, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(import);
-        var row = await dbContext.ImportBatches.FirstOrDefaultAsync(b => b.Id == import.Id, ct).ConfigureAwait(false)
+        var row = await dbContext.ImportBatches.FirstOrDefaultAsync(b => b.Id == import.ImportId, ct).ConfigureAwait(false)
             ?? throw new ConcurrencyConflictException("El lote ya no existe en el maestro.");
         var state = import.State;
         row.StatusId = (byte)state.Status.Id;

@@ -8,26 +8,24 @@ namespace Mdm.Domain.Parties;
 /// <para><b>Se comprueba al vincular.</b> Si después el socio se suspende o termina su rol, el vínculo se conserva y la lectura avisa
 /// (<see cref="Party.IsCurrentCompany"/>): cambiar un rol no falla ni borra nada por su causa.</para>
 /// </summary>
-public sealed class TenantCompany
+public sealed class TenantCompany : AggregateRoot<TenantCompany, TenantCompanyProps>
 {
-    private readonly AuditValueObject _audit;
-
     private TenantCompany(Guid partyId, long version, AuditValueObject audit)
+        : base(new TenantCompanyProps { PartyId = partyId, Audit = audit })
     {
-        PartyId = partyId;
         Version = version;
         PersistedVersion = version;
-        _audit = audit;
     }
 
-    public Guid PartyId { get; private set; }
+    public Guid PartyId => Props.PartyId;
 
-    public long Version { get; private set; }
+    /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>. Es su <c>ETag</c>.</summary>
+    public new long Version { get; private set; }
 
     /// <summary>Versión con la que se leyó: el valor esperado de la concurrencia optimista.</summary>
     public long PersistedVersion { get; }
 
-    public AuditProps Audit => _audit.GetValue();
+    public AuditProps Audit => Props.Audit.GetValue();
 
     public static TenantCompany Load(Guid partyId, long version, AuditProps audit) => new(partyId, version, AuditValueObject.Load(audit));
 
@@ -40,24 +38,35 @@ public sealed class TenantCompany
 #pragma warning restore S107
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return Check(party, day) is { } error
-            ? Result<TenantCompany>.Failure(error)
-            : Result<TenantCompany>.Success(new TenantCompany(party!.PartyId, now.ToUnixTimeMilliseconds(), AuditValueObject.Create(actor.GetValue())));
+        if ((actor.FirstErrorCode() ?? Check(party, day)) is { } error)
+        {
+            return Result<TenantCompany>.Failure(error);
+        }
+
+        var company = new TenantCompany(party!.PartyId, now.ToUnixTimeMilliseconds(), AuditValueObject.Create(actor.GetValue()));
+        return company.IsValid() ? Result<TenantCompany>.Success(company) : Result<TenantCompany>.Failure(company.BrokenRules.FirstErrorCode());
     }
 
     /// <summary>Cambia de empresa. Pedir la que ya tiene también se comprueba.</summary>
     public Result Change(Party? party, DateOnly day, ActorId actor)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        if (Check(party, day) is { } error)
+        if ((actor.FirstErrorCode() ?? Check(party, day)) is { } error)
         {
             return Result.Failure(error);
         }
 
-        PartyId = party!.PartyId;
+        SetProps(Props with { PartyId = party!.PartyId });
         Version++;
-        _audit.Update(actor.GetValue());
+        Props.Audit.Update(actor.GetValue());
+        TrackingState.MarkAsDirty();
         return Result.Success();
+    }
+
+    public override void AddValidators()
+    {
+        base.AddValidators();
+        ValidatorRules.Add(new TenantCompanyValidator(this));
     }
 
     private static string? Check(Party? party, DateOnly day)

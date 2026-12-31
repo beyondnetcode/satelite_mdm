@@ -42,18 +42,31 @@ public sealed record PostalZoneState(Guid Id, string CountryCode, string Code, l
 }
 
 /// <summary>Un código postal de un país y los lugares que cubre. Un lugar puede estar en varias zonas y una zona cubrir varios lugares.</summary>
-public sealed class PostalZone
+public sealed class PostalZone : AggregateRoot<PostalZone, PostalZoneProps>
 {
     public const int MaxCode = 20;
     public const int MaxPlaces = 500;
 
     private PostalZone(PostalZoneState state, long persistedVersion)
+        : base(PostalZoneProps.From(state))
     {
-        State = state;
+        SetId(state.Id.ToString());
+        Version = state.Version;
         PersistedVersion = persistedVersion;
     }
 
-    public PostalZoneState State { get; private set; }
+    /// <summary>Lo que se guarda.</summary>
+    public PostalZoneState State => new(Props.Id, Props.CountryCode, Props.Code.GetValue(), Version)
+    {
+        ValidFrom = Props.Validity.GetValue().From,
+        ValidTo = Props.Validity.GetValue().To,
+        SourceCode = Props.Source.GetValue().Code,
+        SourceVersion = Props.Source.GetValue().Version,
+        PlaceIds = Props.Places.GetValue(),
+    };
+
+    /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>. Es su <c>ETag</c>.</summary>
+    public new long Version { get; private set; }
 
     /// <summary>La versión con la que se leyó; cero si es nueva.</summary>
     public long PersistedVersion { get; }
@@ -71,12 +84,19 @@ public sealed class PostalZone
     /// <summary>¿Hasta 500 y ninguno repetido?</summary>
     public static bool AreValid(IReadOnlyList<Guid>? placeIds) => placeIds is { Count: <= MaxPlaces } && placeIds.Distinct().Count() == placeIds.Count;
 
+    /// <summary>Alta: primero la forma de los datos; después, lo que admiten el país y los lugares.</summary>
     public static Result<PostalZone> Register(PostalZoneState draft, PostalPolicy? policy, IReadOnlyList<PostalPlace> places)
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(places);
+        var zone = new PostalZone(draft with { Version = 1 }, 0);
+        if (!zone.IsValid())
+        {
+            return Result<PostalZone>.Failure(zone.BrokenRules.FirstErrorCode());
+        }
+
         var error = CheckCode(draft.Code, policy) ?? CheckPlaces(draft.PlaceIds, draft.CountryCode, places);
-        return error is null ? Result<PostalZone>.Success(new PostalZone(draft with { Version = 1 }, 0)) : Result<PostalZone>.Failure(error);
+        return error is null ? Result<PostalZone>.Success(zone) : Result<PostalZone>.Failure(error);
     }
 
     /// <summary>Cambia los lugares. Uno que ya estaba y dejó de existir puede quedarse; no se añade otro que ya no existe.</summary>
@@ -84,26 +104,37 @@ public sealed class PostalZone
     {
         ArgumentNullException.ThrowIfNull(placeIds);
         ArgumentNullException.ThrowIfNull(places);
-        var error = State.ValidTo is not null ? PostalZoneErrors.AlreadyExpired : CheckPlaces([.. placeIds.Except(State.PlaceIds)], State.CountryCode, places);
+        var covered = CoveredPlaces.Create(placeIds);
+        var error = covered.FirstErrorCode()
+            ?? (IsExpired ? PostalZoneErrors.AlreadyExpired : CheckPlaces([.. placeIds.Except(Props.Places.GetValue())], Props.CountryCode, places));
         if (error is not null)
         {
             return Result.Failure(error);
         }
 
-        Change(State with { PlaceIds = placeIds });
+        Change(Props with { Places = covered });
         return Result.Success();
     }
 
     public Result Expire(DateOnly validTo)
     {
-        if (State.ValidTo is not null || validTo < State.ValidFrom)
+        var ended = ValidityPeriod.Create(Props.Validity.GetValue() with { To = validTo });
+        if (IsExpired || ended.FirstErrorCode() is not null)
         {
-            return Result.Failure(State.ValidTo is not null ? PostalZoneErrors.AlreadyExpired : PostalZoneErrors.ValidToInvalid);
+            return Result.Failure(IsExpired ? PostalZoneErrors.AlreadyExpired : PostalZoneErrors.ValidToInvalid);
         }
 
-        Change(State with { ValidTo = validTo });
+        Change(Props with { Validity = ended });
         return Result.Success();
     }
+
+    public override void AddValidators()
+    {
+        base.AddValidators();
+        ValidatorRules.Add(new PostalZoneValidator(this));
+    }
+
+    private bool IsExpired => Props.Validity.GetValue().To is not null;
 
     private static string? CheckCode(string code, PostalPolicy? policy)
     {
@@ -133,5 +164,10 @@ public sealed class PostalZone
         return added.Exists(p => p.Status == PlaceStatus.Historical) ? DomainErrors.Geography.PlaceHistorical : null;
     }
 
-    private void Change(PostalZoneState next) => State = next with { Version = State.Version + 1 };
+    private void Change(PostalZoneProps next)
+    {
+        SetProps(next);
+        Version++;
+        TrackingState.MarkAsDirty();
+    }
 }

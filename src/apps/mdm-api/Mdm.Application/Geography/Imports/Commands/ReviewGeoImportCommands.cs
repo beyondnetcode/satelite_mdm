@@ -31,8 +31,6 @@ public sealed record RejectGeoImportCommand(Guid ImportId, long ExpectedVersion,
 internal sealed class GeoImportReviewer(IGeoImportRepository imports, IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
 #pragma warning restore S107
 {
-    public const int MaxReason = 500;
-
     public DateTimeOffset Now
     {
         get
@@ -66,9 +64,9 @@ internal sealed class GeoImportReviewer(IGeoImportRepository imports, IUnitOfWor
         }
 
         await imports.UpdateAsync(import, ct).ConfigureAwait(false);
-        audit.Record(new AuditEntry(entry.Action, import.Id, null, actor.Value.GetValue(), entry.Reason));
+        audit.Record(new AuditEntry(entry.Action, import.ImportId, null, actor.Value.GetValue(), entry.Reason));
         var saved = await unitOfWork.TrySaveAsync(ct).ConfigureAwait(false);
-        return saved.IsFailure ? Fail(saved.Error) : Result<ImportAcceptedDto>.Success(new ImportAcceptedDto(import.Id, import.Status.Name, import.Version));
+        return saved.IsFailure ? Fail(saved.Error) : Result<ImportAcceptedDto>.Success(new ImportAcceptedDto(import.ImportId, import.Status.Name, import.Version));
     }
 
     public static Result<ImportAcceptedDto> Fail(string error) => Result<ImportAcceptedDto>.Failure(error);
@@ -103,7 +101,7 @@ internal sealed class DecideImportDiffsCommandHandler(GeoImportReviewer reviewer
             (AuditActions.GeoImportDecided, null),
             async (import, actor) =>
             {
-                var resolved = await imports.DecideAsync(new DiffDecisionBatch(import.Id, decisions, actor.GetValue()), cancellationToken).ConfigureAwait(false);
+                var resolved = await imports.DecideAsync(new DiffDecisionBatch(import.ImportId, decisions, actor.GetValue()), cancellationToken).ConfigureAwait(false);
                 return resolved is { } count ? import.RecordDecisions(count) : Result.Failure(GeoImportErrors.DiffNotFound);
             },
             cancellationToken).ConfigureAwait(false);
@@ -117,7 +115,7 @@ internal sealed class ApproveGeoImportCommandHandler(GeoImportReviewer reviewer,
     public async Task<Result<ImportAcceptedDto>> Handle(ApproveGeoImportCommand request, CancellationToken cancellationToken)
     {
         var reason = GeoImportReviewer.Clean(request.Reason);
-        if (reason?.Length > GeoImportReviewer.MaxReason)
+        if (reason?.Length > ReviewReason.MaxLength)
         {
             return GeoImportReviewer.Fail(DomainErrors.Validation.ReasonTooLong);
         }
@@ -126,7 +124,7 @@ internal sealed class ApproveGeoImportCommandHandler(GeoImportReviewer reviewer,
             (request.ImportId, request.ExpectedVersion),
             (AuditActions.GeoImportApproved, reason),
             async (import, actor) => import.Approve(
-                new ImportResolution(actor.GetValue(), reviewer.Now, reason), await imports.IsStaleAsync(import.Id, cancellationToken).ConfigureAwait(false)),
+                new ImportResolution(actor.GetValue(), reviewer.Now, reason), await imports.IsStaleAsync(import.ImportId, cancellationToken).ConfigureAwait(false)),
             cancellationToken).ConfigureAwait(false);
     }
 }
@@ -137,7 +135,7 @@ internal sealed class RejectGeoImportCommandHandler(GeoImportReviewer reviewer) 
     public async Task<Result<ImportAcceptedDto>> Handle(RejectGeoImportCommand request, CancellationToken cancellationToken)
     {
         var reason = GeoImportReviewer.Clean(request.Reason);
-        if (reason is null or { Length: > GeoImportReviewer.MaxReason })
+        if (reason is null or { Length: > ReviewReason.MaxLength })
         {
             return GeoImportReviewer.Fail(reason is null ? GeoImportValidation.ReasonRequired : DomainErrors.Validation.ReasonTooLong);
         }

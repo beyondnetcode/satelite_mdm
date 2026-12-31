@@ -99,7 +99,7 @@ public sealed record SuccessionState(Guid Id, SuccessionType Type, SuccessionSta
 /// otra lo aprueba (D-048). Aprobarlo no cambia ningún lugar ni ninguna dirección: los lugares cambian desde la fecha de efecto, uno por
 /// uno, y cada dirección la decide su dueño.
 /// </summary>
-public sealed class Succession
+public sealed class Succession : AggregateRoot<Succession, SuccessionProps>
 {
     /// <summary>Intentos antes de dejar un lugar en fallo.</summary>
     public const int MaxAttempts = 5;
@@ -107,18 +107,33 @@ public sealed class Succession
     public const int MaxParticipants = 50;
 
     private Succession(SuccessionState state, long persistedVersion)
+        : base(SuccessionProps.From(state))
     {
-        State = state;
+        SetId(state.Id.ToString());
+        Version = state.Version;
         PersistedVersion = persistedVersion;
     }
 
-    public SuccessionState State { get; private set; }
+    /// <summary>Lo que se guarda.</summary>
+    public SuccessionState State => new(Props.Id, Props.Type, Props.Status, Version)
+    {
+        LegalAct = Props.LegalAct.GetValue(),
+        EffectiveOn = Props.EffectiveOn,
+        Note = Props.Note?.GetValue(),
+        ProposedAt = Props.ProposedAt,
+        ProposedBy = Props.ProposedBy.GetValue(),
+        Decision = Props.Verdict?.GetValue(),
+        Participants = Participants,
+    };
 
-    public Guid Id => State.Id;
+    public Guid SuccessionId => Props.Id;
 
-    public SuccessionStatus Status => State.Status;
+    public SuccessionStatus Status => Props.Status;
 
-    public long Version => State.Version;
+    private IReadOnlyList<SuccessionParticipant> Participants => Props.Participants.GetValue();
+
+    /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>. Es su <c>ETag</c>.</summary>
+    public new long Version { get; private set; }
 
     /// <summary>La versión con la que se leyó; cero si es nueva.</summary>
     public long PersistedVersion { get; }
@@ -127,12 +142,12 @@ public sealed class Succession
     /// Los lugares cuyas direcciones hay que revisar: los que dejan de existir o ceden territorio. El que absorbe a otros solo gana, y un
     /// cambio de nombre, código o padre no toca las direcciones, que apuntan al lugar.
     /// </summary>
-    public IReadOnlyList<Guid> AffectedPlaceIds => [.. State.Participants
-        .Where(p => p.Role == ParticipantRole.Predecessor && !(State.Type == SuccessionType.Merge && p.Continues == true))
+    public IReadOnlyList<Guid> AffectedPlaceIds => [.. Participants
+        .Where(p => p.Role == ParticipantRole.Predecessor && !(Props.Type == SuccessionType.Merge && p.Continues == true))
         .Select(p => p.PlaceId)];
 
     /// <summary>A dónde puede ir una dirección afectada.</summary>
-    public IReadOnlyList<Guid> ResultPlaceIds => [.. State.Participants.Where(p => p.IsResult).Select(p => p.PlaceId)];
+    public IReadOnlyList<Guid> ResultPlaceIds => [.. Participants.Where(p => p.IsResult).Select(p => p.PlaceId)];
 
     public static Succession Load(SuccessionState state)
     {
@@ -140,15 +155,19 @@ public sealed class Succession
         return new Succession(state, state.Version);
     }
 
-    /// <summary>Propone. No cambia ningún lugar.</summary>
+    /// <summary>Propone. No cambia ningún lugar. Primero la forma de los datos; después, si casan con el tipo y los lugares lo admiten.</summary>
     public static Result<Succession> Propose(SuccessionState draft, SuccessionFacts facts)
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(facts);
+        var succession = new Succession(draft with { Status = SuccessionStatus.Proposed, Version = 1 }, 0);
+        if (!succession.IsValid())
+        {
+            return Result<Succession>.Failure(succession.BrokenRules.FirstErrorCode());
+        }
+
         var error = SuccessionRules.CheckShape(draft) ?? SuccessionRules.CheckPlaces(draft, facts);
-        return error is null
-            ? Result<Succession>.Success(new Succession(draft with { Status = SuccessionStatus.Proposed, Version = 1 }, 0))
-            : Result<Succession>.Failure(error);
+        return error is null ? Result<Succession>.Success(succession) : Result<Succession>.Failure(error);
     }
 
     /// <summary>Aprueba, si los lugares siguen admitiéndolo.</summary>
@@ -156,25 +175,28 @@ public sealed class Succession
     {
         ArgumentNullException.ThrowIfNull(decision);
         ArgumentNullException.ThrowIfNull(facts);
-        var error = CheckDecider(decision) ?? SuccessionRules.CheckSuccessorsActive(State, facts) ?? SuccessionRules.CheckPlaces(State, facts);
+        var verdict = SuccessionVerdict.Create(decision);
+        var error = verdict.FirstErrorCode() ?? CheckDecider(decision) ?? SuccessionRules.CheckSuccessorsActive(State, facts) ?? SuccessionRules.CheckPlaces(State, facts);
         if (error is not null)
         {
             return Result.Failure(error);
         }
 
-        Change(State with { Status = SuccessionStatus.Approved, Decision = decision });
+        Change(Props with { Status = SuccessionStatus.Approved, Verdict = verdict });
         return Result.Success();
     }
 
+    /// <summary>Rechaza, siempre con motivo.</summary>
     public Result Reject(SuccessionDecision decision)
     {
         ArgumentNullException.ThrowIfNull(decision);
-        if (CheckDecider(decision) is { } error)
+        var verdict = SuccessionVerdict.Create(decision);
+        if ((verdict.FirstErrorCode() ?? ReviewForm.CheckGiven(decision.Reason) ?? CheckDecider(decision)) is { } error)
         {
             return Result.Failure(error);
         }
 
-        Change(State with { Status = SuccessionStatus.Rejected, Decision = decision });
+        Change(Props with { Status = SuccessionStatus.Rejected, Verdict = verdict });
         return Result.Success();
     }
 
@@ -190,9 +212,9 @@ public sealed class Succession
     public void MarkApplied(Guid participantId, DateTimeOffset at)
     {
         Update(participantId, p => p with { AppliedAt = at, FailureReason = null });
-        if (State.Participants.All(p => p.AppliedAt is not null))
+        if (Participants.All(p => p.AppliedAt is not null))
         {
-            State = State with { Status = SuccessionStatus.Applied };
+            SetProps(Props with { Status = SuccessionStatus.Applied });
         }
     }
 
@@ -211,7 +233,7 @@ public sealed class Succession
     /// <summary>Devuelve a la aplicación un lugar en fallo.</summary>
     public Result Retry(Guid participantId)
     {
-        var participant = State.Participants.FirstOrDefault(p => p.Id == participantId);
+        var participant = Participants.FirstOrDefault(p => p.Id == participantId);
         if (participant?.FailedAt is null)
         {
             return Result.Failure(participant is null ? SuccessionErrors.ParticipantNotFound : SuccessionErrors.ParticipantNotFailed);
@@ -224,7 +246,7 @@ public sealed class Succession
     /// <summary>¿Vale esta decisión sobre una dirección? No cambia la sucesión: la decisión es del tenant dueño de la dirección.</summary>
     public string? CheckReview(AddressReviewDecision decision, Guid? targetPlaceId)
     {
-        if (State.Status != SuccessionStatus.Approved && State.Status != SuccessionStatus.Applied)
+        if (Status != SuccessionStatus.Approved && Status != SuccessionStatus.Applied)
         {
             return SuccessionErrors.NotApproved;
         }
@@ -233,18 +255,29 @@ public sealed class Succession
         return isValid ? null : SuccessionErrors.TargetInvalid;
     }
 
+    public override void AddValidators()
+    {
+        base.AddValidators();
+        ValidatorRules.Add(new SuccessionValidator(this));
+    }
+
     private string? CheckDecider(SuccessionDecision decision)
     {
-        if (State.Status != SuccessionStatus.Proposed)
+        if (Status != SuccessionStatus.Proposed)
         {
             return SuccessionErrors.AlreadyDecided;
         }
 
-        return ActorId.Create(decision.DecidedBy).GetValue() == State.ProposedBy ? SuccessionErrors.SameActor : null;
+        return ActorId.Create(decision.DecidedBy).GetValue() == Props.ProposedBy.GetValue() ? SuccessionErrors.SameActor : null;
     }
 
     private void Update(Guid participantId, Func<SuccessionParticipant, SuccessionParticipant> change) =>
-        Change(State with { Participants = [.. State.Participants.Select(p => p.Id == participantId ? change(p) : p)] });
+        Change(Props with { Participants = SuccessionParticipants.Create([.. Participants.Select(p => p.Id == participantId ? change(p) : p)]) });
 
-    private void Change(SuccessionState next) => State = next with { Version = State.Version + 1 };
+    private void Change(SuccessionProps next)
+    {
+        SetProps(next);
+        Version++;
+        TrackingState.MarkAsDirty();
+    }
 }

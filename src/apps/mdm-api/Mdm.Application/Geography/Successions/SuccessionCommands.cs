@@ -63,9 +63,6 @@ public sealed record SuccessionApprovalDto(Guid SuccessionId, string Status, lon
 internal sealed class ProposeSuccessionCommandHandler(ISuccessionRepository successions, GeographyWriter writer)
     : ICommandHandler<ProposeSuccessionCommand, GeographyWritten>
 {
-    private const int MaxLegalAct = 300;
-    private const int MaxNote = 500;
-
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(ProposeSuccessionCommand request, CancellationToken cancellationToken)
     {
@@ -111,9 +108,9 @@ internal sealed class ProposeSuccessionCommandHandler(ISuccessionRepository succ
         (bool Invalid, string Error)[] rules =
         [
             (type is null, SuccessionErrors.TypeInvalid),
-            (GeographyWriter.Clean(r.LegalAct) is null or { Length: > MaxLegalAct }, SuccessionErrors.LegalActInvalid),
+            (GeographyWriter.Clean(r.LegalAct) is null or { Length: > LegalAct.MaxLength }, SuccessionErrors.LegalActInvalid),
             (r.EffectiveOn is null, SuccessionErrors.EffectiveOnRequired),
-            (GeographyWriter.Clean(r.Note)?.Length > MaxNote, SuccessionErrors.NoteTooLong),
+            (GeographyWriter.Clean(r.Note)?.Length > SuccessionNote.MaxLength, SuccessionErrors.NoteTooLong),
             (r.Participants.Count is 0 or > Succession.MaxParticipants, SuccessionErrors.ParticipantsCountInvalid),
             (r.Participants.Any(p => p.PlaceId is null), DomainErrors.Validation.IdRequired),
             (r.Participants.Any(p => GeographyLiterals.Find<ParticipantRole>(p.Role) is null), SuccessionErrors.RoleInvalid),
@@ -152,7 +149,7 @@ internal sealed class SuccessionReviewer(ISuccessionRepository successions, Geog
         }
 
         await successions.UpdateAsync(succession, ct).ConfigureAwait(false);
-        return await writer.CommitAsync(new GeographyWritten(succession.Id, succession.Version), (entry.Action, who, reason), ct).ConfigureAwait(false);
+        return await writer.CommitAsync(new GeographyWritten(succession.SuccessionId, succession.Version), (entry.Action, who, reason), ct).ConfigureAwait(false);
     }
 }
 
@@ -234,7 +231,7 @@ internal sealed class ResolveAffectedAddressCommandHandler(ISuccessionRepository
         }
 
         var succession = await successions.GetAsync(request.SuccessionId, cancellationToken).ConfigureAwait(false);
-        var address = succession is null ? null : await store.FindAffectedAsync(succession.Id, request.ReviewId, cancellationToken).ConfigureAwait(false);
+        var address = succession is null ? null : await store.FindAffectedAsync(succession.SuccessionId, request.ReviewId, cancellationToken).ConfigureAwait(false);
         if (Decide(request, (succession, address), decision!) is { } reason)
         {
             return GeographyWriter.Fail(reason);

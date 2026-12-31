@@ -42,13 +42,13 @@ public static class GeoImportValidation
 {
     public const string FileRequired = "validation.file_required";
     public const string MetadataRequired = "validation.import_metadata_invalid";
-    public const string SourceCodeInvalid = "validation.source_code_invalid";
-    public const string SourceVersionInvalid = "validation.source_version_invalid";
+    public const string SourceCodeInvalid = DomainErrors.Validation.SourceCodeInvalid;
+    public const string SourceVersionInvalid = DomainErrors.Validation.SourceVersionInvalid;
     public const string CutoffDateInvalid = "validation.data_cutoff_date_invalid";
     public const string FormatInvalid = "validation.format_invalid";
     public const string DecisionsCountInvalid = "validation.decisions_count_invalid";
     public const string DecisionInvalid = "validation.decision_invalid";
-    public const string ReasonRequired = "validation.reason_required";
+    public const string ReasonRequired = DomainErrors.Validation.ReasonRequired;
     public const string KindInvalid = "validation.diff_kind_invalid";
     public const string RequiresDecisionInvalid = "validation.requires_decision_invalid";
     public const string ApplyStatusInvalid = "validation.apply_status_invalid";
