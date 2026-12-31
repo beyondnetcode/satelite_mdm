@@ -5,7 +5,6 @@ using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Kernel;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;

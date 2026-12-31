@@ -1,7 +1,7 @@
 namespace Mdm.Domain.Kernel.ValueObjects;
 
 /// <summary>
-/// Código de negocio de un maestro (tenant, sede). Se normaliza al crearse
+/// Código de negocio de un maestro (socio, ubicación, sede). Se normaliza al crearse
 /// (<see cref="DomainGuards.NormalizeCode"/>), de modo que «lima 01» y «LIMA_01» son el mismo código.
 /// </summary>
 public sealed class Code : StringValueObject

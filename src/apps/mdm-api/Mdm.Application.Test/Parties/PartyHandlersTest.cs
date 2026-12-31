@@ -5,8 +5,6 @@ using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Parties;
 using Mdm.Application.Parties.Commands;
 using Mdm.Domain.Geography;

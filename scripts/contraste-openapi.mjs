@@ -16,8 +16,8 @@ const { default: Ajv2020 } = require('ajv/dist/2020');
 const { default: addFormats } = require('ajv-formats');
 const { parse } = require('yaml');
 
-/** Contratos que la API aún no cumple, con el gap que lo corrige. Se contrastan igual, pero sus diferencias no bloquean. */
-export const EXCEPCIONES = { 'openapi-tenants-mdm-001.yaml': 'G-552' };
+/** Contratos que la API aún no cumple, con el gap que lo corrige. Se contrastan igual, pero sus diferencias no bloquean. Hoy, ninguno. */
+export const EXCEPCIONES = {};
 
 /** Rutas que no son del negocio y ningún contrato describe. */
 const FUERA_DE_CONTRATO = new Set(['GET /health']);

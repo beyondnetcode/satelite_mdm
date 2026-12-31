@@ -1,5 +1,5 @@
 using FluentAssertions;
-using Mdm.Application.Organization.Abstractions;
+using Mdm.Application.Parties.Abstractions;
 using Mdm.Presentation.Bootstrapping;
 using Mdm.Presentation.IntegrationTest.Support;
 using Microsoft.AspNetCore.Builder;
@@ -15,7 +15,7 @@ namespace Mdm.Presentation.IntegrationTest.Bootstrapping;
 /// <summary>La composición de la API en bloques de la shell y las trazas de sus manejadores (D-087).</summary>
 public sealed class BootstrappersTest(SmokeApiFactory factory) : IClassFixture<SmokeApiFactory>
 {
-    private const string Handler = "GetTenantQueryHandler.Handle";
+    private const string Handler = "GetPartyQueryHandler.Handle";
 
     [Fact]
     public void Los_aspectos_van_despues_de_los_manejadores_y_de_los_puertos()
@@ -33,27 +33,27 @@ public sealed class BootstrappersTest(SmokeApiFactory factory) : IClassFixture<S
         using var logs = new CapturingLoggerProvider();
         await using var api = With(logs);
 
-        using var response = await GetTenantAsync(api);
+        using var response = await GetPartyAsync(api);
 
         response.IsSuccessStatusCode.Should().BeTrue();
         var traces = logs.Entries.Where(l => l.Message.Contains(Handler, StringComparison.Ordinal)).ToList();
         traces.Should().Contain(l => l.Message.StartsWith('→')).And.Contain(l => l.Message.StartsWith('←'));
-        traces.Should().NotContain(l => l.Message.Contains(FakeTenantReadStore.KnownTenantId.ToString(), StringComparison.OrdinalIgnoreCase));
+        traces.Should().NotContain(l => l.Message.Contains(FakePartyReadStore.KnownPartyId.ToString(), StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
     public async Task Una_excepcion_del_manejador_sale_del_proxy_sin_envolver()
     {
         using var logs = new CapturingLoggerProvider();
-        var store = new Mock<ITenantReadStore>();
-        store.Setup(s => s.GetAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException("dato reservado"));
+        var store = new Mock<IPartyReadStore>();
+        store.Setup(s => s.GetAsync(It.IsAny<Guid>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>())).ThrowsAsync(new TimeoutException("dato reservado"));
         await using var api = With(logs, services =>
         {
-            services.RemoveAll<ITenantReadStore>();
+            services.RemoveAll<IPartyReadStore>();
             services.AddScoped(_ => store.Object);
         });
 
-        using var response = await GetTenantAsync(api);
+        using var response = await GetPartyAsync(api);
 
         ((int)response.StatusCode).Should().Be(500);
         logs.Entries.Should().Contain(l => l.Message == $"✗ {Handler} falló con {nameof(TimeoutException)}");
@@ -67,10 +67,10 @@ public sealed class BootstrappersTest(SmokeApiFactory factory) : IClassFixture<S
             configure?.Invoke(services);
         }));
 
-    private static async Task<HttpResponseMessage> GetTenantAsync(WebApplicationFactory<Program> api)
+    private static async Task<HttpResponseMessage> GetPartyAsync(WebApplicationFactory<Program> api)
     {
         using var client = api.CreateClient();
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/tenants/{FakeTenantReadStore.KnownTenantId}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/parties/{FakePartyReadStore.KnownPartyId}");
         request.Headers.Add(TestAuthHandler.SubjectHeader, "usuario-de-prueba");
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }

@@ -303,7 +303,7 @@ El PRD se considera aprobado cuando:
 | [UX-MDM-001 — especificación UX](../02-diseno/especificacion-ux-mdm-001.es.md) | Personas, historias US-MDM-001 a 014 y flujos |
 | [UI-MDM-001 — especificación UI](../02-diseno/especificacion-ui-mdm-001.es.md) | Componentes y estados de la interfaz |
 | [API-MDM-002 — contrato de la API de Party](../03-construccion/contrato-api-party-mdm-002.es.md) | Contrato que realiza los requisitos |
-| [Especificación técnica de organización y sede](../03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Lo construido bajo D-031, en revisión por D-043; pasará a historia técnica cuando haya historia funcional ([G-323](../../GAPS.md)) |
+| [Especificación técnica de organización y sede](../03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Histórico: lo construido bajo D-031, retirado por D-095; pasará a historia técnica cuando haya historia funcional ([G-323](../../GAPS.md)) |
 | [Cuestionario para TI sobre el ERP](../02-diseno/cuestionario-erp-estructura-organizativa-mdm.es.md) | Confirma SP-MDM-03 y SP-MDM-04 |
 | [DECISIONS.md — D-031, D-043, D-044 y D-046](../../DECISIONS.md#decisiones-locales) | Decisiones del propietario que este PRD recoge sin cambiar |
 | [ADR-0264](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0264-el-maestro-de-partes-es-party-con-roles-y-sigue-los-dos-ejes-del-erp.es.md) y [ADR-0265](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0265-mdm-es-dueno-de-la-organizacion-y-ums-del-tenant.es.md) | Norma del núcleo que respalda el alcance y las reglas |

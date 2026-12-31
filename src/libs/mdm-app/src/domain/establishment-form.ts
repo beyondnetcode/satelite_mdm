@@ -1,8 +1,8 @@
 import { ESTABLISHMENT_PURPOSE_CODES, normalizeCode, type AddressField, type Establishment, type EstablishmentInput, type EstablishmentPurpose, type EstablishmentPurposeCode, type EstablishmentStatusFilter, type LocatedEstablishmentInput, type OpenEstablishmentRequest } from '@mdm/contracts';
 
 /**
- * Una sede con la forma de un establecimiento, sea de una organización o propia de un Tenant (API-MDM-001 1.0.0): el
- * formulario y sus reglas no dependen de quién la contiene. Los propósitos (D-074) y el sitio registrado (ADR-MDM-003) son solo de las de una organización.
+ * Una sede con la forma de un establecimiento, sin el socio que la contiene: el formulario y sus reglas no dependen de él.
+ * Los propósitos (D-074) y el sitio registrado (ADR-MDM-003) pueden faltar si el servidor es anterior.
  */
 export type SiteRecord = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes' | 'locationId' | 'location'> & Partial<Pick<Establishment, 'purposes' | 'locationId' | 'location'>>;
 import { checkText, type FieldIssue } from './field-rules.ts';
@@ -118,7 +118,7 @@ export const ESTABLISHMENT_DRAFT_FIELDS: readonly EstablishmentDraftField[] = [
 ];
 
 /**
- * País de una sede nueva cuando quien la contiene no tiene país propio (el de Organización): hoy, las sedes del Tenant. NO
+ * País de una sede nueva cuando quien la contiene no tiene país propio (el de Organización). NO
  * decide ninguna regla: eso lo da la escalera del país (G-781).
  */
 export const FALLBACK_COUNTRY_CODE = DEFAULT_COUNTRY;
@@ -365,8 +365,8 @@ export function toLocatedEstablishmentInput(draft: EstablishmentDraft, savedPurp
 }
 
 /**
- * Cuerpo de P-19 (y base de P-18). `savedPurposes`: los guardados. Solo viajan si cambian: las sedes de un Tenant y un servidor
- * anterior a 0.33.0 no los admiten, y omitidos no cambian.
+ * Cuerpo de P-19 (y base de P-18). `savedPurposes`: los guardados. Solo viajan si cambian: un servidor anterior a
+ * 0.33.0 no los admite, y omitidos no cambian.
  */
 export function toEstablishmentInput(draft: EstablishmentDraft, savedPurposes: readonly EstablishmentPurpose[] = []): EstablishmentInput {
   const country = normalizeCountry(draft.countryCode);

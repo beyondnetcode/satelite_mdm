@@ -2,14 +2,14 @@
 
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
-  <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Estado-Hist%C3%B3rico-5f6368?style=flat-square" alt="Estado">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.3.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Fase:** 3 — Construcción
 > **Deriva de:** [PRD-MDM-001](../01-concepcion/prd-mdm-001.es.md), elaborado a posteriori como referencia de negocio de MDM
 > **Estructura:** la de la plantilla canónica `plantilla-historia-tecnica` (S-01, S-39)
-> **Estado:** Borrador **en revisión por [D-043](../../DECISIONS.md#decisiones-locales)**: el modelo base de MDM pasa a ser Party con roles y establecimientos ([DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)). Lo que este documento describe es el código construido bajo D-031; se rehará sobre Party cuando exista el ADR aceptado ([G-552](../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
+> **Estado:** **Histórico.** `mdm-api` ya no tiene este modelo ni estos endpoints: se retiraron el 2026-12-30 ([D-095](../../DECISIONS.md#decisiones-locales), [G-552](../../GAPS-backlog.md)). El socio de negocio está en el [contrato de Party](./contrato-api-party-mdm-002.es.md) y los tenants los administra SSM. El texto se conserva como registro de lo que se construyó bajo D-031. Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
 
@@ -21,8 +21,8 @@
 - **Historia Funcional Origen:** no existe ([G-323](../../GAPS.md))
 - **PRD Origen:** [PRD-MDM-001](../01-concepcion/prd-mdm-001.es.md), elaborado a posteriori el 2026-10-24; sigue faltando la historia funcional ([G-323](../../GAPS.md))
 - **Decisión que lo autoriza:** [D-031](../../DECISIONS.md#decisiones-locales), que enmienda [D-027](../../DECISIONS.md#decisiones-locales) solo para Tenant y Branch
-- **Versión:** 0.2.0
-- **Estado:** Borrador
+- **Versión:** 0.3.0
+- **Estado:** Histórico
 - **Autor:** Arquitectura MDM (aarroyo)
 - **Producto:** MDM — Master Data Management, sistema autónomo en su propio satélite, `organizacion-mdm` (antes `organizacion-unilog`, [D-051](../../DECISIONS.md#decisiones-locales); ver [G-257](../../GAPS.md))
 - **Bounded Context:** MDM — maestro de organización y sede
@@ -373,6 +373,7 @@ flowchart LR
 
 | Versión | Fecha | Autor | Cambios |
 | --- | --- | --- | --- |
+| 0.3.0 | 2026-12-30 | aarroyo, con Claude Code | Pasa a histórico: `mdm-api` retira Tenant y Branch ([D-095](../../DECISIONS.md#decisiones-locales)) |
 | 0.2.0 | 2026-10-21 | aarroyo | Alineada con el código construido: decisiones de construcción (§5.1), nombres físicos reales, orden real de las comprobaciones, JWT con JWKS cacheado y estado real de las pruebas ([G-328](../../GAPS.md), [G-329](../../GAPS.md), [G-333](../../GAPS.md)) |
 | 0.1.0 | 2026-10-21 | aarroyo | Versión inicial en `Borrador`, con la estructura de la plantilla de historia técnica y sin su identidad, por falta de historia funcional y PRD de MDM ([G-323](../../GAPS.md)) |
 

@@ -8,16 +8,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
-using Mdm.Domain.Kernel.ValueObjects;
-using Mdm.Domain.Organization.Tenant;
+using Mdm.Domain.Parties;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Persistence;
-using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 namespace Mdm.Infrastructure.IntegrationTest;
 
 /// <summary>
-/// Cuando SSM pide borrar los datos de un tenant, MDM borra sus organizaciones, sus sedes y su bitácora, y nada más: ni lo que
+/// Cuando SSM pide borrar los datos de un tenant, MDM borra sus socios con sus sedes, y nada más: ni lo que
 /// el tenant cargó después de pedir empezar de cero, ni otro tenant, ni los datos de la plataforma, ni la auditoría (ADR-0016). Va por el consumidor real y el contenedor de
 /// <c>AddInfrastructure</c>, sin tenant de petición: solo falta Kafka.
 /// </summary>
@@ -28,6 +26,8 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
     private static readonly DateTimeOffset Before = Reset.AddHours(-1);
     private static readonly DateTimeOffset After = Reset.AddMilliseconds(1);
 
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
     private readonly Guid _tenant = Guid.NewGuid();
     private readonly Guid _other = Guid.NewGuid();
 
@@ -35,7 +35,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
     private sealed record State(Guid Tenant, long Sequence, DateTimeOffset? ResetAt = null, string Status = TenantStatuses.Active);
 
     /// <summary>Lo que un tenant tiene en MDM, contado sin el filtro global.</summary>
-    private sealed record Footprint(int Organizations, int Branches, int Lifecycle, int Audit);
+    private sealed record Footprint(int Parties, int Establishments, int Roles, int Audit);
 
     private sealed class NoTenantContext : ITenantContext
     {
@@ -71,50 +71,36 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         return await consumer.HandleAsync(eventId ?? Guid.NewGuid(), payload, CancellationToken.None);
     }
 
-    private static TenantAggregate NewOrganization(string code, TenantId? parent = null) =>
-        TenantAggregate.Create(new NewTenant(Code.Create(code), Name.Create("Org " + code), OrganizationType.CLIENT, ParentTenantId: parent), Actor).Value;
-
-    /// <summary>Una matriz con dos filiales, una de ellas matriz de otra; cada una con dos sedes, una desactivada, y su asiento.</summary>
-    private async Task<TenantId> SeedAsync(Guid tenant, string prefix, DateTimeOffset createdAt)
+    /// <summary>Tres socios creados en ese instante, el último cliente del primero; cada uno con una sede, un rol y su asiento.</summary>
+    private async Task<Guid> SeedAsync(Guid tenant, string prefix, DateTimeOffset createdAt)
     {
         await using var context = Fixture.CreateContext(tenant);
-        var root = await AddAsync(context, NewOrganization(prefix + "M"));
-        var child = await AddAsync(context, NewOrganization(prefix + "F1", root));
-        await AddAsync(context, NewOrganization(prefix + "F2", root));
-        await AddAsync(context, NewOrganization(prefix + "N", child));
-        await context.Tenants.Where(t => t.Code.StartsWith(prefix)).ExecuteUpdateAsync(s => s.SetProperty(t => t.CreatedAt, createdAt));
-        return root;
+        var company = await AddPartyAsync(context, prefix + "E");
+        await AddPartyAsync(context, prefix + "P");
+        await context.SaveChangesAsync(Ct);
+        await AddPartyAsync(context, prefix + "C", company.PartyId);
+        await context.SaveChangesAsync(Ct);
+        await context.Parties.Where(p => p.Code.StartsWith(prefix)).ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, createdAt), Ct);
+        return company.PartyId;
     }
 
-    /// <summary>Una sola organización de ese tenant, creada en el instante dado.</summary>
-    private async Task<Guid> SeedOneAsync(TenantAggregate organization, Guid tenant, DateTimeOffset createdAt)
+    /// <summary>Un solo socio de ese tenant, creado en el instante dado.</summary>
+    private async Task<Guid> SeedOneAsync(string code, DateTimeOffset createdAt, Guid? company = null)
     {
-        await using var context = Fixture.CreateContext(tenant);
-        var id = (await AddAsync(context, organization)).GetValue();
-        await context.Tenants.Where(t => t.Id == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.CreatedAt, createdAt));
+        await using var context = Fixture.CreateContext(_tenant);
+        var id = (await AddPartyAsync(context, code, company)).PartyId;
+        await context.SaveChangesAsync(Ct);
+        await context.Parties.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, createdAt), Ct);
         return id;
-    }
-
-    private static async Task<TenantId> AddAsync(MdmDbContext context, TenantAggregate organization)
-    {
-        var closed = organization.AddBranch(Code.Create("S1"), Name.Create("Sede 1"), Actor).Value.BranchId;
-        organization.AddBranch(Code.Create("S2"), Name.Create("Sede 2"), Actor).IsSuccess.Should().BeTrue();
-        organization.DeactivateBranch(closed, Actor).IsSuccess.Should().BeTrue();
-        var repository = new SqlServerTenantRepository(context);
-        await repository.AddAsync(organization);
-        new SqlServerAuditTrail(context, TimeProvider.System)
-            .Append(new AuditEntry(AuditActions.TenantCreated, organization.TenantId.GetValue(), null, "prueba", null));
-        await repository.SaveChangesAsync();
-        return organization.TenantId;
     }
 
     private async Task<Footprint> FootprintAsync(Guid tenant)
     {
         await using var context = Fixture.CreateContext(tenant);
         return new Footprint(
-            await context.Tenants.CountAsync(),
-            await context.TenantBranches.CountAsync(),
-            await context.BranchLifecycleEntries.CountAsync(),
+            await context.Parties.CountAsync(),
+            await context.Establishments.CountAsync(),
+            await context.PartyRoles.CountAsync(),
             await context.AuditEntries.CountAsync());
     }
 
@@ -135,7 +121,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
     }
 
     [Fact]
-    public async Task Borra_matriz_filiales_sedes_y_bitacora_de_ese_tenant_y_conserva_todo_lo_demas()
+    public async Task Borra_los_socios_de_ese_tenant_con_sus_partes_y_conserva_todo_lo_demas()
     {
         RequireSqlServer();
         await ConsumeAsync(new State(_tenant, 1));
@@ -145,8 +131,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         var before = await FootprintAsync(_tenant);
         var otherBefore = await FootprintAsync(_other);
         var platform = await PlatformAsync();
-        before.Should().Be(new Footprint(4, 8, before.Lifecycle, 4));
-        before.Lifecycle.Should().BePositive();
+        before.Should().Be(new Footprint(3, 3, 3, 3));
         platform.Should().OnlyContain(n => n > 0);
 
         (await ConsumeAsync(new State(_tenant, 2, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
@@ -176,7 +161,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         (await ConsumeAsync(new State(_tenant, 2, Reset))).Outcome.Should().Be(ProjectionOutcome.Stale);
         (await ConsumeAsync(new State(_tenant, 3, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
 
-        reloaded.Organizations.Should().Be(4);
+        reloaded.Parties.Should().Be(3);
         (await FootprintAsync(_tenant)).Should().Be(reloaded);
     }
 
@@ -190,37 +175,46 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
 
         await ConsumeAsync(new State(_tenant, 2, Reset, TenantStatuses.Deleted));
 
-        (await FootprintAsync(_tenant)).Organizations.Should().Be(0);
+        (await FootprintAsync(_tenant)).Parties.Should().Be(0);
         var projection = await ProjectionAsync(_tenant);
         projection.Status.Should().Be(TenantStatuses.Deleted);
         projection.IsOperative.Should().BeFalse();
     }
 
     [Fact]
-    public async Task Si_una_organizacion_de_otro_tenant_cuelga_de_las_suyas_no_se_borra_ni_se_confirma_nada()
+    public async Task Si_el_borrado_falla_no_se_borra_ni_se_confirma_nada()
     {
         RequireSqlServer();
         await ConsumeAsync(new State(_tenant, 1));
-        await ConsumeAsync(new State(_other, 1));
-        var root = await SeedAsync(_tenant, "C" + Unique, Before);
-        await SeedOneAsync(NewOrganization("D" + Unique, root), _other, Before);
+        await SeedAsync(_tenant, "C" + Unique, Before);
         var before = await FootprintAsync(_tenant);
+        await using var admin = Fixture.CreateContext(Guid.Empty);
+        // El último borrado del socio falla cuando ya salieron sus roles, sus sedes y sus identificadores.
+#pragma warning disable EF1002 // El único valor es un Guid de la propia prueba, y un DDL no admite parámetros.
+        await admin.Database.ExecuteSqlRawAsync($"CREATE TRIGGER [mdm].[TR_Prueba] ON [mdm].[Parties] AFTER DELETE AS IF EXISTS (SELECT 1 FROM deleted WHERE [TenantId] = '{_tenant}') THROW 51000, 'Borrado impedido', 1;", Ct);
+#pragma warning restore EF1002
+        try
+        {
+            var (outcome, error) = await ConsumeAsync(new State(_tenant, 2, Reset));
 
-        var (outcome, error) = await ConsumeAsync(new State(_tenant, 2, Reset));
+            outcome.Should().BeNull("va a la DLQ");
+            error.Should().Contain("Borrado impedido");
+        }
+        finally
+        {
+            await admin.Database.ExecuteSqlRawAsync("DROP TRIGGER [mdm].[TR_Prueba]", CancellationToken.None);
+        }
 
-        outcome.Should().BeNull("va a la DLQ");
-        error.Should().Contain("FK_Tenants_ParentTenantId");
         (await FootprintAsync(_tenant)).Should().Be(before);
         var projection = await ProjectionAsync(_tenant);
         projection.SourceSequence.Should().Be(1);
         projection.DataResetAt.Should().BeNull();
 
-        // Corregido el dato ajeno, un estado posterior repite la petición: borra lo de entonces y conserva lo cargado después.
-        await ConsumeAsync(new State(_other, 2, Reset, TenantStatuses.Deleted));
-        var kept = await SeedOneAsync(NewOrganization("G" + Unique), _tenant, After);
+        // Corregida la causa, un estado posterior repite la petición: borra lo de entonces y conserva lo cargado después.
+        var kept = await SeedOneAsync("G" + Unique, After);
         (await ConsumeAsync(new State(_tenant, 3, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
         await using var check = Fixture.CreateContext(_tenant);
-        (await check.Tenants.Select(t => t.Id).ToListAsync()).Should().Equal(kept);
+        (await check.Parties.Select(p => p.Id).ToListAsync(Ct)).Should().Equal(kept);
     }
 
     [Fact]
@@ -228,35 +222,27 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
     {
         RequireSqlServer();
         await ConsumeAsync(new State(_tenant, 1));
-        var oldRoot = await SeedAsync(_tenant, "H" + Unique, Before);
-        await SeedOneAsync(NewOrganization("I" + Unique), _tenant, Reset);
-        var newRoot = await SeedAsync(_tenant, "J" + Unique, After);
-        var orphan = await SeedOneAsync(NewOrganization("K" + Unique, oldRoot), _tenant, After);
+        var oldCompany = await SeedAsync(_tenant, "H" + Unique, Before);
+        await SeedOneAsync("I" + Unique, Reset);
+        await SeedAsync(_tenant, "J" + Unique, After);
+        var orphan = await SeedOneAsync("K" + Unique, After, oldCompany);
         await using var editor = Fixture.CreateContext(_tenant);
-        var repository = new SqlServerTenantRepository(editor);
-        var editing = await LoadAsync(repository, orphan);
+        var repository = new PartyRepository(editor);
+        var editing = (await repository.GetAsync(orphan, Ct))!;
+        var operation = new PartyOperation(Actor, new DateOnly(2026, 12, 24), await repository.GetCatalogsAsync(Ct), new PartyFacts());
 
         (await ConsumeAsync(new State(_tenant, 2, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
 
-        var left = await FootprintAsync(_tenant);
-        left.Organizations.Should().Be(5, "la creada justo en el instante también se borra");
-        left.Branches.Should().Be(10);
-        left.Audit.Should().Be(10);
+        (await FootprintAsync(_tenant)).Should().Be(new Footprint(4, 4, 3, 8), "el creado justo en el instante también se borra");
         await using var context = Fixture.CreateContext(_tenant);
-        var organizations = await context.Tenants.AsNoTracking().ToListAsync();
-        organizations.Should().OnlyContain(t => t.CreatedAt == After);
-        (await context.BranchLifecycleEntries.Select(e => e.TenantId).Distinct().ToListAsync())
-            .Should().BeEquivalentTo(organizations.Select(t => t.Id), "cada una conserva su bitácora");
-        var detached = organizations.Single(t => t.Id == orphan);
-        detached.ParentTenantId.Should().BeNull("su matriz se borró");
-        var untouched = organizations.Single(t => t.Id == newRoot.GetValue()).Version;
-        detached.Version.Should().Be(untouched + 1);
-        organizations.Where(t => t.ParentTenantId == newRoot.GetValue()).Should().HaveCount(2)
-            .And.OnlyContain(t => t.Version == untouched, "la matriz nueva se conserva y sus filiales no cambian");
+        var parties = await context.Parties.AsNoTracking().Include(p => p.Roles).ToListAsync(Ct);
+        parties.Should().OnlyContain(p => p.CreatedAt == After);
+        parties.Should().OnlyContain(p => p.Id == orphan ? p.Version == editing.Version + 1 && p.Roles.Count == 0 : p.Roles.Count == 1,
+            "solo pierde su rol, y sube de versión, el que era cliente de una empresa borrada");
 
-        editing.UpdateGeneralData(new TenantGeneralData(Name.Create("Editada"), OrganizationType.CLIENT, null), Actor).IsSuccess.Should().BeTrue();
-        await repository.UpdateAsync(editing);
-        var save = () => repository.SaveChangesAsync();
-        await save.Should().ThrowAsync<ConcurrencyConflictException>("la edición empezó con la matriz borrada");
+        editing.Rename(new PartyNames("Editado", null), operation).IsSuccess.Should().BeTrue();
+        await repository.UpdateAsync(editing, Ct);
+        var save = () => new SqlServerUnitOfWork(editor).SaveChangesAsync(Ct);
+        await save.Should().ThrowAsync<ConcurrencyConflictException>("la edición empezó antes del borrado");
     }
 }

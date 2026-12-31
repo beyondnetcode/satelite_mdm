@@ -200,17 +200,6 @@ export const MOCK_WRITE_OPERATIONS = [
   'PD-04',
   'PD-05',
   'PD-06',
-  'T-02',
-  'T-04',
-  'T-05',
-  'T-06',
-  'T-07',
-  'T-09',
-  'T-14',
-  'T-16',
-  'T-17',
-  'T-18',
-  'T-19',
 ] as const;
 export type MockWriteOperation = (typeof MOCK_WRITE_OPERATIONS)[number];
 
@@ -252,11 +241,6 @@ export const SERVICE_CATALOG_ADMINS: readonly MdmRole[] = ['ANALISTA_DATOS_MAEST
  */
 const LOGISTICS_MAINTAINERS: readonly MdmRole[] = ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM'];
 const SERVICE_MAINTAIN_OR_APPROVE: readonly MdmRole[] = [...new Set([...SERVICE_MAINTAINERS, ...SERVICE_APPROVERS])];
-/**
- * Tenant y sus sedes (API-MDM-001 1.0.0 §6, T-02 a T-19): `tenant.maintain` es del responsable de MDM; la analista y el
- * consultor solo tienen `tenant.read` (`ums/mdm-suite.json`, SUPUESTO hasta que UMS registre el recurso `TENANT`).
- */
-export const TENANT_MAINTAINERS: readonly MdmRole[] = ['RESPONSABLE_MDM'];
 
 /**
  * Contactos de la organización (API-MDM-002 §8.1, ADR-0294 D4.1): la lista (P-26) es `party.read`, pero el detalle personal
@@ -487,17 +471,6 @@ const GRANTS: Readonly<Record<MockWriteOperation, readonly MdmRole[]>> = {
   'PD-04': LOGISTICS_MAINTAINERS,
   'PD-05': LOGISTICS_MAINTAINERS,
   'PD-06': LOGISTICS_MAINTAINERS,
-  'T-02': TENANT_MAINTAINERS,
-  'T-04': TENANT_MAINTAINERS,
-  'T-05': TENANT_MAINTAINERS,
-  'T-06': TENANT_MAINTAINERS,
-  'T-07': TENANT_MAINTAINERS,
-  'T-09': TENANT_MAINTAINERS,
-  'T-14': TENANT_MAINTAINERS,
-  'T-16': TENANT_MAINTAINERS,
-  'T-17': TENANT_MAINTAINERS,
-  'T-18': TENANT_MAINTAINERS,
-  'T-19': TENANT_MAINTAINERS,
 };
 
 /** ¿Tiene el portador `service.approve`? Sin rol (pruebas del propio mock), sí. */

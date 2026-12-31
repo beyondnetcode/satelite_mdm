@@ -10,69 +10,15 @@ namespace Mdm.Presentation.IntegrationTest.EndToEnd;
 [Collection(MdmApiCollection.Name)]
 public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixture)
 {
-    private const string Parties = "/api/v1/parties";
-
-    private static int _sequence = Random.Shared.Next(10_000_000, 80_000_000);
+    private const string Parties = PartiesUrl;
 
     private string TokenOfB => Fixture.Issue(new TokenSpec { TenantClaim = TestJwtIssuer.TenantB.ToString(), Subject = "adversario-b" });
 
-    /// <summary>Un socio creado por la prueba y su última versión conocida.</summary>
-    private sealed class Partner(Guid id, string ruc)
-    {
-        public Guid Id { get; } = id;
+    private object Body(string suffix, string ruc, params object[] roles) => PartyBody(Unique + suffix, ruc, roles);
 
-        public string Ruc { get; } = ruc;
+    private Task<Partner> RegisterAsync(string suffix, params object[] roles) => CreatePartnerAsync(Unique + suffix, roles);
 
-        public long Version { get; set; } = 1;
-
-        public string Url => $"{Parties}/{Id}";
-    }
-
-    /// <summary>Un RUC con dígito verificador correcto, distinto en cada llamada.</summary>
-    private static string NewRuc()
-    {
-        int[] weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-        var body = "20" + Interlocked.Increment(ref _sequence).ToString("D8", CultureInfo.InvariantCulture);
-        var digit = (11 - (weights.Select((w, i) => w * (body[i] - '0')).Sum() % 11)) % 10;
-        return body + digit.ToString(CultureInfo.InvariantCulture);
-    }
-
-    private object Body(string suffix, string ruc, params object[] roles) => new
-    {
-        type = "ORGANIZATION",
-        code = Unique + suffix,
-        legalName = $"Compañía {Unique} {suffix}",
-        primaryIdentifier = new { countryCode = "PE", schemeCode = "PE-RUC", value = ruc, validFrom = "2020-01-01" },
-        roles,
-    };
-
-    private async Task<Partner> RegisterAsync(string suffix, params object[] roles)
-    {
-        var ruc = NewRuc();
-        using var response = await SendAsync(new Call(HttpMethod.Post, Parties) { Body = Body(suffix, ruc, roles) });
-        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
-        var id = (await JsonOf(response)).GetProperty("id").GetGuid();
-        response.Headers.Location!.ToString().Should().Be($"{Parties}/{id}");
-        return new Partner(id, ruc);
-    }
-
-    private async Task<HttpResponseMessage> WriteAsync(Partner partner, Step step)
-    {
-        var response = await SendAsync(new Call(step.Method, partner.Url + step.Suffix) { Body = step.Body, IfMatch = Quote(partner.Version) });
-        if (response.IsSuccessStatusCode)
-        {
-            VersionOf(response).Should().Be(partner.Version + 1);
-            partner.Version++;
-        }
-
-        return response;
-    }
-
-    private async Task DoneAsync(Partner partner, HttpMethod method, string suffix)
-    {
-        using var response = await WriteAsync(partner, new Step(method, suffix));
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
-    }
+    private Task DoneAsync(Partner partner, HttpMethod method, string suffix) => ActAsync(partner, new Step(method, suffix));
 
     private async Task<Guid> AddAsync(Partner partner, string collection, object body)
     {

@@ -105,7 +105,7 @@ public sealed class DatosDeReferenciaTest(MsSqlContainerFixture fixture) : MsSql
         await using var context = Fixture.CreateContext();
         await new CountrySettingsRepository(context).AddAsync(CountrySettings.Declare(country, RegionalSettings.Create(Input).Value, Actor).Value);
 
-        var act = () => new SqlServerTenantRepository(context).SaveChangesAsync();
+        var act = () => new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
 
         (await act.Should().ThrowAsync<DuplicateKeyConflictException>()).Which.Constraint.Should().Be(DuplicateKeyConflictException.CountrySettings);
     }
@@ -126,7 +126,7 @@ public sealed class DatosDeReferenciaTest(MsSqlContainerFixture fixture) : MsSql
     {
         settings.Change(RegionalSettings.Create(Input with { CurrencyCodes = [currency] }).Value, Actor).IsSuccess.Should().BeTrue();
         await new CountrySettingsRepository(context).UpdateAsync(settings);
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     /// <summary>Declara o cambia, con su asiento, en una sola transacción, como el caso de uso.</summary>
@@ -147,6 +147,6 @@ public sealed class DatosDeReferenciaTest(MsSqlContainerFixture fixture) : MsSql
 
         new SqlServerAuditTrail(context, TimeProvider.System)
             .Append(new AuditEntry(AuditActions.CountrySettingsChanged, null, null, "prueba", null) { CountryCode = country.GetValue() });
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

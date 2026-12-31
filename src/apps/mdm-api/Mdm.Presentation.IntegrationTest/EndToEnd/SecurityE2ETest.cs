@@ -12,14 +12,14 @@ public sealed class SecurityE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
     public async Task Sin_portador_responde_401_en_lectura_y_en_escritura()
     {
         RequireApi();
-        var org = await CreateTenantAsync();
+        var partner = await CreatePartnerAsync();
 
-        using var read = await SendAsync(new Call(HttpMethod.Get, TenantsUrl) { Anonymous = true });
-        using var write = await SendAsync(new Call(HttpMethod.Put, org.Url)
+        using var read = await SendAsync(new Call(HttpMethod.Get, PartiesUrl) { Anonymous = true });
+        using var write = await SendAsync(new Call(HttpMethod.Put, partner.Url)
         {
             Anonymous = true,
-            IfMatch = Quote(org.Version),
-            Body = new { name = "x", organizationType = "CLIENT" },
+            IfMatch = Quote(partner.Version),
+            Body = new { legalName = "x" },
         });
 
         await ShouldBeProblemAsync(read, HttpStatusCode.Unauthorized, "auth.unauthenticated");
@@ -31,8 +31,8 @@ public sealed class SecurityE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
     {
         RequireApi();
 
-        using var audience = await SendAsync(new Call(HttpMethod.Get, TenantsUrl) { Token = Fixture.IssueToken(audience: "otra-api") });
-        using var kid = await SendAsync(new Call(HttpMethod.Get, TenantsUrl) { Token = Fixture.IssueToken(keyId: "desconocida") });
+        using var audience = await SendAsync(new Call(HttpMethod.Get, PartiesUrl) { Token = Fixture.IssueToken(audience: "otra-api") });
+        using var kid = await SendAsync(new Call(HttpMethod.Get, PartiesUrl) { Token = Fixture.IssueToken(keyId: "desconocida") });
 
         await ShouldBeProblemAsync(audience, HttpStatusCode.Unauthorized, "auth.unauthenticated");
         await ShouldBeProblemAsync(kid, HttpStatusCode.Unauthorized, "auth.unauthenticated");

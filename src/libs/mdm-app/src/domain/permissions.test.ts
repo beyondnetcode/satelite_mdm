@@ -66,8 +66,8 @@ describe('matriz rol × acción (SUPUESTO, G-622)', () => {
     expect(areas.filter((action) => can('RESPONSABLE_SERVICIOS', action))).toEqual([]);
   });
 
-  it('mantener las sedes del Tenant es, por rol, lo mismo que mantener el Tenant: va aparte solo para el acceso por funciones', () => {
-    for (const role of MDM_ROLES) expect(can(role, 'branch.maintain')).toBe(can(role, 'tenant.maintain'));
+  it('editar sedes, del prototipo de niveles de acceso, es del responsable de MDM', () => {
+    expect(MDM_ROLES.filter((role) => can(role, 'branch.maintain'))).toEqual(['RESPONSABLE_MDM']);
   });
 
   it('aprobar servicios sigue sin ser de la analista, el consultor, el integrador ni geografía', () => {

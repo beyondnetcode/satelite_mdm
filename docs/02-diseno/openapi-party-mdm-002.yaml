@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.37.1
+  version: 0.37.2
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,9 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.37.2 (aditiva; D-095, 2026-12-30): P-02 puede responder 429 request.too_many_requests con Retry-After. Las altas de socios y de ubicaciones comparten un cupo por
+    minuto, sujeto y tenant.
 
     0.37.1 (D-094, 2026-12-30): el contrato dice lo que mdm-api ya respondía; el servidor no cambia. 422 party.location_not_supported: mdm-api
     aún no guarda la ubicación del propio socio y rechaza la petición que la trae. En P-30, replacesCurrent es opcional: omitido vale false.
@@ -416,6 +419,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
 
   /parties/{partyId}:
@@ -3617,6 +3621,13 @@ components:
           schema: { $ref: '#/components/schemas/ProblemDetails' }
     UnsupportedMediaType:
       description: request.unsupported_media_type.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    TooManyRequests:
+      description: request.too_many_requests; demasiadas altas en un minuto (cupo por sujeto y tenant). Retry-After dice cuántos segundos esperar.
+      headers:
+        Retry-After: { schema: { type: integer, minimum: 1 } }
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemDetails' }

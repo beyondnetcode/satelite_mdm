@@ -30,21 +30,23 @@ public sealed record Call(HttpMethod Method, string Url)
     public string? Branch { get; init; }
 }
 
-/// <summary>Una escritura sobre una organización: método, sufijo de la ruta y cuerpo opcional.</summary>
+/// <summary>Una escritura sobre un socio: método, sufijo de la ruta y cuerpo opcional.</summary>
 public sealed record Step(HttpMethod Method, string Suffix, object? Body = null);
 
-/// <summary>Una organización creada por la prueba, con la última versión (ETag) que se le conoce.</summary>
-public sealed class Org(Guid id, string code, long version)
+/// <summary>Un socio creado por la prueba, con la última versión (ETag) que se le conoce.</summary>
+public sealed class Partner(Guid id, string code, string ruc)
 {
     public Guid Id { get; } = id;
 
     public string Code { get; } = code;
 
-    public long Version { get; set; } = version;
+    public string Ruc { get; } = ruc;
 
-    public string Url => $"/api/v1/tenants/{Id}";
+    public long Version { get; set; } = 1;
 
-    public string BranchesUrl => Url + "/branches";
+    public string Url => $"/api/v1/parties/{Id}";
+
+    public string SitesUrl => Url + "/establishments";
 }
 
 /// <summary>
@@ -54,7 +56,9 @@ public sealed class Org(Guid id, string code, long version)
 public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
 {
     protected const string ProblemJson = "application/problem+json";
-    protected const string TenantsUrl = "/api/v1/tenants";
+    protected const string PartiesUrl = "/api/v1/parties";
+
+    private static int _sequence = Random.Shared.Next(10_000_000, 80_000_000);
 
     private HttpClient? _client;
 
@@ -65,7 +69,7 @@ public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
 
     protected static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    protected string NewCode(string prefix = "T") => $"{prefix}{Unique}";
+    protected string NewCode(string prefix = "S") => $"{prefix}{Unique}";
 
     protected void RequireApi() => Assert.SkipUnless(Fixture.IsAvailable, Fixture.UnavailableReason);
 
@@ -118,69 +122,97 @@ public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
         return doc.RootElement.Clone();
     }
 
-    /// <summary>Crea una organización (201) y devuelve su identificador y versión.</summary>
-    protected async Task<Org> CreateTenantAsync(string? code = null, string? companyReference = null, Guid? parentId = null)
+    /// <summary>Un RUC con dígito verificador correcto, distinto en cada llamada.</summary>
+    protected static string NewRuc()
     {
-        code ??= NewCode();
-        using var response = await SendAsync(new Call(HttpMethod.Post, TenantsUrl)
-        {
-            Body = new { code, name = "Organización " + code, organizationType = "CLIENT", companyReference, parentTenantId = parentId },
-        });
-        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
-        var body = await JsonOf(response);
-        return new Org(body.GetProperty("id").GetGuid(), code, VersionOf(response));
+        int[] weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+        var body = "20" + Interlocked.Increment(ref _sequence).ToString("D8", CultureInfo.InvariantCulture);
+        var digit = (11 - (weights.Select((w, i) => w * (body[i] - '0')).Sum() % 11)) % 10;
+        return body + digit.ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>Escribe con el <c>If-Match</c> vigente de la organización y, si tiene éxito, adopta el nuevo ETag.</summary>
-    protected async Task<HttpResponseMessage> WriteAsync(Org org, Step step)
+    /// <summary>Cuerpo del alta de una organización con su RUC y sus roles.</summary>
+    protected static object PartyBody(string code, string ruc, params object[] roles) => new
     {
-        ArgumentNullException.ThrowIfNull(org);
+        type = "ORGANIZATION",
+        code,
+        legalName = "Compañía " + code,
+        primaryIdentifier = new { countryCode = "PE", schemeCode = "PE-RUC", value = ruc, validFrom = "2020-01-01" },
+        roles,
+    };
+
+    /// <summary>Da de alta un socio (201).</summary>
+    protected async Task<Partner> CreatePartnerAsync(string? code = null, params object[] roles)
+    {
+        code ??= NewCode();
+        var ruc = NewRuc();
+        using var response = await SendAsync(new Call(HttpMethod.Post, PartiesUrl) { Body = PartyBody(code, ruc, roles) });
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        var id = (await JsonOf(response)).GetProperty("id").GetGuid();
+        response.Headers.Location!.ToString().Should().Be($"{PartiesUrl}/{id}");
+        return new Partner(id, code, ruc);
+    }
+
+    /// <summary>Escribe con el <c>If-Match</c> vigente del socio y, si tiene éxito, adopta el nuevo ETag, que es el siguiente.</summary>
+    protected async Task<HttpResponseMessage> WriteAsync(Partner partner, Step step)
+    {
+        ArgumentNullException.ThrowIfNull(partner);
         ArgumentNullException.ThrowIfNull(step);
-        var response = await SendAsync(new Call(step.Method, org.Url + step.Suffix) { Body = step.Body, IfMatch = Quote(org.Version) });
+        var response = await SendAsync(new Call(step.Method, partner.Url + step.Suffix) { Body = step.Body, IfMatch = Quote(partner.Version) });
         if (response.IsSuccessStatusCode)
         {
-            org.Version = VersionOf(response);
+            VersionOf(response).Should().Be(partner.Version + 1);
+            partner.Version++;
         }
 
         return response;
     }
 
     /// <summary>Escritura que debe salir bien (204).</summary>
-    protected async Task ActAsync(Org org, Step step)
+    protected async Task ActAsync(Partner partner, Step step)
     {
-        using var response = await WriteAsync(org, step);
+        using var response = await WriteAsync(partner, step);
         response.StatusCode.Should().Be(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync(Ct));
     }
 
-    /// <summary>Da de alta una sede (201) y devuelve su identificador.</summary>
-    protected async Task<Guid> AddBranchAsync(Org org, string code)
+    /// <summary>Una sede en un país sin escalera de niveles: su dirección se escribe con textos.</summary>
+    protected static object SiteBody(string code, string? name = null) => new
     {
-        using var response = await WriteAsync(org, new Step(HttpMethod.Post, "/branches", new { code, name = "Sede " + code }));
+        code,
+        kindCode = "BRANCH",
+        name = name ?? "Sede " + code,
+        address = new { line1 = "Rua Um", countryCode = "BR", localityText = "Santos", administrativeAreaText = "São Paulo" },
+    };
+
+    /// <summary>Abre una sede (201) y devuelve su identificador.</summary>
+    protected async Task<Guid> AddSiteAsync(Partner partner, string code)
+    {
+        using var response = await WriteAsync(partner, new Step(HttpMethod.Post, "/establishments", SiteBody(code)));
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
         return (await JsonOf(response)).GetProperty("id").GetGuid();
     }
 
     /// <summary>
-    /// Asientos de auditoría de una organización, en orden. Se lee fuera de una petición, sin tenant: por eso
+    /// Asientos de auditoría de un socio, en orden. Se lee fuera de una petición, sin tenant: por eso
     /// se ignora el filtro global (solo en la prueba; la API no expone la lectura de la pista).
     /// </summary>
-    protected async Task<IReadOnlyList<AuditEntryRecord>> AuditTrailOfAsync(Org org)
+    protected async Task<IReadOnlyList<AuditEntryRecord>> AuditTrailOfAsync(Partner partner)
     {
-        ArgumentNullException.ThrowIfNull(org);
+        ArgumentNullException.ThrowIfNull(partner);
         using var scope = Fixture.Factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
         return await context.AuditEntries.IgnoreQueryFilters().AsNoTracking()
-            .Where(a => a.OrganizationId == org.Id)
+            .Where(a => a.OrganizationId == partner.Id)
             .OrderBy(a => a.OccurredAt).ThenBy(a => a.Action)
             .ToListAsync(Ct);
     }
 
-    /// <summary>La organización tal como está en la base, sin filtro de tenant (solo para comprobar que sigue intacta).</summary>
-    protected async Task<TenantRecord?> StoredTenantAsync(Guid id)
+    /// <summary>El socio tal como está en la base, sin filtro de tenant (solo para comprobar que sigue intacto).</summary>
+    protected async Task<PartyRecord?> StoredPartyAsync(Guid id)
     {
         using var scope = Fixture.Factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
-        return await context.Tenants.IgnoreQueryFilters().AsNoTracking().Include(t => t.Branches).SingleOrDefaultAsync(t => t.Id == id, Ct);
+        return await context.Parties.IgnoreQueryFilters().AsNoTracking().Include(p => p.Establishments).SingleOrDefaultAsync(p => p.Id == id, Ct);
     }
 
     /// <summary>La respuesta es un Problem Details con el estado y el <c>code</c> indicados.</summary>
@@ -196,9 +228,9 @@ public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
     }
 
     /// <summary>Intenta una escritura con el ETag vigente y verifica el 409 con el <c>code</c> esperado.</summary>
-    protected async Task ShouldConflictAsync(Org org, Step step, string code)
+    protected async Task ShouldConflictAsync(Partner partner, Step step, string code)
     {
-        using var response = await WriteAsync(org, step);
+        using var response = await WriteAsync(partner, step);
         await ShouldBeProblemAsync(response, HttpStatusCode.Conflict, code);
     }
 

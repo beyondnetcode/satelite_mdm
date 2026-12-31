@@ -26,9 +26,6 @@ public sealed class MdmModelTest : IDisposable
         entity.GetIndexes().Single(i => i.GetDatabaseName() == name);
 
     [Theory]
-    [InlineData(typeof(TenantRecord), "Tenants")]
-    [InlineData(typeof(TenantBranchRecord), "TenantBranches")]
-    [InlineData(typeof(BranchLifecycleEntryRecord), "BranchLifecycleEntries")]
     [InlineData(typeof(AuditEntryRecord), "AuditEntries")]
     [InlineData(typeof(PartyRecord), "Parties")]
     [InlineData(typeof(PartyIdentifierRecord), "PartyIdentifiers")]
@@ -99,20 +96,23 @@ public sealed class MdmModelTest : IDisposable
         Entity<UnitOfMeasureRecord>().FindProperty("Factor")!.GetColumnType().Should().Be("decimal(28,15)");
     }
 
-    [Fact]
-    public void Version_es_bigint_y_el_unico_token_de_concurrencia()
+    [Theory]
+    [InlineData(typeof(PartyRecord))]
+    [InlineData(typeof(LocationRecord))]
+    [InlineData(typeof(TenantCompanyRecord))]
+    public void Version_es_bigint_y_el_unico_token_de_concurrencia(Type record)
     {
-        var tenant = Entity<TenantRecord>();
+        var entity = Model.FindEntityType(record)!;
 
-        tenant.GetProperties().Where(p => p.IsConcurrencyToken).Select(p => p.Name).Should().Equal("Version");
-        tenant.FindProperty("Version")!.GetColumnType().Should().Be("bigint");
-        Entity<TenantBranchRecord>().GetProperties().Should().NotContain(p => p.IsConcurrencyToken);
+        entity.GetProperties().Where(p => p.IsConcurrencyToken).Select(p => p.Name).Should().Equal("Version");
+        entity.FindProperty("Version")!.GetColumnType().Should().Be("bigint");
+        Entity<EstablishmentRecord>().GetProperties().Should().NotContain(p => p.IsConcurrencyToken, "la versión es la del socio");
     }
 
     [Fact]
     public void Los_identificadores_los_asigna_la_aplicacion()
     {
-        foreach (var entity in new[] { Entity<TenantRecord>(), Entity<TenantBranchRecord>(), Entity<BranchLifecycleEntryRecord>(), Entity<AuditEntryRecord>() })
+        foreach (var entity in new[] { Entity<PartyRecord>(), Entity<EstablishmentRecord>(), Entity<LocationRecord>(), Entity<AuditEntryRecord>() })
         {
             var id = entity.FindProperty("Id")!;
             id.GetColumnType().Should().Be("uniqueidentifier");
@@ -125,9 +125,9 @@ public sealed class MdmModelTest : IDisposable
     {
         var instants = new[]
         {
-            (Entity<TenantRecord>(), "CreatedAt"), (Entity<TenantRecord>(), "UpdatedAt"),
-            (Entity<TenantBranchRecord>(), "CreatedAt"), (Entity<TenantBranchRecord>(), "UpdatedAt"),
-            (Entity<TenantBranchRecord>(), "ClosedAt"), (Entity<BranchLifecycleEntryRecord>(), "OccurredAt"),
+            (Entity<PartyRecord>(), "CreatedAt"), (Entity<PartyRecord>(), "UpdatedAt"),
+            (Entity<LocationRecord>(), "CreatedAt"), (Entity<LocationRecord>(), "UpdatedAt"),
+            (Entity<EstablishmentRecord>(), "ClosedAt"), (Entity<AuditEntryRecord>(), "OccurredAt"),
         };
 
         foreach (var (entity, name) in instants)
@@ -137,40 +137,14 @@ public sealed class MdmModelTest : IDisposable
     }
 
     [Fact]
-    public void Los_codigos_son_unicos_sin_filtrar_por_estado()
-    {
-        var tenantCode = Index(Entity<TenantRecord>(), "UX_Tenants_Code");
-        tenantCode.IsUnique.Should().BeTrue();
-        tenantCode.GetFilter().Should().BeNull();
-        tenantCode.Properties.Select(p => p.Name).Should().Equal("Code");
-
-        var branchCode = Index(Entity<TenantBranchRecord>(), "UX_TenantBranches_TenantId_Code");
-        branchCode.IsUnique.Should().BeTrue();
-        branchCode.GetFilter().Should().BeNull();
-        branchCode.Properties.Select(p => p.Name).Should().Equal("TenantId", "Code");
-    }
-
-    [Fact]
-    public void La_referencia_de_empresa_es_unica_solo_cuando_existe()
-    {
-        var index = Index(Entity<TenantRecord>(), "UX_Tenants_CompanyReference");
-
-        index.IsUnique.Should().BeTrue();
-        index.GetFilter().Should().Be("[CompanyReference] IS NOT NULL");
-    }
-
-    [Fact]
     public void Ninguna_clave_foranea_borra_en_cascada()
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(64);
+        foreignKeys.Should().HaveCount(59);
         // La región del tenant es parte de su proyección: EF la borra con él (Doukast.Tenancy.Projection).
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction || fk.GetConstraintName() == "FK_TenantRegion_tenant_TenantId");
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
-            "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
-            "FK_BranchLifecycleEntries_BranchId", "FK_BranchLifecycleEntries_TenantId",
-            "FK_Tenants_tenant_TenantId",
             "FK_TenantCompanies_tenant_TenantId", "FK_TenantCompanies_PartyId", "FK_TenantRegion_tenant_TenantId",
             "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
             "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
@@ -236,7 +210,7 @@ public sealed class MdmModelTest : IDisposable
         var checkNames = Model.GetEntityTypes().SelectMany(e => e.GetCheckConstraints()).Select(c => c.Name!).ToList();
 
         indexNames.Should().OnlyContain(n => n.StartsWith("UX_", StringComparison.Ordinal) || n.StartsWith("IX_", StringComparison.Ordinal));
-        // AK_: la clave alterna de la proyección del tenant (SsmTenantParentId), principal de la FK de Tenants (D-033).
+        // AK_: la clave alterna de la proyección del tenant (SsmTenantParentId), principal de las FK de los datos de un tenant (D-033).
         keyNames.Should().OnlyContain(n => n.StartsWith("PK_", StringComparison.Ordinal) || n.StartsWith("AK_", StringComparison.Ordinal));
         checkNames.Should().NotBeEmpty().And.OnlyContain(n => n.StartsWith("CK_", StringComparison.Ordinal));
     }
@@ -244,17 +218,7 @@ public sealed class MdmModelTest : IDisposable
     [Fact]
     public void Las_columnas_de_texto_con_unicidad_fijan_la_intercalacion()
     {
-        Entity<TenantRecord>().FindProperty("Code")!.GetCollation().Should().Be(MdmDbContext.Collation);
-        Entity<TenantRecord>().FindProperty("CompanyReference")!.GetCollation().Should().Be(MdmDbContext.Collation);
-        Entity<TenantBranchRecord>().FindProperty("Code")!.GetCollation().Should().Be(MdmDbContext.Collation);
-    }
-
-    [Fact]
-    public void La_bitacora_tiene_indice_por_sede_y_momento()
-    {
-        var index = Index(Entity<BranchLifecycleEntryRecord>(), "IX_BranchLifecycleEntries_BranchId_OccurredAt");
-
-        index.IsUnique.Should().BeFalse();
-        index.Properties.Select(p => p.Name).Should().Equal("BranchId", "OccurredAt");
+        Entity<PartyRecord>().FindProperty("Code")!.GetCollation().Should().Be(MdmDbContext.Collation);
+        Entity<LocationRecord>().FindProperty("Code")!.GetCollation().Should().Be(MdmDbContext.Collation);
     }
 }

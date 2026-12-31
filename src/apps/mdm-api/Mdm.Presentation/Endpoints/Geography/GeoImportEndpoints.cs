@@ -7,7 +7,6 @@ using Mdm.Application.Geography.Imports.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;

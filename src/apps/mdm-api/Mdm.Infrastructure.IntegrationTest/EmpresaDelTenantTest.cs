@@ -38,7 +38,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
                 [new NewRole(RoleType.InternalCompany, validity, null)]),
             new PartyOperation(Actor, Today, Relaxed(await repository.GetCatalogsAsync()), new PartyFacts())).Value;
         await repository.AddAsync(party);
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         return party;
     }
 
@@ -52,7 +52,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
     {
         await using var context = Fixture.CreateContext(_tenant);
         await new TenantCompanyRepository(context).AddAsync(TenantCompany.Link(party, Today, Now, Actor).Value);
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task<TenantCompanyRecord?> RowAsync()
@@ -114,11 +114,11 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
             var company = (await repository.GetAsync())!;
             company.Change(other, Today, Actor).IsSuccess.Should().BeTrue();
             await repository.UpdateAsync(company);
-            await new SqlServerTenantRepository(fast).SaveChangesAsync();
+            await new SqlServerUnitOfWork(fast).SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
         await new TenantCompanyRepository(slow).RemoveAsync(stale);
-        var save = () => new SqlServerTenantRepository(slow).SaveChangesAsync();
+        var save = () => new SqlServerUnitOfWork(slow).SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await save.Should().ThrowAsync<ConcurrencyConflictException>();
         (await RowAsync()).Should().Match<TenantCompanyRecord>(r => r.PartyId == other.PartyId && r.Version == Now.ToUnixTimeMilliseconds() + 1);
@@ -153,7 +153,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
         var company = await CompanyAsync(gone);
         await using var context = Fixture.CreateContext(gone);
         await new TenantCompanyRepository(context).AddAsync(TenantCompany.Link(company, Today, Now, Actor).Value);
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         context.ChangeTracker.Clear();
 
         await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(gone, null), CancellationToken.None);

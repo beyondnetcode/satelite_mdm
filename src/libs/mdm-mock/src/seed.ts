@@ -4,7 +4,6 @@ import { DEMO_LOCATIONS } from './seed-locations.ts';
 import { mockUuid, type EstablishmentRecord, type ExternalReferenceRecord, type PartyRecord, type RelationshipRecord, type SeedData } from './store.ts';
 import { createGeoSeed } from './geo-seed.ts';
 import type { GeoPlaceRecord } from './geo-store.ts';
-import { createTenantSeed } from './tenant-seed.ts';
 import { createPortInstitutionParties } from './port-institution-seed.ts';
 import { createVesselProductParties } from './vessel-product-seed.ts';
 import { RELATIONSHIP_KINDS } from './catalogs.ts';
@@ -1461,7 +1460,6 @@ export function createSeed(): SeedData {
     // Desde 201: el 200 era la relación de grupo del complemento, retirada con la enmienda de D-962; así los ids no se mueven.
     relationships: [...baseRelationships, ...exampleRelationships(parties, complementRelationshipSpecs(parties, baseRelationships), 201)],
     externalReferences: [...baseReferences, ...exampleReferences(parties, complementReferenceSpecs(parties, baseReferences), 200)],
-    tenants: createTenantSeed(),
     geography: createGeoSeed(),
   };
 }

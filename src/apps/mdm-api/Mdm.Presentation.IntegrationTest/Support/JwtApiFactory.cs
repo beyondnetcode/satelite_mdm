@@ -3,9 +3,9 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mdm.Application.Parties.Abstractions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Tokens;
-using Mdm.Application.Organization.Abstractions;
 
 namespace Mdm.Presentation.IntegrationTest.Support;
 
@@ -30,10 +30,10 @@ public sealed class JwtApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<ITenantReadStore>();
+            services.RemoveAll<IPartyReadStore>();
             services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
             services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();
-            services.AddScoped<ITenantReadStore, FakeTenantReadStore>();
+            services.AddScoped<IPartyReadStore, FakePartyReadStore>();
             services.RemoveAll<IConfigurationManager<JsonWebKeySet>>();
             services.AddSingleton(_issuer.CreateJwksManager());
         });

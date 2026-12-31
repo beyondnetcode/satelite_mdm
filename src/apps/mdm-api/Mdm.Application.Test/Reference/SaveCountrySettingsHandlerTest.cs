@@ -32,7 +32,7 @@ public sealed class SaveCountrySettingsHandlerTest : HandlerFixture
         entry.Action.Should().Be(AuditActions.CountrySettingsDeclared);
         entry.CountryCode.Should().Be(Chile.GetValue());
         entry.OrganizationId.Should().BeNull();
-        entry.ActorId.Should().Be(TenantMother.ActorName);
+        entry.ActorId.Should().Be(ActorName);
     }
 
     [Fact]

@@ -10,7 +10,6 @@ using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
@@ -74,7 +73,7 @@ public static class LocationEndpoints
         ArgumentNullException.ThrowIfNull(app);
         var locations = app.MapGroup(Root).WithTags("Locations");
         locations.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.Read);
-        locations.MapPost("/", RegisterAsync).RequireAuthorization(MdmPolicies.Create);
+        locations.MapPost("/", RegisterAsync).RequireAuthorization(MdmPolicies.Create).RequireRateLimiting(HttpHardening.CreatePolicy);
         locations.MapGet("/duplicate-candidates", FindSimilarAsync).RequireAuthorization(MdmPolicies.Read);
         locations.MapPost("/point-proposals", ProposePointsAsync).RequireAuthorization(MdmPolicies.Update).RequireRateLimiting(HttpHardening.GeocodePolicy);
         locations.MapGet(One, GetAsync).RequireAuthorization(MdmPolicies.Read);

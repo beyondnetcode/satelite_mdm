@@ -129,7 +129,7 @@ describe('alcance de la sesión en las peticiones', () => {
     const { http, calls } = captured();
     await http.request('GET', '/parties');
     await http.request('PUT', '/parties/1', { body: {}, ifMatch: 2 });
-    await http.request('DELETE', '/tenants/t/branches/b', { ifMatch: 1 });
+    await http.request('DELETE', '/parties/1/roles/2', { ifMatch: 1 });
     expect(calls).toHaveLength(3);
     for (const call of calls) {
       const names = [...new Headers(call.headers).keys()];

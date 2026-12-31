@@ -465,7 +465,7 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
 
     it('el responsable de servicios (`ums/mdm-suite.json`) tiene service.maintain, service.approve y service.catalog_admin, y no escribe fuera de SERVICE', () => {
       for (const operation of ['S-02', 'S-04', 'S-08', 'S-09', 'S-26', 'SC-07', 'SC-12', 'SC-16'] as const) expect(isGranted('RESPONSABLE_SERVICIOS', operation)).toBe(true);
-      for (const operation of ['P-02', 'C-05', 'PL-03', 'TL-02', 'OT-02', 'VS-02', 'PD-02', 'T-02'] as const) expect(isGranted('RESPONSABLE_SERVICIOS', operation)).toBe(false);
+      for (const operation of ['P-02', 'C-05', 'PL-03', 'TL-02', 'OT-02', 'VS-02', 'PD-02'] as const) expect(isGranted('RESPONSABLE_SERVICIOS', operation)).toBe(false);
       expect(canApproveServices('RESPONSABLE_SERVICIOS')).toBe(true);
     });
 

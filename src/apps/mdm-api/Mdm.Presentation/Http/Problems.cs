@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Mvc;
-using Mdm.Domain.Kernel;
 using Mdm.Domain.Parties;
 using Mdm.Presentation.Security;
 
@@ -28,10 +27,9 @@ public static class Problems
             return TypedResults.Problem(Unexpected(http));
         }
 
-        if (error is DomainErrors.Tenant.CodeNotUnique or DomainErrors.Tenant.CompanyReferenceNotUnique
-            or PartyErrors.CodeNotUnique or PartyErrors.IdentifierDuplicate)
+        if (error is PartyErrors.CodeNotUnique or PartyErrors.IdentifierDuplicate)
         {
-            // Un 409 de unicidad revela que el código o la referencia ya existen: se registra (MDM-SEC-09).
+            // Un 409 de unicidad revela que el código o el identificador ya existen: se registra (MDM-SEC-09).
             SecurityEvents.UniquenessConflict(http, error);
         }
 

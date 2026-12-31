@@ -44,7 +44,6 @@ export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'connection.read': 'mdm_ver_conexiones.view',
   'connection.maintain': 'mdm_gestionar_conexiones.manage',
   'tenant.read': 'mdm_ver_inquilinos.view',
-  'tenant.maintain': 'mdm_gestionar_inquilinos.manage',
   'branch.maintain': 'mdm_gestionar_inquilinos.manage',
   'geography.read': 'mdm_ver_geografia.view',
   'geography.maintain': 'mdm_gestionar_geografia.manage',

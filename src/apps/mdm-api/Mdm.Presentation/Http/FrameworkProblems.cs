@@ -44,7 +44,7 @@ internal static class FrameworkProblems
             new("Formato no admitido", "El tipo de contenido del cuerpo no es el que espera esta operación."),
             new("Unsupported format", "The content type of the body is not the one this operation expects.")),
         [StatusCodes.Status429TooManyRequests] = new(
-            null,
+            "request.too_many_requests",
             new("Demasiadas solicitudes", "Espera lo que indica Retry-After y reintenta."),
             new("Too many requests", "Wait for the time given in Retry-After and try again.")),
     };

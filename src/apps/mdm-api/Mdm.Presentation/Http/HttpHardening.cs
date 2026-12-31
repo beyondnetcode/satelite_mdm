@@ -19,7 +19,7 @@ public sealed class HttpHardeningSettings
     /// <summary>Peticiones por minuto de un mismo sujeto y tenant (o de una IP anónima) en toda la API.</summary>
     public int PermitsPerMinute { get; set; } = 300;
 
-    /// <summary>Altas de organización por minuto de un mismo sujeto y tenant (enumeración por 409, MDM-SEC-09).</summary>
+    /// <summary>Altas de socios y ubicaciones por minuto de un mismo sujeto y tenant (enumeración por 409, MDM-SEC-09).</summary>
     public int CreatePermitsPerMinute { get; set; } = 20;
 
     /// <summary>Consultas al geocodificador por minuto de un mismo sujeto y tenant: cada una se paga (ADR-MDM-004).</summary>
@@ -36,7 +36,7 @@ public sealed class HttpHardeningSettings
 /// </summary>
 public static class HttpHardening
 {
-    /// <summary>Política de limitación del alta de organización.</summary>
+    /// <summary>Política de limitación del alta de socios y ubicaciones.</summary>
     public const string CreatePolicy = "mdm.alta";
 
     /// <summary>Política de limitación de la geocodificación.</summary>

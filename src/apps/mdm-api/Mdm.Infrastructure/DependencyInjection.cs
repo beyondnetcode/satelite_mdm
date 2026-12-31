@@ -12,13 +12,11 @@ using Mdm.Application.Geography.Names;
 using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Geography.Successions;
 using Mdm.Application.Locations.Abstractions;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
-using Mdm.Domain.Organization.Tenant;
 using Mdm.Infrastructure.Geocoding;
 using Mdm.Infrastructure.Imports;
 using Mdm.Infrastructure.Messaging;
@@ -40,7 +38,7 @@ public static class DependencyInjection
     public const string MigrationsAssembly = "Mdm.Infrastructure.Migrations.SqlServer";
 
     /// <summary>
-    /// Registra el <c>DbContext</c>, el repositorio con su unidad de trabajo, el almacén de lectura y la
+    /// Registra el <c>DbContext</c>, la unidad de trabajo, los repositorios, los almacenes de lectura y la
     /// pista de auditoría. El <c>DbContext</c> necesita un <c>ITenantContext</c>, que registra la presentación.
     /// Falla de inmediato si falta <c>ConnectionStrings:Mdm</c>: no hay valor por omisión que pueda
     /// apuntar a una base equivocada. NO aplica migraciones (ver <see cref="MdmDatabaseMigrator"/>).
@@ -66,14 +64,10 @@ public static class DependencyInjection
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", MdmDbContext.Schema);
             }));
 
-        // Repositorio y unidad de trabajo son la misma instancia por alcance (MarkAsPersisted).
-        services.AddScoped<SqlServerTenantRepository>();
-        services.AddScoped<ITenantRepository>(sp => sp.GetRequiredService<SqlServerTenantRepository>());
-        services.AddScoped<IUnitOfWork>(sp => sp.GetRequiredService<SqlServerTenantRepository>());
-        services.AddScoped<ITenantReadStore, TenantReadStore>();
+        services.AddScoped<IUnitOfWork, SqlServerUnitOfWork>();
         services.AddScoped<IAuditTrail, SqlServerAuditTrail>();
 
-        // Datos de la plataforma (D-069). El repositorio confirma con la misma unidad de trabajo: comparten DbContext.
+        // Datos de la plataforma (D-069). Los repositorios confirman con la misma unidad de trabajo: comparten DbContext.
         services.AddScoped<IReferenceReadStore, ReferenceReadStore>();
         services.AddScoped<IPlaceReadStore, PlaceReadStore>();
         services.AddScoped<ITradeLocationReadStore, TradeLocationReadStore>();

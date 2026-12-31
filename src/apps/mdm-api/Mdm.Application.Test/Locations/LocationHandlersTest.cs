@@ -9,8 +9,6 @@ using Mdm.Application.Locations.Abstractions;
 using Mdm.Application.Locations.Commands;
 using Mdm.Application.Locations.DTOs;
 using Mdm.Application.Locations.Queries;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Kernel;

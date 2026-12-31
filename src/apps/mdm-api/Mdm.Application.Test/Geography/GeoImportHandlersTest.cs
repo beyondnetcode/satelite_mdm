@@ -11,8 +11,6 @@ using Mdm.Application.Geography.Imports.Commands;
 using Mdm.Application.Geography.Imports.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Geography.Queries;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Kernel;

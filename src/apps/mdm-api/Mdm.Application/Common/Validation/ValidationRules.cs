@@ -3,7 +3,6 @@ namespace Mdm.Application.Common.Validation;
 using FluentValidation;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
-using Mdm.Domain.Organization.Tenant.Branch;
 
 /// <summary>
 /// Reglas de las peticiones. La forma de un dato la define el dominio: aquí solo se le pregunta (<see cref="MustHold"/>), para responder
@@ -23,20 +22,8 @@ internal static class ValidationRules
 
     public static void MustBeCode<T>(this IRuleBuilder<T, string?> rule) => rule.MustHold(v => Code.Create(v).FirstErrorCode());
 
-    public static void MustBeName<T>(this IRuleBuilder<T, string?> rule) => rule.MustHold(v => Name.Create(v).FirstErrorCode());
-
-    public static void MustBeOptionalCompanyReference<T>(this IRuleBuilder<T, string?> rule) =>
-        rule.MustHold(v => v is null ? null : CompanyReference.Create(v).FirstErrorCode());
-
     public static void MustBeOptionalReason<T>(this IRuleBuilder<T, string?> rule) =>
         rule.MustHold(v => LifecycleReason.CreateOptional(v).FirstErrorCode());
-
-    /// <summary>Un identificador opcional, si llega, identifica algo.</summary>
-    public static IRuleBuilderOptions<T, Guid?> MustBeOptionalId<T>(this IRuleBuilder<T, Guid?> rule) => rule
-        .Must(v => v != Guid.Empty).WithMessage(DomainErrors.Validation.IdRequired);
-
-    public static IRuleBuilderOptions<T, string> MustBeOrganizationType<T>(this IRuleBuilder<T, string> rule) => rule
-        .Must(v => OrganizationTypes.TryParse(v, out _)).WithMessage(ApplicationErrors.Validation.OrganizationTypeInvalid);
 
     public static IRuleBuilderOptions<T, Guid> MustBeId<T>(this IRuleBuilder<T, Guid> rule) => rule
         .NotEmpty().WithMessage(DomainErrors.Validation.IdRequired);

@@ -1,5 +1,5 @@
 import { COUNTRY_SETTINGS, CURRENCIES } from './regional-seed.ts';
-import type { GeoPoint, LocationScheme, SiteLocationStatus, RoleNature, EstablishmentPurpose, BusinessUnitSystemStatus, CountrySettings, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, TenantIdentifier, TenantStatus, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
+import type { GeoPoint, LocationScheme, SiteLocationStatus, RoleNature, EstablishmentPurpose, BusinessUnitSystemStatus, CountrySettings, Currency, ContactStatus, PartyBusinessUnitStatus, FillingSiteKind, FillingSiteStatus, FillingZoneStatus, ExternalSystemEntry, ExternalSystemObjectType, SystemOrigin, CodeScheme, DetractionCode, ServiceCatalogEntry, TaxAffectationType, UnitOfMeasure, MdmObjectType, PartyStatus, PartyType, RelationshipStatus, RoleStatus, Source, SyncStatus } from '@mdm/contracts';
 import type { AddressRecord } from './address-places.ts';
 import { isoInstant } from './clock.ts';
 import { BUSINESS_UNITS, CONTACT_TYPES, EXTERNAL_SYSTEMS, FILLING_SITE_KINDS, IDENTIFIER_SCHEMES, RELATIONSHIP_KINDS, ROLE_TYPES } from './catalogs.ts';
@@ -352,27 +352,8 @@ export interface PartyBusinessUnitRecord extends AuditRecord {
   readonly systems: PartyBusinessUnitSystemRecord[];
 }
 
-/**
- * Tenant (ADR-0270 1.1.0): agregado propio con su versión, que también es el `ETag` de sus sedes. `name` e `identifier`
- * son los PROPIOS (los del Tenant manual); con organización vinculada, la lectura publica los de la Party. `branches`
- * son las sedes PROPIAS, incluidas las cerradas (su código sigue ocupado).
- */
-export interface TenantRecord extends AuditRecord {
-  readonly id: string;
-  readonly code: string;
-  name: string | null;
-  identifier: TenantIdentifier | null;
-  partyId: string | null;
-  parentTenantId: string | null;
-  status: TenantStatus;
-  version: number;
-  readonly branches: EstablishmentRecord[];
-}
-
 export interface SeedData {
   readonly parties: readonly PartyRecord[];
-  /** Tenants de ejemplo (ADR-0270); por omisión, ninguno. */
-  readonly tenants?: readonly TenantRecord[];
   readonly relationships: readonly RelationshipRecord[];
   readonly externalReferences: readonly ExternalReferenceRecord[];
   readonly geography?: GeoSeedData;
@@ -465,8 +446,6 @@ export class MdmMockStore {
   /** Ubicaciones del tenant (LO-01 a LO-11), por id. Solo con datos de ejemplo. */
   readonly siteLocations = new Map<string, SiteLocationRecord>();
   readonly products = new Map<string, ProductRecord>();
-  /** Tenants (ADR-0270), por id. Solo con datos de ejemplo: con `seed: 'empty'` no hay organizaciones a las que vincularlos. */
-  readonly tenants = new Map<string, TenantRecord>();
   /**
    * Tenant dueño del almacén (`MdmMockTenantStores`), o `null` en un almacén suelto de pruebas. Un gateway con alcance de otro
    * tenant no puede leerlo ni escribirlo (`MockMdmGateway`): nunca se ve nada de otro tenant.
@@ -554,10 +533,6 @@ export class MdmMockStore {
     for (const party of seed.parties) this.parties.set(party.id, party);
     for (const relationship of seed.relationships) this.relationships.set(relationship.id, relationship);
     for (const reference of seed.externalReferences) this.externalReferences.set(reference.id, reference);
-    // Un Tenant vinculado a una organización que este juego de datos no trae no se carga (la FK del servidor lo impediría).
-    for (const tenant of seed.tenants ?? []) {
-      if (tenant.partyId === null || this.parties.has(tenant.partyId)) this.tenants.set(tenant.id, tenant);
-    }
   }
 
   /**

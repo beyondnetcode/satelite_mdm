@@ -19,8 +19,8 @@
 
 ### MDM (`mdm-api`, repositorio propio: [D-051](../../DECISIONS.md#decisiones-locales))
 
-- [Especificación técnica del maestro de organización y sede](./especificacion-tecnica-organizacion-sede-mdm-001.es.md): diseño del CRUD de Tenant y Branch con la estructura de la plantilla de historia técnica; no es historia técnica de la cadena porque MDM no tiene historia funcional ni PRD ([G-323](../../GAPS.md)) ([D-031](../../DECISIONS.md#decisiones-locales))
-- [Contrato de la API del maestro de organización y sede](./contrato-api-organizacion-sede-mdm-001.es.md): endpoints de `/api/v1`, `ETag`/`If-Match` con `428` y `412`, Problem Details con `code` y paginación
+- [Especificación técnica del maestro de organización y sede](./especificacion-tecnica-organizacion-sede-mdm-001.es.md): **histórico, retirado por [D-095](../../DECISIONS.md#decisiones-locales)**; diseño del CRUD de Tenant y Branch con la estructura de la plantilla de historia técnica; no es historia técnica de la cadena porque MDM no tiene historia funcional ni PRD ([G-323](../../GAPS.md)) ([D-031](../../DECISIONS.md#decisiones-locales))
+- [Contrato de la API del maestro de organización y sede](./contrato-api-organizacion-sede-mdm-001.es.md): **histórico, retirado por [D-095](../../DECISIONS.md#decisiones-locales)**; endpoints de `/api/v1`, `ETag`/`If-Match` con `428` y `412`, Problem Details con `code` y paginación
 - Interfaz web de MDM en código: `src/libs/mdm-app`, `src/libs/mdm-contracts` y `src/libs/mdm-mock`, montada en `src/apps/sil-web` ([D-044](../../DECISIONS.md#decisiones-locales)); E2E en `src/apps/sil-web/e2e/mdm.spec.ts`
 - [Contrato de la API de geografía](./contrato-api-geografia-mdm-003.es.md) y su [OpenAPI 3.1](../02-diseno/openapi-geografia-mdm-003.yaml): `API-MDM-003`; en `mdm-api` solo existen la lista y la ficha de países; fuente del mock de la geografía ([D-049](../../DECISIONS.md#decisiones-locales))
 - [Contrato de la API de Party](./contrato-api-party-mdm-002.es.md) y su [OpenAPI 3.1](./openapi-party-mdm-002.yaml): `API-MDM-002`, diseño sin código (D-043); fuente del mock de `mdm-app` (D-044)

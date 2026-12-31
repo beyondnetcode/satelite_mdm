@@ -11,8 +11,6 @@ using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Geography.Names;
 using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Geography.Successions;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;

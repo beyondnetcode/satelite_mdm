@@ -4,7 +4,6 @@ using Mdm.Application.Common;
 using Mdm.Application.Reference.Commands;
 using Mdm.Application.Reference.Queries;
 using Mdm.Domain.Kernel;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
 

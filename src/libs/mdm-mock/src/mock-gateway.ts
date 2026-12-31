@@ -117,7 +117,6 @@ import type {
   CreatedResponse,
   EndValidityRequest,
   Establishment,
-  EstablishmentInput,
   EstablishmentKind,
   EstablishmentStatusFilter,
   ExternalReferencePage,
@@ -128,7 +127,6 @@ import type {
   MdmGateway,
   MdmRole,
   MdmScope,
-  OpenEstablishmentRequest,
   PlaceEstablishmentPage,
   PlaceEstablishmentQuery,
   PlaceLinkReport,
@@ -188,11 +186,6 @@ import type {
   RegisterSourceRequest,
   UpdateCountryRequest,
   UpdateLicenseRequest,
-  ChangeTenantRequest,
-  RegisterTenantRequest,
-  Tenant,
-  TenantPage,
-  TenantQuery,
   ChangePortInstitutionRequest,
   CreatePortInstitutionRequest,
   PortInstitutionImportRequest,
@@ -241,7 +234,6 @@ import * as geoChanges from './geo-changes.ts';
 import * as geoCatalogs from './geo-catalog-writes.ts';
 import * as tradeWrites from './trade-location-writes.ts';
 import * as establishments from './establishment-writes.ts';
-import * as tenants from './tenant-writes.ts';
 import * as placeLink from './place-link.ts';
 import * as roleTypeImpact from './role-type-impact.ts';
 import * as links from './link-writes.ts';
@@ -364,7 +356,7 @@ export class MockMdmGateway implements MdmGateway {
     });
   }
 
-  /** Escritura con cuerpo estricto (catálogos logísticos de API-MDM-005 y Tenant): `403` base, cuerpo (`400`) y la operación. */
+  /** Escritura con cuerpo estricto (catálogos logísticos de API-MDM-005): `403` base, cuerpo (`400`) y la operación. */
   private logisticsWrite<T>(id: MockWriteOperation, body: unknown, shape: bodies.BodyShape | null, operation: (context: LogisticsWriteContext) => T): Promise<T> {
     return this.write(id, () => {
       if (shape !== null) bodies.assertDeclared(body, shape);
@@ -1293,64 +1285,6 @@ export class MockMdmGateway implements MdmGateway {
       bodies.assertDeclared(request, bodies.END_VALIDITY);
       return roles.terminateRole(this.context, { partyId, id: roleId }, request, ifMatch);
     });
-  }
-
-  // --- Tenant y sus sedes (API-MDM-001 1.0.0, T-01 a T-19) ---
-
-  listTenants(query: TenantQuery, options?: ReadOptions): Promise<TenantPage> {
-    return this.run(() => {
-      if (this.mode !== 'empty') return tenants.listTenants(this.context, query);
-      tenants.checkTenantListing(query);
-      return { items: [], nextCursor: null, hasMore: false };
-    }, options);
-  }
-
-  registerTenant(request: RegisterTenantRequest): Promise<CreatedResponse> {
-    return this.logisticsWrite('T-02', request, bodies.REGISTER_TENANT, (context) => tenants.registerTenant(context, request));
-  }
-
-  getTenant(tenantId: string, options?: ReadOptions): Promise<Tenant> {
-    return this.run(() => tenants.getTenant(this.context, tenantId), options);
-  }
-
-  changeTenant(tenantId: string, request: ChangeTenantRequest, ifMatch: number): Promise<WriteResult> {
-    return this.logisticsWrite('T-04', request, bodies.CHANGE_TENANT, (context) => tenants.changeTenant(context, tenantId, request, ifMatch));
-  }
-
-  suspendTenant(tenantId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-05', () => tenants.setTenantActive(this.context, tenantId, ifMatch, false));
-  }
-
-  activateTenant(tenantId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-06', () => tenants.setTenantActive(this.context, tenantId, ifMatch, true));
-  }
-
-  archiveTenant(tenantId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-07', () => tenants.archiveTenant(this.context, tenantId, ifMatch));
-  }
-
-  unlinkTenantOrganization(tenantId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-09', () => tenants.unlinkTenantOrganization(this.context, tenantId, ifMatch));
-  }
-
-  openTenantBranch(tenantId: string, request: OpenEstablishmentRequest, ifMatch: number): Promise<CreatedResponse> {
-    return this.logisticsWrite('T-14', request, bodies.OPEN_TENANT_BRANCH, (context) => tenants.openTenantBranch(context, tenantId, request, ifMatch));
-  }
-
-  changeTenantBranch(tenantId: string, branchId: string, request: EstablishmentInput, ifMatch: number): Promise<WriteResult> {
-    return this.logisticsWrite('T-16', request, bodies.CHANGE_TENANT_BRANCH, (context) => tenants.changeTenantBranch(context, { tenantId, branchId }, request, ifMatch));
-  }
-
-  deactivateTenantBranch(tenantId: string, branchId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-17', () => tenants.setTenantBranchActive(this.context, { tenantId, branchId }, ifMatch, false));
-  }
-
-  reactivateTenantBranch(tenantId: string, branchId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-18', () => tenants.setTenantBranchActive(this.context, { tenantId, branchId }, ifMatch, true));
-  }
-
-  closeTenantBranch(tenantId: string, branchId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('T-19', () => tenants.closeTenantBranch(this.context, { tenantId, branchId }, ifMatch));
   }
 
   listEstablishments(partyId: string, status: EstablishmentStatusFilter | null, options?: ReadOptions): Promise<readonly Establishment[]> {

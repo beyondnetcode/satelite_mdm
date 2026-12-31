@@ -14,36 +14,26 @@ namespace Mdm.Infrastructure.IntegrationTest;
 public sealed class ProyeccionDelTenantTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture)
 {
     [Fact]
-    public async Task No_hay_organizacion_para_un_tenant_que_la_suite_no_conoce()
+    public async Task No_hay_socio_para_un_tenant_que_la_suite_no_conoce()
     {
         RequireSqlServer();
-        var desconocido = Guid.NewGuid();
-        await using var context = Fixture.CreateContext(desconocido);
-        var repository = new SqlServerTenantRepository(context);
-        await repository.AddAsync(NewTenant("X" + Unique[..8]));
 
-        var act = () => repository.SaveChangesAsync();
+        var act = () => SavePartyAsync("X" + Unique, Guid.NewGuid());
 
-        (await act.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("FK_Tenants_tenant_TenantId");
+        (await act.Should().ThrowAsync<Exception>()).Which.ToString().Should().Contain("FK_Parties_tenant_TenantId");
     }
 
     [Fact]
-    public async Task Con_el_tenant_proyectado_la_organizacion_se_guarda()
+    public async Task Con_el_tenant_proyectado_el_socio_se_guarda()
     {
         RequireSqlServer();
         var tenant = Guid.NewGuid();
         (await Fixture.ProjectTenantAsync(tenant)).Should().Be(ProjectionOutcome.Created);
-        var organization = NewTenant("P" + Unique[..8]);
-        var organizationId = organization.TenantId.GetValue();
-        await using (var context = Fixture.CreateContext(tenant))
-        {
-            var repository = new SqlServerTenantRepository(context);
-            await repository.AddAsync(organization);
-            await repository.SaveChangesAsync();
-        }
+
+        var party = await SavePartyAsync("P" + Unique, tenant);
 
         await using var verify = Fixture.CreateContext(tenant);
-        (await verify.Tenants.AsNoTracking().SingleAsync(t => t.Id == organizationId, TestContext.Current.CancellationToken))
+        (await verify.Parties.AsNoTracking().SingleAsync(t => t.Id == party.PartyId, TestContext.Current.CancellationToken))
             .TenantId.Should().Be(tenant);
     }
 

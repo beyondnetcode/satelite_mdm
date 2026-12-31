@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.2.1
+  version: 0.2.2
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,8 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.2.2 (2026-12-30, D-095): LO-02 puede responder 429 con Retry-After: las altas de socios y de ubicaciones comparten un cupo
+    por minuto, sujeto y tenant. Todo 429, también el de LO-12, trae ya su code, request.too_many_requests, que faltaba.
     0.2.1 (2026-12-30, D-094): ProblemDetails declara requiredFilters, que LO-01 ya devolvía. El servidor no cambia.
     0.2.0 (2026-12-26): LO-12 propone puntos con un geocodificador (ADR-MDM-004). Un punto admite la fuente Geocoded, con su sourceCode, y
     la ficha publica su licencia. Quien no use LO-12 no cambia nada.
@@ -104,6 +106,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
   /locations/duplicate-candidates:

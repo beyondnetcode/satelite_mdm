@@ -1,7 +1,12 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using FluentAssertions;
+using Mdm.Application.Common;
+using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
-using Mdm.Domain.Organization.Tenant;
+using Mdm.Domain.Locations;
+using Mdm.Domain.Parties;
 using Mdm.Infrastructure.Persistence;
-using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 namespace Mdm.Infrastructure.IntegrationTest.Infrastructure;
 
@@ -9,6 +14,8 @@ namespace Mdm.Infrastructure.IntegrationTest.Infrastructure;
 public abstract class MsSqlTestBase(MsSqlContainerFixture fixture)
 {
     protected static readonly ActorId Actor = ActorId.Create("prueba");
+
+    private static readonly DateOnly RegisteredOn = new(2026, 6, 15);
 
     protected MsSqlContainerFixture Fixture { get; } = fixture;
 
@@ -19,26 +26,38 @@ public abstract class MsSqlTestBase(MsSqlContainerFixture fixture)
     protected void RequireSqlServer() =>
         Assert.SkipUnless(Fixture.IsAvailable, Fixture.UnavailableReason);
 
-    protected static TenantAggregate NewTenant(string code, string? companyReference = null)
+    /// <summary>
+    /// Un socio con una sede, un rol y su asiento de auditoría, sin guardar todavía. Con <paramref name="company"/>, su rol es ante esa
+    /// empresa.
+    /// </summary>
+    protected static async Task<Party> AddPartyAsync(MdmDbContext context, string code, Guid? company = null)
     {
-        var data = new NewTenant(
-            Code.Create(code),
-            Name.Create("Organización " + code),
-            OrganizationType.CLIENT,
-            companyReference is null ? null : CompanyReference.Create(companyReference));
-        return TenantAggregate.Create(data, Actor).Value;
+        var repository = new PartyRepository(context);
+        var facts = new PartyFacts { InternalCompanies = new HashSet<Guid>(company is { } id ? [id] : []) };
+        var operation = new PartyOperation(Actor, RegisteredOn, await repository.GetCatalogsAsync(), facts);
+        var number = RandomNumberGenerator.GetInt32(100_000_000).ToString("D8", CultureInfo.InvariantCulture);
+        var party = Party.Register(
+            new NewParty(
+                PartyType.ORGANIZATION,
+                Code.Create(code),
+                new PartyNames("Socio " + code, null),
+                new NewIdentifier(new IdentifierKey("PE", "PE-PARTIDA", number), RegisteredOn) { IsPrimary = true },
+                [new NewRole("CUSTOMER", new Validity(RegisteredOn, null), company)]),
+            operation).Value;
+        party.OpenEstablishment(Code.Create("S1"), new EstablishmentData("BRANCH", "Sede", new PostalAddress("Av. Uno 1", "PE")), operation)
+            .IsSuccess.Should().BeTrue();
+        await repository.AddAsync(party);
+        new SqlServerAuditTrail(context, TimeProvider.System)
+            .Append(new AuditEntry(AuditActions.PartyRegistered, party.PartyId, null, "prueba", "Alta inicial"));
+        return party;
     }
 
-    /// <summary>Guarda el tenant en un contexto propio, como lo haría una solicitud.</summary>
-    protected async Task SaveNewAsync(TenantAggregate tenant)
+    /// <summary>El mismo socio, guardado en un contexto propio, como lo haría una petición de ese tenant.</summary>
+    protected async Task<Party> SavePartyAsync(string code, Guid? tenant = null)
     {
-        await using var context = Fixture.CreateContext();
-        var repository = new SqlServerTenantRepository(context);
-        await repository.AddAsync(tenant);
-        await repository.SaveChangesAsync();
+        await using var context = Fixture.CreateContext(tenant);
+        var party = await AddPartyAsync(context, code);
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
+        return party;
     }
-
-    /// <summary>Carga el tenant en un contexto que el llamador debe liberar: rastreo independiente.</summary>
-    protected static async Task<TenantAggregate> LoadAsync(SqlServerTenantRepository repository, Guid id) =>
-        (await repository.GetByIdAsync(TenantId.Load(id)))!;
 }

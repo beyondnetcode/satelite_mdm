@@ -2,8 +2,6 @@ namespace Mdm.Application.Parties;
 
 using Mdm.Application.Common;
 using Mdm.Application.Geography.Abstractions;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;

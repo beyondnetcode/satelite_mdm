@@ -7,12 +7,12 @@ import { SERVICE_PROBLEM_CODES } from '../features/services/service-problems.ts'
 import { GENERIC_BY_DESIGN, PROBLEM_TEXT_CODES } from './problem-text.ts';
 
 /**
- * Cobertura de errores (G-590, G-675): todo `code` que publica un OpenAPI de MDM (001 de Tenant, 002, 003 y 004) tiene texto en la
+ * Cobertura de errores (G-590, G-675): todo `code` que publica un OpenAPI de MDM (002, 003, 004, 006 y 007) tiene texto en la
  * web o está declarado genérico a propósito con su motivo (`GENERIC_BY_DESIGN`). Si un contrato publica un código nuevo y nadie escribe su mensaje, esta prueba falla.
  */
 
 const DOCS = resolve(import.meta.dirname, '../../../../../../docs/02-diseno');
-const OPENAPIS = ['openapi-party-mdm-002.yaml', 'openapi-geografia-mdm-003.yaml', 'openapi-servicios-mdm-004.yaml', 'openapi-tenants-mdm-001.yaml', 'openapi-regional-mdm-006.yaml', 'openapi-ubicaciones-mdm-007.yaml'] as const;
+const OPENAPIS = ['openapi-party-mdm-002.yaml', 'openapi-geografia-mdm-003.yaml', 'openapi-servicios-mdm-004.yaml', 'openapi-regional-mdm-006.yaml', 'openapi-ubicaciones-mdm-007.yaml'] as const;
 
 const CODE_SHAPE = /^[a-z_]+(?:\.[a-z_0-9]+)+$/;
 const TRANSVERSAL = /\b((?:validation|auth|common|request|precondition|server)\.[a-z_]+)\b/g;
@@ -82,8 +82,8 @@ describe('cobertura de los códigos de error publicados (G-590, G-675)', () => {
   const all = published();
   const unique = [...new Set(all.map((entry) => entry.code))].sort();
 
-  it('lee los seis OpenAPI y encuentra los códigos', () => {
-    expect(new Set(all.map((entry) => entry.file)).size).toBe(6);
+  it('lee los cinco OpenAPI y encuentra los códigos', () => {
+    expect(new Set(all.map((entry) => entry.file)).size).toBe(5);
     expect(unique.length).toBeGreaterThan(150);
     expect(unique).toContain('party.role.overlap');
     expect(unique).toContain('geo.place.has_children');

@@ -52,7 +52,6 @@ import {
 import { parseServiceCatalogCreatedResponse } from './service-catalog-maintenance.ts';
 import { parseServiceUsageAssignmentListOf, parseServiceUsageAssignmentPage } from './service-usage-assignments.ts';
 import { parseTaxCatalogCreatedResponse } from './tax-catalogs.ts';
-import { parseTenant, parseTenantPage } from './tenants.ts';
 import {
   parseContainerSize,
   parseContainerSizeList,
@@ -441,19 +440,5 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     changeProduct: (productId, request, ifMatch) => checked('PD-04', written, base.changeProduct(productId, request, ifMatch)),
     activateProduct: (productId, ifMatch) => checked('PD-05', written, base.activateProduct(productId, ifMatch)),
     deactivateProduct: (productId, ifMatch) => checked('PD-06', written, base.deactivateProduct(productId, ifMatch)),
-    // Tenant y sus sedes (API-MDM-001 1.0.0, T-01 a T-19).
-    listTenants: (query, options) => checked('T-01', parseTenantPage, base.listTenants(query, options)),
-    registerTenant: (request) => checked('T-02', created, base.registerTenant(request)),
-    getTenant: (tenantId, options) => checked('T-03', parseTenant, base.getTenant(tenantId, options)),
-    changeTenant: (tenantId, request, ifMatch) => checked('T-04', written, base.changeTenant(tenantId, request, ifMatch)),
-    suspendTenant: (tenantId, ifMatch) => checked('T-05', written, base.suspendTenant(tenantId, ifMatch)),
-    activateTenant: (tenantId, ifMatch) => checked('T-06', written, base.activateTenant(tenantId, ifMatch)),
-    archiveTenant: (tenantId, ifMatch) => checked('T-07', written, base.archiveTenant(tenantId, ifMatch)),
-    unlinkTenantOrganization: (tenantId, ifMatch) => checked('T-09', written, base.unlinkTenantOrganization(tenantId, ifMatch)),
-    openTenantBranch: (tenantId, request, ifMatch) => checked('T-14', created, base.openTenantBranch(tenantId, request, ifMatch)),
-    changeTenantBranch: (tenantId, branchId, request, ifMatch) => checked('T-16', written, base.changeTenantBranch(tenantId, branchId, request, ifMatch)),
-    deactivateTenantBranch: (tenantId, branchId, ifMatch) => checked('T-17', written, base.deactivateTenantBranch(tenantId, branchId, ifMatch)),
-    reactivateTenantBranch: (tenantId, branchId, ifMatch) => checked('T-18', written, base.reactivateTenantBranch(tenantId, branchId, ifMatch)),
-    closeTenantBranch: (tenantId, branchId, ifMatch) => checked('T-19', written, base.closeTenantBranch(tenantId, branchId, ifMatch)),
   };
 }

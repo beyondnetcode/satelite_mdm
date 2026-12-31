@@ -21,7 +21,7 @@ internal static class EnglishProblemTexts
     private const string CodeInUse = "The code is already in use";
 
     private static readonly FrozenDictionary<string, ProblemText> Texts =
-        Organization().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
+        Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
             .Concat(Successions()).Concat(Locations())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
@@ -34,31 +34,16 @@ internal static class EnglishProblemTexts
         return language == ProblemLanguage.English && Texts.TryGetValue(key, out var english) ? english : new ProblemText(spec.Title, spec.Detail);
     }
 
-    private static (string Error, string Title, string Detail)[] Organization() =>
+    private static (string Error, string Title, string Detail)[] Common() =>
     [
         (DomainErrorStatusMapper.ValidationFailed, "The request is not valid", "Correct the fields listed in errors and try again."),
         (DomainErrorStatusMapper.PreconditionRequired, "The If-Match precondition is missing", "Writing requires If-Match with the current ETag of the resource; If-Match: * is not accepted."),
         (ApplicationErrors.VersionMismatch, "The version changed", "The current version is not the one in the precondition. Read the resource again and retry."),
         (ApplicationErrors.UserRequired, "An authenticated user is required", "The bearer token does not identify a user (the sub claim is missing)."),
-        (DomainErrors.Tenant.NotFound, NotFoundTitle, "The organization or the site does not exist."),
-        (DomainErrors.Tenant.SuiteTenantNotFound, NotFoundTitle, "The tenant does not exist."),
-        (DomainErrors.Tenant.BranchNotFound, NotFoundTitle, "The organization or the site does not exist."),
+        (DomainErrors.SuiteTenant.NotFound, NotFoundTitle, "The tenant does not exist."),
         (DomainErrors.Geography.CountryNotFound, NotFoundTitle, "The country is not in the master data."),
         (DomainErrors.Regional.CountryUnknown, NotFoundTitle, "That code does not belong to any ISO 3166-1 country."),
         (DomainErrors.Regional.SettingsNotFound, NotFoundTitle, "That country has no regional settings yet."),
-        (DomainErrors.Tenant.CodeNotUnique, "The organization code is already in use", "Another organization, even an archived one, uses that code; codes are not reused."),
-        (DomainErrors.Tenant.CompanyReferenceNotUnique, "The company reference is already in use", "Another organization uses that company reference."),
-        (DomainErrors.Tenant.BranchCodeNotUnique, "The site code is already in use", "Another site of the organization, even a closed one, uses that code; codes are not reused."),
-        (DomainErrors.Tenant.ParentInvalid, "The parent organization does not exist", "parentTenantId does not match an existing organization."),
-        (DomainErrors.Tenant.ParentArchived, "The parent organization is archived", "parentTenantId belongs to an archived organization, which does not accept new children."),
-        (DomainErrors.Tenant.Archived, "The organization is archived", "An archived organization is read-only."),
-        (DomainErrors.Tenant.NotActive, "The organization is not active", "The operation requires an active organization."),
-        (DomainErrors.Tenant.HasActiveBranches, "The organization has active sites", "Deactivate or close the active sites before suspending or archiving the organization."),
-        (DomainErrors.Tenant.AlreadyActive, "The organization is already active", "The organization is not suspended."),
-        (DomainErrors.Tenant.AlreadySuspended, "The organization is already suspended", "The organization is already in the suspended state."),
-        (DomainErrors.Tenant.BranchClosed, "The site is closed", "Closing is final: a closed site cannot be changed or reactivated."),
-        (DomainErrors.Tenant.BranchAlreadyActive, "The site is already active", "The site is not deactivated."),
-        (DomainErrors.Tenant.BranchAlreadyInactive, "The site is already deactivated", "The site is already in the deactivated state."),
     ];
 
     private static (string Error, string Title, string Detail)[] Parties() =>

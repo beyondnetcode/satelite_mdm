@@ -2,15 +2,15 @@
 
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
-  <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.4.1-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Estado-Hist%C3%B3rico-5f6368?style=flat-square" alt="Estado">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.5.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Sistema:** MDM, con repositorio propio ([D-051](../../DECISIONS.md#decisiones-locales), antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md))
 > **Decisión que lo autoriza:** [D-031](../../DECISIONS.md#decisiones-locales)
 > **Diseño:** [especificación técnica del maestro de organización y sede](./especificacion-tecnica-organizacion-sede-mdm-001.es.md) · [ADR-MDM-001](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) (`Borrador`)
 > **Fase:** 3 — Construcción
-> **Estado:** Borrador **en revisión por [D-043](../../DECISIONS.md#decisiones-locales)**: el modelo base de MDM pasa a ser Party con roles y establecimientos ([DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)). Lo que este documento describe es el código construido bajo D-031; se rehará sobre Party cuando exista el ADR aceptado ([G-552](../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
+> **Estado:** **Histórico.** `mdm-api` ya no tiene este modelo ni estos endpoints: se retiraron el 2026-12-30 ([D-095](../../DECISIONS.md#decisiones-locales), [G-552](../../GAPS-backlog.md)). El socio de negocio está en el [contrato de Party](./contrato-api-party-mdm-002.es.md) y los tenants los administra SSM. El texto se conserva como registro de lo que se construyó bajo D-031. Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
 
@@ -207,6 +207,7 @@ Content-Type: application/problem+json
 
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
+| 0.5.0 | 2026-12-30 | aarroyo, con Claude Code | Pasa a histórico: `mdm-api` retira Tenant y Branch ([D-095](../../DECISIONS.md#decisiones-locales)) |
 | 0.4.1 | 2026-12-18 | aarroyo | El `reason` de las acciones de organización (E-05 a E-07) ya no se ignora: queda recortado en la pista de auditoría, como el de sede ([G-331](../../GAPS.md)) |
 | 0.4.0 | 2026-12-18 | aarroyo | Sin filtro por sede: se retiran `X-Branch-Id`, `validation.branch_id_invalid` y `auth.branch_forbidden`; el alcance es solo el tenant ([D-059](../../DECISIONS.md#decisiones-locales)) |
 | 0.3.0 | 2026-12-16 | aarroyo | Alcance por tenant del portador y sede opcional con `X-Branch-Id`: `400` `validation.branch_id_invalid` y `403` `auth.branch_forbidden` ([D-058](../../DECISIONS.md#decisiones-locales), [G-665](../../GAPS.md)) |

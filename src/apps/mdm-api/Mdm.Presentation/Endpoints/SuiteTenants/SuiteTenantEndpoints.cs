@@ -1,7 +1,6 @@
 using MediatR;
 using Mdm.Application.Parties.Queries;
 using Mdm.Application.SuiteTenants;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
@@ -10,7 +9,7 @@ namespace Mdm.Presentation.Endpoints.SuiteTenants;
 
 /// <summary>
 /// Los tenants de la suite (P-35 y P-36, D-082), en solo lectura: los administra SSM. El tenant interno los ve todos; un cliente, solo
-/// el suyo, y el de otro responde 404 como si no existiera. No es <c>/api/v1/tenants</c>, el modelo anterior de organizaciones (G-552).
+/// el suyo, y el de otro responde 404 como si no existiera.
 /// </summary>
 public static class SuiteTenantEndpoints
 {

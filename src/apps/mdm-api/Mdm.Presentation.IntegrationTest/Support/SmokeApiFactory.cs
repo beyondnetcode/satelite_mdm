@@ -9,7 +9,7 @@ using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Names;
 using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Geography.Successions;
-using Mdm.Application.Organization.Abstractions;
+using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Reference.Abstractions;
 
 namespace Mdm.Presentation.IntegrationTest.Support;
@@ -28,10 +28,10 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<ITenantReadStore>();
+            services.RemoveAll<IPartyReadStore>();
             services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
             services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();
-            services.AddScoped<ITenantReadStore, FakeTenantReadStore>();
+            services.AddScoped<IPartyReadStore, FakePartyReadStore>();
             services.RemoveAll<IReferenceReadStore>();
             services.AddScoped<IReferenceReadStore, FakeReferenceReadStore>();
             services.RemoveAll<IPlaceReadStore>();

@@ -37,7 +37,6 @@ import type { ContactGateway } from './contacts.ts';
 import type { FillingSiteGateway } from './filling-sites.ts';
 import type { SiteLocationGateway } from './site-locations.ts';
 import type { BusinessUnitGateway } from './business-units.ts';
-import type { TenantGateway } from './tenants.ts';
 
 export interface ReadOptions {
   readonly signal?: AbortSignal;
@@ -90,11 +89,11 @@ export const parseWriteResult: Parser<WriteResult> = object<WriteResult>({ versi
  * `common.not_found`. Incluye la geografía de la suite (`GeoGateway`, API-MDM-003) y el maestro de servicios
  * (`ServiceGateway`, API-MDM-004; su mantenimiento tributario, `TaxCatalogGateway`, desde la 0.10.0) y los catálogos de
  * operación logística (`LogisticsGateway`, API-MDM-005), los contactos de la organización con su catálogo
- * (`ContactGateway`, API-MDM-002 0.20.0), el Tenant con sus sedes (`TenantGateway`, ADR-0270) y los lugares y zonas
+ * (`ContactGateway`, API-MDM-002 0.20.0), los lugares y zonas
  * de llenado del establecimiento (`FillingSiteGateway`, PROP-MDM-005), las ubicaciones (`SiteLocationGateway`, API-MDM-007) y las unidades de negocio de las empresas del grupo
  * (`BusinessUnitGateway`, PROP-MDM-006): un solo puerto para MDM.
  */
-export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, TenantGateway, FillingSiteGateway, SiteLocationGateway, BusinessUnitGateway, RegionalGateway {
+export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGateway, LogisticsGateway, ContactGateway, FillingSiteGateway, SiteLocationGateway, BusinessUnitGateway, RegionalGateway {
   // Party (P-01 a P-07)
   /** P-01 por desplazamiento: en migración (ADR-0261 D6), con `Deprecation` y tope `page × pageSize ≤ 10 000`. */
   listParties(query: PartyQuery, options?: ReadOptions): Promise<PartyPage>;

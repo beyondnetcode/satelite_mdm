@@ -17,12 +17,11 @@ namespace Mdm.Infrastructure.Persistence;
 /// devuelve las filas de todos. Al guardar, las filas nuevas se sellan con ese tenant y una fila de otro
 /// tenant no se puede modificar.</para>
 ///
-/// <para><b>Sin filtro por sede.</b> El tenant es el único segmentador: las sedes son datos maestros del tenant y
-/// no acotan las consultas (decisión del propietario 2026-12-18, deja sin efecto D-058).</para>
+/// <para><b>Sin filtro por sede.</b> El tenant es el único segmentador (decisión del propietario 2026-12-18, deja sin efecto D-058).</para>
 ///
 /// <para><b>Proyección del tenant de SSM (D-033).</b> Las tablas <c>tenant</c> y <c>tenant_inbox</c> las escribe solo el
 /// consumidor de <c>ssm.tenant.state</c>, que trabaja sin tenant de petición. Una petición con tenant no las puede modificar.
-/// <c>Tenants.TenantId</c> es clave foránea a <c>tenant.SsmTenantParentId</c>.</para>
+/// La empresa y la región de un tenant referencian <c>tenant.SsmTenantParentId</c>.</para>
 ///
 /// <para><b>Datos de la plataforma (D-069).</b> Las filas <see cref="IPlatformRecord"/> (monedas, países, lugares,
 /// configuración regional y unidades) son iguales para todos los tenants y no llevan filtro. Las protege la autorización: leerlas pide
@@ -32,10 +31,8 @@ namespace Mdm.Infrastructure.Persistence;
 /// <para><b>Eventos (D-077).</b> Guardar un lugar o una ubicación añade su estado al outbox en la misma transacción
 /// (<see cref="OutboxCapture"/>): ningún camino de escritura puede olvidarlo.</para>
 ///
-/// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> o de
-/// <c>BranchLifecycleEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de llegar al motor. La única excepción
-/// es la bitácora de las sedes de un tenant cuyos datos pide borrar SSM (<see cref="SqlServerTenantDataEraser"/>); los
-/// asientos de <c>AuditEntries</c> se conservan también entonces.</para>
+/// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de
+/// llegar al motor. Se conserva también cuando SSM pide borrar los datos de un tenant (<see cref="SqlServerTenantDataEraser"/>).</para>
 /// </summary>
 public sealed class MdmDbContext : DbContext
 {
@@ -49,7 +46,7 @@ public sealed class MdmDbContext : DbContext
     public const string RegionalSchema = "mdm_regional";
 
     /// <summary>
-    /// Intercalación fijada por columna (<c>Code</c>, <c>Name</c>, <c>CompanyReference</c>) y no
+    /// Intercalación fijada por columna (<c>Code</c>, <c>Name</c>) y no
     /// heredada de la instancia: el default de una instancia Linux y el de una Windows no
     /// coinciden, y la unicidad depende de ella. Va en la columna y no en el modelo porque EF Core
     /// no emite <c>COLLATE</c> en las columnas que igualan la intercalación del modelo.
@@ -74,12 +71,6 @@ public sealed class MdmDbContext : DbContext
     {
         _tenantContext = tenantContext;
     }
-
-    public DbSet<TenantRecord> Tenants => Set<TenantRecord>();
-
-    public DbSet<TenantBranchRecord> TenantBranches => Set<TenantBranchRecord>();
-
-    public DbSet<BranchLifecycleEntryRecord> BranchLifecycleEntries => Set<BranchLifecycleEntryRecord>();
 
     public DbSet<AuditEntryRecord> AuditEntries => Set<AuditEntryRecord>();
 
@@ -178,9 +169,6 @@ public sealed class MdmDbContext : DbContext
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.HasDefaultSchema(Schema);
-        modelBuilder.ApplyConfiguration(new TenantConfiguration());
-        modelBuilder.ApplyConfiguration(new TenantBranchConfiguration());
-        modelBuilder.ApplyConfiguration(new BranchLifecycleEntryConfiguration());
         modelBuilder.ApplyConfiguration(new AuditEntryConfiguration());
         modelBuilder.ApplyConfiguration(new CurrencyConfiguration());
         modelBuilder.ApplyConfiguration(new CountryConfiguration());
@@ -194,20 +182,7 @@ public sealed class MdmDbContext : DbContext
         ConfigureParties(modelBuilder);
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
 
-        // D-033: la organización solo existe para un tenant que la suite conoce. Sin borrado en cascada: la proyección
-        // de un tenant eliminado se queda con estado DELETED, y sus datos los borra SqlServerTenantDataEraser.
-        modelBuilder.Entity<TenantRecord>()
-            .HasOne<TenantProjection>()
-            .WithMany()
-            .HasForeignKey(t => t.TenantId)
-            .HasPrincipalKey(p => p.SsmTenantParentId)
-            .HasConstraintName("FK_Tenants_tenant_TenantId")
-            .OnDelete(DeleteBehavior.NoAction);
-
-        // ADR-0010 capa 1: el mismo filtro en toda tabla con datos de un tenant, por la columna propia o por la organización.
-        modelBuilder.Entity<TenantRecord>().HasQueryFilter(TenantFilter, t => t.TenantId == CurrentTenantId);
-        modelBuilder.Entity<TenantBranchRecord>().HasQueryFilter(TenantFilter, b => b.Tenant!.TenantId == CurrentTenantId);
-        modelBuilder.Entity<BranchLifecycleEntryRecord>().HasQueryFilter(TenantFilter, e => Tenants.Any(t => t.Id == e.TenantId));
+        // ADR-0010 capa 1: el mismo filtro en toda tabla con datos de un tenant, por su propia columna.
         modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(TenantFilter, a => a.TenantId == CurrentTenantId);
         modelBuilder.Entity<OutboxMessageRecord>().HasQueryFilter(TenantFilter, m => m.TenantId == CurrentTenantId);
     }
@@ -301,7 +276,7 @@ public sealed class MdmDbContext : DbContext
                 continue;
             }
 
-            if (entry.Entity is AuditEntryRecord or BranchLifecycleEntryRecord && entry.State != EntityState.Added)
+            if (entry.Entity is AuditEntryRecord && entry.State != EntityState.Added)
             {
                 throw new InvalidOperationException("La pista de auditoría es de solo inserción: no se modifica ni se borra.");
             }
@@ -323,9 +298,6 @@ public sealed class MdmDbContext : DbContext
     {
         switch (entry.Entity)
         {
-            case TenantRecord record:
-                record.TenantId = Stamp(entry.State, record.TenantId, tenant);
-                break;
             case AuditEntryRecord audit:
                 audit.TenantId = Stamp(entry.State, audit.TenantId, tenant);
                 break;

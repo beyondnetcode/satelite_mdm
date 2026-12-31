@@ -7,8 +7,6 @@ using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Imports.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Kernel;
