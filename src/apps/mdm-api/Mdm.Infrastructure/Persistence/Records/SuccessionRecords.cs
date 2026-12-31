@@ -48,6 +48,9 @@ public sealed class SuccessionParticipantRecord : IPlatformRecord
 
     public Guid? NewParentId { get; set; }
 
+    /// <summary>El padre que tenía antes de este cambio, anotado al aplicarlo: dice de quién colgaba en una fecha anterior (D-104).</summary>
+    public Guid? PreviousParentId { get; set; }
+
     public string? NewSchemeCode { get; set; }
 
     public string? NewCodeValue { get; set; }

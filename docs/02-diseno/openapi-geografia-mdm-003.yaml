@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.21.1
+  version: 0.21.2
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01, CO-03, CO-05, CO-08, PL-01, PL-02,
     PL-04 a PL-08, CD-01, SC-01, TL-01, TL-03, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.21.2 (corrige el servidor; D-104, G-747, 2026-12-31): con asOf en el pasado, parentId, path, ancestors y childCount son los de ese día, y los
+    filtros parentId y pathPrefix también se miran a esa fecha. sort=path sigue ordenando por la ruta de hoy. Una sucesión aplicada antes de
+    esta versión no guardó el padre anterior: ahí sale el de hoy. Ningún campo cambia.
 
     0.21.1 (sin cambio en el servidor; D-101, G-783, 2026-12-31): los nombres de las partes de una dirección (labels) se declaran uno a uno, y canonicalCode no
     puede ser null en el alta de una división administrativa, como ya exigía mdm-api.

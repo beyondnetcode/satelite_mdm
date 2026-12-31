@@ -2601,6 +2601,9 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<byte>("Position")
                         .HasColumnType("tinyint");
 
+                    b.Property<Guid?>("PreviousParentId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte>("RoleId")
                         .HasColumnType("tinyint");
 
@@ -2615,6 +2618,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                     b.HasIndex("NewParentId");
 
+                    b.HasIndex("PreviousParentId");
+
                     b.HasIndex("SuccessionId", "GeoPlaceId")
                         .IsUnique()
                         .HasDatabaseName("UX_SuccessionParticipants_SuccessionId_GeoPlaceId");
@@ -2626,6 +2631,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                             t.HasCheckConstraint("CK_SuccessionParticipants_Continues", "([RoleId] = 1 AND [ContinuesAfter] IS NOT NULL) OR ([RoleId] <> 1 AND [ContinuesAfter] IS NULL)");
 
                             t.HasCheckConstraint("CK_SuccessionParticipants_NewCode", "([NewSchemeCode] IS NULL AND [NewCodeValue] IS NULL) OR ([NewSchemeCode] IS NOT NULL AND [NewCodeValue] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SuccessionParticipants_PreviousParent", "[PreviousParentId] IS NULL OR ([NewParentId] IS NOT NULL AND [AppliedAt] IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_SuccessionParticipants_RoleId", "[RoleId] IN (1, 2, 3)");
                         });
@@ -3414,6 +3421,12 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasForeignKey("NewParentId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_SuccessionParticipants_NewParentId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_SuccessionParticipants_PreviousParentId");
 
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", "Succession")
                         .WithMany("Participants")

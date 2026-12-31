@@ -143,6 +143,8 @@ internal sealed class SuccessionApplier(MdmDbContext dbContext, Succession succe
         else if (participant.NewParentId is { } parentId)
         {
             var parent = await dbContext.GeoPlaces.AsNoTracking().SingleAsync(p => p.Id == parentId, ct).ConfigureAwait(false);
+            var row = (await dbContext.SuccessionParticipants.FindAsync([participant.Id], ct).ConfigureAwait(false))!;
+            row.PreviousParentId = place.ParentId;
             (place.ParentId, place.Path) = (parent.Id, $"{parent.Path}/{place.PathSegment}");
         }
         else
