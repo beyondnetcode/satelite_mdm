@@ -28,9 +28,12 @@ public sealed class KafkaOptions
     /// <summary>Cuánto se guarda un mensaje ya publicado.</summary>
     public TimeSpan Retention { get; set; } = TimeSpan.FromDays(7);
 
+    /// <summary>Cuánto puede esperar un mensaje antes de dar por atascado el outbox.</summary>
+    public TimeSpan StalledAfter { get; set; } = TimeSpan.FromMinutes(5);
+
     /// <summary>
     /// Al arrancar, publica el estado de todos los lugares y ubicaciones. Hace falta la primera vez, porque los datos cargados por las
-    /// migraciones no pasaron por el outbox, y si se recrean los topics.
+    /// migraciones no pasaron por el outbox, y si se recrean los topics. Con la API en marcha, mejor <c>POST /api/v1/event-republications</c> (D-096).
     /// </summary>
     public bool RepublishOnStartup { get; set; }
 

@@ -12,6 +12,16 @@ public static class ApplicationErrors
     /// <summary>La operación exige un usuario autenticado.</summary>
     public const string UserRequired = "auth.user_required";
 
+    /// <summary>Volver a publicar el estado (D-096).</summary>
+    public static class Events
+    {
+        /// <summary>Sin Kafka configurado, nada saldría.</summary>
+        public const string NotConfigured = "events.not_configured";
+        public const string RepublishInProgress = "events.republish_in_progress";
+        public const string DatasetInvalid = "validation.dataset_invalid";
+        public const string TenantIdNotAllowed = "validation.tenant_id_not_allowed";
+    }
+
     /// <summary>Errores de forma de los datos de entrada de una consulta o comando.</summary>
     public static class Validation
     {

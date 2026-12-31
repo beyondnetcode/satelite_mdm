@@ -11,6 +11,7 @@ namespace Mdm.Infrastructure.Persistence;
 internal sealed class SessionLock : IAsyncDisposable
 {
     public const string Outbox = "mdm.outbox";
+    public const string Republish = "mdm.outbox.republish";
     public const string Imports = "mdm_geo.imports";
     public const string Successions = "mdm_geo.successions";
 

@@ -38,6 +38,16 @@ public static class DomainErrorStatusMapper
             PreconditionRequired,
             "Falta la precondición If-Match",
             "La escritura exige If-Match con el ETag vigente del recurso; If-Match: * no se acepta."),
+        [ApplicationErrors.Events.NotConfigured] = new(
+            StatusCodes.Status503ServiceUnavailable,
+            ApplicationErrors.Events.NotConfigured,
+            "La publicación de eventos no está configurada",
+            "Este entorno no tiene un Kafka al que publicar."),
+        [ApplicationErrors.Events.RepublishInProgress] = new(
+            StatusCodes.Status409Conflict,
+            ApplicationErrors.Events.RepublishInProgress,
+            "Ya hay una republicación en curso",
+            "Espera a que termine y vuelve a pedirla."),
         [ApplicationErrors.UserRequired] = new(
             StatusCodes.Status401Unauthorized,
             ApplicationErrors.UserRequired,
@@ -63,6 +73,8 @@ public static class DomainErrorStatusMapper
         [DomainErrors.Validation.MeasurementSystemInvalid] = "measurementSystem",
         [DomainErrors.Validation.WeekStartInvalid] = "weekStart",
         [DomainErrors.Validation.ClockCycleInvalid] = "clockCycle",
+        [ApplicationErrors.Events.DatasetInvalid] = "dataset",
+        [ApplicationErrors.Events.TenantIdNotAllowed] = "tenantId",
         [ApplicationErrors.Validation.IncludeInactiveInvalid] = "includeInactive",
         [ApplicationErrors.Validation.PageInvalid] = "page",
         [ApplicationErrors.Validation.PageSizeInvalid] = "pageSize",

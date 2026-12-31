@@ -46,12 +46,18 @@ public static class MdmPolicies
     /// <summary>Leer los tenants de la suite (<c>tenant.read</c>, D-082). Cuáles ve cada uno lo decide su tipo, no el scope.</summary>
     public const string TenantsRead = "mdm.inquilinos.leer";
 
+    /// <summary>
+    /// Volver a publicar el estado de los lugares o de las ubicaciones de cualquier tenant (D-096). Solo el tenant interno; por omisión, con el
+    /// scope de aprobar en Geografía.
+    /// </summary>
+    public const string EventsRepublish = "mdm.eventos.republicar";
+
     /// <summary>Todas las políticas que se registran.</summary>
     internal static readonly string[] All =
     [
-        Tenant, Read, Create, Update, Lifecycle, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead, TenantsRead,
+        Tenant, Read, Create, Update, Lifecycle, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead, TenantsRead, EventsRepublish,
     ];
 
-    /// <summary>Las que cambian datos de la plataforma: el scope no basta, hay que ser el tenant interno (D-069).</summary>
-    internal static readonly string[] InternalOnly = [GeographyMaintain, GeographyApprove, RegionalApprove];
+    /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>
+    internal static readonly string[] InternalOnly = [GeographyMaintain, GeographyApprove, RegionalApprove, EventsRepublish];
 }

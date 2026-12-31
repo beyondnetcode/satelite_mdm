@@ -20,7 +20,7 @@ const { parse } = require('yaml');
 export const EXCEPCIONES = {};
 
 /** Rutas que no son del negocio y ningún contrato describe. */
-const FUERA_DE_CONTRATO = new Set(['GET /health']);
+const FUERA_DE_CONTRATO = new Set(['GET /health', 'GET /health/outbox']);
 
 /** Extensión que ASP.NET añade a todo Problem Details; ningún contrato la nombra. */
 const EXTENSIONES = new Set(['traceId']);

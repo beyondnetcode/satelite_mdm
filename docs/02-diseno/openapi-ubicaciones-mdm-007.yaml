@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.2.2
+  version: 0.3.0
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,7 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.3.0 (2026-12-31, D-096): EV-01 vuelve a publicar el estado de los lugares o de las ubicaciones. Lo demás no cambia.
     0.2.2 (2026-12-30, D-095): LO-02 puede responder 429 con Retry-After: las altas de socios y de ubicaciones comparten un cupo
     por minuto, sujeto y tenant. Todo 429, también el de LO-12, trae ya su code, request.too_many_requests, que faltaba.
     0.2.1 (2026-12-30, D-094): ProblemDetails declara requiredFilters, que LO-01 ya devolvía. El servidor no cambia.
@@ -31,6 +32,8 @@ security:
 tags:
   - name: Locations
     description: Ubicaciones (agregado Location, con su versión), sus identificadores y sus tipos
+  - name: StateEvents
+    description: Operación de los eventos de API-MDM-008; solo el tenant interno
 
 paths:
   /locations:
@@ -405,6 +408,36 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
+  /event-republications:
+    post:
+      tags: [StateEvents]
+      operationId: republishState
+      summary: EV-01 Volver a publicar el estado (tenant interno)
+      description: |
+        Deja en la cola de salida el estado vigente de un conjunto, para que otro sistema recupere su copia o se rellene un topic recreado
+        sin reiniciar mdm-api. Exige el permiso de aprobar en Geografía y ser el tenant interno (D-069), porque alcanza a todos.
+
+        No cambia ninguna versión: quien ya tiene un estado lo descarta por su sequence. Repetirla no hace daño. Responde cuando todo está
+        en la cola, no cuando Kafka lo recibió; tarda más cuanto mayor es el catálogo (unos 30 s con 115.000 lugares).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RepublicationRequest' }
+      responses:
+        '200':
+          description: En la cola.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Republication' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     umsBearer:
@@ -719,6 +752,24 @@ components:
         - validation.gln_invalid
         - validation.location_identifier_filter_incomplete
         - validation.duplicate_filter_required
+    RepublicationDataset:
+      type: string
+      enum: [Places, Locations]
+      description: Places, todos los lugares (mdm.place.state); Locations, las ubicaciones (mdm.location.state).
+    RepublicationRequest:
+      type: object
+      required: [dataset]
+      properties:
+        dataset: { $ref: '#/components/schemas/RepublicationDataset' }
+        tenantId: { type: [string, 'null'], format: uuid, description: 'Solo con Locations: las de ese tenant. Omitido, las de todos.' }
+    Republication:
+      type: object
+      required: [id, dataset, tenantId, count]
+      properties:
+        id: { type: string, format: uuid, description: El de su asiento de auditoría. }
+        dataset: { $ref: '#/components/schemas/RepublicationDataset' }
+        tenantId: { type: [string, 'null'], format: uuid }
+        count: { type: integer, format: int32, minimum: 0, description: Cuántos estados quedaron en la cola. }
     ProblemDetails:
       type: object
       description: RFC 9457 con las extensiones code y errorCode; el mismo de API-MDM-003.
