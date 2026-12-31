@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using BeyondNetCode.Shell.Ddd;
 using FluentAssertions;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
 using Mdm.Domain.Geography.PostalZones;
@@ -18,10 +19,11 @@ namespace Mdm.Domain.Test.Arquitectura;
 /// </summary>
 public sealed class ValidadoresTest
 {
-    private static readonly string[] Migrated = ["Locations", "Parties", "Geography", "Regional"];
+    private static readonly string[] Migrated = ["ExternalSystems", "Locations", "Parties", "Geography", "Regional"];
 
     [Theory]
     [InlineData(typeof(Location))]
+    [InlineData(typeof(ExternalSystem))]
     [InlineData(typeof(Party))]
     [InlineData(typeof(TenantCompany))]
     [InlineData(typeof(PostalZone))]

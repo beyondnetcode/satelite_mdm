@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { mdmQueries } from '../../../application/queries.ts';
 import { siteLocationQueries } from '../../../application/site-location-queries.ts';
 import { AuditStamp } from '../../common/AuditStamp.tsx';
 import { organizationPath, placePath } from '../../mdm-roots.ts';
@@ -67,8 +68,16 @@ function Section({ title, children }: { readonly title: string; readonly childre
 
 type OnEnd = (identifier: SiteLocationIdentifier) => void;
 
+/** Cómo se llama lo que da el código. Un sistema que el catálogo no tiene, o que no se pudo leer, no se nombra. */
+function useSchemeName(identifiers: readonly SiteLocationIdentifier[]): (identifier: SiteLocationIdentifier) => string {
+  const gateway = useMdmGateway();
+  const systems = useQuery({ ...mdmQueries.externalSystems(gateway), enabled: identifiers.some((item) => item.externalSystemId !== null) });
+  return ({ scheme, externalSystemId }) => systems.data?.items.find((system) => externalSystemId !== null && system.id === externalSystemId)?.name ?? SCHEME_NAMES[scheme];
+}
+
 /** Todos sus códigos, también los terminados: cada uno con su tipo y sus fechas. */
 function Identifiers({ location, onEnd }: { readonly location: SiteLocation; readonly onEnd: OnEnd | null }) {
+  const schemeNameOf = useSchemeName(location.identifiers);
   if (location.identifiers.length === 0) return <p className="text-body-medium text-on-surface-variant">{T.noIdentifiers}</p>;
   return (
     <ul className="flex flex-col gap-2">
@@ -77,7 +86,7 @@ function Identifiers({ location, onEnd }: { readonly location: SiteLocation; rea
           <span className="flex min-w-0 flex-col">
             <span className="text-body-large tabular-nums break-words">{item.value}</span>
             <span className="text-body-small text-on-surface-variant">
-              {`${SCHEME_NAMES[item.scheme]} · ${validityText(item.validFrom, item.validTo)}`}
+              {`${schemeNameOf(item)} · ${validityText(item.validFrom, item.validTo)}`}
               {item.isCurrent || item.validTo === null ? '' : ` · ${T.ended}`}
             </span>
           </span>

@@ -1,4 +1,5 @@
 using Mdm.Application.Common.Exceptions;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;
@@ -45,6 +46,13 @@ internal sealed class LocationRepository(MdmDbContext dbContext) : ILocationRepo
             i => i.Scheme == key.Scheme && i.Value == key.Value && i.ExternalSystemId == key.ExternalSystemId
                 && (i.ValidTo == null || i.ValidTo >= from) && (to == null || i.ValidFrom <= to),
             cancellationToken);
+    }
+
+    public Task<ExternalSystemState?> FindExternalSystemAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var active = (byte)ExternalSystemStatus.Active.Id;
+        return dbContext.ExternalSystems.AsNoTracking().Where(s => s.Id == id)
+            .Select(s => new ExternalSystemState(s.StatusId == active, s.AcceptsReferences)).FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<Guid>> ChainOfAsync(Guid id, CancellationToken cancellationToken = default)

@@ -100,6 +100,7 @@ public sealed class MdmModelTest : IDisposable
     [Theory]
     [InlineData(typeof(PartyRecord))]
     [InlineData(typeof(LocationRecord))]
+    [InlineData(typeof(ExternalSystemRecord))]
     [InlineData(typeof(TenantCompanyRecord))]
     public void Version_es_bigint_y_el_unico_token_de_concurrencia(Type record)
     {
@@ -142,13 +143,14 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(61);
+        foreignKeys.Should().HaveCount(64);
         // La región del tenant es parte de su proyección: EF la borra con él (Doukast.Tenancy.Projection).
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction || fk.GetConstraintName() == "FK_TenantRegion_tenant_TenantId");
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_TenantCompanies_tenant_TenantId", "FK_TenantCompanies_PartyId", "FK_TenantRegion_tenant_TenantId",
             "FK_UnitOfMeasureTaxCodes_UnitId",
             "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
+            "FK_ExternalSystems_tenant_TenantId", "FK_ExternalSystemInstances_ExternalSystemId", "FK_ExternalSystemObjectTypes_ExternalSystemId",
             "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
             "FK_Countries_Id", "FK_GeoPlaces_CountryPlaceId", "FK_GeoPlaces_ParentId", "FK_GeoPlaces_PointSourceLicenseId", "FK_TradeLocationFunctions_GeoPlaceId",
             "FK_ImportBatches_SourceLicenseId", "FK_ImportFiles_ImportId", "FK_ImportDiffs_ImportId", "FK_ImportDiffs_TargetPlaceId",
@@ -191,7 +193,7 @@ public sealed class MdmModelTest : IDisposable
     {
         var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
 
-        owned.Should().HaveCount(10);
+        owned.Should().HaveCount(13);
         owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
     }
 

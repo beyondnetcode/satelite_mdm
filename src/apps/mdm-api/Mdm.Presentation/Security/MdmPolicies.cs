@@ -10,7 +10,7 @@ public static class MdmPolicies
     /// <summary>Política por defecto: autenticado y con tenant. Sin scope: solo para lo que no lee datos.</summary>
     public const string Tenant = "mdm.tenant";
 
-    /// <summary>Listar y leer socios de negocio, sus sedes y las ubicaciones.</summary>
+    /// <summary>Listar y leer socios de negocio, sus sedes, las ubicaciones y los sistemas externos.</summary>
     public const string Read = "mdm.organizacion.leer";
 
     /// <summary>Dar de alta un socio de negocio o una ubicación.</summary>
@@ -21,6 +21,9 @@ public static class MdmPolicies
 
     /// <summary>Suspender, activar y archivar socios; desactivar, reactivar y cerrar sedes; activar y desactivar ubicaciones.</summary>
     public const string Lifecycle = "mdm.organizacion.ciclo-vida";
+
+    /// <summary>Mantener los catálogos de socios que son del tenant: hoy, los sistemas externos (<c>party.catalog_admin</c> de API-MDM-002).</summary>
+    public const string CatalogAdmin = "mdm.catalogos.administrar";
 
     /// <summary>Leer países (<c>geo.read</c> de API-MDM-003).</summary>
     public const string GeographyRead = "mdm.geografia.leer";
@@ -55,7 +58,7 @@ public static class MdmPolicies
     /// <summary>Todas las políticas que se registran.</summary>
     internal static readonly string[] All =
     [
-        Tenant, Read, Create, Update, Lifecycle, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead, TenantsRead, EventsRepublish,
+        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead, TenantsRead, EventsRepublish,
     ];
 
     /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>

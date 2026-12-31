@@ -23,14 +23,15 @@
 # 2026-12-30: bajan los cinco porque se retiran Tenant y Branch con sus pruebas (G-552, D-095), con el total medido con Docker.
 # 2026-12-31: suben tres por la republicación de eventos y la sonda del outbox (D-096), con el total medido con Docker.
 # 2026-12-31: suben Infrastructure.Test a 108 e Infrastructure.IntegrationTest a 71 por el código tributario por país (D-097), con el total medido con Docker.
+# 2026-12-31: suben los cinco por el catálogo de sistemas externos (D-106), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 320
-Mdm.Application.Test 303
-Mdm.Infrastructure.Test 108
-Mdm.Infrastructure.IntegrationTest 72
-Mdm.Presentation.IntegrationTest 428
+Mdm.Domain.Test 342
+Mdm.Application.Test 314
+Mdm.Infrastructure.Test 109
+Mdm.Infrastructure.IntegrationTest 75
+Mdm.Presentation.IntegrationTest 450

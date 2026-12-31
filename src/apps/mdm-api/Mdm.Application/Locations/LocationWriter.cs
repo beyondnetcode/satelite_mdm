@@ -60,6 +60,7 @@ internal sealed class LocationWriter(ILocationRepository locations, IAddressRead
         var facts = await FactsOfAsync(write.Input, ct).ConfigureAwait(false) with
         {
             IdentifierTaken = write.Identifier is var (key, validity) && await locations.IdentifierExistsAsync(key, validity, ct).ConfigureAwait(false),
+            ExternalSystem = write.Identifier?.Key.ExternalSystemId is { } system ? await locations.FindExternalSystemAsync(system, ct).ConfigureAwait(false) : null,
         };
         var outcome = change(location!, await OperationAsync(actor.Value, facts, ct).ConfigureAwait(false));
         if (outcome.IsFailure)

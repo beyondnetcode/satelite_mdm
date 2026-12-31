@@ -30,6 +30,10 @@ public static class AuditActions
     public const string LocationDeactivated = "location.deactivated";
     public const string LocationIdentifierAdded = "location.identifier_added";
     public const string LocationIdentifierEnded = "location.identifier_ended";
+    public const string ExternalSystemRegistered = "external_system.registered";
+    public const string ExternalSystemChanged = "external_system.changed";
+    public const string ExternalSystemActivated = "external_system.activated";
+    public const string ExternalSystemDeactivated = "external_system.deactivated";
     public const string EstablishmentClosed = "establishment.closed";
     public const string GeoImportUploaded = "geo.import.uploaded";
     public const string GeoImportDecided = "geo.import.decided";

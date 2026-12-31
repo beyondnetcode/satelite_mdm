@@ -6,6 +6,7 @@ import {
   isValidGln,
   normalizeCode,
   type AddLocationIdentifierRequest,
+  type ExternalSystem,
   type GeoPointInput,
   type LocationPrecision,
   type PointLicense,
@@ -287,12 +288,14 @@ export function similarQueryOf(draft: LocationDraft, excludeId: string | null): 
 
 // --- Códigos (LO-07) ---
 
-/** Los que se agregan desde la web. `ERP` necesita el sistema de origen, que `mdm-api` aún no publica. */
-export const ADDABLE_SCHEMES = ['GLN', 'INTERNAL'] as const;
+/** Los que se agregan desde la web. `ERP` lleva además el sistema de origen (G-751). */
+export const ADDABLE_SCHEMES = ['GLN', 'ERP', 'INTERNAL'] as const;
 export type AddableScheme = (typeof ADDABLE_SCHEMES)[number];
 
 export interface LocationIdentifierDraft {
   readonly scheme: AddableScheme;
+  /** `''`: sin elegir. Solo cuenta con `ERP`: el sistema que da el código. */
+  readonly externalSystemId: string;
   readonly value: string;
   readonly validFrom: string;
 }
@@ -303,6 +306,16 @@ export function identifierValueIssue({ scheme, value }: LocationIdentifierDraft)
   return scheme === 'GLN' && !isValidGln(value.trim()) ? { kind: 'format' } : null;
 }
 
-export function toIdentifierRequest({ scheme, value, validFrom }: LocationIdentifierDraft): AddLocationIdentifierRequest {
-  return { scheme, value: value.trim(), externalSystemId: null, validFrom: validFrom === '' ? null : validFrom, validTo: null };
+/** El código de otro sistema dice siempre de cuál es. */
+export function lacksExternalSystem({ scheme, externalSystemId }: LocationIdentifierDraft): boolean {
+  return scheme === 'ERP' && externalSystemId === '';
+}
+
+/** Los sistemas que pueden dar un código nuevo (API-MDM-007 0.4.0): los activos que admiten referencias. */
+export function codingSystems(systems: readonly ExternalSystem[]): ReadonlyArray<{ readonly id: string; readonly name: string }> {
+  return systems.flatMap(({ id, name, isActive, acceptsReferences }) => (id !== null && isActive && acceptsReferences ? [{ id, name }] : []));
+}
+
+export function toIdentifierRequest({ scheme, externalSystemId, value, validFrom }: LocationIdentifierDraft): AddLocationIdentifierRequest {
+  return { scheme, value: value.trim(), externalSystemId: scheme === 'ERP' ? externalSystemId : null, validFrom: validFrom === '' ? null : validFrom, validTo: null };
 }

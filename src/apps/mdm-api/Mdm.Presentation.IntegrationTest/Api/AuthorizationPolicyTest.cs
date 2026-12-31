@@ -27,6 +27,8 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string ZonesUrl = "/api/v1/geo/postal-zones";
     private const string ZoneUrl = ZonesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c18";
     private const string RepublicationsUrl = "/api/v1/event-republications";
+    private const string SystemsUrl = "/api/v1/catalogs/external-systems";
+    private const string SystemUrl = SystemsUrl + "/ERP";
     private const string ImportsUrl = "/api/v1/geo/imports";
     private const string ImportUrl = ImportsUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c14";
 
@@ -46,6 +48,12 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "GET", PartyUrl + "/establishments", TestJwtIssuer.ReadScope },
         { "GET", SiteUrl, TestJwtIssuer.ReadScope },
         { "GET", "/api/v1/catalogs/identifier-schemes", TestJwtIssuer.ReadScope },
+        { "GET", SystemsUrl, TestJwtIssuer.ReadScope },
+        { "GET", SystemUrl, TestJwtIssuer.ReadScope },
+        { "POST", SystemsUrl, TestJwtIssuer.CatalogAdminScope },
+        { "PUT", SystemUrl, TestJwtIssuer.CatalogAdminScope },
+        { "POST", SystemUrl + "/deactivate", TestJwtIssuer.CatalogAdminScope },
+        { "POST", SystemUrl + "/activate", TestJwtIssuer.CatalogAdminScope },
         { "POST", "/api/v1/parties", TestJwtIssuer.CreateScope },
         { "POST", "/api/v1/locations", TestJwtIssuer.CreateScope },
         { "PUT", PartyUrl, TestJwtIssuer.UpdateScope },

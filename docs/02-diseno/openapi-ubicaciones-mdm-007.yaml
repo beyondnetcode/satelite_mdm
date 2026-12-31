@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.3.1
+  version: 0.4.0
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,9 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.4.0 (2026-12-31, D-106): LO-07 comprueba que el sistema de un código ERP está en el catálogo del tenant (API-MDM-002, C-09), activo y que
+    admite referencias: 422 external_reference.{system_unknown, system_inactive, system_not_referenceable}. Los códigos ya guardados no
+    se vuelven a mirar: se leen igual, aunque su sistema no esté en el catálogo.
     0.3.1 (2026-12-31, D-101): cada 409 y 422 de una ubicación dice qué códigos puede traer, con los de su dirección y
     validation.limit_out_of_range con su maxLimit, que faltaban. El servidor no cambia.
     0.3.0 (2026-12-31, D-096): EV-01 vuelve a publicar el estado de los lugares o de las ubicaciones. Lo demás no cambia.
@@ -308,7 +311,7 @@ paths:
       tags: [Locations]
       operationId: addLocationIdentifier
       summary: LO-07 Agrega un identificador (E)
-      description: El mismo código no puede ser de dos ubicaciones del tenant en las mismas fechas (409 location.identifier.duplicate).
+      description: El mismo código no puede ser de dos ubicaciones del tenant en las mismas fechas (409 location.identifier.duplicate). El sistema de un código ERP tiene que estar en el catálogo de sistemas externos, activo y admitir referencias (422 external_reference.*).
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -620,7 +623,7 @@ components:
       properties:
         scheme: { $ref: '#/components/schemas/IdentifierScheme' }
         value: { type: string, minLength: 1, maxLength: 50 }
-        externalSystemId: { type: [string, 'null'], format: uuid, description: 'Obligatorio con ERP y solo con ERP.' }
+        externalSystemId: { type: [string, 'null'], format: uuid, description: 'Obligatorio con ERP y solo con ERP. El id de un sistema de C-09 (API-MDM-002).' }
         validFrom: { type: [string, 'null'], format: date, description: 'Omitido, hoy.' }
         validTo: { type: [string, 'null'], format: date }
     EndIdentifierRequest:
@@ -755,6 +758,9 @@ components:
         - location.country_immutable
         - location.address_cannot_be_removed
         - location.point_source_not_storable
+        - external_reference.system_unknown
+        - external_reference.system_inactive
+        - external_reference.system_not_referenceable
         - address.country_unknown
         - address.geo_place.not_found
         - address.geo_place.not_active

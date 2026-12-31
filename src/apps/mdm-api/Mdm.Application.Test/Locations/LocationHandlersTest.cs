@@ -10,6 +10,7 @@ using Mdm.Application.Locations.Commands;
 using Mdm.Application.Locations.DTOs;
 using Mdm.Application.Locations.Queries;
 using Mdm.Application.Parties.Queries;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
@@ -134,6 +135,19 @@ public sealed class LocationHandlersTest
         _audit.Skip(1).Should().Equal(
             new AuditEntry(AuditActions.LocationIdentifierAdded, location.LocationId, added.Value.Id, "ana", null),
             new AuditEntry(AuditActions.LocationIdentifierEnded, location.LocationId, added.Value.Id, "ana", "baja"));
+    }
+
+    [Fact]
+    public async Task Un_codigo_de_ERP_pregunta_por_su_sistema()
+    {
+        var location = await StoredAsync();
+        var erp = Guid.NewGuid();
+        var add = new AddLocationIdentifierCommandHandler(_writer);
+        var command = new AddLocationIdentifierCommand(location.LocationId, 1, new LocationIdentifierInput("ERP", "PLT-1", erp));
+
+        (await add.Handle(command, Ct)).Error.Should().Be(ExternalReferenceErrors.SystemUnknown);
+        _locations.Setup(l => l.FindExternalSystemAsync(erp, It.IsAny<CancellationToken>())).ReturnsAsync(new ExternalSystemState(true, true));
+        (await add.Handle(command, Ct)).IsSuccess.Should().BeTrue();
     }
 
     public static TheoryData<LocationInput, string> InvalidInputs => new()

@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;
@@ -151,7 +152,7 @@ public sealed class LocationTest
         var location = Registered();
         var validity = new Validity(Today, null);
         string? Add(LocationIdentifierKey key, bool taken = false) =>
-            location.AddIdentifier(key, validity, Operation(new LocationFacts { IdentifierTaken = taken })) is { IsFailure: true } r ? r.Error : null;
+            location.AddIdentifier(key, validity, Operation(new LocationFacts { IdentifierTaken = taken, ExternalSystem = new(true, true) })) is { IsFailure: true } r ? r.Error : null;
 
         Add(new LocationIdentifierKey("OTHER", "1", null)).Should().Be(LocationErrors.Validation.SchemeInvalid);
         Add(new LocationIdentifierKey("ERP", "PLT-1", null)).Should().Be(LocationErrors.Validation.ExternalSystemRequired);
@@ -164,6 +165,19 @@ public sealed class LocationTest
         Add(new LocationIdentifierKey("GLN", "4006381333931", null)).Should().BeNull();
         location.Identifiers.Should().HaveCount(2);
         location.Version.Should().Be(3);
+    }
+
+    [Theory]
+    [InlineData(null, null, ExternalReferenceErrors.SystemUnknown)]
+    [InlineData(false, true, ExternalReferenceErrors.SystemInactive)]
+    [InlineData(true, false, ExternalReferenceErrors.SystemNotReferenceable)]
+    public void El_codigo_de_un_ERP_es_de_un_sistema_que_el_tenant_tiene_y_usa(bool? active, bool? references, string error)
+    {
+        var location = Registered();
+        var facts = new LocationFacts { IdentifierTaken = true, ExternalSystem = active is null ? null : new ExternalSystemState(active.Value, references!.Value) };
+
+        location.AddIdentifier(new LocationIdentifierKey("ERP", "PLT-1", Sap), new Validity(Today, null), Operation(facts)).Error.Should().Be(error);
+        location.Identifiers.Should().BeEmpty();
     }
 
     [Fact]

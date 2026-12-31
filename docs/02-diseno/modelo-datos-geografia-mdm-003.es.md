@@ -610,7 +610,7 @@ Son del tenant, no de Geografía ([ADR-MDM-003](../../reference/architecture/adr
 
 `CK_Locations_Position` exige al menos uno de lugar, dirección o punto.
 
-**`LocationIdentifiers`**: `Scheme`, `Value`, `ExternalSystemId` (solo y siempre con `ERP`), `ValidFrom` y `ValidTo`. `UX_LocationIdentifiers_TenantId_Key` cubre los que no tienen fin; el solape entre vigencias con fin lo comprueba la aplicación.
+**`LocationIdentifiers`**: `Scheme`, `Value`, `ExternalSystemId` (solo y siempre con `ERP`), `ValidFrom` y `ValidTo`. El sistema es una fila de `mdm.ExternalSystems` del mismo tenant ([D-106](../../DECISIONS.md#decisiones-locales)); no hay clave foránea, porque se guardaron códigos antes de que existiera ese catálogo. `UX_LocationIdentifiers_TenantId_Key` cubre los que no tienen fin; el solape entre vigencias con fin lo comprueba la aplicación.
 
 **`LocationTypes`**: catálogo de la plataforma, con `OFFICE`, `WAREHOUSE`, `PLANT`, `CONTAINER_YARD`, `FUEL_STATION` y `SITE` de carga inicial.
 
