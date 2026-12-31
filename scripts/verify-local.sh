@@ -189,15 +189,15 @@ gate_node() {
   node --test scripts/*.test.mjs
 }
 
-# OpenAPI de Party (G-578): lint de Redocly con recommended-strict (redocly.yaml). Se lintan las dos copias mientras
-# G-711 no decida cuál es la fuente. La conformidad de las respuestas del simulador con los esquemas la prueba
-# `libs/mdm-mock/src/openapi-conformance.test.ts` dentro del gate `node`.
-OPENAPI_PARTY=(docs/02-diseno/openapi-party-mdm-002.yaml docs/03-construccion/openapi-party-mdm-002.yaml)
+# OpenAPI (G-578, G-783): lint de Redocly con recommended-strict (redocly.yaml) de todos los contratos de docs/02-diseno; uno
+# nuevo entra solo. De Party se lintan las dos copias mientras G-711 no decida cuál es la fuente. La conformidad de las
+# respuestas del simulador con los esquemas la prueba `libs/mdm-mock/src/openapi-conformance.test.ts` dentro del gate `node`.
+OPENAPIS=(docs/02-diseno/openapi-*.yaml docs/03-construccion/openapi-party-mdm-002.yaml)
 
 gate_openapi() {
   instalar_node || return 1
   REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_UPDATE_NOTICE=true \
-    src/node_modules/.bin/redocly lint --config redocly.yaml "${OPENAPI_PARTY[@]}"
+    src/node_modules/.bin/redocly lint --config redocly.yaml "${OPENAPIS[@]}"
 }
 
 gate_e2e() {        # flujos y axe en tres tamaños de ventana; levanta el servidor de desarrollo
