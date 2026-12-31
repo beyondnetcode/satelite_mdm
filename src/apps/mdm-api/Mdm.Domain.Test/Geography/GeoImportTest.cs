@@ -1,6 +1,9 @@
 using FluentAssertions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Kernel;
+using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Parties;
 
 namespace Mdm.Domain.Test.Geography;
 
@@ -58,6 +61,71 @@ public sealed class GeoImportTest
         Batch(ImportStatus.ReadyForReview).Approve(own, isStale: false).Error.Should().Be(GeoImportErrors.SameActor);
         Batch(ImportStatus.ReadyForReview).Reject(own).Error.Should().Be(GeoImportErrors.SameActor);
         Batch(ImportStatus.ReadyForReview).Reject(ByOther).IsSuccess.Should().BeTrue();
+    }
+
+    private static ImportUpload Upload => new("UNLOCODE", "2026-1", new DateOnly(2026, 6, 30))
+    {
+        Format = ImportFormat.UnlocodeCsv,
+        CountryCode = "PE",
+        File = ImportFile.Create("unlocode.csv", [1, 2, 3]),
+    };
+
+    [Fact]
+    public void Un_lote_nace_recibido_con_su_archivo_y_la_huella_de_su_contenido()
+    {
+        var import = GeoImport.Upload(Upload, ActorId.Create("ana")).Value;
+
+        import.State.Should().Match<GeoImportState>(s => s.Status == ImportStatus.Received && s.UploadedBy == "ana" && s.Version == 1 && s.Id != Guid.Empty);
+        import.PersistedVersion.Should().Be(0);
+        import.Submitted!.File.Sha256.Should().Equal(System.Security.Cryptography.SHA256.HashData([1, 2, 3]));
+        Batch(ImportStatus.Received).Submitted.Should().BeNull();
+    }
+
+    public static TheoryData<string, ImportUpload> Malformed => new()
+    {
+        { GeoImportErrors.FileRequired, Upload with { File = ImportFile.Create("vacio.csv", []) } },
+        { GeoImportErrors.FileRequired, Upload with { File = ImportFile.Create(string.Empty, [1]) } },
+        { GeoImportErrors.FileRequired, Upload with { File = ImportFile.Create(new string('a', 261), [1]) } },
+        { DomainErrors.Validation.SourceCodeInvalid, Upload with { SourceCode = " " } },
+        { DomainErrors.Validation.SourceCodeInvalid, Upload with { SourceCode = new string('A', 21) } },
+        { DomainErrors.Validation.SourceVersionInvalid, Upload with { SourceVersion = string.Empty } },
+        { DomainErrors.Validation.SourceVersionInvalid, Upload with { SourceVersion = new string('1', 51) } },
+        { GeoImportErrors.CutoffDateInvalid, Upload with { DataCutoffDate = default } },
+        { GeoImportErrors.FormatInvalid, Upload with { Format = null! } },
+        { PartyErrors.Validation.CountryCodeInvalid, Upload with { CountryCode = "ZZ" } },
+
+        // Con varios a la vez, responde el primero en el orden de siempre: archivo, fuente, edición, fecha, formato y país.
+        { GeoImportErrors.FileRequired, new ImportUpload(string.Empty, string.Empty, default) { Format = null!, CountryCode = "ZZ", File = ImportFile.Create("a", []) } },
+        { DomainErrors.Validation.SourceCodeInvalid, new ImportUpload(string.Empty, string.Empty, default) { Format = null!, CountryCode = "ZZ", File = Upload.File } },
+        { DomainErrors.Validation.SourceVersionInvalid, Upload with { SourceVersion = string.Empty, DataCutoffDate = default, Format = null! } },
+        { GeoImportErrors.CutoffDateInvalid, Upload with { DataCutoffDate = default, Format = null!, CountryCode = "ZZ" } },
+        { GeoImportErrors.FormatInvalid, Upload with { Format = null!, CountryCode = "ZZ" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(Malformed), DisableDiscoveryEnumeration = true)]
+    public void Una_subida_mal_descrita_no_nace(string error, ImportUpload upload) =>
+        GeoImport.Upload(upload, ActorId.Create("ana")).Error.Should().Be(error);
+
+    [Fact]
+    public void Un_lote_con_algo_sin_aplicar_termina_con_errores_y_uno_fallido_guarda_su_motivo()
+    {
+        var clean = Batch(ImportStatus.Applying);
+        clean.RecordApplied(3, 0);
+        clean.FinishApplying();
+        var partial = Batch(ImportStatus.Applying);
+        partial.RecordApplied(3, 0);
+        partial.RecordApplied(1, 1);
+        partial.FinishApplying();
+        var failed = Batch(ImportStatus.Parsing);
+        failed.FailComparing("Ilegible");
+        var ready = Batch(ImportStatus.Parsing);
+        ready.FinishComparing(7);
+
+        clean.Status.Should().Be(ImportStatus.Applied);
+        partial.State.Should().Match<GeoImportState>(s => s.Status == ImportStatus.AppliedWithErrors && s.AppliedCount == 4 && s.FailedCount == 1 && s.Version == 7);
+        failed.State.Should().Match<GeoImportState>(s => s.Status == ImportStatus.Failed && s.FailureReason == "Ilegible");
+        ready.State.Should().Match<GeoImportState>(s => s.Status == ImportStatus.ReadyForReview && s.PendingDecisions == 7);
     }
 
     [Fact]

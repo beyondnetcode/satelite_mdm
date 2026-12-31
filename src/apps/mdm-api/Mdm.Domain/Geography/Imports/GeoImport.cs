@@ -16,6 +16,11 @@ public static class GeoImportErrors
     public const string Stale = "geo.import.stale";
     public const string SameActor = "geo.import.same_actor";
     public const string DiffNotFound = "geo.import.diff_not_found";
+
+    // De forma (400).
+    public const string FileRequired = "validation.file_required";
+    public const string CutoffDateInvalid = "validation.data_cutoff_date_invalid";
+    public const string FormatInvalid = "validation.format_invalid";
 }
 
 /// <summary>Quién aprobó o rechazó el lote, cuándo y por qué.</summary>
@@ -27,15 +32,25 @@ public sealed record GeoImportState(Guid Id, ImportStatus Status, string Uploade
     public int PendingDecisions { get; init; }
 
     public ImportResolution? Resolution { get; init; }
+
+    /// <summary>Por qué no se pudieron calcular las diferencias.</summary>
+    public string? FailureReason { get; init; }
+
+    public int AppliedCount { get; init; }
+
+    /// <summary>Diferencias que la base no admitió.</summary>
+    public int FailedCount { get; init; }
 }
 
 /// <summary>
 /// Ciclo de un lote de importación (ADR-MDM-002): nada llega al catálogo sin que alguien distinto de quien subió el archivo lo apruebe
-/// con todo lo que exige decisión ya decidido. Las diferencias son miles y se guardan aparte; aquí solo vive cuántas faltan.
+/// con todo lo que exige decisión ya decidido. Las diferencias son miles y se guardan aparte; aquí solo viven sus cuentas.
+///
+/// <para>Los pasos en segundo plano no devuelven un error: darlos fuera de orden es un fallo de programación y lanza una excepción.</para>
 /// </summary>
 public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
 {
-    /// <summary>El ciclo entero. Aquí solo se aprueba o se rechaza: los demás pasos los da el procesador en segundo plano, que aún no pasa por el agregado (G-772).</summary>
+    /// <summary>El ciclo entero: lo que decide una persona y lo que avanza el procesador en segundo plano.</summary>
     private static readonly Dictionary<object, List<object>> Transitions = new()
     {
         [ImportStatus.Received] = [ImportStatus.Parsing],
@@ -49,12 +64,12 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
         [ImportStatus.Rejected] = [],
     };
 
-    private GeoImport(GeoImportState state)
-        : base(GeoImportProps.From(state))
+    private GeoImport(GeoImportState state, ImportSubmission? submission)
+        : base(GeoImportProps.From(state) with { Submission = submission })
     {
         SetId(state.Id.ToString());
         Version = state.Version;
-        PersistedVersion = state.Version;
+        PersistedVersion = submission is null ? state.Version : 0;
         DefineValidTransitions(Transitions);
     }
 
@@ -63,7 +78,13 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
     {
         PendingDecisions = Props.PendingDecisions,
         Resolution = Props.Verdict?.GetValue(),
+        FailureReason = Props.FailureReason,
+        AppliedCount = Props.AppliedCount,
+        FailedCount = Props.FailedCount,
     };
+
+    /// <summary>Lo subido, solo en un lote que se está dando de alta; nulo en uno leído.</summary>
+    public ImportUpload? Submitted => Props.Submission?.GetValue();
 
     public Guid ImportId => Props.Id;
 
@@ -72,13 +93,62 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
     /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>. Es su <c>ETag</c>.</summary>
     public new long Version { get; private set; }
 
-    /// <summary>La versión con la que se leyó: la que debe seguir en la base al guardar.</summary>
+    /// <summary>La versión con la que se leyó: la que debe seguir en la base al guardar. Cero si es nuevo.</summary>
     public long PersistedVersion { get; }
 
     public static GeoImport Load(GeoImportState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return new GeoImport(state);
+        return new GeoImport(state, submission: null);
+    }
+
+    /// <summary>Alta: nace recibido, en la versión 1 y con su archivo. Sus diferencias se calculan después.</summary>
+    public static Result<GeoImport> Upload(ImportUpload upload, ActorId uploadedBy)
+    {
+        ArgumentNullException.ThrowIfNull(upload);
+        ArgumentNullException.ThrowIfNull(uploadedBy);
+        var import = new GeoImport(
+            new GeoImportState(Guid.NewGuid(), ImportStatus.Received, uploadedBy.GetValue(), 1), ImportSubmission.Create(upload));
+        return import.IsValid() ? Result<GeoImport>.Success(import) : Result<GeoImport>.Failure(import.BrokenRules.FirstErrorCode());
+    }
+
+    /// <summary>Empieza a calcular las diferencias, o vuelve a empezar si se cortó.</summary>
+    public void StartComparing() => StartOrResume(ImportStatus.Parsing);
+
+    /// <summary>Las diferencias están guardadas: espera a que alguien lo revise.</summary>
+    public void FinishComparing(int pendingDecisions)
+    {
+        EnsureTransition(ImportStatus.ReadyForReview);
+        Change(Props with { Status = ImportStatus.ReadyForReview, PendingDecisions = pendingDecisions });
+    }
+
+    /// <summary>No hay diferencias que revisar: el archivo no se pudo leer o no se pudieron guardar.</summary>
+    public void FailComparing(string reason)
+    {
+        EnsureTransition(ImportStatus.Failed);
+        Change(Props with { Status = ImportStatus.Failed, FailureReason = reason });
+    }
+
+    /// <summary>Empieza a aplicar lo aprobado, o sigue si se cortó.</summary>
+    public void StartApplying() => StartOrResume(ImportStatus.Applying);
+
+    /// <summary>Un tramo aplicado: cuántas diferencias entraron y cuántas no admitió la base.</summary>
+    public void RecordApplied(int applied, int failed)
+    {
+        if (Status != ImportStatus.Applying)
+        {
+            throw OutOfOrder(ImportStatus.Applying);
+        }
+
+        Change(Props with { AppliedCount = Props.AppliedCount + applied, FailedCount = Props.FailedCount + failed });
+    }
+
+    /// <summary>No queda nada por aplicar. Con alguna diferencia sin entrar, lo dice el estado.</summary>
+    public void FinishApplying()
+    {
+        var target = Props.FailedCount > 0 ? ImportStatus.AppliedWithErrors : ImportStatus.Applied;
+        EnsureTransition(target);
+        Change(Props with { Status = target });
     }
 
     /// <summary>Anota decisiones; <paramref name="resolved"/> son las que faltaban por decidir.</summary>
@@ -146,6 +216,27 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
 
     /// <summary>Por qué un lote que no está en revisión no admite decisiones.</summary>
     private string NotReviewable => Status.IsDecided ? GeoImportErrors.AlreadyDecided : GeoImportErrors.NotReady;
+
+    /// <summary>Repetir el paso en que se cortó vale; saltarse uno, no. También repetirlo sube la versión: quien sigue el lote lo ve.</summary>
+    private void StartOrResume(ImportStatus target)
+    {
+        if (Status != target)
+        {
+            EnsureTransition(target);
+        }
+
+        Change(Props with { Status = target });
+    }
+
+    private void EnsureTransition(ImportStatus target)
+    {
+        if (!CanTransitionTo(Status, target))
+        {
+            throw OutOfOrder(target);
+        }
+    }
+
+    private InvalidOperationException OutOfOrder(ImportStatus target) => new($"Un lote en {Status.Name} no pasa a {target.Name}.");
 
     private void Change(GeoImportProps next)
     {

@@ -14,8 +14,8 @@ namespace Mdm.Domain.Test.Arquitectura;
 
 /// <summary>
 /// D-088 a D-090: en los contextos ya migrados, toda raíz hereda de la shell, la que nace en el dominio tiene su validador y todos viven en
-/// <c>Validators/</c>. <c>PlaceNames</c> y <c>GeoImport</c> no nacen en el dominio: solo comprueban lo que les llega. <c>CountrySettings</c> no cruza datos: le bastan los
-/// validadores de sus objetos de valor.
+/// <c>Validators/</c>. <c>PlaceNames</c> no nace en el dominio: solo comprueba lo que le llega. <c>CountrySettings</c> y <c>GeoImport</c> no cruzan datos: les
+/// bastan los validadores de sus objetos de valor.
 /// </summary>
 public sealed class ValidadoresTest
 {

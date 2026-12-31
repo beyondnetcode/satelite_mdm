@@ -13,6 +13,15 @@ public sealed record GeoImportProps : IProps
 
     public ImportVerdict? Verdict { get; init; }
 
+    /// <summary>Solo al darlo de alta: leer un lote no arrastra su archivo.</summary>
+    public ImportSubmission? Submission { get; init; }
+
+    public string? FailureReason { get; init; }
+
+    public int AppliedCount { get; init; }
+
+    public int FailedCount { get; init; }
+
     object ICloneable.Clone() => this with { };
 
     internal static GeoImportProps From(GeoImportState state) => new()
@@ -22,5 +31,8 @@ public sealed record GeoImportProps : IProps
         UploadedBy = ActorId.Create(state.UploadedBy),
         PendingDecisions = state.PendingDecisions,
         Verdict = state.Resolution is { } resolution ? ImportVerdict.Create(resolution) : null,
+        FailureReason = state.FailureReason,
+        AppliedCount = state.AppliedCount,
+        FailedCount = state.FailedCount,
     };
 }

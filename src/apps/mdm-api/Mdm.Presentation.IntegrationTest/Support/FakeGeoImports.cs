@@ -25,7 +25,7 @@ public sealed class FakeGeoImports : ITradeLocationReadStore, IGeoImportReadStor
 
     public Task<bool> FileExistsAsync(string sourceCode, byte[] sha256, CancellationToken ct) => Task.FromResult(true);
 
-    public Task AddAsync(NewGeoImport import, CancellationToken ct) => Task.CompletedTask;
+    public Task AddAsync(GeoImport import, CancellationToken ct) => Task.CompletedTask;
 
     Task<GeoImport?> IGeoImportRepository.GetAsync(Guid id, CancellationToken ct) => Task.FromResult<GeoImport?>(null);
 

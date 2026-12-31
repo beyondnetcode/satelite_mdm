@@ -40,12 +40,12 @@ public sealed record CursorPage<T>(IReadOnlyList<T> Items, string? NextCursor);
 /// <summary>Errores de forma de las importaciones.</summary>
 public static class GeoImportValidation
 {
-    public const string FileRequired = "validation.file_required";
+    public const string FileRequired = GeoImportErrors.FileRequired;
     public const string MetadataRequired = "validation.import_metadata_invalid";
     public const string SourceCodeInvalid = DomainErrors.Validation.SourceCodeInvalid;
     public const string SourceVersionInvalid = DomainErrors.Validation.SourceVersionInvalid;
-    public const string CutoffDateInvalid = "validation.data_cutoff_date_invalid";
-    public const string FormatInvalid = "validation.format_invalid";
+    public const string CutoffDateInvalid = GeoImportErrors.CutoffDateInvalid;
+    public const string FormatInvalid = GeoImportErrors.FormatInvalid;
     public const string DecisionsCountInvalid = "validation.decisions_count_invalid";
     public const string DecisionInvalid = "validation.decision_invalid";
     public const string ReasonRequired = DomainErrors.Validation.ReasonRequired;

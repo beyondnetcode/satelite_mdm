@@ -1,7 +1,6 @@
 namespace Mdm.Application.Geography.Imports.Commands;
 
 using BeyondNetCode.Shell.Aop.Aspects;
-using System.Security.Cryptography;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Aop;
@@ -13,8 +12,6 @@ using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Kernel;
-using Mdm.Domain.Parties;
-using Mdm.Domain.Regional;
 
 /// <summary>Lo que la persona dice del archivo que sube.</summary>
 public sealed record ImportMetadataInput(string? SourceCode, string? SourceVersion, DateOnly? DataCutoffDate, string? Format, string? CountryCode);
@@ -25,8 +22,6 @@ public sealed record UploadGeoImportCommand(string FileName, byte[] Content, Imp
 internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports, IUnitOfWork unitOfWork, RequestAudit audit)
     : ICommandHandler<UploadGeoImportCommand, ImportAcceptedDto>
 {
-    private const int MaxFileName = 260;
-
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<ImportAcceptedDto>> Handle(UploadGeoImportCommand request, CancellationToken cancellationToken)
     {
@@ -36,57 +31,48 @@ internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports
             return Fail(actor.Error);
         }
 
-        var hash = SHA256.HashData(request.Content);
-        var error = CheckForm(request) ?? await CheckCatalogAsync(request, hash, cancellationToken).ConfigureAwait(false);
+        var import = GeoImport.Upload(ToUpload(request), actor.Value);
+        var error = import.IsFailure ? import.Error : await CheckCatalogAsync(import.Value.Submitted!, cancellationToken).ConfigureAwait(false);
         if (error is not null)
         {
             return Fail(error);
         }
 
-        var (source, version, cutoff, format, country) = request.Metadata;
-        var import = new NewGeoImport(Guid.NewGuid(), source!, version!.Trim(), cutoff!.Value, GeographyLiterals.Find<ImportFormat>(format)!)
-        {
-            CountryCode = country,
-            File = new ImportFile(request.FileName, request.Content, hash),
-            UploadedBy = actor.Value.GetValue(),
-        };
-        await imports.AddAsync(import, cancellationToken).ConfigureAwait(false);
-        audit.Record(new AuditEntry(AuditActions.GeoImportUploaded, import.Id, null, import.UploadedBy, null));
+        var batch = import.Value;
+        await imports.AddAsync(batch, cancellationToken).ConfigureAwait(false);
+        audit.Record(new AuditEntry(AuditActions.GeoImportUploaded, batch.ImportId, null, actor.Value.GetValue(), null));
         var saved = await unitOfWork.TrySaveAsync(cancellationToken).ConfigureAwait(false);
-        return saved.IsFailure ? Fail(saved.Error) : Result<ImportAcceptedDto>.Success(new ImportAcceptedDto(import.Id, ImportStatus.Received.Name, 1));
+        return saved.IsFailure ? Fail(saved.Error) : Result<ImportAcceptedDto>.Success(new ImportAcceptedDto(batch.ImportId, batch.Status.Name, batch.Version));
     }
 
-    private static string? CheckForm(UploadGeoImportCommand request)
+    /// <summary>Lo que falte llega vacío: lo rechaza el agregado, con el código de ese dato.</summary>
+    private static ImportUpload ToUpload(UploadGeoImportCommand request)
     {
         var (source, version, cutoff, format, country) = request.Metadata;
-        (bool Invalid, string Error)[] rules =
-        [
-            (request.Content.Length == 0 || request.FileName.Length is 0 or > MaxFileName, GeoImportValidation.FileRequired),
-            (string.IsNullOrWhiteSpace(source) || source.Length > SourceReference.MaxCode, GeoImportValidation.SourceCodeInvalid),
-            (string.IsNullOrWhiteSpace(version) || version.Trim().Length > SourceReference.MaxVersion, GeoImportValidation.SourceVersionInvalid),
-            (cutoff is null, GeoImportValidation.CutoffDateInvalid),
-            (GeographyLiterals.Find<ImportFormat>(format) is null, GeoImportValidation.FormatInvalid),
-            (country is not null && CountryCode.Find(country) is null, PartyErrors.Validation.CountryCodeInvalid),
-        ];
-        return Array.Find(rules, r => r.Invalid).Error;
+        return new ImportUpload(source ?? string.Empty, version?.Trim() ?? string.Empty, cutoff ?? default)
+        {
+            Format = GeographyLiterals.Find<ImportFormat>(format)!,
+            CountryCode = country,
+            File = ImportFile.Create(request.FileName, request.Content),
+        };
     }
 
-    private async Task<string?> CheckCatalogAsync(UploadGeoImportCommand request, byte[] hash, CancellationToken ct)
+    private async Task<string?> CheckCatalogAsync(ImportUpload upload, CancellationToken ct)
     {
-        var source = request.Metadata.SourceCode!;
+        var source = upload.SourceCode;
         if (!await imports.SourceExistsAsync(source, ct).ConfigureAwait(false))
         {
             return GeoImportErrors.SourceUnknown;
         }
 
         // Solo la publicación de UNECE tiene lector. Un archivo ilegible se rechaza aquí, antes de guardarlo.
-        var isReadable = source == UnLocode.Source && request.Metadata.Format == ImportFormat.UnlocodeCsv.Name && UnLocodeFile.Read(request.Content).Failure is null;
+        var isReadable = source == UnLocode.Source && upload.Format == ImportFormat.UnlocodeCsv && UnLocodeFile.Read(upload.File.Content).Failure is null;
         if (!isReadable)
         {
             return GeoImportErrors.FileUnsupported;
         }
 
-        return await imports.FileExistsAsync(source, hash, ct).ConfigureAwait(false) ? GeoImportErrors.DuplicateFile : null;
+        return await imports.FileExistsAsync(source, upload.File.Sha256, ct).ConfigureAwait(false) ? GeoImportErrors.DuplicateFile : null;
     }
 
     private static Result<ImportAcceptedDto> Fail(string error) => Result<ImportAcceptedDto>.Failure(error);

@@ -2,19 +2,6 @@ namespace Mdm.Application.Geography.Imports.Abstractions;
 
 using Mdm.Domain.Geography.Imports;
 
-/// <summary>Lo que trae una subida, ya comprobado.</summary>
-public sealed record NewGeoImport(Guid Id, string SourceCode, string SourceVersion, DateOnly DataCutoffDate, ImportFormat Format)
-{
-    public string? CountryCode { get; init; }
-
-    public required ImportFile File { get; init; }
-
-    public required string UploadedBy { get; init; }
-}
-
-/// <summary>El archivo tal cual se subió y su huella.</summary>
-public sealed record ImportFile(string Name, byte[] Content, byte[] Sha256);
-
 /// <summary>Las decisiones de una persona sobre un lote.</summary>
 public sealed record DiffDecisionBatch(Guid ImportId, IReadOnlyList<DiffDecisionInput> Decisions, string DecidedBy);
 
@@ -29,7 +16,8 @@ public interface IGeoImportRepository
     /// <summary>¿Ese mismo archivo de esa fuente ya está en un lote que no se rechazó ni falló?</summary>
     Task<bool> FileExistsAsync(string sourceCode, byte[] sha256, CancellationToken ct);
 
-    Task AddAsync(NewGeoImport import, CancellationToken ct);
+    /// <summary>Guarda un lote nuevo con su archivo.</summary>
+    Task AddAsync(GeoImport import, CancellationToken ct);
 
     Task<GeoImport?> GetAsync(Guid id, CancellationToken ct);
 
