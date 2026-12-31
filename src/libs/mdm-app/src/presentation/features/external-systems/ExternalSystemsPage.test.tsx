@@ -4,6 +4,7 @@ import { MdmMockStore } from '@mdm/mock';
 import { WIDTHS } from '@suite/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { codingSystems } from '../../../domain/site-location-form.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { renderMdm, type MdmRenderOptions } from '../../../testing/mdm-harness.tsx';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
@@ -117,8 +118,8 @@ describe('P-MDM-05 Sistemas: consulta (G-564)', () => {
     expect(within(details).getByText('Del grupo')).toBeInTheDocument();
     expect(within(details).getByText('Producción, Producción (mandante 100)')).toBeInTheDocument();
     expect(within(details).getByText('Activo')).toBeInTheDocument();
-    expect(within(details).queryByText('Tipos de objeto')).not.toBeInTheDocument();
-    expect(within(details).queryByText('Admite referencias externas')).not.toBeInTheDocument();
+    expect(within(details).getByText('Admite referencias externas')).toBeInTheDocument();
+    expect(within(details).getByText('Empresa, Sede, Servicio de venta, Sucursal, Cliente, Servicio de compra')).toBeInTheDocument();
     expect(within(details).queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument();
     expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
     await consultant.user.click(within(details).getByRole('button', { name: 'Cerrar' }));
@@ -185,13 +186,13 @@ describe('P-MDM-05 Sistemas: procedencia y referencias (PROP-MDM-006 §9.3, DA-1
     expect(screen.getByText('No hay sistemas con esta procedencia.')).toBeInTheDocument();
   });
 
-  it('el alta llega en «De clientes» (falla cerrado) y manda la procedencia, sin referencias externas (G-1799)', async () => {
+  it('el alta llega en «De clientes» (falla cerrado) y manda la procedencia, sin referencias externas si no se marcan', async () => {
     const created = vi.fn<(request: unknown) => void>();
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { createExternalSystem: (request) => (created(request), base.createExternalSystem(request)) });
     const { user, store } = await openCatalog({ decorateGateway, role: 'RESPONSABLE_MDM' });
     const dialog = await openCreate(user);
     expect(within(dialog).getByRole('radio', { name: /^De clientes/ })).toBeChecked();
-    expect(within(dialog).queryByRole('checkbox', { name: /Admite referencias externas/ })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Admite referencias externas' })).not.toBeChecked();
     await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'erp2');
     await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'ERP de la filial');
     await user.click(within(dialog).getByRole('radio', { name: /^Del grupo/ }));
@@ -329,9 +330,10 @@ describe('P-MDM-05: edición', () => {
     expect(within(dialog).getByText('Código: ERP. No se puede cambiar.')).toBeInTheDocument();
     expect(within(dialog).getByText('Instancia PROD')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Quitar la instancia 1' })).not.toBeInTheDocument();
-    expect(within(dialog).getAllByText('Lo que ya existe no se quita: se desactiva.')).toHaveLength(1);
-    expect(within(dialog).queryByText(/tipo de objeto/i)).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('checkbox', { name: /Admite referencias externas/ })).not.toBeInTheDocument();
+    expect(within(dialog).getAllByText('Lo que ya existe no se quita: se desactiva.')).toHaveLength(2);
+    expect(within(dialog).getByText('Tipo de objeto COMPANY')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Quitar el tipo de objeto 1' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Admite referencias externas' })).toBeChecked();
     await waitFor(() => expect(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' })).toHaveFocus());
 
     await user.click(within(dialog).getByRole('button', { name: 'Agregar instancia' }));
@@ -341,7 +343,7 @@ describe('P-MDM-05: edición', () => {
 
     expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
     expect(change).toHaveBeenCalledWith(1);
-    // G-1799: la edición devuelve los tipos de objeto y la casilla tal como estaban (C-11 no deja quitarlos).
+    // Lo que no se toca vuelve tal como estaba (C-11 no deja quitar tipos de objeto).
     expect(store.externalSystems.get('ERP')).toMatchObject({
       version: 2,
       acceptsReferences: true,
@@ -399,29 +401,54 @@ describe('P-MDM-05: edición', () => {
   });
 });
 
-describe('P-MDM-05: tipos de objeto ocultos (G-1799, el mapeo de códigos es de XMS)', () => {
-  it('el alta no muestra tipos de objeto ni «Admite referencias externas» y no los exige', async () => {
+describe('P-MDM-05: sistemas que dan códigos (D-107, G-751)', () => {
+  it('al marcar «Admite referencias externas» pide un tipo de objeto, y el sistema creado sirve para dar códigos a un sitio', async () => {
     const created = vi.fn<(request: unknown) => void>();
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { createExternalSystem: (request) => (created(request), base.createExternalSystem(request)) });
-    const { user } = await openCatalog({ decorateGateway });
+    const { user, store } = await openCatalog({ decorateGateway });
     const dialog = await openCreate(user);
-    expect(within(dialog).queryByText(/tipo de objeto/i)).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('checkbox', { name: /Admite referencias externas/ })).not.toBeInTheDocument();
-    await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'almacen');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Almacén');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'erp_filial');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'ERP de la filial');
+    expect(within(dialog).queryByRole('button', { name: 'Agregar tipo de objeto' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Admite referencias externas' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
+    expect(await within(dialog).findByRole('link', { name: /necesita al menos un tipo de objeto activo/ })).toBeInTheDocument();
+    expect(created).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Agregar tipo de objeto' }));
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox', { name: 'Código del tipo de objeto 1 (obligatorio)' }), 'centro');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nombre del tipo de objeto 1 (obligatorio)' }), 'Centro');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Sede' }));
     await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
 
-    expect(await screen.findByText('Sistema ALMACEN creado.')).toBeInTheDocument();
-    expect(created).toHaveBeenCalledWith(expect.objectContaining({ acceptsReferences: false, objectTypes: [] }));
+    expect(await screen.findByText('Sistema ERP_FILIAL creado.')).toBeInTheDocument();
+    expect(store.externalSystems.get('ERP_FILIAL')).toMatchObject({
+      acceptsReferences: true,
+      objectTypes: [{ code: 'CENTRO', name: 'Centro', isActive: true, appliesTo: ['ESTABLISHMENT'] }],
+    });
+    expect(codingSystems([...store.externalSystems.values()]).map((system) => system.name)).toContain('ERP de la filial');
   });
 
-  it('si el servidor aún exige un tipo de objeto, lo dice en el aviso del formulario y no en un campo oculto', async () => {
+  it('desmarcarla quita la exigencia; los tipos que el sistema ya tenía siguen a la vista', async () => {
+    const { user, store } = await openCatalog();
+    await openRowAction(user, 'ERP corporativo', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar el sistema ERP corporativo' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Admite referencias externas' }));
+    expect(within(dialog).getByText('Tipo de objeto COMPANY')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+    expect(store.externalSystems.get('ERP')).toMatchObject({ acceptsReferences: false });
+    expect(store.externalSystems.get('ERP')?.objectTypes).toHaveLength(6);
+  });
+
+  it('si el servidor exige un tipo de objeto, el error va en su lista', async () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { changeExternalSystem: () => Promise.reject(problem(422, 'external_system.object_type_required')) });
     const { user } = await openCatalog({ decorateGateway });
     await openRowAction(user, 'ERP corporativo', 'Editar');
     const dialog = await screen.findByRole('dialog', { name: 'Editar el sistema ERP corporativo' });
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Esta pantalla ya no edita los tipos de objeto');
+    expect(await within(dialog).findByRole('link', { name: /Agrega uno o desmarca «Admite referencias externas»/ })).toBeInTheDocument();
   });
 });
 

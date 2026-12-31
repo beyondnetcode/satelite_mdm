@@ -79,8 +79,8 @@ export function newEntryDraft(): EntryDraft {
 }
 
 /**
- * Un alta nace sin referencias externas ni tipos de objeto (G-1799): el mapeo de códigos con terceros pasa a XMS y la
- * pantalla ya no los ofrece. Sin referencias, el servidor no exige tipos de objeto (PROP-MDM-001 O-3).
+ * Un alta nace sin referencias externas ni tipos de objeto; quien la hace marca «Admite referencias externas» si el sistema da
+ * códigos (D-107). Sin referencias, el servidor no exige tipos de objeto (PROP-MDM-001 O-3).
  */
 export function emptyExternalSystemDraft(): ExternalSystemDraft {
   return { code: '', name: '', description: '', origin: 'CUSTOMER', acceptsReferences: false, instances: [], objectTypes: [] };

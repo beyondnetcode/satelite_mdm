@@ -612,8 +612,7 @@ const ES_ENTRIES = {
   },
   'external_system.object_type_required': {
     message: 'Un sistema activo que admite referencias necesita al menos un tipo de objeto activo; sin él no se podría vincular nada.',
-    // G-1799: la pantalla ya no edita tipos de objeto ni «Admite referencias externas».
-    hint: 'Esta pantalla ya no edita los tipos de objeto. Pide al equipo de MDM que revise este sistema o desactívalo.',
+    hint: 'Agrega uno o desmarca «Admite referencias externas».',
   },
   'external_system.applies_to_invalid': {
     message: 'Un tipo de objeto declara a qué se aplica con un valor que MDM no conoce.',

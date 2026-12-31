@@ -123,7 +123,7 @@ const instancesOf = (system: ExternalSystem) => entriesText(system.instances, T.
 
 /**
  * Lista de P-MDM-05 sobre `CollectionView` (G-1578): tabla, galería o compacta y columnas elegibles por usuario. En
- * `medium` se ocultan por omisión las instancias. Los tipos de objeto ya no se muestran (G-1799: el mapeo es de XMS).
+ * `medium` se ocultan por omisión las instancias. Los tipos de objeto solo salen en la hoja de cada sistema.
  */
 function ExternalSystemsTable({
   items,
@@ -248,6 +248,8 @@ function ExternalSystemDetails({ system, onClose }: { readonly system: ExternalS
     { label: C.description, value: system.description ?? T.noDescription },
     { label: C.origin, value: ORIGIN_LABELS[system.origin] },
     { label: C.instances, value: instancesOf(system) },
+    { label: C.acceptsReferences, value: system.acceptsReferences ? T.yes : T.no },
+    { label: C.objectTypes, value: entriesText(system.objectTypes, T.noObjectTypes, T.inactiveObjectType) },
     { label: C.status, value: system.isActive ? T.active : T.inactive },
   ];
   return <DetailsSheet title={T.viewTitle(system.name)} items={items} onClose={onClose} />;
