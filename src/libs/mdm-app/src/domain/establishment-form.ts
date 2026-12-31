@@ -117,10 +117,21 @@ export const ESTABLISHMENT_DRAFT_FIELDS: readonly EstablishmentDraftField[] = [
 ];
 
 /**
- * El único país escrito a mano de los formularios: con el que nacen cuando el tenant aún no eligió su región (el de
+ * El país de reserva de los formularios: con el que nacen cuando el tenant aún no eligió su región (el de
  * Organización). Se lee con `useTenantCountry`. NO decide ninguna regla: eso lo da la escalera del país (G-781).
  */
 export const FALLBACK_COUNTRY_CODE = 'PE';
+
+/** El país del código de establecimiento anexo: lo asigna SUNAT, así que solo existe en Perú (D-100). */
+const TAX_ESTABLISHMENT_COUNTRY = 'PE';
+
+/**
+ * ¿Se muestra el anexo SUNAT de una sede? En Perú, siempre; en otro país, solo si ya tiene uno guardado, para que se vea
+ * y se pueda quitar en vez de perderse sin aviso (D-100).
+ */
+export function hasTaxEstablishmentCode(countryCode: string, savedCode: string | null): boolean {
+  return normalizeCountry(countryCode) === TAX_ESTABLISHMENT_COUNTRY || (savedCode ?? '') !== '';
+}
 
 /** Lugar con el que se precarga la cascada de una sede nueva: el de la ubicación de la organización (D-1057). */
 export interface DefaultPlace {

@@ -8,7 +8,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
-import { establishmentRowCommands, type EstablishmentFilter, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
+import { establishmentRowCommands, hasTaxEstablishmentCode, type EstablishmentFilter, type EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
 import { FILLING_SITE_TEXTS as F } from './filling-site-texts.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
@@ -110,9 +110,14 @@ function Location({ address }: { readonly address: Establishment['address'] }) {
   return <>{line === '' ? T.noPlace : T.noCatalogText(line)}</>;
 }
 
+/** Anexo SUNAT de la sede, o `null` si en su país no existe (D-100). */
+function taxCodeText({ address, taxEstablishmentCode }: Establishment): string | null {
+  return hasTaxEstablishmentCode(address.countryCode, taxEstablishmentCode) ? (taxEstablishmentCode ?? T.noTaxCode) : null;
+}
+
 /** «Sede · 0001 · Principal»: segunda línea de la lista (UI-MDM-001 §3.3). */
 function summaryLine(establishment: Establishment, kinds: KindNames): string {
-  return [kindName(establishment, kinds), establishment.taxEstablishmentCode ?? T.noTaxCode].join(' · ');
+  return present([kindName(establishment, kinds), taxCodeText(establishment)]).join(' · ');
 }
 
 function RowMenu({ establishment, availability, onCommand }: { readonly establishment: Establishment } & Pick<Props, 'availability' | 'onCommand'>) {
@@ -165,10 +170,11 @@ function purposesText({ purposes }: Establishment): string {
 
 function establishmentPairs(establishment: Establishment, kinds: KindNames, { countryNameOf, actorName }: PairNames): ReadonlyArray<readonly [string, ReactNode]> {
   const { address } = establishment;
+  const taxCode = taxCodeText(establishment);
   return [
     [T.code, establishment.code],
     [T.kind, kindName(establishment, kinds)],
-    [T.taxCode, establishment.taxEstablishmentCode ?? T.noTaxCode],
+    ...(taxCode === null ? [] : [[T.taxCode, taxCode] as const]),
     ...(establishment.purposes.length === 0 ? [] : [[T.purposes, purposesText(establishment)] as const]),
     ...(establishment.location === null ? [] : [[T.registeredSite, <Link key="site" to={siteLocationsPath(establishment.location.code)} className="text-primary underline">{`${establishment.location.code} · ${establishment.location.name}`}</Link>] as const]),
     [T.address, present([address.line1, address.line2]).join(', ')],
