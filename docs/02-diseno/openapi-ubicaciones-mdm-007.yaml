@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.3.0
+  version: 0.3.1
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,8 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.3.1 (2026-12-31, D-101): cada 409 y 422 de una ubicación dice qué códigos puede traer, con los de su dirección y
+    validation.limit_out_of_range con su maxLimit, que faltaban. El servidor no cambia.
     0.3.0 (2026-12-31, D-096): EV-01 vuelve a publicar el estado de los lugares o de las ubicaciones. Lo demás no cambia.
     0.2.2 (2026-12-30, D-095): LO-02 puede responder 429 con Retry-After: las altas de socios y de ubicaciones comparten un cupo
     por minuto, sujeto y tenant. Todo 429, también el de LO-12, trae ya su code, request.too_many_requests, que faltaba.
@@ -24,6 +26,9 @@ info:
     0.2.0 (2026-12-26): LO-12 propone puntos con un geocodificador (ADR-MDM-004). Un punto admite la fuente Geocoded, con su sourceCode, y
     la ficha publica su licencia. Quien no use LO-12 no cambia nada.
     0.1.0 (2026-12-25): LO-01 a LO-11.
+  license:
+    name: Propietaria — © Organización S.A.
+    identifier: LicenseRef-Organización-Proprietary
 servers:
   - url: /api/v1
     description: Prefijo común de mdm-api
@@ -83,7 +88,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/Problem' }
     post:
       tags: [Locations]
@@ -107,8 +112,8 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '429': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
@@ -180,7 +185,7 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '429': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
         '503':
@@ -230,9 +235,9 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
@@ -260,9 +265,9 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
@@ -290,9 +295,9 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
@@ -324,9 +329,9 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
@@ -358,9 +363,9 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
-        '409': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/Problem' }
-        '422': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
 
@@ -477,6 +482,26 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: Conflicto con el estado o con la unicidad.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/ConflictCode' }
+    UnprocessableContent:
+      description: Valor que el catálogo o una regla sin estado no admite.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code: { $ref: '#/components/schemas/UnprocessableCode' }
 
   schemas:
     CountryCode: { type: string, pattern: '^[A-Z]{2}$', description: ISO 3166-1 alfa-2., examples: [CL] }
@@ -720,18 +745,26 @@ components:
         - location.identifier.already_ended
     UnprocessableCode:
       type: string
-      description: Además, los de la dirección de una sede - address.country_unknown y address.geo_place.* de API-MDM-002.
+      description: Los address.* son los de la dirección de una sede (API-MDM-002).
       enum:
         - validation.filter_required
+        - validation.limit_out_of_range
         - location.type_unknown
         - location.parent_not_found
         - location.parent_cycle
         - location.country_immutable
         - location.address_cannot_be_removed
         - location.point_source_not_storable
+        - address.country_unknown
+        - address.geo_place.not_found
+        - address.geo_place.not_active
+        - address.geo_place.not_address_level
+        - address.geo_place.country_mismatch
+        - address.geo_place.required
+        - address.geo_place.text_mismatch
     ValidationCode:
       type: string
-      description: En errors, por campo, de un 400 validation.failed.
+      description: Los propios de una ubicación en errors, por campo, de un 400 validation.failed.
       enum:
         - validation.location_type_code_required
         - validation.location_type_code_too_long
@@ -785,8 +818,18 @@ components:
         errorCode: { type: string, examples: [location.not_found] }
         errors:
           type: object
-          additionalProperties: { type: array, items: { type: string } }
+          description: Por campo, los códigos de ValidationCode o los comunes a otros contratos, como los de la dirección.
+          additionalProperties:
+            type: array
+            items:
+              anyOf:
+                - { $ref: '#/components/schemas/ValidationCode' }
+                - { type: string }
         requiredFilters:
           type: array
           description: Solo en validation.filter_required (ADR-0283 D4); los filtros de los que debe llegar al menos uno.
           items: { type: string }
+        maxLimit:
+          type: integer
+          format: int32
+          description: Solo en validation.limit_out_of_range (ADR-0283 D4); el limit máximo permitido (200).

@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.21.0
+  version: 0.21.1
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01, CO-03, CO-05, CO-08, PL-01, PL-02,
     PL-04 a PL-08, CD-01, SC-01, TL-01, TL-03, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.21.1 (sin cambio en el servidor; D-101, G-783, 2026-12-31): los nombres de las partes de una dirección (labels) se declaran uno a uno, y canonicalCode no
+    puede ser null en el alta de una división administrativa, como ya exigía mdm-api.
 
     0.21.0 (cambia el servidor; D-099, G-731, 2026-12-31): «hoy» es el día en la zona horaria que el tenant eligió en la suite, no el de Lima. Afecta a
     lo vigente y a las fechas por omisión. Sin región elegida, sigue siendo America/Lima, y también en lo que se aplica sin nadie delante:
@@ -2740,6 +2743,10 @@ components:
         properties: { type: { const: AdministrativeDivision } }
       then:
         required: [canonicalCode]
+        properties:
+          canonicalCode: { $ref: '#/components/schemas/CodeRef' }
+        # Las demás propiedades las declara el esquema de fuera; sin esto, Redocly las da por desconocidas en el ejemplo.
+        additionalProperties: true
       properties:
         type:
           type: string
@@ -2969,6 +2976,7 @@ components:
     AddressField:
       type: string
       enum: [line1, line2, locality, administrativeArea, postalCode]
+    AddressLabel: { type: string, minLength: 1, maxLength: 100 }
     AddressFormat:
       type: object
       required: [countryCode, isGeneric, lineOrder, requiredFields, labels, version]
@@ -2984,7 +2992,12 @@ components:
           type: object
           description: Cómo se llama cada parte en ese país.
           required: [line1, line2, locality, administrativeArea, postalCode]
-          additionalProperties: { type: string, minLength: 1, maxLength: 100 }
+          properties:
+            line1: { $ref: '#/components/schemas/AddressLabel' }
+            line2: { $ref: '#/components/schemas/AddressLabel' }
+            locality: { $ref: '#/components/schemas/AddressLabel' }
+            administrativeArea: { $ref: '#/components/schemas/AddressLabel' }
+            postalCode: { $ref: '#/components/schemas/AddressLabel' }
         version: { type: integer, format: int64, minimum: 0, description: 0 en el genérico. }
       example:
         countryCode: CL

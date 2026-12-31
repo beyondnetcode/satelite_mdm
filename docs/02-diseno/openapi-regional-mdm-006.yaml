@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — configuración regional por país y monedas (Regional)
-  version: 0.1.0
+  version: 0.1.1
   summary: Contrato API-MDM-006 de mdm-api para la moneda, la hora, el formato y las medidas que se proponen en cada país.
   description: |
     Documento máquina del contrato `API-MDM-006` (Borrador). Construido en mdm-api. El modelo de datos está en `MD-MDM-003` §5.10.
@@ -16,7 +16,11 @@ info:
     Son datos de la plataforma, iguales para todos los tenants (D-069): los lee cualquier tenant con `regional.read`; RS-03 exige
     `regional.approve` y además que el portador sea del tenant interno; un tenant cliente recibe 403.
 
+    0.1.1 (2026-12-31, D-101): declara la licencia, como los demás contratos. El servidor no cambia.
     0.1.0 (2026-12-23): RS-01 a RS-04. RS-03 sustituye a CO-07 y RS-04 a CU-01 de API-MDM-003, que dejan de existir desde su 0.15.0.
+  license:
+    name: Propietaria — © Organización S.A.
+    identifier: LicenseRef-Organización-Proprietary
 servers:
   - url: /api/v1
     description: Prefijo común de mdm-api

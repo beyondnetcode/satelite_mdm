@@ -192,6 +192,7 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
         Codes(await GetAsync($"{Locations}?search={Unique}&geoPlaceId={bellavista}&status=Active&locationTypeCode=WAREHOUSE&countryCode=PE")).Should().Equal(Unique + "L3");
         Codes(await GetAsync($"{Locations}?search=jr.%20{Unique}")).Should().Equal(Unique + "L1");
         await RejectedAsync(new Call(HttpMethod.Get, Locations), HttpStatusCode.UnprocessableEntity, "validation.filter_required");
+        await RejectedAsync(new Call(HttpMethod.Get, $"{Locations}?search={Unique}&limit=201"), HttpStatusCode.UnprocessableEntity, "validation.limit_out_of_range");
         await RejectedAsync(new Call(HttpMethod.Get, Locations + "?geoPlaceId=x"), HttpStatusCode.BadRequest, "validation.failed");
     }
 
