@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { servicesKey, useServiceGateway } from '../../../application/service-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import {
   emptyServiceDraft,
   isServiceDraftTouched,
@@ -61,7 +62,7 @@ function TaxGroup({
   readonly draft: TreatmentDraft;
   readonly errors: Errors;
   readonly idOf: (field: ServiceField) => string;
-  readonly onChange: (change: Partial<TreatmentDraft>, field: ServiceField) => void;
+  readonly onChange: (change: Partial<TreatmentDraft>) => void;
   readonly catalogs: ServiceCatalogs;
   readonly readOnly: boolean;
 }) {
@@ -73,7 +74,7 @@ function TaxGroup({
         draft={draft}
         errors={{ taxAffectationTypeCode: errors[field('taxAffectationTypeCode')], validFrom: errors[field('validFrom')] }}
         idOf={(name) => idOf(field(name))}
-        onChange={(change, name) => onChange(change, field(name))}
+        onChange={onChange}
         catalogs={catalogs}
         required={false}
         readOnly={readOnly}
@@ -98,7 +99,9 @@ function ServiceForm({ catalogs }: { readonly catalogs: ServiceCatalogs }) {
   const navigate = useNavigate();
   const compact = useWindowSizeClass() === 'compact';
   const formId = useId();
-  const [draft, setDraft] = useState<ServiceDraft>(emptyServiceDraft);
+  const tenantCountry = useTenantCountry();
+  const [initial] = useState<ServiceDraft>(() => emptyServiceDraft(tenantCountry));
+  const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const saved = useRef(false);
@@ -134,9 +137,10 @@ function ServiceForm({ catalogs }: { readonly catalogs: ServiceCatalogs }) {
     setErrors((previous) => ({ ...previous, [field]: undefined }));
   }
 
-  function changeTax(kind: 'saleTax' | 'purchaseTax', next: Partial<TreatmentDraft>, field: ServiceField): void {
+  /** Se quitan los avisos de todo lo que cambia: con el país se vacían también la afectación y la detracción. */
+  function changeTax(kind: 'saleTax' | 'purchaseTax', next: Partial<TreatmentDraft>): void {
     setDraft((previous) => ({ ...previous, [kind]: { ...previous[kind], ...next } }));
-    setErrors((previous) => ({ ...previous, [field]: undefined }));
+    setErrors((previous) => ({ ...previous, ...Object.fromEntries(Object.keys(next).map((name) => [`${kind}.${name}`, undefined])) }));
   }
 
   const summary = FIELD_ORDER.flatMap((field) => {
@@ -215,9 +219,9 @@ function ServiceForm({ catalogs }: { readonly catalogs: ServiceCatalogs }) {
             <fieldset className="flex flex-col gap-4">
               <legend className="pb-1 text-title-medium">{T.taxLegend}</legend>
               <p className="text-body-medium text-on-surface-variant">{T.taxHelp}</p>
-              {draft.sale && <TaxGroup kind="saleTax" draft={draft.saleTax} errors={errors} idOf={idOf} onChange={(next, field) => changeTax('saleTax', next, field)} catalogs={catalogs} readOnly={readOnly} />}
+              {draft.sale && <TaxGroup kind="saleTax" draft={draft.saleTax} errors={errors} idOf={idOf} onChange={(next) => changeTax('saleTax', next)} catalogs={catalogs} readOnly={readOnly} />}
               {draft.purchase && (
-                <TaxGroup kind="purchaseTax" draft={draft.purchaseTax} errors={errors} idOf={idOf} onChange={(next, field) => changeTax('purchaseTax', next, field)} catalogs={catalogs} readOnly={readOnly} />
+                <TaxGroup kind="purchaseTax" draft={draft.purchaseTax} errors={errors} idOf={idOf} onChange={(next) => changeTax('purchaseTax', next)} catalogs={catalogs} readOnly={readOnly} />
               )}
             </fieldset>
           )}
@@ -230,7 +234,7 @@ function ServiceForm({ catalogs }: { readonly catalogs: ServiceCatalogs }) {
             : 'flex justify-end gap-2 border-t border-outline-variant pt-4'
         }
       >
-        <Button onClick={() => (isServiceDraftTouched(draft) ? setConfirmingCancel(true) : void navigate(SERVICES_PATH))}>{T.cancel}</Button>
+        <Button onClick={() => (isServiceDraftTouched(initial, draft) ? setConfirmingCancel(true) : void navigate(SERVICES_PATH))}>{T.cancel}</Button>
         <SaveButton pending={submit.pending} ready={catalogs.ready} />
       </div>
       {confirmingCancel && (

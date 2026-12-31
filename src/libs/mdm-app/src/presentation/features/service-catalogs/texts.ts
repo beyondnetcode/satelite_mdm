@@ -1,4 +1,4 @@
-import type { ServiceCatalogField, ServiceCatalogIssue, ServiceCatalogKind } from '../../../domain/service-catalog-form.ts';
+import type { ServiceCatalogErrorKey, ServiceCatalogField, ServiceCatalogIssue, ServiceCatalogKind } from '../../../domain/service-catalog-form.ts';
 import { localized } from '@suite/ui';
 
 /**
@@ -181,8 +181,15 @@ export const SERVICE_CATALOG_COMMON_TEXTS = localized({
     name: 'Nombre',
     unEce20Code: 'Código UN/ECE Rec. 20 (opcional)',
     unEce20CodeHelp: '2 o 3 letras o números, por ejemplo DAY o TNE.',
-    sunatCode: 'Código SUNAT, catálogo 03 (opcional)',
-    sunatCodeHelp: 'El que va en el comprobante; suele ser el mismo que el UN/ECE. «Servicio» va como ZZ.',
+    taxCodesTitle: 'Códigos tributarios por país (opcional)',
+    taxCodesHelp: 'El código con el que la unidad va en los comprobantes de cada país, uno por país. En Perú es el del catálogo 03 de SUNAT.',
+    taxCodesNone: 'Sin código en ningún país.',
+    taxCountry: (index: number) => `País ${index + 1}`,
+    taxCountryHelp: 'El país cuyo catálogo define el código.',
+    taxCode: (index: number) => `Código tributario ${index + 1}`,
+    taxCodeHelp: 'Hasta 10 letras o números.',
+    addTaxCode: 'Añadir país',
+    removeTaxCode: (index: number) => `Quitar el código tributario ${index + 1}`,
     noCode: 'Sin código',
     saved: 'Cambios guardados.',
     activateNow: 'Activar ahora',
@@ -209,8 +216,15 @@ export const SERVICE_CATALOG_COMMON_TEXTS = localized({
     name: 'Name',
     unEce20Code: 'UN/ECE Rec. 20 code (optional)',
     unEce20CodeHelp: '2 or 3 letters or numbers, for example DAY or TNE.',
-    sunatCode: 'SUNAT code, catalog 03 (optional)',
-    sunatCodeHelp: 'The one on the invoice; it is usually the same as the UN/ECE code. «Service» goes as ZZ.',
+    taxCodesTitle: 'Tax codes by country (optional)',
+    taxCodesHelp: 'The code the unit carries on the invoices of each country, one per country. In Peru it is the one in SUNAT catalog 03.',
+    taxCodesNone: 'No code in any country.',
+    taxCountry: (index: number) => `Country ${index + 1}`,
+    taxCountryHelp: 'The country whose catalog defines the code.',
+    taxCode: (index: number) => `Tax code ${index + 1}`,
+    taxCodeHelp: 'Up to 10 letters or numbers.',
+    addTaxCode: 'Add country',
+    removeTaxCode: (index: number) => `Remove tax code ${index + 1}`,
     noCode: 'No code',
     saved: 'Changes saved.',
     activateNow: 'Activate now',
@@ -230,7 +244,7 @@ export const SERVICE_CATALOG_COLUMNS = localized({
     name: 'Nombre',
     equivalence: 'Equivale a',
     unEce20Code: 'UN/ECE',
-    sunatCode: 'SUNAT',
+    taxCodes: 'Tributario',
     status: 'Estado',
   },
   en: {
@@ -238,7 +252,7 @@ export const SERVICE_CATALOG_COLUMNS = localized({
     name: 'Name',
     equivalence: 'Equals',
     unEce20Code: 'UN/ECE',
-    sunatCode: 'SUNAT',
+    taxCodes: 'Tax',
     status: 'Status',
   },
 });
@@ -259,18 +273,20 @@ export const SERVICE_CATALOG_STATE_TEXTS = localized({
   },
 });
 
-const FIELD_NAMES = localized<Readonly<Record<ServiceCatalogField, string>>>({
+const FIELD_NAMES = localized<Readonly<Record<ServiceCatalogField | 'countryCode', string>>>({
   es: {
     code: 'el código',
     name: 'el nombre',
     unEce20Code: 'el código UN/ECE',
-    sunatCode: 'el código SUNAT',
+    taxCodes: 'el código tributario',
+    countryCode: 'el país',
   },
   en: {
     code: 'the code',
     name: 'the name',
     unEce20Code: 'the UN/ECE code',
-    sunatCode: 'the SUNAT code',
+    taxCodes: 'the tax code',
+    countryCode: 'the country',
   },
 });
 
@@ -280,20 +296,30 @@ const ISSUES = localized({
     tooLong: (max: number) => `Usa como máximo ${max} caracteres.`,
     codeFormat: 'Empieza por una letra y usa letras sin tilde, números y guiones bajos, de 2 a 50 caracteres.',
     unitCodeFormat: 'Usa 2 o 3 letras sin tilde o números, sin espacios.',
+    taxCodeFormat: 'Usa solo letras sin tilde y números, sin espacios.',
+    countryRepeated: 'Ese país ya tiene su código. Cámbialo en su fila o elige otro país.',
   },
   en: {
     required: (field: string) => `Enter ${field}.`,
     tooLong: (max: number) => `Use at most ${max} characters.`,
     codeFormat: 'Start with a letter and use unaccented letters, numbers and underscores, 2 to 50 characters.',
     unitCodeFormat: 'Use 2 or 3 unaccented letters or numbers, with no spaces.',
+    taxCodeFormat: 'Use only unaccented letters and numbers, with no spaces.',
+    countryRepeated: 'That country already has its code. Change it in its row or choose another country.',
   },
 });
 
+/** Cómo se nombra el sitio de un problema: una celda de los códigos tributarios es su país o su código. */
+function fieldNameOf(key: ServiceCatalogErrorKey): ServiceCatalogField | 'countryCode' {
+  if (key.endsWith('].countryCode')) return 'countryCode';
+  return key.startsWith('taxCodes') ? 'taxCodes' : (key as ServiceCatalogField);
+}
+
 /** Mensaje de un problema de campo: dice qué pasó y cómo corregirlo. */
-export function serviceCatalogIssueText(kind: ServiceCatalogKind, field: ServiceCatalogField, issue: ServiceCatalogIssue): string {
+export function serviceCatalogIssueText(kind: ServiceCatalogKind, key: ServiceCatalogErrorKey, issue: ServiceCatalogIssue): string {
   switch (issue.kind) {
     case 'required':
-      return ISSUES.required(FIELD_NAMES[field]);
+      return ISSUES.required(FIELD_NAMES[fieldNameOf(key)]);
     case 'too_long':
       return ISSUES.tooLong(issue.max);
     case 'code_format':
@@ -302,5 +328,9 @@ export function serviceCatalogIssueText(kind: ServiceCatalogKind, field: Service
       return SERVICE_CATALOG_TEXTS[kind].takenText;
     case 'unit_code_format':
       return ISSUES.unitCodeFormat;
+    case 'tax_code_format':
+      return ISSUES.taxCodeFormat;
+    case 'country_repeated':
+      return ISSUES.countryRepeated;
   }
 }

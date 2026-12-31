@@ -1,6 +1,7 @@
 import { use, useCallback, useRef, useState } from 'react';
 import { useDemoEdge, type DemoEdgeStatus, type NewKey } from './demo-edge-client.ts';
 import { DemoEdgeGatewayContext, useMdmGateway } from './gateway-context.ts';
+import { useTenantCountry } from './tenant-region.ts';
 import type { DatabaseTarget } from '../domain/database-target.ts';
 import {
   brokerOf,
@@ -111,6 +112,7 @@ function withDelivery(book: ConnectionBook, id: string, delivery: WebhookDeliver
 export function useDataConnections(tenantCode: string): DataConnections {
   const ownGateway = useMdmGateway();
   const gateway = use(DemoEdgeGatewayContext) ?? ownGateway;
+  const countryCode = useTenantCountry();
   const [book, setBook] = useState(() => readBook(tenantCode));
   const save = useCallback(
     (update: (current: ConnectionBook) => ConnectionBook) => {
@@ -130,6 +132,7 @@ export function useDataConnections(tenantCode: string): DataConnections {
   const { status: edge, resendAll } = useDemoEdge({
     tenantCode,
     gateway,
+    countryCode,
     connections: book.connections,
     takeKey: () => {
       const key = newKey.current;

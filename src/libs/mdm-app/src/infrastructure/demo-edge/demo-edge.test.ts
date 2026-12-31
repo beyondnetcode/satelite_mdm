@@ -41,7 +41,7 @@ afterEach(() => {
 /** Los datos que muestra MDM a ese tenant. */
 const gateway = new MockMdmGateway({ store: new MdmMockTenantStores().for('ACME') });
 const recordsOf = async (connections: readonly DataConnection[]) =>
-  Object.fromEntries(await Promise.all(connections.map(async (item) => [item.id, await readDataset(gateway, item, Number.POSITIVE_INFINITY)] as const)));
+  Object.fromEntries(await Promise.all(connections.map(async (item) => [item.id, await readDataset(gateway, item, { countryCode: 'PE', size: Number.POSITIVE_INFINITY })] as const)));
 
 async function start(options: { state?: EdgeState; now?: () => number; sendToKafka?: (servers: string, messages: readonly BrokerMessage[]) => Promise<void> } = {}) {
   const onChange = vi.fn<(state: EdgeState) => void>();

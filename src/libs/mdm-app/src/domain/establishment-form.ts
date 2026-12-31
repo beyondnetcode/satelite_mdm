@@ -6,7 +6,6 @@ import { ESTABLISHMENT_PURPOSE_CODES, normalizeCode, type AddressField, type Est
  */
 export type SiteRecord = Omit<Establishment, 'partyId' | 'redactedFields' | 'purposes' | 'locationId' | 'location'> & Partial<Pick<Establishment, 'purposes' | 'locationId' | 'location'>>;
 import { checkText, type FieldIssue } from './field-rules.ts';
-import { DEFAULT_COUNTRY } from './service-form.ts';
 
 /** Estado del establecimiento (UI-MDM-001 §2.3). «Principal» es un atributo aparte, no un estado. */
 export type EstablishmentState = { readonly kind: 'active' } | { readonly kind: 'inactive' } | { readonly kind: 'closed'; readonly closedAt: string | null };
@@ -118,10 +117,10 @@ export const ESTABLISHMENT_DRAFT_FIELDS: readonly EstablishmentDraftField[] = [
 ];
 
 /**
- * País de una sede nueva cuando quien la contiene no tiene país propio (el de Organización). NO
- * decide ninguna regla: eso lo da la escalera del país (G-781).
+ * El único país escrito a mano de los formularios: con el que nacen cuando el tenant aún no eligió su región (el de
+ * Organización). Se lee con `useTenantCountry`. NO decide ninguna regla: eso lo da la escalera del país (G-781).
  */
-export const FALLBACK_COUNTRY_CODE = DEFAULT_COUNTRY;
+export const FALLBACK_COUNTRY_CODE = 'PE';
 
 /** Lugar con el que se precarga la cascada de una sede nueva: el de la ubicación de la organización (D-1057). */
 export interface DefaultPlace {

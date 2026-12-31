@@ -28,9 +28,9 @@ import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
-import { DEFAULT_COUNTRY } from '../../../domain/service-form.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { taxCatalogQueries, useTaxCatalogCache, type TaxCatalogCache } from '../../../application/tax-catalog-queries.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { isDetraction, isShownByDefault, taxCatalogState, toggleOf, type TaxCatalogKind, type TaxCatalogRow, type TaxCatalogToggle } from '../../../domain/tax-catalog-form.ts';
 import { sortCountries } from '../../common/CountrySelect.tsx';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
@@ -50,9 +50,6 @@ function countryOptionsOf(countries: readonly CountrySummary[], applied: string 
     .map((item) => ({ id: item.alpha2, name: item.officialName }));
   return applied === null || options.some((option) => option.id === applied) ? options : [...options, { id: applied, name: applied }];
 }
-
-/** País con el que el alta abre su formulario mientras no se haya elegido otro en el chip. */
-const DEFAULT_TAX_COUNTRY = DEFAULT_COUNTRY;
 
 type OpenDialog =
   | { readonly kind: 'create' }
@@ -233,6 +230,8 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
   const cache = useTaxCatalogCache(kind);
   // El país es el filtro que acota (ADR-0283): se aplica al elegirlo en su chip, sin botón «Buscar».
   const [applied, setApplied] = useState<string | null>(null);
+  // País con el que el alta abre su formulario mientras no se haya elegido otro en el chip.
+  const tenantCountry = useTenantCountry();
   const [text, setText] = useState('');
   const countries = useQuery({ ...mdmQueries.countries(gateway, session.role), enabled: session.can('service.approve') });
   const [showInactive, setShowInactive] = useState(false);
@@ -347,7 +346,7 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
         <Dialog
           kind={kind}
           dialog={host.dialog}
-          countryCode={applied ?? DEFAULT_TAX_COUNTRY}
+          countryCode={applied ?? tenantCountry}
           takenCodes={all.map((row) => row.code)}
           cache={cache}
           onCreated={onCreated}

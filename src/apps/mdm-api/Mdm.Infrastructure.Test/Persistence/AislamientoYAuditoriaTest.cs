@@ -89,6 +89,7 @@ public sealed class AislamientoYAuditoriaTest
     [InlineData(typeof(CountryRecord))]
     [InlineData(typeof(CountrySettingsRecord))]
     [InlineData(typeof(UnitOfMeasureRecord))]
+    [InlineData(typeof(UnitOfMeasureTaxCodeRecord))]
     [InlineData(typeof(GeoPlaceRecord))]
     [InlineData(typeof(GeoPlaceNameRecord))]
     [InlineData(typeof(OfficialCodeRecord))]

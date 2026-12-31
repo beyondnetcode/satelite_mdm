@@ -325,7 +325,7 @@ export const USAGE_TEXTS = localized({
     changeSupplierRole: 'Cambiar tipo de rol',
     treatmentsCaption: (usage: string) => `Tratamientos tributarios de ${usage}`,
     country: 'País',
-    affectation: 'Afectación del IGV',
+    affectation: 'Afectación tributaria',
     detraction: 'Detracción',
     noDetraction: 'Sin detracción',
     from: 'Desde',
@@ -350,8 +350,6 @@ export const USAGE_TEXTS = localized({
     rate: (name: string, rate: number | null) => (rate === null ? name : `${name} · ${rate} %`),
     usageBlockedOk: (usage: string) => `Uso ${usage} bloqueado.`,
     usageUnblockedOk: (usage: string) => `Uso ${usage} desbloqueado.`,
-    /** Nombre del país de la tributación (por ahora solo Perú). */
-    peru: 'Perú',
     rowActionsLabel: 'Acciones',
   },
   en: {
@@ -362,7 +360,7 @@ export const USAGE_TEXTS = localized({
     changeSupplierRole: 'Change role type',
     treatmentsCaption: (usage: string) => `${usage} tax treatments`,
     country: 'Country',
-    affectation: 'IGV treatment',
+    affectation: 'Tax category',
     detraction: 'Detraction',
     noDetraction: 'No detraction',
     from: 'From',
@@ -387,8 +385,6 @@ export const USAGE_TEXTS = localized({
     rate: (name: string, rate: number | null) => (rate === null ? name : `${name} · ${rate} %`),
     usageBlockedOk: (usage: string) => `${usage} usage blocked.`,
     usageUnblockedOk: (usage: string) => `${usage} usage unblocked.`,
-    /** Nombre del país de la tributación (por ahora solo Perú). */
-    peru: 'Peru',
     rowActionsLabel: 'Actions',
   },
 });
@@ -688,8 +684,8 @@ const REQUIREMENT_TEXTS = localized({
     noOpenUsage: 'Ningún uso está abierto.',
     taxMissing: (usages: readonly string[]) =>
       usages.length === 0
-        ? 'Un uso no tiene tributación vigente para Perú en la fecha de inicio.'
-        : `${usages.map((usage) => `El uso ${usage}`).join(' y ')} no tiene tributación vigente para Perú en la fecha de inicio.`,
+        ? 'Un uso no tiene tributación vigente en la fecha de inicio.'
+        : `${usages.map((usage) => `El uso ${usage}`).join(' y ')} no tiene tributación vigente en la fecha de inicio.`,
     taxCodeInactive: 'Un tratamiento usa una afectación o una detracción desactivada.',
     other: 'Falta un requisito de activación.',
   },
@@ -700,9 +696,9 @@ const REQUIREMENT_TEXTS = localized({
     noOpenUsage: 'No usage is open.',
     taxMissing: (usages: readonly string[]) =>
       usages.length === 0
-        ? 'A usage has no current taxes for Peru on the start date.'
-        : `${usages.map((usage) => `The ${usage} usage`).join(' and ')} ${usages.length === 1 ? 'has' : 'have'} no current taxes for Peru on the start date.`,
-    taxCodeInactive: 'A treatment uses a deactivated IGV treatment or detraction.',
+        ? 'A usage has no current taxes on the start date.'
+        : `${usages.map((usage) => `The ${usage} usage`).join(' and ')} ${usages.length === 1 ? 'has' : 'have'} no current taxes on the start date.`,
+    taxCodeInactive: 'A treatment uses a deactivated tax category or detraction.',
     other: 'An activation requirement is missing.',
   },
 });
@@ -757,7 +753,7 @@ export const FORM_TEXTS = localized({
     anySupplier: 'Cualquier proveedor',
     taxFor: (usage: string) => `Tributación de ${usage}`,
     country: 'País',
-    affectation: 'Afectación del IGV',
+    affectation: 'Afectación tributaria',
     noAffectation: 'Sin tratamiento por ahora',
     detraction: 'Detracción',
     noDetraction: 'Sin detracción',
@@ -773,7 +769,7 @@ export const FORM_TEXTS = localized({
     discardBody: 'Se perderá lo que escribiste.',
     discard: 'Descartar',
     lockedHelp: 'Fija desde la activación',
-    peru: 'Perú',
+    countryWithoutCatalog: (country: string) => `${country} aún no tiene catálogo tributario. Elige otro país o pide que lo carguen en «Afectaciones IGV».`,
     select: 'Seleccionar',
     noPermission: 'No tienes permiso para dar de alta servicios.',
   },
@@ -806,7 +802,7 @@ export const FORM_TEXTS = localized({
     anySupplier: 'Any supplier',
     taxFor: (usage: string) => `${usage} taxes`,
     country: 'Country',
-    affectation: 'IGV treatment',
+    affectation: 'Tax category',
     noAffectation: 'No treatment for now',
     detraction: 'Detraction',
     noDetraction: 'No detraction',
@@ -822,7 +818,7 @@ export const FORM_TEXTS = localized({
     discardBody: 'What you typed will be lost.',
     discard: 'Discard',
     lockedHelp: 'Locked since activation',
-    peru: 'Peru',
+    countryWithoutCatalog: (country: string) => `${country} has no tax catalog yet. Choose another country or ask for its catalog to be loaded.`,
     select: 'Select',
     noPermission: 'You don’t have permission to create services.',
   },
@@ -838,7 +834,7 @@ const FIELD_NAMES = localized<Readonly<Record<string, string>>>({
     isIntegratedLogisticsService: '«Servicio integral logístico»',
     validFrom: 'la fecha de inicio',
     validTo: 'la fecha de fin',
-    taxAffectationTypeCode: 'la afectación del IGV',
+    taxAffectationTypeCode: 'la afectación tributaria',
     supplierRoleTypeCode: 'el tipo de rol',
   },
   en: {
@@ -850,7 +846,7 @@ const FIELD_NAMES = localized<Readonly<Record<string, string>>>({
     isIntegratedLogisticsService: '“Integrated logistics service”',
     validFrom: 'the start date',
     validTo: 'the end date',
-    taxAffectationTypeCode: 'the IGV treatment',
+    taxAffectationTypeCode: 'the tax category',
     supplierRoleTypeCode: 'the role type',
   },
 });
@@ -864,7 +860,7 @@ const ISSUE_TEXTS = localized({
     dateInvalid: 'Escribe una fecha válida (dd/mm/aaaa).',
     before: (from: string) => `La fecha de fin no puede ser anterior al ${formatCivilDate(from)}.`,
     usageRequired: 'Marca al menos un uso: venta, compra o ambos.',
-    affectationRequired: 'Indica la afectación del IGV para registrar la detracción.',
+    affectationRequired: 'Indica la afectación tributaria para registrar la detracción.',
   },
   en: {
     required: (name: string) => `Enter ${name}.`,
@@ -873,7 +869,7 @@ const ISSUE_TEXTS = localized({
     dateInvalid: 'Enter a valid date (dd/mm/yyyy).',
     before: (from: string) => `The end date can’t be earlier than ${formatCivilDate(from)}.`,
     usageRequired: 'Select at least one usage: sale, purchase or both.',
-    affectationRequired: 'Enter the IGV treatment to record the detraction.',
+    affectationRequired: 'Enter the tax category to record the detraction.',
   },
 });
 
@@ -966,7 +962,7 @@ export const DIALOG_TEXTS = localized({
     addUsageTitle: 'Añadir uso',
     addUsageConfirm: 'Añadir',
     usageAdded: (usage: string) => `Uso ${usage} añadido.`,
-    addUsageActiveHelp: 'El servicio está activo: el uso nuevo necesita su tributación para Perú.',
+    addUsageActiveHelp: 'El servicio está activo: el uso nuevo necesita su tributación.',
     supplierRoleTitle: 'Tipo de rol exigido al proveedor',
     supplierRoleConfirm: 'Guardar',
     supplierRoleSaved: 'Tipo de rol actualizado.',
@@ -1050,7 +1046,7 @@ export const DIALOG_TEXTS = localized({
     addUsageTitle: 'Add usage',
     addUsageConfirm: 'Add',
     usageAdded: (usage: string) => `${usage} usage added.`,
-    addUsageActiveHelp: 'The service is active: the new usage needs its taxes for Peru.',
+    addUsageActiveHelp: 'The service is active: the new usage needs its taxes.',
     supplierRoleTitle: 'Role type required of the supplier',
     supplierRoleConfirm: 'Save',
     supplierRoleSaved: 'Role type updated.',

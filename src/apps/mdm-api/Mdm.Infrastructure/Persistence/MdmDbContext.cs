@@ -175,7 +175,9 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<CountrySettingsRecord>(new CountrySettingsConfiguration());
         modelBuilder.ApplyConfiguration<CountrySettingsCurrencyRecord>(new CountrySettingsConfiguration());
         modelBuilder.ApplyConfiguration<CountrySettingsTimeZoneRecord>(new CountrySettingsConfiguration());
-        modelBuilder.ApplyConfiguration(new UnitOfMeasureConfiguration());
+        var units = new UnitOfMeasureConfiguration();
+        modelBuilder.ApplyConfiguration<UnitOfMeasureRecord>(units);
+        modelBuilder.ApplyConfiguration<UnitOfMeasureTaxCodeRecord>(units);
         modelBuilder.ApplyTenantProjection(Schema);
         ConfigureGeography(modelBuilder);
         ConfigureLocations(modelBuilder);

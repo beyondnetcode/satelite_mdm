@@ -4,6 +4,7 @@ import type { NetworkMode } from '@suite/contracts';
 import { createContext, use, useCallback, useEffect, useMemo, useRef } from 'react';
 import { readBook } from '../application/data-connections.ts';
 import { demoEdgeAddress, publishToDemoEdge } from '../application/demo-edge-client.ts';
+import { useTenantCountry } from '../application/tenant-region.ts';
 import { DemoEdgeGatewayContext, MdmGatewayContext } from '../application/gateway-context.ts';
 import { useMdmSession } from '../application/session-context.ts';
 import type { MdmGatewayProviderProps } from './MdmGatewayProvider.tsx';
@@ -54,6 +55,7 @@ const SETTLE_MILLISECONDS = 300;
 
 /** Con el borde de demostración encendido, cada escritura llega a los sistemas del tenant. Sin él, no hace nada. */
 function useWritesToDemoEdge(gateway: MdmGateway, { tenantCode }: MdmGatewayProviderProps['scope']): () => void {
+  const countryCode = useTenantCountry();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), [gateway]);
   return useCallback(() => {
@@ -61,9 +63,9 @@ function useWritesToDemoEdge(gateway: MdmGateway, { tenantCode }: MdmGatewayProv
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       const { connections } = readBook(tenantCode);
-      if (connections.length > 0) void publishToDemoEdge({ tenantCode, gateway, connections, key: null });
+      if (connections.length > 0) void publishToDemoEdge({ tenantCode, gateway, countryCode, connections, key: null });
     }, SETTLE_MILLISECONDS);
-  }, [gateway, tenantCode]);
+  }, [gateway, tenantCode, countryCode]);
 }
 
 export function MockMdmGatewayProvider({ children, settings, actor, scope }: MdmGatewayProviderProps) {

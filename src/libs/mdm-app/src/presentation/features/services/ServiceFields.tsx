@@ -1,4 +1,5 @@
 import { DateField, SelectField, Switch, TextField, formatCivilDate, type SelectOption } from '@suite/ui';
+import { useCountryName } from '../../../application/countries.ts';
 import type { DescriptiveDraft, DescriptiveField, TreatmentDraft, TreatmentField } from '../../../domain/service-form.ts';
 import { FORM_TEXTS as T } from './texts.ts';
 import { activeOptions, type ServiceCatalogs } from './use-service-catalogs.ts';
@@ -116,27 +117,50 @@ interface TreatmentProps {
   readonly draft: TreatmentDraft;
   readonly errors: Readonly<Partial<Record<TreatmentField, string | undefined>>>;
   readonly idOf: (field: TreatmentField) => string;
-  readonly onChange: (change: Partial<TreatmentDraft>, field: TreatmentField) => void;
+  readonly onChange: (change: Partial<TreatmentDraft>) => void;
   readonly catalogs: ServiceCatalogs;
   /** El tratamiento es obligatorio (añadir un tratamiento): sin la opción «sin tratamiento». */
   readonly required: boolean;
   readonly readOnly: boolean;
 }
 
+/** Códigos activos de un país, con su código oficial. */
+function countryOptions<T extends { readonly code: string; readonly name: string; readonly officialCode: string; readonly countryCode: string; readonly isActive: boolean }>(
+  catalog: ReadonlyMap<string, T>,
+  countryCode: string,
+  suffix: (item: T) => string = () => '',
+): SelectOption[] {
+  return [...catalog.values()].filter((item) => item.isActive && item.countryCode === countryCode).map((item) => ({ id: item.code, name: `${item.name} (${item.officialCode})${suffix(item)}` }));
+}
+
 /**
- * Tratamiento tributario por uso y país (UI-MDM-003 §4 grupo 3): país (Perú; el único con catálogo en la primera
- * entrega, `SU-API-SRV-09`), afectación del IGV (SC-03) y detracción opcional con su tasa (SC-04). Sin precio ni cuenta.
+ * Tratamiento tributario por uso y país (UI-MDM-003 §4 grupo 3): país, de los que tienen afectaciones activas en el
+ * catálogo; afectación (SC-03) y, solo donde ese país la tiene, detracción opcional con su tasa (SC-04). Sin precio ni
+ * cuenta. Los códigos son de un país: al cambiarlo se vacían.
  */
 export function TreatmentFields({ draft, errors, idOf, onChange, catalogs, required, readOnly }: TreatmentProps) {
-  const affectations = [...catalogs.affectations.values()]
-    .filter((item) => item.isActive && item.countryCode === draft.countryCode)
-    .map((item) => ({ id: item.code, name: `${item.name} (${item.officialCode})` }));
-  const detractions = [...catalogs.detractions.values()]
-    .filter((item) => item.isActive && item.countryCode === draft.countryCode)
-    .map((item) => ({ id: item.code, name: `${item.name} (${item.officialCode})${item.ratePercent === null ? '' : ` · ${item.ratePercent} %`}` }));
+  const countryName = useCountryName();
+  const { countryCode } = draft;
+  // El del borrador siempre figura: puede ser el del tenant, aunque su catálogo aún esté vacío.
+  const withCatalog = [...catalogs.affectations.values()].filter((item) => item.isActive).map((item) => item.countryCode);
+  const countries = [...new Set([...withCatalog, countryCode])].map((id) => ({ id, name: countryName(id) })).toSorted((a, b) => a.name.localeCompare(b.name));
+  const affectations = countryOptions(catalogs.affectations, countryCode);
+  const detractions = countryOptions(catalogs.detractions, countryCode, (item) => (item.ratePercent === null ? '' : ` · ${item.ratePercent} %`));
   return (
     <>
-      <SelectField fieldId={idOf('countryCode')} label={T.country} options={[{ id: 'PE', name: T.peru }]} value={draft.countryCode} disabled emptyText={T.peru} onChange={() => undefined} />
+      <SelectField
+        fieldId={idOf('countryCode')}
+        label={T.country}
+        required
+        options={countries}
+        value={countryCode}
+        help={catalogs.ready && affectations.length === 0 ? T.countryWithoutCatalog(countryName(countryCode)) : undefined}
+        disabled={readOnly}
+        // El país nunca queda vacío: la opción sin valor de la lista no lo quita.
+        onChange={(event) => {
+          if (event.target.value !== '') onChange({ countryCode: event.target.value, taxAffectationTypeCode: '', detractionCode: '' });
+        }}
+      />
       <SelectField
         fieldId={idOf('taxAffectationTypeCode')}
         label={T.affectation}
@@ -146,25 +170,27 @@ export function TreatmentFields({ draft, errors, idOf, onChange, catalogs, requi
         value={draft.taxAffectationTypeCode}
         error={errors.taxAffectationTypeCode}
         disabled={readOnly}
-        onChange={(event) => onChange({ taxAffectationTypeCode: event.target.value }, 'taxAffectationTypeCode')}
+        onChange={(event) => onChange({ taxAffectationTypeCode: event.target.value })}
       />
-      <SelectField
-        fieldId={idOf('detractionCode')}
-        label={T.detraction}
-        emptyText={T.noDetraction}
-        options={detractions}
-        value={draft.detractionCode}
-        error={errors.detractionCode}
-        disabled={readOnly}
-        onChange={(event) => onChange({ detractionCode: event.target.value }, 'detractionCode')}
-      />
+      {detractions.length > 0 && (
+        <SelectField
+          fieldId={idOf('detractionCode')}
+          label={T.detraction}
+          emptyText={T.noDetraction}
+          options={detractions}
+          value={draft.detractionCode}
+          error={errors.detractionCode}
+          disabled={readOnly}
+          onChange={(event) => onChange({ detractionCode: event.target.value })}
+        />
+      )}
       <DateField
         fieldId={idOf('validFrom')}
         label={T.taxFrom}
         help={T.taxFromHelp}
         value={draft.validFrom}
         error={errors.validFrom}
-        onValueChange={(value) => onChange({ validFrom: value }, 'validFrom')}
+        onValueChange={(value) => onChange({ validFrom: value })}
       />
     </>
   );

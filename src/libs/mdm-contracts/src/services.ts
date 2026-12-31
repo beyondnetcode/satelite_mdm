@@ -189,11 +189,18 @@ export interface ServiceCatalogEntry {
   readonly version: number;
 }
 
+/** Código de un elemento en el catálogo tributario de un país; como mucho uno por país. */
+export interface CountryTaxCode {
+  readonly countryCode: string;
+  /** De 1 a 10 letras o números (`ZZ`, `06`). */
+  readonly code: string;
+}
+
 export interface UnitOfMeasure extends ServiceCatalogEntry, UnitMeasure {
   /** UN/ECE Recomendación 20 (`SU-SRV-05`). */
   readonly unEce20Code: string | null;
-  /** SUNAT catálogo 03 (`SU-SRV-05`). */
-  readonly sunatCode: string | null;
+  /** Su código en el catálogo tributario de cada país que lo tiene (G-730): en Perú, SUNAT catálogo 03 (`SU-SRV-05`). */
+  readonly taxCodes: readonly CountryTaxCode[];
 }
 
 /**
@@ -397,10 +404,13 @@ const catalogEntryShape = {
 
 export const parseServiceCatalogEntry: Parser<ServiceCatalogEntry> = object<ServiceCatalogEntry>(catalogEntryShape);
 
+const parseCountryTaxCode: Parser<CountryTaxCode> = object<CountryTaxCode>({ countryCode, code: text({ min: 1, max: 10 }) });
+
 export const parseUnitOfMeasure: Parser<UnitOfMeasure> = object<UnitOfMeasure>({
   ...catalogEntryShape,
   unEce20Code: nullable(text({ max: 3 })),
-  sunatCode: nullable(text({ max: 3 })),
+  // Con tolerancia: una respuesta anterior a la 0.17.0 no lo trae.
+  taxCodes: absentAs(array(parseCountryTaxCode), []),
   ...unitMeasureShape,
 });
 

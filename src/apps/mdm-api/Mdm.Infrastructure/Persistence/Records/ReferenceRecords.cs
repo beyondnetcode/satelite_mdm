@@ -122,7 +122,8 @@ public sealed class UnitOfMeasureRecord : IPlatformRecord
 
     public string? UnEce20Code { get; set; }
 
-    public string? SunatCode { get; set; }
+    /// <summary>Su código en el catálogo tributario de cada país que lo tiene.</summary>
+    public ICollection<UnitOfMeasureTaxCodeRecord> TaxCodes { get; } = [];
 
     public byte? DimensionId { get; set; }
 
@@ -143,4 +144,14 @@ public sealed class UnitOfMeasureRecord : IPlatformRecord
     public DateTimeOffset? UpdatedAt { get; set; }
 
     public string? UpdatedBy { get; set; }
+}
+
+/// <summary>Fila de <c>mdm.UnitOfMeasureTaxCodes</c>: el código de la unidad en el catálogo tributario de un país, uno por país (G-730).</summary>
+public sealed class UnitOfMeasureTaxCodeRecord : IPlatformRecord
+{
+    public Guid UnitId { get; set; }
+
+    public string CountryCode { get; set; } = string.Empty;
+
+    public string Code { get; set; } = string.Empty;
 }

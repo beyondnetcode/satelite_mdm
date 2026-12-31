@@ -10,6 +10,7 @@ import {
   type CollectionColumn,
   type MenuItem,
 } from '@suite/ui';
+import { useCountryName } from '../../../application/countries.ts';
 import { canRemoveUsage, type CommandState } from '../../../domain/service-policy.ts';
 import { USAGE_ORDER, isEndable } from '../../../domain/service-state.ts';
 import { RowCodeButton, rowCodeTarget, useRowDetails } from '../../common/RowCodeButton.tsx';
@@ -62,16 +63,13 @@ interface ViewedTreatment {
 /** La afectación abre la hoja de detalles del tratamiento: no se edita (se vence o, en borrador, se elimina). */
 type OpenTreatment = (usage: ServiceUsage, treatment: TaxTreatment) => void;
 
-function countryText(treatment: TaxTreatment): string {
-  return treatment.countryCode === 'PE' ? T.peru : treatment.countryCode;
-}
-
 /** Los datos del tratamiento en una hoja de detalles de solo lectura, con los formatos de la fila. */
 function TreatmentDetails({ usage, treatment, catalogs, onClose }: ViewedTreatment & { readonly catalogs: ServiceCatalogs; readonly onClose: () => void }) {
+  const countryName = useCountryName();
   const affectationName = affectationText(treatment, catalogs);
   const items = [
     { label: T.usage, value: USAGE_LABEL[usage.kind] },
-    { label: T.country, value: countryText(treatment) },
+    { label: T.country, value: countryName(treatment.countryCode) },
     { label: T.affectation, value: affectationName },
     { label: T.detraction, value: detractionText(treatment, catalogs) },
     { label: T.from, value: formatCivilDate(treatment.validFrom) },
@@ -108,8 +106,9 @@ function TreatmentMenu({ usage, treatment, catalogs, today, editable, draft, ope
 /** Tratamientos de un uso sobre `CollectionView` (G-1578): la afectación identifica la fila y no se oculta. */
 function TreatmentsTable({ label, treatments, ...row }: TreatmentRowProps & { readonly label: string; readonly treatments: readonly TaxTreatment[] }) {
   const { usage, catalogs, onOpen } = row;
+  const countryName = useCountryName();
   const columns: ReadonlyArray<CollectionColumn<TaxTreatment>> = [
-    { id: 'country', label: T.country, primary: true, render: countryText },
+    { id: 'country', label: T.country, primary: true, render: (treatment) => countryName(treatment.countryCode) },
     {
       id: 'affectation',
       label: T.affectation,

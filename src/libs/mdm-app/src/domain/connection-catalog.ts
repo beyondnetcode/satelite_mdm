@@ -419,7 +419,7 @@ export const CATALOG = {
     createdAt: 'text',
   }, true),
   serviceCategory: entity<ServiceCatalogEntry>(['services', 'catalogs/service-categories', 'ServiceCategory'], CATALOG_ITEM),
-  unitOfMeasure: entity<UnitOfMeasure>(['services', 'catalogs/units-of-measure', 'UnitOfMeasure'], { ...CATALOG_ITEM, unEce20Code: 'text?', sunatCode: 'text?', dimension: 'text?', measurementSystem: 'text?', conversion: 'object?' }),
+  unitOfMeasure: entity<UnitOfMeasure>(['services', 'catalogs/units-of-measure', 'UnitOfMeasure'], { ...CATALOG_ITEM, unEce20Code: 'text?', taxCodes: 'objects', dimension: 'text?', measurementSystem: 'text?', conversion: 'object?' }),
   taxAffectationType: entity<TaxAffectationType>(['services', 'catalogs/tax-affectation-types', 'TaxAffectationType'], TAX_ITEM),
   detractionCode: entity<DetractionCode>(['services', 'catalogs/detraction-codes', 'DetractionCode'], { ...TAX_ITEM, ratePercent: 'number?', rates: 'objects' }),
   additionalDataProfile: entity<ServiceCatalogEntry>(['services', 'catalogs/additional-data-profiles', 'AdditionalDataProfile'], CATALOG_ITEM),

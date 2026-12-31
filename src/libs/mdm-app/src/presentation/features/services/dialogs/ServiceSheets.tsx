@@ -6,6 +6,7 @@ import { mdmQueries } from '../../../../application/queries.ts';
 import type { ServiceCache } from '../../../../application/service-queries.ts';
 import { useServiceGateway } from '../../../../application/service-queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
+import { useTenantCountry } from '../../../../application/tenant-region.ts';
 import { limaToday } from '../../../../domain/field-rules.ts';
 import {
   descriptiveDraftOf,
@@ -150,7 +151,8 @@ function treatmentErrors(errors: Readonly<Record<string, string | undefined>>): 
 export function AddTreatmentSheet({ service, usage, cache, catalogs, onClose }: SheetBase & { readonly usage: ServiceUsage }) {
   const { gateway } = useServiceGateway();
   const formId = useId();
-  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(limaToday()));
+  const tenantCountry = useTenantCountry();
+  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(tenantCountry, limaToday()));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const submit = useSheetSubmit({
     operation: 'S-18',
@@ -186,14 +188,15 @@ export function AddTreatmentSheet({ service, usage, cache, catalogs, onClose }: 
   );
 }
 
-/** Añadir el uso que falta (S-13); en un servicio activo, con su tratamiento de Perú. */
+/** Añadir el uso que falta (S-13); en un servicio activo, con su tratamiento. */
 export function AddUsageSheet({ service, cache, catalogs, onClose }: SheetBase) {
   const { gateway } = useServiceGateway();
   const formId = useId();
   const kind: UsageKind = USAGE_KINDS.find((item) => !service.usages.some((usage) => usage.kind === item)) ?? 'PURCHASE';
   const live = service.status === 'Active' || service.status === 'Blocked';
   const [supplierRole, setSupplierRole] = useState('');
-  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(live ? limaToday() : ''));
+  const tenantCountry = useTenantCountry();
+  const [draft, setDraft] = useState<TreatmentDraft>(() => emptyTreatment(tenantCountry, live ? limaToday() : ''));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const submit = useSheetSubmit({
     operation: 'S-13',

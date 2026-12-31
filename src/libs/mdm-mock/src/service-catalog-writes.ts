@@ -1,11 +1,15 @@
 import {
+  COUNTRY_CODE_PATTERN,
+  OFFICIAL_TAX_CODE_PATTERN,
   SERVICE_CATALOG_CODE_PATTERN,
   SERVICE_CATALOG_NAME_MAX,
   UNIT_CODE_MAX,
   UNIT_CODE_PATTERN,
+  normalizeOfficialTaxCode,
   normalizeServiceCatalogCode,
   normalizeUnitCode,
   type ConflictCode,
+  type CountryTaxCode,
   type ServiceCatalogCreatedResponse,
   type ServiceCatalogEntry,
   type ServiceCategoryInput,
@@ -55,11 +59,24 @@ function shapeBase(request: { readonly code: string; readonly name: string }): {
   return { rawCode: requireText('code', request.code, 100, 'code'), name: requireText('name', request.name, SERVICE_CATALOG_NAME_MAX, 'name') };
 }
 
-/** Código UN/ECE o SUNAT opcional: como `mdm-api`, `400` `validation.pattern_mismatch` en su campo si no son 2 o 3 letras o dígitos. */
-function unitCode(field: 'unEce20Code' | 'sunatCode', value: string | null): string | null {
+/** Código UN/ECE opcional: como `mdm-api`, `400` `validation.pattern_mismatch` en su campo si no son 2 o 3 letras o dígitos. */
+function unEceCode(value: string | null): string | null {
   const clean = value === null ? null : normalizeUnitCode(value);
   if (clean === null) return null;
-  return clean.length <= UNIT_CODE_MAX && UNIT_CODE_PATTERN.test(clean) ? clean : invalid(field, 'validation.pattern_mismatch');
+  return clean.length <= UNIT_CODE_MAX && UNIT_CODE_PATTERN.test(clean) ? clean : invalid('unEce20Code', 'validation.pattern_mismatch');
+}
+
+/** Códigos tributarios (G-730): uno por país, con el país en ISO 3166-1 alfa-2; se guardan por orden de país. */
+function taxCodes(values: readonly CountryTaxCode[]): readonly CountryTaxCode[] {
+  const clean = values.map((value, index) => {
+    const countryCode = value.countryCode.trim().toUpperCase();
+    const code = normalizeOfficialTaxCode(value.code);
+    if (!COUNTRY_CODE_PATTERN.test(countryCode)) invalid(`taxCodes[${index}].countryCode`, 'validation.country_code_invalid');
+    if (!OFFICIAL_TAX_CODE_PATTERN.test(code)) invalid(`taxCodes[${index}].code`, 'validation.pattern_mismatch');
+    return { countryCode, code };
+  });
+  if (new Set(clean.map((value) => value.countryCode)).size !== clean.length) invalid('taxCodes', 'validation.tax_codes_duplicate');
+  return clean.toSorted((a, b) => a.countryCode.localeCompare(b.countryCode));
 }
 
 /** Código nuevo normalizado: cumple el patrón (`422`) y no existe, ni inactivo (`409`). */
@@ -143,23 +160,23 @@ export function getUnitOfMeasure(context: MockContext, code: string): UnitOfMeas
 }
 
 function shapeUnit(request: UnitOfMeasureInput) {
-  return { ...shapeBase(request), unEce20Code: unitCode('unEce20Code', request.unEce20Code), sunatCode: unitCode('sunatCode', request.sunatCode) };
+  return { ...shapeBase(request), unEce20Code: unEceCode(request.unEce20Code), taxCodes: taxCodes(request.taxCodes) };
 }
 
 /** SC-12: alta en `Inactive` con versión 1. */
 export function createUnitOfMeasure(context: MockContext, request: UnitOfMeasureInput): ServiceCatalogCreatedResponse {
   const input = shapeUnit(request);
   const code = newCode(context.store.unitsOfMeasure, input.rawCode, UNIT_CODES);
-  context.store.unitsOfMeasure.set(code, { code, name: input.name, description: null, isActive: false, version: 1, unEce20Code: input.unEce20Code, sunatCode: input.sunatCode, dimension: null, measurementSystem: null, conversion: null });
+  context.store.unitsOfMeasure.set(code, { code, name: input.name, description: null, isActive: false, version: 1, unEce20Code: input.unEce20Code, taxCodes: input.taxCodes, dimension: null, measurementSystem: null, conversion: null });
   return { code, version: 1 };
 }
 
-/** SC-13: cambia el nombre y los códigos UN/ECE y SUNAT; el código no cambia. */
+/** SC-13: cambia el nombre y el código UN/ECE y los tributarios; el código no cambia. */
 export function changeUnitOfMeasure(context: MockContext, code: string, request: UnitOfMeasureInput, ifMatch: number): WriteResult {
   const input = shapeUnit(request);
   const record = locate(context.store.unitsOfMeasure, code, ifMatch);
   sameCode(input.rawCode, record, UNIT_CODES);
-  return replace(context.store.unitsOfMeasure, { ...record, name: input.name, unEce20Code: input.unEce20Code, sunatCode: input.sunatCode });
+  return replace(context.store.unitsOfMeasure, { ...record, name: input.name, unEce20Code: input.unEce20Code, taxCodes: input.taxCodes });
 }
 
 /** SC-14. */

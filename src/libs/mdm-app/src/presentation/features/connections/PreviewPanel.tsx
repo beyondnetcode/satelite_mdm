@@ -2,6 +2,7 @@ import { Icon, InlineNotice, SecondaryTabs, SelectField, Skeleton, secondaryTabI
 import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { sampleQuery } from '../../../application/connection-samples.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { CATALOG, entityEvent, type Entity } from '../../../domain/connection-catalog.ts';
@@ -93,8 +94,9 @@ const SAMPLE_TIME = new Date().toISOString();
 function MessagePreview({ draft, dataset }: { readonly draft: ConnectionDraft; readonly dataset: EntityDataset }) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
+  const countryCode = useTenantCountry();
   const { entity } = dataset;
-  const sample = useQuery(sampleQuery(gateway, role, draft, entity));
+  const sample = useQuery(sampleQuery(gateway, { role, countryCode }, draft, entity));
   if (sample.isPending) {
     return (
       <div role="status" className="flex flex-col gap-2">

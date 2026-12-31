@@ -2821,11 +2821,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(3)");
 
-                    b.Property<string>("SunatCode")
-                        .HasMaxLength(3)
-                        .IsUnicode(false)
-                        .HasColumnType("varchar(3)");
-
                     b.Property<string>("UnEce20Code")
                         .HasMaxLength(3)
                         .IsUnicode(false)
@@ -2859,6 +2854,30 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                             t.HasCheckConstraint("CK_UnitsOfMeasure_Version", "[Version] >= 1");
                         });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.UnitOfMeasureTaxCodeRecord", b =>
+                {
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.HasKey("UnitId", "CountryCode")
+                        .HasName("PK_UnitOfMeasureTaxCodes");
+
+                    b.ToTable("UnitOfMeasureTaxCodes", "mdm");
                 });
 
             modelBuilder.Entity("Doukast.Tenancy.Projection.TenantProjection", b =>
@@ -3435,6 +3454,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_TradeLocationFunctions_GeoPlaceId");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.UnitOfMeasureTaxCodeRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.UnitOfMeasureRecord", null)
+                        .WithMany("TaxCodes")
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_UnitOfMeasureTaxCodes_UnitId");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AddressFormatRecord", b =>
                 {
                     b.Navigation("Fields");
@@ -3497,6 +3526,11 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", b =>
                 {
                     b.Navigation("Participants");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.UnitOfMeasureRecord", b =>
+                {
+                    b.Navigation("TaxCodes");
                 });
 #pragma warning restore 612, 618
         }

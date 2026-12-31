@@ -1478,6 +1478,7 @@ export const GENERIC_BY_DESIGN: Readonly<Record<string, string>> = {
   'validation.range_exceeded': 'Ninguna pantalla de MDM busca por rango de fechas; la interfaz las acota (ADR-0283).',
   'validation.cursor_invalid': 'El cursor lo entrega el servidor y la interfaz no lo edita.',
   'validation.role_type_codes_duplicate': 'Los roles admitidos de un extremo se marcan con casillas: la interfaz no puede repetir uno (C-24, 0.21.0).',
+  'validation.tax_codes_duplicate': 'El formulario de la unidad no deja repetir un país en sus códigos tributarios (SC-12 y SC-13, 0.17.0).',
   'validation.filter_combination_invalid': 'La pantalla de servicios arma filtros coherentes por construcción.',
   'validation.page_too_deep': 'La interfaz pagina por cursor y no pide páginas numeradas.',
   'validation.pagination_mode_conflict': 'La interfaz usa un solo modo de paginación y no mezcla cursor con páginas numeradas.',

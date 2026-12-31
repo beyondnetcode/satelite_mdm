@@ -47,6 +47,9 @@ public sealed record CountryDto(CountrySummaryDto Summary, DateOnly? ValidFrom, 
 /// <summary>Resumen de la escalera territorial de un país; entera, en CO-05.</summary>
 public sealed record CountrySchemaDto(bool UsesPostalCode, long Version);
 
+/// <summary>Código de un elemento en el catálogo tributario de un país.</summary>
+public sealed record CountryTaxCodeDto(string CountryCode, string Code);
+
 /// <summary>
 /// Unidad de medida (SC-02 de API-MDM-004). <c>Factor</c> es cuánto vale una unidad en la de referencia de su magnitud;
 /// va junto con <c>ReferenceUnEce20Code</c> o no va.
@@ -58,7 +61,7 @@ public sealed record UnitOfMeasureDto(
     bool IsActive,
     long Version,
     string? UnEce20Code,
-    string? SunatCode,
+    IReadOnlyList<CountryTaxCodeDto> TaxCodes,
     string? Dimension,
     string? MeasurementSystem,
     string? ReferenceUnEce20Code,

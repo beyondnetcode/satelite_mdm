@@ -76,26 +76,37 @@ describe('categorías de servicio (SC-06 a SC-10)', () => {
 });
 
 describe('unidades de medida (SC-11 a SC-15)', () => {
-  it('alta con sus códigos UN/ECE y SUNAT normalizados; vacíos son null', async () => {
+  it('alta con sus código UN/ECE normalizado; vacío es null', async () => {
     const api = gateway();
-    await expect(api.createUnitOfMeasure({ code: 'kilogram', name: 'Kilogramo', unEce20Code: ' kgm ', sunatCode: null })).resolves.toEqual({ code: 'KILOGRAM', version: 1 });
-    expect(await api.getUnitOfMeasure('KILOGRAM')).toMatchObject({ name: 'Kilogramo', unEce20Code: 'KGM', sunatCode: null, isActive: false });
-    await api.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: '', sunatCode: '' });
-    expect(await api.getUnitOfMeasure('BOX')).toMatchObject({ unEce20Code: null, sunatCode: null });
+    await expect(api.createUnitOfMeasure({ code: 'kilogram', name: 'Kilogramo', unEce20Code: ' kgm ', taxCodes: [] })).resolves.toEqual({ code: 'KILOGRAM', version: 1 });
+    expect(await api.getUnitOfMeasure('KILOGRAM')).toMatchObject({ name: 'Kilogramo', unEce20Code: 'KGM', taxCodes: [], isActive: false });
+    await api.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: '', taxCodes: [] });
+    expect(await api.getUnitOfMeasure('BOX')).toMatchObject({ unEce20Code: null, taxCodes: [] });
   });
 
-  it('rechaza un código UN/ECE o SUNAT mal formado (400 en su campo) y un código repetido (409)', async () => {
+  it('lleva un código tributario por país, normalizado y ordenado; repetir el país o escribirlo mal es 400 (G-730)', async () => {
     const api = gateway();
-    expect(await failure(api.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: 'K-G', sunatCode: null }))).toMatchObject({ status: 400, errors: { unEce20Code: ['validation.pattern_mismatch'] } });
-    expect(await failure(api.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: null, sunatCode: 'ABCD' }))).toMatchObject({ status: 400, errors: { sunatCode: ['validation.pattern_mismatch'] } });
-    expect(await failure(api.createUnitOfMeasure({ code: 'pallet', name: 'Paleta', unEce20Code: null, sunatCode: null }))).toMatchObject({ status: 409, code: 'unit_of_measure.code_not_unique' });
+    const box = { code: 'BOX', name: 'Caja', unEce20Code: null };
+    await api.createUnitOfMeasure({ ...box, taxCodes: [{ countryCode: 'PE', code: ' bx ' }, { countryCode: 'CL', code: '10' }] });
+    expect(await api.getUnitOfMeasure('BOX')).toMatchObject({ taxCodes: [{ countryCode: 'CL', code: '10' }, { countryCode: 'PE', code: 'BX' }] });
+    const twice = [{ countryCode: 'PE', code: 'BX' }, { countryCode: 'PE', code: 'XX' }];
+    expect(await failure(api.changeUnitOfMeasure('BOX', { ...box, taxCodes: twice }, 1))).toMatchObject({ status: 400, errors: { taxCodes: ['validation.tax_codes_duplicate'] } });
+    const wrongCountry = [{ countryCode: 'PER', code: 'BX' }];
+    expect(await failure(api.changeUnitOfMeasure('BOX', { ...box, taxCodes: wrongCountry }, 1))).toMatchObject({ status: 400, errors: { 'taxCodes[0].countryCode': ['validation.country_code_invalid'] } });
   });
 
-  it('corrige nombre y códigos (quitar uno es enviarlo nulo) y activa o desactiva con su versión', async () => {
+  it('rechaza un código UN/ECE o tributario mal formado (400 en su campo) y un código repetido (409)', async () => {
     const api = gateway();
-    await expect(api.changeUnitOfMeasure('DAY', { code: 'DAY', name: 'Día calendario', unEce20Code: 'DAY', sunatCode: null }, 1)).resolves.toEqual({ version: 2 });
-    expect(await api.getUnitOfMeasure('DAY')).toMatchObject({ name: 'Día calendario', unEce20Code: 'DAY', sunatCode: null, version: 2 });
-    expect(await failure(api.changeUnitOfMeasure('DAY', { code: 'HOUR', name: 'X', unEce20Code: null, sunatCode: null }, 2))).toMatchObject({ status: 422, code: 'unit_of_measure.code_immutable' });
+    expect(await failure(api.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: 'K-G', taxCodes: [] }))).toMatchObject({ status: 400, errors: { unEce20Code: ['validation.pattern_mismatch'] } });
+    expect(await failure(api.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: null, taxCodes: [{ countryCode: 'PE', code: 'A-B' }] }))).toMatchObject({ status: 400, errors: { 'taxCodes[0].code': ['validation.pattern_mismatch'] } });
+    expect(await failure(api.createUnitOfMeasure({ code: 'pallet', name: 'Paleta', unEce20Code: null, taxCodes: [] }))).toMatchObject({ status: 409, code: 'unit_of_measure.code_not_unique' });
+  });
+
+  it('corrige nombre y códigos (quitar uno es no enviarlo) y activa o desactiva con su versión', async () => {
+    const api = gateway();
+    await expect(api.changeUnitOfMeasure('DAY', { code: 'DAY', name: 'Día calendario', unEce20Code: 'DAY', taxCodes: [] }, 1)).resolves.toEqual({ version: 2 });
+    expect(await api.getUnitOfMeasure('DAY')).toMatchObject({ name: 'Día calendario', unEce20Code: 'DAY', taxCodes: [], version: 2 });
+    expect(await failure(api.changeUnitOfMeasure('DAY', { code: 'HOUR', name: 'X', unEce20Code: null, taxCodes: [] }, 2))).toMatchObject({ status: 422, code: 'unit_of_measure.code_immutable' });
     expect(await failure(api.activateUnitOfMeasure('DAY', 2))).toMatchObject({ status: 409, code: 'unit_of_measure.already_active' });
     await expect(api.activateUnitOfMeasure('PALLET', 1)).resolves.toEqual({ version: 2 });
     await expect(api.deactivateUnitOfMeasure('PALLET', 2)).resolves.toEqual({ version: 3 });
@@ -105,14 +116,14 @@ describe('unidades de medida (SC-11 a SC-15)', () => {
   it('escribir exige service.catalog_admin (D-996): la analista mantiene las unidades; el consultor recibe 403', async () => {
     const store = new MdmMockStore();
     const analyst = gateway({ store, role: 'ANALISTA_DATOS_MAESTROS' });
-    await expect(analyst.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: null, sunatCode: null })).resolves.toEqual({ code: 'BOX', version: 1 });
-    await expect(analyst.changeUnitOfMeasure('BOX', { code: 'BOX', name: 'Caja de cartón', unEce20Code: 'BX', sunatCode: 'BX' }, 1)).resolves.toEqual({ version: 2 });
+    await expect(analyst.createUnitOfMeasure({ code: 'BOX', name: 'Caja', unEce20Code: null, taxCodes: [] })).resolves.toEqual({ code: 'BOX', version: 1 });
+    await expect(analyst.changeUnitOfMeasure('BOX', { code: 'BOX', name: 'Caja de cartón', unEce20Code: 'BX', taxCodes: [{ countryCode: 'PE', code: 'BX' }] }, 1)).resolves.toEqual({ version: 2 });
     await expect(analyst.activateUnitOfMeasure('BOX', 2)).resolves.toEqual({ version: 3 });
     await expect(analyst.deactivateUnitOfMeasure('BOX', 3)).resolves.toEqual({ version: 4 });
 
     const consultant = gateway({ store, role: 'CONSULTOR' });
-    expect(await failure(consultant.createUnitOfMeasure({ code: 'BAG', name: 'Saco', unEce20Code: null, sunatCode: null }))).toMatchObject({ status: 403, code: 'auth.forbidden' });
-    expect(await failure(consultant.changeUnitOfMeasure('DAY', { code: 'DAY', name: 'X', unEce20Code: null, sunatCode: null }, 1))).toMatchObject({ status: 403, code: 'auth.forbidden' });
+    expect(await failure(consultant.createUnitOfMeasure({ code: 'BAG', name: 'Saco', unEce20Code: null, taxCodes: [] }))).toMatchObject({ status: 403, code: 'auth.forbidden' });
+    expect(await failure(consultant.changeUnitOfMeasure('DAY', { code: 'DAY', name: 'X', unEce20Code: null, taxCodes: [] }, 1))).toMatchObject({ status: 403, code: 'auth.forbidden' });
     expect(await failure(consultant.activateUnitOfMeasure('PALLET', 1))).toMatchObject({ status: 403, code: 'auth.forbidden' });
     expect(await failure(consultant.deactivateUnitOfMeasure('DAY', 1))).toMatchObject({ status: 403, code: 'auth.forbidden' });
     await expect(consultant.getUnitOfMeasure('DAY')).resolves.toMatchObject({ code: 'DAY' });

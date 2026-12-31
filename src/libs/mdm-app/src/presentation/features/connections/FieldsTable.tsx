@@ -2,6 +2,7 @@ import { CheckboxControl, Icon, ToggleChip } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId } from 'react';
 import { sampleQuery } from '../../../application/connection-samples.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { entityFields, type DatasetField, type Entity } from '../../../domain/connection-catalog.ts';
@@ -26,7 +27,8 @@ const CELL = 'py-1 pe-3 align-middle';
 export function FieldsTable({ draft, entity, dataset, onDataset }: FieldsTableProps) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
-  const sample = useQuery(sampleQuery(gateway, role, draft, entity)).data?.[0];
+  const countryCode = useTenantCountry();
+  const sample = useQuery(sampleQuery(gateway, { role, countryCode }, draft, entity)).data?.[0];
   const all = entityFields(entity);
   const chosen = dataset === null ? [] : datasetFields(dataset);
   const choose = (fields: readonly DatasetField[]) => onDataset?.(datasetOf(entity, fields));

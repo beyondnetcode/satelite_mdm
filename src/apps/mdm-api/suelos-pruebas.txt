@@ -22,6 +22,7 @@
 # 2026-12-30: Presentation.IntegrationTest sube a 439 por las rutas que ninguna prueba llamaba con éxito (D-094), con el total medido con Docker.
 # 2026-12-30: bajan los cinco porque se retiran Tenant y Branch con sus pruebas (G-552, D-095), con el total medido con Docker.
 # 2026-12-31: suben tres por la republicación de eventos y la sonda del outbox (D-096), con el total medido con Docker.
+# 2026-12-31: suben Infrastructure.Test a 108 e Infrastructure.IntegrationTest a 71 por el código tributario por país (D-097), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -30,6 +31,6 @@
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
 Mdm.Domain.Test 320
 Mdm.Application.Test 297
-Mdm.Infrastructure.Test 106
-Mdm.Infrastructure.IntegrationTest 70
+Mdm.Infrastructure.Test 108
+Mdm.Infrastructure.IntegrationTest 71
 Mdm.Presentation.IntegrationTest 427

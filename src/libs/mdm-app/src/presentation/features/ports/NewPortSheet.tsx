@@ -8,6 +8,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { portKeys } from '../../../application/port-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { limaToday } from '../../../domain/field-rules.ts';
 import {
   PORT_NAME_MAX,
@@ -90,7 +91,7 @@ export function NewPortSheet({ onClose }: { readonly onClose: () => void }) {
   const countryName = useCountryName();
   const formId = useId();
   const ids = useFieldIds();
-  const [countryCode, setCountryCode] = useState<string | null>('PE');
+  const [countryCode, setCountryCode] = useState<string | null>(useTenantCountry());
   const [locationPart, setLocationPart] = useState('');
   const [officialName, setOfficialName] = useState('');
   const [divisionText, setDivisionText] = useState('');

@@ -3,7 +3,6 @@ import type { SelectOption } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { mdmQueries } from '../../../application/queries.ts';
 import { serviceQueries, useServiceGateway } from '../../../application/service-queries.ts';
-import { DEFAULT_COUNTRY } from '../../../domain/service-form.ts';
 
 /**
  * Catálogos que nombran los códigos del servicio (SC-01 a SC-05 y los tipos de rol de C-02). Se leen con los
@@ -31,8 +30,8 @@ export function useServiceCatalogs(): ServiceCatalogs {
   const categories = useQuery(serviceQueries.categories(gateway, true));
   const units = useQuery(serviceQueries.units(gateway, true));
   const profiles = useQuery(serviceQueries.profiles(gateway, true));
-  const affectations = useQuery(serviceQueries.affectations(gateway, DEFAULT_COUNTRY, true));
-  const detractions = useQuery(serviceQueries.detractions(gateway, DEFAULT_COUNTRY, true));
+  const affectations = useQuery(serviceQueries.affectations(gateway, true));
+  const detractions = useQuery(serviceQueries.detractions(gateway, true));
   const roleTypes = useQuery(mdmQueries.roleTypes(gateway));
   const all = [categories, units, profiles, affectations, detractions, roleTypes];
   const failed = all.find((query) => query.isError);

@@ -181,11 +181,35 @@ describe('P-SRV-03 Nuevo servicio', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     expect(await screen.findByRole('link', { name: 'Marca al menos un uso: venta, compra o ambos.' })).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Se compra a proveedores' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: /^Afectación del IGV/ }), 'PE-10');
+    await user.selectOptions(screen.getByRole('combobox', { name: /^Afectación tributaria/ }), 'PE-10');
     await user.click(screen.getByRole('button', { name: 'Guardar borrador' }));
     await screen.findByRole('heading', { level: 1, name: 'GRUA-HORA' });
     expect(await screen.findByText('Servicio guardado como borrador. Para activarlo, solicita la aprobación.')).toBeInTheDocument();
     expect(screen.getByText('Borrador')).toBeInTheDocument();
+  });
+
+  it('el país nace con el del tenant; se ofrecen los que tienen catálogo y la detracción solo donde existe (G-730)', async () => {
+    const store = new MdmMockStore();
+    const peru = store.taxAffectationTypes.get('PE-10');
+    if (peru === undefined) throw new Error('Falta PE-10');
+    store.taxAffectationTypes.set('CL-19', { ...peru, code: 'CL-19', countryCode: 'CL', officialCode: '19', name: 'Afecto a IVA' });
+    const { user } = renderMdm({ store, path: '/mdm/servicios/nuevo', tenantRegion: { countryCode: 'CL' } });
+    const country = await screen.findByRole('combobox', { name: /^País/ });
+    await waitFor(() => expect(within(country).getAllByRole('option').slice(1).map((option) => option.textContent)).toEqual(['Chile', 'Perú']));
+    expect(country).toHaveValue('CL');
+    expect(screen.queryByRole('combobox', { name: 'Detracción' })).not.toBeInTheDocument();
+    const affectation = screen.getByRole('combobox', { name: /^Afectación tributaria/ });
+    await user.selectOptions(affectation, 'CL-19');
+    await user.selectOptions(country, 'PE');
+    expect(affectation).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Detracción' })).toBeInTheDocument();
+  });
+
+  it('un tenant cuyo país aún no tiene catálogo tributario lo ve dicho y puede elegir otro (G-730)', async () => {
+    renderMdm({ path: '/mdm/servicios/nuevo', tenantRegion: { countryCode: 'CL' } });
+    const country = await screen.findByRole('combobox', { name: /^País/ });
+    await waitFor(() => expect(country).toHaveAccessibleDescription(/Chile aún no tiene catálogo tributario/));
+    expect(within(country).getByRole('option', { name: 'Perú' })).toBeInTheDocument();
   });
 
   it('pinta el código repetido en su campo', async () => {
@@ -293,7 +317,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Solicitar' }));
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('Falta la fecha de inicio de la vigencia.');
-    expect(alert).toHaveTextContent('El uso Compra no tiene tributación vigente para Perú en la fecha de inicio.');
+    expect(alert).toHaveTextContent('El uso Compra no tiene tributación vigente en la fecha de inicio.');
     expect(within(alert).getByRole('link', { name: 'Ir a Usos y tributación' })).toBeInTheDocument();
   });
 

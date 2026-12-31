@@ -373,8 +373,8 @@ describe('cliente HTTP de MdmGateway', () => {
     await gateway.activateServiceCategory('SEALS', 2);
     await gateway.deactivateServiceCategory('SEALS', 3);
     await gateway.getUnitOfMeasure('DAY');
-    await gateway.createUnitOfMeasure({ code: 'KILOGRAM', name: 'Kilogramo', unEce20Code: 'KGM', sunatCode: null });
-    await gateway.changeUnitOfMeasure('KILOGRAM', { code: 'KILOGRAM', name: 'Kilogramo', unEce20Code: 'KGM', sunatCode: null }, 1);
+    await gateway.createUnitOfMeasure({ code: 'KILOGRAM', name: 'Kilogramo', unEce20Code: 'KGM', taxCodes: [{ countryCode: 'PE', code: 'KGM' }] });
+    await gateway.changeUnitOfMeasure('KILOGRAM', { code: 'KILOGRAM', name: 'Kilogramo', unEce20Code: 'KGM', taxCodes: [{ countryCode: 'PE', code: 'KGM' }] }, 1);
     await gateway.activateUnitOfMeasure('KILOGRAM', 2);
     await gateway.deactivateUnitOfMeasure('KILOGRAM', 3);
     expect(calls.map((call) => `${call.init.method ?? ''} ${call.url}`)).toEqual([
@@ -390,7 +390,7 @@ describe('cliente HTTP de MdmGateway', () => {
       'POST /api/mdm/catalogs/units-of-measure/KILOGRAM/deactivate',
     ]);
     const unitBody = calls[7]?.init.body;
-    expect(typeof unitBody === 'string' ? JSON.parse(unitBody) : unitBody).toEqual({ code: 'KILOGRAM', name: 'Kilogramo', unEce20Code: 'KGM', sunatCode: null });
+    expect(typeof unitBody === 'string' ? JSON.parse(unitBody) : unitBody).toEqual({ code: 'KILOGRAM', name: 'Kilogramo', unEce20Code: 'KGM', taxCodes: [{ countryCode: 'PE', code: 'KGM' }] });
     expect(new Headers(calls[2]?.init.headers).get('If-Match')).toBe('"1"');
     expect(new Headers(calls[1]?.init.headers).has('If-Match')).toBe(false);
     expect(calls[3]?.init.body).toBeUndefined();

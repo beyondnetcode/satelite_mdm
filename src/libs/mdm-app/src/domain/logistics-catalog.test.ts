@@ -128,7 +128,7 @@ describe('formularios (RC-02, RC-03, US-CEX-005, SU-CEX-07)', () => {
   });
 
   it('el régimen tampoco exige «Vigente desde» (D-1062)', () => {
-    expect(validateOperationRegimeDraft({ ...emptyOperationRegimeDraft(), code: 'R', name: 'R', axis: 'CUSTOMS' }, { creating: true, takenCodes: [] })).toEqual({});
+    expect(validateOperationRegimeDraft({ ...emptyOperationRegimeDraft('PE'), code: 'R', name: 'R', axis: 'CUSTOMS' }, { creating: true, takenCodes: [] })).toEqual({});
   });
 
   it('el interruptor «Activo» decide la llamada que sigue al guardado y se bloquea en un sembrado sin permiso de validar (D-1062)', () => {

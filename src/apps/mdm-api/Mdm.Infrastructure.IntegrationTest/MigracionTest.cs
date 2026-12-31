@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(15);
+        applied.Should().HaveCount(16);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_RetiradaDelModeloDeOrganizaciones");
+        applied.Last().Should().EndWith("_CodigoTributarioPorPais");
         history.Should().Equal("mdm");
     }
 
@@ -61,7 +61,7 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");
         constraints.Should().Contain(
             "FK_Parties_tenant_TenantId", "FK_Locations_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
-            "FK_CountrySettingsCurrencies_CurrencyCode", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
+            "FK_CountrySettingsCurrencies_CurrencyCode", "FK_UnitOfMeasureTaxCodes_UnitId", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
             "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_TenantRegion_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
 
@@ -150,6 +150,35 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         await migrator.MigrateAsync("RegionDelTenantEnSuTabla");
         (await OldTablesAsync(context)).Should().HaveCount(3, "revertir las vuelve a crear, vacías");
+    }
+
+    [Fact]
+    public async Task CodigoTributarioPorPais_conserva_el_codigo_de_cada_unidad_y_no_revierte_si_perderia_alguno()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmCodigoTributario" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("RetiradaDelModeloDeOrganizaciones");
+        const string OldCodes = "SELECT CONCAT([Code] COLLATE DATABASE_DEFAULT, N'=', [SunatCode] COLLATE DATABASE_DEFAULT) AS [Value] FROM [mdm].[UnitsOfMeasure] WHERE [SunatCode] IS NOT NULL";
+        var before = await context.Database.SqlQueryRaw<string>(OldCodes).ToListAsync();
+        before.Should().NotBeEmpty();
+
+        await migrator.MigrateAsync("CodigoTributarioPorPais");
+
+        var units = await context.UnitsOfMeasure.AsNoTracking().Include(u => u.TaxCodes).ToListAsync();
+        units.SelectMany(u => u.TaxCodes.Select(t => $"{u.Code}={t.Code}")).Should().BeEquivalentTo(before);
+        units.SelectMany(u => u.TaxCodes).Should().OnlyContain(t => t.CountryCode == "PE");
+        units.Should().Contain(u => u.TaxCodes.Count == 0, "una unidad sin código no gana uno vacío");
+
+        await context.Database.ExecuteSqlRawAsync(
+            "INSERT INTO [mdm].[UnitOfMeasureTaxCodes] ([UnitId], [CountryCode], [Code]) SELECT [Id], 'CL', '06' FROM [mdm].[UnitsOfMeasure] WHERE [Code] = N'TONNE'");
+        var revert = () => migrator.MigrateAsync("RetiradaDelModeloDeOrganizaciones");
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [mdm].[UnitOfMeasureTaxCodes] WHERE [CountryCode] = 'CL'");
+        await revert.Should().NotThrowAsync();
+        (await context.Database.SqlQueryRaw<string>(OldCodes).ToListAsync()).Should().BeEquivalentTo(before);
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(
