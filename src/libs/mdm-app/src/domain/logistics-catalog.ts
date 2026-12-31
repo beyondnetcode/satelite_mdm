@@ -2,7 +2,7 @@ import {
   CONTAINER_FEET_MAX,
   CONTAINER_FEET_MIN,
   LOGISTICS_CODE_PATTERN,
-  SUNAT_CODE_MAX,
+  CUSTOMS_CODE_MAX,
   isKnownRegimeAxis,
   isLogisticsCurrent,
   isLogisticsSelectable,
@@ -268,7 +268,7 @@ export interface OperationTypeDraft {
   readonly name: string;
   /** `''` sin elegir (régimen por decidir en un sembrado). */
   readonly regimeCode: string;
-  readonly sunatCode: string;
+  readonly customsCode: string;
   readonly validFrom: string;
   readonly validTo: string;
 }
@@ -278,20 +278,20 @@ export type OperationTypeErrors = Partial<Readonly<Record<OperationTypeField, Ca
 
 /** El periodo es opcional (D-1062): «Vigente desde» vacío es vigente desde siempre; «Vigente hasta» vacío, no caduca. */
 export function emptyOperationTypeDraft(): OperationTypeDraft {
-  return { code: '', name: '', regimeCode: '', sunatCode: '', validFrom: '', validTo: '' };
+  return { code: '', name: '', regimeCode: '', customsCode: '', validFrom: '', validTo: '' };
 }
 
 export function draftFromOperationType(item: OperationType): OperationTypeDraft {
-  return { code: item.code, name: item.name, regimeCode: item.regimeCode ?? '', sunatCode: item.sunatCode ?? '', validFrom: item.validFrom ?? '', validTo: item.validTo ?? '' };
+  return { code: item.code, name: item.name, regimeCode: item.regimeCode ?? '', customsCode: item.customsCode ?? '', validFrom: item.validFrom ?? '', validTo: item.validTo ?? '' };
 }
 
 export function validateOperationTypeDraft(draft: OperationTypeDraft, rules: Rules): OperationTypeErrors {
-  const sunat = draft.sunatCode.trim();
+  const customs = draft.customsCode.trim();
   return collect<OperationTypeField>([
     ['code', codeIssue(draft.code, rules)],
     ['name', nameIssue(draft.name)],
     ['regimeCode', requiredIssue(draft.regimeCode)],
-    ['sunatCode', sunat.length > SUNAT_CODE_MAX ? { kind: 'too_long', max: SUNAT_CODE_MAX } : null],
+    ['customsCode', customs.length > CUSTOMS_CODE_MAX ? { kind: 'too_long', max: CUSTOMS_CODE_MAX } : null],
     ['validFrom', optionalValidFromIssue(draft.validFrom)],
     ['validTo', validToIssue(draft.validFrom, draft.validTo)],
   ]);
@@ -303,7 +303,7 @@ export function toOperationTypeInput(draft: OperationTypeDraft): OperationTypeIn
     code: normalizeLogisticsCode(draft.code),
     name: draft.name.trim(),
     regimeCode: draft.regimeCode,
-    sunatCode: orNull(draft.sunatCode),
+    customsCode: orNull(draft.customsCode),
     validFrom: orNull(draft.validFrom),
     validTo: orNull(draft.validTo),
   };

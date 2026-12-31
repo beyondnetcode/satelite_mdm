@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { sortCountries } from '../../common/CountrySelect.tsx';
 import { POSTAL_ZONES_PATH, SUCCESSIONS_PATH, countryPath } from '../../mdm-roots.ts';
 import { GEO_CHANGE_TEXTS as C } from './change-texts.ts';
@@ -61,12 +62,13 @@ export function FilterLine({
 }: FilterLineProps) {
   const gateway = useMdmGateway();
   const session = useMdmSession();
+  const tenantCountry = useTenantCountry();
   const parent = useQuery({
     queryKey: ['mdm', session.role, 'geo', 'place', parentId],
     queryFn: ({ signal }) => gateway.getPlace(parentId ?? '', { signal }),
     enabled: parentId !== null,
   });
-  const countryOptions: ChoiceOption[] = sortCountries(countries).map((country) => ({ id: country.alpha2, name: country.officialName }));
+  const countryOptions: ChoiceOption[] = sortCountries(countries, tenantCountry).map((country) => ({ id: country.alpha2, name: country.officialName }));
   // Mientras llegan los países, el chip muestra el código de la dirección en vez de quedarse sin valor.
   if (countryCode !== null && !countryOptions.some((option) => option.id === countryCode)) countryOptions.push({ id: countryCode, name: countryCode });
   const chosenCountry = countries.find((country) => country.alpha2 === countryCode);

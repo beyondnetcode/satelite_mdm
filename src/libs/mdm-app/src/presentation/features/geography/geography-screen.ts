@@ -67,6 +67,7 @@ interface SuggestionContext {
   readonly apply: (changes: GeoTextQuery) => void;
   readonly pickCountry: (alpha2: string) => void;
   readonly countries: readonly CountrySummary[];
+  readonly tenantCountry: string;
 }
 
 /**
@@ -74,9 +75,9 @@ interface SuggestionContext {
  * como código oficial y, tras un divisor, hasta cinco países que coinciden (elegir uno lo fija como filtro y vacía la
  * barra). Si lo escrito parece un código, esa búsqueda va primero y resaltada; si no, Intro busca por nombre.
  */
-export function geographyMatches(text: string, { apply, pickCountry, countries }: SuggestionContext): ListSearchMatches {
+export function geographyMatches(text: string, { apply, pickCountry, countries, tenantCountry }: SuggestionContext): ListSearchMatches {
   const byCode: SearchSuggestion = { id: 'codigo', label: T.searchCode(text.toUpperCase()), icon: 'tag', barText: '', onSelect: () => apply({ name: null, code: text }) };
-  const byCountry = sortCountries(matchingCountries(countries, text))
+  const byCountry = sortCountries(matchingCountries(countries, text), tenantCountry)
     .slice(0, COUNTRY_SUGGESTIONS)
     .map(
       (country): SearchSuggestion => ({
@@ -155,8 +156,8 @@ export function useGeographyData({ query, countryCode, canSearch }: Pick<ReturnT
 }
 
 /** Campos de «Opciones de búsqueda»: el nivel solo con el país aplicado y su escalera declarada. */
-export function optionFields(countries: readonly CountrySummary[], countryCode: string | null, levels: ReadonlyArray<{ readonly order: number; readonly localLabel: string }>): readonly FilterOptionField[] {
-  const countryOptions: ChoiceOption[] = sortCountries(countries).map((country) => ({ id: country.alpha2, name: country.officialName }));
+export function optionFields(countries: readonly CountrySummary[], tenantCountry: string, countryCode: string | null, levels: ReadonlyArray<{ readonly order: number; readonly localLabel: string }>): readonly FilterOptionField[] {
+  const countryOptions: ChoiceOption[] = sortCountries(countries, tenantCountry).map((country) => ({ id: country.alpha2, name: country.officialName }));
   if (countryCode !== null && !countryOptions.some((option) => option.id === countryCode)) countryOptions.push({ id: countryCode, name: countryCode });
   const fields: FilterOptionField[] = [
     { kind: 'text', id: 'code', label: T.codeField, help: T.codeFieldHelp, maxLength: 20 },

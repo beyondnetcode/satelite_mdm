@@ -23,7 +23,7 @@ export interface LogisticsRecord extends AuditRecord {
 export interface OperationTypeRecord extends LogisticsRecord {
   /** `null`: régimen por decidir (sembrado de `TRANSPORTE` y `DISTRIBUCION`, G-1020). */
   regimeCode: string | null;
-  sunatCode: string | null;
+  customsCode: string | null;
 }
 
 export interface OperationRegimeRecord extends LogisticsRecord {
@@ -88,18 +88,18 @@ export const OPERATION_REGIMES: readonly OperationRegimeRecord[] = [
 /**
  * Tipos de operación: los cinco que SIL ya usa (D-013, 0292-D6) y tres más de la carga inicial de `mdm-api`. El régimen
  * de `TRANSPORTE` y `DISTRIBUCION` está por decidir (G-1020); `BL-DIRECTO` es mecánicamente una importación (RF-PLA-015).
- * Código SUNAT solo donde hay destinación directa de la DAM, verificado contra el instructivo DESPA-IT.00.04 v2 de 2010
+ * Código aduanero solo donde hay destinación directa de la DAM, verificado contra el instructivo DESPA-IT.00.04 v2 de 2010
  * (D-1062, como la migración `OperationTypeSunatCodes` de `mdm-api`): `EXPO` 40, `IMPO` 10 y `TRANSITO` 80. Todos sin activar.
  */
 export const OPERATION_TYPES: readonly OperationTypeRecord[] = [
-  { ...seeded('EXPO', 'Exportación'), regimeCode: 'EXPORT', sunatCode: '40' },
-  { ...seeded('IMPO', 'Importación'), regimeCode: 'IMPORT', sunatCode: '10' },
-  { ...seeded('BL-DIRECTO', 'Importación con BL directo'), regimeCode: 'IMPORT', sunatCode: null },
-  { ...seeded('TRANSPORTE', 'Transporte'), regimeCode: null, sunatCode: null },
-  { ...seeded('DISTRIBUCION', 'Distribución'), regimeCode: null, sunatCode: null },
-  { ...seeded('TRANSBORDO', 'Transbordo'), regimeCode: 'TRANSSHIPMENT', sunatCode: null },
-  { ...seeded('CABOTAJE', 'Cabotaje'), regimeCode: 'CABOTAGE', sunatCode: null },
-  { ...seeded('TRANSITO', 'Tránsito aduanero'), regimeCode: 'CUSTOMS-TRANSIT', sunatCode: '80' },
+  { ...seeded('EXPO', 'Exportación'), regimeCode: 'EXPORT', customsCode: '40' },
+  { ...seeded('IMPO', 'Importación'), regimeCode: 'IMPORT', customsCode: '10' },
+  { ...seeded('BL-DIRECTO', 'Importación con BL directo'), regimeCode: 'IMPORT', customsCode: null },
+  { ...seeded('TRANSPORTE', 'Transporte'), regimeCode: null, customsCode: null },
+  { ...seeded('DISTRIBUCION', 'Distribución'), regimeCode: null, customsCode: null },
+  { ...seeded('TRANSBORDO', 'Transbordo'), regimeCode: 'TRANSSHIPMENT', customsCode: null },
+  { ...seeded('CABOTAJE', 'Cabotaje'), regimeCode: 'CABOTAGE', customsCode: null },
+  { ...seeded('TRANSITO', 'Tránsito aduanero'), regimeCode: 'CUSTOMS-TRANSIT', customsCode: '80' },
 ];
 
 /**

@@ -31,6 +31,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { portQueries } from '../../../application/port-queries.ts';
 import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import {
   EMPTY_PORT_SEARCH,
@@ -78,6 +79,7 @@ function typedCodeOf(text: string): string | null {
 interface SuggestionContext {
   readonly typedPort: TypedPort;
   readonly countries: readonly CountrySummary[];
+  readonly tenantCountry: string;
   readonly pickCountry: (alpha2: string) => void;
   readonly openPort: (unLocode: string) => void;
 }
@@ -87,12 +89,12 @@ interface SuggestionContext {
  * atajo se ofrece solo cuando MDM confirma que ese UN/LOCODE existe, y con su nombre: un nombre de cinco letras tiene la misma forma
  * («paita» → PAITA, «PA» Panamá) y antes se ofrecía como ficha y esta decía «No encontramos el puerto» (RV-SUITE-001 RS-05).
  */
-function portMatches(text: string, { typedPort, countries, pickCountry, openPort }: SuggestionContext): ListSearchMatches {
+function portMatches(text: string, { typedPort, countries, tenantCountry, pickCountry, openPort }: SuggestionContext): ListSearchMatches {
   const code = typedCodeOf(text);
   const port = code !== null && typedPort?.code === code ? typedPort : null;
   const byCode: SearchSuggestion[] =
     port?.state === 'found' ? [{ id: `puerto-${port.code}`, label: `${port.code} · ${port.name}`, supportText: T.openPort, icon: 'anchor', barText: port.code, onSelect: () => openPort(port.code) }] : [];
-  const byCountry = sortCountries(countries)
+  const byCountry = sortCountries(countries, tenantCountry)
     .filter((country) => matchesSearchText(text, country.officialName, country.englishName, country.alpha2, country.alpha3))
     .slice(0, COUNTRY_SUGGESTIONS)
     .map((country): SearchSuggestion => ({ id: `pais-${country.alpha2}`, label: `${country.officialName} (${country.alpha2})`, supportText: T.countrySupport, icon: 'public', barText: '', onSelect: () => pickCountry(country.alpha2) }));
@@ -100,8 +102,8 @@ function portMatches(text: string, { typedPort, countries, pickCountry, openPort
 }
 
 /** Países para elegir; mientras llegan, el aplicado se muestra con su código en vez de quedarse sin valor. */
-function countryOptionsOf(countries: readonly CountrySummary[], applied: string | null): ChoiceOption[] {
-  const options: ChoiceOption[] = sortCountries(countries).map((country) => ({ id: country.alpha2, name: country.officialName }));
+function countryOptionsOf(countries: readonly CountrySummary[], applied: string | null, first: string): ChoiceOption[] {
+  const options: ChoiceOption[] = sortCountries(countries, first).map((country) => ({ id: country.alpha2, name: country.officialName }));
   if (applied !== null && !options.some((option) => option.id === applied)) options.push({ id: applied, name: applied });
   return options;
 }
@@ -147,7 +149,8 @@ interface FiltersProps {
  * caracteres, ADR-0283 D2): función, estado, validez u origen solos no acotan y la pantalla dice qué falta.
  */
 function PortFilters({ search, countries, onChange, onClear }: FiltersProps) {
-  const countryOptions = countryOptionsOf(countries, search.countryCode);
+  const tenantCountry = useTenantCountry();
+  const countryOptions = countryOptionsOf(countries, search.countryCode, tenantCountry);
   return (
     <>
       <ChoiceChip label={T.country} options={countryOptions} value={search.countryCode} anyText={T.countryAny} onChange={(value) => onChange({ countryCode: value })} />
@@ -225,6 +228,7 @@ export function PortsPage() {
     setSearchParams(portSearchToParams(EMPTY_PORT_SEARCH));
     heading.current?.focus();
   };
+  const tenantCountry = useTenantCountry();
   const countryList = countries.data?.items ?? [];
   // El UN/LOCODE que se está escribiendo se comprueba en MDM con la misma consulta que la ficha (PL-02): sin respuesta no hay atajo.
   const [typedCode, setTypedCode] = useState<string | null>(null);
@@ -258,6 +262,7 @@ export function PortsPage() {
             portMatches(text, {
               typedPort,
               countries: countryList,
+              tenantCountry,
               // Elegir un país desde la barra vacía lo escrito: el país ya acota.
               pickCountry: (alpha2) => change({ countryCode: alpha2, text: null }),
               openPort: (code) => void navigate(portPath(code)),
@@ -283,7 +288,7 @@ export function PortsPage() {
         compact={size === 'compact'}
         text={{ label: T.textField, help: T.textFieldHelp, maxLength: 100, validate: (text) => (text.length < TRADE_LOCATION_SEARCH_MIN ? T.textTooShort : null) }}
         fields={[
-          { kind: 'select', id: 'country', label: T.country, options: countryOptionsOf(countryList, search.countryCode), emptyText: T.countryAny },
+          { kind: 'select', id: 'country', label: T.country, options: countryOptionsOf(countryList, search.countryCode, tenantCountry), emptyText: T.countryAny },
           { kind: 'select', id: 'function', label: T.function, options: functionOptions(), emptyText: T.functionAny },
           { kind: 'select', id: 'unece', label: T.uneceStatus, options: statusOptions(), emptyText: T.uneceStatusAny },
           { kind: 'select', id: 'origin', label: T.origin, options: originOptions(), emptyText: T.originAny },

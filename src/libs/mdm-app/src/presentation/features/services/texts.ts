@@ -769,7 +769,7 @@ export const FORM_TEXTS = localized({
     discardBody: 'Se perderá lo que escribiste.',
     discard: 'Descartar',
     lockedHelp: 'Fija desde la activación',
-    countryWithoutCatalog: (country: string) => `${country} aún no tiene catálogo tributario. Elige otro país o pide que lo carguen en «Afectaciones IGV».`,
+    countryWithoutCatalog: (country: string) => `${country} aún no tiene catálogo tributario. Elige otro país o pide que lo carguen en «Afectaciones tributarias».`,
     select: 'Seleccionar',
     noPermission: 'No tienes permiso para dar de alta servicios.',
   },

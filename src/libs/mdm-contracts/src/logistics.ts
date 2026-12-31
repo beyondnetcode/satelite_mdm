@@ -24,8 +24,8 @@ export function normalizeLogisticsCode(raw: string): string {
 /** El contrato no fija la longitud del nombre; el cliente acepta hasta 200 y la interfaz pide hasta 100 (SU-CEX-04). */
 export const LOGISTICS_NAME_MAX = 200;
 
-/** Longitud máxima del código SUNAT del tipo de operación (OpenAPI de API-MDM-005: 10; sin verificar, G-1020). */
-export const SUNAT_CODE_MAX = 10;
+/** Longitud máxima del código aduanero del tipo de operación (OpenAPI de API-MDM-005: 10). */
+export const CUSTOMS_CODE_MAX = 10;
 
 /** §2 «Estados»: nace `Inactive`; «Sin activar» es un `Inactive` sin `firstActivatedAt`. */
 export const LOGISTICS_STATUSES = ['Active', 'Inactive'] as const;
@@ -66,8 +66,8 @@ export interface OperationType extends LogisticsCatalogItem {
    * decidir** (G-1020, SU-CEX-05): la respuesta lo admite nulo y la interfaz dice «Régimen por decidir».
    */
   readonly regimeCode: string | null;
-  /** Opcional y sin verificar contra la tabla oficial (0292-D3.3, G-1020). */
-  readonly sunatCode: string | null;
+  /** Código del trámite en la aduana del país de su régimen; opcional y sin verificar contra la tabla oficial (0292-D3.3, G-1020). */
+  readonly customsCode: string | null;
 }
 
 /** RG-01 y RG-03. */
@@ -96,7 +96,7 @@ export interface OperationTypeInput {
   readonly code: string;
   readonly name: string;
   readonly regimeCode: string;
-  readonly sunatCode: string | null;
+  readonly customsCode: string | null;
   /** Nulo: vigente desde siempre (D-1062). */
   readonly validFrom: string | null;
   readonly validTo: string | null;
@@ -170,7 +170,7 @@ const common = {
 export const parseOperationType: Parser<OperationType> = object<OperationType>({
   ...common,
   regimeCode: absentAs(nullable(catalogCode), null),
-  sunatCode: absentAs(nullable(text({ min: 1, max: SUNAT_CODE_MAX })), null),
+  customsCode: absentAs(nullable(text({ min: 1, max: CUSTOMS_CODE_MAX })), null),
 });
 
 export const parseOperationRegime: Parser<OperationRegime> = object<OperationRegime>({

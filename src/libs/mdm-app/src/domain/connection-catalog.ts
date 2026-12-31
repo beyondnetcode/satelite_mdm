@@ -327,7 +327,7 @@ export const CATALOG = {
     evidenceRef: 'text?',
   }),
 
-  operationType: entity<OperationType>(['trade', 'logistics/operation-types', 'OperationType'], { ...LOGISTICS_ITEM, regimeCode: 'text?', sunatCode: 'text?' }),
+  operationType: entity<OperationType>(['trade', 'logistics/operation-types', 'OperationType'], { ...LOGISTICS_ITEM, regimeCode: 'text?', customsCode: 'text?' }),
   operationRegime: entity<OperationRegime>(['trade', 'logistics/operation-regimes', 'OperationRegime'], { ...LOGISTICS_ITEM, countryCode: 'text', axis: 'text' }),
   containerType: entity<ContainerType>(['trade', 'logistics/container-types', 'ContainerType'], { ...LOGISTICS_ITEM, isReefer: 'flag' }),
   containerSize: entity<ContainerSize>(['trade', 'logistics/container-sizes', 'ContainerSize'], { ...LOGISTICS_ITEM, feet: 'number', teu: 'number' }),

@@ -22,7 +22,7 @@ async function failure(promise: Promise<unknown>): Promise<{ readonly status: nu
   throw new Error('Se esperaba un error del contrato');
 }
 
-const NEW_TYPE: OperationTypeInput = { code: ' expo-frio ', name: 'Exportación refrigerada', regimeCode: 'EXPORT', sunatCode: null, validFrom: null, validTo: null };
+const NEW_TYPE: OperationTypeInput = { code: ' expo-frio ', name: 'Exportación refrigerada', regimeCode: 'EXPORT', customsCode: null, validFrom: null, validTo: null };
 
 async function activateRegime(api: MdmGateway, code: string): Promise<void> {
   const regime = await api.getOperationRegime(code);
@@ -71,7 +71,7 @@ describe('tipo de operación (OT-02 a OT-06)', () => {
     const api = gateway();
     expect(await failure(api.createOperationType({ ...NEW_TYPE, regimeCode: 'NOPE' }))).toMatchObject({ status: 422, code: 'logistics.regime_unknown' });
     await expect(api.createOperationType(NEW_TYPE)).resolves.toEqual({ code: 'EXPO-FRIO', version: 1 });
-    expect(await api.getOperationType('EXPO-FRIO')).toMatchObject({ status: 'Inactive', seeded: false, regimeCode: 'EXPORT', validFrom: null, sunatCode: null });
+    expect(await api.getOperationType('EXPO-FRIO')).toMatchObject({ status: 'Inactive', seeded: false, regimeCode: 'EXPORT', validFrom: null, customsCode: null });
     expect(await failure(api.activateOperationType('EXPO-FRIO', 1))).toMatchObject({ status: 409, code: 'logistics.regime_inactive' });
   });
 
@@ -79,7 +79,7 @@ describe('tipo de operación (OT-02 a OT-06)', () => {
     const api = gateway();
     const expo = await api.getOperationType('EXPO');
     expect(expo.validFrom).not.toBeNull();
-    await api.changeOperationType('EXPO', { code: 'EXPO', name: expo.name, regimeCode: 'EXPORT', sunatCode: null, validFrom: null, validTo: null }, expo.version);
+    await api.changeOperationType('EXPO', { code: 'EXPO', name: expo.name, regimeCode: 'EXPORT', customsCode: null, validFrom: null, validTo: null }, expo.version);
     expect(await api.getOperationType('EXPO')).toMatchObject({ validFrom: null, validTo: null });
     const regime = await api.getOperationRegime('EXPORT');
     await api.changeOperationRegime('EXPORT', { code: 'EXPORT', name: regime.name, axis: regime.axis, validFrom: null, validTo: null }, regime.version);
@@ -104,9 +104,9 @@ describe('tipo de operación (OT-02 a OT-06)', () => {
 
   it('a un tipo inactivo se le asigna un régimen inactivo; a uno activo, cambiarlo a otro inactivo es 409', async () => {
     const api = gateway();
-    const input: OperationTypeInput = { code: 'IMPO', name: 'Importación definitiva', regimeCode: 'IMPORT', sunatCode: '10', validFrom: '2026-11-01', validTo: null };
+    const input: OperationTypeInput = { code: 'IMPO', name: 'Importación definitiva', regimeCode: 'IMPORT', customsCode: '10', validFrom: '2026-11-01', validTo: null };
     await expect(api.changeOperationType('IMPO', input, 1)).resolves.toEqual({ version: 2 });
-    expect(await api.getOperationType('IMPO')).toMatchObject({ name: 'Importación definitiva', sunatCode: '10', seeded: true, firstActivatedAt: null });
+    expect(await api.getOperationType('IMPO')).toMatchObject({ name: 'Importación definitiva', customsCode: '10', seeded: true, firstActivatedAt: null });
     await expect(api.changeOperationType('IMPO', { ...input, regimeCode: 'EXPORT' }, 2)).resolves.toEqual({ version: 3 });
     await activateRegime(api, 'EXPORT');
     await api.activateOperationType('IMPO', 3);

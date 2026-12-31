@@ -431,7 +431,7 @@ describe('cliente HTTP de MdmGateway', () => {
     const { calls, gateway } = harness((call) =>
       call.init.method === 'GET' ? json({ items: [] }) : call.init.method === 'POST' && /\/operation-(types|regimes)$/.test(call.url) ? json({ code: 'EXPO-FRIO', version: 1 }, { status: 201 }) : noContent('"2"'),
     );
-    const type = { code: 'EXPO-FRIO', name: 'Exportación refrigerada', regimeCode: 'EXPORT', sunatCode: null, validFrom: '2026-11-03', validTo: null };
+    const type = { code: 'EXPO-FRIO', name: 'Exportación refrigerada', regimeCode: 'EXPORT', customsCode: null, validFrom: '2026-11-03', validTo: null };
     await gateway.listOperationTypes({ includeInactive: true, asOf: null });
     await gateway.createOperationType(type);
     await expect(gateway.changeOperationType('EXPO-FRIO', type, 1)).resolves.toEqual({ version: 2 });

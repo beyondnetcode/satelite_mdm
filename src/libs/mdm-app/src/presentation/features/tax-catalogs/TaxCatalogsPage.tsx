@@ -43,9 +43,9 @@ import { ToggleTaxCatalogDialog } from './ToggleTaxCatalogDialog.tsx';
 import { TAX_CATALOG_COLUMNS as C, TAX_CATALOG_KIND_TEXTS, TAX_CATALOG_STATE_TEXTS as S, TAX_CATALOG_TEXTS as T, rateValidity } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
-/** Países activos del chip «País», Perú primero; el aplicado siempre figura, aunque aún no hayan llegado. */
-function countryOptionsOf(countries: readonly CountrySummary[], applied: string | null): readonly ChoiceOption[] {
-  const options = sortCountries(countries)
+/** Países activos del chip «País», el del tenant primero; el aplicado siempre figura, aunque aún no hayan llegado. */
+function countryOptionsOf(countries: readonly CountrySummary[], applied: string | null, first: string): readonly ChoiceOption[] {
+  const options = sortCountries(countries, first)
     .filter((item) => item.status === 'Active')
     .map((item) => ({ id: item.alpha2, name: item.officialName }));
   return applied === null || options.some((option) => option.id === applied) ? options : [...options, { id: applied, name: applied }];
@@ -230,7 +230,7 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
   const cache = useTaxCatalogCache(kind);
   // El país es el filtro que acota (ADR-0283): se aplica al elegirlo en su chip, sin botón «Buscar».
   const [applied, setApplied] = useState<string | null>(null);
-  // País con el que el alta abre su formulario mientras no se haya elegido otro en el chip.
+  // Va primero en el chip, y con él abre el alta su formulario mientras no se haya elegido otro.
   const tenantCountry = useTenantCountry();
   const [text, setText] = useState('');
   const countries = useQuery({ ...mdmQueries.countries(gateway, session.role), enabled: session.can('service.approve') });
@@ -244,7 +244,7 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
 
   const all = catalog.data?.items ?? [];
   const rows = all.filter((row) => (showInactive || isShownByDefault(row)) && matchesLocalSearch(text, row));
-  const countryOptions = countryOptionsOf(countries.data?.items ?? [], applied);
+  const countryOptions = countryOptionsOf(countries.data?.items ?? [], applied, tenantCountry);
 
   function onOpen(row: TaxCatalogRow): void {
     host.open({ kind: 'edit', row }, () => document.querySelector<HTMLElement>(`[data-tax-catalog-code="${row.code}"]`));
@@ -357,7 +357,7 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
   );
 }
 
-/** «Afectaciones IGV» (`/mdm/afectaciones-igv`): SC-03 y SC-16 a SC-20. */
+/** «Afectaciones tributarias» (`/mdm/afectaciones-igv`): SC-03 y SC-16 a SC-20. */
 export function TaxAffectationTypesPage() {
   return <TaxCatalogsPage kind="affectation" />;
 }

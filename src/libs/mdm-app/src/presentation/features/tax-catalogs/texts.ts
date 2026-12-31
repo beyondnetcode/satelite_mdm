@@ -2,8 +2,8 @@ import { formatCivilDate, intlLocale, localized } from '@suite/ui';
 import type { RateField, TaxCatalogField, TaxCatalogIssue, TaxCatalogKind } from '../../../domain/tax-catalog-form.ts';
 
 /**
- * Microcopy de «Afectaciones IGV» y «Detracciones» (UI-MDM-003 §7, API-MDM-004 0.10.0 §3.10). Propuesta sin validar con
- * usuarios (SU-UI-SRV-04): sigue la de «Categorías de servicio». Los catálogos son dato de SUNAT; la pantalla no los inventa.
+ * Microcopy de «Afectaciones tributarias» y «Detracciones» (UI-MDM-003 §7, API-MDM-004 0.10.0 §3.10). Propuesta sin validar con
+ * usuarios (SU-UI-SRV-04): sigue la de «Categorías de servicio». Los catálogos son dato de la autoridad tributaria de cada país; la pantalla no los inventa.
  */
 interface KindTexts {
   readonly title: string;
@@ -28,7 +28,7 @@ interface KindTexts {
 export const TAX_CATALOG_KIND_TEXTS = localized<Readonly<Record<TaxCatalogKind, KindTexts>>>({
   es: {
     affectation: {
-      title: 'Afectaciones IGV',
+      title: 'Afectaciones tributarias',
       singular: 'tipo de afectación',
       subject: 'el tipo de afectación',
       newItem: 'Nuevo tipo de afectación',
@@ -37,7 +37,7 @@ export const TAX_CATALOG_KIND_TEXTS = localized<Readonly<Record<TaxCatalogKind, 
       noneAtAll: 'Este país aún no tiene tipos de afectación.',
       loading: 'los tipos de afectación',
       codeExample: 'PE-10',
-      officialHelp: 'El código del catálogo 07 de SUNAT, por ejemplo 10. No se puede cambiar después.',
+      officialHelp: 'El código del catálogo oficial del país; en Perú, el 07 de SUNAT, por ejemplo 10. No se puede cambiar después.',
       created: (code) => `Tipo de afectación ${code} creado. Queda sin activar: hasta activarlo no se ofrece en los servicios.`,
       activated: (code) => `Tipo de afectación ${code} activado.`,
       deactivated: (name) => `Tipo de afectación ${name} desactivado.`,
@@ -55,7 +55,7 @@ export const TAX_CATALOG_KIND_TEXTS = localized<Readonly<Record<TaxCatalogKind, 
       noneAtAll: 'Este país aún no tiene códigos de detracción.',
       loading: 'los códigos de detracción',
       codeExample: 'PE-037',
-      officialHelp: 'El código del catálogo 54 de SUNAT, por ejemplo 037. No se puede cambiar después.',
+      officialHelp: 'El código del catálogo oficial del país; en Perú, el 54 de SUNAT, por ejemplo 037. No se puede cambiar después.',
       created: (code) => `Código de detracción ${code} creado. Queda sin activar: hasta activarlo no se ofrece en los servicios.`,
       activated: (code) => `Código de detracción ${code} activado.`,
       deactivated: (name) => `Código de detracción ${name} desactivado.`,
@@ -66,7 +66,7 @@ export const TAX_CATALOG_KIND_TEXTS = localized<Readonly<Record<TaxCatalogKind, 
   },
   en: {
     affectation: {
-      title: 'IGV affectations',
+      title: 'Tax affectations',
       singular: 'affectation type',
       subject: 'el tipo de afectación',
       newItem: 'New affectation type',
@@ -75,7 +75,7 @@ export const TAX_CATALOG_KIND_TEXTS = localized<Readonly<Record<TaxCatalogKind, 
       noneAtAll: 'This country has no affectation types yet.',
       loading: 'the affectation types',
       codeExample: 'PE-10',
-      officialHelp: 'The code from SUNAT catalog 07, for example 10. It cannot be changed later.',
+      officialHelp: 'The code from the country’s official catalog; in Peru, SUNAT catalog 07, for example 10. It cannot be changed later.',
       created: (code) => `Affectation type ${code} created. It stays inactive: it is not offered in services until it is activated.`,
       activated: (code) => `Affectation type ${code} activated.`,
       deactivated: (name) => `Affectation type ${name} deactivated.`,
@@ -93,7 +93,7 @@ export const TAX_CATALOG_KIND_TEXTS = localized<Readonly<Record<TaxCatalogKind, 
       noneAtAll: 'This country has no detraction codes yet.',
       loading: 'the detraction codes',
       codeExample: 'PE-037',
-      officialHelp: 'The code from SUNAT catalog 54, for example 037. It cannot be changed later.',
+      officialHelp: 'The code from the country’s official catalog; in Peru, SUNAT catalog 54, for example 037. It cannot be changed later.',
       created: (code) => `Detraction code ${code} created. It stays inactive: it is not offered in services until it is activated.`,
       activated: (code) => `Detraction code ${code} activated.`,
       deactivated: (name) => `Detraction code ${name} deactivated.`,

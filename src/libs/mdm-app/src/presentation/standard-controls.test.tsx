@@ -33,7 +33,7 @@ const LISTS: ReadonlyArray<readonly [path: string, title: string, label: string]
   ['/mdm/unidades-de-medida', 'Unidades de medida', LOCAL],
   ['/mdm/configuracion-regional', 'Configuración regional', LOCAL],
   ['/mdm/monedas', 'Monedas', LOCAL],
-  ['/mdm/afectaciones-igv', 'Afectaciones IGV', LOCAL],
+  ['/mdm/afectaciones-igv', 'Afectaciones tributarias', LOCAL],
   ['/mdm/detracciones', 'Detracciones', LOCAL],
   ['/mdm/tipos-de-operacion', 'Tipos de operación', LOCAL],
   ['/mdm/tipos-de-operacion/regimenes', 'Tipos de operación', LOCAL],

@@ -59,7 +59,7 @@ const MDM_PAGE_HELP_ES = {
     summary: 'Las monedas de la norma ISO 4217, con sus decimales. Cada país elige las suyas en «Configuración regional». Los tipos de cambio no van aquí: son de cada sistema.',
   },
   taxAffectationTypes: {
-    summary: 'Cómo afecta el IGV a un servicio, por país (en Perú, el catálogo 07 de SUNAT). Cada servicio elige uno en su tributación.',
+    summary: 'Cómo afecta el impuesto a las ventas a un servicio, por país (en Perú, el IGV y el catálogo 07 de SUNAT). Cada servicio elige uno en su tributación.',
   },
   detractionCodes: {
     summary:
@@ -175,7 +175,7 @@ export const MDM_PAGE_HELP: Readonly<Record<MdmHelpScreen, PageHelpContent>> = l
       summary: 'The ISO 4217 currencies, with their decimals. Each country chooses its own under “Regional settings”. Exchange rates are not here: they belong to each system.',
     },
     taxAffectationTypes: {
-      summary: 'How VAT (IGV) applies to a service, by country (in Peru, SUNAT catalog 07). Each service chooses one in its taxation.',
+      summary: 'How sales tax or VAT applies to a service, by country (in Peru, IGV and SUNAT catalog 07). Each service chooses one in its taxation.',
     },
     detractionCodes: {
       summary:

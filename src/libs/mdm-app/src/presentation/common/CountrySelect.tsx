@@ -3,6 +3,7 @@ import { LoadError, MasterDataSelect, localized, type SelectOption } from '@suit
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../application/gateway-context.ts';
 import { mdmQueries } from '../../application/queries.ts';
+import { useTenantCountry } from '../../application/tenant-region.ts';
 import { useMdmSession } from '../../application/session-context.ts';
 
 const TEXTS = localized({
@@ -18,20 +19,17 @@ const TEXTS = localized({
   },
 });
 
-/** País que se ofrece primero (el de Organización); el resto, por nombre en español. */
-const FIRST_COUNTRY = 'PE';
-
-/** G-780: Perú primero y luego el resto por nombre en español, sin depender del orden en que llegue la lista (API y mock coinciden). */
-export function sortCountries(countries: readonly CountrySummary[]): readonly CountrySummary[] {
+/** G-780 y G-776: el país del tenant primero y luego el resto por nombre en español, sin depender del orden en que llegue la lista. */
+export function sortCountries(countries: readonly CountrySummary[], first: string): readonly CountrySummary[] {
   return countries.toSorted((a, b) => {
-    if (a.alpha2 === FIRST_COUNTRY || b.alpha2 === FIRST_COUNTRY) return a.alpha2 === FIRST_COUNTRY ? (b.alpha2 === FIRST_COUNTRY ? 0 : -1) : 1;
+    if (a.alpha2 === first || b.alpha2 === first) return a.alpha2 === first ? (b.alpha2 === first ? 0 : -1) : 1;
     return a.officialName.localeCompare(b.officialName, 'es') || a.alpha2.localeCompare(b.alpha2);
   });
 }
 
 /** Opciones: los países activos y, siempre, el elegido (aunque ya no esté activo o no figure). Filtra `MasterDataSelect`. */
-export function countryChoices(countries: readonly CountrySummary[], selected: string): readonly SelectOption[] {
-  const shown = sortCountries(countries).filter((country) => country.status === 'Active');
+export function countryChoices(countries: readonly CountrySummary[], selected: string, first: string): readonly SelectOption[] {
+  const shown = sortCountries(countries, first).filter((country) => country.status === 'Active');
   const options = shown.map((country) => ({ id: country.alpha2, name: country.officialName }));
   if (selected === '' || options.some((option) => option.id === selected)) return options;
   const known = countries.find((country) => country.alpha2 === selected);
@@ -60,6 +58,7 @@ interface Props {
 export function CountrySelect({ fieldId, label, value, onChange, required, readOnly, error, help, initialFocus = false }: Props) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
+  const tenantCountry = useTenantCountry();
   const countries = useQuery(mdmQueries.countries(gateway, role));
   if (countries.isError) return <LoadError subject={TEXTS.subject} error={countries.error} onRetry={() => void countries.refetch()} />;
   const items = countries.data?.items ?? [];
@@ -68,7 +67,7 @@ export function CountrySelect({ fieldId, label, value, onChange, required, readO
       fieldId={fieldId}
       label={label}
       {...(required === undefined ? {} : { required })}
-      options={countryChoices(items, value)}
+      options={countryChoices(items, value, tenantCountry)}
       value={value}
       onValueChange={onChange}
       loading={countries.isPending}

@@ -39,7 +39,7 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
     renderMdm({ path: '/mdm/servicios', role: ROLE });
     await screen.findByRole('heading', { level: 1, name: 'Servicios' });
     const services = within(rail()).getByRole('list', { name: 'Servicios' });
-    expect(within(services).getAllByRole('link').map((link) => link.textContent)).toEqual(['Servicios', 'Categorías de servicio', 'Unidades de medida', 'Afectaciones IGV', 'Detracciones']);
+    expect(within(services).getAllByRole('link').map((link) => link.textContent)).toEqual(['Servicios', 'Categorías de servicio', 'Unidades de medida', 'Afectaciones tributarias', 'Detracciones']);
     for (const group of ['Partes', 'Ubicaciones', 'Comercio exterior', 'Catálogos']) expect(within(rail()).queryByRole('list', { name: group })).not.toBeInTheDocument();
     // La configuración (Studio: D-053, D-054, D-061) la ven hoy todos los roles hasta que se decida el acceso (G-654).
     expect(within(within(rail()).getByRole('list', { name: 'Configuración' })).getAllByRole('link').map((link) => link.textContent)).toEqual(['Conexiones']);
@@ -49,7 +49,7 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
   it.each([
     ['/mdm/categorias-de-servicio', 'Categorías de servicio'],
     ['/mdm/unidades-de-medida', 'Unidades de medida'],
-    ['/mdm/afectaciones-igv', 'Afectaciones IGV'],
+    ['/mdm/afectaciones-igv', 'Afectaciones tributarias'],
     ['/mdm/detracciones', 'Detracciones'],
   ])('abre %s', async (path, name) => {
     renderMdm({ path, role: ROLE });
