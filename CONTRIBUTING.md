@@ -57,6 +57,7 @@ Este repositorio es un **satélite** de [`organizacion_arch`](https://github.com
    ```bash
    bash scripts/verify-local.sh build          # .NET 10 con SonarAnalyzer y TreatWarningsAsErrors
    bash scripts/verify-local.sh tests-dotnet   # xunit.v3 con suelo de pruebas
+   bash scripts/verify-local.sh contraste      # lo que responde mdm-api, contra los OpenAPI de docs/02-diseno (con Docker)
    bash scripts/verify-local.sh prepush        # la pipeline local completa que corre el pre-push
    ```
 

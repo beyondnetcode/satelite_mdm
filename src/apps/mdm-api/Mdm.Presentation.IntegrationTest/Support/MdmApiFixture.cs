@@ -68,6 +68,7 @@ public sealed class MdmApiFixture : IAsyncLifetime
             await ProjectTenantAsync(TestJwtIssuer.TenantA);
             await ProjectTenantAsync(TestJwtIssuer.TenantB);
             await ProjectTenantAsync(TestJwtIssuer.InternalTenant);
+            TrafficRecorder.WriteRoutes(_factory);
             IsAvailable = true;
         }
         // Sin contenedor se saltan; con él, un fallo de la migración es un fallo de la prueba.

@@ -69,7 +69,7 @@ public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
 
     protected void RequireApi() => Assert.SkipUnless(Fixture.IsAvailable, Fixture.UnavailableReason);
 
-    protected HttpClient Client => _client ??= Fixture.Factory.CreateClient();
+    protected HttpClient Client => _client ??= TrafficRecorder.CreateClient(Fixture.Factory);
 
     protected async Task<HttpResponseMessage> SendAsync(Call call)
     {

@@ -36,7 +36,7 @@ internal static class FrameworkProblems
             new("Método no permitido", "La ruta existe, pero no con ese método."),
             new("Method not allowed", "The path exists, but not with that method.")),
         [StatusCodes.Status413PayloadTooLarge] = new(
-            null,
+            "request.payload_too_large",
             new("La solicitud es demasiado grande", "El cuerpo supera el tamaño permitido."),
             new("The request is too large", "The body exceeds the allowed size.")),
         [StatusCodes.Status415UnsupportedMediaType] = new(

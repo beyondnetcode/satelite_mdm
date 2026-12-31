@@ -136,6 +136,10 @@ const ES_ENTRIES = {
   'party.person_not_supported': {
     message: 'Por ahora solo se pueden registrar organizaciones.',
   },
+  'party.location_not_supported': {
+    message: 'La ubicación del propio socio todavía no se guarda.',
+    hint: 'Regístrala en uno de sus establecimientos.',
+  },
   'party.code_not_unique': {
     message: 'Ya existe un socio de negocio con este código, aunque esté archivado.',
     hint: 'Usa otro código.',

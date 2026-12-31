@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.37.0
+  version: 0.37.1
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,9 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.37.1 (D-094, 2026-12-30): el contrato dice lo que mdm-api ya respondía; el servidor no cambia. 422 party.location_not_supported: mdm-api
+    aún no guarda la ubicación del propio socio y rechaza la petición que la trae. En P-30, replacesCurrent es opcional: omitido vale false.
 
     0.37.0 (aditiva, expand; D-082, 2026-12-29): los tenants de la suite, en solo lectura. P-35 y P-36 en /suite-tenants leen la copia que
     MDM recibe de SSM. Un tenant interno los ve todos; los demás, solo el propio. mdm-api las implementa y la web las usa; el simulador, no.
@@ -3827,6 +3830,7 @@ components:
         - validation.range_exceeded
         - validation.limit_out_of_range
         - party.person_not_supported
+        - party.location_not_supported
         - party.identifier.scheme_unknown
         - party.identifier.scheme_not_allowed
         - party.identifier.invalid_format
@@ -4151,7 +4155,7 @@ components:
       description: Código de un valor del esquema (C-37), como PE-SAC o H.
     ClassifyPartyRequest:
       type: object
-      required: [schemeCode, value, replacesCurrent]
+      required: [schemeCode, value]
       additionalProperties: false
       properties:
         schemeCode: { $ref: '#/components/schemas/CatalogCode' }
@@ -4159,6 +4163,7 @@ components:
         validFrom: { type: string, format: date, description: 'Por defecto, hoy.' }
         replacesCurrent:
           type: boolean
+          default: false
           description: |
             Con una vigente en el esquema: true la termina el día anterior, o corrige su valor si empieza el mismo día; false es 409
             party.classification.overlap. Una que empieza después nunca se reemplaza: 409.

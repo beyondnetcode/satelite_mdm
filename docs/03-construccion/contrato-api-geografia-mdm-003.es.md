@@ -13,7 +13,7 @@
 > **Decisiones que lo enmarcan:** [D-047](../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
 > **Modelo de datos:** [MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)
 > **Documento máquina:** [OpenAPI 3.1](../02-diseno/openapi-geografia-mdm-003.yaml), fuente del mock del frontend
-> **Versión vigente del contrato:** 0.20.0, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
+> **Versión vigente del contrato:** 0.20.1, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
 > **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3), salvo las lecturas que el propietario ordenó ([D-075](../../DECISIONS.md#decisiones-locales)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---

@@ -137,6 +137,19 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
     }
 
     [Fact]
+    public async Task Una_ubicacion_desactivada_se_reactiva()
+    {
+        RequireApi();
+        var id = await CreateAsync(Locations, Warehouse("W", await PlaceAsync("070101")));
+
+        await WriteAsync(HttpMethod.Post, $"{Locations}/{id}/deactivate", (1, null));
+        (await GetAsync($"{Locations}/{id}")).GetProperty("status").GetString().Should().Be("Inactive");
+        await WriteAsync(HttpMethod.Post, $"{Locations}/{id}/activate", (2, null));
+
+        (await GetAsync($"{Locations}/{id}")).GetProperty("status").GetString().Should().Be("Active");
+    }
+
+    [Fact]
     public async Task Los_identificadores_no_se_repiten_en_las_mismas_fechas_y_sirven_para_buscar()
     {
         RequireApi();

@@ -19,6 +19,7 @@
 # 2026-12-30: Domain.Test sube a 344 por las tablas de transiciones (D-091).
 # 2026-12-30: suben Domain.Test a 370 e Infrastructure.IntegrationTest a 89 por el alta y los pasos de un lote de importación (D-092), con el total medido con Docker.
 # 2026-12-30: Application.Test sube a 447 por las reglas de forma preguntadas al dominio (D-093).
+# 2026-12-30: Presentation.IntegrationTest sube a 439 por las rutas que ninguna prueba llamaba con éxito (D-094), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -29,4 +30,4 @@ Mdm.Domain.Test 370
 Mdm.Application.Test 447
 Mdm.Infrastructure.Test 112
 Mdm.Infrastructure.IntegrationTest 89
-Mdm.Presentation.IntegrationTest 434
+Mdm.Presentation.IntegrationTest 439

@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Mdm.Infrastructure.Persistence;
 using Mdm.Presentation.IntegrationTest.Support;
 
 namespace Mdm.Presentation.IntegrationTest.EndToEnd;
@@ -101,6 +104,60 @@ public sealed class GeographyChangesE2ETest(MdmApiFixture fixture) : EndToEndTes
         }
 
         throw new TimeoutException("La sucesión no se aplicó.");
+    }
+
+    /// <summary>Un cambio de nombre que empieza en 2090: mientras tanto, el proceso en segundo plano no lo toca.</summary>
+    private async Task<string> ProposeRenameAsync(string code)
+    {
+        var place = await PlaceAsync(code);
+        using var proposed = await SendAsync(new Call(HttpMethod.Post, Successions)
+        {
+            Token = Internal("ana"),
+            Body = new
+            {
+                type = "Rename", legalAct = "Ley 32001", effectiveOn = "2090-01-01",
+                participants = new[] { new { placeId = place, role = "Subject", newOfficialName = "Nombre de " + code } },
+            },
+        });
+        proposed.StatusCode.Should().Be(HttpStatusCode.Created, await proposed.Content.ReadAsStringAsync(Ct));
+        return proposed.Headers.Location!.ToString();
+    }
+
+    [Fact]
+    public async Task Una_sucesion_rechazada_no_cambia_el_lugar()
+    {
+        RequireApi();
+        var url = await ProposeRenameAsync("250105");
+
+        using var rejected = await WriteAsync(url + "/reject", 1, new { reason = "La ley no se publicó" });
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.NoContent, await rejected.Content.ReadAsStringAsync(Ct));
+        (await GetAsync(url)).GetProperty("status").GetString().Should().Be("Rejected");
+        (await GetAsync($"{Places}/{await PlaceAsync("250105")}")).GetProperty("officialName").GetString().Should().NotBe("Nombre de 250105");
+    }
+
+    [Fact]
+    public async Task Un_participante_solo_se_reintenta_si_fallo()
+    {
+        RequireApi();
+        var url = await ProposeRenameAsync("250106");
+        using var approved = await WriteAsync(url + "/approve", 1, null);
+        approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync(Ct));
+        var participant = (await GetAsync(url)).GetProperty("participants")[0].GetProperty("id").GetGuid();
+        var retry = $"{url}/participants/{participant}/retry";
+
+        using var early = await WriteAsync(retry, 2, null);
+        early.StatusCode.Should().Be(HttpStatusCode.Conflict, await early.Content.ReadAsStringAsync(Ct));
+
+        // El fallo lo escribe el proceso en segundo plano; aquí se pone a mano porque por HTTP no se puede provocar.
+        using (var scope = Fixture.Factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<MdmDbContext>().SuccessionParticipants.Where(p => p.Id == participant)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.FailedAt, DateTimeOffset.UtcNow).SetProperty(p => p.FailureReason, "prueba"), Ct);
+        }
+
+        using var retried = await WriteAsync(retry, 2, null);
+        retried.StatusCode.Should().Be(HttpStatusCode.NoContent, await retried.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]

@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.20.0
+  version: 0.20.1
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01, CO-03, CO-05, CO-08, PL-01, PL-02,
     PL-04 a PL-08, CD-01, SC-01, TL-01, TL-03, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.20.1 (sin cambio en el servidor salvo el 413; D-094, 2026-12-30): el contrato dice lo que mdm-api ya respondía. updatedAt y updatedBy son
+    null en un dato que nadie ha cambiado desde su carga; continues es null en un participante que no es Predecessor; ProblemDetails declara
+    candidateSchemes (PL-02). El 413 de IM-02 trae ya su code, request.payload_too_large, que faltaba.
 
     0.20.0 (D-079, 2026-12-26): mdm-api sirve las sucesiones (SU-01 a SU-08), las zonas postales (PZ-01 a PZ-05) y los nombres (PL-05, PL-07 y
     PL-08). Cambios frente a 0.19.0:
@@ -2322,6 +2326,10 @@ components:
           type: integer
           format: int32
           description: Solo en validation.limit_out_of_range (ADR-0283 D4); el limit máximo permitido (200).
+        candidateSchemes:
+          type: array
+          description: Solo en geo.code.ambiguous (PL-02); los esquemas entre los que hay que elegir al repetir la consulta con scheme.
+          items: { $ref: '#/components/schemas/SchemeCode' }
     ForbiddenCode:
       type: string
       enum: [auth.forbidden, geo.license.restricted]
@@ -2457,8 +2465,16 @@ components:
       properties:
         createdAt: { $ref: '#/components/schemas/Instant' }
         createdBy: { $ref: '#/components/schemas/Actor' }
-        updatedAt: { $ref: '#/components/schemas/Instant' }
-        updatedBy: { $ref: '#/components/schemas/Actor' }
+        updatedAt:
+          description: null si nadie lo ha cambiado desde que se creó o se cargó.
+          oneOf:
+            - $ref: '#/components/schemas/Instant'
+            - type: 'null'
+        updatedBy:
+          description: null si nadie lo ha cambiado desde que se creó o se cargó.
+          oneOf:
+            - $ref: '#/components/schemas/Actor'
+            - type: 'null'
     CursorInfo:
       type: object
       description: Envoltorio de la paginación por cursor (ADR-0261 D5). Sin total.
@@ -3024,8 +3040,8 @@ components:
         placeId: { type: string, format: uuid }
         role: { $ref: '#/components/schemas/ParticipantRole' }
         continues:
-          type: boolean
-          description: Solo en Predecessor; true si el lugar sigue Active tras la sucesión.
+          type: [boolean, 'null']
+          description: Solo en Predecessor; true si el lugar sigue Active tras la sucesión. null en los demás papeles.
         newParentId:
           type: [string, 'null']
           format: uuid
