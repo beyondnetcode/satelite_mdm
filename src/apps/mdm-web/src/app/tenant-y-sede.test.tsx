@@ -13,6 +13,7 @@ import {
 } from '../session/mdm-session.ts';
 import { MDM_TEST_USERS, findTestUser, testUsersOf } from '../session/mdm-test-users.ts';
 import { App } from './App.tsx';
+import '../testing/preload-mdm.ts';
 
 const BETA: SignInTenant = { code: 'BETA', name: 'Beta Comercial' };
 const DOUKAST: SignInTenant = { code: 'DOUKAST', name: 'Doukast Digital & Logistics S.A.C.' };

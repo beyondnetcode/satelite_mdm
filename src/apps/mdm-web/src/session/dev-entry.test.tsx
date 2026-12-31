@@ -4,6 +4,7 @@ import { App } from '../app/App.tsx';
 import { devSession } from './dev-entry.ts';
 import { MDM_SESSION_KEY, createMdmSession } from './mdm-session.ts';
 import { findTestUser } from './mdm-test-users.ts';
+import '../testing/preload-mdm.ts';
 
 describe('entrada directa de desarrollo (VITE_MDM_DEV_USER)', () => {
   beforeEach(() => {
