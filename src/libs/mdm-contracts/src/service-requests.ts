@@ -106,9 +106,9 @@ export interface ServiceCatalogFilter {
   readonly includeInactive: boolean;
 }
 
-/** SC-03 y SC-04: por país. */
+/** SC-03 y SC-04: `null`, los de todos los países. */
 export interface CountryCatalogFilter extends ServiceCatalogFilter {
-  readonly countryCode: string;
+  readonly countryCode: string | null;
 }
 
 /** Ruta de un tratamiento tributario: `/services/{serviceId}/usages/{usageKind}/tax-treatments/{taxTreatmentId}`. */

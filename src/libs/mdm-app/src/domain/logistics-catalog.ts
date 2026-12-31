@@ -326,8 +326,8 @@ export type OperationRegimeField = keyof OperationRegimeDraft;
 export type OperationRegimeErrors = Partial<Readonly<Record<OperationRegimeField, CatalogIssue>>>;
 
 /** El país de Organización se propone en el alta (PROPUESTA: los cinco sembrados son del Perú). Periodo opcional (D-1062). */
-export function emptyOperationRegimeDraft(): OperationRegimeDraft {
-  return { code: '', countryCode: 'PE', name: '', axis: '', validFrom: '', validTo: '' };
+export function emptyOperationRegimeDraft(countryCode: string): OperationRegimeDraft {
+  return { code: '', countryCode, name: '', axis: '', validFrom: '', validTo: '' };
 }
 
 export function draftFromOperationRegime(item: OperationRegime): OperationRegimeDraft {

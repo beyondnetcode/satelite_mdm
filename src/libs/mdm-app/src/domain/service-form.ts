@@ -28,7 +28,7 @@ export type ServiceIssue =
   | { readonly kind: 'before'; readonly from: string }
   /** Ningún uso marcado (`INV-SRV-02`). */
   | { readonly kind: 'usage_required' }
-  /** Detracción sin afectación del IGV. */
+  /** Detracción sin afectación. */
   | { readonly kind: 'affectation_required' };
 
 /** Los ocho campos descriptivos (S-04). */
@@ -74,14 +74,12 @@ export interface Issue<F extends string> {
   readonly issue: ServiceIssue;
 }
 
-/** País de la primera entrega (`SU-API-SRV-09`): Perú por omisión. */
-export const DEFAULT_COUNTRY = 'PE';
-
-export function emptyTreatment(validFrom: string): TreatmentDraft {
-  return { countryCode: DEFAULT_COUNTRY, taxAffectationTypeCode: '', detractionCode: '', validFrom };
+/** Tributación por rellenar; el país con el que nace es el del tenant y la persona lo cambia. */
+export function emptyTreatment(countryCode: string, validFrom: string): TreatmentDraft {
+  return { countryCode, taxAffectationTypeCode: '', detractionCode: '', validFrom };
 }
 
-export function emptyServiceDraft(): ServiceDraft {
+export function emptyServiceDraft(countryCode: string): ServiceDraft {
   return {
     code: '',
     name: '',
@@ -95,8 +93,8 @@ export function emptyServiceDraft(): ServiceDraft {
     sale: true,
     purchase: false,
     supplierRoleTypeCode: '',
-    saleTax: emptyTreatment(''),
-    purchaseTax: emptyTreatment(''),
+    saleTax: emptyTreatment(countryCode, ''),
+    purchaseTax: emptyTreatment(countryCode, ''),
   };
 }
 
@@ -206,6 +204,6 @@ export function toCreateRequest(draft: ServiceDraft): CreateServiceRequest {
 }
 
 /** ¿Escribió algo? Cancelar con cambios pide confirmación. */
-export function isServiceDraftTouched(draft: ServiceDraft): boolean {
-  return JSON.stringify(draft) !== JSON.stringify(emptyServiceDraft());
+export function isServiceDraftTouched(initial: ServiceDraft, draft: ServiceDraft): boolean {
+  return JSON.stringify(draft) !== JSON.stringify(initial);
 }

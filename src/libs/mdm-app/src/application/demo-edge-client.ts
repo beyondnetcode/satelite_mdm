@@ -40,11 +40,11 @@ async function keyFor({ id, secret }: NewKey, connections: readonly DataConnecti
 }
 
 /** Todo lo que entrega cada conexión, tal como está ahora en MDM. Lo que no se puede leer se omite: el borde conserva lo que tenía. */
-async function recordsOf(gateway: MdmGateway, connections: readonly DataConnection[]): Promise<Readonly<Record<string, readonly EntitySample[]>>> {
+async function recordsOf({ gateway, connections, countryCode }: Pick<Publication, 'gateway' | 'connections' | 'countryCode'>): Promise<Readonly<Record<string, readonly EntitySample[]>>> {
   const read = await Promise.all(
     connections.map(async (connection) => {
       try {
-        return [[connection.id, await readDataset(gateway, connection, Number.POSITIVE_INFINITY)] as const];
+        return [[connection.id, await readDataset(gateway, connection, { countryCode, size: Number.POSITIVE_INFINITY })] as const];
       } catch {
         return [];
       }
@@ -56,17 +56,19 @@ async function recordsOf(gateway: MdmGateway, connections: readonly DataConnecti
 export interface Publication {
   readonly tenantCode: string;
   readonly gateway: MdmGateway;
+  /** El del tenant: de él son los lugares, puertos y naves que se entregan. */
+  readonly countryCode: string;
   readonly connections: readonly DataConnection[];
   readonly key: NewKey | null;
 }
 
 const send = (url: string, method: string, body: object): Promise<Response> => fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
-async function publish(address: string, { tenantCode, gateway, connections, key }: Publication): Promise<DemoEdgeStatus | null> {
+async function publish(address: string, { tenantCode, gateway, countryCode, connections, key }: Publication): Promise<DemoEdgeStatus | null> {
   try {
     // Apagado, no hay por qué leer los datos.
     await fetch(`${address}/health`, { mode: 'no-cors' });
-    const body = { tenantCode, connections, key: key === null ? null : await keyFor(key, connections), records: await recordsOf(gateway, connections) };
+    const body = { tenantCode, connections, key: key === null ? null : await keyFor(key, connections), records: await recordsOf({ gateway, connections, countryCode }) };
     const response = await send(`${address}/demo/connections`, 'PUT', body);
     return { address, withoutKey: ((await response.json()) as Pick<DemoEdgeStatus, 'withoutKey'>).withoutKey };
   } catch {
@@ -100,7 +102,7 @@ export interface DemoEdge {
 }
 
 /** Mantiene al borde al día con las conexiones de la pantalla y trae lo que hicieron los sistemas del tenant. */
-export function useDemoEdge({ tenantCode, gateway, connections, takeKey, onCalls }: DemoEdgeOptions): DemoEdge {
+export function useDemoEdge({ tenantCode, gateway, countryCode, connections, takeKey, onCalls }: DemoEdgeOptions): DemoEdge {
   const address = demoEdgeAddress();
   const [status, setStatus] = useState<DemoEdgeStatus | null>(null);
   const latest = useRef({ takeKey, onCalls });
@@ -110,8 +112,8 @@ export function useDemoEdge({ tenantCode, gateway, connections, takeKey, onCalls
 
   useEffect(() => {
     if (address === null) return;
-    void publishToDemoEdge({ tenantCode, gateway, connections, key: latest.current.takeKey() }).then(setStatus);
-  }, [address, tenantCode, gateway, connections]);
+    void publishToDemoEdge({ tenantCode, gateway, countryCode, connections, key: latest.current.takeKey() }).then(setStatus);
+  }, [address, tenantCode, gateway, countryCode, connections]);
 
   const online = status !== null;
   useEffect(() => {

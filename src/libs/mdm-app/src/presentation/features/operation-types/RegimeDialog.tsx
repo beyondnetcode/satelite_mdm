@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import type { LogisticsCache } from '../../../application/logistics-queries.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import {
   axisChangeAffects,
   axisOf,
@@ -87,10 +88,11 @@ function FixedRegimeFacts({ item, types }: { readonly item: OperationRegime; rea
  */
 export function RegimeDialog({ item, takenCodes, operationTypes, cache, canValidate, onCreated, onClose }: Props) {
   const gateway = useMdmGateway();
+  const tenantCountry = useTenantCountry();
   const [confirmingAxis, setConfirmingAxis] = useState(false);
   const form = useCatalogForm<OperationRegime, OperationRegimeDraft, OperationRegimeField>({
     item,
-    initial: () => (item === null ? emptyOperationRegimeDraft() : draftFromOperationRegime(item)),
+    initial: () => (item === null ? emptyOperationRegimeDraft(tenantCountry) : draftFromOperationRegime(item)),
     canValidate,
     fields: FIELDS,
     validate: (draft) => validateOperationRegimeDraft(draft, { creating: item === null, takenCodes: [...takenCodes.keys()] }),

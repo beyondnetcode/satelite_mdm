@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.8.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.10.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Artefacto:** Modelo de Datos (lógico y físico)
@@ -572,12 +572,19 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 | :--- | :--- | :--- | :--- |
 | `Id` | `uniqueidentifier` | No | PK |
 | `Code` · `Name` · `Description` | `nvarchar(50)` · `nvarchar(200)` · `nvarchar(500)` | No · No · Sí | `UX_UnitsOfMeasure_Code` |
-| `UnEce20Code` · `SunatCode` | `varchar(3)` | Sí | UN/ECE Rec. 20 y catálogo 03 de SUNAT; nulo si no hay o no se verificó |
+| `UnEce20Code` | `varchar(3)` | Sí | UN/ECE Rec. 20; nulo si no hay |
 | `DimensionId` | `tinyint` | Sí | 1 `mass`, 2 `volume`, 3 `length`, 4 `time`, 5 `count` |
 | `MeasurementSystemId` | `tinyint` | Sí | 1 `metric`, 2 `imperial`; nulo si no es de ninguno |
 | `ReferenceUnEce20Code` · `Factor` | `varchar(3)` · `decimal(28,15)` | Sí | Van juntos o no van (`CK_UnitsOfMeasure_Conversion`). Decimal exacto; la API lo publica como texto |
 | `IsActive` · `Version` | `bit` · `bigint` | No | — |
 | `CreatedAt` · `CreatedBy` · `UpdatedAt` · `UpdatedBy` | Como las demás | **Sí** | Nulos en la carga inicial: el contrato pide no inventar la auditoría |
+
+**`mdm.UnitOfMeasureTaxCodes`** guarda el código de la unidad en el catálogo tributario de cada país, uno por país ([D-097](../../DECISIONS.md#decisiones-locales)). Sin fila, la unidad no tiene código en ese país o no se verificó.
+
+| Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- |
+| `UnitId` · `CountryCode` | `uniqueidentifier` · `char(2)` | No | PK; `UnitId` → `mdm.UnitsOfMeasure`. El país es su código ISO, sin clave foránea a Geografía |
+| `Code` | `varchar(10)` | No | En Perú, catálogo 03 de SUNAT |
 
 ### 5.12 `mdm.Locations`, `LocationIdentifiers` y `LocationTypes` (construidas)
 
@@ -734,6 +741,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.7.0 | 2026-12-25 | aarroyo, con Claude Code | Construidos los puertos (§5.1, §5.7), las importaciones con el archivo en la base (§5.8) y el outbox (§5.13), con la migración `PuertosImportacionesYEventos` ([D-077](../../DECISIONS.md#decisiones-locales)) |
 | 0.8.0 | 2026-12-26 | aarroyo, con Claude Code | El punto geocodificado guarda su fuente, y la fuente dice si se puede conservar, con la migración `Geocodificacion` ([D-078](../../DECISIONS.md#decisiones-locales)) |
 | 0.9.0 | 2026-12-26 | aarroyo, con Claude Code | Construidas las sucesiones (§5.6) y las zonas postales (§5.7), con la migración `SucesionesYZonasPostales` ([D-079](../../DECISIONS.md#decisiones-locales)) |
+| 0.10.0 | 2026-12-31 | aarroyo, con Claude Code | El código SUNAT de la unidad de medida pasa a `UnitOfMeasureTaxCodes`, uno por país (§5.11), con la migración `CodigoTributarioPorPais` ([D-097](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

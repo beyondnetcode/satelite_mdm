@@ -134,8 +134,8 @@ internal sealed class CountrySettingsConfiguration :
     }
 }
 
-/// <summary>Esquema físico de <c>mdm.UnitsOfMeasure</c> (SC-02 de API-MDM-004, D-068).</summary>
-internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<UnitOfMeasureRecord>
+/// <summary>Esquema físico de <c>mdm.UnitsOfMeasure</c> y de su código tributario por país (SC-02 de API-MDM-004, D-068).</summary>
+internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<UnitOfMeasureRecord>, IEntityTypeConfiguration<UnitOfMeasureTaxCodeRecord>
 {
     public void Configure(EntityTypeBuilder<UnitOfMeasureRecord> builder)
     {
@@ -158,7 +158,6 @@ internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<Unit
         builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.UnEce20Code).HasMaxLength(3).IsUnicode(false);
-        builder.Property(x => x.SunatCode).HasMaxLength(3).IsUnicode(false);
         builder.Property(x => x.ReferenceUnEce20Code).HasMaxLength(3).IsUnicode(false);
         builder.Property(x => x.Factor).HasPrecision(28, 15);
         builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
@@ -166,5 +165,19 @@ internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<Unit
         builder.Property(x => x.CreatedBy).HasMaxLength(AuditColumns.ActorLength);
         builder.Property(x => x.UpdatedAt).HasColumnType(AuditColumns.InstantType);
         builder.Property(x => x.UpdatedBy).HasMaxLength(AuditColumns.ActorLength);
+    }
+
+    public void Configure(EntityTypeBuilder<UnitOfMeasureTaxCodeRecord> builder)
+    {
+        // El país es solo su código ISO: el catálogo de unidades no depende de que Geografía lo tenga registrado.
+        builder.ToTable("UnitOfMeasureTaxCodes", MdmDbContext.Schema);
+        builder.HasKey(x => new { x.UnitId, x.CountryCode }).HasName("PK_UnitOfMeasureTaxCodes");
+        builder.Property(x => x.CountryCode).IsFixedCode(CountryCode.Length);
+        builder.Property(x => x.Code).HasMaxLength(10).IsUnicode(false).IsRequired();
+        builder.HasOne<UnitOfMeasureRecord>()
+            .WithMany(x => x.TaxCodes)
+            .HasForeignKey(x => x.UnitId)
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_UnitOfMeasureTaxCodes_UnitId");
     }
 }

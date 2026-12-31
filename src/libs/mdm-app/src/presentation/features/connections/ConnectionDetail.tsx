@@ -1,6 +1,7 @@
 import { Button, Icon, InlineNotice, SectionCard, SelectField, Tabs, Tag, formatDateTime, panelId, tabId, useSnackbar } from '@suite/ui';
 import { useId, useState } from 'react';
 import { readDataset } from '../../../application/connection-samples.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import type { DataConnections } from '../../../application/data-connections.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { RESULT_ERRORS, RESULT_OK, errorStatus, failureResult, type ResultError } from '../../../domain/api-result.ts';
@@ -136,6 +137,7 @@ type PanelProps = Omit<ConnectionDetailProps, 'onBack' | 'onEdit'>;
 
 function TestPanel({ connection, store, tenantCode, canMaintain }: PanelProps) {
   const gateway = useMdmGateway();
+  const countryCode = useTenantCountry();
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<TestResult | null>(null);
   const [failure, setFailure] = useState<ResultError>('auth.unauthenticated');
@@ -161,7 +163,7 @@ function TestPanel({ connection, store, tenantCode, canMaintain }: PanelProps) {
       setResult(outcome);
     };
     try {
-      const samples = await readDataset(gateway, connection);
+      const samples = await readDataset(gateway, connection, { countryCode });
       const responses = sampleResponses(connection, samples, new Date().toISOString());
       // Una entidad vacía no es un fallo: aún no tiene registros. Sin ninguno, no hay nada que comprobar.
       const empty = samples.filter(({ records }) => records.length === 0).map(({ entity }) => C.entities[entity]);

@@ -51,6 +51,10 @@ public sealed class ReferenceDataE2ETest(MdmApiFixture fixture) : EndToEndTestBa
         foot.GetProperty("conversion").GetProperty("factor").GetString().Should().Be("0.028316846592");
         foot.GetProperty("measurementSystem").GetString().Should().Be("imperial");
         foot.GetProperty("createdAt").ValueKind.Should().Be(JsonValueKind.Null);
+        foot.TryGetProperty("sunatCode", out _).Should().BeFalse("el código tributario va por país (G-730)");
+        var taxCode = units.Single(u => CodeOf(u) == "TONNE").GetProperty("taxCodes").EnumerateArray().Should().ContainSingle().Subject;
+        taxCode.GetProperty("countryCode").GetString().Should().Be("PE");
+        taxCode.GetProperty("code").GetString().Should().Be("TNE");
         units.Single(u => CodeOf(u) == "TONNE").GetProperty("conversion").GetProperty("factor").GetString().Should().Be("1000");
         units.Single(u => CodeOf(u) == "TRIP").GetProperty("conversion").ValueKind.Should().Be(JsonValueKind.Null);
     }

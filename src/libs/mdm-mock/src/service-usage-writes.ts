@@ -22,7 +22,7 @@ import {
   assertNotTerminal,
   event,
   findUsage,
-  hasPeruTreatmentOn,
+  hasTreatmentOn,
   newTreatment,
   optionalNote,
   requireApproverOnceActivated,
@@ -83,7 +83,7 @@ export function addUsage(context: ServiceContext, serviceId: string, request: Us
         usage.taxTreatments.push(newTreatment(context, treatment, period));
       });
       // Nunca un uso abierto sin tributación en un servicio publicado (§3.4).
-      if (isLive(service) && !hasPeruTreatmentOn(usage, context.clock.today())) requirementsUnmet(['usage_tax_treatment_missing'], [request.kind]);
+      if (isLive(service) && !hasTreatmentOn(usage, context.clock.today())) requirementsUnmet(['usage_tax_treatment_missing'], [request.kind]);
       service.usages.push(usage);
       return {
         value: undefined,
@@ -192,8 +192,8 @@ export function endTaxTreatment(context: ServiceContext, { serviceId, kind, taxT
       if (treatment.validTo !== null && treatment.validTo < today) conflict('service.tax_treatment.already_ended');
       if (treatment.validTo !== null && validTo > treatment.validTo) invalid('validTo', 'validation.valid_to_after_current');
       const endsToday = !isWithin(treatment.validFrom, validTo, today);
-      const others = usage.taxTreatments.some((item) => item !== treatment && item.countryCode === 'PE' && isWithin(item.validFrom, item.validTo, today));
-      if (isLive(service) && usage.status === 'Open' && treatment.countryCode === 'PE' && endsToday && !others) conflict('service.tax_treatment.last_current');
+      const others = usage.taxTreatments.some((item) => item !== treatment && isWithin(item.validFrom, item.validTo, today));
+      if (isLive(service) && usage.status === 'Open' && endsToday && !others) conflict('service.tax_treatment.last_current');
       treatment.validTo = validTo;
       return { value: undefined, events: [event('ServiceTaxTreatmentEnded', { usageKind: kind, taxTreatmentId, reason })] };
     },

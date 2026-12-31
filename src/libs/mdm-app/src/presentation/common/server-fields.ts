@@ -10,8 +10,8 @@ export interface ServerFieldIssue {
 
 /**
  * Forma mal escrita: `validation.tax_establishment_code_invalid`, `validation.ubigeo_invalid`,
- * `validation.country_code_invalid` y la genérica `validation.pattern_mismatch` (API-MDM-005; los códigos UN/ECE y SUNAT
- * de la unidad de medida en API-MDM-004).
+ * `validation.country_code_invalid` y la genérica `validation.pattern_mismatch` (API-MDM-005; los códigos UN/ECE y
+ * tributarios de la unidad de medida en API-MDM-004).
  */
 function isFormatCode(code: string): boolean {
   return code.endsWith('_invalid') || code === 'validation.pattern_mismatch';

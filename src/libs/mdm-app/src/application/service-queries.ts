@@ -116,16 +116,18 @@ export const serviceQueries = {
       queryFn: ({ signal }) => gateway.listAdditionalDataProfiles({ includeInactive }, { signal }),
       staleTime: CATALOG_STALE,
     }),
-  affectations: (gateway: MdmGateway, countryCode: string, includeInactive: boolean) =>
+  /** De todos los países: cada tratamiento del servicio lleva el suyo. */
+  affectations: (gateway: MdmGateway, includeInactive: boolean) =>
     queryOptions({
-      queryKey: ['mdm', 'catalogs', 'tax-affectation-types', countryCode, includeInactive],
-      queryFn: ({ signal }) => gateway.listTaxAffectationTypes({ countryCode, includeInactive }, { signal }),
+      queryKey: ['mdm', 'catalogs', 'tax-affectation-types', 'all-countries', includeInactive],
+      queryFn: ({ signal }) => gateway.listTaxAffectationTypes({ countryCode: null, includeInactive }, { signal }),
       staleTime: CATALOG_STALE,
     }),
-  detractions: (gateway: MdmGateway, countryCode: string, includeInactive: boolean) =>
+  /** De todos los países: cada tratamiento del servicio lleva el suyo. */
+  detractions: (gateway: MdmGateway, includeInactive: boolean) =>
     queryOptions({
-      queryKey: ['mdm', 'catalogs', 'detraction-codes', countryCode, includeInactive],
-      queryFn: ({ signal }) => gateway.listDetractionCodes({ countryCode, includeInactive }, { signal }),
+      queryKey: ['mdm', 'catalogs', 'detraction-codes', 'all-countries', includeInactive],
+      queryFn: ({ signal }) => gateway.listDetractionCodes({ countryCode: null, includeInactive }, { signal }),
       staleTime: CATALOG_STALE,
     }),
 };

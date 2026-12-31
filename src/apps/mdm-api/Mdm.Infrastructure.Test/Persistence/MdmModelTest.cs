@@ -53,6 +53,7 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(CountrySettingsCurrencyRecord), "mdm_regional", "CountrySettingsCurrencies")]
     [InlineData(typeof(CountrySettingsTimeZoneRecord), "mdm_regional", "CountrySettingsTimeZones")]
     [InlineData(typeof(UnitOfMeasureRecord), "mdm", "UnitsOfMeasure")]
+    [InlineData(typeof(UnitOfMeasureTaxCodeRecord), "mdm", "UnitOfMeasureTaxCodes")]
     [InlineData(typeof(GeoPlaceRecord), "mdm_geo", "GeoPlaces")]
     [InlineData(typeof(GeoPlaceNameRecord), "mdm_geo", "GeoPlaceNames")]
     [InlineData(typeof(OfficialCodeRecord), "mdm_geo", "OfficialCodes")]
@@ -141,11 +142,12 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(59);
+        foreignKeys.Should().HaveCount(60);
         // La región del tenant es parte de su proyección: EF la borra con él (Doukast.Tenancy.Projection).
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction || fk.GetConstraintName() == "FK_TenantRegion_tenant_TenantId");
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_TenantCompanies_tenant_TenantId", "FK_TenantCompanies_PartyId", "FK_TenantRegion_tenant_TenantId",
+            "FK_UnitOfMeasureTaxCodes_UnitId",
             "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
             "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
             "FK_Countries_Id", "FK_GeoPlaces_CountryPlaceId", "FK_GeoPlaces_ParentId", "FK_GeoPlaces_PointSourceLicenseId", "FK_TradeLocationFunctions_GeoPlaceId",

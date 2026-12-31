@@ -161,8 +161,11 @@ function catalog<T extends { readonly isActive: boolean }>(items: Iterable<T>, f
 const COUNTRY = /^[A-Z]{2}$/;
 
 function checkCountry(filter: CountryCatalogFilter): void {
-  if (!COUNTRY.test(filter.countryCode)) invalid('countryCode', 'validation.country_code_invalid');
+  if (filter.countryCode !== null && !COUNTRY.test(filter.countryCode)) invalid('countryCode', 'validation.country_code_invalid');
 }
+
+/** Los del país pedido o, sin país, los de todos. */
+const ofCountry = (filter: CountryCatalogFilter) => (item: { readonly countryCode: string }): boolean => filter.countryCode === null || item.countryCode === filter.countryCode;
 
 export function listServiceCategories(context: MockContext, filter: ServiceCatalogFilter): ServiceCatalogList<ServiceCatalogEntry> {
   return catalog(context.store.serviceCategories.values(), filter);
@@ -174,12 +177,12 @@ export function listUnitsOfMeasure(context: MockContext, filter: ServiceCatalogF
 
 export function listTaxAffectationTypes(context: MockContext, filter: CountryCatalogFilter): ServiceCatalogList<TaxAffectationType> {
   checkCountry(filter);
-  return catalog(context.store.taxAffectationTypes.values(), filter, (item) => item.countryCode === filter.countryCode);
+  return catalog(context.store.taxAffectationTypes.values(), filter, ofCountry(filter));
 }
 
 export function listDetractionCodes(context: MockContext, filter: CountryCatalogFilter): ServiceCatalogList<DetractionCode> {
   checkCountry(filter);
-  const list = catalog(context.store.detractionCodes.values(), filter, (item) => item.countryCode === filter.countryCode);
+  const list = catalog(context.store.detractionCodes.values(), filter, ofCountry(filter));
   // 0.10.0: `ratePercent` es la tasa que rige hoy según sus tramos.
   return { items: list.items.map((item) => withTodayRate(context, item)) };
 }

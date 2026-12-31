@@ -1,19 +1,21 @@
-import { hasProblemCode, normalizeServiceCatalogCode, type MdmErrorCode } from '@mdm/contracts';
-import { ErrorSummary, TextField, useSnackbar } from '@suite/ui';
+import { OFFICIAL_TAX_CODE_MAX, hasProblemCode, normalizeOfficialTaxCode, normalizeServiceCatalogCode, type CountryTaxCode, type MdmErrorCode } from '@mdm/contracts';
+import { Button, ErrorSummary, Icon, IconButton, TextField, useSnackbar } from '@suite/ui';
 import { useId, useRef, useState } from 'react';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedServiceCatalogItem, type LoadedServiceCatalogItem, type ServiceCatalogCache } from '../../../application/service-catalog-queries.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import {
-  SERVICE_CATALOG_FIELDS,
   draftFromServiceCatalogItem,
   emptyServiceCatalogDraft,
   isServiceCatalogDraftDirty,
+  serviceCatalogErrorKeys,
   validateServiceCatalogDraft,
   type ServiceCatalogDraft,
-  type ServiceCatalogField,
+  type ServiceCatalogErrorKey,
   type ServiceCatalogItem,
   type ServiceCatalogKind,
 } from '../../../domain/service-catalog-form.ts';
+import { CountrySelect } from '../../common/CountrySelect.tsx';
 import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
@@ -21,7 +23,7 @@ import { logProblem, problemSentence } from '../../common/problem-text.ts';
 import { serverFieldIssue } from '../../common/server-fields.ts';
 import { SERVICE_CATALOG_COMMON_TEXTS as C, SERVICE_CATALOG_TEXTS, serviceCatalogIssueText } from './texts.ts';
 
-type Errors = Partial<Readonly<Record<ServiceCatalogField, string>>>;
+type Errors = Partial<Readonly<Record<ServiceCatalogErrorKey, string>>>;
 
 /** Los `code` que van al campo «Código» (RC-07): repetido o mal formado. */
 const CODE_PROBLEMS: Readonly<Record<ServiceCatalogKind, readonly MdmErrorCode[]>> = {
@@ -35,17 +37,22 @@ const OPERATIONS: Readonly<Record<ServiceCatalogKind, { readonly create: string;
   units: { create: 'SC-12', change: 'SC-13' },
 };
 
+function formatIssueOf(field: ServiceCatalogErrorKey): 'code_format' | 'unit_code_format' | 'tax_code_format' {
+  if (field === 'code') return 'code_format';
+  return field.startsWith('taxCodes') ? 'tax_code_format' : 'unit_code_format';
+}
+
 /** Error del servidor → campo: el código repetido o inválido, en «Código»; la forma (`400`), en su campo. */
-function rejectionErrors(kind: ServiceCatalogKind, error: unknown): Errors | null {
+function rejectionErrors(kind: ServiceCatalogKind, draft: ServiceCatalogDraft, error: unknown): Errors | null {
   if (CODE_PROBLEMS[kind].some((code) => hasProblemCode(error, code))) return { code: problemSentence(error) };
   const invalid = serverFieldIssue(error);
-  const field = SERVICE_CATALOG_FIELDS[kind].find((item) => item === invalid?.field);
+  const field = serviceCatalogErrorKeys(kind, draft).find((item) => item === invalid?.field);
   if (invalid === null || field === undefined) return null;
   switch (invalid.issue.kind) {
     case 'required':
       return { [field]: serviceCatalogIssueText(kind, field, { kind: 'required' }) };
     case 'format':
-      return { [field]: serviceCatalogIssueText(kind, field, field === 'code' ? { kind: 'code_format' } : { kind: 'unit_code_format' }) };
+      return { [field]: serviceCatalogIssueText(kind, field, { kind: formatIssueOf(field) }) };
     default:
       return { [field]: problemSentence(error) };
   }
@@ -66,6 +73,65 @@ interface FormProps<T extends ServiceCatalogItem> extends Props<T> {
   readonly loaded: LoadedServiceCatalogItem<T> | null;
 }
 
+interface TaxCodesEditorProps {
+  readonly rows: readonly CountryTaxCode[];
+  readonly errors: Errors;
+  readonly id: (field: ServiceCatalogErrorKey) => string;
+  readonly readOnly: boolean;
+  readonly onChange: (index: number, next: Partial<CountryTaxCode>) => void;
+  readonly onCodeBlur: (index: number) => void;
+  readonly onAdd: () => void;
+  readonly onRemove: (index: number) => void;
+}
+
+/** Códigos tributarios de la unidad: una fila por país, con el país de la lista de Geografía. */
+function TaxCodesEditor({ rows, errors, id, readOnly, onChange, onCodeBlur, onAdd, onRemove }: TaxCodesEditorProps) {
+  return (
+    <fieldset id={id('taxCodes')} tabIndex={-1} className="flex flex-col gap-3 outline-none">
+      <legend className="text-title-small text-on-surface">{C.taxCodesTitle}</legend>
+      <p className="text-body-medium text-on-surface-variant">{C.taxCodesHelp}</p>
+      {rows.length === 0 && <p className="text-body-medium text-on-surface-variant">{C.taxCodesNone}</p>}
+      <ul className="flex flex-col gap-3">
+        {rows.map((row, index) => (
+          // La fila no tiene identidad propia hasta guardarse: la posición es su clave mientras se edita.
+          <li key={index} className="flex flex-wrap items-start gap-3 rounded-md border border-outline-variant p-3">
+            <CountrySelect
+              fieldId={id(`taxCodes[${index}].countryCode`)}
+              label={C.taxCountry(index)}
+              required
+              value={row.countryCode}
+              readOnly={readOnly}
+              help={C.taxCountryHelp}
+              error={errors[`taxCodes[${index}].countryCode`]}
+              onChange={(countryCode) => onChange(index, { countryCode })}
+            />
+            <TextField
+              fieldId={id(`taxCodes[${index}].code`)}
+              label={C.taxCode(index)}
+              required
+              autoCapitalize="characters"
+              spellCheck={false}
+              value={row.code}
+              maxLength={OFFICIAL_TAX_CODE_MAX}
+              readOnly={readOnly}
+              help={C.taxCodeHelp}
+              error={errors[`taxCodes[${index}].code`]}
+              onChange={(event) => onChange(index, { code: event.target.value })}
+              onBlur={() => onCodeBlur(index)}
+            />
+            <IconButton aria-label={C.removeTaxCode(index)} disabled={readOnly} onClick={() => onRemove(index)}>
+              <Icon name="close" />
+            </IconButton>
+          </li>
+        ))}
+      </ul>
+      <Button variant="text" className="w-fit" disabled={readOnly} onClick={onAdd}>
+        {C.addTaxCode}
+      </Button>
+    </fieldset>
+  );
+}
+
 function EditServiceCatalogDialog<T extends ServiceCatalogItem>({ item, ...props }: Omit<Props<T>, 'item'> & { readonly item: T }) {
   const loaded = useLoadedServiceCatalogItem(item, props.cache);
   return <ServiceCatalogForm {...props} item={item} loaded={loaded} />;
@@ -73,7 +139,7 @@ function EditServiceCatalogDialog<T extends ServiceCatalogItem>({ item, ...props
 
 /**
  * D-SRV-04 «Nueva o editar categoría» y D-SRV-05 «Nueva o editar unidad» (UI-MDM-003 §6): código solo en el alta (se
- * normaliza al salir del campo y después es inmutable) y nombre; la unidad suma sus códigos UN/ECE y SUNAT. `412` con
+ * normaliza al salir del campo y después es inmutable) y nombre; la unidad suma su código UN/ECE y el tributario de cada país. `412` con
  * «Recargar y revisar»; `409` y `422` del código en su campo; `403` sin cerrar.
  */
 function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, cache, onCreated, onClose, loaded }: FormProps<T>) {
@@ -81,7 +147,7 @@ function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, ca
   const formId = useId();
   const kind = cache.kind;
   const texts = SERVICE_CATALOG_TEXTS[kind];
-  const fields = SERVICE_CATALOG_FIELDS[kind];
+  const tenantCountry = useTenantCountry();
   const creating = item === null;
   const [initial] = useState<ServiceCatalogDraft>(() => (item === null ? emptyServiceCatalogDraft() : draftFromServiceCatalogItem(item)));
   const [draft, setDraft] = useState(initial);
@@ -91,7 +157,7 @@ function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, ca
   function localErrors(source: ServiceCatalogDraft = draft): Errors {
     const found = validateServiceCatalogDraft(source, { kind, creating, takenCodes });
     return Object.fromEntries(
-      fields.flatMap((field) => {
+      serviceCatalogErrorKeys(kind, source).flatMap((field) => {
         const issue = found[field];
         return issue === undefined ? [] : [[field, serviceCatalogIssueText(kind, field, issue)]];
       }),
@@ -113,7 +179,7 @@ function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, ca
       return { kind: 'idle' };
     }
     if (outcome.kind === 'conflict') return { kind: 'conflict' };
-    const mapped = rejectionErrors(kind, outcome.error);
+    const mapped = rejectionErrors(kind, draft, outcome.error);
     if (mapped !== null) {
       setErrors(mapped);
       return { kind: 'invalid' };
@@ -122,12 +188,33 @@ function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, ca
     return { kind: 'failed', error: outcome.error };
   });
 
-  function change(next: Partial<ServiceCatalogDraft>, field: ServiceCatalogField): void {
+  function change(next: Partial<ServiceCatalogDraft>, field: ServiceCatalogErrorKey): void {
     setDraft((previous) => ({ ...previous, ...next }));
     setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => key !== field)));
   }
 
-  function blur(field: ServiceCatalogField): void {
+  /** Añadir o quitar una fila mueve las posiciones: los avisos de las filas se vuelven a calcular al guardar. */
+  function changeTaxCodes(taxCodes: readonly CountryTaxCode[]): void {
+    setDraft((previous) => ({ ...previous, taxCodes }));
+    setErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([key]) => !key.startsWith('taxCodes'))));
+  }
+
+  function changeTaxCode(index: number, next: Partial<CountryTaxCode>): void {
+    const taxCodes = draft.taxCodes.map((row, position) => (position === index ? { ...row, ...next } : row));
+    // Cambiar un país puede resolver el aviso de repetido de otra fila.
+    if (next.countryCode !== undefined) changeTaxCodes(taxCodes);
+    else change({ taxCodes }, `taxCodes[${index}].code`);
+  }
+
+  function blurTaxCode(index: number): void {
+    setDraft((previous) => ({
+      ...previous,
+      taxCodes: previous.taxCodes.map((row, position) => (position === index ? { ...row, code: normalizeOfficialTaxCode(row.code) } : row)),
+    }));
+    blur(`taxCodes[${index}].code`);
+  }
+
+  function blur(field: ServiceCatalogErrorKey): void {
     const message = localErrors()[field];
     if (message !== undefined) setErrors((previous) => ({ ...previous, [field]: message }));
   }
@@ -140,8 +227,8 @@ function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, ca
     submit.dismiss();
   }
 
-  const id = (field: ServiceCatalogField) => `${formId}-${field}`;
-  const summary = fields.flatMap((field) => {
+  const id = (field: ServiceCatalogErrorKey) => `${formId}-${field}`;
+  const summary = serviceCatalogErrorKeys(kind, draft).flatMap((field) => {
     const message = errors[field];
     return message === undefined ? [] : [{ fieldId: id(field), message }];
   });
@@ -221,21 +308,15 @@ function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, ca
               blur('unEce20Code');
             }}
           />
-          <TextField
-            fieldId={id('sunatCode')}
-            label={C.sunatCode}
-            autoCapitalize="characters"
-            spellCheck={false}
-            value={draft.sunatCode}
-            maxLength={3}
+          <TaxCodesEditor
+            rows={draft.taxCodes}
+            errors={errors}
+            id={id}
             readOnly={submit.pending}
-            help={C.sunatCodeHelp}
-            error={errors.sunatCode}
-            onChange={(event) => change({ sunatCode: event.target.value }, 'sunatCode')}
-            onBlur={() => {
-              setDraft((previous) => ({ ...previous, sunatCode: previous.sunatCode.trim().toUpperCase() }));
-              blur('sunatCode');
-            }}
+            onChange={changeTaxCode}
+            onCodeBlur={blurTaxCode}
+            onAdd={() => changeTaxCodes([...draft.taxCodes, { countryCode: draft.taxCodes.some((row) => row.countryCode === tenantCountry) ? '' : tenantCountry, code: '' }])}
+            onRemove={(index) => changeTaxCodes(draft.taxCodes.filter((_, position) => position !== index))}
           />
         </>
       )}

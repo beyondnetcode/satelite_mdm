@@ -4,6 +4,8 @@ import { CATALOG, ENTITIES, entityFields, fieldKind, textFormat, type Entity, ty
 import { EMPTY_DRAFT, type ConnectionDraft } from '../domain/data-connection.ts';
 import { DATASET_PARTIES, readDataset } from './connection-samples.ts';
 
+const PERU = { countryCode: 'PE' };
+
 /** Los datos de demostración no traen ninguna: su lectura funciona, pero sin registros. */
 const EMPTY_IN_SEED = ['correspondence'];
 
@@ -33,7 +35,7 @@ const FORMATS = { instant: /^\d{4}-\d{2}-\d{2}T[\d:.]+(Z|[+-]\d{2}:\d{2})$/, dat
 
 describe('muestra de las entidades de una conexión', () => {
   it.each(ENTITIES)('%s: da registros con su clave, su versión y todos sus campos, del tipo que declara el catálogo', async (entity) => {
-    const [sample] = await readDataset(gateway, draftOf([entity]));
+    const [sample] = await readDataset(gateway, draftOf([entity]), PERU);
     if (EMPTY_IN_SEED.includes(entity)) expect(sample?.records).toEqual([]);
     else expect(sample?.records.length).toBeGreaterThan(0);
     for (const record of sample?.records ?? []) {
@@ -50,11 +52,17 @@ describe('muestra de las entidades de una conexión', () => {
     }
   });
 
+  it('los lugares, puertos y naves son del país del tenant; los tributos, de todos (G-730)', async () => {
+    const [places, taxes] = await readDataset(gateway, draftOf(['place', 'taxAffectationType']), { countryCode: 'CL' });
+    expect(places?.records.every((record) => record.countryCode === 'CL')).toBe(true);
+    expect(taxes?.records.length).toBeGreaterThan(0);
+  });
+
   it('con socios de negocio elegidos, lo que es de un socio es solo de ellos', async () => {
     const { items } = await gateway.listParties(DATASET_PARTIES);
     for (const party of items.slice(0, 5)) {
       const draft: ConnectionDraft = { ...draftOf(['businessPartner', 'site', 'fillingSite', 'externalReference']), onlySome: true, organizations: [{ id: party.id, name: party.legalName }] };
-      const [organizations, ...others] = await readDataset(gateway, draft);
+      const [organizations, ...others] = await readDataset(gateway, draft, PERU);
       expect(organizations?.records.map(({ id }) => id)).toEqual([party.id]);
       for (const { records } of others) for (const record of records) expect(record.partyId).toBe(party.id);
     }
@@ -64,7 +72,7 @@ describe('muestra de las entidades de una conexión', () => {
     for (const entity of ENTITIES) {
       const { role } = CATALOG[entity];
       if (role === null) continue;
-      const [sample] = await readDataset(gateway, draftOf([entity]));
+      const [sample] = await readDataset(gateway, draftOf([entity]), PERU);
       for (const { id, roleValidFrom } of sample?.records ?? []) {
         const party = await gateway.getParty(String(id));
         expect(party.roles.some((item) => item.isCurrent && item.roleTypeCode === role && item.validFrom === roleValidFrom), `${entity} ${String(id)}`).toBe(true);

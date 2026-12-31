@@ -1,5 +1,6 @@
 import type { Service } from '@mdm/contracts';
 import { formatCivilDate } from '@suite/ui';
+import { useCountryName } from '../../../../application/countries.ts';
 import type { ServiceCache } from '../../../../application/service-queries.ts';
 import { useServiceGateway } from '../../../../application/service-queries.ts';
 import { limaToday } from '../../../../domain/field-rules.ts';
@@ -26,14 +27,18 @@ const requirements = (error: unknown) => <RequirementsList error={error} />;
 
 /** Resumen de usos y tributación de la versión leída: lo que aprueba quien aprueba (§3.2 regla 3). */
 function ApprovalSummary({ service, catalogs }: { readonly service: Service; readonly catalogs: ServiceCatalogs }) {
+  const countryName = useCountryName();
   const date = service.validFrom ?? limaToday();
   return (
     <ul className="flex list-disc flex-col gap-1 ps-5">
       {service.usages.map((usage) => {
-        const treatment = usage.taxTreatments.find((item) => item.countryCode === 'PE' && item.validFrom <= date && (item.validTo === null || item.validTo >= date));
-        const affectation = treatment === undefined ? T.summaryNoTax : (catalogs.affectations.get(treatment.taxAffectationTypeCode)?.name ?? treatment.taxAffectationTypeCode);
-        const detraction = treatment === undefined || treatment.detractionCode === null ? '' : ` · ${catalogs.detractions.get(treatment.detractionCode)?.name ?? treatment.detractionCode}`;
-        return <li key={usage.kind}>{T.summaryUsage(USAGE_LABEL[usage.kind], `${affectation}${detraction}`)}</li>;
+        const current = usage.taxTreatments.filter((item) => item.validFrom <= date && (item.validTo === null || item.validTo >= date));
+        const taxes = current.map((item) => {
+          const affectation = catalogs.affectations.get(item.taxAffectationTypeCode)?.name ?? item.taxAffectationTypeCode;
+          const detraction = item.detractionCode === null ? '' : ` · ${catalogs.detractions.get(item.detractionCode)?.name ?? item.detractionCode}`;
+          return `${countryName(item.countryCode)}, ${affectation}${detraction}`;
+        });
+        return <li key={usage.kind}>{T.summaryUsage(USAGE_LABEL[usage.kind], taxes.join('; ') || T.summaryNoTax)}</li>;
       })}
     </ul>
   );

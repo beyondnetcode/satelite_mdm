@@ -111,6 +111,22 @@ describe('MockMdmGateway — catálogos tributarios (SC-16 a SC-25)', () => {
     expect(await failure(api.addServiceTaxTreatment(draft.id, usage.kind, treatment, draft.version))).toMatchObject({ status: 409, code: 'service.tax_treatment.affectation_inactive' });
   });
 
+  it('sin país, SC-03 y SC-04 devuelven los de todos; un servicio se activa con tributación de cualquier país (G-730, D-097)', async () => {
+    const store = new MdmMockStore();
+    const api = gateway({ store });
+    await api.createTaxAffectationType({ code: 'CL-19', countryCode: 'CL', officialCode: '19', name: 'Afecto a IVA' });
+    await api.activateTaxAffectationType({ countryCode: 'CL', code: 'CL-19' }, 1);
+    const all = await api.listTaxAffectationTypes({ countryCode: null, includeInactive: false });
+    expect(new Set(all.items.map((item) => item.countryCode))).toEqual(new Set(['PE', 'CL']));
+
+    const taxTreatments = [{ countryCode: 'CL', taxAffectationTypeCode: 'CL-19', detractionCode: null, validFrom: '2026-01-01', validTo: null }];
+    const base = { name: 'Flete en Chile', invoiceDescription: null, categoryCode: 'TRANSPORT', unitOfMeasureCode: 'TRIP', additionalDataProfileCode: null, isIntegratedLogisticsService: false, validFrom: '2026-01-01', validTo: null };
+    const created = await api.createService({ ...base, code: 'FLETE-CL', usages: [{ kind: 'SALE', requiredSupplierRoleTypeCode: null, taxTreatments }] });
+    await expect(api.requestServiceActivation(created.id, { comment: null }, created.version)).resolves.toMatchObject({ version: created.version + 1 });
+    const bare = await api.createService({ ...base, code: 'FLETE-SIN', usages: [{ kind: 'SALE', requiredSupplierRoleTypeCode: null, taxTreatments: [] }] });
+    expect(await failure(api.requestServiceActivation(bare.id, { comment: null }, bare.version))).toMatchObject({ code: 'service.activation.requirements_unmet' });
+  });
+
   it('escribir exige service.approve: la analista recibe 403', async () => {
     const analyst = gateway({ role: 'ANALISTA_DATOS_MAESTROS' });
     expect(await failure(analyst.createDetractionCode(DETRACTION))).toMatchObject({ status: 403, code: 'auth.forbidden' });

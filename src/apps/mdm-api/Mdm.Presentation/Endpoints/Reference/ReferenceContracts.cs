@@ -113,6 +113,9 @@ public sealed record CountryResponse : CountrySummaryResponse
 /// <summary>A cuánto equivale la unidad; el factor viaja como texto decimal, nunca en coma flotante.</summary>
 public sealed record UnitConversionResponse(string ReferenceUnEce20Code, string Factor);
 
+/// <summary>Código de la unidad en el catálogo tributario de un país; como mucho uno por país.</summary>
+public sealed record CountryTaxCodeResponse(string CountryCode, string Code);
+
 /// <summary>Unidad de medida publicada (<c>UnitOfMeasure</c> de API-MDM-004).</summary>
 public sealed record UnitOfMeasureResponse(
     string Code,
@@ -121,7 +124,7 @@ public sealed record UnitOfMeasureResponse(
     bool IsActive,
     long Version,
     string? UnEce20Code,
-    string? SunatCode,
+    IReadOnlyList<CountryTaxCodeResponse> TaxCodes,
     string? Dimension,
     string? MeasurementSystem,
     UnitConversionResponse? Conversion,
@@ -140,8 +143,8 @@ public sealed record UnitOfMeasureResponse(
             ? new UnitConversionResponse(reference, factor.ToString(FactorFormat, CultureInfo.InvariantCulture))
             : null;
         return new UnitOfMeasureResponse(
-            dto.Code, dto.Name, dto.Description, dto.IsActive, dto.Version, dto.UnEce20Code, dto.SunatCode, dto.Dimension,
-            dto.MeasurementSystem, conversion, dto.Audit.CreatedAt, dto.Audit.CreatedBy, dto.Audit.UpdatedAt, dto.Audit.UpdatedBy);
+            dto.Code, dto.Name, dto.Description, dto.IsActive, dto.Version, dto.UnEce20Code,
+            [.. dto.TaxCodes.Select(t => new CountryTaxCodeResponse(t.CountryCode, t.Code))], dto.Dimension, dto.MeasurementSystem, conversion, dto.Audit.CreatedAt, dto.Audit.CreatedBy, dto.Audit.UpdatedAt, dto.Audit.UpdatedBy);
     }
 }
 

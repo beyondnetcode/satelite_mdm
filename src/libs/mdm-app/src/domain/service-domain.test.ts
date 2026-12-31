@@ -126,15 +126,15 @@ describe('criterios fijos AND y dinámicos OR', () => {
 
 describe('formulario del alta', () => {
   it('exige código válido y al menos un uso; la detracción exige afectación', () => {
-    const draft = { ...emptyServiceDraft(), code: '-x', sale: false, purchase: false };
+    const draft = { ...emptyServiceDraft('PE'), code: '-x', sale: false, purchase: false };
     expect(validateServiceDraft(draft).map((issue) => issue.field)).toEqual(['code', 'name', 'categoryCode', 'unitOfMeasureCode', 'usages']);
-    const withDetraction = { ...emptyServiceDraft(), saleTax: { countryCode: 'PE', taxAffectationTypeCode: '', detractionCode: 'PE-027', validFrom: '' } };
+    const withDetraction = { ...emptyServiceDraft('PE'), saleTax: { countryCode: 'PE', taxAffectationTypeCode: '', detractionCode: 'PE-027', validFrom: '' } };
     expect(validateServiceDraft(withDetraction).some((issue) => issue.field === 'saleTax.taxAffectationTypeCode')).toBe(true);
   });
 
   it('traduce al cuerpo de S-02: el tratamiento toma el inicio del servicio y sin precio', () => {
     const request = toCreateRequest({
-      ...emptyServiceDraft(),
+      ...emptyServiceDraft('PE'),
       code: 'grua hora',
       name: 'Grúa',
       categoryCode: 'PORT_TERMINAL',
@@ -152,6 +152,6 @@ describe('formulario del alta', () => {
     // «Servicio integral logístico» viaja siempre como booleano: `false` por defecto; sin `packageCode`.
     expect(request.isIntegratedLogisticsService).toBe(false);
     expect(Object.keys(request)).not.toContain('packageCode');
-    expect(toCreateRequest({ ...emptyServiceDraft(), isIntegratedLogisticsService: true }).isIntegratedLogisticsService).toBe(true);
+    expect(toCreateRequest({ ...emptyServiceDraft('PE'), isIntegratedLogisticsService: true }).isIntegratedLogisticsService).toBe(true);
   });
 });

@@ -176,15 +176,11 @@ export function admitSupplierRole(context: MockContext, code: string | null): vo
   if (code !== null && context.store.roleTypes.get(code)?.isActive !== true) conflict('service.usage.supplier_role_type_inactive');
 }
 
-/** ¿Tiene el uso un tratamiento de `PE` vigente en la fecha? */
-export function hasPeruTreatmentOn(usage: { readonly taxTreatments: readonly TaxTreatmentRecord[] }, date: string): boolean {
-  return usage.taxTreatments.some((item) => item.countryCode === 'PE' && isWithin(item.validFrom, item.validTo, date));
+/** ¿Tiene el uso un tratamiento vigente en la fecha, de cualquier país? */
+export function hasTreatmentOn(usage: { readonly taxTreatments: readonly TaxTreatmentRecord[] }, date: string): boolean {
+  return usage.taxTreatments.some((item) => isWithin(item.validFrom, item.validTo, date));
 }
 
-/**
- * `INV-SRV-03` (§3.2 regla 4): nombre; categoría y unidad activas; `validFrom`; un uso `Open` y, por cada uno, un
- * tratamiento de `PE` vigente en `validFrom` (supuesto `SU-API-SRV-09`); ningún código tributario desactivado.
- */
 /** ¿Usa el tratamiento, desde la fecha, una afectación o una detracción desactivada? */
 function usesInactiveCode(context: MockContext, item: TaxTreatmentRecord, date: string): boolean {
   if (item.validTo !== null && item.validTo < date) return false;
@@ -203,12 +199,16 @@ function descriptiveRequirements(context: MockContext, service: ServiceRecord): 
   return requirements;
 }
 
+/**
+ * `INV-SRV-03` (§3.2 regla 4): nombre; categoría y unidad activas; `validFrom`; un uso `Open` y, por cada uno, un
+ * tratamiento vigente en `validFrom`, del país que sea (D-097); ningún código tributario desactivado.
+ */
 export function unmetRequirements(context: MockContext, service: ServiceRecord): { readonly requirements: ActivationRequirement[]; readonly kinds: UsageKind[] } {
   const requirements = descriptiveRequirements(context, service);
   const open = service.usages.filter((usage) => usage.status === 'Open');
   if (open.length === 0) requirements.push('no_open_usage');
   const date = service.validFrom ?? context.clock.today();
-  const kinds = open.filter((usage) => !hasPeruTreatmentOn(usage, date)).map((usage) => usage.kind);
+  const kinds = open.filter((usage) => !hasTreatmentOn(usage, date)).map((usage) => usage.kind);
   if (kinds.length > 0) requirements.push('usage_tax_treatment_missing');
   if (service.usages.some((usage) => usage.taxTreatments.some((item) => usesInactiveCode(context, item, date)))) requirements.push('tax_code_inactive');
   return { requirements, kinds };

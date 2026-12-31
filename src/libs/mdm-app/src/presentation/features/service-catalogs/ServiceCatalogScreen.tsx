@@ -52,9 +52,11 @@ function menuSelector(kind: ServiceCatalogKind, code: string): string {
   return `[data-service-catalog-menu="${kind}:${code}"] button[aria-haspopup="menu"]`;
 }
 
-/** Los códigos UN/ECE y SUNAT de una unidad; `null` en una categoría. */
-function unitCodes(item: ServiceCatalogItem): { readonly unEce20Code: string | null; readonly sunatCode: string | null } | null {
-  return 'unEce20Code' in item ? { unEce20Code: item.unEce20Code, sunatCode: item.sunatCode } : null;
+/** El código UN/ECE de una unidad y los tributarios de cada país («PE ZZ, CL 06»); `null` en una categoría. */
+function unitCodes(item: ServiceCatalogItem): { readonly unEce20Code: string; readonly taxCodes: string } | null {
+  if (!('unEce20Code' in item)) return null;
+  const taxCodes = item.taxCodes.map((tax) => `${tax.countryCode} ${tax.code}`).join(', ');
+  return { unEce20Code: item.unEce20Code ?? C.noCode, taxCodes: taxCodes || C.noCode };
 }
 
 /** «0,45359237 kg · Imperial»: a cuánto equivale la unidad y de qué sistema es (D-068); `null` en una categoría. */
@@ -103,7 +105,7 @@ interface ListProps<T> extends RowProps<T> {
 }
 
 /**
- * Lista sobre `CollectionView` (G-1578): código, nombre, en la unidad sus códigos UN/ECE y SUNAT, y estado; columnas
+ * Lista sobre `CollectionView` (G-1578): código, nombre, en la unidad su código UN/ECE y los tributarios, y estado; columnas
  * elegibles por usuario. En `medium` se ocultan por omisión los códigos de la unidad.
  */
 function ServiceCatalogTable<T extends ServiceCatalogItem>({
@@ -123,8 +125,8 @@ function ServiceCatalogTable<T extends ServiceCatalogItem>({
     ...(units
       ? [
           { id: 'equivalence', label: COLUMNS.equivalence, cellClassName: 'whitespace-nowrap', render: (item: T) => unitEquivalence(item) },
-          { id: 'unEce20Code', label: COLUMNS.unEce20Code, cellClassName: 'whitespace-nowrap', render: (item: T) => unitCodes(item)?.unEce20Code ?? C.noCode },
-          { id: 'sunatCode', label: COLUMNS.sunatCode, cellClassName: 'whitespace-nowrap', render: (item: T) => unitCodes(item)?.sunatCode ?? C.noCode },
+          { id: 'unEce20Code', label: COLUMNS.unEce20Code, cellClassName: 'whitespace-nowrap', render: (item: T) => unitCodes(item)?.unEce20Code },
+          { id: 'taxCodes', label: COLUMNS.taxCodes, render: (item: T) => unitCodes(item)?.taxCodes },
         ]
       : []),
     { id: 'status', label: COLUMNS.status, primary: true, cellClassName: 'py-2', render: (item) => <ServiceCatalogStatusTag isActive={item.isActive} /> },
@@ -132,7 +134,7 @@ function ServiceCatalogTable<T extends ServiceCatalogItem>({
   const preference = useCollectionViewPreference({
     storageKey: viewPreferenceKey(`mdm.catalogo-servicios.${kind}`, session.userId),
     columns,
-    defaultHidden: full ? [] : ['unEce20Code', 'sunatCode'],
+    defaultHidden: full ? [] : ['unEce20Code', 'taxCodes'],
   });
   return (
     <CollectionView
@@ -163,7 +165,7 @@ function ServiceCatalogCards<T extends ServiceCatalogItem>({ items, kind, texts,
               </span>
               {codes !== null && (
                 <span className="text-body-medium text-on-surface-variant">
-                  {`${COLUMNS.equivalence} ${unitEquivalence(item) ?? STATE.noEquivalence} · ${COLUMNS.unEce20Code} ${codes.unEce20Code ?? C.noCode} · ${COLUMNS.sunatCode} ${codes.sunatCode ?? C.noCode}`}
+                  {`${COLUMNS.equivalence} ${unitEquivalence(item) ?? STATE.noEquivalence} · ${COLUMNS.unEce20Code} ${codes.unEce20Code} · ${COLUMNS.taxCodes} ${codes.taxCodes}`}
                 </span>
               )}
               <ServiceCatalogStatusTag isActive={item.isActive} />
@@ -218,8 +220,8 @@ function ServiceCatalogDetails({ item, kind, onClose }: { readonly item: Service
       ? []
       : [
           { label: COLUMNS.equivalence, value: unitEquivalence(item) ?? STATE.noEquivalence },
-          { label: COLUMNS.unEce20Code, value: codes.unEce20Code ?? C.noCode },
-          { label: COLUMNS.sunatCode, value: codes.sunatCode ?? C.noCode },
+          { label: COLUMNS.unEce20Code, value: codes.unEce20Code },
+          { label: COLUMNS.taxCodes, value: codes.taxCodes },
         ]),
     { label: COLUMNS.status, value: item.isActive ? STATE.active : STATE.inactive },
   ];

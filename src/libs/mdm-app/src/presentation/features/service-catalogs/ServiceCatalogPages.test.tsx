@@ -226,11 +226,11 @@ describe('P-SRV-04 Categorías de servicio: mantenimiento', () => {
 });
 
 describe('P-SRV-05 Unidades de medida', () => {
-  it('muestra los códigos UN/ECE y SUNAT, con «Sin código» si falta', async () => {
+  it('muestra el código UN/ECE y los tributarios de cada país, con «Sin código» si falta', async () => {
     await openUnits();
-    expect(within(screen.getByRole('table', { name: /^Unidades de medida/ })).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'Equivale a', 'UN/ECE', 'SUNAT', 'Estado', 'Acciones']);
+    expect(within(screen.getByRole('table', { name: /^Unidades de medida/ })).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'Equivale a', 'UN/ECE', 'Tributario', 'Estado', 'Acciones']);
     expect(within(unitRow('SERVICE')).getByText('E48')).toBeInTheDocument();
-    expect(within(unitRow('SERVICE')).getByText('ZZ')).toBeInTheDocument();
+    expect(within(unitRow('SERVICE')).getByText('PE ZZ')).toBeInTheDocument();
     expect(within(unitRow('CONTAINER')).getAllByText('Sin código')).toHaveLength(2);
     expect(within(unitRow('CONTAINER')).getByText('No se convierte')).toBeInTheDocument();
     // D-068: la unidad dice a cuánto equivale y de qué sistema es, sin suponer un país.
@@ -254,6 +254,20 @@ describe('P-SRV-05 Unidades de medida', () => {
     expect(await screen.findByText(/Unidad KILOGRAMO creada/)).toBeInTheDocument();
     await waitFor(() => expect(within(unitRow('KILOGRAMO')).getByText('KGM')).toBeInTheDocument());
     expect(within(unitRow('KILOGRAMO')).getByText('Inactiva')).toBeInTheDocument();
+  });
+
+  it('la unidad lleva un código tributario por país: la fila nueva nace con el del tenant y no se repite (G-730)', async () => {
+    const { user } = await openUnits({ role: OWNER, tenantRegion: { countryCode: 'CL' } });
+    await user.click(within(unitRow('SERVICE')).getByRole('button', { name: 'SERVICE' }));
+    const dialog = await screen.findByRole('dialog', { name: /Servicio/ });
+    expect(within(dialog).getByRole('textbox', { name: 'Código tributario 1 (obligatorio)' })).toHaveValue('ZZ');
+    await user.click(within(dialog).getByRole('button', { name: 'Añadir país' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    const code = within(dialog).getByRole('textbox', { name: 'Código tributario 2 (obligatorio)' });
+    await waitFor(() => expect(code).toHaveAccessibleDescription(/Indica el código tributario/));
+    await user.type(code, 'uf');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(within(unitRow('SERVICE')).getByText('CL UF, PE ZZ')).toBeInTheDocument());
   });
 
   it('la analista crea unidades (D-996); el consultor ve «Nueva unidad» bloqueada con su motivo y abre los detalles', async () => {

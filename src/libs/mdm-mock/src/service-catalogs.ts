@@ -31,11 +31,11 @@ export const SERVICE_CATEGORIES: readonly ServiceCatalogEntry[] = [
   entry('INSURANCE', 'Seguros', false, 'Desactivada: los seguros se contratan fuera del maestro.'),
 ];
 
-/** `[UN/ECE Rec. 20, SUNAT catálogo 03]`. */
+/** `[UN/ECE Rec. 20, SUNAT catálogo 03]`: el segundo es el código tributario de Perú, el único país con catálogo verificado. */
 type UnitCodes = readonly [string | null, string | null];
 
 function unit(code: string, name: string, [unEce20Code, sunatCode]: UnitCodes, measure: UnitMeasure): UnitOfMeasure {
-  return { ...entry(code, name), unEce20Code, sunatCode, ...measure };
+  return { ...entry(code, name), unEce20Code, taxCodes: sunatCode === null ? [] : [{ countryCode: 'PE', code: sunatCode }], ...measure };
 }
 
 /** Lo que vale una unidad en la de referencia de su magnitud (D-068): `KGM`, `MTR`, `MTQ` o `SEC`. */

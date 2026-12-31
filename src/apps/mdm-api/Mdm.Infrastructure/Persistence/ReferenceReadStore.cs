@@ -69,6 +69,7 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
     public async Task<IReadOnlyList<UnitOfMeasureDto>> ListUnitsOfMeasureAsync(bool includeInactive, CancellationToken ct)
     {
         var rows = await dbContext.UnitsOfMeasure.AsNoTracking()
+            .Include(u => u.TaxCodes)
             .Where(u => includeInactive || u.IsActive)
             .OrderBy(u => u.Code)
             .ToListAsync(ct)
@@ -105,7 +106,7 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
         row.IsActive,
         row.Version,
         row.UnEce20Code,
-        row.SunatCode,
+        [.. row.TaxCodes.OrderBy(t => t.CountryCode, StringComparer.Ordinal).Select(t => new CountryTaxCodeDto(t.CountryCode, t.Code))],
         ReferenceNames.Of<UnitDimension>(row.DimensionId),
         ReferenceNames.Of<MeasurementSystem>(row.MeasurementSystemId),
         row.ReferenceUnEce20Code,

@@ -1,4 +1,3 @@
-import { DEFAULT_COUNTRY } from '../domain/service-form.ts';
 import { queryOptions } from '@tanstack/react-query';
 import { EMPTY_PLACE_QUERY, MAX_PAGE_SIZE, type MdmGateway, type PartyQuery, type PartySummary } from '@mdm/contracts';
 import { CATALOG, type Entity } from '../domain/connection-catalog.ts';
@@ -22,8 +21,6 @@ export const DATASET_PARTIES: PartyQuery = {
 const SAMPLE_SIZE = 3;
 /** Cuántas organizaciones se miran a la vez para encontrar registros suyos. */
 const PARTY_BATCH = 10;
-/** Las búsquedas de MDM piden al menos un filtro (ADR-0283): la muestra de lugares, puertos, naves y tributos es la de este país. */
-const SAMPLE_COUNTRY = DEFAULT_COUNTRY;
 
 interface Versioned {
   readonly version: number;
@@ -31,7 +28,8 @@ interface Versioned {
 type Items<T> = Promise<{ readonly items: readonly T[] }>;
 /** `size`: cuántos registros se leen de cada lista. */
 type PartySource = (gateway: MdmGateway, party: PartySummary, size: number) => Promise<readonly SourceRecord[]>;
-type CatalogSource = (gateway: MdmGateway, size: number) => Promise<readonly SourceRecord[]>;
+/** `countryCode`: las búsquedas de MDM piden al menos un filtro (ADR-0283), así que la muestra de lugares, puertos y naves es la de un país. */
+type CatalogSource = (gateway: MdmGateway, size: number, countryCode: string) => Promise<readonly SourceRecord[]>;
 
 const record = (id: string, version: number, values: object): SourceRecord => ({ id, version, values });
 const byId = (item: Versioned & { readonly id: string }): SourceRecord => record(item.id, item.version, item);
@@ -95,10 +93,10 @@ const CATALOG_SOURCES: Readonly<Partial<Record<Entity, CatalogSource>>> = {
       const country = await gateway.getCountry(alpha2);
       return record(country.placeId, country.version, country);
     }),
-  place: (gateway, size) => firstOf(gateway.searchPlaces({ ...EMPTY_PLACE_QUERY, countryCode: SAMPLE_COUNTRY, pageSize: size }), size, async ({ id }) => byId(await gateway.getPlace(id))),
-  port: (gateway, size) =>
+  place: (gateway, size, countryCode) => firstOf(gateway.searchPlaces({ ...EMPTY_PLACE_QUERY, countryCode, pageSize: size }), size, async ({ id }) => byId(await gateway.getPlace(id))),
+  port: (gateway, size, countryCode) =>
     firstOf(
-      gateway.searchTradeLocations({ countryCode: SAMPLE_COUNTRY, unLocode: null, name: null, functions: [], uneceStatus: null, usableInTradeDocuments: null, origin: null, includeSites: false, asOf: null, ...firstPage(size) }), size,
+      gateway.searchTradeLocations({ countryCode, unLocode: null, name: null, functions: [], uneceStatus: null, usableInTradeDocuments: null, origin: null, includeSites: false, asOf: null, ...firstPage(size) }), size,
       byId,
     ),
   correspondence: (gateway, size) => firstOf(gateway.listCorrespondences({ scheme: null, value: null, kind: null, currentOnly: false, page: 1, pageSize: size }), size, byId),
@@ -118,8 +116,8 @@ const CATALOG_SOURCES: Readonly<Partial<Record<Entity, CatalogSource>>> = {
   shipmentType: (gateway, size) => firstOf(gateway.listShipmentTypes(ALL), size, byCode),
   portInstitution: (gateway, size) =>
     firstOf(gateway.listPortInstitutions({ search: null, unLocode: null, institutionPartyId: null, status: 'active', ...firstPage(size) }), size, async ({ code }) => byCode(await gateway.getPortInstitution(code))),
-  vessel: (gateway, size) =>
-    firstOf(gateway.listVessels({ search: null, imoNumber: null, shippingLinePartyId: null, flagCountryCode: SAMPLE_COUNTRY, shippingLineEligibility: null, status: 'active', ...firstPage(size) }), size, async ({ vesselId }) => {
+  vessel: (gateway, size, countryCode) =>
+    firstOf(gateway.listVessels({ search: null, imoNumber: null, shippingLinePartyId: null, flagCountryCode: countryCode, shippingLineEligibility: null, status: 'active', ...firstPage(size) }), size, async ({ vesselId }) => {
       const vessel = await gateway.getVessel(vesselId);
       return record(vesselId, vessel.version, vessel);
     }),
@@ -155,8 +153,8 @@ const CATALOG_SOURCES: Readonly<Partial<Record<Entity, CatalogSource>>> = {
     ),
   serviceCategory: (gateway, size) => firstOf(gateway.listServiceCategories(ALL), size, byCode),
   unitOfMeasure: (gateway, size) => firstOf(gateway.listUnitsOfMeasure(ALL), size, byCode),
-  taxAffectationType: (gateway, size) => firstOf(gateway.listTaxAffectationTypes({ ...ALL, countryCode: SAMPLE_COUNTRY }), size, byCountryCode),
-  detractionCode: (gateway, size) => firstOf(gateway.listDetractionCodes({ ...ALL, countryCode: SAMPLE_COUNTRY }), size, byCountryCode),
+  taxAffectationType: (gateway, size) => firstOf(gateway.listTaxAffectationTypes({ ...ALL, countryCode: null }), size, byCountryCode),
+  detractionCode: (gateway, size) => firstOf(gateway.listDetractionCodes({ ...ALL, countryCode: null }), size, byCountryCode),
   additionalDataProfile: (gateway, size) => firstOf(gateway.listAdditionalDataProfiles(ALL), size, byCode),
 
   roleType: (gateway, size) => firstOf(gateway.listRoleTypes({ ...ALL, partyType: null }), size, byCode),
@@ -207,17 +205,23 @@ async function visibleParties(gateway: MdmGateway, draft: ConnectionDraft, roleT
   return draft.onlySome ? items.filter(({ id }) => chosen.has(id)) : items;
 }
 
+export interface SampleOptions {
+  /** País de los lugares, puertos y naves de la muestra: el del tenant. */
+  readonly countryCode: string;
+  readonly size?: number;
+}
+
 /**
  * La muestra de cada entidad visible, leída de MDM con la sesión de quien prueba: el servidor la acota a su tenant, como cualquier lectura.
  * `size` dice cuántos registros de cada una; por omisión, los de una prueba. Sin tope (`Infinity`), de cada lista se lee su página mayor.
  */
-export async function readDataset(gateway: MdmGateway, draft: ConnectionDraft, size = SAMPLE_SIZE): Promise<readonly EntitySample[]> {
+export async function readDataset(gateway: MdmGateway, draft: ConnectionDraft, { countryCode, size = SAMPLE_SIZE }: SampleOptions): Promise<readonly EntitySample[]> {
   const partners = visibleParties(gateway, draft);
   const recordsOf = async (entity: Entity): Promise<readonly SourceRecord[]> => {
     const { role } = CATALOG[entity];
     if (role !== null) return fromParties(gateway, { parties: await visibleParties(gateway, draft, role), size }, roleSource(role));
     const partySource = PARTY_SOURCES[entity];
-    return partySource === undefined ? ((await CATALOG_SOURCES[entity]?.(gateway, Math.min(size, MAX_PAGE_SIZE))) ?? []) : fromParties(gateway, { parties: await partners, size }, partySource);
+    return partySource === undefined ? ((await CATALOG_SOURCES[entity]?.(gateway, Math.min(size, MAX_PAGE_SIZE), countryCode)) ?? []) : fromParties(gateway, { parties: await partners, size }, partySource);
   };
   return Promise.all(
     draft.datasets.map(async (dataset) => {
@@ -232,10 +236,10 @@ export async function readDataset(gateway: MdmGateway, draft: ConnectionDraft, s
  * La muestra de una entidad con todos sus campos, para la vista previa: al elegir o quitar un campo no hay que volver a leer. Mientras no
  * se haya elegido ningún socio de negocio, enseña los del tenant.
  */
-export function sampleQuery(gateway: MdmGateway, role: string, draft: ConnectionDraft, entity: Entity) {
+export function sampleQuery(gateway: MdmGateway, { role, countryCode }: { readonly role: string; readonly countryCode: string }, draft: ConnectionDraft, entity: Entity) {
   const onlySome = draft.onlySome && draft.organizations.length > 0;
   return queryOptions({
-    queryKey: ['mdm', role, 'connection-sample', entity, onlySome ? draft.organizations.map(({ id }) => id) : null],
-    queryFn: async () => (await readDataset(gateway, { ...draft, onlySome, datasets: [{ entity, allFields: true, fields: [] }] }))[0]?.records ?? [],
+    queryKey: ['mdm', role, 'connection-sample', countryCode, entity, onlySome ? draft.organizations.map(({ id }) => id) : null],
+    queryFn: async () => (await readDataset(gateway, { ...draft, onlySome, datasets: [{ entity, allFields: true, fields: [] }] }, { countryCode }))[0]?.records ?? [],
   });
 }

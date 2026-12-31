@@ -12,7 +12,7 @@ export const SERVICE_SECTION_HELP = localized<Readonly<Record<ServiceTab, Sectio
     usos: {
       intro: 'Si el servicio se vende (a clientes), se compra (a proveedores) o ambas cosas, y cómo tributa en cada caso.',
       details: [
-        'La tributación de Perú usa los catálogos de SUNAT: tipo de afectación del IGV y, si corresponde, código de detracción.',
+        'Cada país tributa con su propio catálogo: tipo de afectación y, donde existe, código de detracción. Los de Perú son los de SUNAT.',
         'Un uso se puede bloquear sin tocar el otro; por ejemplo, dejar de comprar un servicio que se sigue vendiendo.',
       ],
     },
@@ -40,7 +40,7 @@ export const SERVICE_SECTION_HELP = localized<Readonly<Record<ServiceTab, Sectio
     usos: {
       intro: 'Whether the service is sold (to customers), purchased (from suppliers) or both, and how it is taxed in each case.',
       details: [
-        'Peru taxes use the SUNAT catalogs: IGV treatment type and, where applicable, detraction code.',
+        'Each country is taxed with its own catalog: tax category and, where it exists, detraction code. The ones for Peru are SUNAT’s.',
         'One usage can be blocked without touching the other; for example, to stop purchasing a service that is still sold.',
       ],
     },
