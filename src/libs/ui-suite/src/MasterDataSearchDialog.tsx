@@ -215,7 +215,7 @@ function Body({ compact, label, options, chosen, onClose, onSelect, onTextChange
                 {columns.map((column) => (
                   <td key={column.id} role="gridcell" className="min-h-12 px-4 py-3 text-body-medium">
                     <CellValue value={valueOf(option, column.id)} query={text} />
-                    {column.id === NAME_COLUMN && option.id === chosen && <span className="sr-only"> (elegida)</span>}
+                    {column.id === NAME_COLUMN && option.id === chosen && <span className="sr-only"> {UI_TEXTS.chosenMark}</span>}
                   </td>
                 ))}
               </tr>

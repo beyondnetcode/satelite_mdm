@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './Button.tsx';
+import { DateField } from './DateField.tsx';
 import { SelectField, TextAreaField, TextField } from './Fields.tsx';
+import { resetLocaleForTesting } from './i18n.tsx';
 import { ModalDialog } from './ModalDialog.tsx';
+import { EmptyCell } from './patterns/DataTable.tsx';
 import { SnackbarProvider, useSnackbar } from './Snackbar.tsx';
 
 describe('Button en estado pending', () => {
@@ -60,6 +63,25 @@ describe('Etiqueta de campo obligatorio', () => {
     expect(screen.queryByText('*')).not.toBeInTheDocument();
     expect(screen.getByText('Usuario (obligatorio)')).toBeVisible();
     expect(screen.getByText('Inquilino (obligatorio)')).toBeVisible();
+  });
+
+  it('sigue al idioma elegido, como la marca de la celda sin dato y el formato de la fecha (G-727)', () => {
+    resetLocaleForTesting('en');
+    try {
+      render(
+        <>
+          <TextField label="User" required />
+          <DateField label="Date" required />
+          <EmptyCell />
+        </>,
+      );
+      expect(screen.getByRole('textbox', { name: 'User (required)' })).toBeRequired();
+      expect(screen.getByRole('textbox', { name: 'Date (required)' })).toHaveAttribute('placeholder', 'dd/mm/yyyy');
+      expect(screen.getByText('No data')).toBeInTheDocument();
+      expect(screen.queryByText(/obligatorio|Sin dato/)).not.toBeInTheDocument();
+    } finally {
+      resetLocaleForTesting();
+    }
   });
 
   it('TextField acepta `invalid` sin mensaje propio: aria-invalid y la descripción que se le pase', () => {

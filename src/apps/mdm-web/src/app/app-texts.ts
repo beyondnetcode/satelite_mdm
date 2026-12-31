@@ -67,6 +67,8 @@ const REASONS_EN: Readonly<Record<string, string>> = {
 
 export const ACCESS_ROUTE_TEXTS = localized({
   es: {
+    noSignInTitle: 'Acceso no disponible',
+    noSignInText: 'Este despliegue de MDM aún no tiene inicio de sesión: llegará con la identidad de la suite (UMS).',
     unavailableTitle: 'MDM no está disponible',
     unavailableText: 'No pudimos leer tu sesión de la suite. Vuelve a intentarlo en unos minutos.',
     closedTitle: 'Cerraste sesión en MDM',
@@ -76,6 +78,8 @@ export const ACCESS_ROUTE_TEXTS = localized({
     defaultReason: 'El acceso no se completó. Entra de nuevo desde el lanzador de la suite.',
   },
   en: {
+    noSignInTitle: 'Sign-in not available',
+    noSignInText: 'This MDM deployment has no sign-in yet: it will come with the suite identity (UMS).',
     unavailableTitle: 'MDM is not available',
     unavailableText: 'We could not read your suite session. Try again in a few minutes.',
     closedTitle: 'You signed out of MDM',

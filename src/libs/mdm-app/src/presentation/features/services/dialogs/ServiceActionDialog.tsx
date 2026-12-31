@@ -96,7 +96,7 @@ export function ServiceActionDialog({ title, confirmLabel, tone, children, note,
       {note !== undefined && (
         <TextAreaField
           fieldId={noteId}
-          label={note.required ? `${note.label} (obligatorio)` : note.label}
+          label={note.label}
           required={note.required}
           max={NOTE_MAX}
           currentValue={noteValue}

@@ -35,17 +35,17 @@ const CONTROL =
   "read-only-field:hover:border-outline read-only-field:focus:border read-only-field:focus:border-outline";
 
 /**
- * Marca de campo obligatorio de la suite (UI-SIL-001 §4.5): texto visible «(obligatorio)» en la etiqueta, además de
+ * Marca de campo obligatorio de la suite (UI-SIL-001 §4.5): texto visible «(obligatorio)» en la etiqueta, en el idioma elegido, además de
  * `required`. No depende del color ni de un asterisco (WCAG 1.4.1 y 3.3.2). La usan todos los campos. Con `className`
  * (p. ej. `@2xl:sr-only`) queda solo para lectores cuando el encabezado de la columna ya lo marca (celda de tabla).
  */
 export function RequiredMark({ required, className }: { readonly required?: boolean | undefined; readonly className?: string | undefined }) {
   if (required !== true) return null;
-  if (className === undefined) return <> (obligatorio)</>;
+  if (className === undefined) return <> {UI_TEXTS.requiredMark}</>;
   return (
     <>
       {" "}
-      <span className={className}>(obligatorio)</span>
+      <span className={className}>{UI_TEXTS.requiredMark}</span>
     </>
   );
 }
