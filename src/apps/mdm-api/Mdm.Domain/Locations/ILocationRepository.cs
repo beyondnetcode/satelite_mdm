@@ -1,3 +1,5 @@
+using Mdm.Domain.ExternalSystems;
+
 namespace Mdm.Domain.Locations;
 
 /// <summary>Puerto de persistencia de las ubicaciones. Solo ve las del tenant de la petición (ADR-0010).</summary>
@@ -11,6 +13,9 @@ public interface ILocationRepository
 
     /// <summary>¿Algún identificador igual del tenant coincide con esas fechas?</summary>
     Task<bool> IdentifierExistsAsync(LocationIdentifierKey key, Validity validity, CancellationToken cancellationToken = default);
+
+    /// <summary>En qué estado está ese sistema del catálogo del tenant; nulo si no existe.</summary>
+    Task<ExternalSystemState?> FindExternalSystemAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>Esa ubicación y las que la contienen, de dentro afuera; vacío si no existe.</summary>
     Task<IReadOnlyList<Guid>> ChainOfAsync(Guid id, CancellationToken cancellationToken = default);

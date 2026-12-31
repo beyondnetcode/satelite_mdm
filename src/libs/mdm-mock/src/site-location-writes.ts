@@ -325,6 +325,14 @@ function overlaps(a: Pick<LocationIdentifierRecord, 'validFrom' | 'validTo'>, b:
   return (a.validTo === null || a.validTo >= b.validFrom) && (b.validTo === null || b.validTo >= a.validFrom);
 }
 
+/** El código `ERP` es de un sistema del catálogo, activo y que admite referencias (0.4.0, G-751). */
+function checkExternalSystem(context: MockContext, id: string): void {
+  const system = [...context.store.externalSystems.values()].find((item) => item.id === id);
+  if (system === undefined) unprocessable('external_reference.system_unknown');
+  if (!system.isActive) unprocessable('external_reference.system_inactive');
+  if (!system.acceptsReferences) unprocessable('external_reference.system_not_referenceable');
+}
+
 /** LO-07: el mismo código no vale para dos ubicaciones a la vez. */
 export function addIdentifier(context: MockContext, locationId: string, request: AddLocationIdentifierRequest, ifMatch: number): CreatedResponse {
   const value = checkIdentifier(request);
@@ -332,6 +340,7 @@ export function addIdentifier(context: MockContext, locationId: string, request:
   const validTo = optionalDate('validTo', request.validTo);
   requireOrderedValidity(validFrom, validTo);
   const record = editable(context, locationId, ifMatch);
+  if (request.externalSystemId !== null) checkExternalSystem(context, request.externalSystemId);
   const added: LocationIdentifierRecord = { identifierId: context.store.newId(), scheme: request.scheme, value, externalSystemId: request.externalSystemId, validFrom, validTo };
   const taken = [...context.store.siteLocations.values()]
     .flatMap((item) => item.identifiers)

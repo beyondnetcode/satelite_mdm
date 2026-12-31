@@ -156,6 +156,9 @@ const SERVED: Readonly<Record<string, unknown>> = {
     ancestors: [ref(COUNTRY_ID, 0, 'Perú', null), ref(DEPARTMENT_ID, 1, 'Lima', '15'), ref(PROVINCE_ID, 2, 'Lima', '1501')],
   },
   '/api/mdm/catalogs/party-role-types': { items: [ROLE_TYPE] },
+  '/api/mdm/catalogs/external-systems': {
+    items: [{ ...AUDIT, id: '0196f000-0000-7000-8000-000000000016', code: 'SAP', name: 'SAP de la API', description: null, origin: 'GROUP', acceptsReferences: true, instances: [], objectTypes: [{ code: 'PLANT', name: 'Centro', isActive: true, appliesTo: ['PARTY'] }], isActive: true, version: 1 }],
+  },
   '/api/mdm/catalogs/identifier-schemes': { items: [] },
   '/api/mdm/catalogs/party-classification-schemes': { items: [] },
   '/api/mdm/catalogs/establishment-kinds': { items: [{ code: 'OFFICE', name: 'Oficina', isSupported: true, isActive: true }] },
@@ -248,6 +251,14 @@ describe('socios de negocio con mdm-api', () => {
     renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/role-types' });
     expect(await screen.findByText('Empresa del grupo (API)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Nuevo tipo/ })).not.toBeInTheDocument();
+  });
+
+  it('los sistemas externos salen de la API y se mantienen, sin las unidades que los usan', async () => {
+    const { user } = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/external-systems' });
+    expect(await screen.findByText('SAP de la API')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /SAP de la API/ }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar', 'Desactivar']);
+    expect(unserved()).toEqual([]);
   });
 
   it('las demás áreas siguen en el simulador: no llaman a la API', async () => {

@@ -2,6 +2,7 @@ using Doukast.Tenancy.Projection;
 using Mdm.Presentation.Bootstrapping;
 using Mdm.Presentation.Endpoints.Geography;
 using Mdm.Presentation.Endpoints.Health;
+using Mdm.Presentation.Endpoints.ExternalSystems;
 using Mdm.Presentation.Endpoints.Locations;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Endpoints.Reference;
@@ -35,6 +36,7 @@ app.MapSuccessionEndpoints();
 app.MapPostalZoneEndpoints();
 app.MapPartyEndpoints();
 app.MapLocationEndpoints();
+app.MapExternalSystemEndpoints();
 app.MapSuiteTenantEndpoints();
 app.MapEventRepublicationEndpoints();
 

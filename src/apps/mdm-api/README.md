@@ -114,6 +114,7 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `GeoImports:WorkerEnabled` | Procesar las importaciones en segundo plano en este proceso | `true` |
 | `GeoSuccessions:WorkerEnabled` | Aplicar en este proceso las sucesiones aprobadas cuya fecha llegó | `true` |
 | `Authorization:Scopes:GeographyMaintain` / `GeographyApprove` | Subir una importación / decidirla y aprobarla | Además, el tenant interno |
+| `Authorization:Scopes:CatalogAdmin` | Mantener los sistemas externos | `mdm_gestionar_catalogos_de_partes.manage`, el que UMS ya emite ([D-106](../../../DECISIONS.md#decisiones-locales)) |
 | `Authorization:Scopes:EventsRepublish` | Volver a publicar los eventos | El mismo valor que `GeographyApprove` ([D-096](../../../DECISIONS.md#decisiones-locales)). Además, el tenant interno |
 | Paquete `Doukast.Tenancy.Projection` | Proyección del tenant de SSM | Se restaura de `../satelite_ssm/artifacts/nuget` (`dotnet pack` en ese satélite) hasta publicarse en un feed ([G-697](../../../GAPS.md)) |
 
@@ -125,7 +126,7 @@ SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una co
 - Una petición cuyo tenant no está activo o en prueba, o no tiene MDM contratado, recibe `403` con `code: tenant-not-operative`. El guardia va después de la autenticación.
 - Solo el consumidor escribe la proyección. El `DbContext` rechaza esa escritura desde una petición.
 - La migración `ProyeccionDelTenantDeSsm` deja una fila provisional `PENDING` por cada tenant que ya tenía datos; no opera hasta el primer estado de SSM.
-- Cuando SSM pide borrar los datos de un tenant (`dataResetAt`: empieza de cero o se elimina), `SqlServerTenantDataEraser` borra sus socios, sus ubicaciones y las revisiones de estas, en la misma transacción que la proyección. Si se elimina, borra todo. Si empieza de cero, borra lo creado hasta `dataResetAt` y conserva lo posterior. Los asientos de `AuditEntries` se conservan (ADR-0016) y los datos de la plataforma no se tocan. El vínculo con la empresa del tenant se borra junto con su socio de negocio; si el socio se conserva, el vínculo también. Necesita la migración `BorradoDeDatosDelTenant`.
+- Cuando SSM pide borrar los datos de un tenant (`dataResetAt`: empieza de cero o se elimina), `SqlServerTenantDataEraser` borra sus socios, sus ubicaciones, su catálogo de sistemas externos y las revisiones de estas, en la misma transacción que la proyección. Si se elimina, borra todo. Si empieza de cero, borra lo creado hasta `dataResetAt` y conserva lo posterior. Los asientos de `AuditEntries` se conservan (ADR-0016) y los datos de la plataforma no se tocan. El vínculo con la empresa del tenant se borra junto con su socio de negocio; si el socio se conserva, el vínculo también. Necesita la migración `BorradoDeDatosDelTenant`.
 
 ## Migraciones
 
@@ -157,6 +158,8 @@ Resumen de los socios de negocio; las demás rutas están en los OpenAPI de [`do
 | `POST` | `…/roles/{id}/suspend` · `/activate` | Suspende · reactiva el rol |
 | `GET` · `PUT` · `DELETE` | `…/establishments/{id}` | Consulta · modificación · cierre |
 | `POST` | `…/establishments/{id}/deactivate` · `/reactivate` | Desactiva · reactiva la sede |
+| `GET` · `POST` | `/api/v1/catalogs/external-systems` | Sistemas externos del tenant ([D-106](../../../DECISIONS.md#decisiones-locales)): listar y registrar |
+| `GET` · `PUT` | `/api/v1/catalogs/external-systems/{code}` | Ficha por código exacto y cambio. `POST …/deactivate` y `…/activate` lo desactivan y reactivan |
 | `GET` | `/api/v1/catalogs/identifier-schemes` · `party-role-types` · `party-classification-schemes` · `establishment-kinds` | Catálogos, solo lectura |
 
 Todo lo demás exige portador válido (`401` sin él). Los errores son `application/problem+json` (RFC 9457) con la extensión `code`; `title` y `detail` van en español o en inglés según `Accept-Language` (español si falta), y `code` no cambia (D-086).

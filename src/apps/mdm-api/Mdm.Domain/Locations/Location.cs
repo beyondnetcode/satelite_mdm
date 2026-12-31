@@ -1,3 +1,5 @@
+using Mdm.Domain.ExternalSystems;
+
 namespace Mdm.Domain.Locations;
 
 /// <summary>
@@ -96,12 +98,14 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
 
     public LocationIdentifier? FindIdentifier(Guid id) => _identifiers.Find(i => i.Id == id);
 
+    /// <summary>Un código <c>ERP</c> es de un sistema que el tenant tiene y usa (D-106). Los que ya estaban guardados no se vuelven a mirar.</summary>
     public Result<Guid> AddIdentifier(LocationIdentifierKey key, Validity validity, LocationOperation operation)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(operation);
         var error = LocationIdentifierCode.Create(key).FirstErrorCode()
             ?? ValidityPeriod.Create(validity).FirstErrorCode()
+            ?? (key.ExternalSystemId is null ? null : ExternalSystemState.CheckReference(operation.Facts.ExternalSystem))
             ?? (operation.Facts.IdentifierTaken ? LocationErrors.IdentifierDuplicate : null);
         var added = new LocationIdentifier(Guid.NewGuid(), key, validity);
         var written = Write(operation, error, () => _identifiers.Add(added));

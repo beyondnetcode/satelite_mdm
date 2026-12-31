@@ -10,6 +10,7 @@ using Mdm.Application.Geography.Imports.Commands;
 using Mdm.Application.Geography.Names;
 using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Geography.Successions;
+using Mdm.Application.ExternalSystems;
 using Mdm.Application.Locations;
 using Mdm.Application.Parties;
 
@@ -37,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<RequestAudit>();
         services.AddScoped<PartyWriter>();
         services.AddScoped<LocationWriter>();
+        services.AddScoped<ExternalSystemWriter>();
         services.AddScoped<GeoImportReviewer>();
         services.AddScoped<GeographyWriter>();
         services.AddScoped<PlaceNameWriter>();

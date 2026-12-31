@@ -933,6 +933,148 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ExternalSystemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.HasKey("TenantId", "ExternalSystemId", "Code")
+                        .HasName("PK_ExternalSystemInstances");
+
+                    b.ToTable("ExternalSystemInstances", "mdm");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemObjectTypeRecord", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ExternalSystemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("AppliesTo")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.HasKey("TenantId", "ExternalSystemId", "Code")
+                        .HasName("PK_ExternalSystemObjectTypes");
+
+                    b.ToTable("ExternalSystemObjectTypes", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExternalSystemObjectTypes_AppliesTo", "[AppliesTo] BETWEEN 1 AND 15");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AcceptsReferences")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<byte>("OriginId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ExternalSystems");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("AK_ExternalSystems_TenantId_Id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExternalSystems_TenantId_Code");
+
+                    b.ToTable("ExternalSystems", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExternalSystems_OriginId", "[OriginId] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_ExternalSystems_StatusId", "[StatusId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ExternalSystems_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceNameRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3090,6 +3232,39 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_Establishments_PartyId");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", null)
+                        .WithMany("Instances")
+                        .HasForeignKey("TenantId", "ExternalSystemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ExternalSystemInstances_ExternalSystemId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemObjectTypeRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", null)
+                        .WithMany("ObjectTypes")
+                        .HasForeignKey("TenantId", "ExternalSystemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ExternalSystemObjectTypes_ExternalSystemId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", b =>
+                {
+                    b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .HasPrincipalKey("SsmTenantParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ExternalSystems_tenant_TenantId");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceNameRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", null)
@@ -3497,6 +3672,13 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", b =>
                 {
                     b.Navigation("Purposes");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", b =>
+                {
+                    b.Navigation("Instances");
+
+                    b.Navigation("ObjectTypes");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", b =>

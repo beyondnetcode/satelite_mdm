@@ -26,6 +26,7 @@ internal static partial class SqlServerErrors
         DuplicateKeyConflictException.PartyIdentifier,
         DuplicateKeyConflictException.LocationCode,
         DuplicateKeyConflictException.LocationIdentifier,
+        DuplicateKeyConflictException.ExternalSystemCode,
         DuplicateKeyConflictException.GeoImportFile,
         DuplicateKeyConflictException.PlaceName,
         DuplicateKeyConflictException.PostalZoneCode,

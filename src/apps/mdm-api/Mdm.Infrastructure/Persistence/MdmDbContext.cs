@@ -124,6 +124,12 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<LocationIdentifierRecord> LocationIdentifiers => Set<LocationIdentifierRecord>();
 
+    public DbSet<ExternalSystemRecord> ExternalSystems => Set<ExternalSystemRecord>();
+
+    public DbSet<ExternalSystemInstanceRecord> ExternalSystemInstances => Set<ExternalSystemInstanceRecord>();
+
+    public DbSet<ExternalSystemObjectTypeRecord> ExternalSystemObjectTypes => Set<ExternalSystemObjectTypeRecord>();
+
     public DbSet<LocationTypeRecord> LocationTypes => Set<LocationTypeRecord>();
 
     public DbSet<ImportBatchRecord> ImportBatches => Set<ImportBatchRecord>();
@@ -180,6 +186,7 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<UnitOfMeasureTaxCodeRecord>(units);
         modelBuilder.ApplyTenantProjection(Schema);
         ConfigureGeography(modelBuilder);
+        ConfigureExternalSystems(modelBuilder);
         ConfigureLocations(modelBuilder);
         ConfigureParties(modelBuilder);
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
@@ -221,6 +228,18 @@ public sealed class MdmDbContext : DbContext
 
         // Lo único de aquí que es de un tenant: lo que decide sobre sus direcciones.
         modelBuilder.Entity<SuccessionAddressReviewRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+    }
+
+    /// <summary>El catálogo de sistemas externos del tenant (D-106).</summary>
+    private void ConfigureExternalSystems(ModelBuilder modelBuilder)
+    {
+        var systems = new ExternalSystemConfiguration();
+        modelBuilder.ApplyConfiguration<ExternalSystemRecord>(systems);
+        modelBuilder.ApplyConfiguration<ExternalSystemInstanceRecord>(systems);
+        modelBuilder.ApplyConfiguration<ExternalSystemObjectTypeRecord>(systems);
+        modelBuilder.Entity<ExternalSystemRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ExternalSystemInstanceRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ExternalSystemObjectTypeRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
     /// <summary>Las ubicaciones (ADR-MDM-003), antes que Party: sus sedes las referencian. El catálogo de tipos es de la plataforma.</summary>

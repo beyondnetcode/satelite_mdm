@@ -92,6 +92,21 @@ describe('Ubicaciones del simulador, con las reglas de mdm-api (API-MDM-007)', (
     await expect(gateway.addSiteLocationIdentifier(id, gln, 1)).resolves.toMatchObject({ version: 2 });
   });
 
+  it('el código de un ERP es de un sistema del catálogo, activo y que admite referencias', async () => {
+    const { store, gateway, register } = setup();
+    const { id } = await register();
+    const erp = store.externalSystems.get('ERP');
+    if (erp === undefined) throw new Error('Falta ERP');
+    const plant = { scheme: 'ERP', value: 'PLT-1', externalSystemId: erp.id, validFrom: null, validTo: null } as const;
+    await expectCode(gateway.addSiteLocationIdentifier(id, { ...plant, externalSystemId: '00000000-0000-4000-8000-000000000000' }, 1), 'external_reference.system_unknown');
+    erp.acceptsReferences = false;
+    await expectCode(gateway.addSiteLocationIdentifier(id, plant, 1), 'external_reference.system_not_referenceable');
+    erp.isActive = false;
+    await expectCode(gateway.addSiteLocationIdentifier(id, plant, 1), 'external_reference.system_inactive');
+    Object.assign(erp, { isActive: true, acceptsReferences: true });
+    await expect(gateway.addSiteLocationIdentifier(id, plant, 1)).resolves.toMatchObject({ version: 2 });
+  });
+
   it('una inactiva no admite usos nuevos y la conserva quien ya la usa', async () => {
     const { store, gateway, siteOf } = setup();
     const site = siteOf('ALM-LURIN');

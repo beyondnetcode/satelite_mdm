@@ -1,6 +1,6 @@
-import type { PointProposal, SiteLocation } from '@mdm/contracts';
+import type { ExternalSystem, PointProposal, SiteLocation } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
-import { acceptProposal, acceptedPointOf, addressKeyOf, draftFromLocation, emptyLocationDraft, proposalRequestOf, toLocationInput, validateLocationDraft } from './site-location-form.ts';
+import { acceptProposal, acceptedPointOf, addressKeyOf, codingSystems, draftFromLocation, emptyLocationDraft, lacksExternalSystem, proposalRequestOf, toIdentifierRequest, toLocationInput, validateLocationDraft } from './site-location-form.ts';
 
 const LICENSE = { sourceCode: 'GEO', authority: 'Proveedor', name: 'Condiciones', url: null, attributionText: null };
 const PROPOSAL: PointProposal = { latitude: -12.0561234, longitude: -77.1345679, precision: 'Address', label: 'Av. Argentina 100', confidence: 1, isEstimated: false };
@@ -34,5 +34,21 @@ describe('Punto propuesto en el formulario de un sitio (LO-12)', () => {
     expect(toLocationInput(draft, site).point).toEqual(kept);
     expect(acceptedPointOf(draft)?.addressKey).toBe(addressKeyOf(draft));
     expect(addressKeyOf({ ...draft, line1: 'Otra 1' })).not.toBe(acceptedPointOf(draft)?.addressKey);
+  });
+});
+
+describe('Código de un sitio (LO-07)', () => {
+  const PLANT = { scheme: 'ERP', externalSystemId: '', value: ' PLT-1 ', validFrom: '' } as const;
+
+  it('el de otro sistema exige decir cuál, y solo él lo envía', () => {
+    expect(lacksExternalSystem(PLANT)).toBe(true);
+    expect(toIdentifierRequest({ ...PLANT, externalSystemId: 'x' })).toEqual({ scheme: 'ERP', value: 'PLT-1', externalSystemId: 'x', validFrom: null, validTo: null });
+    expect(lacksExternalSystem({ ...PLANT, scheme: 'GLN' })).toBe(false);
+    expect(toIdentifierRequest({ ...PLANT, scheme: 'INTERNAL', externalSystemId: 'x' }).externalSystemId).toBeNull();
+  });
+
+  it('ofrece los sistemas activos que admiten referencias', () => {
+    const system = { id: 'x', name: 'SAP', isActive: true, acceptsReferences: true } as ExternalSystem;
+    expect(codingSystems([system, { ...system, isActive: false }, { ...system, acceptsReferences: false }, { ...system, id: null }])).toEqual([{ id: 'x', name: 'SAP' }]);
   });
 });

@@ -1,14 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.38.0
+  version: 0.38.1
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
-    de este contrato; `mdm-api` de este repositorio, 33: el núcleo del socio de negocio (D-074; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    de este contrato; `mdm-api` de este repositorio, 39: el núcleo del socio de negocio y los sistemas externos (D-074, D-106; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.38.1 (D-106, G-751, 2026-12-31): mdm-api implementa C-09 a C-13 y C-35, con un catálogo por tenant. Ningún campo cambia. El ETag de C-09
+    resume el contenido de la lista, como el de los demás catálogos que ya sirve mdm-api, y no la suma de las versiones.
 
     0.38.0 (cambia el servidor; D-099, G-731, 2026-12-31): «hoy» es el día en la zona horaria que el tenant eligió en la suite, no el de Lima. Afecta a
     lo vigente y a las fechas por omisión. Sin región elegida, sigue siendo America/Lima. Ningún campo cambia.
@@ -2994,7 +2997,7 @@ paths:
       description: |
         Catálogo administrable contra el que se validan las referencias externas (X-02 y S-23 de
         API-MDM-004): sistema, instancia y tipo de objeto deben existir en él y estar activos
-        (G-564). El ETag es la suma de las versiones de todos los sistemas.
+        (G-564). Es del tenant (0.38.1). El ETag resume el contenido de la lista.
       parameters:
         - $ref: '#/components/parameters/IncludeInactive'
         - $ref: '#/components/parameters/IfNoneMatch'
@@ -5335,7 +5338,7 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-          description: Se normaliza (recorte, mayúsculas, espacios por _; el guion se conserva) y debe cumplir ^[A-Z0-9][A-Z0-9_-]{0,49}$ (422 external_system.instance_code_invalid / object_type_code_invalid). Único dentro de su lista (422 …_duplicate). Inmutable y no reutilizable.
+          description: Se normaliza (recorte, mayúsculas, espacios por _; el guion se conserva) y debe cumplir ^[A-Z0-9][A-Z0-9_-]{0,49}$ (422 external_system.instance_code_invalid / object_type_code_invalid). Único dentro de su lista (409 …_duplicate). Inmutable y no reutilizable.
         name: { type: string, minLength: 1, maxLength: 200 }
         isActive: { type: boolean, default: true, description: 'Si se omite, true. false desactiva la entrada sin quitarla.' }
         appliesTo:

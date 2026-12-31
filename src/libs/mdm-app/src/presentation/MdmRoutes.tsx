@@ -162,6 +162,7 @@ export function MdmRoutes() {
           <Route path="tenants/:tenantId" element={<TenantScreen />} />
           <Route path="role-types" element={<RoleTypesPage />} />
           <Route path="document-types" element={<IdentifierSchemesPage />} />
+          <Route path="external-systems" element={<ExternalSystemsPage />} />
           <Route path="ports" element={<PortsPage />} />
           <Route path="ports/imports" element={<PortImportsPage />} />
           <Route path="ports/imports/:importId" element={<PortImportReviewPage />} />
@@ -178,7 +179,6 @@ export function MdmRoutes() {
         <Route path="settings" element={<ConfigurationHome />} />
         {ConfigurationPage !== null && <Route path="settings/communication" element={<ConfigurationPage />} />}
         {ConnectionsPage !== null && <Route path="settings/connections" element={<ConnectionsPage />} />}
-        <Route path="external-systems" element={<ExternalSystemsPage />} />
         <Route path="relationship-types" element={<RelationshipKindsPage />} />
         <Route path="contact-types" element={<ContactTypesPage />} />
         <Route path="business-units" element={<BusinessUnitsPage />} />

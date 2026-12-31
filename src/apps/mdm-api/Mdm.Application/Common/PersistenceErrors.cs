@@ -1,6 +1,7 @@
 namespace Mdm.Application.Common;
 
 using Mdm.Application.Common.Exceptions;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
 using Mdm.Domain.Geography.PostalZones;
@@ -41,6 +42,7 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.PartyIdentifier] = PartyErrors.IdentifierDuplicate,
         [DuplicateKeyConflictException.LocationCode] = LocationErrors.CodeNotUnique,
         [DuplicateKeyConflictException.LocationIdentifier] = LocationErrors.IdentifierDuplicate,
+        [DuplicateKeyConflictException.ExternalSystemCode] = ExternalSystemErrors.CodeDuplicate,
         [DuplicateKeyConflictException.GeoImportFile] = GeoImportErrors.DuplicateFile,
         [DuplicateKeyConflictException.PlaceName] = PlaceNameErrors.Duplicate,
         [DuplicateKeyConflictException.PostalZoneCode] = PostalZoneErrors.CodeDuplicate,

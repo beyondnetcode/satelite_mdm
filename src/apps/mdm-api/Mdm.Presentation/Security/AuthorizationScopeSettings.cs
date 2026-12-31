@@ -17,6 +17,9 @@ public sealed class AuthorizationScopeSettings
 
     public string Lifecycle { get; set; } = string.Empty;
 
+    /// <summary>Mantener los sistemas externos (D-106). Por omisión, el que UMS ya emite para «Catálogos».</summary>
+    public string CatalogAdmin { get; set; } = string.Empty;
+
     public string GeographyRead { get; set; } = string.Empty;
 
     public string GeographyMaintain { get; set; } = string.Empty;
@@ -46,6 +49,7 @@ public sealed class AuthorizationScopeSettings
         [MdmPolicies.Create] = Create,
         [MdmPolicies.Update] = Update,
         [MdmPolicies.Lifecycle] = Lifecycle,
+        [MdmPolicies.CatalogAdmin] = CatalogAdmin,
         [MdmPolicies.GeographyRead] = GeographyRead,
         [MdmPolicies.GeographyMaintain] = GeographyMaintain,
         [MdmPolicies.GeographyApprove] = GeographyApprove,

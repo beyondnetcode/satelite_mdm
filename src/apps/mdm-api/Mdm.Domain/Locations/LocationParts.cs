@@ -1,3 +1,5 @@
+using Mdm.Domain.ExternalSystems;
+
 namespace Mdm.Domain.Locations;
 
 /// <summary>
@@ -106,6 +108,9 @@ public sealed record LocationFacts
 
     /// <summary>Otro identificador igual del tenant coincide en alguna fecha.</summary>
     public bool IdentifierTaken { get; init; }
+
+    /// <summary>El sistema que nombra el identificador que se añade; nulo si no nombra ninguno o si el tenant no lo tiene.</summary>
+    public ExternalSystemState? ExternalSystem { get; init; }
 
     /// <summary>La ubicación que la contiene y, tras ella, todas las que contienen a esa; vacío si no existe o no se pidió.</summary>
     public IReadOnlyList<Guid> ParentChain { get; init; } = [];

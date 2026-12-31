@@ -7,10 +7,10 @@ namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
 /// Borra físicamente lo que MDM guarda de un tenant cuando SSM lo pide: sus
-/// socios de negocio, cuál de ellos es su empresa, sus ubicaciones y lo que decidió sobre sus direcciones en una sucesión.
+/// socios de negocio, cuál de ellos es su empresa, sus ubicaciones, su catálogo de sistemas externos y lo que decidió sobre sus direcciones en una sucesión.
 /// Es la única ruta de borrado físico del maestro, y corre en la transacción con que el consumidor guarda la proyección.
 ///
-/// <para><b>Qué se borra.</b> Si el tenant se eliminó, todo. Si empieza de cero, los socios y las ubicaciones creados hasta el instante
+/// <para><b>Qué se borra.</b> Si el tenant se eliminó, todo. Si empieza de cero, los socios, las ubicaciones y los sistemas externos creados hasta el instante
 /// que da SSM, cada uno con todo lo suyo; los creados después se conservan, porque el mensaje puede llegar
 /// cuando el tenant ya volvió a cargar datos.</para>
 ///
@@ -33,6 +33,7 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
         ArgumentNullException.ThrowIfNull(erasure);
         await ErasePartiesAsync(erasure, ct).ConfigureAwait(false);
         await EraseLocationsAsync(erasure, ct).ConfigureAwait(false);
+        await EraseExternalSystemsAsync(erasure, ct).ConfigureAwait(false);
 
         // Lo que decidió sobre direcciones que ya no existen (D-079).
         await dbContext.SuccessionAddressReviews.IgnoreQueryFilters(IgnoredFilters)
@@ -122,6 +123,21 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
 
         // Dentro de la transacción del consumidor, que ya guardó la proyección.
         await dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// El catálogo de sistemas externos (D-106), con la misma regla. Una ubicación nueva conserva su código aunque su sistema se borre: el
+    /// código es de la ubicación y se lee con un sistema que el catálogo ya no tiene.
+    /// </summary>
+    private async Task EraseExternalSystemsAsync(TenantErasure erasure, CancellationToken ct)
+    {
+        var own = dbContext.ExternalSystems.IgnoreQueryFilters(IgnoredFilters).Where(s => s.TenantId == erasure.TenantId);
+        var erased = erasure.CreatedUntil is { } until ? own.Where(s => s.CreatedAt <= until) : own;
+        await dbContext.ExternalSystemInstances.IgnoreQueryFilters(IgnoredFilters)
+            .Where(i => erased.Any(s => s.Id == i.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.ExternalSystemObjectTypes.IgnoreQueryFilters(IgnoredFilters)
+            .Where(t => erased.Any(s => s.Id == t.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await erased.ExecuteDeleteAsync(ct).ConfigureAwait(false);
     }
 
     private async Task DetachSitesAsync(Guid tenantId, IQueryable<LocationRecord> erased, CancellationToken ct)

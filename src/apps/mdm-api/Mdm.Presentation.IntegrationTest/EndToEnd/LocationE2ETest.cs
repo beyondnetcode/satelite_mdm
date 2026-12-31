@@ -12,6 +12,7 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
 {
     private const string Locations = "/api/v1/locations";
     private const string Parties = "/api/v1/parties";
+    private const string Systems = "/api/v1/catalogs/external-systems";
 
     private string TokenOfB => Fixture.Issue(new TokenSpec { TenantClaim = TestJwtIssuer.TenantB.ToString(), Subject = "adversario-b" });
 
@@ -44,6 +45,16 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
     {
         using var response = await SendAsync(call);
         await ShouldBeProblemAsync(response, status, code);
+    }
+
+    private async Task<Guid> ExternalSystemAsync(string code)
+    {
+        using var response = await SendAsync(new Call(HttpMethod.Post, Systems)
+        {
+            Body = new { code, name = "ERP " + Unique, origin = "GROUP", objectTypes = new[] { new { code = "PLANT", name = "Centro" } } },
+        });
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        return (await JsonOf(response)).GetProperty("id").GetGuid();
     }
 
     private object Warehouse(string suffix, Guid place, string line1 = "Av. Argentina 100") => new
@@ -155,11 +166,15 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
         RequireApi();
         var place = await PlaceAsync("070101");
         var (a, b) = (await CreateAsync(Locations, Warehouse("A", place)), await CreateAsync(Locations, Warehouse("B", place)));
-        var erp = Guid.NewGuid();
+        var system = "ERP_" + Unique.Replace('-', '_');
+        var erp = await ExternalSystemAsync(system);
         object Plant(string? from = null, string? to = null) => new { scheme = "ERP", value = "PLT-" + Unique, externalSystemId = erp, validFrom = from, validTo = to };
 
         var first = await CreateAsync($"{Locations}/{a}/identifiers", Plant("2025-01-01"), 1);
         await RejectedAsync(new Call(HttpMethod.Post, $"{Locations}/{b}/identifiers") { Body = Plant(), IfMatch = Quote(1) }, HttpStatusCode.Conflict, "location.identifier.duplicate");
+        await RejectedAsync(
+            new Call(HttpMethod.Post, $"{Locations}/{b}/identifiers") { Body = new { scheme = "ERP", value = "X", externalSystemId = Guid.NewGuid() }, IfMatch = Quote(1) },
+            HttpStatusCode.UnprocessableEntity, "external_reference.system_unknown");
         await RejectedAsync(
             new Call(HttpMethod.Post, $"{Locations}/{b}/identifiers") { Body = new { scheme = "GLN", value = "123" }, IfMatch = Quote(1) },
             HttpStatusCode.BadRequest, "validation.failed");
@@ -167,6 +182,12 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
 
         await WriteAsync(HttpMethod.Post, $"{Locations}/{a}/identifiers/{first}/end", (2, new { validTo = "2025-12-31" }));
         await CreateAsync($"{Locations}/{b}/identifiers", Plant("2026-01-01"), 1);
+
+        // El sistema que se desactiva no admite códigos nuevos; los que ya tiene se siguen leyendo.
+        await WriteAsync(HttpMethod.Post, $"{Systems}/{system}/deactivate", (1, null));
+        await RejectedAsync(
+            new Call(HttpMethod.Post, $"{Locations}/{b}/identifiers") { Body = new { scheme = "ERP", value = "Y", externalSystemId = erp }, IfMatch = Quote(2) },
+            HttpStatusCode.UnprocessableEntity, "external_reference.system_inactive");
 
         (await GetAsync($"{Locations}?scheme=ERP&identifierValue=PLT-{Unique}&externalSystemId={erp}")).GetProperty("items").EnumerateArray()
             .Select(l => l.GetProperty("id").GetGuid()).Should().Equal(b);

@@ -110,6 +110,25 @@ describe('Sitios (API-MDM-007)', () => {
     expect(party?.establishments.find((item) => item.code === 'LURIN')?.address.line1).toBe('Antigua Panamericana Sur km 40');
   });
 
+  it('agrega el código de otro sistema eligiendo cuál, y la ficha lo nombra', async () => {
+    const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
+    const erp = store.externalSystems.get('ERP');
+    if (erp === undefined) throw new Error('Falta ERP');
+    await chooseAction(user, 'ALM-LURIN', 'Agregar identificador');
+    const sheet = await screen.findByRole('dialog', { name: 'Agregar identificador a ALM-LURIN' });
+    await user.selectOptions(within(sheet).getByRole('combobox', { name: 'Tipo de identificador (obligatorio)' }), 'ERP');
+    await user.type(within(sheet).getByRole('textbox', { name: 'Valor (obligatorio)' }), 'PLT-100');
+    await user.click(within(sheet).getByRole('button', { name: 'Agregar' }));
+    expect(await within(sheet).findByText('Elige qué sistema da este código.')).toBeInTheDocument();
+    const system = within(sheet).getByRole('combobox', { name: 'Sistema de origen (obligatorio)' });
+    await user.selectOptions(system, await within(system).findByRole('option', { name: erp.name }));
+    await user.click(within(sheet).getByRole('button', { name: 'Agregar' }));
+    await waitFor(() => expect(siteOf(store, 'ALM-LURIN')?.identifiers[1]).toMatchObject({ scheme: 'ERP', value: 'PLT-100', externalSystemId: erp.id }));
+
+    await user.click(await screen.findByRole('button', { name: 'ALM-LURIN' }));
+    expect(await screen.findByText(new RegExp(`^${erp.name} · `))).toBeInTheDocument();
+  });
+
   it('agrega un GLN con su dígito de control, termina otro y desactiva el sitio', async () => {
     const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
     await chooseAction(user, 'ALM-LURIN', 'Agregar identificador');

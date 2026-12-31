@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Mdm.Application.Common;
 using Mdm.Application.Parties.Queries;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
 using Mdm.Domain.Geography.PostalZones;
@@ -22,7 +23,7 @@ internal static class EnglishProblemTexts
 
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
-            .Concat(Successions()).Concat(Locations())
+            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
     public static bool Contains(string error) => Texts.ContainsKey(error);
@@ -193,5 +194,25 @@ internal static class EnglishProblemTexts
         (LocationErrors.AlreadyInactive, "The location is already deactivated", "The location is already in the deactivated state."),
         (LocationErrors.IdentifierDuplicate, "The identifier is already registered", "Another location of the tenant has it on those dates."),
         (LocationErrors.IdentifierAlreadyEnded, "The identifier has already ended", "The identifier already has an end date."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] ExternalSystems() =>
+    [
+        (ExternalSystemErrors.NotFound, NotFoundTitle, "No external system has that code."),
+        (ExternalSystemErrors.CodeInvalid, "The system code is not valid", "It starts with a letter and has between 2 and 50 letters, digits or underscores."),
+        (ExternalSystemErrors.InternalCodeUnknown, "The code does not belong to a suite system", "INTERNAL is only for the acronyms of the suite; choose GROUP or CUSTOMER."),
+        (ExternalSystemErrors.InstanceCodeInvalid, "The code of an instance is not valid", "It has up to 50 letters, digits, hyphens or underscores and starts with a letter or a digit."),
+        (ExternalSystemErrors.ObjectTypeCodeInvalid, "The code of an object type is not valid", "It has up to 50 letters, digits, hyphens or underscores and starts with a letter or a digit."),
+        (ExternalSystemErrors.AppliesToInvalid, "An object type applies to something unknown", "Use PARTY, ESTABLISHMENT, PARTY_ROLE or SERVICE."),
+        (ExternalSystemErrors.EntryRemoved, "Instances and object types cannot be removed", "Send the ones it already has and deactivate those no longer used."),
+        (ExternalSystemErrors.ObjectTypeRequired, "An active object type is missing", "An active system that accepts references needs at least one."),
+        (ExternalSystemErrors.InstanceDuplicate, "An instance is repeated", "Each instance code appears only once."),
+        (ExternalSystemErrors.ObjectTypeDuplicate, "An object type is repeated", "Each object type code appears only once."),
+        (ExternalSystemErrors.CodeDuplicate, CodeInUse, "Another external system, even a deactivated one, uses that code."),
+        (ExternalSystemErrors.AlreadyActive, "The system is already active", "The system is not deactivated."),
+        (ExternalSystemErrors.AlreadyInactive, "The system is already deactivated", "The system is already in the deactivated state."),
+        (ExternalReferenceErrors.SystemUnknown, "The external system does not exist", "It is not in the catalogue of external systems."),
+        (ExternalReferenceErrors.SystemInactive, "The external system is deactivated", "It does not accept new codes. Reactivate it or choose another."),
+        (ExternalReferenceErrors.SystemNotReferenceable, "The external system does not accept references", "Choose another one or allow it in the catalogue."),
     ];
 }
