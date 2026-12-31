@@ -8,7 +8,7 @@ import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { logisticsQueries, useLogisticsCache } from '../../../application/logistics-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { axisOf } from '../../../domain/logistics-catalog.ts';
 import { NotFound } from '../../common/NotFound.tsx';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
@@ -50,7 +50,7 @@ export function OperationTypesPage() {
   const regimes = useQuery(logisticsQueries.operationRegimes(gateway));
   const heading = useRef<HTMLHeadingElement>(null);
   const fallback = useCallback<FocusTarget>(() => heading.current, []);
-  const today = limaToday();
+  const today = useToday();
   const canMaintain = session.can('logistics.maintain');
   const canValidate = canMaintain && session.can('logistics.approve');
   const regimeLabel = (regime: OperationRegime): string => `${regime.name} · ${AXIS_LABEL[axisOf(regime.axis)]} · ${countryName(regime.countryCode)}`;

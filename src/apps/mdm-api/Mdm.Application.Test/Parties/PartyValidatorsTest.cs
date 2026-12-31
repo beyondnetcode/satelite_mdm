@@ -45,7 +45,7 @@ public sealed class PartyValidatorsTest
     [Theory]
     [MemberData(nameof(Registrations))]
     public void Alta(RegisterPartyCommand command, string? error) =>
-        FirstError(new RegisterPartyCommandValidator(TimeProvider.System), command).Should().Be(error);
+        FirstError(new RegisterPartyCommandValidator(new(TimeProvider.System)), command).Should().Be(error);
 
     public static TheoryData<EstablishmentInput, string?> Sites => new()
     {
@@ -100,7 +100,7 @@ public sealed class PartyValidatorsTest
             .Should().Be(PartyErrors.Validation.ReplacesPrimaryRequiresPrimary);
         FirstError(new AddPartyIdentifierCommandValidator(), new AddPartyIdentifierCommand(Id, 1, identifier) { ReplacesPrimary = true, IsPrimary = true })
             .Should().BeNull();
-        FirstError(new AssignPartyRoleCommandValidator(TimeProvider.System), new AssignPartyRoleCommand(Id, 1, new RoleInput("")))
+        FirstError(new AssignPartyRoleCommandValidator(new(TimeProvider.System)), new AssignPartyRoleCommand(Id, 1, new RoleInput("")))
             .Should().Be(PartyErrors.Validation.RoleTypeCodeRequired);
         FirstError(new ClassifyPartyCommandValidator(), new ClassifyPartyCommand(Id, 1, "LEGAL_FORM", null))
             .Should().Be(PartyErrors.Validation.ClassificationValueRequired);

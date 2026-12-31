@@ -74,20 +74,20 @@ public static class PartyListErrors
     public const string RangeExceeded = "validation.range_exceeded";
 }
 
-internal sealed class ListPartiesQueryHandler(IPartyReadStore store, TimeProvider clock) : IQueryHandler<ListPartiesQuery, PartyPageDto>
+internal sealed class ListPartiesQueryHandler(IPartyReadStore store, BusinessClock clock) : IQueryHandler<ListPartiesQuery, PartyPageDto>
 {
     private const int DefaultLimit = 50;
 
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PartyPageDto>> Handle(ListPartiesQuery request, CancellationToken cancellationToken)
     {
-        var error = PartyListRules.Check(request, clock.GetUtcNow());
+        var error = PartyListRules.Check(request, clock.UtcNow);
         if (error is not null)
         {
             return Result<PartyPageDto>.Failure(error);
         }
 
-        var filter = PartyListRules.ToFilter(request, BusinessClock.Today(clock));
+        var filter = PartyListRules.ToFilter(request, clock.Today);
         return request.ByOffset
             ? await ByOffsetAsync(request, filter, cancellationToken).ConfigureAwait(false)
             : await ByCursorAsync(request, filter, cancellationToken).ConfigureAwait(false);

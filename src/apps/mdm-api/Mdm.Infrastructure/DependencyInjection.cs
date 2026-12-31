@@ -89,6 +89,7 @@ public static class DependencyInjection
         services.AddScoped<Mdm.Application.SuiteTenants.ISuiteTenantReadStore, SuiteTenantReadStore>();
         services.AddScoped<ILocationRepository, LocationRepository>();
         services.AddScoped<ILocationReadStore, LocationReadStore>();
+        services.AddScoped<ITenantTimeZoneReader, TenantTimeZoneReader>();
         services.TryAddSingleton(TimeProvider.System);
 
         // Proyección del tenant de SSM (D-033): lectura siempre; consumidor solo con TenantProjection:BootstrapServers.

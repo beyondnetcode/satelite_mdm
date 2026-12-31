@@ -40,8 +40,15 @@ public sealed class MdmApiFixture : IAsyncLifetime
     /// Aplica un estado de <c>ssm.tenant.state</c> a la proyección real, como lo haría el consumidor (D-033): sin él, el
     /// guardia responde 403 a todo portador.
     /// </summary>
-    public async Task ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements)
+    public Task ProjectTenantAsync(Guid tenant, string status = TenantStatuses.Active, params string[] entitlements) =>
+        ProjectAsync(tenant, (status, entitlements, null));
+
+    /// <summary>Un tenant activo que eligió esa región en la suite.</summary>
+    public Task ProjectRegionAsync(Guid tenant, TenantRegion region) => ProjectAsync(tenant, (TenantStatuses.Active, [], region));
+
+    private async Task ProjectAsync(Guid tenant, (string Status, string[] Entitlements, TenantRegion? Region) state)
     {
+        var (status, entitlements, region) = state;
         var payload = JsonSerializer.Serialize(new
         {
             tenantId = tenant,
@@ -51,6 +58,7 @@ public sealed class MdmApiFixture : IAsyncLifetime
             type = OperativeTenantDirectory.TypeOf(tenant),
             status,
             entitlements = entitlements.Length == 0 ? ["MDM"] : entitlements,
+            region,
         });
         await using var scope = Factory.Services.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();

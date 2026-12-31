@@ -28,10 +28,10 @@ internal sealed record LocationWrite(Guid LocationId, long ExpectedVersion, stri
 /// lo permiten. Una que falla no guarda nada ni deja asiento.
 /// </summary>
 #pragma warning disable S107 // Dependencias inyectadas: dónde se guarda, quién actúa y cuándo.
-internal sealed class LocationWriter(ILocationRepository locations, IAddressReadStore addresses, IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
+internal sealed class LocationWriter(ILocationRepository locations, IAddressReadStore addresses, IUnitOfWork unitOfWork, RequestAudit audit, BusinessClock clock)
 #pragma warning restore S107
 {
-    public DateOnly Today => BusinessClock.Today(clock);
+    public DateOnly Today => clock.Today;
 
     public Task<Result<LocationWritten>> WriteAsync(LocationWrite write, Func<Location, LocationOperation, Result> change, CancellationToken ct) =>
         WriteAsync(
@@ -95,7 +95,7 @@ internal sealed class LocationWriter(ILocationRepository locations, IAddressRead
         return await SaveAsync(new LocationWritten(location.LocationId, location.Version), ct).ConfigureAwait(false);
     }
 
-    public LocationData DataOf(LocationInput input) => input.ToData(Today, clock.GetUtcNow());
+    public LocationData DataOf(LocationInput input) => input.ToData(Today, clock.UtcNow);
 
     private static string? CheckBefore(Location? location, LocationWrite write)
     {

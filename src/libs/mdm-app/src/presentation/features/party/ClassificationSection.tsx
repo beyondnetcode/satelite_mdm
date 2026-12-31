@@ -4,8 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { classificationNames, isPastClassification } from '../../../domain/classification-form.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { CLASSIFICATION_TEXTS as T } from './classification-texts.ts';
 
@@ -21,8 +21,8 @@ export function ClassificationSection({ classifications, classify, onEnd }: Prop
   const gateway = useMdmGateway();
   const schemes = useQuery(mdmQueries.classificationSchemes(gateway)).data;
   const [showPast, setShowPast] = useState(false);
+  const today = useToday();
   if (schemes === undefined || schemes === null) return null;
-  const today = limaToday();
   const hasPast = classifications.some((item) => isPastClassification(item, today));
   const shown = classifications.filter((item) => showPast || !isPastClassification(item, today)).toSorted((a, b) => a.schemeCode.localeCompare(b.schemeCode) || b.validFrom.localeCompare(a.validFrom));
   return (

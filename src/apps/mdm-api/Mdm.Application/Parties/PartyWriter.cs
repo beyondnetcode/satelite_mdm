@@ -39,7 +39,7 @@ internal sealed record PartyWrite(Guid PartyId, long ExpectedVersion, string Aud
 /// coincide (412), los catálogos (422) y el estado (409) lo permiten. Una que falla no guarda nada ni deja asiento.
 /// </summary>
 #pragma warning disable S107 // Dependencias inyectadas: dónde se guarda, quién actúa y cuándo.
-internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore addresses, IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
+internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore addresses, IUnitOfWork unitOfWork, RequestAudit audit, BusinessClock clock)
 #pragma warning restore S107
 {
     public Task<Result<PartyWritten>> WriteAsync(PartyWrite write, Func<Party, PartyOperation, Result> change, CancellationToken ct) =>
@@ -95,7 +95,7 @@ internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore ad
             return Fail(actor.Error);
         }
 
-        var data = read(BusinessClock.Today(clock));
+        var data = read(clock.Today);
         var facts = new PartyFacts
         {
             CodeTaken = await parties.CodeExistsAsync(data.Code, ct).ConfigureAwait(false),
@@ -114,7 +114,7 @@ internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore ad
         return await SaveAsync(new PartyWritten(party.PartyId, party.Version), ct).ConfigureAwait(false);
     }
 
-    public DateOnly Today => BusinessClock.Today(clock);
+    public DateOnly Today => clock.Today;
 
     private string? CheckBefore(Party party, PartyWrite write) =>
         write.Locate(party, Today) ?? (party.Version == write.ExpectedVersion ? null : ApplicationErrors.VersionMismatch);
@@ -127,7 +127,7 @@ internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore ad
         await addresses.DescribeAsync(new AddressLookup(address.CountryCode ?? string.Empty, address.GeoPlaceId, Today), ct).ConfigureAwait(false));
 
     private async Task<PartyOperation> OperationAsync(ActorId actor, PartyFacts facts, CancellationToken ct) =>
-        new(actor, Today, await parties.GetCatalogsAsync(ct).ConfigureAwait(false), facts) { Now = clock.GetUtcNow() };
+        new(actor, Today, await parties.GetCatalogsAsync(ct).ConfigureAwait(false), facts) { Now = clock.UtcNow };
 
     private async Task<Result<PartyWritten>> SaveAsync(PartyWritten written, CancellationToken ct)
     {

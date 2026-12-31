@@ -5,7 +5,7 @@ import { useId, useRef, useState } from 'react';
 import { mdmQueries } from '../../../../application/queries.ts';
 import type { ServiceCache } from '../../../../application/service-queries.ts';
 import { useServiceGateway } from '../../../../application/service-queries.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import {
   companyChoices,
   emptyAssignmentDraft,
@@ -93,7 +93,7 @@ function AssignmentForm({ service, usageKind, cache, onClose, units }: FormProps
   const { gateway } = useServiceGateway();
   const snackbar = useSnackbar();
   const formId = useId();
-  const today = limaToday();
+  const today = useToday();
   const [draft, setDraft] = useState<AssignmentDraft>(() => emptyAssignmentDraft(today));
   const [errors, setErrors] = useState<Partial<Record<AssignmentField, string>>>({});
   const saved = useRef(false);

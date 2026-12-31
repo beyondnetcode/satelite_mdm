@@ -5,7 +5,7 @@ import { useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { serviceQueries, useServiceCache, useServiceGateway } from '../../../application/service-queries.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import {
   approvalRole,
   assignmentAddState,
@@ -163,7 +163,7 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
   const heading = useRef<HTMLHeadingElement>(null);
   const fallback = useCallback<FocusTarget>(() => heading.current, []);
   const host = useDialogHost<ServiceDialog>(fallback, service.version);
-  const today = limaToday();
+  const today = useToday();
   const viewer: Viewer = { userId: session.userId, can: session.can };
   const open = (dialog: ServiceDialog, trigger: HTMLElement | null): void => host.open(dialog, () => (trigger?.isConnected === true ? trigger : null));
   const menuButton = (): HTMLElement | null => document.querySelector<HTMLElement>(MENU_BUTTON);

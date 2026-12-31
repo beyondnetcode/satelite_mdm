@@ -1,6 +1,6 @@
 import type { IdentifierScheme } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
-import { checkDate, checkIdentifierValue, limaToday, previousDay } from './field-rules.ts';
+import { checkDate, checkIdentifierValue, previousDay } from './field-rules.ts';
 import { checkExpiryDate, toAddIdentifierRequest, validateIdentifierDraft } from './identifier-form.ts';
 import { defaultIdentifierChoice } from './identifier-form.ts';
 import { emptyDraft, isDraftTouched, prefilledIdentifier, suggestCode, toRegisterRequest, validateOrganization, type OrganizationDraft } from './organization-form.ts';
@@ -80,7 +80,6 @@ describe('reglas de campo', () => {
     expect(checkDate('2026-01-01', { required: false, notBefore: '2026-02-01' })).toEqual({ kind: 'before', from: '2026-02-01' });
     expect(checkExpiryDate('2019-12-31', { validFrom: '2020-01-01' })).toEqual({ kind: 'before', from: '2020-01-01' });
     expect(previousDay('2026-03-01')).toBe('2026-02-28');
-    expect(limaToday(Date.parse('2026-10-25T04:59:00Z'))).toBe('2026-10-24');
   });
 });
 

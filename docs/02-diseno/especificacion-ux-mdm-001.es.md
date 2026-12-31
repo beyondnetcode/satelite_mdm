@@ -877,7 +877,7 @@ WCAG 2.2 AA como piso, con los mismos criterios transversales que [SIL §3.8](es
 | :--- | :--- | :--- | :--- |
 | SU-MDM-01 | Las cuatro personas de uso (analista, responsable de MDM, integrador del ERP, consultor) y su frecuencia | §2.1 | [G-560](../../GAPS.md), [G-543](../../GAPS.md) |
 | SU-MDM-02 | La matriz rol × acción: acciones terminales (archivar, cerrar, terminar, vencer) solo para el responsable; referencias externas solo para el integrador | §2.2 | [G-560](../../GAPS.md), [G-314](../../GAPS.md), [G-536](../../GAPS.md) |
-| SU-MDM-03 | Las fechas de vigencia se muestran y se escriben como fecha local de `America/Lima`, sin hora, y «hasta» es inclusivo | US-MDM-007, 008, 011 | [G-575](../../GAPS.md) |
+| SU-MDM-03 | Las fechas de vigencia se muestran y se escriben como fecha local del tenant ([D-099](../../DECISIONS.md#decisiones-locales)), sin hora, y «hasta» es inclusivo | US-MDM-007, 008, 011 | [G-575](../../GAPS.md) |
 | SU-MDM-04 | El motivo es opcional en toda acción y la UI lo pide en las terminales (archivar, terminar, cerrar, desvincular) | US-MDM-005, 008, 010, 012 | [G-714](../../GAPS.md) |
 | SU-MDM-05 | Tras `409` `party.identifier.duplicate`, la UI localiza la existente con una búsqueda exacta por identificador (P-01) | §4.2, US-MDM-003 | [G-562](../../GAPS.md) |
 | SU-MDM-06 | La recuperación del `412` es manual: se conserva el borrador, se recarga y el usuario reaplica | §4.6, US-MDM-013 | [G-563](../../GAPS.md) |

@@ -45,7 +45,7 @@ internal sealed class UnlinkTenantCompanyCommandValidator : AbstractValidator<Un
 /// </summary>
 #pragma warning disable S107 // Dependencias inyectadas: dónde se guarda, quién actúa y cuándo.
 internal sealed class LinkTenantCompanyCommandHandler(
-    ITenantCompanyRepository companies, IPartyRepository parties, IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
+    ITenantCompanyRepository companies, IPartyRepository parties, IUnitOfWork unitOfWork, RequestAudit audit, BusinessClock clock)
 #pragma warning restore S107
     : ICommandHandler<LinkTenantCompanyCommand, TenantCompanyLinked>
 {
@@ -66,9 +66,9 @@ internal sealed class LinkTenantCompanyCommandHandler(
 
         var previous = current?.PartyId;
         var party = await parties.GetAsync(request.PartyId, cancellationToken).ConfigureAwait(false);
-        var day = BusinessClock.Today(clock);
+        var day = clock.Today;
         var linked = current is null
-            ? TenantCompany.Link(party, day, clock.GetUtcNow(), actor.Value)
+            ? TenantCompany.Link(party, day, clock.UtcNow, actor.Value)
             : Changed(current, current.Change(party, day, actor.Value));
         if (linked.IsFailure)
         {

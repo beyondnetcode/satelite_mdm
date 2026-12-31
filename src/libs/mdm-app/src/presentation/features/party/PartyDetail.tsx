@@ -6,7 +6,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { usePartyCache } from '../../../application/party-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import type { EstablishmentRowCommand } from '../../../domain/establishment-form.ts';
 import { availableCommands, commandAvailability } from '../../../domain/party-policy.ts';
 import type { RoleRowCommand } from '../../../domain/role-state.ts';
@@ -57,7 +57,8 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
   const contactsVisible = canSeeContacts(party, session.can);
   // Lo que `mdm-api` aún no guarda no tiene pestaña ni aviso (G-741).
   const inPartyApi = useInPartyApiArea();
-  const unitsTab = businessUnitTabOf(party, roleTypes, !inPartyApi);
+  const today = useToday();
+  const unitsTab = businessUnitTabOf(party, roleTypes, { served: !inPartyApi, today });
   const requested = sectionOf(params.get('seccion'));
   const section = shownSection(requested, contactsVisible, unitsTab.kind !== 'hidden', !inPartyApi);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
@@ -86,7 +87,6 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
     if (!allowed) close();
   }, [allowed, close]);
 
-  const today = limaToday();
   const onRoleCommand = (command: RoleRowCommand, role: PartyRole): void => {
     const name = scopedRoleLabel(role, roleNames);
     if (command === 'terminateRole') {

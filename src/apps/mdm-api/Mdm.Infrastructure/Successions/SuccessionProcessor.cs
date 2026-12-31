@@ -45,7 +45,7 @@ public sealed partial class SuccessionProcessor(IServiceScopeFactory scopes, Tim
             return false;
         }
 
-        var today = BusinessClock.Today(clock);
+        var today = BusinessClock.PlatformToday(clock);
         var next = await context.SuccessionParticipants.AsNoTracking()
             .Where(p => p.Succession.StatusId == Approved && p.Succession.EffectiveOn <= today && p.AppliedAt == null && p.FailedAt == null)
             .OrderBy(p => p.Attempts).ThenBy(p => p.Succession.EffectiveOn).ThenBy(p => p.SuccessionId).ThenBy(p => p.Position)

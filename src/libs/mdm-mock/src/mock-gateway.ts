@@ -223,7 +223,7 @@ import { CLASSIFICATION_SCHEMES, ESTABLISHMENT_KINDS } from './catalogs.ts';
 import { SITE_LOCATION_TYPES } from './site-location-seed.ts';
 import * as classifications from './classification-writes.ts';
 import * as identifierSchemes from './identifier-scheme-writes.ts';
-import { systemClock, type MockClock } from './clock.ts';
+import { systemClockIn, type MockClock } from './clock.ts';
 import { findParty, type MockContext } from './context.ts';
 import { forbidden, serverError } from './errors.ts';
 import { getAddressFormat } from './address-formats.ts';
@@ -316,7 +316,7 @@ export class MockMdmGateway implements MdmGateway {
     this.store = options.store ?? new MdmMockStore();
     const scope = options.scope ?? null;
     assertStoreOfTenant(this.store, scope);
-    this.context = { store: this.store, clock: options.clock ?? systemClock, actor: options.actor ?? 'usuario.mock', scope };
+    this.context = { store: this.store, clock: options.clock ?? systemClockIn(null), actor: options.actor ?? 'usuario.mock', scope };
     this.latencyMs = options.latencyMs ?? 0;
     this.mode = options.mode ?? 'normal';
     this.role = options.role ?? null;

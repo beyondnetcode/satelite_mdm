@@ -12,7 +12,7 @@ using Mdm.Domain.Kernel;
 /// <summary>CO-08: cómo se escribe una dirección del país y qué se exige.</summary>
 public sealed record GetAddressFormatQuery(string CountryCode) : IQuery<AddressFormatDto>;
 
-internal sealed class GetAddressFormatQueryHandler(IAddressReadStore store, IReferenceReadStore countries, TimeProvider clock)
+internal sealed class GetAddressFormatQueryHandler(IAddressReadStore store, IReferenceReadStore countries, BusinessClock clock)
     : IQueryHandler<GetAddressFormatQuery, AddressFormatDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
@@ -23,7 +23,7 @@ internal sealed class GetAddressFormatQueryHandler(IAddressReadStore store, IRef
             return Result<AddressFormatDto>.Success(declared);
         }
 
-        var country = await countries.GetCountryAsync(request.CountryCode, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
+        var country = await countries.GetCountryAsync(request.CountryCode, clock.Today, cancellationToken).ConfigureAwait(false);
         return country is null
             ? Result<AddressFormatDto>.Failure(DomainErrors.Geography.CountryNotFound)
             : Result<AddressFormatDto>.Success(AddressFormatDto.GenericFor(request.CountryCode));

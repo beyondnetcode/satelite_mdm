@@ -8,7 +8,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { logisticsQueries } from '../../../application/logistics-queries.ts';
 import { useLogisticsCache } from '../../../application/logistics-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { INITIAL_CATALOG_FILTER, type CatalogColumn, type CatalogFilterState } from '../logistics-catalog/CatalogList.tsx';
 import { CatalogTab } from '../logistics-catalog/CatalogTab.tsx';
@@ -126,12 +126,14 @@ export function CargoTypesPage() {
   const [filters, setFilters] = useState<Readonly<Record<Tab, CatalogFilterState>>>({ products: INITIAL_CATALOG_FILTER, shipments: INITIAL_CATALOG_FILTER });
   const canMaintain = session.can('logistics.maintain');
 
+  const today = useToday();
+
   if (tab === null) return <Navigate to={PRODUCT_TYPES_PATH} replace />;
 
   const shared: Omit<ContainerTabProps, 'filter'> = {
     canMaintain,
     canValidate: canMaintain && session.can('logistics.approve'),
-    today: limaToday(),
+    today,
     cache,
     fallback,
   };

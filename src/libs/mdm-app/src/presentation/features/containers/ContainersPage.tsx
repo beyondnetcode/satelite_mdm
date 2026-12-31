@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { useLogisticsCache } from '../../../application/logistics-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
 import { INITIAL_CATALOG_FILTER, type CatalogFilterState } from '../logistics-catalog/CatalogList.tsx';
 import { CONTAINER_SIZES_PATH, CONTAINER_TECHNOLOGIES_PATH, CONTAINER_TYPES_PATH, MDM_TITLE_SUFFIX } from '../../mdm-roots.ts';
@@ -50,12 +50,14 @@ export function ContainersPage() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const canMaintain = session.can('logistics.maintain');
 
+  const today = useToday();
+
   if (tab === null) return <Navigate to={CONTAINER_TYPES_PATH} replace />;
 
   const shared: Omit<ContainerTabProps, 'filter'> = {
     canMaintain,
     canValidate: canMaintain && session.can('logistics.approve'),
-    today: limaToday(),
+    today,
     cache,
     fallback,
   };

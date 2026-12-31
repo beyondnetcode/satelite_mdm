@@ -37,7 +37,7 @@ public sealed class PartyHandlersTest
         var clock = new Mock<TimeProvider>();
         // Las 02:00 UTC del día 15 son todavía el 14 en Lima.
         clock.Setup(c => c.GetUtcNow()).Returns(new DateTimeOffset(2026, 6, 15, 2, 0, 0, TimeSpan.Zero));
-        _writer = new PartyWriter(_parties.Object, _addresses.Object, _unitOfWork.Object, new RequestAudit(_user.Object, trail.Object), clock.Object);
+        _writer = new PartyWriter(_parties.Object, _addresses.Object, _unitOfWork.Object, new RequestAudit(_user.Object, trail.Object), new(clock.Object));
 
         // Bellavista existe; cualquier otro lugar, no.
         _addresses.Setup(a => a.DescribeAsync(It.IsAny<AddressLookup>(), It.IsAny<CancellationToken>())).ReturnsAsync((AddressLookup l, CancellationToken _) =>

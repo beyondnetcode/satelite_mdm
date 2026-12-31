@@ -233,7 +233,7 @@ export interface DetractionCode extends ServiceCatalogEntry, TaxCatalogRecordFie
   /** Valor de la fuente oficial (SUNAT catálogo 54 en PE). */
   readonly officialCode: string;
   /**
-   * La tasa que rige hoy (`America/Lima`) según `rates`, o `null` si ningún tramo cubre hoy (0.10.0; antes, dato sin
+   * La tasa que rige hoy (zona horaria del tenant) según `rates`, o `null` si ningún tramo cubre hoy (0.10.0; antes, dato sin
    * vigencia, `SU-API-SRV-07`). No se guarda en el servicio.
    */
   readonly ratePercent: number | null;

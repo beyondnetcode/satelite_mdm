@@ -46,7 +46,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
 
         await using (var context = Fixture.CreateContext(Tenant))
         {
-            var store = new SuccessionReadStore(context, TimeProvider.System);
+            var store = new SuccessionReadStore(context, new(TimeProvider.System));
             var affected = (await store.ListAffectedAsync((id, null), new StoreSlice<AddressPosition>(null, 50), CancellationToken.None)).Items.Should().ContainSingle().Subject;
             affected.Should().Match<AffectedAddressDto>(a => a.LocationId == mine && a.CurrentPlaceId == ending && a.ReviewStatus == "Pending" && a.Version == 1);
             affected.CandidatePlaceIds.Should().Equal(absorbing);
@@ -71,14 +71,14 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         var twice = () => ReviewAsync(id, mine, absorbing);
         await twice.Should().ThrowAsync<DuplicateKeyConflictException>();
         (await SnapshotAsync()).Should().Equal(before);
-        var reads = new SuccessionReadStore(after, TimeProvider.System);
+        var reads = new SuccessionReadStore(after, new(TimeProvider.System));
         (await reads.FindAffectedAsync(id, mine, CancellationToken.None)).Should().Match<AffectedAddressDto>(a => a.ReviewStatus == "Reassigned" && a.TargetPlaceId == absorbing && a.Version == 2);
         (await reads.ListAffectedAsync((id, AddressReviewStatus.Pending), new StoreSlice<AddressPosition>(null, 50), CancellationToken.None)).Items.Should().BeEmpty();
         (await reads.ListAffectedAsync((id, AddressReviewStatus.Reassigned), new StoreSlice<AddressPosition>(null, 50), CancellationToken.None)).Items.Should().ContainSingle();
         await using (var other = Fixture.CreateContext(Neighbour))
         {
             (await other.SuccessionAddressReviews.CountAsync()).Should().Be(0);
-            (await new SuccessionReadStore(other, TimeProvider.System).FindAffectedAsync(id, mine, CancellationToken.None)).Should().BeNull();
+            (await new SuccessionReadStore(other, new(TimeProvider.System)).FindAffectedAsync(id, mine, CancellationToken.None)).Should().BeNull();
         }
 
         // Corregida la dirección, deja de estar pendiente; borrados los datos del tenant, tampoco queda su decisión.
@@ -166,7 +166,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         var draft = Draft(SuccessionType.Rename, [Subject(place) with { NewOfficialName = "Otro" }], Past);
         Succession.Propose(draft, await new SuccessionRepository(context).DescribeAsync(draft, CancellationToken.None)).Error.Should().Be(SuccessionErrors.PendingReview);
 
-        var store = new SuccessionReadStore(context, TimeProvider.System);
+        var store = new SuccessionReadStore(context, new(TimeProvider.System));
         var page = await store.ListAsync(new SuccessionFilter { PlaceId = place }, new StoreSlice<SuccessionPosition>(null, 1), CancellationToken.None);
         page.Items.Should().ContainSingle(s => s.Id == id && s.ParticipantCount == 1 && s.AppliedParticipantCount == 0 && s.AffectedAddressCount == 0);
         (await store.GetAsync(id, CancellationToken.None))!.Participants.Single().Place.CanonicalCode!.Value.Should().Be("230104");
@@ -249,7 +249,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         (await RegisterZoneAsync("15074", b)).Should().NotBe(id, "vencida la anterior, el código queda libre");
     }
 
-    private static DateOnly Today => Mdm.Application.Common.BusinessClock.Today(TimeProvider.System);
+    private static DateOnly Today => Mdm.Application.Common.BusinessClock.PlatformToday(TimeProvider.System);
 
     private static SuccessionParticipant Ends(Guid place) => new(Guid.NewGuid(), place, ParticipantRole.Predecessor) { Continues = false };
 

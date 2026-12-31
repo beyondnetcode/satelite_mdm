@@ -145,7 +145,7 @@ public sealed class PlaceQueriesTest
     [Fact]
     public async Task Un_lugar_que_no_esta_no_se_encuentra()
     {
-        var result = await new GetPlaceQueryHandler(_store.Object, _clock.Object).Handle(new GetPlaceQuery(Guid.NewGuid()), CancellationToken.None);
+        var result = await new GetPlaceQueryHandler(_store.Object, new(_clock.Object)).Handle(new GetPlaceQuery(Guid.NewGuid()), CancellationToken.None);
 
         result.Error.Should().Be(DomainErrors.Geography.PlaceNotFound);
     }
@@ -157,7 +157,7 @@ public sealed class PlaceQueriesTest
     {
         _countries.Setup(c => c.GetCountryAsync("BR", Today, It.IsAny<CancellationToken>())).ReturnsAsync(exists ? Brazil() : null);
 
-        var result = await new GetTerritorialSchemaQueryHandler(_store.Object, _countries.Object, _clock.Object)
+        var result = await new GetTerritorialSchemaQueryHandler(_store.Object, _countries.Object, new(_clock.Object))
             .Handle(new GetTerritorialSchemaQuery("BR"), CancellationToken.None);
 
         result.Error.Should().Be(error);
@@ -170,7 +170,7 @@ public sealed class PlaceQueriesTest
         var store = new Mock<IAddressReadStore>();
         store.Setup(s => s.GetFormatAsync("PE", It.IsAny<CancellationToken>())).ReturnsAsync(declared);
         _countries.Setup(c => c.GetCountryAsync("BR", Today, It.IsAny<CancellationToken>())).ReturnsAsync(Brazil());
-        var handler = new GetAddressFormatQueryHandler(store.Object, _countries.Object, _clock.Object);
+        var handler = new GetAddressFormatQueryHandler(store.Object, _countries.Object, new(_clock.Object));
 
         (await handler.Handle(new GetAddressFormatQuery("PE"), CancellationToken.None)).Value.Should().Be(declared);
         (await handler.Handle(new GetAddressFormatQuery("BR"), CancellationToken.None)).Value.Should().Match<AddressFormatDto>(f => f.IsGeneric && f.Version == 0);
@@ -191,8 +191,8 @@ public sealed class PlaceQueriesTest
         _store.Setup(s => s.FindByCodeAsync(It.IsAny<CodeLookup>(), It.IsAny<CancellationToken>())).ReturnsAsync(matches);
 
     private Task<Result<PlaceResolutionDto>> ResolveAsync(string value) =>
-        new ResolvePlaceQueryHandler(_store.Object, _clock.Object).Handle(new ResolvePlaceQuery(value, null), CancellationToken.None);
+        new ResolvePlaceQueryHandler(_store.Object, new(_clock.Object)).Handle(new ResolvePlaceQuery(value, null), CancellationToken.None);
 
     private Task<Result<PlacePageDto>> ListAsync(ListPlacesQuery query) =>
-        new ListPlacesQueryHandler(_store.Object, _clock.Object).Handle(query, CancellationToken.None);
+        new ListPlacesQueryHandler(_store.Object, new(_clock.Object)).Handle(query, CancellationToken.None);
 }

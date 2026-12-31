@@ -5,7 +5,8 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useLoadedItem } from '../../../application/loaded-item.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import type { SiteLocationCache } from '../../../application/site-location-queries.ts';
-import { checkDate, limaToday, type FieldIssue } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
+import { checkDate, type FieldIssue } from '../../../domain/field-rules.ts';
 import { ADDABLE_SCHEMES, identifierValueIssue, toIdentifierRequest, type LocationIdentifierDraft } from '../../../domain/site-location-form.ts';
 import { ConfirmDialog } from '../../common/dialogs/ConfirmDialog.tsx';
 import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
@@ -132,7 +133,8 @@ export function EndLocationIdentifierDialog({ location, identifier, cache, onClo
   const snackbar = useSnackbar();
   const dateId = useId();
   const loaded = useLoadedItem<SiteLocation>(location.version, () => cache.reload(location.id));
-  const [validTo, setValidTo] = useState(() => limaToday());
+  const today = useToday();
+  const [validTo, setValidTo] = useState(() => today);
   const [error, setError] = useState<string | undefined>(undefined);
   const saved = useRef(false);
 

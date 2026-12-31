@@ -5,6 +5,7 @@ import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import {
   CLASSIFICATION_FIELDS,
   classificationNames,
@@ -14,7 +15,7 @@ import {
   type ClassificationDraft,
   type ClassificationField,
 } from '../../../../domain/classification-form.ts';
-import { limaToday, type FieldIssue } from '../../../../domain/field-rules.ts';
+import { type FieldIssue } from '../../../../domain/field-rules.ts';
 import { FormSheet } from '../../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../../common/dialogs/WriteNotice.tsx';
@@ -53,7 +54,7 @@ function ClassifyForm({ party, cache, onClose, schemes }: PartyDialogProps & { r
   const snackbar = useSnackbar();
   const formId = useId();
   const loaded = useLoadedVersion(party.version, cache);
-  const today = limaToday();
+  const today = useToday();
   const [initial] = useState<ClassificationDraft>(() => ({ schemeCode: '', value: '', validFrom: today }));
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});

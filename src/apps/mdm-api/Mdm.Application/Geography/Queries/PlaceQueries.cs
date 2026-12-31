@@ -19,7 +19,7 @@ public sealed record GetPlaceQuery(Guid Id, DateOnly? AsOf = null, bool Full = f
 /// <summary>PL-02. Sin esquema, busca el código en todos.</summary>
 public sealed record ResolvePlaceQuery(string? Value, string? SchemeCode, DateOnly? AsOf = null, bool Full = false) : IQuery<PlaceResolutionDto>;
 
-internal sealed class GetTerritorialSchemaQueryHandler(IPlaceReadStore store, IReferenceReadStore countries, TimeProvider clock) : IQueryHandler<GetTerritorialSchemaQuery, TerritorialSchemaDto>
+internal sealed class GetTerritorialSchemaQueryHandler(IPlaceReadStore store, IReferenceReadStore countries, BusinessClock clock) : IQueryHandler<GetTerritorialSchemaQuery, TerritorialSchemaDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<TerritorialSchemaDto>> Handle(GetTerritorialSchemaQuery request, CancellationToken cancellationToken)
@@ -30,23 +30,23 @@ internal sealed class GetTerritorialSchemaQueryHandler(IPlaceReadStore store, IR
             return Result<TerritorialSchemaDto>.Success(schema);
         }
 
-        var country = await countries.GetCountryAsync(request.CountryCode, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
+        var country = await countries.GetCountryAsync(request.CountryCode, clock.Today, cancellationToken).ConfigureAwait(false);
         return Result<TerritorialSchemaDto>.Failure(
             country is null ? DomainErrors.Geography.CountryNotFound : DomainErrors.Geography.SchemaNotDeclared);
     }
 }
 
-internal sealed class GetPlaceQueryHandler(IPlaceReadStore store, TimeProvider clock) : IQueryHandler<GetPlaceQuery, PlaceDto>
+internal sealed class GetPlaceQueryHandler(IPlaceReadStore store, BusinessClock clock) : IQueryHandler<GetPlaceQuery, PlaceDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlaceDto>> Handle(GetPlaceQuery request, CancellationToken cancellationToken)
     {
-        var place = await store.GetAsync(new PlaceLookup(request.Id, request.AsOf ?? BusinessClock.Today(clock), request.Full), cancellationToken).ConfigureAwait(false);
+        var place = await store.GetAsync(new PlaceLookup(request.Id, request.AsOf ?? clock.Today, request.Full), cancellationToken).ConfigureAwait(false);
         return place is null ? Result<PlaceDto>.Failure(DomainErrors.Geography.PlaceNotFound) : Result<PlaceDto>.Success(place);
     }
 }
 
-internal sealed class ResolvePlaceQueryHandler(IPlaceReadStore store, TimeProvider clock) : IQueryHandler<ResolvePlaceQuery, PlaceResolutionDto>
+internal sealed class ResolvePlaceQueryHandler(IPlaceReadStore store, BusinessClock clock) : IQueryHandler<ResolvePlaceQuery, PlaceResolutionDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlaceResolutionDto>> Handle(ResolvePlaceQuery request, CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ internal sealed class ResolvePlaceQueryHandler(IPlaceReadStore store, TimeProvid
             return Result<PlaceResolutionDto>.Failure(error);
         }
 
-        var day = request.AsOf ?? BusinessClock.Today(clock);
+        var day = request.AsOf ?? clock.Today;
         var value = GeographyText.NormalizeCode(request.Value!);
         var matches = await store.FindByCodeAsync(new CodeLookup(value, request.SchemeCode, day), cancellationToken).ConfigureAwait(false);
 

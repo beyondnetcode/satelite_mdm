@@ -177,7 +177,7 @@ type Validity = Pick<LogisticsCatalogItem, 'status' | 'validFrom' | 'validTo'>;
 
 /**
  * ¿Se ofrece este IMO en registros nuevos? (§3.8 e IC-07): él **y** su categoría están `Active` y vigentes «hoy»
- * (fecha civil de `America/Lima`). No se exige que una vigencia quepa en la otra: basta con que las dos cubran hoy.
+ * (fecha civil del tenant). No se exige que una vigencia quepa en la otra: basta con que las dos cubran hoy.
  */
 export function isDangerousGoodsSelectable(division: Validity & { readonly class: Validity }, today: string): boolean {
   return isLogisticsSelectable(division, today) && isLogisticsSelectable(division.class, today);

@@ -3,8 +3,8 @@ import { DateField, InlineNotice, TextAreaField, useSnackbar } from '@suite/ui';
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
+import { useToday } from '../../../../application/tenant-region.ts';
 import { assignmentsEndedWithRole } from '../../../../domain/business-unit-assignment.ts';
-import { limaToday } from '../../../../domain/field-rules.ts';
 import { checkTerminationDate, defaultTerminationDate } from '../../../../domain/role-state.ts';
 import { ConfirmDialog } from '../../../common/dialogs/ConfirmDialog.tsx';
 import { useSubmitAction, type SubmitResult } from '../../../common/dialogs/use-submit-action.ts';
@@ -32,7 +32,7 @@ export function TerminateRoleDialog({ party, role, roleNames, cache, onClose }: 
   const snackbar = useSnackbar();
   const dateId = useId();
   const loaded = useLoadedVersion(party.version, cache);
-  const today = limaToday();
+  const today = useToday();
   const [validTo, setValidTo] = useState(() => defaultTerminationDate(role, today));
   const [reason, setReason] = useState('');
   const [dateError, setDateError] = useState<string | undefined>(undefined);

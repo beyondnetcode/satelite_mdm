@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.17.0
+  version: 0.18.0
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.18.0 (PROPUESTA; D-099, G-731, 2026-12-31): «hoy» es el día en la zona horaria que el tenant eligió en la suite, no el de Lima. Afecta a
+    lo vigente y a las fechas por omisión. Sin región elegida, sigue siendo America/Lima. Ningún campo cambia.
 
     0.17.0 (INCOMPATIBLE, PROPUESTA; D-097, G-730, 2026-12-31): los códigos tributarios de la unidad de medida van por país. Se retira
     sunatCode de UnitOfMeasure y de sus cuerpos (enviarlo es 400 validation.field_not_allowed) y entra taxCodes, una lista de
@@ -69,7 +72,7 @@ info:
     alta; desactivar no toca los tratamientos de los servicios (INV-SRV-05 solo impide elegirlo en uno nuevo). La tasa de
     detracción pasa a tramos con vigencia (rates: ratePercent, validFrom, validTo; sin solape, 422
     detraction_code.rates_overlap; 0 a 100 con dos decimales, 422 detraction_code.rate_invalid); ratePercent sigue y es la
-    tasa que rige hoy (America/Lima). SC-03 y SC-04 añaden seeded, firstActivatedAt, firstActivatedBy, la auditoría y, en
+    tasa que rige hoy (zona horaria del tenant). SC-03 y SC-04 añaden seeded, firstActivatedAt, firstActivatedBy, la auditoría y, en
     la detracción, rates (aditivo). Los ids SC-06 a SC-15 son de la 0.9.0 (categorías y unidades).
 
     0.9.0 (aditiva; encargo del propietario del 2026-11-04, G-422 y G-682): categorías y unidades de medida dejan de ser de
@@ -207,7 +210,7 @@ paths:
           schema: { type: boolean }
         - name: asOf
           in: query
-          description: Fecha a la que se evalúa la vigencia. Por defecto, hoy en America/Lima (G-575).
+          description: Fecha a la que se evalúa la vigencia. Por defecto, hoy en la zona horaria del tenant (G-731).
           schema: { type: string, format: date }
         - name: updatedSince
           in: query
@@ -746,7 +749,7 @@ paths:
           schema: { $ref: '#/components/schemas/AssignmentStatusFilter' }
         - name: asOf
           in: query
-          description: Fecha a la que se evalúa la vigencia. Por omisión, hoy en America/Lima (G-575).
+          description: Fecha a la que se evalúa la vigencia. Por omisión, hoy en la zona horaria del tenant (G-731).
           schema: { type: string, format: date }
       responses:
         '200':
@@ -854,7 +857,7 @@ paths:
           schema: { $ref: '#/components/schemas/AssignmentStatusFilter' }
         - name: asOf
           in: query
-          description: Por omisión, hoy en America/Lima (G-575).
+          description: Por omisión, hoy en la zona horaria del tenant (G-731).
           schema: { type: string, format: date }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -2146,7 +2149,7 @@ components:
         validTo:
           type: string
           format: date
-          description: Por defecto, hoy (America/Lima, supuesto G-575).
+          description: Por defecto, hoy en la zona horaria del tenant (G-731).
         reason: { $ref: '#/components/schemas/Reason' }
 
     TaxTreatmentInput:
@@ -2563,7 +2566,7 @@ components:
               minimum: 0
               maximum: 100
               description: |
-                Tasa que rige hoy (America/Lima) según rates, o null si ningún tramo cubre hoy (0.10.0; antes, dato sin
+                Tasa que rige hoy (zona horaria del tenant) según rates, o null si ningún tramo cubre hoy (0.10.0; antes, dato sin
                 vigencia). No se guarda en el servicio. El ETag de SC-04 la incluye; el de SC-22 es la versión del registro.
             rates:
               type: array
@@ -2756,7 +2759,7 @@ components:
         validFrom:
           type: [string, 'null']
           format: date
-          description: Omitido o null, hoy en America/Lima (G-575).
+          description: Omitido o null, hoy en la zona horaria del tenant (G-731).
         validTo:
           type: [string, 'null']
           format: date

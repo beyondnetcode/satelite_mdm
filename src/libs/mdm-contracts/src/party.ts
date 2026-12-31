@@ -22,7 +22,7 @@ export interface PartyIdentifier {
   readonly isPrimary: boolean;
   readonly validFrom: string;
   readonly validTo: string | null;
-  /** Vigente hoy (fecha de `America/Lima`, G-575). */
+  /** Vigente hoy (en la zona horaria del tenant, G-731). */
   readonly isCurrent: boolean;
   /** Campos que la vista mínima omitió (ADR-0293 D8); solo con un portador `act`, nunca en la interfaz web. */
   readonly redactedFields?: readonly string[];

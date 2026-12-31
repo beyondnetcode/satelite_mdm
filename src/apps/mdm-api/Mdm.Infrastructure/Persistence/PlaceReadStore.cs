@@ -294,7 +294,7 @@ internal sealed class PlaceTree
     private static async Task<Dictionary<Guid, string>> FormerNamesAsync(MdmDbContext db, Guid[] ids, DateOnly day, CancellationToken ct)
 #pragma warning restore S107
     {
-        if (day >= BusinessClock.Today(TimeProvider.System))
+        if (day >= BusinessClock.PlatformToday(TimeProvider.System))
         {
             return [];
         }

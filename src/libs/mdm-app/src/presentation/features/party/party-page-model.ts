@@ -1,7 +1,6 @@
 import type { Establishment, ExternalReference, MdmGateway, Party, PartyBusinessUnit, PartyClassification, PartyContact, PartyIdentifier, PartyRelationship, PartyRole, PartyRoleType } from '@mdm/contracts';
 import type { MenuItem } from '@suite/ui';
 import { businessUnitTab, enablingRoleTypeCodes, type AssignmentDraft, type BusinessUnitTab } from '../../../domain/business-unit-assignment.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
 import type { PartyCommand } from '../../../domain/party-policy.ts';
 import type { MdmAction } from '../../../domain/permissions.ts';
 import type { RoleNames } from '../../common/field-messages.ts';
@@ -183,8 +182,8 @@ export function shownSection(requested: Section, contactsVisible: boolean, units
 }
 
 /** Estado de «Unidades de negocio»; `served: false`, sin pestaña: el servidor aún no las sirve (G-741). */
-export function businessUnitTabOf(party: Party, roleTypes: readonly PartyRoleType[], served: boolean): BusinessUnitTab {
-  return served ? businessUnitTab(party, enablingRoleTypeCodes(roleTypes), limaToday()) : { kind: 'hidden' };
+export function businessUnitTabOf(party: Party, roleTypes: readonly PartyRoleType[], { served, today }: { readonly served: boolean; readonly today: string }): BusinessUnitTab {
+  return served ? businessUnitTab(party, enablingRoleTypeCodes(roleTypes), today) : { kind: 'hidden' };
 }
 
 /** «Unidades de negocio» tras «Roles» (§9.1), con el contador de las vigentes; solo si la pestaña existe (DA-11). */

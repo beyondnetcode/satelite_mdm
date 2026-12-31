@@ -2,8 +2,8 @@ import type { Establishment, Party, PartyBusinessUnit, PartyContact } from '@mdm
 import { InlineNotice } from '@suite/ui';
 import type { ReactNode } from 'react';
 import { useInPartyApiArea } from '../../../application/party-api.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { assignAvailability, canChangeAssignment, reassignableUnits, reassignmentDraft, type BusinessUnitTab } from '../../../domain/business-unit-assignment.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
 import type { PartyCommand } from '../../../domain/party-policy.ts';
 import type { MdmAction } from '../../../domain/permissions.ts';
 import type { FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
@@ -48,6 +48,7 @@ export function PartyBusinessUnitsSection({
   readonly can: (action: MdmAction) => boolean;
   readonly open: (dialog: OpenDialog, returnFocusTo: FocusTarget) => void;
 }) {
+  const today = useToday();
   if (section !== 'unidades-negocio') return null;
   const canAssign = can('businessUnit.assign');
   const availability = assignAvailability(party, tab, canAssign);
@@ -58,7 +59,6 @@ export function PartyBusinessUnitsSection({
       : availability.kind === 'blocked'
         ? { kind: 'blocked', label: B.assign, reason: B.blocked[availability.reason] }
         : { kind: 'available', label: B.assign, onSelect: (button) => open({ kind: 'assignBusinessUnit', initial: null }, () => button) };
-  const today = limaToday();
   const reassignable = availability.kind === 'available' ? reassignableUnits(party, availability.role.roleId) : [];
   return (
     <BusinessUnitsPanel

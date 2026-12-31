@@ -2,7 +2,7 @@ import { hasProblemCode, normalizeDangerousGoodsCode, type DangerousGoodsClass, 
 import { InlineNotice, SelectField, TextField } from '@suite/ui';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import type { LogisticsCache } from '../../../application/logistics-queries.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import {
   draftFromDangerousGoodsDivision,
   emptyDangerousGoodsDivisionDraft,
@@ -53,7 +53,7 @@ function codeHelp(cls: DangerousGoodsClass | undefined): string {
  */
 export function DangerousGoodsDivisionDialog({ item, takenCodes, classes, initialClassCode, cache, canValidate, onCreated, onClose }: Props) {
   const gateway = useMdmGateway();
-  const today = limaToday();
+  const today = useToday();
   const choices = classChoices(classes, today);
   const preset = classes.find((cls) => cls.code === initialClassCode);
   const form = useCatalogForm<DangerousGoodsDivision, DangerousGoodsDivisionDraft, Field>({

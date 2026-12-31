@@ -46,7 +46,7 @@ export function isKnownRegimeAxis(axis: string): axis is KnownRegimeAxis {
 export interface LogisticsCatalogItem {
   readonly code: string;
   readonly name: string;
-  /** Vigencia `[validFrom, validTo]` (fechas civiles, «hoy» en `America/Lima`); `validTo` nulo es indefinido. */
+  /** Vigencia `[validFrom, validTo]` (fechas civiles, «hoy» en la zona horaria del tenant); `validTo` nulo es indefinido. */
   readonly validFrom: string | null;
   readonly validTo: string | null;
   readonly status: LogisticsStatus;

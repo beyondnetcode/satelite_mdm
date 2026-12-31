@@ -24,12 +24,12 @@ public sealed record ListClassificationSchemesQuery : IQuery<IReadOnlyList<Class
 /// <summary>Tipos de sede.</summary>
 public sealed record ListEstablishmentKindsQuery(bool IncludeInactive) : IQuery<IReadOnlyList<EstablishmentKindDto>>;
 
-internal sealed class GetPartyQueryHandler(IPartyReadStore store, TimeProvider clock) : IQueryHandler<GetPartyQuery, PartyDto>
+internal sealed class GetPartyQueryHandler(IPartyReadStore store, BusinessClock clock) : IQueryHandler<GetPartyQuery, PartyDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PartyDto>> Handle(GetPartyQuery request, CancellationToken cancellationToken)
     {
-        var party = await store.GetAsync(request.PartyId, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
+        var party = await store.GetAsync(request.PartyId, clock.Today, cancellationToken).ConfigureAwait(false);
         return party is null ? Result<PartyDto>.Failure(PartyErrors.NotFound) : Result<PartyDto>.Success(party);
     }
 }

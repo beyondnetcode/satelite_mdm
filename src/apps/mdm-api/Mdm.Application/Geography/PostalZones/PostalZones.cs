@@ -108,7 +108,7 @@ public sealed record ExpirePostalZoneCommand(Guid ZoneId, long ExpectedVersion) 
     public string? Reason { get; init; }
 }
 
-internal sealed class ListPostalZonesQueryHandler(IPostalZoneReadStore store, TimeProvider clock) : IQueryHandler<ListPostalZonesQuery, CursorPage<PostalZoneDto>>
+internal sealed class ListPostalZonesQueryHandler(IPostalZoneReadStore store, BusinessClock clock) : IQueryHandler<ListPostalZonesQuery, CursorPage<PostalZoneDto>>
 {
     private const int MinPrefix = 3;
 
@@ -128,7 +128,7 @@ internal sealed class ListPostalZonesQueryHandler(IPostalZoneReadStore store, Ti
             return Result<CursorPage<PostalZoneDto>>.Failure(PartyListErrors.CursorInvalid);
         }
 
-        var filter = new PostalZoneFilter(BusinessClock.Today(clock))
+        var filter = new PostalZoneFilter(clock.Today)
         {
             CountryCode = request.CountryCode,
             CodePrefix = prefix,
@@ -151,12 +151,12 @@ internal sealed class ListPostalZonesQueryHandler(IPostalZoneReadStore store, Ti
     }
 }
 
-internal sealed class GetPostalZoneQueryHandler(IPostalZoneReadStore store, TimeProvider clock) : IQueryHandler<GetPostalZoneQuery, PostalZoneDto>
+internal sealed class GetPostalZoneQueryHandler(IPostalZoneReadStore store, BusinessClock clock) : IQueryHandler<GetPostalZoneQuery, PostalZoneDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PostalZoneDto>> Handle(GetPostalZoneQuery request, CancellationToken cancellationToken)
     {
-        var zone = await store.GetAsync(request.Id, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
+        var zone = await store.GetAsync(request.Id, clock.Today, cancellationToken).ConfigureAwait(false);
         return zone is null ? Result<PostalZoneDto>.Failure(PostalZoneErrors.NotFound) : Result<PostalZoneDto>.Success(zone);
     }
 }

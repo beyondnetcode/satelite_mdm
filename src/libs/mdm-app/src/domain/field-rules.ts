@@ -100,14 +100,6 @@ export function checkIdentifierValue(value: string, scheme: IdentifierScheme | u
   return scheme.code === RUC_SCHEME_CODE && !isValidRuc(normalized) ? { kind: 'check_digit' } : null;
 }
 
-/**
- * Fecha civil de hoy en Lima (UTC-5 sin horario de verano, supuesto G-575): la misma regla con la que el
- * servidor calcula `isCurrent`.
- */
-export function limaToday(epochMs: number = Date.now()): string {
-  return new Date(epochMs - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
 /** ¿Se cruzan dos vigencias cerradas `[desde, hasta]`? `null` en «hasta» es indefinido. */
 export function validitiesOverlap(
   a: { readonly validFrom: string; readonly validTo: string | null },

@@ -4,7 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedPlace } from '../../../application/place-writes.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { REASON_MAX } from '../../../domain/place-edit-form.ts';
 import { ConfirmDialog } from '../../common/dialogs/ConfirmDialog.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
@@ -31,7 +31,8 @@ export function ExpirePlaceCodeDialog({ place, code, schemeName, cache, onClose 
   const snackbar = useSnackbar();
   const dateId = useId();
   const loaded = useLoadedPlace(place.version, cache);
-  const [validTo, setValidTo] = useState(() => limaToday());
+  const today = useToday();
+  const [validTo, setValidTo] = useState(() => today);
   const [reason, setReason] = useState('');
   const [dateError, setDateError] = useState<string | undefined>(undefined);
   const saved = useRef(false);

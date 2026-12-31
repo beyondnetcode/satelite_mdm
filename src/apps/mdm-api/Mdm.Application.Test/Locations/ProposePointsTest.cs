@@ -38,7 +38,7 @@ public sealed class ProposePointsTest
             .ReturnsAsync(Result<IReadOnlyList<PointProposalDto>>.Success([Proposal]));
         _store.Setup(s => s.FindStorableLicenseAsync("GEO", It.IsAny<CancellationToken>())).ReturnsAsync(License);
         Located("PE");
-        _handler = new ProposePointsQueryHandler(_geocoder.Object, _store.Object, _addresses.Object, TimeProvider.System);
+        _handler = new ProposePointsQueryHandler(_geocoder.Object, _store.Object, _addresses.Object, new(TimeProvider.System));
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;

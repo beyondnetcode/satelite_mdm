@@ -3,11 +3,11 @@ import { Checkbox, DateField, ErrorSummary, LoadError, LoadingBar, SelectField, 
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useCountryName } from '../../../../application/countries.ts';
-import { useTenantCountry } from '../../../../application/tenant-region.ts';
+import { useTenantCountry, useToday } from '../../../../application/tenant-region.ts';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, findIdentifierOwner, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
-import { limaToday, previousDay } from '../../../../domain/field-rules.ts';
+import { previousDay } from '../../../../domain/field-rules.ts';
 import {
   IDENTIFIER_DRAFT_FIELDS,
   defaultIdentifierChoice,
@@ -91,7 +91,7 @@ function AddIdentifierForm({ party, cache, onClose, schemes }: FormProps) {
   const snackbar = useSnackbar();
   const formId = useId();
   const loaded = useLoadedVersion(party.version, cache);
-  const today = limaToday();
+  const today = useToday();
   // D-1056 y D-1057: el país de la organización (su ubicación o, sin ella, su primario vigente) viene preseleccionado
   // (sigue siendo editable) y el foco cae en «Esquema».
   const [ownCountry] = useState(() => organizationCountry(party));

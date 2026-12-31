@@ -1,6 +1,6 @@
 import { ListPage, ListSearchBar, LoadingBar, useDocumentTitle, useWindowSizeClass, type ListSearchMatches } from '@suite/ui';
+import { useToday } from '../../../application/tenant-region.ts';
 import { PageHeader } from '@suite/header';
-import { limaToday } from '../../../domain/field-rules.ts';
 import { EMPTY_SERVICE_SEARCH, hasSliceFilters, serviceOptionsCount } from '../../../domain/service-search.ts';
 import { FILTER_OPTIONS_TEXTS, FilterOptionsDialog } from '../../common/FilterOptionsDialog.tsx';
 import { useAdvancedSearch } from '../../common/use-advanced-search.ts';
@@ -22,7 +22,7 @@ export function ServicesPage() {
   const sizeClass = useWindowSizeClass();
   const screen = useServiceScreen();
   const { search, update, clear, catalogs, flags, sheet, slice, measured, sliceItems, view, results } = screen;
-  const today = limaToday();
+  const today = useToday();
   const panel = useAdvancedSearch();
   const optionsApplied = serviceOptionsCount(search);
   const lists: OptionLists = {

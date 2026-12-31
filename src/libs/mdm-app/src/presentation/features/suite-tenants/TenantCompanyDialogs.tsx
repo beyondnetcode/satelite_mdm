@@ -4,7 +4,7 @@ import { useId, useState } from 'react';
 import { nullOnFailure } from '../../../application/loaded-item.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useSuiteTenantGateway } from '../../../application/suite-tenants.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import { ConfirmDialog } from '../../common/dialogs/ConfirmDialog.tsx';
 import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
@@ -64,6 +64,7 @@ export function ChooseCompanyDialog(props: Props) {
   const gateway = useSuiteTenantGateway();
   const formId = useId();
   const fieldId = `${formId}-party`;
+  const today = useToday();
   const [picked, setPicked] = useState<PickedParty | null>(null);
   const [error, setError] = useState<string | undefined>(undefined);
   const { submit, notice } = useCompanyWrite(props, {
@@ -101,7 +102,7 @@ export function ChooseCompanyDialog(props: Props) {
         }}
         error={error}
         readOnly={submit.pending}
-        roleFilter={{ roleTypeCodes: [COMPANY_ROLE], roleNames: [T.companyRole], asOf: limaToday() }}
+        roleFilter={{ roleTypeCodes: [COMPANY_ROLE], roleNames: [T.companyRole], asOf: today }}
         texts={{ label: T.picker, help: T.pickerHelp, empty: T.pickerEmpty }}
       />
     </FormSheet>

@@ -66,7 +66,7 @@ internal sealed class AddPartyIdentifierCommandValidator : AbstractValidator<Add
 
 internal sealed class AssignPartyRoleCommandValidator : AbstractValidator<AssignPartyRoleCommand>
 {
-    public AssignPartyRoleCommandValidator(TimeProvider clock)
+    public AssignPartyRoleCommandValidator(BusinessClock clock)
     {
         this.AddWriteRules();
         RuleFor(c => c.Role).SetValidator(new RoleInputValidator(clock));

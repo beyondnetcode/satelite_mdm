@@ -50,12 +50,12 @@ public sealed record ListLocationsQuery : IQuery<LocationPageDto>
     public string? Cursor { get; init; }
 }
 
-internal sealed class GetLocationQueryHandler(ILocationReadStore store, TimeProvider clock) : IQueryHandler<GetLocationQuery, LocationDto>
+internal sealed class GetLocationQueryHandler(ILocationReadStore store, BusinessClock clock) : IQueryHandler<GetLocationQuery, LocationDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<LocationDto>> Handle(GetLocationQuery request, CancellationToken cancellationToken)
     {
-        var location = await store.GetAsync(request.LocationId, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
+        var location = await store.GetAsync(request.LocationId, clock.Today, cancellationToken).ConfigureAwait(false);
         return location is null ? Result<LocationDto>.Failure(LocationErrors.NotFound) : Result<LocationDto>.Success(location);
     }
 }
@@ -70,7 +70,7 @@ internal sealed class ListLocationUsesQueryHandler(ILocationReadStore store) : I
     }
 }
 
-internal sealed class FindSimilarLocationsQueryHandler(ILocationReadStore store, TimeProvider clock)
+internal sealed class FindSimilarLocationsQueryHandler(ILocationReadStore store, BusinessClock clock)
     : IQueryHandler<FindSimilarLocationsQuery, IReadOnlyList<LocationCandidateDto>>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
@@ -80,7 +80,7 @@ internal sealed class FindSimilarLocationsQueryHandler(ILocationReadStore store,
         return error is not null
             ? Result<IReadOnlyList<LocationCandidateDto>>.Failure(error)
             : Result<IReadOnlyList<LocationCandidateDto>>.Success(
-                await store.FindSimilarAsync(request.Likeness, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false));
+                await store.FindSimilarAsync(request.Likeness, clock.Today, cancellationToken).ConfigureAwait(false));
     }
 
     private static string? Check(LocationLikeness l)
@@ -107,7 +107,7 @@ internal sealed class ListLocationTypesQueryHandler(ILocationReadStore store) : 
     }
 }
 
-internal sealed class ListLocationsQueryHandler(ILocationReadStore store, TimeProvider clock) : IQueryHandler<ListLocationsQuery, LocationPageDto>
+internal sealed class ListLocationsQueryHandler(ILocationReadStore store, BusinessClock clock) : IQueryHandler<ListLocationsQuery, LocationPageDto>
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 200;
@@ -134,7 +134,7 @@ internal sealed class ListLocationsQueryHandler(ILocationReadStore store, TimePr
         return Result<LocationPageDto>.Success(new LocationPageDto(rows.Items, next, next is not null));
     }
 
-    private LocationFilter FilterOf(ListLocationsQuery q) => new(BusinessClock.Today(clock))
+    private LocationFilter FilterOf(ListLocationsQuery q) => new(clock.Today)
     {
         Search = q.Search?.Trim(),
         TypeCode = q.LocationTypeCode,

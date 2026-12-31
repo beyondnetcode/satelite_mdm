@@ -4,7 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useLoadedVersion, type GeoCatalogCache } from '../../../application/geo-catalog-writes.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
-import { limaToday } from '../../../domain/field-rules.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import {
   ATTRIBUTION_MAX,
   EMPTY_SOURCE_DRAFT,
@@ -205,10 +205,11 @@ export function SourceLicenseDialog({ source, cache, onClose }: LicenseProps) {
   const [draft, setDraft] = useState<LicenseDraft>(initial);
   const [errors, setErrors] = useState<Partial<Record<LicenseField, string>>>({});
   const saved = useRef(false);
+  const today = useToday();
   const evidence = needsEvidence(draft.redistribution);
 
   function localErrors(next: LicenseDraft = draft): Partial<Record<LicenseField, string>> {
-    const issues = validateLicense(next, limaToday());
+    const issues = validateLicense(next, today);
     return Object.fromEntries(LICENSE_ORDER.flatMap((field) => {
       const issue = issues[field];
       return issue === undefined ? [] : [[field, sourceFieldMessage(field, issue)]];
