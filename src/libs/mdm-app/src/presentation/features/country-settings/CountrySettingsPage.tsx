@@ -18,6 +18,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { countrySettingsQueries } from '../../../application/country-settings-queries.ts';
+import { useIsClientTenant } from '../../../application/platform-data.ts';
 import { currencyQueries } from '../../../application/currency-queries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
@@ -94,7 +95,8 @@ function CountrySettingsTable({ rows, currencies, onOpen }: { readonly rows: rea
 
 /**
  * «Configuración regional» por país (API-MDM-006, D-070): la moneda, la hora, el formato y las medidas que se proponen a quien opera en
- * cada país. No es Geografía: un país aquí es solo su código ISO. Se lee con `regional.read` y se cambia con `regional.approve`.
+ * cada país. No es Geografía: un país aquí es solo su código ISO. Se lee con `regional.read` y se cambia con `regional.approve` y
+ * desde el tenant interno: es la misma para todos (D-069).
  */
 export function CountrySettingsPage() {
   useDocumentTitle(T.title, MDM_TITLE_SUFFIX);
@@ -110,6 +112,7 @@ export function CountrySettingsPage() {
   const rows = all.filter((row) => matchesLocalSearch(text, row));
   const failed = [catalog, currencies].find((query) => query.isError);
   const canApprove = session.can('regional.approve');
+  const isClient = useIsClientTenant();
   const onOpen = (row: CountryRow): void =>
     host.open({ current: row.settings }, () => document.querySelector<HTMLElement>(`[data-country-settings="${row.code}"]`));
 
@@ -125,7 +128,7 @@ export function CountrySettingsPage() {
               action={
                 canApprove
                   ? { kind: 'available', label: T.add, onSelect: (trigger) => host.open({ current: null }, () => (trigger.isConnected ? trigger : null)) }
-                  : { kind: 'blocked', label: T.add, reason: T.onlyApprover }
+                  : { kind: 'blocked', label: T.add, reason: isClient ? T.onlyPlatform : T.onlyApprover }
               }
             />
           }

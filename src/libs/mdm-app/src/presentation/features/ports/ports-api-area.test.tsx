@@ -107,6 +107,16 @@ describe('puertos con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
+  it('G-732: a un tenant cliente no se le ofrece importar ni aprobar, aunque su rol pueda', async () => {
+    const list = renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/puertos?pais=EC', role: OWNER });
+    expect((await screen.findAllByText('Guayaquil')).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Importar UN/LOCODE' })).not.toBeInTheDocument();
+    list.unmount();
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: `/mdm/puertos/importaciones/${IMPORT_ID}`, role: OWNER });
+    expect(await screen.findByText('Esta importación la aprueba el responsable de MDM.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Aprobar importación' })).not.toBeInTheDocument();
+  });
+
   it('aprobar una importación manda la versión que se revisó', async () => {
     const { user } = renderMdm({ partyApi: true, path: `/mdm/puertos/importaciones/${IMPORT_ID}`, role: OWNER });
     await user.click(await screen.findByRole('button', { name: 'Aprobar importación' }));

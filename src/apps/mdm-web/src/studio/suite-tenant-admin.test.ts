@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SUITE_MY_TENANT, SUITE_SESSION, SUITE_TENANTS_SCREEN, fetchTenantAdminUrl } from './suite-tenant-admin.ts';
+import { SUITE_MY_TENANT, SUITE_SESSION, SUITE_TENANTS_SCREEN, fetchTenantAdminUrl, fetchTenantType } from './suite-tenant-admin.ts';
 
 /* «Administrar en la suite» (D-082): solo para quien gestiona tenants desde el tenant interno. */
 
@@ -27,5 +27,20 @@ describe('fetchTenantAdminUrl', () => {
   it('sin sesión de la suite o sin red, no la recibe y nada falla', async () => {
     expect(await fetchTenantAdminUrl(() => Promise.resolve(new Response(null, { status: 401 })))).toBeNull();
     expect(await fetchTenantAdminUrl(() => Promise.reject(new TypeError('sin red')))).toBeNull();
+  });
+});
+
+/* Los datos comunes a todos los tenants solo los cambia el interno (D-069, D-102). */
+describe('fetchTenantType', () => {
+  it.each(['INTERNAL', 'EXTERNAL'] as const)('dice si el tenant es %s, sin pedir ningún permiso', async (type) => {
+    const fetcher = suite([], type);
+    expect(await fetchTenantType(fetcher)).toBe(type);
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(SUITE_MY_TENANT, expect.anything());
+  });
+
+  it('con otro valor, sin sesión de la suite o sin red, no se conoce y nada falla', async () => {
+    expect(await fetchTenantType(suite([], 'OTRO'))).toBeNull();
+    expect(await fetchTenantType(() => Promise.resolve(new Response(null, { status: 401 })))).toBeNull();
+    expect(await fetchTenantType(() => Promise.reject(new TypeError('sin red')))).toBeNull();
   });
 });

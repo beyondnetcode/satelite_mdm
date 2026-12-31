@@ -7,5 +7,8 @@ export { MdmGrantedScopesContext } from './application/granted-scopes.ts';
 export { MdmPartyApiContext } from './application/party-api.ts';
 // La región del tenant que el anfitrión entrega (D-070): también solo un contexto.
 export { MdmTenantRegionContext, type TenantRegion } from './application/tenant-region.ts';
+// El tipo del tenant (D-102): también solo un contexto.
+export { MdmTenantTypeContext } from './application/platform-data.ts';
+export type { SuiteTenantType } from '@mdm/contracts';
 // Dónde se administran los tenants, si la persona puede (D-082): también solo un contexto.
 export { MdmTenantAdminContext } from './application/suite-tenant-admin.ts';

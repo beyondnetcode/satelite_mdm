@@ -3,6 +3,7 @@ import {
   MdmPartyApiContext,
   MdmTenantAdminContext,
   MdmTenantRegionContext,
+  MdmTenantTypeContext,
   mdmModule,
 } from "@mdm/app";
 import {
@@ -31,6 +32,7 @@ import { networkSettingsOf } from "../studio/tenant-configuration.ts";
 import { useTenantAdminUrl } from "../studio/useTenantAdminUrl.ts";
 import { useTenantBranding } from "../studio/useTenantBranding.ts";
 import { useTenantRegion } from "../studio/useTenantRegion.ts";
+import { useTenantType } from "../studio/useTenantType.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
 import { GATEWAY_SESSION_ENABLED } from "../session/gateway-session.ts";
 import { mdmGrantedProfile, withCurrentProfile } from "../session/mdm-session.ts";
@@ -133,6 +135,8 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
   const brandKit = useTenantBranding(session.tenant);
   // La región que el tenant eligió en el Studio de la suite (D-070): MDM solo la aplica.
   const region = useTenantRegion(session.tenant.code);
+  // Solo el tenant interno cambia los datos comunes a todos (D-069): MDM no se lo ofrece a un cliente.
+  const tenantType = useTenantType(session.tenant.code);
   // Los tenants se administran en la suite (D-082): MDM solo ofrece ir a quien puede.
   const tenantAdminUrl = useTenantAdminUrl(session.sessionId);
   const [initialSearch] = useState(search);
@@ -214,7 +218,9 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
               {/* Detrás del gateway está `mdm-api`: los socios de negocio son los reales (D-074). */}
               <MdmPartyApiContext value={GATEWAY_SESSION_ENABLED}>
                 <MdmTenantAdminContext value={tenantAdminUrl}>
-                  <Entry key={context.currentProfile.profileId} context={context} />
+                  <MdmTenantTypeContext value={tenantType}>
+                    <Entry key={context.currentProfile.profileId} context={context} />
+                  </MdmTenantTypeContext>
                 </MdmTenantAdminContext>
               </MdmPartyApiContext>
             </MdmTenantRegionContext>
