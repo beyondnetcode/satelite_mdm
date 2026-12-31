@@ -37,6 +37,8 @@ internal static class EnglishProblemTexts
     private static (string Error, string Title, string Detail)[] Common() =>
     [
         (DomainErrorStatusMapper.ValidationFailed, "The request is not valid", "Correct the fields listed in errors and try again."),
+        (ApplicationErrors.Events.NotConfigured, "Event publishing is not configured", "This environment has no Kafka to publish to."),
+        (ApplicationErrors.Events.RepublishInProgress, "A republication is already running", "Wait for it to finish and request it again."),
         (DomainErrorStatusMapper.PreconditionRequired, "The If-Match precondition is missing", "Writing requires If-Match with the current ETag of the resource; If-Match: * is not accepted."),
         (ApplicationErrors.VersionMismatch, "The version changed", "The current version is not the one in the precondition. Read the resource again and retry."),
         (ApplicationErrors.UserRequired, "An authenticated user is required", "The bearer token does not identify a user (the sub claim is missing)."),

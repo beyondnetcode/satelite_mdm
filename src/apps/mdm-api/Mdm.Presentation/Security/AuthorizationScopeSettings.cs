@@ -32,6 +32,9 @@ public sealed class AuthorizationScopeSettings
     /// <summary>Por omisión, el que UMS ya emite para «Inquilinos».</summary>
     public string TenantsRead { get; set; } = string.Empty;
 
+    /// <summary>Volver a publicar eventos (D-096).</summary>
+    public string EventsRepublish { get; set; } = string.Empty;
+
     /// <summary>Scope exigido por la política, o <c>null</c> si la política no exige scope.</summary>
     public string? ScopeFor(string policy) => ByPolicy().GetValueOrDefault(policy);
 
@@ -50,5 +53,6 @@ public sealed class AuthorizationScopeSettings
         [MdmPolicies.RegionalApprove] = RegionalApprove,
         [MdmPolicies.ServicesRead] = ServicesRead,
         [MdmPolicies.TenantsRead] = TenantsRead,
+        [MdmPolicies.EventsRepublish] = EventsRepublish,
     };
 }

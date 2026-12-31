@@ -12,6 +12,7 @@ info:
     - Los topics están compactados: leerlos desde el principio reconstruye la copia completa.
     - `mdm.location.removed` llega sin cuerpo: la ubicación se borró porque SSM pidió borrar los datos del tenant. Se quita de la copia.
       Un lugar nunca se borra: deja de usarse con `status` Inactive o Historical.
+    - Un estado puede volver a llegar sin haber cambiado: MDM lo publica otra vez a pedido (EV-01 de API-MDM-007, D-096).
     - La copia es de solo lectura. Para cambiar un dato se llama a la API de MDM.
     - Los lugares son comunes a toda la suite. Las ubicaciones son de un tenant: `tenantId` va en el cuerpo y en la cabecera `ce_tenantid`.
     - Se añaden campos sin romper: quien consume ignora los que no conoce.

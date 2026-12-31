@@ -45,5 +45,7 @@ public static class AuditActions
     public const string GeoAddressReviewed = "geo.address_review.resolved";
     public const string GeoPostalZoneRegistered = "geo.postal_zone.registered";
     public const string GeoPostalZoneChanged = "geo.postal_zone.places_changed";
+    public const string GeoPlacesRepublishRequested = "geo.place.republish_requested";
+    public const string LocationsRepublishRequested = "location.republish_requested";
     public const string GeoPostalZoneExpired = "geo.postal_zone.expired";
 }

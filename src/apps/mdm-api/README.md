@@ -109,10 +109,12 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `TenantProjection:SystemCode` | Código de MDM en SSM | `MDM` en `appsettings.json`. Decide si el tenant tiene MDM contratado |
 | `TenantProjection:BootstrapServers` | Kafka de la suite | Sin él no se consume y la proyección queda como esté. En el entorno local de la suite: `127.0.0.1:59092` |
 | `Messaging:Kafka:BootstrapServers` | Kafka donde se publican lugares y ubicaciones | Sin él no se publica: los mensajes se acumulan en `mdm.OutboxMessages` y salen al configurarlo |
-| `Messaging:Kafka:RepublishOnStartup` | Publicar el estado de todo al arrancar | Defecto `false`. Hace falta la primera vez, porque lo que cargan las migraciones no pasa por el outbox, y si se recrean los topics |
+| `Messaging:Kafka:RepublishOnStartup` | Publicar el estado de todo al arrancar | Defecto `false`. Hace falta la primera vez, porque lo que cargan las migraciones no pasa por el outbox, y si se recrean los topics. Con la API en marcha, `POST /api/v1/event-republications` hace lo mismo sin reiniciar |
+| `Messaging:Kafka:StalledAfter` | Cuánto puede esperar un mensaje antes de dar por atascado el outbox | Defecto `00:05:00` |
 | `GeoImports:WorkerEnabled` | Procesar las importaciones en segundo plano en este proceso | `true` |
 | `GeoSuccessions:WorkerEnabled` | Aplicar en este proceso las sucesiones aprobadas cuya fecha llegó | `true` |
 | `Authorization:Scopes:GeographyMaintain` / `GeographyApprove` | Subir una importación / decidirla y aprobarla | Además, el tenant interno |
+| `Authorization:Scopes:EventsRepublish` | Volver a publicar los eventos | El mismo valor que `GeographyApprove` ([D-096](../../../DECISIONS.md#decisiones-locales)). Además, el tenant interno |
 | Paquete `Doukast.Tenancy.Projection` | Proyección del tenant de SSM | Se restaura de `../satelite_ssm/artifacts/nuget` (`dotnet pack` en ese satélite) hasta publicarse en un feed ([G-697](../../../GAPS.md)) |
 
 ### Proyección del tenant de SSM
@@ -144,6 +146,8 @@ Resumen de los socios de negocio; las demás rutas están en los OpenAPI de [`do
 | Método | Ruta | Respuesta |
 | :--- | :--- | :--- |
 | `GET` | `/health` | `200` con `{"estado":"ok"}`. Anónimo; sonda de vida que no consulta dependencias |
+| `GET` | `/health/outbox` | `200` con `estado` `ok` o `disabled` (sin Kafka); `503` con `stalled` si el primer mensaje espera más de `StalledAfter`. Anónimo. No la uses como sonda de vida: reiniciar no arregla un Kafka caído |
+| `POST` | `/api/v1/event-republications` | Vuelve a publicar los lugares (`Places`) o las ubicaciones (`Locations`) de todos o de un `tenantId`. Solo el tenant interno |
 | `GET` · `POST` | `/api/v1/parties` | Lista de socios por cursor (exige un filtro) · alta |
 | `GET` · `PUT` · `DELETE` | `/api/v1/parties/{id}` | Ficha con todas sus partes · cambio de nombre · archivado |
 | `POST` | `/api/v1/parties/{id}/suspend` · `/activate` | Suspende · reactiva |
@@ -167,7 +171,7 @@ Las versiones se fijan en [`src/Directory.Packages.props`](../../Directory.Packa
 
 ## Observabilidad
 
-Solo log de ASP.NET Core a stdout y `/health`, como declara [DECISIONS.md](../../../DECISIONS.md#retención-y-protección-de-las-señales-de-observabilidad) ([G-004](../../../GAPS.md)).
+Solo log de ASP.NET Core a stdout, `/health` y `/health/outbox`. Con el outbox atascado, el despachador deja además un error en el log cada `StalledAfter`; para que alguien se entere, un monitor externo tiene que consultar la sonda o el log. La retención de esas señales la declara [DECISIONS.md](../../../DECISIONS.md#retención-y-protección-de-las-señales-de-observabilidad) ([G-004](../../../GAPS.md)).
 
 ---
 

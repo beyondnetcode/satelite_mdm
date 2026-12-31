@@ -5,6 +5,7 @@ using Mdm.Presentation.Endpoints.Health;
 using Mdm.Presentation.Endpoints.Locations;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Endpoints.Reference;
+using Mdm.Presentation.Endpoints.StateEvents;
 using Mdm.Presentation.Endpoints.SuiteTenants;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
@@ -35,6 +36,7 @@ app.MapPostalZoneEndpoints();
 app.MapPartyEndpoints();
 app.MapLocationEndpoints();
 app.MapSuiteTenantEndpoints();
+app.MapEventRepublicationEndpoints();
 
 await app.RunAsync();
 

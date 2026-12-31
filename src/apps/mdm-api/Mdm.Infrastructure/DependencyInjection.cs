@@ -14,6 +14,7 @@ using Mdm.Application.Geography.Successions;
 using Mdm.Application.Locations.Abstractions;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Reference.Abstractions;
+using Mdm.Application.StateEvents;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
@@ -132,6 +133,8 @@ public static class DependencyInjection
 
         var kafka = configuration.GetSection(KafkaOptions.Section);
         services.Configure<KafkaOptions>(kafka);
+        services.AddSingleton<IStateRepublisher, StateRepublisher>();
+        services.AddScoped<IOutboxHealth, OutboxMonitor>();
         if ((kafka.Get<KafkaOptions>() ?? new KafkaOptions()).Enabled)
         {
             services.AddSingleton<IOutboxPublisher, KafkaOutboxPublisher>();

@@ -20,4 +20,15 @@ public sealed class HealthEndpointsTest(SmokeApiFactory factory) : IClassFixture
         var cuerpo = await respuesta.Content.ReadFromJsonAsync<HealthResponse>(TestContext.Current.CancellationToken);
         cuerpo.Should().Be(new HealthResponse("ok"));
     }
+
+    [Fact]
+    public async Task Sin_Kafka_la_sonda_del_outbox_no_da_una_averia()
+    {
+        using var client = factory.CreateClient();
+
+        var respuesta = await client.GetAsync(new Uri("/health/outbox", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await respuesta.Content.ReadFromJsonAsync<OutboxHealthResponse>(TestContext.Current.CancellationToken)).Should().Be(new OutboxHealthResponse("disabled", null));
+    }
 }

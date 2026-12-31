@@ -26,6 +26,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string ResolveUrl = SuccessionUrl + "/affected-addresses/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c17/resolve";
     private const string ZonesUrl = "/api/v1/geo/postal-zones";
     private const string ZoneUrl = ZonesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c18";
+    private const string RepublicationsUrl = "/api/v1/event-republications";
     private const string ImportsUrl = "/api/v1/geo/imports";
     private const string ImportUrl = ImportsUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c14";
 
@@ -95,6 +96,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "POST", ZonesUrl, TestJwtIssuer.GeographyMaintainScope },
         { "PUT", ZoneUrl + "/places", TestJwtIssuer.GeographyMaintainScope },
         { "POST", ZoneUrl + "/expire", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", RepublicationsUrl, TestJwtIssuer.GeographyApproveScope },
         { "GET", "/api/v1/catalogs/regional-settings", TestJwtIssuer.RegionalReadScope },
         { "GET", RegionUrl, TestJwtIssuer.RegionalReadScope },
         { "PUT", RegionUrl, TestJwtIssuer.RegionalApproveScope },
@@ -130,7 +132,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     public async Task Con_el_scope_y_el_tenant_pasa_la_autorizacion(string method, string url, string required)
     {
         // Lo de la plataforma solo lo cambia el tenant interno (D-069); lo demás, cualquiera.
-        var tenant = method != "GET" && (url == RegionUrl || (url != ResolveUrl && url.StartsWith("/api/v1/geo/", StringComparison.Ordinal))) ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
+        var tenant = method != "GET" && (url is RegionUrl or RepublicationsUrl || (url != ResolveUrl && url.StartsWith("/api/v1/geo/", StringComparison.Ordinal))) ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
         using var response = await SendAsync(method, url, new Principal(required, tenant.ToString()));
 
         // Pasa la autorización: lo que responda después (200, 404, 428, 400) ya no es 401 ni 403.
@@ -145,6 +147,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("POST", SuccessionsUrl, TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", SuccessionUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("POST", ZonesUrl, TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", RepublicationsUrl, TestJwtIssuer.GeographyApproveScope)]
     public async Task Un_tenant_cliente_no_cambia_un_dato_de_la_plataforma_aunque_tenga_el_scope(string method, string url, string scope)
     {
         using var response = await SendAsync(method, url, new Principal(scope));

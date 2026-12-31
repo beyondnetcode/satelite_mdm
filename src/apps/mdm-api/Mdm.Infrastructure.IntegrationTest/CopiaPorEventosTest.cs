@@ -17,6 +17,7 @@ using Mdm.Infrastructure.Persistence.Records;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Testcontainers.Kafka;
@@ -201,6 +202,36 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         (await FirstPendingAsync()).Should().Match<OutboxMessageRecord>(m => m.Attempts == 1 && m.LastError == "Kafka caído");
     }
 
+    [Fact]
+    public async Task Si_el_outbox_no_se_vacia_avisa_una_vez_por_plazo_y_calla_cuando_se_vacia()
+    {
+        RequireSqlServer();
+        await RegisterLocationAsync(null);
+        await using var services = Services();
+        var (clock, log) = (new ManualClock(DateTimeOffset.UtcNow.AddMinutes(1)), new ErrorLog());
+        var options = Options.Create(new KafkaOptions { BootstrapServers = "sin-uso:9092", StalledAfter = TimeSpan.FromDays(1) });
+        using var dispatcher = new OutboxDispatcher(
+            services.GetRequiredService<IServiceScopeFactory>(), new AcceptingPublisher(), new OutboxDispatcherSettings(options, clock, log));
+
+        await dispatcher.WarnIfStalledAsync(CancellationToken.None);
+        log.Errors.Should().BeEmpty("todavía está dentro del plazo");
+
+        clock.Now += TimeSpan.FromDays(2);
+        await dispatcher.WarnIfStalledAsync(CancellationToken.None);
+        clock.Now += TimeSpan.FromHours(23);
+        await dispatcher.WarnIfStalledAsync(CancellationToken.None);
+        log.Errors.Should().ContainSingle().Which.Should().StartWith("El outbox no se vacía");
+
+        clock.Now += TimeSpan.FromHours(2);
+        await dispatcher.WarnIfStalledAsync(CancellationToken.None);
+        log.Errors.Should().HaveCount(2);
+
+        await DrainAsync(dispatcher);
+        clock.Now += TimeSpan.FromDays(2);
+        await dispatcher.WarnIfStalledAsync(CancellationToken.None);
+        log.Errors.Should().HaveCount(2, "ya no queda nada esperando");
+    }
+
     private ServiceProvider Services() => new ServiceCollection()
         .AddDbContext<MdmDbContext>(o => o.UseSqlServer(Fixture.ConnectionString))
         .AddLogging()
@@ -332,6 +363,49 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
     {
         public Task<PublishOutcome> PublishAsync(IReadOnlyList<OutboxMessageRecord> messages, CancellationToken ct) =>
             Task.FromResult(new PublishOutcome(0, new InvalidOperationException("Kafka caído")));
+    }
+
+    private sealed class AcceptingPublisher : IOutboxPublisher
+    {
+        public Task<PublishOutcome> PublishAsync(IReadOnlyList<OutboxMessageRecord> messages, CancellationToken ct) => Task.FromResult(new PublishOutcome(messages.Count, null));
+    }
+
+    private sealed class ManualClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>Guarda los errores que se registran.</summary>
+    private sealed class ErrorLog : ILoggerFactory, ILogger
+    {
+        public List<string> Errors { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void AddProvider(ILoggerProvider provider)
+        {
+            // Sin proveedores: solo se guarda.
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Error;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                Errors.Add(formatter(state, exception));
+            }
+        }
+
+        public void Dispose()
+        {
+            // Nada que liberar.
+        }
     }
 
     /// <summary>Otro sistema: solo conoce los topics y guarda el último estado de cada clave.</summary>

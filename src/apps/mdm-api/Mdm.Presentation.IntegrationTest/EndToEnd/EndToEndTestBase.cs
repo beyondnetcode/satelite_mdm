@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Mdm.Infrastructure.Persistence;
@@ -74,6 +75,13 @@ public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
     protected void RequireApi() => Assert.SkipUnless(Fixture.IsAvailable, Fixture.UnavailableReason);
 
     protected HttpClient Client => _client ??= TrafficRecorder.CreateClient(Fixture.Factory);
+
+    /// <summary>Desde aquí, las peticiones van a esta variante de la API (otra configuración, la misma base).</summary>
+    protected void UseApi(WebApplicationFactory<Program> factory)
+    {
+        _client?.Dispose();
+        _client = TrafficRecorder.CreateClient(factory);
+    }
 
     protected async Task<HttpResponseMessage> SendAsync(Call call)
     {
