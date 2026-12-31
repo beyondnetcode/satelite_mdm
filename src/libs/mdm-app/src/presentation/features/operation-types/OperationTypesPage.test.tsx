@@ -22,14 +22,14 @@ const ANALYST = 'ANALISTA_DATOS_MAESTROS';
 const ACTIVATED = '2026-11-02T15:00:00.000+00:00';
 
 async function openTypes(options: MdmRenderOptions = {}) {
-  const rendered = renderMdm({ path: '/mdm/tipos-de-operacion', ...options });
+  const rendered = renderMdm({ path: '/mdm/operation-types', ...options });
   await screen.findByRole('heading', { level: 1, name: 'Tipos de operación' });
   await screen.findByText(/^\d+ tipos? de operación$/);
   return rendered;
 }
 
 async function openRegimes(options: MdmRenderOptions = {}) {
-  const rendered = renderMdm({ path: '/mdm/tipos-de-operacion/regimenes', ...options });
+  const rendered = renderMdm({ path: '/mdm/operation-types/regimes', ...options });
   await screen.findByText(/^\d+ (régimen|regímenes)$/);
   return rendered;
 }
@@ -389,7 +389,7 @@ describe('D-1062: la relación régimen ↔ tipo se ve y se asigna', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Régimen (obligatorio)' }), 'CABOTAGE');
     await user.click(within(dialog).getByRole('switch', { name: 'Activo' }));
     expect(within(dialog).getByText('El régimen Cabotaje está inactivo: el tipo se guardará, pero no se activará hasta que actives el régimen.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Ir a «Regímenes»' })).toHaveAttribute('href', '/mdm/tipos-de-operacion/regimenes');
+    expect(within(dialog).getByRole('link', { name: 'Ir a «Regímenes»' })).toHaveAttribute('href', '/mdm/operation-types/regimes');
     await user.click(within(dialog).getByRole('switch', { name: 'Activo' }));
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
@@ -522,7 +522,7 @@ describe('P-CEX-02 Regímenes (US-CEX-005)', () => {
   });
 
   it('una pestaña desconocida es el 404 de MDM', async () => {
-    renderMdm({ path: '/mdm/tipos-de-operacion/otra' });
+    renderMdm({ path: '/mdm/operation-types/otra' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Página no encontrada' })).toBeInTheDocument();
   });
 });

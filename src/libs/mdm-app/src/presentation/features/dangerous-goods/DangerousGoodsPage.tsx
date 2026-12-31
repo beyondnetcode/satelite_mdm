@@ -19,18 +19,17 @@ import { DangerousGoodsClassesTab, DangerousGoodsDivisionsTab, type DangerousGoo
 import { DANGEROUS_GOODS_PAGE_TEXTS as T } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
-/** Pestañas con su dirección (`/mdm/clases-imo/categorias|imo`); sin pestaña o con una desconocida, «Categorías». */
+/** Pestañas con su dirección (`/mdm/dangerous-goods/classes|divisions`); sin pestaña o con una desconocida, «Categorías». */
 const TABS = ['classes', 'divisions'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_PATH: Readonly<Record<Tab, string>> = { classes: DANGEROUS_GOODS_CLASSES_PATH, divisions: DANGEROUS_GOODS_DIVISIONS_PATH };
 const tabLabel = (): Readonly<Record<Tab, string>> => ({ classes: T.classesTab, divisions: T.divisionsTab });
-const SEGMENT_TAB: Readonly<Record<string, Tab>> = { categorias: 'classes', imo: 'divisions' };
 const BASE_ID = 'mdm-clases-imo';
 const INITIAL_FILTERS: Readonly<Record<Tab, CatalogFilterState>> = { classes: INITIAL_CATALOG_FILTER, divisions: INITIAL_CATALOG_FILTER };
 
 function tabOfSegment(segment: string | undefined): Tab | null {
-  return segment === undefined ? null : (SEGMENT_TAB[segment] ?? null);
+  return segment !== undefined && isTab(segment) ? segment : null;
 }
 
 function isTab(id: string): id is Tab {
@@ -100,7 +99,7 @@ function TemplateButton() {
  * «Clases IMO» (API-MDM-005 0.6.0 §3.7 a §3.9): cabecera con los indicadores —completos, pendientes de validar y
  * observados—, pestañas «Categorías» e «IMO» en la dirección y, para quien mantiene, «Importar Excel» y «Descargar
  * plantilla». Catálogos pequeños: se cargan al abrir, sin filtro mínimo (D-090). El filtro de categoría de la pestaña
- * «IMO» va en la dirección (`?categoria=`) y se valida contra el patrón antes de usarlo.
+ * «IMO» va en la dirección (`?class=`) y se valida contra el patrón antes de usarlo.
  */
 export function DangerousGoodsPage() {
   const { tab: segment } = useParams();

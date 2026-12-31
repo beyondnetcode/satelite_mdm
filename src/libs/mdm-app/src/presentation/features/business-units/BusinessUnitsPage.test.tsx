@@ -19,7 +19,7 @@ afterAll(() => {
 const OWNER: MdmRole = 'RESPONSABLE_MDM';
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ role: OWNER, ...options, path: '/mdm/unidades-de-negocio' });
+  const rendered = renderMdm({ role: OWNER, ...options, path: '/mdm/business-units' });
   await screen.findByRole('heading', { level: 1, name: 'Unidades de negocio' });
   return rendered;
 }
@@ -102,7 +102,7 @@ describe('P-MDM-10 Unidades de negocio', () => {
     await rowAction(user, 'Transportes (propuesta)', 'Ver empresas');
     const dialog = await screen.findByRole('dialog', { name: 'Empresas que operan Transportes (propuesta)' });
     const link = await within(dialog).findByRole('link', { name: 'ORG TRANSPORTES S.A.C.' });
-    expect(link).toHaveAttribute('href', expect.stringContaining('seccion=unidades-negocio'));
+    expect(link).toHaveAttribute('href', expect.stringContaining('section=business-units'));
     expect(within(dialog).getByText('ERP · PRD-100, TMS')).toBeInTheDocument();
   });
 

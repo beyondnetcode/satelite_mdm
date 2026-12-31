@@ -59,7 +59,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
   const inPartyApi = useInPartyApiArea();
   const today = useToday();
   const unitsTab = businessUnitTabOf(party, roleTypes, { served: !inPartyApi, today });
-  const requested = sectionOf(params.get('seccion'));
+  const requested = sectionOf(params.get('section'));
   const section = shownSection(requested, contactsVisible, unitsTab.kind !== 'hidden', !inPartyApi);
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const fallback = useCallback<FocusTarget>(() => sectionHeading.current, []);
@@ -129,19 +129,19 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
           value={section}
           onChange={(id) => {
             rowAction.dismiss();
-            setParams({ seccion: sectionOf(id) }, { replace: true });
+            setParams({ section: sectionOf(id) }, { replace: true });
           }}
           items={[
-            { id: 'datos', label: S.general },
-            { id: 'identificadores', label: S.identifiers, count: party.identifiers.length },
+            { id: 'details', label: S.general },
+            { id: 'identifiers', label: S.identifiers, count: party.identifiers.length },
             { id: 'roles', label: S.roles, count: party.roles.filter((role) => role.isCurrent).length },
             ...businessUnitTabItem(unitsTab, party),
-            { id: 'establecimientos', label: S.establishments, count: party.establishments.length },
+            { id: 'establishments', label: S.establishments, count: party.establishments.length },
             // Contactos se cargan al abrir su pestaña (P-26, permiso propio): sin contador.
             ...contactTab(contactsVisible),
             // Relaciones se cargan al abrir su pestaña (UX-MDM-001 §5.4): sin contador. Referencias externas ya no (G-1799).
             ...relationshipsTab(!inPartyApi),
-            { id: 'historial', label: S.history },
+            { id: 'history', label: S.history },
           ]}
         />
         <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, section)} className="flex flex-col gap-4">
@@ -157,7 +157,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
           />
           <SectionHelp help={PARTY_SECTION_HELP[section]} />
           <UnitsUnavailableNotice requested={requested} shown={section} catalogLoaded={roleTypes.length > 0} />
-          {section === 'datos' && (
+          {section === 'details' && (
             <GeneralDataPanel
               party={party}
               editLocation={sectionAction('rename', LOCATION_TEXTS.edit, availability, (trigger) => host.open({ kind: 'editLocation' }, () => trigger))}
@@ -167,7 +167,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
               }
             />
           )}
-          {section === 'identificadores' && (
+          {section === 'identifiers' && (
             <IdentifiersPanel
               code={party.code}
               identifiers={party.identifiers}
@@ -195,7 +195,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
             />
           )}
           <PartyBusinessUnitsSection section={section} party={party} tab={unitsTab} roleNames={roleNames} can={session.can} open={host.open} />
-          {section === 'establecimientos' && (
+          {section === 'establishments' && (
             <EstablishmentsPanel
               partyId={party.id}
               code={party.code}
@@ -206,8 +206,8 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
               {...fillingSitesOf(party, !inPartyApi)}
             />
           )}
-          {section === 'contactos' && <PartyContactsSection party={party} commands={commands} availability={availability} open={host.open} />}
-          {section === 'relaciones' && (
+          {section === 'contacts' && <PartyContactsSection party={party} commands={commands} availability={availability} open={host.open} />}
+          {section === 'relationships' && (
             <RelationshipsPanel
               partyId={party.id}
               code={party.code}
@@ -219,7 +219,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
               }
             />
           )}
-          {section === 'historial' && <HistoryPanel party={party} roleNames={roleNames} today={today} />}
+          {section === 'history' && <HistoryPanel party={party} roleNames={roleNames} today={today} />}
         </div>
       </div>
       {host.dialog !== null && allowed && <PartyDialog dialog={host.dialog} party={party} cache={cache} roleNames={roleNames} tab={unitsTab} onClose={host.close} />}

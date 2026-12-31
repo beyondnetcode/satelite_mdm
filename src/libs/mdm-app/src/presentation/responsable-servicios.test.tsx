@@ -30,13 +30,13 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
   });
 
   it('la entrada de la suite (/mdm/socios de negocio) lo lleva a «Servicios», no a una lista que no puede leer', async () => {
-    renderMdm({ path: '/mdm/socios-de-negocio', role: ROLE });
+    renderMdm({ path: '/mdm/business-partners', role: ROLE });
     expect(await screen.findByRole('heading', { level: 1, name: 'Servicios' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Socios de negocio' })).not.toBeInTheDocument();
   });
 
   it('el riel solo tiene el grupo «Servicios», con sus catálogos y los tributarios, y la configuración', async () => {
-    renderMdm({ path: '/mdm/servicios', role: ROLE });
+    renderMdm({ path: '/mdm/services', role: ROLE });
     await screen.findByRole('heading', { level: 1, name: 'Servicios' });
     const services = within(rail()).getByRole('list', { name: 'Servicios' });
     expect(within(services).getAllByRole('link').map((link) => link.textContent)).toEqual(['Servicios', 'Categorías de servicio', 'Unidades de medida', 'Afectaciones tributarias', 'Detracciones']);
@@ -47,10 +47,10 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
   });
 
   it.each([
-    ['/mdm/categorias-de-servicio', 'Categorías de servicio'],
-    ['/mdm/unidades-de-medida', 'Unidades de medida'],
-    ['/mdm/afectaciones-igv', 'Afectaciones tributarias'],
-    ['/mdm/detracciones', 'Detracciones'],
+    ['/mdm/service-categories', 'Categorías de servicio'],
+    ['/mdm/units-of-measure', 'Unidades de medida'],
+    ['/mdm/tax-affectation-types', 'Afectaciones tributarias'],
+    ['/mdm/detraction-codes', 'Detracciones'],
   ])('abre %s', async (path, name) => {
     renderMdm({ path, role: ROLE });
     expect(await screen.findByRole('heading', { level: 1, name })).toBeInTheDocument();
@@ -58,33 +58,33 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
   });
 
   it.each([
-    '/mdm/socios-de-negocio/nuevo',
-    '/mdm/socios-de-negocio/00000000-0000-4000-8000-000000000000',
-    '/mdm/tipos-de-rol',
-    '/mdm/unidades-de-negocio',
-    '/mdm/geografia',
-    '/mdm/geografia/fuentes',
-    '/mdm/puertos',
-    '/mdm/puertos-instituciones',
-    '/mdm/tipos-de-operacion',
-    '/mdm/contenedores/tipos',
-    '/mdm/naves',
-    '/mdm/productos',
-    '/mdm/inquilinos',
+    '/mdm/business-partners/new',
+    '/mdm/business-partners/00000000-0000-4000-8000-000000000000',
+    '/mdm/role-types',
+    '/mdm/business-units',
+    '/mdm/geography',
+    '/mdm/geography/sources',
+    '/mdm/ports',
+    '/mdm/port-institutions',
+    '/mdm/operation-types',
+    '/mdm/containers/types',
+    '/mdm/vessels',
+    '/mdm/products',
+    '/mdm/tenants',
   ])('no abre %s: dice que no tiene acceso y ofrece volver a «Servicios»', async (path) => {
     renderMdm({ path, role: ROLE });
     expect(await screen.findByRole('heading', { level: 1, name: 'Sin acceso a esta pantalla' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Volver a Servicios' })).toHaveAttribute('href', '/mdm/servicios');
+    expect(screen.getByRole('link', { name: 'Volver a Servicios' })).toHaveAttribute('href', '/mdm/services');
   });
 
   it('una dirección desconocida sigue siendo el 404 de MDM, que vuelve a «Servicios»', async () => {
     renderMdm({ path: '/mdm/paquetes', role: ROLE });
     expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Volver a Servicios' })).toHaveAttribute('href', '/mdm/servicios');
+    expect(screen.getByRole('link', { name: 'Volver a Servicios' })).toHaveAttribute('href', '/mdm/services');
   });
 
   it('aprueba la solicitud de activación que pidió otra persona', async () => {
-    const { user } = renderMdm({ role: ROLE, path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
+    const { user } = renderMdm({ role: ROLE, path: `/mdm/services/${SERVICE_IDS.pendingByOther}` });
     await screen.findByText(/Solicitada el .+ por jorge.quispe/);
     await user.click(screen.getByRole('button', { name: 'Aprobar activación' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Activar VB-DOCUMENTOS?' });
@@ -94,7 +94,7 @@ describe('Responsable de servicios: entra a MDM y solo ve Servicios (API-MDM-004
   });
 
   it('da de alta un servicio (`service.maintain`)', async () => {
-    renderMdm({ role: ROLE, path: '/mdm/servicios/nuevo' });
+    renderMdm({ role: ROLE, path: '/mdm/services/new' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Nuevo servicio' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar borrador' })).toBeEnabled();
   });
@@ -106,7 +106,7 @@ describe('Los demás roles no cambian', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeInTheDocument();
     expect(within(rail()).getByRole('list', { name: 'Partes' })).toBeInTheDocument();
     first.unmount();
-    renderMdm({ path: '/mdm/geografia', role });
+    renderMdm({ path: '/mdm/geography', role });
     expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
     expect(screen.queryByText('Sin acceso a esta pantalla')).not.toBeInTheDocument();
   });

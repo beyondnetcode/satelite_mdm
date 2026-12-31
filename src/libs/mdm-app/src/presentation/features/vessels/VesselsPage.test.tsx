@@ -31,7 +31,7 @@ function spying(calls: VesselQuery[]) {
 }
 
 async function openPage(options: MdmRenderOptions = {}) {
-  const rendered = renderMdm({ path: '/mdm/naves', role: ANALYST, ...options });
+  const rendered = renderMdm({ path: '/mdm/vessels', role: ANALYST, ...options });
   await screen.findByRole('heading', { level: 1, name: 'Naves' });
   return rendered;
 }

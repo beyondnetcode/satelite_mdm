@@ -12,6 +12,7 @@
 > **Estado:** Borrador. Traduce la especificación UX de la geografía a estados visuales, anatomía y componentes, sobre lo ya aprobado y construido de MDM.
 > **Base aprobada:** [UI-MDM-001](./especificacion-ui-mdm-001.es.md) (tonos de etiqueta, marco, diálogos, criterios AC-01 a AC-29) y [UI-SIL-001](especificacion-ui-sistema-diseno-sil-001.es.md) (sistema de diseño compartido).
 > **Contrato:** [API-MDM-003](../03-construccion/contrato-api-geografia-mdm-003.es.md) (solo los estados y campos que la UI pinta).
+> **Direcciones:** desde [D-103](../../DECISIONS.md#decisiones-locales) (2026-12-31) las direcciones de MDM van en inglés y las que cita este documento, en español, redirigen; la equivalencia está en `src/libs/mdm-app/src/presentation/legacy-addresses.ts`
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---

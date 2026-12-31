@@ -9,7 +9,7 @@ import { useSession } from '../session/SessionContext.tsx';
 import { MOCK_ACCESS_ENABLED } from '../session/mock-access.ts';
 import { MdmHost } from './MdmHost.tsx';
 import { SignInPage, type SignInState } from './SignInPage.tsx';
-import { ACCESS_REASON_PARAM, ACCESS_ROUTE_TEXTS } from './app-texts.ts';
+import { ACCESS_REASON_PARAM, ACCESS_ROUTE_TEXTS, SIGN_IN_PATH } from './app-texts.ts';
 
 /**
  * Prototipo «niveles de acceso con UMS» (PADR-SSM-005, borrador): solo con el acceso de prueba y en un chunk perezoso. La
@@ -37,7 +37,7 @@ function MdmRoute() {
   }
   if (session === null || (tenant !== undefined && tenant.code !== session.tenant.code)) {
     const state: SignInState = { from: target, ...(tenant === undefined ? {} : { tenant: tenant.code }) };
-    return <Navigate to="/acceso" replace state={state} />;
+    return <Navigate to={SIGN_IN_PATH} replace state={state} />;
   }
   if (new URLSearchParams(location.search).has(TENANT_PARAM)) return <Navigate to={target} replace />;
   if (AccessPrototypeHost !== null && isPrototypeSession(session)) {
@@ -64,7 +64,7 @@ function GatewayEntry({ status, target, tenantHint }: { readonly status: string;
   return <PageLoading />;
 }
 
-/* Por qué no se pudo entrar (`/mdm/acceso?reason=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como
+/* Por qué no se pudo entrar (`/mdm/access?reason=`), como lo dice el gateway; el motivo se muestra, nunca se interpreta como
    HTML. Los textos, en `ACCESS_ROUTE_TEXTS.reasons`. */
 
 function GatewayAccessDenied() {
@@ -85,11 +85,17 @@ function AccessMessage({ title, text }: { readonly title: string; readonly text:
 /** La raíz y cualquier otra dirección llevan al inicio de MDM conservando la consulta (`?tenant=`, `?simulation=`). */
 function HomeRedirect() {
   const { search } = useLocation();
-  return <Navigate to={`/mdm/socios-de-negocio${search}`} replace />;
+  return <Navigate to={`/mdm/business-partners${search}`} replace />;
+}
+
+/** `/acceso`, la dirección anterior del inicio de sesión (D-103). */
+function FormerSignInRedirect() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: SIGN_IN_PATH, search: location.search }} replace state={location.state as unknown} />;
 }
 
 /**
- * Lo que muestra `/acceso` en un build sin acceso de prueba (producción por omisión, G-669): nadie entra hasta integrar
+ * Lo que muestra `/sign-in` en un build sin acceso de prueba (producción por omisión, G-669): nadie entra hasta integrar
  * UMS (G-124). Sin personas de prueba ni formulario: el build no los incluye.
  */
 function AccessUnavailable() {
@@ -102,14 +108,15 @@ function AccessUnavailable() {
 }
 
 /**
- * Rutas de MDM autónomo (D-051): `/acceso` es el inicio de sesión propio y `/mdm/*` es MDM. Las URLs de MDM son
- * las mismas que dentro de la Shell, para que un enlace funcione en los dos sitios.
+ * Rutas de MDM autónomo (D-051): `/sign-in` es el inicio de sesión propio y `/mdm/*` es MDM. Las URLs de MDM son
+ * las mismas que dentro de la Shell, para que un enlace funcione en los dos sitios. Las dos de acceso en español (D-103) se conservan: el gateway aún envía a `/mdm/acceso`.
  */
 export function AppRoutes() {
   return (
     <Routes>
-      {GATEWAY_SESSION_ENABLED && <Route path="mdm/acceso" element={<GatewayAccessDenied />} />}
-      <Route path="acceso" element={!GATEWAY_SESSION_ENABLED && MOCK_ACCESS_ENABLED ? <SignInPage /> : <AccessUnavailable />} />
+      {GATEWAY_SESSION_ENABLED && ['mdm/access', 'mdm/acceso'].map((path) => <Route key={path} path={path} element={<GatewayAccessDenied />} />)}
+      <Route path="acceso" element={<FormerSignInRedirect />} />
+      <Route path={SIGN_IN_PATH} element={!GATEWAY_SESSION_ENABLED && MOCK_ACCESS_ENABLED ? <SignInPage /> : <AccessUnavailable />} />
       <Route path="mdm/*" element={<MdmRoute />} />
       <Route path="*" element={<HomeRedirect />} />
     </Routes>

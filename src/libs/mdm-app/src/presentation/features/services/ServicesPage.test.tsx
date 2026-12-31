@@ -23,7 +23,7 @@ const ME = mdmTestSession(APPROVER).user.id;
 
 /** La lista abre vacía (regla de listados vacíos): las pruebas parten de una búsqueda ya aplicada, `?q=-` (todos los códigos llevan guion). */
 async function openList(options: Parameters<typeof renderMdm>[0] = {}) {
-  const rendered = renderMdm({ path: '/mdm/servicios?q=-', ...options });
+  const rendered = renderMdm({ path: '/mdm/services?q=-', ...options });
   await screen.findByRole('heading', { level: 1, name: 'Servicios' });
   await screen.findByText(/\d+ servicios/);
   return rendered;
@@ -38,7 +38,7 @@ function rowOf(code: string): HTMLElement {
 describe('P-SRV-01 Servicios', () => {
   it('lista los servicios con usos y estado en texto: activo, fuera de vigencia, pendiente, bloqueado y compra bloqueada', async () => {
     // 25 servicios: con 50 filas caben en una página.
-    await openList({ path: '/mdm/servicios?q=-&filas=50' });
+    await openList({ path: '/mdm/services?q=-&page-size=50' });
     expect(screen.getByRole('link', { name: 'Servicios' })).toHaveAttribute('aria-current', 'page');
     expect(within(rowOf('DIST-Z5-CNT')).getByText('Activo')).toBeInTheDocument();
     expect(within(rowOf('DIST-Z5-CNT')).getByText('Venta')).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('P-SRV-01 Servicios', () => {
   it('al abrir no consulta y muestra el estado vacío que invita a filtrar', async () => {
     let calls = 0;
     renderMdm({
-      path: '/mdm/servicios',
+      path: '/mdm/services',
       decorateGateway: (base) =>
         overrideGateway(base, {
           listServices: (...args) => {
@@ -80,7 +80,7 @@ describe('P-SRV-01 Servicios', () => {
   });
 
   it('sugiere los servicios que coinciden al escribir y abre la ficha elegida', async () => {
-    const { user } = renderMdm({ path: '/mdm/servicios' });
+    const { user } = renderMdm({ path: '/mdm/services' });
     await screen.findByRole('heading', { level: 1, name: 'Servicios' });
     await user.type(screen.getByRole('combobox', { name: 'Buscar por código o nombre' }), 'flete');
     await user.click(await screen.findByRole('option', { name: /FLETE-MAR-INT/ }));
@@ -88,13 +88,13 @@ describe('P-SRV-01 Servicios', () => {
   });
 
   it('la empresa interna lista sus servicios; la sede acota y no hay un selector de inquilino', async () => {
-    const { user } = renderMdm({ path: '/mdm/servicios' });
+    const { user } = renderMdm({ path: '/mdm/services' });
     await screen.findByRole('heading', { level: 1, name: 'Servicios' });
     expect(screen.queryByRole('button', { name: 'Inquilino' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Empresa interna' }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'ORG S.A. (ORG)' }));
     // El código abre la ficha (donde se edita); asociar y terminar siguen solo en la ficha.
-    expect(await screen.findByRole('link', { name: 'ALM-DIA' })).toHaveAttribute('href', '/mdm/servicios/c0000000-0000-4000-8000-000000000003');
+    expect(await screen.findByRole('link', { name: 'ALM-DIA' })).toHaveAttribute('href', '/mdm/services/c0000000-0000-4000-8000-000000000003');
     expect(screen.queryByRole('button', { name: /Asociar|Terminar/ })).not.toBeInTheDocument();
     expect(screen.queryByText('Elige la empresa, la unidad y la sede.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Sede' }));
@@ -115,7 +115,7 @@ describe('P-SRV-01 Servicios', () => {
   });
 
   it('en el corte por empresa, el código abre la ficha del servicio para editarlo', async () => {
-    const { user } = renderMdm({ path: '/mdm/servicios' });
+    const { user } = renderMdm({ path: '/mdm/services' });
     await screen.findByRole('heading', { level: 1, name: 'Servicios' });
     await user.click(screen.getByRole('button', { name: 'Empresa interna' }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'ORG S.A. (ORG)' }));
@@ -124,7 +124,7 @@ describe('P-SRV-01 Servicios', () => {
   });
 
   it('«Todos» muestra todos los servicios y los filtros la acotan', async () => {
-    const { user } = renderMdm({ path: '/mdm/servicios' });
+    const { user } = renderMdm({ path: '/mdm/services' });
     await screen.findByText('Busca un servicio para ver resultados.');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Todos' }));
@@ -171,7 +171,7 @@ describe('P-SRV-01 Servicios', () => {
 
 describe('P-SRV-03 Nuevo servicio', () => {
   it('pide al menos un uso y guarda el borrador con su tributación', async () => {
-    const { user } = renderMdm({ path: '/mdm/servicios/nuevo' });
+    const { user } = renderMdm({ path: '/mdm/services/new' });
     await screen.findByRole('heading', { level: 1, name: 'Nuevo servicio' });
     await user.type(screen.getByRole('textbox', { name: /^Código/ }), 'grua hora');
     await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'Grúa por hora');
@@ -193,7 +193,7 @@ describe('P-SRV-03 Nuevo servicio', () => {
     const peru = store.taxAffectationTypes.get('PE-10');
     if (peru === undefined) throw new Error('Falta PE-10');
     store.taxAffectationTypes.set('CL-19', { ...peru, code: 'CL-19', countryCode: 'CL', officialCode: '19', name: 'Afecto a IVA' });
-    const { user } = renderMdm({ store, path: '/mdm/servicios/nuevo', tenantRegion: { countryCode: 'CL' } });
+    const { user } = renderMdm({ store, path: '/mdm/services/new', tenantRegion: { countryCode: 'CL' } });
     const country = await screen.findByRole('combobox', { name: /^País/ });
     await waitFor(() => expect(within(country).getAllByRole('option').slice(1).map((option) => option.textContent)).toEqual(['Chile', 'Perú']));
     expect(country).toHaveValue('CL');
@@ -206,14 +206,14 @@ describe('P-SRV-03 Nuevo servicio', () => {
   });
 
   it('un tenant cuyo país aún no tiene catálogo tributario lo ve dicho y puede elegir otro (G-730)', async () => {
-    renderMdm({ path: '/mdm/servicios/nuevo', tenantRegion: { countryCode: 'CL' } });
+    renderMdm({ path: '/mdm/services/new', tenantRegion: { countryCode: 'CL' } });
     const country = await screen.findByRole('combobox', { name: /^País/ });
     await waitFor(() => expect(country).toHaveAccessibleDescription(/Chile aún no tiene catálogo tributario/));
     expect(within(country).getByRole('option', { name: 'Perú' })).toBeInTheDocument();
   });
 
   it('pinta el código repetido en su campo', async () => {
-    const { user } = renderMdm({ path: '/mdm/servicios/nuevo' });
+    const { user } = renderMdm({ path: '/mdm/services/new' });
     await screen.findByRole('heading', { level: 1, name: 'Nuevo servicio' });
     await user.type(screen.getByRole('textbox', { name: /^Código/ }), 'DIST-Z5-CNT');
     await user.type(screen.getByRole('textbox', { name: /^Nombre/ }), 'Repetido');
@@ -230,7 +230,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     // mdm-api no la admitiría al vincular (S-23, D-962).
     const store = new MdmMockStore();
     for (const [id, reference] of store.serviceReferences) if (reference.externalKey === '000000000000500120') store.serviceReferences.set(id, { ...reference, externalObjectType: 'MATERIAL' });
-    const { user } = renderMdm({ store, path: `/mdm/servicios/${SERVICE_IDS.distribution}` });
+    const { user } = renderMdm({ store, path: `/mdm/services/${SERVICE_IDS.distribution}` });
     await screen.findByRole('heading', { level: 1, name: 'DIST-Z5-CNT' });
     await user.click(screen.getByRole('tab', { name: /Usos y tributación/ }));
     expect(await screen.findByText(/El precio vive en el tarifario/)).toBeInTheDocument();
@@ -251,7 +251,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
   });
 
   it('otra persona aprueba la solicitud pendiente y el servicio queda activo', async () => {
-    const { user } = renderMdm({ role: APPROVER, path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
+    const { user } = renderMdm({ role: APPROVER, path: `/mdm/services/${SERVICE_IDS.pendingByOther}` });
     await screen.findByText(/Solicitada el .+ por jorge.quispe/);
     await user.click(screen.getByRole('button', { name: 'Aprobar activación' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Activar VB-DOCUMENTOS?' });
@@ -262,14 +262,14 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
   });
 
   it('la analista no aprueba: ni bandeja ni «Aprobar activación»', async () => {
-    renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
+    renderMdm({ path: `/mdm/services/${SERVICE_IDS.pendingByOther}` });
     await screen.findByText(/Solicitada el .+ por jorge.quispe/);
     expect(screen.queryByRole('button', { name: 'Aprobar activación' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rechazar' })).not.toBeInTheDocument();
   });
 
   it('rechazar exige motivo', async () => {
-    const { user } = renderMdm({ role: APPROVER, path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}` });
+    const { user } = renderMdm({ role: APPROVER, path: `/mdm/services/${SERVICE_IDS.pendingByOther}` });
     await user.click(await screen.findByRole('button', { name: 'Rechazar' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Rechazar la activación de VB-DOCUMENTOS?' });
     await user.click(within(dialog).getByRole('button', { name: 'Rechazar' }));
@@ -282,7 +282,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     if (own === undefined || own.activationRequest === null) throw new Error('Semilla sin solicitud');
     own.createdBy = ME;
     own.activationRequest = { ...own.activationRequest, requestedBy: ME };
-    const { user } = renderMdm({ role: APPROVER, store, path: `/mdm/servicios/${SERVICE_IDS.pendingByRosa}` });
+    const { user } = renderMdm({ role: APPROVER, store, path: `/mdm/services/${SERVICE_IDS.pendingByRosa}` });
     expect(await screen.findByText('La activación debe aprobarla otra persona: tú diste de alta o solicitaste este servicio.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Aprobar activación' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retirar solicitud' }));
@@ -294,7 +294,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
   it('si el servidor responde 403 service.activation.self_approval, lo explica sin cerrar el diálogo', async () => {
     const { user } = renderMdm({
       role: APPROVER,
-      path: `/mdm/servicios/${SERVICE_IDS.pendingByOther}`,
+      path: `/mdm/services/${SERVICE_IDS.pendingByOther}`,
       decorateGateway: (base) =>
         overrideGateway(base, {
           approveServiceActivation: () =>
@@ -310,7 +310,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
   });
 
   it('al solicitar sin requisitos lista lo que falta con enlace a la pestaña', async () => {
-    const { user } = renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.incompleteDraft}` });
+    const { user } = renderMdm({ path: `/mdm/services/${SERVICE_IDS.incompleteDraft}` });
     await user.click(await screen.findByRole('button', { name: 'Acciones' }));
     await user.click(screen.getByRole('menuitem', { name: 'Solicitar activación' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Solicitar la activación de GATE-IN-VACIO?' });
@@ -322,7 +322,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
   });
 
   it('un servicio descontinuado es de solo lectura', async () => {
-    renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.discontinued}` });
+    renderMdm({ path: `/mdm/services/${SERVICE_IDS.discontinued}` });
     expect(await screen.findByText('Descontinuado el 30/06/2026: solo lectura.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Acciones' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
@@ -331,7 +331,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
 
 describe('G-564 Vincular con el ERP: sistema, instancia y tipo del catálogo (S-23)', () => {
   async function openLink(options: Parameters<typeof renderMdm>[0] = {}) {
-    const rendered = renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.maintenance}/referencias`, store: storeWithErpOnly(), ...options });
+    const rendered = renderMdm({ path: `/mdm/services/${SERVICE_IDS.maintenance}/references`, store: storeWithErpOnly(), ...options });
     await rendered.user.click(await screen.findByRole('button', { name: 'Vincular con un sistema externo' }));
     const dialog = await screen.findByRole('dialog', { name: 'Vincular con un sistema externo' });
     await within(dialog).findByRole('combobox', { name: 'Sistema (obligatorio)' });
@@ -402,7 +402,7 @@ describe('G-564 Vincular con el ERP: sistema, instancia y tipo del catálogo (S-
 describe('Servicio integral logístico (decisión del propietario del 2026-11-04)', () => {
   it('el alta ofrece la casilla apagada con su ayuda; encendida, se guarda y la ficha la muestra', async () => {
     const store = new MdmMockStore();
-    const { user } = renderMdm({ path: '/mdm/servicios/nuevo', store });
+    const { user } = renderMdm({ path: '/mdm/services/new', store });
     await screen.findByRole('heading', { level: 1, name: 'Nuevo servicio' });
     expect(screen.queryByRole('combobox', { name: /Paquete/ })).not.toBeInTheDocument();
     const toggle = await screen.findByRole('switch', { name: 'Servicio integral logístico' });
@@ -421,7 +421,7 @@ describe('Servicio integral logístico (decisión del propietario del 2026-11-04
   });
 
   it('en un servicio activo, la analista ve la casilla deshabilitada con el motivo; quien aprueba la cambia', async () => {
-    const analyst = renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.distribution}` });
+    const analyst = renderMdm({ path: `/mdm/services/${SERVICE_IDS.distribution}` });
     await screen.findByRole('heading', { level: 1, name: 'DIST-Z5-CNT' });
     expect(screen.getByText('No', { selector: 'dd' })).toBeInTheDocument();
     await analyst.user.click(screen.getByRole('button', { name: 'Editar' }));
@@ -430,7 +430,7 @@ describe('Servicio integral logístico (decisión del propietario del 2026-11-04
     expect(locked).toHaveAccessibleDescription('En un servicio activo, esta marca la cambia quien aprueba servicios.');
     analyst.unmount();
 
-    const { user } = renderMdm({ role: APPROVER, path: `/mdm/servicios/${SERVICE_IDS.distribution}` });
+    const { user } = renderMdm({ role: APPROVER, path: `/mdm/services/${SERVICE_IDS.distribution}` });
     await screen.findByRole('heading', { level: 1, name: 'DIST-Z5-CNT' });
     await user.click(screen.getByRole('button', { name: 'Editar' }));
     const sheet = await screen.findByRole('dialog', { name: 'Editar DIST-Z5-CNT' });
@@ -442,7 +442,7 @@ describe('Servicio integral logístico (decisión del propietario del 2026-11-04
   });
 
   it('en un servicio activo, «Vigencia desde» queda bloqueada y muestra la fecha como el resto de la web (dd/mm/aaaa)', async () => {
-    const { user } = renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.distribution}` });
+    const { user } = renderMdm({ path: `/mdm/services/${SERVICE_IDS.distribution}` });
     await screen.findByRole('heading', { level: 1, name: 'DIST-Z5-CNT' });
     await user.click(screen.getByRole('button', { name: 'Editar' }));
     const sheet = await screen.findByRole('dialog', { name: 'Editar DIST-Z5-CNT' });
@@ -485,7 +485,7 @@ describe('Servicio integral logístico (decisión del propietario del 2026-11-04
 
 describe('Listas internas de la ficha: el identificador de la fila abre su hoja (patrón de la suite)', () => {
   it('la afectación de un tratamiento abre su hoja de detalles (no se edita: se vence), para quien edita usos y para quien consulta', async () => {
-    const approver = renderMdm({ role: APPROVER, path: `/mdm/servicios/${SERVICE_IDS.distribution}/usos` });
+    const approver = renderMdm({ role: APPROVER, path: `/mdm/services/${SERVICE_IDS.distribution}/usages` });
     const sale = await screen.findByRole('table', { name: 'Tratamientos tributarios de Venta' });
     const affectation = await within(sale).findByRole('button', { name: 'Gravado - Operación Onerosa (10)' });
     expect(affectation).toHaveAttribute('aria-haspopup', 'dialog');
@@ -497,7 +497,7 @@ describe('Listas internas de la ficha: el identificador de la fila abre su hoja 
     expect(within(own).queryByRole('button', { name: 'Vencer' })).not.toBeInTheDocument();
     approver.unmount();
 
-    const consultant = renderMdm({ role: 'CONSULTOR', path: `/mdm/servicios/${SERVICE_IDS.distribution}/usos` });
+    const consultant = renderMdm({ role: 'CONSULTOR', path: `/mdm/services/${SERVICE_IDS.distribution}/usages` });
     const table = await screen.findByRole('table', { name: 'Tratamientos tributarios de Venta' });
     await consultant.user.click(await within(table).findByRole('button', { name: 'Gravado - Operación Onerosa (10)' }));
     const details = await screen.findByRole('dialog', { name: 'Tratamiento tributario Gravado - Operación Onerosa (10)' });
@@ -509,7 +509,7 @@ describe('Listas internas de la ficha: el identificador de la fila abre su hoja 
   });
 
   it('la clave de una referencia abre su hoja de detalles (no se edita: se desvincula), para quien la mantiene y para quien consulta', async () => {
-    const approver = renderMdm({ role: APPROVER, path: `/mdm/servicios/${SERVICE_IDS.distribution}/referencias` });
+    const approver = renderMdm({ role: APPROVER, path: `/mdm/services/${SERVICE_IDS.distribution}/references` });
     await approver.user.click(await screen.findByRole('button', { name: '000000000000400120' }));
     const own = await screen.findByRole('dialog', { name: 'Clave externa 000000000000400120' });
     expect(within(own).getByText('Vinculada')).toBeInTheDocument();
@@ -517,7 +517,7 @@ describe('Listas internas de la ficha: el identificador de la fila abre su hoja 
     expect(within(own).queryByRole('button', { name: 'Desvincular' })).not.toBeInTheDocument();
     approver.unmount();
 
-    const consultant = renderMdm({ role: 'CONSULTOR', path: `/mdm/servicios/${SERVICE_IDS.distribution}/referencias` });
+    const consultant = renderMdm({ role: 'CONSULTOR', path: `/mdm/services/${SERVICE_IDS.distribution}/references` });
     await consultant.user.click(await screen.findByRole('button', { name: '000000000000400120' }));
     const details = await screen.findByRole('dialog', { name: 'Clave externa 000000000000400120' });
     expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();

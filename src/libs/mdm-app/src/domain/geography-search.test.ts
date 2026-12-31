@@ -21,7 +21,7 @@ describe('búsqueda de Geografía: dirección → búsqueda', () => {
   });
 
   it('lee texto, código, país en mayúsculas, nivel, lugar superior, estado y tipo', () => {
-    expect(parse('q=Lima&codigo=150101&pais=pe&nivel=3&padre=abc&estado=historico&tipo=localidad')).toEqual({
+    expect(parse('q=Lima&code=150101&country=pe&level=3&parent=abc&status=historical&type=locality')).toEqual({
       name: 'Lima',
       code: '150101',
       countryCode: 'PE',
@@ -30,17 +30,17 @@ describe('búsqueda de Geografía: dirección → búsqueda', () => {
       status: 'Historical',
       type: 'Locality',
     });
-    expect(parse('tipo=todos').type).toBe('all');
+    expect(parse('type=all').type).toBe('all');
   });
 
   it('ignora lo que no vale: nombre de un carácter, nivel sin país o fuera de rango, estado y tipo desconocidos', () => {
     expect(parse('q=L').name).toBeNull();
-    expect(parse('nivel=2').level).toBeNull();
-    expect(parse('pais=PE&nivel=0').level).toBeNull();
-    expect(parse('pais=PE&nivel=10').level).toBeNull();
-    expect(parse('pais=PE&nivel=x').level).toBeNull();
-    expect(parse('estado=borrado').status).toBeNull();
-    expect(parse('tipo=pais').type).toBe(DEFAULT_TYPE);
+    expect(parse('level=2').level).toBeNull();
+    expect(parse('country=PE&level=0').level).toBeNull();
+    expect(parse('country=PE&level=10').level).toBeNull();
+    expect(parse('country=PE&level=x').level).toBeNull();
+    expect(parse('status=borrado').status).toBeNull();
+    expect(parse('type=pais').type).toBe(DEFAULT_TYPE);
   });
 });
 
@@ -53,7 +53,7 @@ describe('búsqueda de Geografía: búsqueda → dirección', () => {
 
   it('solo escribe lo que se aparta del valor por omisión', () => {
     expect(geographySearchToParams(EMPTY_GEOGRAPHY_SEARCH).toString()).toBe('');
-    expect(geographySearchToParams({ ...EMPTY_GEOGRAPHY_SEARCH, countryCode: 'PE' }).toString()).toBe('pais=PE');
+    expect(geographySearchToParams({ ...EMPTY_GEOGRAPHY_SEARCH, countryCode: 'PE' }).toString()).toBe('country=PE');
     expect(geographySearchToParams({ ...EMPTY_GEOGRAPHY_SEARCH, level: 3 }).toString()).toBe('');
   });
 });

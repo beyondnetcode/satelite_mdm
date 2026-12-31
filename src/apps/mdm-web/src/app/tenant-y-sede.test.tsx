@@ -44,7 +44,7 @@ describe('organización desde el lanzador de la suite', () => {
   });
 
   it('sin sesión abre el acceso con el tenant fijo y, al entrar, vuelve a la dirección pedida sin el parámetro', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol?tenant=doukast');
+    globalThis.history.replaceState(null, '', '/mdm/role-types?tenant=doukast');
     const user = userEvent.setup();
     render(<App />);
 
@@ -57,13 +57,13 @@ describe('organización desde el lanzador de la suite', () => {
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' }, { timeout: 5000 })).toBeInTheDocument();
-    expect(globalThis.location.pathname).toBe('/mdm/tipos-de-rol');
+    expect(globalThis.location.pathname).toBe('/mdm/role-types');
     expect(globalThis.location.search).toBe('');
     expect(readSession(globalThis.sessionStorage)?.tenant).toEqual(DOUKAST);
   });
 
   it('un código desconocido se ignora: el acceso es el de siempre', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=NO_EXISTE');
+    globalThis.history.replaceState(null, '', '/mdm/business-partners?tenant=NO_EXISTE');
     render(<App />);
 
     const company = await screen.findByRole('combobox', { name: /Empresa \(tenant\)/u });
@@ -74,7 +74,7 @@ describe('organización desde el lanzador de la suite', () => {
 
   it('con una sesión de otro tenant pide entrar de nuevo con el que llegó', async () => {
     storeSession('rosa.medina', BETA);
-    globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol?tenant=DOUKAST');
+    globalThis.history.replaceState(null, '', '/mdm/role-types?tenant=DOUKAST');
     const user = userEvent.setup();
     render(<App />);
 
@@ -92,7 +92,7 @@ describe('organización desde el lanzador de la suite', () => {
 
   it('con una sesión del mismo tenant entra directo y retira el parámetro', async () => {
     storeSession('rosa.medina', DOUKAST);
-    globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol?tenant=DOUKAST');
+    globalThis.history.replaceState(null, '', '/mdm/role-types?tenant=DOUKAST');
     render(<App />);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' }, { timeout: 5000 })).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe('MDM no pide sede: se segmenta solo por tenant (D-059)', () => {
   });
 
   it('el acceso no pregunta la sede y entra con un perfil de todo el tenant', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol?tenant=DOUKAST');
+    globalThis.history.replaceState(null, '', '/mdm/role-types?tenant=DOUKAST');
     const user = userEvent.setup();
     render(<App />);
 
@@ -166,7 +166,7 @@ describe('usuarios de prueba por tenant', () => {
   });
 
   it('la lista dice de qué tenant es y cambia al cambiar el tenant', async () => {
-    globalThis.history.replaceState(null, '', '/acceso');
+    globalThis.history.replaceState(null, '', '/sign-in');
     const user = userEvent.setup();
     render(<App />);
 
@@ -186,7 +186,7 @@ describe('usuarios de prueba por tenant', () => {
   });
 
   it('con el tenant del lanzador, solo sus personas', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=ALICORP');
+    globalThis.history.replaceState(null, '', '/mdm/business-partners?tenant=ALICORP');
     const user = userEvent.setup();
     render(<App />);
 
@@ -197,7 +197,7 @@ describe('usuarios de prueba por tenant', () => {
   });
 
   it('un tenant sin personas de MDM lo dice', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=ACEROS_AREQUIPA');
+    globalThis.history.replaceState(null, '', '/mdm/business-partners?tenant=ACEROS_AREQUIPA');
     const user = userEvent.setup();
     render(<App />);
 
@@ -207,7 +207,7 @@ describe('usuarios de prueba por tenant', () => {
   });
 
   it('rechaza a una persona de otro tenant', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/organizaciones?tenant=ACME');
+    globalThis.history.replaceState(null, '', '/mdm/business-partners?tenant=ACME');
     const user = userEvent.setup();
     render(<App />);
 

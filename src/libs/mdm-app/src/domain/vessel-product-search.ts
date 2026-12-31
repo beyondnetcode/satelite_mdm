@@ -45,8 +45,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const COUNTRY = /^[A-Z]{2}$/;
 const TYPE = /^[A-Z0-9][A-Z0-9-]{0,19}$/;
 const DIVISION = /^[1-9](\.[1-6])?$/;
-const STATUS_PARAM: Readonly<Record<StatusFilter, string>> = { active: 'activas', inactive: 'inactivas' };
-const PRODUCT_STATUS_PARAM: Readonly<Record<StatusFilter, string>> = { active: 'activos', inactive: 'inactivos' };
+const STATUS_PARAM: Readonly<Record<StatusFilter, string>> = { active: 'active', inactive: 'inactive' };
 
 function textOf(value: string | null, max: number): string | null {
   const text = value === null ? '' : normalizeVesselSearch(value);
@@ -60,46 +59,46 @@ function statusOf(value: string | null, names: Readonly<Record<StatusFilter, str
 
 /** Dirección → búsqueda de naves. Lo desconocido o mal formado se ignora (la dirección no es confiable). */
 export function parseVesselSearch(params: URLSearchParams): VesselSearch {
-  const line = params.get('naviera')?.trim() ?? '';
-  const flag = params.get('bandera')?.trim().toUpperCase() ?? '';
+  const line = params.get('shipping-line')?.trim() ?? '';
+  const flag = params.get('flag')?.trim().toUpperCase() ?? '';
   return {
     text: textOf(params.get('q'), VESSEL_SEARCH_MAX),
     shippingLinePartyId: UUID.test(line) ? line.toLowerCase() : null,
     flagCountryCode: COUNTRY.test(flag) ? flag : null,
-    ineligible: params.get('elegibilidad') === 'no-elegible',
-    status: statusOf(params.get('estado'), STATUS_PARAM),
+    ineligible: params.get('eligibility') === 'ineligible',
+    status: statusOf(params.get('status'), STATUS_PARAM),
   };
 }
 
 export function vesselSearchToParams(search: VesselSearch): URLSearchParams {
   const params = new URLSearchParams();
   if (search.text !== null) params.set('q', search.text);
-  if (search.shippingLinePartyId !== null) params.set('naviera', search.shippingLinePartyId);
-  if (search.flagCountryCode !== null) params.set('bandera', search.flagCountryCode);
-  if (search.ineligible) params.set('elegibilidad', 'no-elegible');
-  if (search.status !== null) params.set('estado', STATUS_PARAM[search.status]);
+  if (search.shippingLinePartyId !== null) params.set('shipping-line', search.shippingLinePartyId);
+  if (search.flagCountryCode !== null) params.set('flag', search.flagCountryCode);
+  if (search.ineligible) params.set('eligibility', 'ineligible');
+  if (search.status !== null) params.set('status', STATUS_PARAM[search.status]);
   return params;
 }
 
 export function parseProductSearch(params: URLSearchParams): ProductSearch {
-  const type = params.get('tipo')?.trim().toUpperCase() ?? '';
+  const type = params.get('type')?.trim().toUpperCase() ?? '';
   const division = params.get('division')?.trim() ?? '';
   return {
     text: textOf(params.get('q'), PRODUCT_SEARCH_MAX),
     productTypeCode: TYPE.test(type) ? type : null,
-    withoutProductTypes: params.get('sin-tipo') === 'si',
+    withoutProductTypes: params.get('without-type') === 'yes',
     dangerousGoodsDivisionCode: DIVISION.test(division) ? division : null,
-    status: statusOf(params.get('estado'), PRODUCT_STATUS_PARAM),
+    status: statusOf(params.get('status'), STATUS_PARAM),
   };
 }
 
 export function productSearchToParams(search: ProductSearch): URLSearchParams {
   const params = new URLSearchParams();
   if (search.text !== null) params.set('q', search.text);
-  if (search.productTypeCode !== null) params.set('tipo', search.productTypeCode);
-  if (search.withoutProductTypes) params.set('sin-tipo', 'si');
+  if (search.productTypeCode !== null) params.set('type', search.productTypeCode);
+  if (search.withoutProductTypes) params.set('without-type', 'yes');
   if (search.dangerousGoodsDivisionCode !== null) params.set('division', search.dangerousGoodsDivisionCode);
-  if (search.status !== null) params.set('estado', PRODUCT_STATUS_PARAM[search.status]);
+  if (search.status !== null) params.set('status', STATUS_PARAM[search.status]);
   return params;
 }
 

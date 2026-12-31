@@ -34,7 +34,7 @@ function spying(listCalls: PortInstitutionQuery[], importCalls: PortInstitutionI
 }
 
 async function openPage(options: MdmRenderOptions = {}) {
-  const rendered = renderMdm({ path: '/mdm/puertos-instituciones', role: ANALYST, ...options });
+  const rendered = renderMdm({ path: '/mdm/port-institutions', role: ANALYST, ...options });
   await screen.findByRole('heading', { level: 1, name: 'Puertos e instituciones' });
   return rendered;
 }

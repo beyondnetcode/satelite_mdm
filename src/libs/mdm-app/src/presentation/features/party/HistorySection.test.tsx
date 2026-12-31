@@ -13,7 +13,7 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
     if (organizacion === undefined || piura === undefined) throw new Error('Semilla inesperada');
     Object.assign(piura, { isClosed: true, isActive: false, closedAt: '2026-01-15T15:00:00.000+00:00', closedBy: 'aarroyo' });
     organizacion.roles.push({ roleId: 'd0000000-0000-4000-8000-000000000555', roleTypeCode: 'CUSTOMER', status: 'Terminated', validFrom: '2024-01-01', validTo: '2025-12-31' });
-    await openPartySection('ORG', { store, section: 'historial' });
+    await openPartySection('ORG', { store, section: 'history' });
     expect(screen.getByRole('heading', { level: 2, name: 'Historial de ORG' })).toBeInTheDocument();
     expect(screen.getByText('El historial completo no está disponible.')).toBeInTheDocument();
     expect(screen.getByText(/No constan los cambios de nombre, las suspensiones ni las reactivaciones\./)).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
     const [reference] = store.externalReferences.values();
     if (reference === undefined) throw new Error('Semilla inesperada');
     Object.assign(reference, { syncStatus: 'Unlinked', updatedAt: '2026-10-01T14:00:00.000+00:00', updatedBy: 'integrador-erp' });
-    await openPartySection('ORG', { store, section: 'historial' });
+    await openPartySection('ORG', { store, section: 'history' });
     const timeline = await screen.findByRole('list', { name: 'Historial de ORG' });
     expect(within(timeline).getByText('Referencia externa ERP / PROD / COMPANY / 1000 desvinculada (Socio de negocio ORG)')).toBeInTheDocument();
     // La referencia pendiente de Piura y la relación vigente con la naviera no son eventos.
@@ -46,7 +46,7 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
   it('solo el alta: el texto de §6.4', async () => {
     const store = new MdmMockStore();
     clearPartyTabs(store, 'ANDINA-FOODS');
-    await openPartySection('ANDINA-FOODS', { store, section: 'historial' });
+    await openPartySection('ANDINA-FOODS', { store, section: 'history' });
     // La fecha va en su `<time>` (D-1072): la frase se lee entera en el párrafo, con segundos y sin el ISO.
     const sentence = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent.startsWith('Solo consta el alta del '));
     expect(sentence.textContent).toMatch(/^Solo consta el alta del .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)? por carga-inicial\.$/);
@@ -56,7 +56,7 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
 
   it('si no se pueden leer las relaciones, no presenta una línea de tiempo parcial como completa', async () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { listRelationships: () => Promise.reject(new Error('caída')) });
-    await openPartySection('ORG', { section: 'historial', decorateGateway });
+    await openPartySection('ORG', { section: 'history', decorateGateway });
     expect(await screen.findByRole('alert')).toHaveTextContent('el historial');
     expect(screen.queryByRole('list', { name: 'Historial de ORG' })).not.toBeInTheDocument();
   });

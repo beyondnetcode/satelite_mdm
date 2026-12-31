@@ -30,7 +30,7 @@ function spying(calls: ProductQuery[]) {
 }
 
 async function openPage(options: MdmRenderOptions = {}) {
-  const rendered = renderMdm({ path: '/mdm/productos', role: ANALYST, ...options });
+  const rendered = renderMdm({ path: '/mdm/products', role: ANALYST, ...options });
   await screen.findByRole('heading', { level: 1, name: 'Productos' });
   return rendered;
 }

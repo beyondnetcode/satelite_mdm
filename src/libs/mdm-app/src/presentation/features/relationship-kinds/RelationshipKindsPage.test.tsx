@@ -14,7 +14,7 @@ afterAll(() => {
 });
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/tipos-de-relacion' });
+  const rendered = renderMdm({ ...options, path: '/mdm/relationship-types' });
   await screen.findByRole('heading', { level: 1, name: 'Tipos de relación' });
   return rendered;
 }

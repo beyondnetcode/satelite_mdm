@@ -64,7 +64,7 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
 const toApi = () => sent.filter(({ path }) => path.startsWith('/api/mdm/'));
 const write = () => sent.find(({ method, path }) => method !== 'GET' && path === COMPANY);
 const open = (path: string, role: 'RESPONSABLE_MDM' | 'ANALISTA_DATOS_MAESTROS' = 'RESPONSABLE_MDM') => renderMdm({ partyApi: true, role, path });
-const own = `/mdm/inquilinos/${OWN_ID}`;
+const own = `/mdm/tenants/${OWN_ID}`;
 
 describe('inquilinos con mdm-api', () => {
   beforeEach(() => {
@@ -76,8 +76,8 @@ describe('inquilinos con mdm-api', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lista los tenants reales al entrar, sigue con el cursor y no ofrece crear', async () => {
-    const { user } = open('/mdm/inquilinos');
-    expect(await screen.findByRole('link', { name: 'ACME' })).toHaveAttribute('href', expect.stringContaining(`/inquilinos/${OTHER_ID}`));
+    const { user } = open('/mdm/tenants');
+    expect(await screen.findByRole('link', { name: 'ACME' })).toHaveAttribute('href', expect.stringContaining(`/tenants/${OTHER_ID}`));
     expect(screen.queryByRole('button', { name: /Nuevo inquilino/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Nuevo inquilino/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ver más' }));
@@ -86,7 +86,7 @@ describe('inquilinos con mdm-api', () => {
     expect(sent.filter(({ path }) => path === LIST).map(({ query }) => query.get('cursor'))).toEqual([null, 'c1']);
   });
 
-  it.each(['/mdm/inquilinos', own])('ofrece administrarlos en la suite solo a quien puede (%s)', async (path) => {
+  it.each(['/mdm/tenants', own])('ofrece administrarlos en la suite solo a quien puede (%s)', async (path) => {
     const allowed = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path, tenantAdminUrl: '/studio/plataforma/tenants' });
     expect(await screen.findByRole('link', { name: 'Administrar en la suite' })).toHaveAttribute('href', '/studio/plataforma/tenants');
     allowed.unmount();
@@ -95,32 +95,32 @@ describe('inquilinos con mdm-api', () => {
     expect(screen.queryByRole('link', { name: 'Administrar en la suite' })).not.toBeInTheDocument();
   });
 
-  it.each(['/mdm/inquilinos', own])('avisa a la vista de que se crean y se modifican en la suite (%s)', async (path) => {
+  it.each(['/mdm/tenants', own])('avisa a la vista de que se crean y se modifican en la suite (%s)', async (path) => {
     open(path);
     expect(await screen.findByText('Los inquilinos se crean y se modifican en la suite. MDM solo los consulta.')).toBeInTheDocument();
   });
 
   it('los filtros de la dirección llegan a la API, y un estado que no existe se ignora', async () => {
-    const view = open('/mdm/inquilinos?q=ac&estado=TRIAL');
+    const view = open('/mdm/tenants?q=ac&status=TRIAL');
     await screen.findByRole('link', { name: 'ACME' });
     const query = sent.find(({ path }) => path === LIST)?.query;
     expect([query?.get('search'), query?.get('status')]).toEqual(['ac', 'TRIAL']);
     view.unmount();
     sent.length = 0;
-    open('/mdm/inquilinos?estado=OTRO');
+    open('/mdm/tenants?status=OTRO');
     await screen.findByRole('link', { name: 'ACME' });
     expect(sent.find(({ path }) => path === LIST)?.query.has('status')).toBe(false);
   });
 
   it('la ficha de otro tenant no pide ni muestra su empresa', async () => {
-    open(`/mdm/inquilinos/${OTHER_ID}`);
+    open(`/mdm/tenants/${OTHER_ID}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'ACME' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Empresa del inquilino' })).not.toBeInTheDocument();
     expect(toApi().some(({ path }) => path === COMPANY)).toBe(false);
   });
 
   it('un tenant que el servidor no deja ver dice que no se encontró', async () => {
-    open(`/mdm/inquilinos/${PARTY_ID}`);
+    open(`/mdm/tenants/${PARTY_ID}`);
     expect(await screen.findByText(/No encontramos este inquilino/)).toBeInTheDocument();
   });
 
@@ -172,7 +172,7 @@ describe('inquilinos con mdm-api', () => {
     expect(await screen.findByText('Este socio de negocio ya no está activo como empresa del grupo.')).toBeInTheDocument();
   });
 
-  it.each([['/mdm/inquilinos', 'Inquilinos'], [own, 'DOUKAST']])('en %s, «Inquilinos» va en «Partes» y es el único destino activo (D-081)', async (path, heading) => {
+  it.each([['/mdm/tenants', 'Inquilinos'], [own, 'DOUKAST']])('en %s, «Inquilinos» va en «Partes» y es el único destino activo (D-081)', async (path, heading) => {
     open(path);
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
     const parties = within(screen.getByRole('list', { name: 'Partes' })).getAllByRole('link');
@@ -185,7 +185,7 @@ describe('inquilinos con mdm-api', () => {
   });
 
   it('sin mdm-api detrás no existe, y no pide nada (D-084)', async () => {
-    renderMdm({ role: 'RESPONSABLE_MDM', path: '/mdm/inquilinos' });
+    renderMdm({ role: 'RESPONSABLE_MDM', path: '/mdm/tenants' });
     expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
     expect(toApi()).toEqual([]);
   });

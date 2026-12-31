@@ -21,7 +21,7 @@ function bumpCountry(store: MdmMockStore, alpha2: string): void {
 
 describe('Ficha del país: nombre y estado (US-GEO-024, UX-MDM-002 §5.15)', () => {
   it('muestra el estado en texto; quien aprueba cambia el nombre oficial y el inglés con la versión del país', async () => {
-    const { user, store } = renderMdm({ path: '/mdm/geografia/paises/CL', role: 'RESPONSABLE_MDM' });
+    const { user, store } = renderMdm({ path: '/mdm/geography/countries/CL', role: 'RESPONSABLE_MDM' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Chile' })).toBeInTheDocument();
     expect(screen.getByText('Vigente')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cambiar nombre' }));
@@ -45,7 +45,7 @@ describe('Ficha del país: nombre y estado (US-GEO-024, UX-MDM-002 §5.15)', () 
 
   it('412 al cambiar el nombre: conserva el borrador y guarda tras «Recargar y revisar»', async () => {
     const store = new MdmMockStore();
-    const { user } = renderMdm({ path: '/mdm/geografia/paises/CL', role: 'RESPONSABLE_MDM', store });
+    const { user } = renderMdm({ path: '/mdm/geography/countries/CL', role: 'RESPONSABLE_MDM', store });
     await screen.findByRole('heading', { level: 1, name: 'Chile' });
     await user.click(screen.getByRole('button', { name: 'Cambiar nombre' }));
     const sheet = await screen.findByRole('dialog', { name: 'Cambiar el nombre de Chile' });
@@ -64,7 +64,7 @@ describe('Ficha del país: nombre y estado (US-GEO-024, UX-MDM-002 §5.15)', () 
   });
 
   it('desactivar un país con lugares activos explica el 409; uno sin ellos se desactiva y se reactiva', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia/paises/PE', role: 'RESPONSABLE_MDM' });
+    const { user } = renderMdm({ path: '/mdm/geography/countries/PE', role: 'RESPONSABLE_MDM' });
     await screen.findByRole('heading', { level: 1, name: 'Perú' });
     await user.click(screen.getByRole('button', { name: 'Desactivar país' }));
     const confirm = await screen.findByRole('dialog', { name: '¿Desactivar Perú?' });
@@ -74,7 +74,7 @@ describe('Ficha del país: nombre y estado (US-GEO-024, UX-MDM-002 §5.15)', () 
     await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
 
     // Bolivia: sin salida al mar, no tiene puertos de ejemplo ni otros lugares.
-    const bolivia = renderMdm({ path: '/mdm/geografia/paises/BO', role: 'RESPONSABLE_MDM' });
+    const bolivia = renderMdm({ path: '/mdm/geography/countries/BO', role: 'RESPONSABLE_MDM' });
     const page = within(bolivia.container);
     await page.findByRole('heading', { level: 1, name: 'Bolivia' });
     await bolivia.user.click(page.getByRole('button', { name: 'Desactivar país' }));
@@ -88,7 +88,7 @@ describe('Ficha del país: nombre y estado (US-GEO-024, UX-MDM-002 §5.15)', () 
   });
 
   it('quien solo consulta ve el estado pero ninguna acción del país', async () => {
-    renderMdm({ path: '/mdm/geografia/paises/PE', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/geography/countries/PE', role: 'CONSULTOR' });
     await screen.findByRole('heading', { level: 1, name: 'Perú' });
     expect(screen.getByText('Vigente')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cambiar nombre' })).not.toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('Ficha del país: nombre y estado (US-GEO-024, UX-MDM-002 §5.15)', () 
 
 describe('Ficha del país: códigos disponibles y formato de dirección', () => {
   it('lista los códigos del país y los comunes, con el principal primero, su autoridad y cuántos hay cargados', async () => {
-    renderMdm({ path: '/mdm/geografia/paises/PE', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/geography/countries/PE', role: 'CONSULTOR' });
     const list = await screen.findByRole('list', { name: 'Códigos disponibles' });
     const rows = within(list).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('INEI');
@@ -111,7 +111,7 @@ describe('Ficha del país: códigos disponibles y formato de dirección', () => 
   });
 
   it('dice cómo se escribe una dirección y qué es obligatorio', async () => {
-    renderMdm({ path: '/mdm/geografia/paises/PE', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/geography/countries/PE', role: 'CONSULTOR' });
     const section = await screen.findByRole('region', { name: 'Formato de dirección' });
     expect(await within(section).findByText(/^Obligatorio: /)).toBeInTheDocument();
   });

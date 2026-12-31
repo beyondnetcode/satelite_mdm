@@ -145,13 +145,13 @@ function LoadFailure({ error, onRetry }: { readonly error: unknown; readonly onR
   );
 }
 
-/** Filtro de la lista en la dirección (`?ver=`): cambiar de tarjeta vuelve a la primera página. */
+/** Filtro de la lista en la dirección (`?view=`): cambiar de tarjeta vuelve a la primera página. */
 function useDiffFilter() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const filter = parseDiffFilter(searchParams.get('ver'));
+  const filter = parseDiffFilter(searchParams.get('view'));
   const choose = (next: DiffFilter): void => {
     const value = diffFilterParam(next);
-    setSearchParams(value === null ? new URLSearchParams() : new URLSearchParams({ ver: value }));
+    setSearchParams(value === null ? new URLSearchParams() : new URLSearchParams({ view: value }));
   };
   return { filter, choose };
 }

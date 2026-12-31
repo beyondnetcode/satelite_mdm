@@ -115,7 +115,7 @@ function PrincipalSite({ establishments }: { readonly establishments: readonly E
       <span className="block text-body-medium">
         <CountryLabel code={address.countryCode} text={countryNameOf(address.countryCode)} />
       </span>
-      <Link to={{ search: '?seccion=establecimientos' }} className="mt-1 inline-flex min-h-6 items-center text-body-medium text-primary underline">
+      <Link to={{ search: '?section=establishments' }} className="mt-1 inline-flex min-h-6 items-center text-body-medium text-primary underline">
         {T.viewSite}
       </Link>
     </>

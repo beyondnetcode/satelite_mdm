@@ -357,12 +357,12 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
   );
 }
 
-/** «Afectaciones tributarias» (`/mdm/afectaciones-igv`): SC-03 y SC-16 a SC-20. */
+/** «Afectaciones tributarias» (`/mdm/tax-affectation-types`): SC-03 y SC-16 a SC-20. */
 export function TaxAffectationTypesPage() {
   return <TaxCatalogsPage kind="affectation" />;
 }
 
-/** «Detracciones» (`/mdm/detracciones`): SC-04 y SC-21 a SC-25, con la tasa por tramos. */
+/** «Detracciones» (`/mdm/detraction-codes`): SC-04 y SC-21 a SC-25, con la tasa por tramos. */
 export function DetractionCodesPage() {
   return <TaxCatalogsPage kind="detraction" />;
 }

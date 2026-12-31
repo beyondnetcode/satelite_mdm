@@ -23,7 +23,7 @@ afterAll(() => {
 const APPROVER: MdmRole = 'RESPONSABLE_MDM';
 
 function openTab(serviceId: string, options: { readonly role?: MdmRole; readonly store?: MdmMockStore; readonly width?: number; readonly decorateGateway?: (base: MdmGateway) => MdmGateway } = {}) {
-  return renderMdm({ role: APPROVER, ...options, path: `/mdm/servicios/${serviceId}/unidades` });
+  return renderMdm({ role: APPROVER, ...options, path: `/mdm/services/${serviceId}/business-units` });
 }
 
 async function rowOf(company: string, unit: RegExp): Promise<HTMLElement> {
@@ -88,7 +88,7 @@ describe('Ficha del servicio: pestaña «Empresas y unidades» (lectura)', () =>
     expect(screen.getByRole('button', { name: 'Asociar empresa y unidad' })).toBeEnabled();
     first.unmount();
 
-    renderMdm({ role: 'ANALISTA_DATOS_MAESTROS', path: `/mdm/servicios/${SERVICE_IDS.storage}/unidades` });
+    renderMdm({ role: 'ANALISTA_DATOS_MAESTROS', path: `/mdm/services/${SERVICE_IDS.storage}/business-units` });
     await rowOf('ORG', /Depósito/);
     expect(screen.queryByRole('button', { name: 'Asociar empresa y unidad' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Acciones de/ })).not.toBeInTheDocument();
@@ -181,7 +181,7 @@ describe('Asociar empresa y unidad (S-26)', () => {
     const unassigned = new MdmProblemError({ status: 422, code: 'service.usage_assignment.business_unit_not_assigned', title: 'x', detail: null, instance: 'c-2', errors: {} }, 'c-2');
     const second = renderMdm({
       role: APPROVER,
-      path: `/mdm/servicios/${SERVICE_IDS.oceanFreight}/unidades`,
+      path: `/mdm/services/${SERVICE_IDS.oceanFreight}/business-units`,
       decorateGateway: (base) => overrideGateway(base, { addServiceUsageAssignment: () => Promise.reject(unassigned) }),
     });
     dialog = await openSheet(second.user);

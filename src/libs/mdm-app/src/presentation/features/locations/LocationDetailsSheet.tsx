@@ -103,7 +103,7 @@ function Uses({ locationId }: { readonly locationId: string }) {
     <ul className="flex flex-col gap-1">
       {uses.data.items.map((use) => (
         <li key={use.id}>
-          <Link to={`${organizationPath(use.partyId)}?seccion=establecimientos`} className="text-primary underline">
+          <Link to={`${organizationPath(use.partyId)}?section=establishments`} className="text-primary underline">
             {T.usedBy(use.partyLegalName, use.code, use.name)}
           </Link>
           {!use.isActive && <span className="text-body-small text-on-surface-variant">{` · ${T.useInactive}`}</span>}

@@ -15,7 +15,7 @@ interface Props {
 function newOrganizationLink(search: OrganizationSearch): string {
   if (search.identifier === null) return NEW_ORGANIZATION_PATH;
   const { countryCode, schemeCode, value } = search.identifier;
-  return `${NEW_ORGANIZATION_PATH}?${new URLSearchParams({ pais: countryCode, esquema: schemeCode, valor: value }).toString()}`;
+  return `${NEW_ORGANIZATION_PATH}?${new URLSearchParams({ country: countryCode, scheme: schemeCode, value }).toString()}`;
 }
 
 /** Los cuatro vacíos de P-MDM-01 (UX-MDM-001 §6.4). Solo se anuncia si viene de buscar o filtrar. */

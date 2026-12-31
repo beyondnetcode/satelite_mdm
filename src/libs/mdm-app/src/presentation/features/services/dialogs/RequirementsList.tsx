@@ -20,7 +20,7 @@ export function RequirementsList({ error }: { readonly error: unknown }) {
           return (
             <li key={requirement}>
               {text}{' '}
-              <Link className="underline" to={servicePath(serviceId, tab === 'datos' ? 'datos' : 'usos')}>
+              <Link className="underline" to={servicePath(serviceId, tab === 'details' ? 'details' : 'usages')}>
                 {T.goTo(tab)}
               </Link>
             </li>

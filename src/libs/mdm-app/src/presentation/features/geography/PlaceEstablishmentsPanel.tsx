@@ -22,7 +22,7 @@ function EstablishmentRow({ item, showPlace }: { readonly item: PlaceEstablishme
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-3">
       <div className="flex min-w-0 flex-col">
-        <Link className="text-body-medium-emphasized text-primary underline-offset-4 hover:underline" to={`${organizationPath(item.partyId)}?seccion=establecimientos`}>
+        <Link className="text-body-medium-emphasized text-primary underline-offset-4 hover:underline" to={`${organizationPath(item.partyId)}?section=establishments`}>
           {item.name}
         </Link>
         <span className="text-body-small text-on-surface-variant">

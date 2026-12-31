@@ -19,7 +19,7 @@ beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 /** Pestaña «Unidades de negocio» de la ficha (PROP-MDM-006 §9.1 y §9.2, DA-11). */
 
 const OWNER: MdmRole = 'RESPONSABLE_MDM';
-const openUnits = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) => openPartySection(code, { role: OWNER, ...options, section: 'unidades-negocio' });
+const openUnits = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) => openPartySection(code, { role: OWNER, ...options, section: 'business-units' });
 
 type User = Awaited<ReturnType<typeof openUnits>>['user'];
 
@@ -204,7 +204,7 @@ describe('BU-UC-02: asignar una unidad con sus sistemas (D-MDM-20)', () => {
     const { user } = await openUnits('ORG', { store });
     const dialog = await openAssign(user);
     expect(await within(dialog).findByText(/No hay unidades de negocio activas en el catálogo/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Ir a Unidades de negocio' })).toHaveAttribute('href', '/mdm/unidades-de-negocio');
+    expect(within(dialog).getByRole('link', { name: 'Ir a Unidades de negocio' })).toHaveAttribute('href', '/mdm/business-units');
   });
 });
 

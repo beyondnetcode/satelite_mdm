@@ -17,8 +17,8 @@ afterAll(() => {
  * igual hasta el ADR (expand/contract).
  */
 describe('Referencias externas en el socio de negocio (G-1799)', () => {
-  it('la pestaña no figura y un enlace antiguo a ?seccion=referencias cae en «Datos generales»', async () => {
-    await openPartySection('ORG', { role: 'INTEGRADOR_ERP', section: 'referencias' });
+  it('la pestaña no figura y un enlace antiguo a ?section=references cae en «Datos generales»', async () => {
+    await openPartySection('ORG', { role: 'INTEGRADOR_ERP', section: 'references' });
     const tabs = within(screen.getByRole('tablist', { name: 'Secciones del socio de negocio' })).getAllByRole('tab');
     expect(tabs.map((tab) => tab.textContent)).not.toContain('Referencias externas');
     expect(screen.getByRole('tabpanel', { name: 'Datos generales' })).toBeInTheDocument();
@@ -26,7 +26,7 @@ describe('Referencias externas en el socio de negocio (G-1799)', () => {
   });
 
   it('el detalle de cada establecimiento muestra sus referencias (UX-MDM-001 §5.4)', async () => {
-    const { user } = await openPartySection('ORG', { role: 'CONSULTOR', section: 'establecimientos' });
+    const { user } = await openPartySection('ORG', { role: 'CONSULTOR', section: 'establishments' });
     const list = await screen.findByRole('list', { name: 'Establecimientos de ORG' });
     let detail = screen.getByRole('region', { name: 'Establecimiento CALLAO' });
     expect(await within(detail).findByText('Sin claves de sistemas externos.')).toBeInTheDocument();

@@ -38,7 +38,7 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   return Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status: body === undefined ? 404 : 200, headers: { 'Content-Type': 'application/json' } }));
 }
 
-const PATH = '/mdm/configuracion-regional';
+const PATH = '/mdm/regional-settings';
 const OWNER = 'RESPONSABLE_MDM';
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 
@@ -87,7 +87,7 @@ describe('lo regional de cada país con mdm-api', () => {
   });
 
   it('«Monedas» lista las de la API', async () => {
-    renderMdm({ partyApi: true, path: '/mdm/monedas', role: OWNER });
+    renderMdm({ partyApi: true, path: '/mdm/currencies', role: OWNER });
     expect(await screen.findByText('Dólar estadounidense')).toBeInTheDocument();
     expect(sent.filter(({ path }) => path.startsWith('/api/mdm/')).map(({ path }) => path)).toEqual([CURRENCIES]);
   });

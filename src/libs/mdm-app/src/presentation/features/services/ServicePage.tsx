@@ -40,12 +40,12 @@ import { SERVICE_SECTION_HELP } from './section-help.ts';
 
 /** Se lee al pintar (no al importar): el texto sigue el idioma actual. */
 function tabLabel(tab: ServiceTab): string {
-  const labels: Readonly<Record<ServiceTab, string>> = { datos: T.tabData, usos: T.tabUsages, unidades: T.tabAssignments, referencias: T.tabReferences, historial: T.tabHistory };
+  const labels: Readonly<Record<ServiceTab, string>> = { details: T.tabData, usages: T.tabUsages, 'business-units': T.tabAssignments, references: T.tabReferences, history: T.tabHistory };
   return labels[tab];
 }
 
 function tabOf(value: string | undefined): ServiceTab {
-  return SERVICE_TABS.find((tab) => tab === value) ?? 'datos';
+  return SERVICE_TABS.find((tab) => tab === value) ?? 'details';
 }
 
 /** Botón del menú «Acciones»: el foco vuelve a él al cerrar un diálogo abierto desde el menú. */
@@ -183,16 +183,16 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
           baseId={baseId}
           value={tab}
           onChange={(id) => void navigate(servicePath(service.id, tabOf(id)), { replace: true })}
-          items={SERVICE_TABS.map((id) => ({ id, label: tabLabel(id), ...(id === 'usos' ? { count: service.usages.length } : {}) }))}
+          items={SERVICE_TABS.map((id) => ({ id, label: tabLabel(id), ...(id === 'usages' ? { count: service.usages.length } : {}) }))}
         />
         <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, tab)} className="flex flex-col gap-4">
           <h2 ref={heading} tabIndex={-1} className="sr-only">
             {T.sectionHeading(tabLabel(tab), service.code)}
           </h2>
           <SectionHelp help={SERVICE_SECTION_HELP[tab]} />
-          {tab === 'datos' && <ServiceDataPanel service={service} catalogs={catalogs} edit={sectionAction(editState(service, viewer), T.edit, (trigger) => open({ kind: 'edit' }, trigger))} />}
-          {tab === 'usos' && <ServiceUsagesPanel service={service} catalogs={catalogs} today={today} edit={usageEdit} canToggle={canToggleUsage(service, viewer)} open={open} />}
-          {tab === 'unidades' && (
+          {tab === 'details' && <ServiceDataPanel service={service} catalogs={catalogs} edit={sectionAction(editState(service, viewer), T.edit, (trigger) => open({ kind: 'edit' }, trigger))} />}
+          {tab === 'usages' && <ServiceUsagesPanel service={service} catalogs={catalogs} today={today} edit={usageEdit} canToggle={canToggleUsage(service, viewer)} open={open} />}
+          {tab === 'business-units' && (
             <ServiceAssignmentsPanel
               service={service}
               add={
@@ -208,7 +208,7 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
               open={open}
             />
           )}
-          {tab === 'referencias' && (
+          {tab === 'references' && (
             <ServiceReferencesPanel
               service={service}
               link={canMaintainReferences(service, viewer) ? { kind: 'available', label: REFERENCE_TEXTS.link, onSelect: (trigger) => open({ kind: 'link' }, trigger) } : null}
@@ -216,7 +216,7 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
               open={open}
             />
           )}
-          {tab === 'historial' && <ServiceHistoryPanel service={service} />}
+          {tab === 'history' && <ServiceHistoryPanel service={service} />}
         </div>
       </div>
       {host.dialog !== null && <ServiceDialogHost dialog={host.dialog} service={service} cache={cache} catalogs={catalogs} onClose={host.close} />}
@@ -227,7 +227,7 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
 /**
  * P-SRV-02 «Ficha del servicio» (UI-MDM-003 §3): cabecera con estado y menú «Acciones», avisos de aprobación y de
  * estado, y pestañas de datos, usos y tributación, referencias externas e historial. La pestaña vive en la dirección
- * (`/mdm/servicios/{id}/{pestaña}`). Descontinuado o descartado: solo lectura.
+ * (`/mdm/services/{id}/{pestaña}`). Descontinuado o descartado: solo lectura.
  */
 export function ServicePage() {
   const { serviceId = '', tab } = useParams();

@@ -22,7 +22,7 @@ function withGuidActors(base: MdmGateway): MdmGateway {
 describe('Ficha del servicio, pestaña «Datos»: quién hizo cada cosa sin GUID (G-565)', () => {
   it('nombra con la sesión a quien mira y como «otro usuario» a los demás', async () => {
     const { container } = renderMdm({
-      path: `/mdm/servicios/${SERVICE_IDS.distribution}`,
+      path: `/mdm/services/${SERVICE_IDS.distribution}`,
       user: { id: ROSA, fullName: 'Rosa Medina' },
       decorateGateway: withGuidActors,
     });
@@ -36,7 +36,7 @@ describe('Ficha del servicio, pestaña «Datos»: quién hizo cada cosa sin GUID
   });
 
   it('sin coincidir con la sesión, ningún actor se muestra como GUID', async () => {
-    const { container } = renderMdm({ path: `/mdm/servicios/${SERVICE_IDS.distribution}`, decorateGateway: withGuidActors });
+    const { container } = renderMdm({ path: `/mdm/services/${SERVICE_IDS.distribution}`, decorateGateway: withGuidActors });
     expect(await screen.findByText(/solicitó otro usuario · aprobó otro usuario$/)).toBeInTheDocument();
     expect(container.textContent).not.toMatch(ANY_GUID);
   });

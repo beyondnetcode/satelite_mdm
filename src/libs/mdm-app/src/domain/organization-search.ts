@@ -61,16 +61,16 @@ export const EMPTY_SEARCH: OrganizationSearch = {
 
 /** Valor en la URL de cada estado de la Party. */
 export const STATUS_PARAM: Readonly<Record<PartyStatus, string>> = {
-  Active: 'activa',
-  Suspended: 'suspendida',
-  Archived: 'archivada',
-  Merged: 'fusionada',
+  Active: 'active',
+  Suspended: 'suspended',
+  Archived: 'archived',
+  Merged: 'merged',
 };
 
 const SORT_PARAM: Readonly<Record<OrganizationSortField, string>> = {
-  code: 'codigo',
-  legalName: 'razon-social',
-  updatedAt: 'actualizada',
+  code: 'code',
+  legalName: 'legal-name',
+  updatedAt: 'updated',
 };
 
 /** Máximo de roles que P-01 admite en una consulta (`roleTypeCode` repetible, API-MDM-002 0.3.0). */
@@ -93,20 +93,20 @@ function pageSizeOf(value: string | null): PageSize {
 }
 
 function identifierOf(params: URLSearchParams): IdentifierFilter | null {
-  const countryCode = params.get('pais') ?? '';
-  const schemeCode = params.get('esquema') ?? '';
-  const value = normalizeIdentifierValue(params.get('valor') ?? '').slice(0, 50);
+  const countryCode = params.get('country') ?? '';
+  const schemeCode = params.get('scheme') ?? '';
+  const value = normalizeIdentifierValue(params.get('value') ?? '').slice(0, 50);
   return COUNTRY.test(countryCode) && CATALOG_CODE.test(schemeCode) && value !== '' ? { countryCode, schemeCode, value } : null;
 }
 
-/** Roles de la URL (`?rol=A&rol=B`): lo que no es un código se descarta; sin repetidos, ordenados y hasta el máximo. */
+/** Roles de la URL (`?role=A&role=B`): lo que no es un código se descarta; sin repetidos, ordenados y hasta el máximo. */
 export function normalizeRoleFilter(codes: readonly string[]): readonly string[] {
   return [...new Set(codes.filter((code) => CATALOG_CODE.test(code)))].toSorted().slice(0, MAX_ROLE_FILTER);
 }
 
-/** `?pais=PE` solo, sin esquema ni valor: el filtro por país (con los tres, `pais` es parte del identificador). */
+/** `?country=PE` solo, sin esquema ni valor: el filtro por país (con los tres, `country` es parte del identificador). */
 function countryOf(params: URLSearchParams, identifier: IdentifierFilter | null): string | null {
-  const country = params.get('pais') ?? '';
+  const country = params.get('country') ?? '';
   return identifier === null && COUNTRY.test(country) ? country : null;
 }
 
@@ -114,28 +114,28 @@ export function parseOrganizationSearch(params: URLSearchParams): OrganizationSe
   const identifier = identifierOf(params);
   return {
     text: (params.get('q') ?? '').trim().slice(0, MAX_TEXT),
-    roleTypeCodes: normalizeRoleFilter(params.getAll('rol')),
-    status: keyOf(PARTY_STATUSES, STATUS_PARAM, params.get('estado')),
+    roleTypeCodes: normalizeRoleFilter(params.getAll('role')),
+    status: keyOf(PARTY_STATUSES, STATUS_PARAM, params.get('status')),
     identifier,
     countryCode: countryOf(params, identifier),
-    businessUnitCodes: normalizeRoleFilter(params.getAll('unidad')),
+    businessUnitCodes: normalizeRoleFilter(params.getAll('business-unit')),
     sort: {
-      field: keyOf(ORGANIZATION_SORT_FIELDS, SORT_PARAM, params.get('orden')) ?? DEFAULT_SORT.field,
+      field: keyOf(ORGANIZATION_SORT_FIELDS, SORT_PARAM, params.get('sort')) ?? DEFAULT_SORT.field,
       order: params.get('dir') === 'desc' ? 'desc' : 'asc',
     },
-    page: positiveInteger(params.get('pagina'), 1),
-    pageSize: pageSizeOf(params.get('filas')),
+    page: positiveInteger(params.get('page'), 1),
+    pageSize: pageSizeOf(params.get('page-size')),
   };
 }
 
 /** El identificador exacto (país, esquema y valor) o, sin él, el país solo. */
 function appendIdentifierOrCountry(params: URLSearchParams, search: OrganizationSearch): void {
   if (search.identifier !== null) {
-    params.set('pais', search.identifier.countryCode);
-    params.set('esquema', search.identifier.schemeCode);
-    params.set('valor', search.identifier.value);
+    params.set('country', search.identifier.countryCode);
+    params.set('scheme', search.identifier.schemeCode);
+    params.set('value', search.identifier.value);
   } else if (search.countryCode !== null) {
-    params.set('pais', search.countryCode);
+    params.set('country', search.countryCode);
   }
 }
 
@@ -143,14 +143,14 @@ function appendIdentifierOrCountry(params: URLSearchParams, search: Organization
 export function toSearchParams(search: OrganizationSearch): URLSearchParams {
   const params = new URLSearchParams();
   if (search.text !== '') params.set('q', search.text);
-  for (const code of normalizeRoleFilter(search.roleTypeCodes)) params.append('rol', code);
-  if (search.status !== null) params.set('estado', STATUS_PARAM[search.status]);
+  for (const code of normalizeRoleFilter(search.roleTypeCodes)) params.append('role', code);
+  if (search.status !== null) params.set('status', STATUS_PARAM[search.status]);
   appendIdentifierOrCountry(params, search);
-  for (const code of normalizeRoleFilter(search.businessUnitCodes)) params.append('unidad', code);
-  if (search.sort.field !== DEFAULT_SORT.field) params.set('orden', SORT_PARAM[search.sort.field]);
+  for (const code of normalizeRoleFilter(search.businessUnitCodes)) params.append('business-unit', code);
+  if (search.sort.field !== DEFAULT_SORT.field) params.set('sort', SORT_PARAM[search.sort.field]);
   if (search.sort.order !== DEFAULT_SORT.order) params.set('dir', search.sort.order);
-  if (search.page !== 1) params.set('pagina', String(search.page));
-  if (search.pageSize !== DEFAULT_PAGE_SIZE) params.set('filas', String(search.pageSize));
+  if (search.page !== 1) params.set('page', String(search.page));
+  if (search.pageSize !== DEFAULT_PAGE_SIZE) params.set('page-size', String(search.pageSize));
   return params;
 }
 

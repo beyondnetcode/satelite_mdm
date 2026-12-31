@@ -6,8 +6,9 @@ import { NoAccess } from './common/NoAccess.tsx';
 import { NotFound } from './common/NotFound.tsx';
 import { localized } from '@suite/ui';
 import { PartyArea } from './PartyArea.tsx';
+import { LEGACY_AREAS, currentAddress } from './legacy-addresses.ts';
 import { canOpen, configurationHomePath, mdmHomePath } from './mdm-access.ts';
-import { NEW_ORGANIZATION_PATH, ORGANIZATIONS_PATH, organizationPath } from './mdm-roots.ts';
+import { ORGANIZATIONS_PATH, organizationPath } from './mdm-roots.ts';
 import { OrganizationsPage } from './features/organizations/OrganizationsPage.tsx';
 import { isPartySection } from './features/party/party-sections.ts';
 
@@ -76,13 +77,13 @@ const SuiteTenantsPage = lazy(() => import('./features/suite-tenants/SuiteTenant
 const SuiteTenantPage = lazy(() => import('./features/suite-tenants/SuiteTenantPage.tsx').then((m) => ({ default: m.SuiteTenantPage })));
 
 /**
- * `/socios-de-negocio/{id}/roles` lleva a la sección de la ficha, que vive en `?seccion=` (como en Servicios, donde la
+ * `/business-partners/{id}/roles` lleva a la sección de la ficha, que vive en `?section=` (como en Servicios, donde la
  * pestaña va en la ruta); una sección que no existe es el 404 de MDM.
  */
 function PartySectionRedirect() {
   const { partyId, section } = useParams();
   if (partyId === undefined || !isPartySection(section)) return <NotFound message={ROUTES_TEXTS.notFound} />;
-  return <Navigate to={`${organizationPath(partyId)}?seccion=${section}`} replace />;
+  return <Navigate to={`${organizationPath(partyId)}?section=${section}`} replace />;
 }
 
 /**
@@ -108,12 +109,11 @@ function TenantScreen() {
   return useInPartyApiArea() ? <SuiteTenantPage /> : <NotFound message={ROUTES_TEXTS.notFound} />;
 }
 
-/** La dirección anterior de «Socios de negocio» (D-074): los enlaces guardados y los de otros sistemas siguen llegando, con su consulta. */
-function FormerOrganizationsRedirect() {
-  const { '*': rest = '' } = useParams();
-  const { search } = useLocation();
-  const target = rest === 'nueva' ? NEW_ORGANIZATION_PATH : rest === '' ? ORGANIZATIONS_PATH : `${ORGANIZATIONS_PATH}/${rest}`;
-  return <Navigate to={{ pathname: target, search }} replace />;
+/** Las direcciones anteriores, en español (D-103): los enlaces guardados y los de otros sistemas siguen llegando, con su consulta. */
+function LegacyAddressRedirect() {
+  const { pathname, search, hash } = useLocation();
+  const current = currentAddress({ pathname, search });
+  return current === null ? <NotFound message={ROUTES_TEXTS.notFound} /> : <Navigate to={{ ...current, hash }} replace />;
 }
 
 /** `/mdm` lleva a la pantalla de inicio del rol (`mdmHomePath`). */
@@ -122,7 +122,7 @@ function MdmHome() {
   return <Navigate to={mdmHomePath(session.can, useServesTenants())} replace />;
 }
 
-/** `/mdm/configuracion` lleva a la primera sección de la configuración que la persona puede abrir (D-061). */
+/** `/mdm/settings` lleva a la primera sección de la configuración que la persona puede abrir (D-061). */
 function ConfigurationHome() {
   const session = useMdmSession();
   const { search } = useLocation();
@@ -131,72 +131,74 @@ function ConfigurationHome() {
 }
 
 /**
- * Rutas de MDM, relativas a `/mdm` (D-026, SU-MDM-13): `/mdm/socios-de-negocio` (P-MDM-01),
- * `/mdm/socios-de-negocio/nuevo` (P-MDM-03), `/mdm/socios-de-negocio/{id}` (P-MDM-02), `/mdm/tipos-de-rol` (P-MDM-04,
- * D-046), `/mdm/sistemas-externos` (P-MDM-05, G-564), `/mdm/tipos-de-documento` (P-MDM-06, 0.7.0), `/mdm/tipos-de-relacion` (P-MDM-07, 0.21.0), `/mdm/tipos-de-contacto` (P-MDM-09, 0.20.0), `/mdm/servicios` con su alta y su ficha (UI-MDM-003, D-058), `/mdm/categorias-de-servicio` y `/mdm/unidades-de-medida` (P-SRV-04 y P-SRV-05, UI-MDM-003 §6), `/mdm/afectaciones-igv` y `/mdm/detracciones` (P-SRV-06 y P-SRV-07, UI-MDM-003 §7), `/mdm/tipos-de-operacion` con su pestaña `/regimenes` (P-CEX-01 y P-CEX-02), `/mdm/contenedores/tipos|tamanos|tecnologias` (P-CEX-03; sin pestaña o con una desconocida, a «Tipos»), `/mdm/clases-imo/categorias|imo` (API-MDM-005 0.6.0; sin pestaña o con una desconocida, a «Categorías»), `/mdm/tipos-de-carga/productos|embarques` (API-MDM-005 0.7.0, propuesta; sin pestaña o con una desconocida, a «Tipos de producto»), `/mdm/geografia` con su ficha de lugar, `/sucesiones` y `/zonas-postales`, `/mdm/puertos` con su ficha por UN/LOCODE y sus importaciones (P-CEX-05 a P-CEX-08), `/mdm/puertos-instituciones` (PROP-MDM-008 §6), `/mdm/naves` y `/mdm/productos` (API-MDM-005 0.8.0, PROP-MDM-009 §9.1), y `/mdm/inquilinos` con la ficha del tenant (D-082), solo con `mdm-api` detrás (D-084). Una dirección desconocida dentro de MDM es el 404 de MDM; también `/mdm/paquetes`, retirada el 2026-11-04 (el servicio
+ * Rutas de MDM, relativas a `/mdm` (D-026, SU-MDM-13): `/mdm/business-partners` (P-MDM-01),
+ * `/mdm/business-partners/new` (P-MDM-03), `/mdm/business-partners/{id}` (P-MDM-02), `/mdm/role-types` (P-MDM-04,
+ * D-046), `/mdm/external-systems` (P-MDM-05, G-564), `/mdm/document-types` (P-MDM-06, 0.7.0), `/mdm/relationship-types` (P-MDM-07, 0.21.0), `/mdm/contact-types` (P-MDM-09, 0.20.0), `/mdm/services` con su alta y su ficha (UI-MDM-003, D-058), `/mdm/service-categories` y `/mdm/units-of-measure` (P-SRV-04 y P-SRV-05, UI-MDM-003 §6), `/mdm/tax-affectation-types` y `/mdm/detraction-codes` (P-SRV-06 y P-SRV-07, UI-MDM-003 §7), `/mdm/operation-types` con su pestaña `/regimes` (P-CEX-01 y P-CEX-02), `/mdm/containers/types|sizes|technologies` (P-CEX-03; sin pestaña o con una desconocida, a «Tipos»), `/mdm/dangerous-goods/classes|divisions` (API-MDM-005 0.6.0; sin pestaña o con una desconocida, a «Categorías»), `/mdm/cargo-types/products|shipments` (API-MDM-005 0.7.0, propuesta; sin pestaña o con una desconocida, a «Tipos de producto»), `/mdm/geography` con su ficha de lugar, `/successions` y `/postal-zones`, `/mdm/ports` con su ficha por UN/LOCODE y sus importaciones (P-CEX-05 a P-CEX-08), `/mdm/port-institutions` (PROP-MDM-008 §6), `/mdm/vessels` y `/mdm/products` (API-MDM-005 0.8.0, PROP-MDM-009 §9.1), y `/mdm/tenants` con la ficha del tenant (D-082), solo con `mdm-api` detrás (D-084). Una dirección desconocida dentro de MDM es el 404 de MDM; también `/mdm/paquetes`, retirada el 2026-11-04 (el servicio
  * integral es un booleano del servicio): no redirige, porque ninguna pantalla la sustituye.
  */
 export function MdmRoutes() {
   return (
     <Routes>
       <Route index element={<MdmHome />} />
-      <Route path="organizaciones/*" element={<FormerOrganizationsRedirect />} />
+      {LEGACY_AREAS.map((area) => (
+        <Route key={area} path={`${area}/*`} element={<LegacyAddressRedirect />} />
+      ))}
       <Route element={<AreaGuard />}>
         {/* Socios de negocio, sus catálogos, sitios, puertos, Geografía y lo regional de cada país: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079, D-102). */}
         <Route element={<PartyArea />}>
-          <Route path="socios-de-negocio" element={<OrganizationsPage />} />
-          <Route path="socios-de-negocio/nuevo" element={<NewOrganizationPage />} />
-          <Route path="socios-de-negocio/:partyId" element={<PartyPage />} />
-          <Route path="socios-de-negocio/:partyId/:section" element={<PartySectionRedirect />} />
-          <Route path="sitios" element={<LocationsPage />} />
+          <Route path="business-partners" element={<OrganizationsPage />} />
+          <Route path="business-partners/new" element={<NewOrganizationPage />} />
+          <Route path="business-partners/:partyId" element={<PartyPage />} />
+          <Route path="business-partners/:partyId/:section" element={<PartySectionRedirect />} />
+          <Route path="sites" element={<LocationsPage />} />
           {/* «Inquilinos»: con `mdm-api`, los tenants reales en solo lectura (D-082); sin ella, no existe (D-084). */}
-          <Route path="inquilinos" element={<TenantsScreen />} />
-          <Route path="inquilinos/:tenantId" element={<TenantScreen />} />
-          <Route path="tipos-de-rol" element={<RoleTypesPage />} />
-          <Route path="tipos-de-documento" element={<IdentifierSchemesPage />} />
-          <Route path="puertos" element={<PortsPage />} />
-          <Route path="puertos/importaciones" element={<PortImportsPage />} />
-          <Route path="puertos/importaciones/:importId" element={<PortImportReviewPage />} />
-          <Route path="puertos/:unLocode" element={<PortDetailPage />} />
-          <Route path="geografia" element={<GeographyPage />} />
-          <Route path="geografia/paises/:countryCode" element={<CountryDetailPage />} />
-          <Route path="geografia/lugares/:placeId" element={<PlaceDetailPage />} />
-          <Route path="geografia/sucesiones" element={<SuccessionsPage />} />
-          <Route path="geografia/sucesiones/:successionId" element={<SuccessionReviewPage />} />
-          <Route path="geografia/zonas-postales" element={<PostalZonesPage />} />
-          <Route path="configuracion-regional" element={<CountrySettingsPage />} />
-          <Route path="monedas" element={<CurrenciesPage />} />
+          <Route path="tenants" element={<TenantsScreen />} />
+          <Route path="tenants/:tenantId" element={<TenantScreen />} />
+          <Route path="role-types" element={<RoleTypesPage />} />
+          <Route path="document-types" element={<IdentifierSchemesPage />} />
+          <Route path="ports" element={<PortsPage />} />
+          <Route path="ports/imports" element={<PortImportsPage />} />
+          <Route path="ports/imports/:importId" element={<PortImportReviewPage />} />
+          <Route path="ports/:unLocode" element={<PortDetailPage />} />
+          <Route path="geography" element={<GeographyPage />} />
+          <Route path="geography/countries/:countryCode" element={<CountryDetailPage />} />
+          <Route path="geography/places/:placeId" element={<PlaceDetailPage />} />
+          <Route path="geography/successions" element={<SuccessionsPage />} />
+          <Route path="geography/successions/:successionId" element={<SuccessionReviewPage />} />
+          <Route path="geography/postal-zones" element={<PostalZonesPage />} />
+          <Route path="regional-settings" element={<CountrySettingsPage />} />
+          <Route path="currencies" element={<CurrenciesPage />} />
         </Route>
-        <Route path="configuracion" element={<ConfigurationHome />} />
-        {ConfigurationPage !== null && <Route path="configuracion/comunicacion" element={<ConfigurationPage />} />}
-        {ConnectionsPage !== null && <Route path="configuracion/conexiones" element={<ConnectionsPage />} />}
-        <Route path="sistemas-externos" element={<ExternalSystemsPage />} />
-        <Route path="tipos-de-relacion" element={<RelationshipKindsPage />} />
-        <Route path="tipos-de-contacto" element={<ContactTypesPage />} />
-        <Route path="unidades-de-negocio" element={<BusinessUnitsPage />} />
-        <Route path="servicios" element={<ServicesPage />} />
-        <Route path="servicios/nuevo" element={<NewServicePage />} />
-        <Route path="servicios/:serviceId" element={<ServicePage />} />
-        <Route path="servicios/:serviceId/:tab" element={<ServicePage />} />
-        <Route path="categorias-de-servicio" element={<ServiceCategoriesPage />} />
-        <Route path="unidades-de-medida" element={<UnitsOfMeasurePage />} />
-        <Route path="afectaciones-igv" element={<TaxAffectationTypesPage />} />
-        <Route path="detracciones" element={<DetractionCodesPage />} />
+        <Route path="settings" element={<ConfigurationHome />} />
+        {ConfigurationPage !== null && <Route path="settings/communication" element={<ConfigurationPage />} />}
+        {ConnectionsPage !== null && <Route path="settings/connections" element={<ConnectionsPage />} />}
+        <Route path="external-systems" element={<ExternalSystemsPage />} />
+        <Route path="relationship-types" element={<RelationshipKindsPage />} />
+        <Route path="contact-types" element={<ContactTypesPage />} />
+        <Route path="business-units" element={<BusinessUnitsPage />} />
+        <Route path="services" element={<ServicesPage />} />
+        <Route path="services/new" element={<NewServicePage />} />
+        <Route path="services/:serviceId" element={<ServicePage />} />
+        <Route path="services/:serviceId/:tab" element={<ServicePage />} />
+        <Route path="service-categories" element={<ServiceCategoriesPage />} />
+        <Route path="units-of-measure" element={<UnitsOfMeasurePage />} />
+        <Route path="tax-affectation-types" element={<TaxAffectationTypesPage />} />
+        <Route path="detraction-codes" element={<DetractionCodesPage />} />
         {/* Una sola ruta con la pestaña opcional: cambiar de pestaña no vuelve a montar la pantalla ni pierde el foco. */}
-        <Route path="tipos-de-operacion/:tab?" element={<OperationTypesPage />} />
-        <Route path="contenedores/:tab?" element={<ContainersPage />} />
-        <Route path="clases-imo/:tab?" element={<DangerousGoodsPage />} />
-        <Route path="tipos-de-carga/:tab?" element={<CargoTypesPage />} />
+        <Route path="operation-types/:tab?" element={<OperationTypesPage />} />
+        <Route path="containers/:tab?" element={<ContainersPage />} />
+        <Route path="dangerous-goods/:tab?" element={<DangerousGoodsPage />} />
+        <Route path="cargo-types/:tab?" element={<CargoTypesPage />} />
         {/* «Naves» y «Productos» (API-MDM-005 0.8.0 §3.12 y §3.13, PROP-MDM-009 §9.1): lista que abre vacía y filtra. */}
-        <Route path="naves" element={<VesselsPage />} />
-        <Route path="productos" element={<ProductsPage />} />
+        <Route path="vessels" element={<VesselsPage />} />
+        <Route path="products" element={<ProductsPage />} />
         {/* P-GEO-14 y P-GEO-15 (UX-MDM-002 §5.13 y §5.14): catálogos de esquemas de código y fuentes, con su ficha. */}
-        <Route path="geografia/esquemas-de-codigo" element={<CodeSchemesPage />} />
-        <Route path="geografia/esquemas-de-codigo/:schemeCode" element={<CodeSchemeDetailPage />} />
-        <Route path="geografia/fuentes" element={<SourcesPage />} />
-        <Route path="geografia/fuentes/:sourceCode" element={<SourceDetailPage />} />
+        <Route path="geography/code-schemes" element={<CodeSchemesPage />} />
+        <Route path="geography/code-schemes/:schemeCode" element={<CodeSchemeDetailPage />} />
+        <Route path="geography/sources" element={<SourcesPage />} />
+        <Route path="geography/sources/:sourceCode" element={<SourceDetailPage />} />
         {/* «Puertos e instituciones» (PROP-MDM-008 §6): asociaciones puerto ↔ institución portuaria. */}
-        <Route path="puertos-instituciones" element={<PortInstitutionsPage />} />
+        <Route path="port-institutions" element={<PortInstitutionsPage />} />
       </Route>
       <Route path="*" element={<NotFound message={ROUTES_TEXTS.notFound} />} />
     </Routes>

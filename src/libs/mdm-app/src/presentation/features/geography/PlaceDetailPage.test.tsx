@@ -54,7 +54,7 @@ function limaProvince(store: MdmMockStore) {
 }
 
 function placeUrl(id: string): string {
-  return `/mdm/geografia/lugares/${id}`;
+  return `/mdm/geography/places/${id}`;
 }
 
 function problem(status: number, code: string): MdmProblemError {
@@ -68,7 +68,7 @@ describe('P-25: sedes que usan este lugar', () => {
 
     const panel = await screen.findByRole('region', { name: 'Sedes que usan este lugar' });
     const links = await within(panel).findAllByRole('link', { name: establishment.name });
-    expect(links.map((link) => link.getAttribute('href'))).toContain(`/mdm/socios-de-negocio/${party.id}?seccion=establecimientos`);
+    expect(links.map((link) => link.getAttribute('href'))).toContain(`/mdm/business-partners/${party.id}?section=establishments`);
     if (place.id !== department.id) expect(within(panel).getAllByText(new RegExp(place.officialName)).length).toBeGreaterThan(0);
   });
 
@@ -288,7 +288,7 @@ describe('Observación 11: textos de la ficha en palabras', () => {
   });
 
   it('la ficha del país dice el código postal en palabras y el nivel con su nombre, y deja el código técnico como detalle', async () => {
-    renderMdm({ path: '/mdm/geografia/paises/PE', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/geography/countries/PE', role: 'CONSULTOR' });
 
     expect(await screen.findByText('Se usa código postal: 5 dígitos.')).toBeInTheDocument();
     expect(screen.queryByText(/\^\[0-9\]/)).not.toBeInTheDocument();

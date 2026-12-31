@@ -18,7 +18,7 @@ afterAll(() => {
 /** La responsable de MDM (`carmen.rios` en las cuentas de prueba) ve y mantiene contactos. */
 const OWNER: MdmRole = 'RESPONSABLE_MDM';
 
-const openContacts = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) => openPartySection(code, { role: OWNER, ...options, section: 'contactos' });
+const openContacts = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) => openPartySection(code, { role: OWNER, ...options, section: 'contacts' });
 
 type User = Awaited<ReturnType<typeof openContacts>>['user'];
 
@@ -46,7 +46,7 @@ async function chooseRowAction(user: User, name: string, action: 'Editar' | 'Des
 
 describe('Ficha: pestaña «Contactos» (API-MDM-002 0.20.0, ADR-0294)', () => {
   it.each<MdmRole>(['CONSULTOR', 'INTEGRADOR_ERP'])('%s no ve la pestaña y la dirección cae a «Datos generales»', async (role) => {
-    await openPartySection('ORG', { role, section: 'contactos' });
+    await openPartySection('ORG', { role, section: 'contacts' });
     const tabs = within(screen.getByRole('tablist', { name: 'Secciones del socio de negocio' }));
     expect(tabs.queryByRole('tab', { name: 'Contactos' })).not.toBeInTheDocument();
     expect(tabs.getByRole('tab', { name: 'Datos generales' })).toHaveAttribute('aria-selected', 'true');

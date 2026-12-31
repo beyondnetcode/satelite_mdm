@@ -84,15 +84,15 @@ describe('leer, entrar y salir por el gateway (PT 1.9b, D-031 de SSM)', () => {
   });
 
   it('entrar va a /auth/mdm/login con una vuelta propia de MDM y la pista del tenant', () => {
-    expect(loginUrl('/mdm/socios-de-negocio?x=1', 'DOUKAST')).toBe('/auth/mdm/login?returnTo=%2Fmdm%2Fsocios-de-negocio%3Fx%3D1&ui_locales=es&tenant_hint=DOUKAST');
+    expect(loginUrl('/mdm/business-partners?x=1', 'DOUKAST')).toBe('/auth/mdm/login?returnTo=%2Fmdm%2Fbusiness-partners%3Fx%3D1&ui_locales=es&tenant_hint=DOUKAST');
     expect(loginUrl('/mdm/sedes')).toBe('/auth/mdm/login?returnTo=%2Fmdm%2Fsedes&ui_locales=es');
   });
 
   it('una vuelta ajena a MDM se cambia por el inicio de MDM', () => {
-    expect(safeReturnPath('https://malicioso.example/mdm')).toBe('/mdm/socios-de-negocio');
-    expect(safeReturnPath('//malicioso.example')).toBe('/mdm/socios-de-negocio');
-    expect(safeReturnPath('/admin')).toBe('/mdm/socios-de-negocio');
-    expect(safeReturnPath('/mdm\\..\\x')).toBe('/mdm/socios-de-negocio');
+    expect(safeReturnPath('https://malicioso.example/mdm')).toBe('/mdm/business-partners');
+    expect(safeReturnPath('//malicioso.example')).toBe('/mdm/business-partners');
+    expect(safeReturnPath('/admin')).toBe('/mdm/business-partners');
+    expect(safeReturnPath('/mdm\\..\\x')).toBe('/mdm/business-partners');
     expect(safeReturnPath('/mdm')).toBe('/mdm');
   });
 

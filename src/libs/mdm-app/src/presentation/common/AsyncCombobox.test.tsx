@@ -142,7 +142,7 @@ describe('Buscador de D-MDM-06 en el servidor (P-01, SU-MDM-08)', () => {
           return Promise.reject(new Error('caída'));
         },
       });
-    const { user } = await openPartySection('ORG', { section: 'relaciones', decorateGateway });
+    const { user } = await openPartySection('ORG', { section: 'relationships', decorateGateway });
     await user.click(screen.getByRole('button', { name: 'Nueva relación' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nueva relación' });
     const field = within(dialog).getByRole('combobox', { name: 'Otro socio de negocio (obligatorio)' });

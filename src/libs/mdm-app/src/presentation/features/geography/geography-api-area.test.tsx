@@ -91,14 +91,14 @@ describe('Geografía con mdm-api', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('la portada enlaza a sucesiones y zonas postales y no ofrece altas', async () => {
-    renderMdm({ partyApi: true, path: '/mdm/geografia', role: OWNER });
+    renderMdm({ partyApi: true, path: '/mdm/geography', role: OWNER });
     expect(await screen.findByRole('link', { name: 'Zonas postales' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Nuevo (lugar|país)/ })).not.toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });
 
   it('la ficha del lugar solo ofrece cambiar sus nombres', async () => {
-    renderMdm({ partyApi: true, path: `/mdm/geografia/lugares/${ENDING}`, role: OWNER });
+    renderMdm({ partyApi: true, path: `/mdm/geography/places/${ENDING}`, role: OWNER });
     expect(await screen.findByRole('button', { name: 'Corregir nombre' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Agregar nombre' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Fusión' })).toBeInTheDocument();
@@ -107,8 +107,8 @@ describe('Geografía con mdm-api', () => {
   });
 
   it('decidir sobre una dirección manda la versión de su decisión, no la de la sucesión', async () => {
-    const { user } = renderMdm({ partyApi: true, path: `/mdm/geografia/sucesiones/${SUCCESSION}`, role: OWNER });
-    expect(await screen.findByRole('link', { name: 'PLANTA-1' })).toHaveAttribute('href', '/mdm/sitios?q=PLANTA-1');
+    const { user } = renderMdm({ partyApi: true, path: `/mdm/geography/successions/${SUCCESSION}`, role: OWNER });
+    expect(await screen.findByRole('link', { name: 'PLANTA-1' })).toHaveAttribute('href', '/mdm/sites?q=PLANTA-1');
     await user.click(screen.getByRole('button', { name: 'Decidir SEDE-1' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Guardar' }));
     await waitFor(() =>
@@ -118,16 +118,16 @@ describe('Geografía con mdm-api', () => {
   });
 
   it('un lugar que no se pudo aplicar se reintenta con la versión de la sucesión', async () => {
-    const { user } = renderMdm({ partyApi: true, path: `/mdm/geografia/sucesiones/${SUCCESSION}`, role: OWNER });
+    const { user } = renderMdm({ partyApi: true, path: `/mdm/geography/successions/${SUCCESSION}`, role: OWNER });
     await user.click(await screen.findByRole('button', { name: 'Reintentar Distrito que termina' }));
     await waitFor(() => expect(written()).toMatchObject({ path: `/api/mdm/geo/successions/${SUCCESSION}/participants/${SITE}/retry`, ifMatch: '"2"' }));
   });
 
   it('las zonas postales y las sucesiones se listan desde la API', async () => {
-    const { unmount } = renderMdm({ partyApi: true, path: '/mdm/geografia/zonas-postales?pais=PE', role: OWNER });
+    const { unmount } = renderMdm({ partyApi: true, path: '/mdm/geography/postal-zones?country=PE', role: OWNER });
     expect(await screen.findByText('15074')).toBeInTheDocument();
     unmount();
-    renderMdm({ partyApi: true, path: '/mdm/geografia/sucesiones', role: OWNER });
+    renderMdm({ partyApi: true, path: '/mdm/geography/successions', role: OWNER });
     expect(await screen.findByRole('link', { name: 'Fusión' })).toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });

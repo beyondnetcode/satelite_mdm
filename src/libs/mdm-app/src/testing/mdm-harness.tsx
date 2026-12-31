@@ -156,7 +156,7 @@ export function renderMdm(options: MdmRenderOptions = {}) {
             <MdmPartyApiContext value={options.partyApi === true}>
               <MdmTenantAdminContext value={options.tenantAdminUrl ?? null}>
                 <MdmTenantTypeContext value={options.tenantType ?? null}>
-                  <MemoryRouter initialEntries={[options.path ?? '/mdm/socios-de-negocio']}>
+                  <MemoryRouter initialEntries={[options.path ?? '/mdm/business-partners']}>
                     <TestHost session={session} settings={settings} />
                   </MemoryRouter>
                 </MdmTenantTypeContext>

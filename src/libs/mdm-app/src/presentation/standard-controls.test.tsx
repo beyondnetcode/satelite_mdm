@@ -19,27 +19,27 @@ const LOCAL = 'Buscar por código o nombre';
 
 /** Cada listado de MDM con su título y el nombre de su barra (pedido del propietario del 2026-11-05). */
 const LISTS: ReadonlyArray<readonly [path: string, title: string, label: string]> = [
-  ['/mdm/socios-de-negocio', 'Socios de negocio', 'Buscar por código, razón social, nombre o identificador'],
-  ['/mdm/servicios', 'Servicios', 'Buscar por código o nombre'],
-  ['/mdm/geografia', 'Geografía', 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre'],
-  ['/mdm/puertos', 'Puertos', 'Buscar por UN/LOCODE o nombre'],
-  ['/mdm/tipos-de-rol', 'Tipos de rol', LOCAL],
-  ['/mdm/tipos-de-relacion', 'Tipos de relación', LOCAL],
-  ['/mdm/tipos-de-documento', 'Tipos de documento', LOCAL],
-  ['/mdm/tipos-de-contacto', 'Tipos de contacto', LOCAL],
-  ['/mdm/unidades-de-negocio', 'Unidades de negocio', LOCAL],
-  ['/mdm/sistemas-externos', 'Sistemas', LOCAL],
-  ['/mdm/categorias-de-servicio', 'Categorías de servicio', LOCAL],
-  ['/mdm/unidades-de-medida', 'Unidades de medida', LOCAL],
-  ['/mdm/configuracion-regional', 'Configuración regional', LOCAL],
-  ['/mdm/monedas', 'Monedas', LOCAL],
-  ['/mdm/afectaciones-igv', 'Afectaciones tributarias', LOCAL],
-  ['/mdm/detracciones', 'Detracciones', LOCAL],
-  ['/mdm/tipos-de-operacion', 'Tipos de operación', LOCAL],
-  ['/mdm/tipos-de-operacion/regimenes', 'Tipos de operación', LOCAL],
-  ['/mdm/contenedores', 'Contenedores', LOCAL],
-  ['/mdm/geografia/esquemas-de-codigo', 'Esquemas de código', LOCAL],
-  ['/mdm/geografia/fuentes', 'Fuentes y licencias', 'Buscar por código, autoridad o licencia'],
+  ['/mdm/business-partners', 'Socios de negocio', 'Buscar por código, razón social, nombre o identificador'],
+  ['/mdm/services', 'Servicios', 'Buscar por código o nombre'],
+  ['/mdm/geography', 'Geografía', 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre'],
+  ['/mdm/ports', 'Puertos', 'Buscar por UN/LOCODE o nombre'],
+  ['/mdm/role-types', 'Tipos de rol', LOCAL],
+  ['/mdm/relationship-types', 'Tipos de relación', LOCAL],
+  ['/mdm/document-types', 'Tipos de documento', LOCAL],
+  ['/mdm/contact-types', 'Tipos de contacto', LOCAL],
+  ['/mdm/business-units', 'Unidades de negocio', LOCAL],
+  ['/mdm/external-systems', 'Sistemas', LOCAL],
+  ['/mdm/service-categories', 'Categorías de servicio', LOCAL],
+  ['/mdm/units-of-measure', 'Unidades de medida', LOCAL],
+  ['/mdm/regional-settings', 'Configuración regional', LOCAL],
+  ['/mdm/currencies', 'Monedas', LOCAL],
+  ['/mdm/tax-affectation-types', 'Afectaciones tributarias', LOCAL],
+  ['/mdm/detraction-codes', 'Detracciones', LOCAL],
+  ['/mdm/operation-types', 'Tipos de operación', LOCAL],
+  ['/mdm/operation-types/regimes', 'Tipos de operación', LOCAL],
+  ['/mdm/containers', 'Contenedores', LOCAL],
+  ['/mdm/geography/code-schemes', 'Esquemas de código', LOCAL],
+  ['/mdm/geography/sources', 'Fuentes y licencias', 'Buscar por código, autoridad o licencia'],
 ];
 
 describe('Controles estándar de la suite en los listados de MDM', () => {
@@ -71,9 +71,9 @@ function classesOf(style: string): readonly string[] {
 
 describe('Tablas de MDM con el estilo plano estándar (decisión del propietario del 2026-11-05)', () => {
   it.each([
-    ['/mdm/tipos-de-rol', 'Tipos de rol', /^Tipos de rol/],
-    ['/mdm/puertos?pais=PE', 'Puertos', /^Puertos encontrados/],
-    ['/mdm/unidades-de-negocio', 'Unidades de negocio', /^Unidades de negocio/],
+    ['/mdm/role-types', 'Tipos de rol', /^Tipos de rol/],
+    ['/mdm/ports?country=PE', 'Puertos', /^Puertos encontrados/],
+    ['/mdm/business-units', 'Unidades de negocio', /^Unidades de negocio/],
   ])('%s: tabla de TABLE_STYLES, sin marco ni cabecera con fondo', async (path, title, caption) => {
     renderMdm({ path, role: OWNER });
     await screen.findByRole('heading', { level: 1, name: title });

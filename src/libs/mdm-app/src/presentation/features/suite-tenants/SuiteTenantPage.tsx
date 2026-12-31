@@ -101,7 +101,7 @@ function CompanySection() {
   );
 }
 
-/** Ficha de un tenant de la suite (`/mdm/inquilinos/{id}`; P-36, D-082), en solo lectura salvo la empresa del propio. */
+/** Ficha de un tenant de la suite (`/mdm/tenants/{id}`; P-36, D-082), en solo lectura salvo la empresa del propio. */
 export function SuiteTenantPage() {
   const { tenantId = '' } = useParams();
   const location = useLocation();

@@ -703,23 +703,23 @@ const REQUIREMENT_TEXTS = localized({
   },
 });
 
-export function requirementText(requirement: string, usages: readonly UsageKind[]): { readonly text: string; readonly tab: 'datos' | 'usos' } {
+export function requirementText(requirement: string, usages: readonly UsageKind[]): { readonly text: string; readonly tab: 'details' | 'usages' } {
   const T = REQUIREMENT_TEXTS;
   switch (requirement) {
     case 'valid_from_missing':
-      return { text: T.validFromMissing, tab: 'datos' };
+      return { text: T.validFromMissing, tab: 'details' };
     case 'category_inactive':
-      return { text: T.categoryInactive, tab: 'datos' };
+      return { text: T.categoryInactive, tab: 'details' };
     case 'unit_of_measure_inactive':
-      return { text: T.unitOfMeasureInactive, tab: 'datos' };
+      return { text: T.unitOfMeasureInactive, tab: 'details' };
     case 'no_open_usage':
-      return { text: T.noOpenUsage, tab: 'usos' };
+      return { text: T.noOpenUsage, tab: 'usages' };
     case 'usage_tax_treatment_missing':
-      return { text: T.taxMissing(usages.map((kind) => USAGE_LABEL[kind])), tab: 'usos' };
+      return { text: T.taxMissing(usages.map((kind) => USAGE_LABEL[kind])), tab: 'usages' };
     case 'tax_code_inactive':
-      return { text: T.taxCodeInactive, tab: 'usos' };
+      return { text: T.taxCodeInactive, tab: 'usages' };
     default:
-      return { text: T.other, tab: 'datos' };
+      return { text: T.other, tab: 'details' };
   }
 }
 
@@ -901,7 +901,7 @@ export const DIALOG_TEXTS = localized({
     requestConfirm: 'Solicitar',
     requested: (code: string) => `Activación de ${code} solicitada.`,
     requirementsTitle: 'Antes de solicitar la activación, completa:',
-    goTo: (tab: 'datos' | 'usos'): string => (tab === 'datos' ? 'Ir a Datos' : 'Ir a Usos y tributación'),
+    goTo: (tab: 'details' | 'usages'): string => (tab === 'details' ? 'Ir a Datos' : 'Ir a Usos y tributación'),
     approveTitle: (code: string) => `¿Activar ${code}?`,
     approveBody: (from: string | null) =>
       from === null ? 'Quedará disponible para la liquidación.' : `Quedará disponible para la liquidación desde el ${formatCivilDate(from)}.`,
@@ -985,7 +985,7 @@ export const DIALOG_TEXTS = localized({
     requestConfirm: 'Request',
     requested: (code: string) => `Activation of ${code} requested.`,
     requirementsTitle: 'Before requesting activation, complete:',
-    goTo: (tab: 'datos' | 'usos'): string => (tab === 'datos' ? 'Go to Data' : 'Go to Usages and taxes'),
+    goTo: (tab: 'details' | 'usages'): string => (tab === 'details' ? 'Go to Data' : 'Go to Usages and taxes'),
     approveTitle: (code: string) => `Activate ${code}?`,
     approveBody: (from: string | null) =>
       from === null ? 'It will be available for billing.' : `It will be available for billing from ${formatCivilDate(from)}.`,

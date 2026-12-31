@@ -2,7 +2,7 @@ import { EMPTY_PLACE_CURSOR_QUERY, PLACE_STATUSES, type PlaceCursorQuery, type P
 
 /**
  * Búsqueda de la lista de Geografía (P-GEO-01; D-050, D-051, D-089): todo lo que filtra vive en la dirección, así que
- * «Atrás» la devuelve y se puede enlazar (`?pais=` desde la ficha del país, `?pais=&padre=` desde la del lugar).
+ * «Atrás» la devuelve y se puede enlazar (`?country=` desde la ficha del país, `?country=&parent=` desde la del lugar).
  * Funciones puras: la pantalla solo pinta y cambia la dirección.
  */
 
@@ -32,9 +32,9 @@ export interface GeographySearch {
 
 export const EMPTY_GEOGRAPHY_SEARCH: GeographySearch = { name: null, code: null, countryCode: null, level: null, parentId: null, status: null, type: DEFAULT_TYPE };
 
-/** Valores de la dirección: español, como las demás pantallas de MDM (`?rol=`, `?estado=`). */
-const STATUS_PARAM: Readonly<Record<PlaceStatus, string>> = { Active: 'vigente', Inactive: 'desactivado', Historical: 'historico' };
-const TYPE_PARAM: Readonly<Record<TypeChoice, string | null>> = { AdministrativeDivision: null, Locality: 'localidad', all: 'todos' };
+/** Valores de la dirección: en inglés, como las demás pantallas de MDM (`?role=`, `?status=`). */
+const STATUS_PARAM: Readonly<Record<PlaceStatus, string>> = { Active: 'active', Inactive: 'inactive', Historical: 'historical' };
+const TYPE_PARAM: Readonly<Record<TypeChoice, string | null>> = { AdministrativeDivision: null, Locality: 'locality', all: 'all' };
 
 const MIN_NAME = 2;
 const MAX_LEVEL = 9;
@@ -52,15 +52,15 @@ function textOf(value: string | null, min: number): string | null {
 
 /** Dirección → búsqueda. Lo que no vale (nivel sin país, nombre de un carácter, estado desconocido) se ignora. */
 export function parseGeographySearch(params: URLSearchParams): GeographySearch {
-  const countryCode = textOf(params.get('pais'), 2)?.toUpperCase() ?? null;
-  const status = PLACE_STATUSES.find((candidate) => STATUS_PARAM[candidate] === params.get('estado')) ?? null;
-  const type = (Object.keys(TYPE_PARAM) as TypeChoice[]).find((candidate) => TYPE_PARAM[candidate] !== null && TYPE_PARAM[candidate] === params.get('tipo')) ?? DEFAULT_TYPE;
+  const countryCode = textOf(params.get('country'), 2)?.toUpperCase() ?? null;
+  const status = PLACE_STATUSES.find((candidate) => STATUS_PARAM[candidate] === params.get('status')) ?? null;
+  const type = (Object.keys(TYPE_PARAM) as TypeChoice[]).find((candidate) => TYPE_PARAM[candidate] !== null && TYPE_PARAM[candidate] === params.get('type')) ?? DEFAULT_TYPE;
   return {
     name: textOf(params.get('q'), MIN_NAME),
-    code: textOf(params.get('codigo'), 1),
+    code: textOf(params.get('code'), 1),
     countryCode,
-    level: countryCode === null ? null : levelOf(params.get('nivel')),
-    parentId: textOf(params.get('padre'), 1),
+    level: countryCode === null ? null : levelOf(params.get('level')),
+    parentId: textOf(params.get('parent'), 1),
     status,
     type,
   };
@@ -70,19 +70,19 @@ export function parseGeographySearch(params: URLSearchParams): GeographySearch {
 export function geographySearchToParams(search: GeographySearch): URLSearchParams {
   const params = new URLSearchParams();
   if (search.name !== null) params.set('q', search.name);
-  if (search.code !== null) params.set('codigo', search.code);
-  if (search.countryCode !== null) params.set('pais', search.countryCode);
-  if (search.countryCode !== null && search.level !== null) params.set('nivel', String(search.level));
-  if (search.parentId !== null) params.set('padre', search.parentId);
-  if (search.status !== null) params.set('estado', STATUS_PARAM[search.status]);
+  if (search.code !== null) params.set('code', search.code);
+  if (search.countryCode !== null) params.set('country', search.countryCode);
+  if (search.countryCode !== null && search.level !== null) params.set('level', String(search.level));
+  if (search.parentId !== null) params.set('parent', search.parentId);
+  if (search.status !== null) params.set('status', STATUS_PARAM[search.status]);
   const type = TYPE_PARAM[search.type];
-  if (type !== null) params.set('tipo', type);
+  if (type !== null) params.set('type', type);
   return params;
 }
 
 /**
  * Aplica un cambio. El nivel y el lugar superior pertenecen al país: al cambiarlo (o quitarlo) se sueltan, salvo que el
- * mismo cambio los traiga (el enlace de la ficha de un lugar lleva `?pais=&padre=`).
+ * mismo cambio los traiga (el enlace de la ficha de un lugar lleva `?country=&parent=`).
  */
 export function changeGeographySearch(current: GeographySearch, change: Partial<GeographySearch>): GeographySearch {
   const countryChanged = change.countryCode !== undefined && change.countryCode !== current.countryCode;

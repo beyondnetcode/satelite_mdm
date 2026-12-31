@@ -68,26 +68,26 @@ describe('política de la ficha', () => {
 
 describe('búsqueda en la dirección', () => {
   it('ida y vuelta, y descarta lo que no reconoce', () => {
-    const search = parseServiceSearch(new URLSearchParams('q=flete&uso=compra&estado=bloqueado&pendientes=si&categoria=bad%20code'));
+    const search = parseServiceSearch(new URLSearchParams('q=flete&usage=purchase&status=blocked&pending=yes&category=bad%20code'));
     expect(search).toMatchObject({ text: 'flete', usageKind: 'PURCHASE', status: 'Blocked', pendingOnly: true, categoryCode: null });
-    expect(toServiceSearchParams(search).toString()).toBe('q=flete&uso=compra&estado=bloqueado&pendientes=si');
+    expect(toServiceSearchParams(search).toString()).toBe('q=flete&usage=purchase&status=blocked&pending=yes');
     expect(toServiceQuery(search, false).activationPending).toBeNull();
     expect(toServiceQuery(search, true).activationPending).toBe(true);
-    // «Servicio integral» viaja en la URL como `integral=si|no` y acota la consulta con el booleano.
-    const integrated = parseServiceSearch(new URLSearchParams('integral=si'));
+    // «Servicio integral» viaja en la URL como `integrated=yes|no` y acota la consulta con el booleano.
+    const integrated = parseServiceSearch(new URLSearchParams('integrated=yes'));
     expect(integrated.integrated).toBe(true);
-    expect(toServiceSearchParams(integrated).toString()).toBe('integral=si');
+    expect(toServiceSearchParams(integrated).toString()).toBe('integrated=yes');
     expect(toServiceQuery(integrated, false).isIntegratedLogisticsService).toBe(true);
-    const others = parseServiceSearch(new URLSearchParams('integral=no'));
+    const others = parseServiceSearch(new URLSearchParams('integrated=no'));
     expect(toServiceQuery(others, false).isIntegratedLogisticsService).toBe(false);
-    expect(toServiceSearchParams(others).toString()).toBe('integral=no');
-    expect(toServiceQuery(parseServiceSearch(new URLSearchParams('integral=quiza')), false).isIntegratedLogisticsService).toBeNull();
+    expect(toServiceSearchParams(others).toString()).toBe('integrated=no');
+    expect(toServiceQuery(parseServiceSearch(new URLSearchParams('integrated=quiza')), false).isIntegratedLogisticsService).toBeNull();
     // El parámetro del paquete retirado se ignora: la consulta no lo envía.
     expect(toServiceQuery(parseServiceSearch(new URLSearchParams('paquete=SIL')), false)).not.toHaveProperty('packageCode');
-    const sheet = parseServiceSearch(new URLSearchParams('sabana=si'));
+    const sheet = parseServiceSearch(new URLSearchParams('sheet=yes'));
     expect(sheet.sheet).toBe(true);
-    expect(toServiceSearchParams(sheet).toString()).toBe('sabana=si');
-    expect(parseServiceSearch(new URLSearchParams('sabana=no')).sheet).toBe(false);
+    expect(toServiceSearchParams(sheet).toString()).toBe('sheet=yes');
+    expect(parseServiceSearch(new URLSearchParams('sheet=no')).sheet).toBe(false);
     expect(hasServiceFilters(sheet)).toBe(true);
     expect(hasServiceFilters(EMPTY_SERVICE_SEARCH)).toBe(false);
   });

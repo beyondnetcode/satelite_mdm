@@ -37,10 +37,10 @@ const THEME: HeaderTheme = { effectiveTheme: 'light', themeSelector: null };
 export const BASE: Omit<SystemFrameProps, 'children'> = {
   systemName: 'MDM',
   destinations: [
-    { path: '/mdm/organizaciones', label: 'Organizaciones', icon: 'group' },
+    { path: '/mdm/business-partners', label: 'Organizaciones', icon: 'group' },
     { path: '/mdm/personas', label: 'Personas', icon: 'person', matchPrefixes: ['/mdm/contactos'] },
   ],
-  primaryAction: { path: '/mdm/organizaciones/nueva', label: 'Nueva organización', icon: 'add' },
+  primaryAction: { path: '/mdm/business-partners/new', label: 'Nueva organización', icon: 'add' },
   signIn: { fullName: 'Rosa Medina', roleLabel: 'Analista de datos maestros', site: 'Callao' },
   notifications: false,
 };
@@ -77,7 +77,7 @@ interface Options {
   readonly content?: ReactNode;
 }
 
-export function renderFrame({ width = WIDTHS.expanded, path = '/mdm/organizaciones', props = {}, guard, content = <Screen /> }: Options = {}) {
+export function renderFrame({ width = WIDTHS.expanded, path = '/mdm/business-partners', props = {}, guard, content = <Screen /> }: Options = {}) {
   setWidth(width);
   const user = userEvent.setup();
   const frame = (

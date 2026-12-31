@@ -25,7 +25,7 @@ type User = Opened['user'];
 /** Abre la ficha en «Establecimientos», elige el establecimiento y su pestaña «Lugares de llenado». */
 async function openSites(code: string, establishment: string, options: Omit<OpenPartyOptions, 'section'> & { readonly closed?: boolean } = {}): Promise<Opened> {
   const { closed = false, ...rest } = options;
-  const opened = await openPartySection(code, { role: OWNER, ...rest, section: 'establecimientos' });
+  const opened = await openPartySection(code, { role: OWNER, ...rest, section: 'establishments' });
   const { user } = opened;
   // Un establecimiento cerrado solo figura con el filtro «Cerrados».
   if (closed) await user.click(within(await screen.findByRole('tablist', { name: 'Filtrar establecimientos por estado' })).getByRole('tab', { name: 'Cerrados' }));
@@ -222,7 +222,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
   });
 
   it('en compact, el establecimiento despliega sus lugares en tarjetas', async () => {
-    const { user } = await openPartySection('AGROEXPORT-NORTE', { role: OWNER, section: 'establecimientos', width: WIDTHS.compact });
+    const { user } = await openPartySection('AGROEXPORT-NORTE', { role: OWNER, section: 'establishments', width: WIDTHS.compact });
     const toggle = await screen.findByRole('button', { name: 'Lugares de llenado de PLANTA-PIURA' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
@@ -339,7 +339,7 @@ describe('El código del lugar y de la zona abre su hoja (patrón de la suite)',
   });
 
   it('compact: el código de la tarjeta abre la hoja de detalles a quien consulta', async () => {
-    const { user } = await openPartySection('AGROEXPORT-NORTE', { role: 'CONSULTOR', section: 'establecimientos', width: WIDTHS.compact });
+    const { user } = await openPartySection('AGROEXPORT-NORTE', { role: 'CONSULTOR', section: 'establishments', width: WIDTHS.compact });
     await user.click(await screen.findByRole('button', { name: 'Lugares de llenado de PLANTA-PIURA' }));
     const list = await screen.findByRole('list', { name: 'Lugares de llenado de PLANTA-PIURA' });
     await user.click(await within(list).findByRole('button', { name: 'PACKING-1' }));

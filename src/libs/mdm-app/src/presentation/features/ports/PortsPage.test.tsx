@@ -29,7 +29,7 @@ function spying(calls: TradeLocationQuery[]) {
 }
 
 async function openPorts(options: MdmRenderOptions = {}) {
-  const rendered = renderMdm({ path: '/mdm/puertos', ...options });
+  const rendered = renderMdm({ path: '/mdm/ports', ...options });
   await screen.findByRole('heading', { level: 1, name: 'Puertos' });
   return rendered;
 }
@@ -95,7 +95,7 @@ describe('P-CEX-05 Puertos: búsqueda con filtro mínimo (US-CEX-020)', () => {
     expect(within(rowOf('PEDES')).getByText('Paso de frontera (heredada)')).toBeInTheDocument();
     expect(within(rowOf('PEDES')).getByText('No')).toBeInTheDocument();
     expect(within(rowOf('PECHY')).getByText('Manual')).toBeInTheDocument();
-    expect(within(rowOf('PEPAI')).getByRole('link', { name: 'PEPAI' })).toHaveAttribute('href', '/mdm/puertos/PEPAI');
+    expect(within(rowOf('PEPAI')).getByRole('link', { name: 'PEPAI' })).toHaveAttribute('href', '/mdm/ports/PEPAI');
     expect(within(results()).queryByText('PESVY')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Incluir inactivos' }));
     expect(await within(results()).findByText('PESVY')).toBeInTheDocument();
@@ -155,12 +155,12 @@ describe('P-CEX-05 Puertos: búsqueda con filtro mínimo (US-CEX-020)', () => {
 
   it('una dirección antigua sin filtro que acote no consulta y explica qué falta; un 422 del servidor, igual', async () => {
     const calls: TradeLocationQuery[] = [];
-    const first = renderMdm({ path: '/mdm/puertos?funcion=puerto', decorateGateway: spying(calls) });
+    const first = renderMdm({ path: '/mdm/ports?function=seaport', decorateGateway: spying(calls) });
     expect(await screen.findByText(/Falta un filtro que acote la búsqueda/)).toBeInTheDocument();
     expect(calls).toHaveLength(0);
     first.unmount();
     renderMdm({
-      path: '/mdm/puertos?pais=PE',
+      path: '/mdm/ports?country=PE',
       decorateGateway: (base) =>
         overrideGateway(base, {
           searchTradeLocations: () =>
@@ -189,32 +189,32 @@ describe('P-CEX-05 Puertos: búsqueda con filtro mínimo (US-CEX-020)', () => {
 
 describe('P-CEX-06 Ficha del puerto (US-CEX-021 y 024)', () => {
   it('muestra UN/LOCODE, división, funciones, estado UNECE, validez, origen de UNECE, uso interno y el enlace a Geografía', async () => {
-    renderMdm({ path: '/mdm/puertos/PEPAI' });
+    renderMdm({ path: '/mdm/ports/PEPAI' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Paita' })).toBeInTheDocument();
     expect(screen.getByText(/PEPAI/)).toBeInTheDocument();
     expect(screen.getByText('Uso interno')).toBeInTheDocument();
     expect(screen.getByText('Importado de UNECE UN/LOCODE 2024-2')).toBeInTheDocument();
     expect(screen.getByText('Adoptado por un organismo internacional')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Ver en Geografía' })[0]).toHaveAttribute('href', '/mdm/geografia/lugares/90000000-0000-4000-8000-000000000801');
+    expect(screen.getAllByRole('link', { name: 'Ver en Geografía' })[0]).toHaveAttribute('href', '/mdm/geography/places/90000000-0000-4000-8000-000000000801');
   });
 
   it('un puerto manual dice quién lo dio de alta; uno no válido dice por qué', async () => {
-    const first = renderMdm({ path: '/mdm/puertos/PECHY' });
+    const first = renderMdm({ path: '/mdm/ports/PECHY' });
     expect(await screen.findByText(/^Alta manual por carmen\.rios el /)).toBeInTheDocument();
     expect(screen.getByText('Estado UNECE en estudio o no reconocido.')).toBeInTheDocument();
     first.unmount();
-    renderMdm({ path: '/mdm/puertos/PEDES' });
+    renderMdm({ path: '/mdm/ports/PEDES' });
     expect(await screen.findByText('Solo función frontera heredada.')).toBeInTheDocument();
   });
 
   it('un UN/LOCODE que no existe es «No encontramos el puerto» con «Volver a Puertos»', async () => {
-    renderMdm({ path: '/mdm/puertos/PEZZZ' });
+    renderMdm({ path: '/mdm/ports/PEZZZ' });
     expect(await screen.findByRole('heading', { level: 1, name: 'No encontramos el puerto PEZZZ' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Volver a Puertos' })).toHaveAttribute('href', '/mdm/puertos');
+    expect(screen.getByRole('link', { name: 'Volver a Puertos' })).toHaveAttribute('href', '/mdm/ports');
   });
 
   it('el analista desactiva con D-CEX-11 (foco en «Cancelar») y reactiva; no ve «Editar»', async () => {
-    const { user } = renderMdm({ path: '/mdm/puertos/PEPAI', role: ANALYST });
+    const { user } = renderMdm({ path: '/mdm/ports/PEPAI', role: ANALYST });
     await screen.findByRole('heading', { level: 1, name: 'Paita' });
     expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Desactivar' }));
@@ -270,13 +270,13 @@ describe('D-CEX-10: alta y corrección de un puerto (US-CEX-022 y 023)', () => {
     await user.selectOptions(within(dialog).getByRole('combobox', { name: /Estado UNECE/ }), 'AI');
     await user.type(within(dialog).getByRole('textbox', { name: /^Motivo/ }), 'Prueba');
     await user.click(within(dialog).getByRole('button', { name: 'Dar de alta' }));
-    expect(await within(dialog).findByRole('link', { name: 'Ver PESVY' })).toHaveAttribute('href', '/mdm/puertos/PESVY');
+    expect(await within(dialog).findByRole('link', { name: 'Ver PESVY' })).toHaveAttribute('href', '/mdm/ports/PESVY');
     expect(within(dialog).getByRole('textbox', { name: /^UN\/LOCODE/ })).toHaveAccessibleDescription(/Este UN\/LOCODE ya identifica a otro lugar/);
   });
 
   it('corregir: el UN/LOCODE como texto, aviso de importación y 412 con el borrador conservado', async () => {
     const store = new MdmMockStore();
-    const { user } = renderMdm({ path: '/mdm/puertos/PEPAI', role: OWNER, store });
+    const { user } = renderMdm({ path: '/mdm/ports/PEPAI', role: OWNER, store });
     await screen.findByRole('heading', { level: 1, name: 'Paita' });
     await user.click(screen.getByRole('button', { name: 'Editar' }));
     const dialog = await screen.findByRole('dialog', { name: 'Editar Paita (PEPAI)' });

@@ -186,7 +186,7 @@ function LinkReferenceForm({ party, systems, onClose }: Pick<PartyDialogProps, '
               title={ownerMessage}
               actions={
                 owner.kind === 'found' ? (
-                  <Link to={`${organizationPath(owner.reference.partyId)}?seccion=referencias`} className={buttonStyles('text-inherit')}>
+                  <Link to={`${organizationPath(owner.reference.partyId)}?section=references`} className={buttonStyles('text-inherit')}>
                     {T.seeOwner}
                   </Link>
                 ) : undefined

@@ -90,7 +90,7 @@ function ResultCards({ items, back }: { readonly items: readonly SuiteTenant[]; 
 }
 
 /**
- * «Inquilinos» con `mdm-api` detrás (`/mdm/inquilinos`; P-35, D-082): los tenants de la suite que la persona puede ver, en solo lectura.
+ * «Inquilinos» con `mdm-api` detrás (`/mdm/tenants`; P-35, D-082): los tenants de la suite que la persona puede ver, en solo lectura.
  * Los decide el servidor: todos para el tenant interno y solo el propio para un cliente. Carga al entrar, sin exigir un filtro: son pocos.
  */
 export function SuiteTenantsPage() {
@@ -101,7 +101,7 @@ export function SuiteTenantsPage() {
   const compact = useWindowSizeClass() === 'compact';
   const [params, setParams] = useSearchParams();
   const search = (params.get('q') ?? '').trim().slice(0, SEARCH_MAX);
-  const requested = params.get('estado');
+  const requested = params.get('status');
   const status = isStatus(requested) ? requested : null;
   const results = useInfiniteQuery(suiteTenantQueries.list(gateway, session.role, { search: search === '' ? null : search, status }));
   const items = results.data?.pages.flatMap((page) => page.items) ?? [];
@@ -110,7 +110,7 @@ export function SuiteTenantsPage() {
   function apply(next: { readonly search?: string; readonly status?: string | null }): void {
     const text = (next.search ?? search).trim();
     const chosen = next.status === undefined ? status : next.status;
-    setParams({ ...(text === '' ? {} : { q: text }), ...(chosen === null ? {} : { estado: chosen }) });
+    setParams({ ...(text === '' ? {} : { q: text }), ...(chosen === null ? {} : { status: chosen }) });
   }
 
   function content() {

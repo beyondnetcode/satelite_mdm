@@ -91,7 +91,7 @@ describe('puertos con mdm-api', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('la búsqueda muestra los puertos de la API y ofrece importar, pero no el alta a mano', async () => {
-    renderMdm({ partyApi: true, path: '/mdm/puertos?pais=EC', role: OWNER });
+    renderMdm({ partyApi: true, path: '/mdm/ports?country=EC', role: OWNER });
     expect((await screen.findAllByText('Guayaquil')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Importar UN/LOCODE' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nuevo puerto' })).not.toBeInTheDocument();
@@ -99,26 +99,26 @@ describe('puertos con mdm-api', () => {
   });
 
   it('la ficha se lee entera y no ofrece corregir ni desactivar, y su lugar se abre en Geografía', async () => {
-    renderMdm({ partyApi: true, path: '/mdm/puertos/ECGYE', role: OWNER });
+    renderMdm({ partyApi: true, path: '/mdm/ports/ECGYE', role: OWNER });
     expect(await screen.findByRole('heading', { level: 1, name: 'Guayaquil' })).toBeInTheDocument();
     expect(screen.getByText('Importado de UNECE 2026-1', { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Editar|Corregir|Desactivar/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver en Geografía' })).toHaveAttribute('href', `/mdm/geografia/lugares/${PORT_ID}`);
+    expect(screen.getByRole('link', { name: 'Ver en Geografía' })).toHaveAttribute('href', `/mdm/geography/places/${PORT_ID}`);
     expect(unserved()).toEqual([]);
   });
 
   it('G-732: a un tenant cliente no se le ofrece importar ni aprobar, aunque su rol pueda', async () => {
-    const list = renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/puertos?pais=EC', role: OWNER });
+    const list = renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/ports?country=EC', role: OWNER });
     expect((await screen.findAllByText('Guayaquil')).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Importar UN/LOCODE' })).not.toBeInTheDocument();
     list.unmount();
-    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: `/mdm/puertos/importaciones/${IMPORT_ID}`, role: OWNER });
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: `/mdm/ports/imports/${IMPORT_ID}`, role: OWNER });
     expect(await screen.findByText('Esta importación la aprueba el responsable de MDM.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Aprobar importación' })).not.toBeInTheDocument();
   });
 
   it('aprobar una importación manda la versión que se revisó', async () => {
-    const { user } = renderMdm({ partyApi: true, path: `/mdm/puertos/importaciones/${IMPORT_ID}`, role: OWNER });
+    const { user } = renderMdm({ partyApi: true, path: `/mdm/ports/imports/${IMPORT_ID}`, role: OWNER });
     await user.click(await screen.findByRole('button', { name: 'Aprobar importación' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /^Aprobar/ }));

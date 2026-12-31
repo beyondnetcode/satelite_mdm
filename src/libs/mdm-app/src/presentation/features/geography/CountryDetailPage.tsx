@@ -164,7 +164,7 @@ export function CountryDetailPage() {
       <section aria-labelledby="country-place-heading" className="flex flex-col gap-2 rounded-md border border-outline-variant p-4">
         <h2 id="country-place-heading" className="text-title-large">{F.catalog}</h2>
         <p className="text-body-medium text-on-surface-variant">{F.catalogIntro}</p>
-        <Link className="w-fit text-primary underline-offset-4 hover:underline" to={`${GEOGRAPHY_PATH}?pais=${encodeURIComponent(item.alpha2)}`}>{F.viewPlaces(item.officialName)}</Link>
+        <Link className="w-fit text-primary underline-offset-4 hover:underline" to={`${GEOGRAPHY_PATH}?country=${encodeURIComponent(item.alpha2)}`}>{F.viewPlaces(item.officialName)}</Link>
       </section>
       <CountryDialog editing={editing} country={item} schema={schema.data} onClose={() => setEditing({ kind: 'none' })} />
     </div>

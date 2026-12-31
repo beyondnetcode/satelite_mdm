@@ -101,23 +101,23 @@ describe('producto', () => {
 
 describe('búsquedas (ADR-0283)', () => {
   it('la nave: dirección en español ida y vuelta; el estado solo no basta', () => {
-    const params = new URLSearchParams('q=navipac&naviera=6C1A3B8E-8C1D-4A52-9F3E-0B1F6B2C1D11&bandera=pe&elegibilidad=no-elegible&estado=inactivas');
+    const params = new URLSearchParams('q=navipac&shipping-line=6C1A3B8E-8C1D-4A52-9F3E-0B1F6B2C1D11&flag=pe&eligibility=ineligible&status=inactive');
     const search = parseVesselSearch(params);
     expect(search).toEqual({ text: 'navipac', shippingLinePartyId: LINE.partyId, flagCountryCode: 'PE', ineligible: true, status: 'inactive' });
-    expect(vesselSearchToParams(search).toString()).toBe('q=navipac&naviera=6c1a3b8e-8c1d-4a52-9f3e-0b1f6b2c1d11&bandera=PE&elegibilidad=no-elegible&estado=inactivas');
-    expect(vesselSearchIssue(parseVesselSearch(new URLSearchParams('estado=activas')))).toBe('filter_required');
+    expect(vesselSearchToParams(search).toString()).toBe('q=navipac&shipping-line=6c1a3b8e-8c1d-4a52-9f3e-0b1f6b2c1d11&flag=PE&eligibility=ineligible&status=inactive');
+    expect(vesselSearchIssue(parseVesselSearch(new URLSearchParams('status=active')))).toBe('filter_required');
     expect(vesselSearchIssue(parseVesselSearch(new URLSearchParams('q=na')))).toBe('text_too_short');
-    expect(vesselSearchIssue(parseVesselSearch(new URLSearchParams('elegibilidad=no-elegible')))).toBeNull();
-    expect(parseVesselSearch(new URLSearchParams('naviera=no-es-uuid&bandera=PER')).shippingLinePartyId).toBeNull();
+    expect(vesselSearchIssue(parseVesselSearch(new URLSearchParams('eligibility=ineligible')))).toBeNull();
+    expect(parseVesselSearch(new URLSearchParams('shipping-line=no-es-uuid&flag=PER')).shippingLinePartyId).toBeNull();
     expect(vesselQueryOf(search, 'c1')).toMatchObject({ search: 'navipac', shippingLineEligibility: 'ineligible', status: 'inactive', limit: 50, cursor: 'c1' });
   });
 
   it('el producto: tipo, IMO y «sin tipo» cuentan como filtro; el estado solo, no', () => {
-    const search = parseProductSearch(new URLSearchParams('tipo=refrigerado&division=2.1&sin-tipo=si&estado=activos'));
+    const search = parseProductSearch(new URLSearchParams('type=refrigerado&division=2.1&without-type=yes&status=active'));
     expect(search).toEqual({ text: null, productTypeCode: 'REFRIGERADO', withoutProductTypes: true, dangerousGoodsDivisionCode: '2.1', status: 'active' });
-    expect(productSearchToParams(search).toString()).toBe('tipo=REFRIGERADO&sin-tipo=si&division=2.1&estado=activos');
-    expect(productSearchIssue(parseProductSearch(new URLSearchParams('estado=activos')))).toBe('filter_required');
-    expect(productSearchIssue(parseProductSearch(new URLSearchParams('sin-tipo=si')))).toBeNull();
+    expect(productSearchToParams(search).toString()).toBe('type=REFRIGERADO&without-type=yes&division=2.1&status=active');
+    expect(productSearchIssue(parseProductSearch(new URLSearchParams('status=active')))).toBe('filter_required');
+    expect(productSearchIssue(parseProductSearch(new URLSearchParams('without-type=yes')))).toBeNull();
     expect(productQueryOf(search, null)).toMatchObject({ productTypeCode: 'REFRIGERADO', withoutProductTypes: true, dangerousGoodsDivisionCode: '2.1', limit: 50 });
     expect(textIssue('ab')).toBe('text_too_short');
     expect(textIssue('')).toBeNull();

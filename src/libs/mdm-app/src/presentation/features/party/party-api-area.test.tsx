@@ -186,7 +186,7 @@ const toApi = (): Sent[] => sent.filter(({ path }) => path.startsWith('/api/mdm/
 
 const unserved = (): string[] => toApi().filter(({ method, path }) => method === 'GET' && SERVED[path] === undefined).map(({ path }) => path);
 
-const party = (section: string) => `/mdm/socios-de-negocio/${PARTY_ID}?seccion=${section}`;
+const party = (section: string) => `/mdm/business-partners/${PARTY_ID}?section=${section}`;
 
 describe('socios de negocio con mdm-api', () => {
   beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
@@ -197,7 +197,7 @@ describe('socios de negocio con mdm-api', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('la lista muestra los socios de la API y no pide el filtro por unidad de negocio, que aún no admite', async () => {
-    renderMdm({ partyApi: true, path: '/mdm/socios-de-negocio?q=real&unidad=DEPOSITO' });
+    renderMdm({ partyApi: true, path: '/mdm/business-partners?q=real&business-unit=DEPOSITO' });
     expect(await screen.findByText('Real S.A.C.')).toBeInTheDocument();
     const list = sent.find(({ path }) => path === '/api/mdm/parties');
     expect(list?.query.get('search')).toBe('real');
@@ -206,7 +206,7 @@ describe('socios de negocio con mdm-api', () => {
   });
 
   it('la ficha no pinta lo que la API aún no guarda, y un enlace a esas secciones cae en «Datos generales»', async () => {
-    renderMdm({ partyApi: true, path: party('relaciones') });
+    renderMdm({ partyApi: true, path: party('relationships') });
     await screen.findByRole('heading', { level: 1, name: 'REAL_SAC' });
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/\s*\(\d+\)$/, ''))).toEqual(['Datos generales', 'Identificadores', 'Roles', 'Establecimientos', 'Historial']);
     expect(screen.getByRole('tab', { name: /Datos generales/ })).toHaveAttribute('aria-selected', 'true');
@@ -215,13 +215,13 @@ describe('socios de negocio con mdm-api', () => {
   });
 
   it('el historial sale de la ficha, sin pedir relaciones ni referencias', async () => {
-    renderMdm({ partyApi: true, path: party('historial') });
+    renderMdm({ partyApi: true, path: party('history') });
     expect(await screen.findByText('El historial completo no está disponible.')).toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });
 
   it('al editar una sede elige el lugar en Geografía de la API y envía su identificador, no sus nombres', async () => {
-    const { user } = renderMdm({ partyApi: true, path: party('establecimientos') });
+    const { user } = renderMdm({ partyApi: true, path: party('establishments') });
     await user.click(await screen.findByRole('button', { name: /CENTRAL/, expanded: false }));
     await user.click(await screen.findByRole('menuitem', { name: /Editar/ }));
     const dialog = await screen.findByRole('dialog');
@@ -239,26 +239,26 @@ describe('socios de negocio con mdm-api', () => {
   });
 
   it('el alta no pide la ubicación propia, que la API rechaza', async () => {
-    renderMdm({ partyApi: true, path: '/mdm/socios-de-negocio/nuevo' });
+    renderMdm({ partyApi: true, path: '/mdm/business-partners/new' });
     expect(await screen.findByRole('button', { name: /Registrar/ })).toBeInTheDocument();
     expect(screen.queryByText('Ubicación de la organización')).not.toBeInTheDocument();
   });
 
   it('los tipos de rol salen de la API y no se editan', async () => {
-    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/tipos-de-rol' });
+    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/role-types' });
     expect(await screen.findByText('Empresa del grupo (API)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Nuevo tipo/ })).not.toBeInTheDocument();
   });
 
   it('las demás áreas siguen en el simulador: no llaman a la API', async () => {
-    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/tipos-de-contacto' });
+    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/contact-types' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de contacto' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByRole('row').length).toBeGreaterThan(1));
     expect(toApi()).toEqual([]);
   });
 
   it('sin mdm-api detrás, los socios siguen en el simulador', async () => {
-    renderMdm({ path: '/mdm/socios-de-negocio?q=org' });
+    renderMdm({ path: '/mdm/business-partners?q=org' });
     await waitFor(() => expect(screen.getAllByRole('row').length).toBeGreaterThan(1));
     expect(toApi()).toEqual([]);
   });

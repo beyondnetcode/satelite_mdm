@@ -26,9 +26,9 @@ async function open(path: string, count: RegExp, options: MdmRenderOptions = {})
   return rendered;
 }
 
-const openTypes = (options: MdmRenderOptions = {}) => open('/mdm/contenedores/tipos', /^\d+ tipos? de contenedor$/, options);
-const openSizes = (options: MdmRenderOptions = {}) => open('/mdm/contenedores/tamanos', /^\d+ tamaños? de contenedor$/, options);
-const openTechnologies = (options: MdmRenderOptions = {}) => open('/mdm/contenedores/tecnologias', /^\d+ tecnologías? de contenedor$/, options);
+const openTypes = (options: MdmRenderOptions = {}) => open('/mdm/containers/types', /^\d+ tipos? de contenedor$/, options);
+const openSizes = (options: MdmRenderOptions = {}) => open('/mdm/containers/sizes', /^\d+ tamaños? de contenedor$/, options);
+const openTechnologies = (options: MdmRenderOptions = {}) => open('/mdm/containers/technologies', /^\d+ tecnologías? de contenedor$/, options);
 
 function rowOf(code: string, name: RegExp): HTMLElement {
   const row = within(screen.getByRole('table', { name }))
@@ -56,15 +56,15 @@ async function openRowAction(user: User, label: string, action: string) {
 }
 
 describe('P-CEX-03 Contenedores: pestañas en la dirección (US-CEX-006)', () => {
-  it('/mdm/contenedores lleva a «Tipos»; una pestaña desconocida, también', async () => {
-    const first = await open('/mdm/contenedores', /^\d+ tipos de contenedor$/);
+  it('/mdm/containers lleva a «Tipos»; una pestaña desconocida, también', async () => {
+    const first = await open('/mdm/containers', /^\d+ tipos de contenedor$/);
     expect(screen.getByRole('tab', { name: 'Tipos' })).toHaveAttribute('aria-selected', 'true');
     first.unmount();
-    await open('/mdm/contenedores/otra', /^\d+ tipos de contenedor$/);
+    await open('/mdm/containers/otra', /^\d+ tipos de contenedor$/);
     expect(screen.getByRole('tab', { name: 'Tipos' })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('abrir /mdm/contenedores/tecnologias deja activa «Tecnologías», con su ayuda', async () => {
+  it('abrir /mdm/containers/technologies deja activa «Tecnologías», con su ayuda', async () => {
     await openTechnologies();
     expect(screen.getByRole('tab', { name: 'Tecnologías' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('SIL la exige en los tipos refrigerados.')).toBeInTheDocument();
@@ -87,7 +87,7 @@ describe('P-CEX-03 Contenedores: pestañas en la dirección (US-CEX-006)', () =>
 
   it('si falla la carga de una pestaña, el error y «Reintentar» quedan en ella y las demás siguen usables', async () => {
     renderMdm({
-      path: '/mdm/contenedores/tamanos',
+      path: '/mdm/containers/sizes',
       decorateGateway: (base) => overrideGateway(base, { listContainerSizes: () => Promise.reject(new Error('caída')) }),
     });
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();

@@ -60,14 +60,14 @@ const sheet = (query: string, assignment: ServiceUsageAssignmentSearchItem) =>
 
 describe('sábana de servicios: sede de la asociación', () => {
   it('sin sedes informadas, el filtro «Sede» no descarta la asociación', () => {
-    const rows = sheet(`sabana=si&sede=${CALLAO}`, ASSIGNMENT);
+    const rows = sheet(`sheet=yes&establishment=${CALLAO}`, ASSIGNMENT);
     expect(rows.map((row) => row.assignment?.id)).toEqual([ASSIGNMENT.id]);
   });
 
   it('con sedes informadas, el filtro «Sede» sigue acotando', () => {
     const inCallao = { ...ASSIGNMENT, establishments: [{ id: CALLAO, code: 'CALLAO', name: 'Sede Callao' }] };
-    expect(sheet(`sabana=si&sede=${CALLAO}`, inCallao).map((row) => row.assignment?.id)).toEqual([ASSIGNMENT.id]);
-    expect(sheet(`sabana=si&sede=${PIURA}`, inCallao)).toEqual([]);
-    expect(sheet(`sabana=si&sede=${PIURA}`, { ...ASSIGNMENT, establishments: [] })).toEqual([]);
+    expect(sheet(`sheet=yes&establishment=${CALLAO}`, inCallao).map((row) => row.assignment?.id)).toEqual([ASSIGNMENT.id]);
+    expect(sheet(`sheet=yes&establishment=${PIURA}`, inCallao)).toEqual([]);
+    expect(sheet(`sheet=yes&establishment=${PIURA}`, { ...ASSIGNMENT, establishments: [] })).toEqual([]);
   });
 });

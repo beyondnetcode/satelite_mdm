@@ -25,7 +25,7 @@ describe('prototipo «niveles de acceso»: MDM consulta al UMS del tenant y suma
   beforeEach(() => {
     globalThis.sessionStorage.clear();
     globalThis.localStorage.clear();
-    globalThis.history.replaceState(null, '', '/acceso');
+    globalThis.history.replaceState(null, '', '/sign-in');
   });
   afterEach(() => {
     globalThis.history.replaceState(null, '', '/');

@@ -61,7 +61,7 @@ async function changeCountry(user: User, dialog: HTMLElement, country: string) {
 
 describe('Datos generales: país del socio de negocio y domicilio principal (D-1056)', () => {
   it('muestra el país derivado del primario vigente, con bandera, y el resumen de la sede principal con «Ver sede»', async () => {
-    const { user } = await openPartySection('ORG', { section: 'datos', store: storeWithoutLocation('ORG') });
+    const { user } = await openPartySection('ORG', { section: 'details', store: storeWithoutLocation('ORG') });
     const country = definition('País del socio de negocio');
     expect(await within(country).findByText('Perú (PE)')).toBeInTheDocument();
     expect(within(country).getByText('🇵🇪')).toHaveAttribute('aria-hidden', 'true');
@@ -74,12 +74,12 @@ describe('Datos generales: país del socio de negocio y domicilio principal (D-1
   });
 
   it('el país sigue al primario vigente: con un RUT chileno, Chile', async () => {
-    await openPartySection('ORG', { section: 'datos', store: chileanStore('ORG') });
+    await openPartySection('ORG', { section: 'details', store: chileanStore('ORG') });
     expect(await within(definition('País del socio de negocio')).findByText('Chile (CL)')).toBeInTheDocument();
   });
 
   it('sin identificador primario vigente: «Sin país» y la pista de dónde sale', async () => {
-    await openPartySection('ORG', { section: 'datos', store: storeWithoutIdentifiers('ORG') });
+    await openPartySection('ORG', { section: 'details', store: storeWithoutIdentifiers('ORG') });
     const country = definition('País del socio de negocio');
     expect(within(country).getByText('Sin país')).toBeInTheDocument();
     expect(within(country).getByText(/este socio de negocio no tiene ninguno/)).toBeInTheDocument();
@@ -88,7 +88,7 @@ describe('Datos generales: país del socio de negocio y domicilio principal (D-1
 
 describe('D-MDM-02 con el país del socio de negocio (D-1056)', () => {
   it('preselecciona el país del primario vigente, deja el foco en «Esquema» y el país sigue editable', async () => {
-    const { user } = await openPartySection('ORG', { section: 'identificadores', store: chileanStore('ORG') });
+    const { user } = await openPartySection('ORG', { section: 'identifiers', store: chileanStore('ORG') });
     await user.click(screen.getByRole('button', { name: 'Agregar identificador' }));
     const dialog = screen.getByRole('dialog', { name: 'Agregar identificador' });
     const scheme = within(dialog).getByRole('combobox', { name: 'Esquema (obligatorio)' });
@@ -104,7 +104,7 @@ describe('D-MDM-02 con el país del socio de negocio (D-1056)', () => {
 
 describe('D-MDM-05: ubicación con el país del socio de negocio (D-1056)', () => {
   it('el país va primero, viene del socio de negocio y es de solo lectura', async () => {
-    const { user } = await openPartySection('ORG', { section: 'establecimientos', store: chileanStore('ORG') });
+    const { user } = await openPartySection('ORG', { section: 'establishments', store: chileanStore('ORG') });
     const dialog = await openSiteForm(user);
     const location = within(dialog).getByRole('group', { name: 'Ubicación' });
     const country = within(location).getByRole('group', { name: 'País' });
@@ -117,7 +117,7 @@ describe('D-MDM-05: ubicación con el país del socio de negocio (D-1056)', () =
   });
 
   it('«Cambiar país» abre la lista; otro país vacía la cascada y avisa, sin bloquear, que la sede queda fuera', async () => {
-    const { user } = await openPartySection('ORG', { section: 'establecimientos', store: storeWithoutLocation('ORG') });
+    const { user } = await openPartySection('ORG', { section: 'establishments', store: storeWithoutLocation('ORG') });
     const dialog = await openSiteForm(user);
     expect(await within(dialog).findByText('Perú (PE) · del socio de negocio')).toBeInTheDocument();
     await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Departamento (obligatorio)' }), 'Lima');
@@ -131,7 +131,7 @@ describe('D-MDM-05: ubicación con el país del socio de negocio (D-1056)', () =
   });
 
   it('el aviso no bloquea: la sede fuera del país del socio de negocio se abre', async () => {
-    const { user, store } = await openPartySection('ORG', { section: 'establecimientos', store: storeWithoutLocation('ORG') });
+    const { user, store } = await openPartySection('ORG', { section: 'establishments', store: storeWithoutLocation('ORG') });
     const dialog = await openSiteForm(user);
     await changeCountry(user, dialog, 'Chile');
     await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'santiago');
@@ -145,7 +145,7 @@ describe('D-MDM-05: ubicación con el país del socio de negocio (D-1056)', () =
   });
 
   it('sin primario vigente, la sede nace en Perú «por omisión» y no hay aviso de otro país', async () => {
-    const { user } = await openPartySection('ORG', { section: 'establecimientos', store: storeWithoutIdentifiers('ORG') });
+    const { user } = await openPartySection('ORG', { section: 'establishments', store: storeWithoutIdentifiers('ORG') });
     const dialog = await openSiteForm(user);
     expect(await within(dialog).findByText('Perú (PE) · por omisión')).toBeInTheDocument();
     await changeCountry(user, dialog, 'Chile');

@@ -26,7 +26,7 @@ function idOf(store: MdmMockStore, code: string): string {
 /** Abre la ficha de `code` y espera a que cargue. */
 async function openParty(code: string, options: Omit<MdmRenderOptions, 'path' | 'store'> = {}) {
   const store = new MdmMockStore();
-  const rendered = renderMdm({ ...options, store, path: `/mdm/socios-de-negocio/${idOf(store, code)}` });
+  const rendered = renderMdm({ ...options, store, path: `/mdm/business-partners/${idOf(store, code)}` });
   expect(await screen.findByRole('heading', { level: 1, name: code })).toBeInTheDocument();
   return { ...rendered, partyId: idOf(store, code) };
 }
@@ -345,7 +345,7 @@ describe('Identificadores: D-MDM-02 agregar y D-MDM-03 vencer (US-MDM-006)', () 
       validFrom: '2020-01-01',
       validTo: null,
     });
-    const { user } = renderMdm({ store, role: 'RESPONSABLE_MDM', path: `/mdm/socios-de-negocio/${ORG_PARTY_ID}?seccion=identificadores` });
+    const { user } = renderMdm({ store, role: 'RESPONSABLE_MDM', path: `/mdm/business-partners/${ORG_PARTY_ID}?section=identifiers` });
     await screen.findByRole('heading', { level: 1, name: 'ORG' });
 
     await user.click(screen.getByRole('button', { name: 'Más acciones del identificador PE-RUC 20100412447' }));

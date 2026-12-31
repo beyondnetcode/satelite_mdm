@@ -50,7 +50,7 @@ Solo funciona en el servidor de desarrollo; ningún build lo incluye. Al cerrar 
 
 ## Organización desde la suite y sede
 
-El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/socios-de-negocio?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas en el acceso (`DEMO` solo tiene las del [prototipo de niveles de acceso](#prototipo-niveles-de-acceso-con-ums)). No es un inicio de sesión único ([G-663](../../../GAPS.md)).
+El lanzador de la suite abre MDM con el tenant en la dirección: `/mdm/business-partners?tenant=DOUKAST` ([D-056](../../../DECISIONS.md#decisiones-locales)). Sin sesión, el acceso se abre con ese tenant fijo; con una sesión de otro tenant, pide entrar de nuevo; un código desconocido se ignora. Tenants del mock: los de la suite (`DOUKAST`, el primero del acceso, `ACME`, `ALICORP`, `GLORIA`, `RANSA`, `ACEROS_AREQUIPA`) y, para las pruebas, `ORG`, `ACME` y `DEMO`, sin personas en el acceso (`DEMO` solo tiene las del [prototipo de niveles de acceso](#prototipo-niveles-de-acceso-con-ums)). No es un inicio de sesión único ([G-663](../../../GAPS.md)).
 
 Quien tiene perfil en varias sedes elige la sede en el acceso y la cambia después en «Tu sesión», en el menú de la cuenta.
 
@@ -61,7 +61,7 @@ Quien tiene perfil en varias sedes elige la sede en el acceso y la cambia despu�
 Simula cómo MDM aplica el modelo final de acceso de la suite (`AA-SSM-004` v1.0.0, D-030 de `satelite_ssm`): el token solo dice quién es la persona y de qué tenant; los roles los responde el UMS del tenant, si lo contrató. Es solo front y todo simulado. Solo existe con el acceso de prueba: el build de producción no lo incluye y `scripts/build-seguro.mjs` lo comprueba en `dist/`.
 
 ```bash
-npm run dev:mdm-web -- --port 4233        # http://127.0.0.1:4233/acceso → «Probar el prototipo»
+npm run dev:mdm-web -- --port 4233        # http://127.0.0.1:4233/sign-in → «Probar el prototipo»
 ```
 
 «Probar el prototipo» entra al tenant `DEMO` (Demo Logística) como Ana Torres en «Todas las sedes», sin UMS. El panel «Mi acceso en MDM (simulado)», a la derecha (en pantallas compactas, un diálogo), elige persona y sede, activa «UMS contratado» o simula que el UMS del tenant no responde, y muestra:
@@ -99,7 +99,7 @@ El corte es por área: esas pantallas tienen su propio cliente y su propia cach�
 | Archivo | Qué hace |
 | :--- | :--- |
 | `src/app/App.tsx` | Sesión, avisos y enrutador |
-| `src/app/AppRoutes.tsx` | `/acceso`, `/mdm/*` con guarda de sesión y del parámetro `tenant`, y el resto a `/mdm/socios-de-negocio` |
+| `src/app/AppRoutes.tsx` | `/sign-in`, `/mdm/*` con guarda de sesión y del parámetro `tenant`, y el resto a `/mdm/business-partners` |
 | `src/app/SignInPage.tsx` | Acceso mock propio |
 | `src/app/MdmHost.tsx` | Construye el `SystemContext` (con `selectProfile`: el cambio de sede), la cabecera común con «Tu sesión» (sin notificaciones) y el tema del sistema, y monta MDM |
 | `src/session/` | Usuarios de prueba, creación, lectura y escritura de la sesión |

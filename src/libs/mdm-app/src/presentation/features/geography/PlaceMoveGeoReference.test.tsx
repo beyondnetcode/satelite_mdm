@@ -15,7 +15,7 @@ const PROVINCE_ID = '90000000-0000-4000-8000-000000000003';
 const DISTRICT_ID = '90000000-0000-4000-8000-000000000004';
 
 function placeUrl(id: string): string {
-  return `/mdm/geografia/lugares/${id}`;
+  return `/mdm/geography/places/${id}`;
 }
 
 function problem(status: number, code: string): MdmProblemError {
@@ -194,7 +194,7 @@ describe('PL-13: punto de referencia', () => {
 
 describe('CO-06: cambiar una escalera ya declarada', () => {
   function countryUrl(): string {
-    return '/mdm/geografia/paises/PE';
+    return '/mdm/geography/countries/PE';
   }
 
   it('quien no aprueba Geografía no ve «Cambiar escalera territorial»', async () => {

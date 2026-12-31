@@ -17,7 +17,7 @@ afterAll(() => {
 });
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/geografia/esquemas-de-codigo' });
+  const rendered = renderMdm({ ...options, path: '/mdm/geography/code-schemes' });
   await screen.findByRole('heading', { level: 1, name: 'Esquemas de código' });
   await screen.findByText(/^\d+ esquemas?$/);
   return rendered;
@@ -217,18 +217,18 @@ describe('P-GEO-14: desactivar y reactivar (D-GEO-16)', () => {
 
 describe('P-GEO-14: ficha (SC-03)', () => {
   it('muestra todos los datos, enlaza su fuente y ofrece editar y desactivar a quien aprueba', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia/esquemas-de-codigo/UN-LOCODE', role: 'RESPONSABLE_MDM' });
+    const { user } = renderMdm({ path: '/mdm/geography/code-schemes/UN-LOCODE', role: 'RESPONSABLE_MDM' });
     expect(await screen.findByRole('heading', { level: 1, name: 'UN/LOCODE' })).toBeInTheDocument();
     const data = screen.getByRole('region', { name: 'Datos del esquema' });
     expect(within(data).getByText('Empieza por el país (alfa-2)')).toBeInTheDocument();
-    expect(within(data).getByRole('link', { name: 'UNECE' })).toHaveAttribute('href', '/mdm/geografia/fuentes/UNECE');
+    expect(within(data).getByRole('link', { name: 'UNECE' })).toHaveAttribute('href', '/mdm/geography/sources/UNECE');
     await user.click(screen.getByRole('button', { name: 'Desactivar' }));
     expect(await screen.findByRole('dialog', { name: '¿Desactivar el esquema UN/LOCODE?' })).toBeInTheDocument();
   });
 
   it('un código que no existe es la página no encontrada, con la vuelta a la lista', async () => {
-    renderMdm({ path: '/mdm/geografia/esquemas-de-codigo/NO-EXISTE', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/geography/code-schemes/NO-EXISTE', role: 'CONSULTOR' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Página no encontrada' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Volver a Esquemas de código' })).toHaveAttribute('href', '/mdm/geografia/esquemas-de-codigo');
+    expect(screen.getByRole('link', { name: 'Volver a Esquemas de código' })).toHaveAttribute('href', '/mdm/geography/code-schemes');
   });
 });

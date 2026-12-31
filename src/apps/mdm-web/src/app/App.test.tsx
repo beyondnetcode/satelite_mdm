@@ -16,7 +16,7 @@ describe('MDM autónomo', () => {
   });
 
   it('sin sesión lleva al acceso propio y, con un usuario de prueba, abre MDM en la dirección pedida', async () => {
-    globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol');
+    globalThis.history.replaceState(null, '', '/mdm/role-types');
     const user = userEvent.setup();
     render(<App />);
 
@@ -26,12 +26,12 @@ describe('MDM autónomo', () => {
     await user.click(screen.getByRole('button', { name: 'Iniciar sesión' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' }, { timeout: 5000 })).toBeInTheDocument();
-    expect(globalThis.location.pathname).toBe('/mdm/tipos-de-rol');
+    expect(globalThis.location.pathname).toBe('/mdm/role-types');
     expect(readSession(globalThis.sessionStorage)?.user.id).toBe('rosa.medina');
   });
 
   it('rechaza un usuario que no es de prueba', async () => {
-    globalThis.history.replaceState(null, '', '/acceso');
+    globalThis.history.replaceState(null, '', '/sign-in');
     const user = userEvent.setup();
     render(<App />);
 

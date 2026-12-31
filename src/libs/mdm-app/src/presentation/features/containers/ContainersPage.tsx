@@ -12,17 +12,16 @@ import { ContainerSizesTab, ContainerTechnologiesTab, ContainerTypesTab, type Co
 import { CONTAINER_PAGE_TEXTS as T } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
-/** Pestañas de P-CEX-03: cada una tiene su dirección (`/mdm/contenedores/tipos|tamanos|tecnologias`). */
+/** Pestañas de P-CEX-03: cada una tiene su dirección (`/mdm/containers/types|sizes|technologies`). */
 const TABS = ['types', 'sizes', 'technologies'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_PATH: Readonly<Record<Tab, string>> = { types: CONTAINER_TYPES_PATH, sizes: CONTAINER_SIZES_PATH, technologies: CONTAINER_TECHNOLOGIES_PATH };
 const tabLabel = (): Readonly<Record<Tab, string>> => ({ types: T.typesTab, sizes: T.sizesTab, technologies: T.technologiesTab });
-const SEGMENT_TAB: Readonly<Record<string, Tab>> = { tipos: 'types', tamanos: 'sizes', tecnologias: 'technologies' };
 const BASE_ID = 'mdm-contenedores';
 
 function tabOfSegment(segment: string | undefined): Tab | null {
-  return segment === undefined ? null : (SEGMENT_TAB[segment] ?? null);
+  return segment !== undefined && isTab(segment) ? segment : null;
 }
 
 function isTab(id: string): id is Tab {

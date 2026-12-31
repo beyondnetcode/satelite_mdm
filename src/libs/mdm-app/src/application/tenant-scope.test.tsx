@@ -56,12 +56,12 @@ describe('el origen de datos sigue al tenant de la sesión', () => {
     const stores = new MdmMockTenantStores();
     await new MockMdmGateway({ store: stores.for('ACME'), actor: 'prueba', scope: { tenantCode: 'ACME' } }).createRoleType(ROLE_TYPE);
 
-    const inAcme = renderMdm({ stores, tenant: { code: 'ACME', name: 'Acme Logística S.A.' }, path: '/mdm/tipos-de-rol' });
+    const inAcme = renderMdm({ stores, tenant: { code: 'ACME', name: 'Acme Logística S.A.' }, path: '/mdm/role-types' });
     expect(await screen.findByText('Tipo solo de Acme')).toBeInTheDocument();
     expect(inAcme.store).toBe(stores.for('ACME'));
     inAcme.unmount();
 
-    const inDoukast = renderMdm({ stores, tenant: { code: 'DOUKAST', name: 'Doukast' }, path: '/mdm/tipos-de-rol' });
+    const inDoukast = renderMdm({ stores, tenant: { code: 'DOUKAST', name: 'Doukast' }, path: '/mdm/role-types' });
     expect(await screen.findByRole('table', { name: /^Tipos de rol/u })).toBeInTheDocument();
     expect(await screen.findByText('Consignatario')).toBeInTheDocument();
     expect(screen.queryByText('Tipo solo de Acme')).not.toBeInTheDocument();
@@ -71,7 +71,7 @@ describe('el origen de datos sigue al tenant de la sesión', () => {
 });
 
 describe('la sede del perfil no acota los datos: se ve todo lo del tenant', () => {
-  const path = `/mdm/servicios/${SERVICE_IDS.cubicStorage}/unidades`;
+  const path = `/mdm/services/${SERVICE_IDS.cubicStorage}/business-units`;
 
   it('con una sede solo por nombre, todo lo del tenant', async () => {
     renderMdm({ role: 'RESPONSABLE_MDM', path });

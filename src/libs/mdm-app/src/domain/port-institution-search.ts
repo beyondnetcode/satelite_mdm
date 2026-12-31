@@ -30,8 +30,8 @@ export const EMPTY_PORT_INSTITUTION_SEARCH: PortInstitutionSearch = { text: null
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Valores de `?estado=` en español. */
-const STATUS_PARAM: Readonly<Record<PortInstitutionStatusFilter, string>> = { active: 'activas', inactive: 'inactivas' };
+/** Valores de `?status=`, en inglés. */
+const STATUS_PARAM: Readonly<Record<PortInstitutionStatusFilter, string>> = { active: 'active', inactive: 'inactive' };
 
 function textOf(value: string | null): string | null {
   const text = value === null ? '' : normalizePortInstitutionSearch(value);
@@ -40,9 +40,9 @@ function textOf(value: string | null): string | null {
 
 /** Dirección → búsqueda. Lo desconocido o mal formado se ignora (la dirección no es confiable). */
 export function parsePortInstitutionSearch(params: URLSearchParams): PortInstitutionSearch {
-  const unLocode = params.get('puerto')?.trim().toUpperCase() ?? '';
-  const institution = params.get('institucion')?.trim() ?? '';
-  const status = params.get('estado');
+  const unLocode = params.get('port')?.trim().toUpperCase() ?? '';
+  const institution = params.get('institution')?.trim() ?? '';
+  const status = params.get('status');
   return {
     text: textOf(params.get('q')),
     unLocode: UN_LOCODE_PATTERN.test(unLocode) ? unLocode : null,
@@ -55,9 +55,9 @@ export function parsePortInstitutionSearch(params: URLSearchParams): PortInstitu
 export function portInstitutionSearchToParams(search: PortInstitutionSearch): URLSearchParams {
   const params = new URLSearchParams();
   if (search.text !== null) params.set('q', search.text);
-  if (search.unLocode !== null) params.set('puerto', search.unLocode);
-  if (search.institutionPartyId !== null) params.set('institucion', search.institutionPartyId);
-  if (search.status !== null) params.set('estado', STATUS_PARAM[search.status]);
+  if (search.unLocode !== null) params.set('port', search.unLocode);
+  if (search.institutionPartyId !== null) params.set('institution', search.institutionPartyId);
+  if (search.status !== null) params.set('status', STATUS_PARAM[search.status]);
   return params;
 }
 
