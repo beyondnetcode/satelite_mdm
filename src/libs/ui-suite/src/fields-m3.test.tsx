@@ -330,6 +330,33 @@ describe('CampoFecha y CampoHora', () => {
     expect(panel).not.toHaveClass('shadow-level-2');
   });
 
+  it('el selector acoplado mide lo que M3: 360 dp de ancho, celdas de 48 dp con círculo de 40 dp y seis semanas reservadas (G-719)', async () => {
+    const user = userEvent.setup();
+    render(<DateField label="ETD" value="2026-02-10" onValueChange={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: 'Elegir fecha de ETD' }));
+    const panel = screen.getByRole('dialog', { name: /ETD/ });
+    expect(panel).toHaveClass('w-90', 'menu-max-width', 'px-3');
+    const day = within(panel).getByRole('button', { name: /10 de febrero/ });
+    expect(day).toHaveClass('size-10', 'target-48', 'text-body-large');
+    const cell = day.parentElement;
+    expect(cell).toHaveClass('h-12');
+    // Siete días de la semana y seis semanas, aunque febrero de 2026 solo ocupe cinco: el panel no salta al pasar de mes.
+    expect(cell?.parentElement?.children).toHaveLength(7 + 6 * 7);
+  });
+
+  it('el selector acoplado se alinea al final del campo si por el inicio se saldría de la ventana (G-719)', async () => {
+    const user = userEvent.setup();
+    const width = vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(840);
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(552, 0, 360, 412));
+    render(<DateField label="ETD" value="" onValueChange={() => undefined} />);
+    await user.click(screen.getByRole('button', { name: 'Elegir fecha de ETD' }));
+    const panel = screen.getByRole('dialog', { name: /ETD/ });
+    expect(panel).toHaveClass('right-0');
+    expect(panel).not.toHaveClass('left-0');
+    rect.mockRestore();
+    width.mockRestore();
+  });
+
   it('la hora se escribe en 24 h, sin esfera de reloj', async () => {
     const user = userEvent.setup();
     render(<TimeField label="Hora de llenado" />);

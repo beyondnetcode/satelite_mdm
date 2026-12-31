@@ -44,14 +44,22 @@ interface CalendarProps {
   readonly label: string;
   /** Primer día que se puede elegir (`AAAA-MM-DD`); los anteriores se ven atenuados y no se eligen. */
   readonly min?: string | undefined;
+  /**
+   * Medidas de `md.comp.date-picker.docked`: celdas de 48 dp y cabecera de 64 dp. Reserva seis semanas, para que el panel no cambie
+   * de alto al pasar de mes. Sin él, las del modal: celdas de 40 dp, que caben en una ventana `compact`.
+   */
+  readonly docked?: boolean;
 }
+
+/** Filas de la rejilla acoplada: el mes más largo ocupa seis semanas. */
+const DOCKED_CELLS = 6 * 7;
 
 /**
  * Rejilla de un mes (selector de fecha de M3). Una sola celda está en el orden de tabulación; las
  * flechas se mueven por días y semanas, `RePág` y `AvPág` por meses. Cada día se lee entero: «martes,
  * 13 de octubre de 2026».
  */
-function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
+function Calendar({ selected, initial, onChoose, label, min, docked = false }: CalendarProps) {
   const [focus, setFocus] = useState<CivilDay>(selected ?? initial);
   const current = today();
   const grid = useRef<HTMLDivElement>(null);
@@ -84,8 +92,8 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between">
+    <div className={joinClasses('flex flex-col', !docked && 'gap-2')}>
+      <div className={joinClasses('flex items-center justify-between', docked && 'h-16')}>
         <IconButton aria-label={UI_TEXTS.date.previousMonth} onClick={() => setFocus(addMonths(focus, -1))}>
           <Icon name="navigate_before" />
         </IconButton>
@@ -97,9 +105,9 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
         </IconButton>
       </div>
       {/* Cada día es un botón con su fecha completa; el teclado entre días lo resuelve `alPulsar`. */}
-      <div ref={grid} role="group" aria-label={`${label}: ${monthText(focus)}`} onKeyDown={onPress} className="grid grid-cols-7 gap-y-1">
+      <div ref={grid} role="group" aria-label={`${label}: ${monthText(focus)}`} onKeyDown={onPress} className={joinClasses('grid grid-cols-7', !docked && 'gap-y-1')}>
         {UI_TEXTS.date.shortDays.map((name, i) => (
-          <span key={i} aria-hidden="true" className="flex h-8 items-center justify-center text-body-small text-on-surface-variant">
+          <span key={i} aria-hidden="true" className={joinClasses('flex items-center justify-center text-on-surface-variant', docked ? 'h-12 text-body-large' : 'h-8 text-body-small')}>
             {name}
           </span>
         ))}
@@ -112,7 +120,7 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
           const focusable = sameDay(day, focus);
           const blocked = min !== undefined && toIsoDate(day) < min;
           return (
-            <span key={day.day} className="flex justify-center">
+            <span key={day.day} className={joinClasses('flex items-center justify-center', docked && 'h-12')}>
               <button
                 type="button"
                 tabIndex={focusable ? 0 : -1}
@@ -124,7 +132,9 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
                   if (!blocked) onChoose(day);
                 }}
                 className={joinClasses(
-                  'state-layer target-48 flex size-10 cursor-pointer items-center justify-center rounded-full text-body-medium tabular-nums',
+                  'state-layer target-48 flex size-10 cursor-pointer items-center justify-center rounded-full tabular-nums',
+                  // El círculo mide 40 dp en los dos; en el acoplado, lo que se pulsa es la celda entera de 48 dp.
+                  docked ? 'text-body-large after:-mx-1' : 'text-body-medium',
                   chosen
                     ? 'bg-primary text-on-primary'
                     : blocked
@@ -139,6 +149,7 @@ function Calendar({ selected, initial, onChoose, label, min }: CalendarProps) {
             </span>
           );
         })}
+        {docked && Array.from({ length: DOCKED_CELLS - filled - days }, (_, i) => <span key={`f${i}`} className="h-12" />)}
       </div>
     </div>
   );
@@ -161,6 +172,17 @@ interface DateFieldProps {
   readonly className?: string;
   /** Con `''`, el campo recibe el foco al abrirse el `ModalDialog` que lo contiene (como en `TextField`). */
   readonly 'data-autofocus'?: string | undefined;
+}
+
+/**
+ * Ref del panel acoplado. Nace alineado al inicio del campo; si así se saldría por la derecha de la ventana (un campo en la
+ * última columna), se alinea al final. Después, se desplaza lo justo para que se vea entero.
+ */
+function placeDocked(panel: HTMLElement | null): void {
+  if (panel !== null && panel.getBoundingClientRect().right > document.documentElement.clientWidth) {
+    panel.classList.replace('left-0', 'right-0');
+  }
+  revealWhenShown(panel);
 }
 
 /**
@@ -277,13 +299,14 @@ export function DateField({
           // Selector acoplado de M3 (md.comp.date-picker.docked): contenedor `surface-container-high`,
           // forma `corner-large` (16 dp, `rounded-lg`) y elevación `level3`; el modal usa `ModalDialog`.
           <div
-            ref={revealWhenShown}
+            ref={placeDocked}
             id={panelId}
             role="dialog"
             aria-label={UI_TEXTS.date.picker(label)}
-            className="absolute top-full left-0 z-30 mt-1 w-80 menu-max-width rounded-lg bg-surface-container-high p-3 shadow-level-3"
+            className="absolute top-full left-0 z-30 mt-1 w-90 menu-max-width rounded-lg bg-surface-container-high px-3 pb-3 shadow-level-3"
           >
             <Calendar
+              docked
               label={label}
               min={min}
               selected={selected}
