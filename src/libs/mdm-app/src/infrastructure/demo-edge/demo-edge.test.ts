@@ -206,14 +206,24 @@ describe('Borde de demostración de MDM', () => {
     expect(new Set(received.map(({ id }) => id)).size).toBe(received.length);
   });
 
+  it('al detenerse no sale la entrega que se estaba firmando (G-748)', async () => {
+    const sent = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 204 }));
+    const { publish } = await start();
+    await publish([connection({ consumption: 'projection', delivery: 'webhook', url: 'http://127.0.0.1:9/webhook' })], { secret: `whsec_${btoa('x')}` });
+    const before = sent.mock.calls.length;
+    for (const stop of stops.splice(0)) stop();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 100);
+    });
+    expect(sent.mock.calls.length).toBe(before);
+  });
+
   it('nunca entrega fuera de esta máquina', async () => {
     const outside = vi.spyOn(globalThis, 'fetch');
     const { edge, publish } = await start();
     await publish([connection({ consumption: 'projection', url: 'https://erp.example.com/mdm' })], { secret: `whsec_${btoa('x')}` });
     await vi.waitFor(async () => expect(await (await edge(new Request(`${EDGE}/demo/calls?tenant=ACME`, { headers: { origin: MDM } }))).json()).toMatchObject({ calls: [{ ok: false }] }));
-    const hosts = outside.mock.calls.map(([target]) => new URL(target instanceof Request ? target.url : target).hostname);
-    // Solo cuenta lo que saldría de esta máquina; si falla, dice a qué servidor (G-748).
-    expect(hosts.filter((host) => host !== '127.0.0.1')).toEqual([]);
+    expect(outside).not.toHaveBeenCalled();
     outside.mockRestore();
   });
 

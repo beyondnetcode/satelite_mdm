@@ -5,6 +5,7 @@ import { MDM_SESSION_KEY, createMdmSession } from '../session/mdm-session.ts';
 import { findTestUser } from '../session/mdm-test-users.ts';
 import { TenantTheme, appliedTenantStyleSheet, tenantStyleSheet } from '../studio/TenantTheme.tsx';
 import { App } from './App.tsx';
+import '../testing/preload-mdm.ts';
 
 const ACME = { code: 'ACME', name: 'Acme Corporación' };
 

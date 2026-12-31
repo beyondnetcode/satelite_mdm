@@ -44,13 +44,15 @@ async function signature(key: string, content: string): Promise<string> {
   return `v1,${Buffer.from(await crypto.subtle.sign('HMAC', imported, new TextEncoder().encode(content))).toString('base64')}`;
 }
 
-/** Standard Webhooks. Devuelve el estado que respondió el sistema del tenant; `null` si no respondió. */
-async function post(url: string, id: string, change: Change, { keys, now }: { readonly keys: SigningKeys; readonly now: number }): Promise<number | null> {
+/** Standard Webhooks. Devuelve el estado que respondió el sistema del tenant; `null` si no respondió o la entrega se detuvo antes de salir. */
+async function post(url: string, id: string, change: Change, { keys, now, stopped }: { readonly keys: SigningKeys; readonly now: number; readonly stopped: () => boolean }): Promise<number | null> {
   // El borde de demostración nunca saca datos de esta máquina.
   if (!isLoopbackUrl(url)) return null;
   const body = JSON.stringify(messageOf(change));
   const timestamp = String(Math.floor(now / 1000));
   const signatures = await Promise.all(keys.map((key) => signature(key, `${id}.${timestamp}.${body}`)));
+  // Pudo detenerse mientras se firmaba.
+  if (stopped()) return null;
   try {
     const response = await fetch(url, {
       method: 'POST',
@@ -86,7 +88,7 @@ export function createDemoDelivery({ find, keysOf, onDelivered, onCall, sendToKa
     // El mismo cambio lleva el mismo `webhook-id` en todos sus intentos.
     const id = `msg_${connection.id.slice(4, 12)}_${String(change.position)}`;
     const start = performance.now();
-    const status = await post(connection.url, id, change, { keys: keysOf(connection.id), now: now() });
+    const status = await post(connection.url, id, change, { keys: keysOf(connection.id), now: now(), stopped: () => stopped });
     const at = new Date(now()).toISOString();
     const made = [...(attempts.get(id) ?? []), { at, status }];
     const ok = status !== null && status >= 200 && status < 300;

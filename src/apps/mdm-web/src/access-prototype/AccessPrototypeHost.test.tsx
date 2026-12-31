@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../app/App.tsx';
+import '../testing/preload-mdm.ts';
 
 type User = ReturnType<typeof userEvent.setup>;
 

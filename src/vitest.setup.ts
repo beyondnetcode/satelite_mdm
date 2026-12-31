@@ -1,25 +1,37 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup, configure, getConfig } from '@testing-library/react';
+import { createRequire } from 'node:module';
 import { afterEach } from 'vitest';
 
 // Bajo la puerta en paralelo (lint, build y pruebas a la vez) un `findBy` de 1 s no alcanza a ver el
 // resultado de una acción del formulario: se espera hasta 5 s. Un archivo que necesite más lo declara él mismo.
 configure({ asyncUtilTimeout: 5000 });
 
-// G-1217: tras cada interacción de user-event (y en cada `waitFor`/`findBy`), Testing Library espera solo un
-// `setTimeout(0)`, pero React programa su trabajo con `setImmediate`. Node no garantiza el orden entre los dos fuera
-// de la fase de E/S: depende de la carga del proceso. Con la máquina libre React pintaba antes y la aserción
-// síncrona que sigue al clic veía la pantalla nueva; con carga ganaba el temporizador y la prueba caía en 1-2 s sin
-// agotar ningún tope. Se deja correr la cola de `setImmediate` antes de devolver el control: el orden ya no
-// depende de la carga. `configure` reemplaza el objeto de configuración, así que el de ahora conserva la espera
-// original de Testing Library.
+// G-1217, G-722: tras cada interacción de user-event (y en cada `waitFor`/`findBy`), Testing Library espera solo un
+// `setTimeout(0)`, pero React pinta en tramos de unos 5 ms y cede el turno entre uno y otro. Con la máquina libre todo cabía
+// en un tramo; con carga necesita varios, y la aserción síncrona que sigue al clic veía la pantalla a medio pintar. Se deja una
+// tarea de prioridad ociosa en el planificador de React: corre cuando ya no queda ninguna otra, tarde lo que tarde cada tramo.
+// Dos veces, porque al terminar una acción React programa su último pintado en una microtarea.
+// Es la copia de `scheduler` que usa `react-dom`; otra tendría su propia cola. `configure` reemplaza el objeto de
+// configuración, así que el de ahora conserva la espera original de Testing Library.
+interface ReactScheduler {
+  readonly unstable_IdlePriority: number;
+  readonly unstable_scheduleCallback: (priority: number, callback: () => void) => unknown;
+}
+const reactDom = createRequire(import.meta.url).resolve('react-dom');
+// Aserción justificada: `scheduler` no publica tipos y solo se usan estas dos piezas.
+const scheduler = createRequire(reactDom)('scheduler') as ReactScheduler;
+const reactIdle = (): Promise<void> => new Promise((resolve) => void scheduler.unstable_scheduleCallback(scheduler.unstable_IdlePriority, () => resolve()));
 const testingLibraryConfig = getConfig();
 const reactTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 configure({
   asyncWrapper: (callback) =>
     testingLibraryConfig.asyncWrapper(async () => {
       const result: unknown = await callback();
-      await reactTurn();
+      for (let turn = 0; turn < 2; turn += 1) {
+        await reactTurn();
+        await reactIdle();
+      }
       return result;
     }),
 });
