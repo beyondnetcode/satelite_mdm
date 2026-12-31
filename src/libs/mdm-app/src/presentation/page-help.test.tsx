@@ -32,7 +32,7 @@ const SCREENS: ReadonlyArray<readonly [route: string, path: string, title: strin
   ['unidades-de-medida', '/mdm/unidades-de-medida', 'Unidades de medida', 'unitsOfMeasure'],
   ['configuracion-regional', '/mdm/configuracion-regional', 'Configuración regional', 'countrySettings'],
   ['monedas', '/mdm/monedas', 'Monedas', 'currencies'],
-  ['afectaciones-igv', '/mdm/afectaciones-igv', 'Afectaciones IGV', 'taxAffectationTypes'],
+  ['afectaciones-igv', '/mdm/afectaciones-igv', 'Afectaciones tributarias', 'taxAffectationTypes'],
   ['detracciones', '/mdm/detracciones', 'Detracciones', 'detractionCodes'],
   ['tipos-de-operacion/:tab?', '/mdm/tipos-de-operacion', 'Tipos de operación', 'operationTypes'],
   ['contenedores/:tab?', '/mdm/contenedores', 'Contenedores', 'containers'],

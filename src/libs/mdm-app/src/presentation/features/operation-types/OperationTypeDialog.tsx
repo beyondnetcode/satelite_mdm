@@ -1,4 +1,4 @@
-import { hasProblemCode, normalizeLogisticsCode, SUNAT_CODE_MAX, type OperationRegime, type OperationType } from '@mdm/contracts';
+import { hasProblemCode, normalizeLogisticsCode, CUSTOMS_CODE_MAX, type OperationRegime, type OperationType } from '@mdm/contracts';
 import { InlineNotice, SelectField, TextField } from '@suite/ui';
 import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
@@ -22,7 +22,7 @@ import { CatalogFormSheet, CodeAndNameFields, StatusAndPeriodFields } from '../l
 import { useCatalogForm } from '../logistics-catalog/use-catalog-form.ts';
 import { OPERATION_TOGGLE_TEXTS, OPERATION_TYPE_DIALOG_TEXTS as T } from './texts.ts';
 
-const FIELDS: readonly OperationTypeField[] = ['code', 'name', 'regimeCode', 'sunatCode', 'validFrom', 'validTo'];
+const FIELDS: readonly OperationTypeField[] = ['code', 'name', 'regimeCode', 'customsCode', 'validFrom', 'validTo'];
 
 interface Props {
   /** `null`: alta (OT-02); un tipo: corrección (OT-04). */
@@ -77,7 +77,7 @@ function InactiveRegimeNotice({ active, regime }: { readonly active: boolean; re
 /**
  * D-CEX-01 «Nuevo o editar tipo de operación» (US-CEX-002 y 003): código solo en el alta (se normaliza al salir del
  * campo y después es inmutable), nombre, régimen elegido entre los activos y vigentes (el actual, aunque ya no se
- * ofrezca, se conserva marcado), código SUNAT opcional, el interruptor «Activo» y el periodo opcional (D-1062). `412`
+ * ofrezca, se conserva marcado), código aduanero opcional, el interruptor «Activo» y el periodo opcional (D-1062). `412`
  * con «Recargar y revisar»; `409` y `422` en su campo; `403` sin cerrar. Datos y estado viajan en una sola llamada.
  */
 export function OperationTypeDialog({ item, takenCodes, regimes, regimeLabel, cache, canValidate, onCreated, onClose }: Props) {
@@ -132,16 +132,16 @@ export function OperationTypeDialog({ item, takenCodes, regimes, regimeLabel, ca
         onBlur={() => form.blur('regimeCode')}
       />
       <TextField
-        fieldId={form.id('sunatCode')}
-        label={T.sunat}
-        value={draft.sunatCode}
-        maxLength={SUNAT_CODE_MAX}
+        fieldId={form.id('customsCode')}
+        label={T.customs}
+        value={draft.customsCode}
+        maxLength={CUSTOMS_CODE_MAX}
         spellCheck={false}
         readOnly={form.submit.pending}
-        help={T.sunatHelp}
-        error={errors.sunatCode}
-        onChange={(event) => form.change({ sunatCode: event.target.value }, 'sunatCode')}
-        onBlur={() => form.blur('sunatCode')}
+        help={T.customsHelp}
+        error={errors.customsCode}
+        onChange={(event) => form.change({ customsCode: event.target.value }, 'customsCode')}
+        onBlur={() => form.blur('customsCode')}
       />
       <StatusAndPeriodFields form={form} notice={<InactiveRegimeNotice active={form.status.active} regime={regimeOf(draft.regimeCode)} />} />
     </CatalogFormSheet>

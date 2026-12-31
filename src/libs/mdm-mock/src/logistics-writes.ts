@@ -3,7 +3,7 @@ import {
   CONTAINER_FEET_MIN,
   LOGISTICS_CODE_PATTERN,
   LOGISTICS_NAME_MAX,
-  SUNAT_CODE_MAX,
+  CUSTOMS_CODE_MAX,
   isKnownRegimeAxis,
   isLogisticsCurrent,
   normalizeLogisticsCode,
@@ -78,7 +78,7 @@ function common(record: CatalogRecord) {
 }
 
 function toOperationType(record: OperationTypeRecord): OperationType {
-  return { ...common(record), regimeCode: record.regimeCode, sunatCode: record.sunatCode };
+  return { ...common(record), regimeCode: record.regimeCode, customsCode: record.customsCode };
 }
 
 function toOperationRegime(record: OperationRegimeRecord): OperationRegime {
@@ -197,14 +197,14 @@ function deactivate(context: MockContext, record: CatalogRecord): WriteResult {
 
 interface ShapedType extends Shaped {
   readonly regimeCode: string;
-  readonly sunatCode: string | null;
+  readonly customsCode: string | null;
 }
 
 function shapeType(request: OperationTypeInput): ShapedType {
   const base = shape(request);
   const regimeCode = requireText('regimeCode', request.regimeCode, 50, 'regime_code');
-  const sunatCode = optionalText('sunatCode', request.sunatCode, SUNAT_CODE_MAX, 'sunat_code');
-  return { ...base, regimeCode, sunatCode };
+  const customsCode = optionalText('customsCode', request.customsCode, CUSTOMS_CODE_MAX, 'customs_code');
+  return { ...base, regimeCode, customsCode };
 }
 
 /** `409` si el régimen está inactivo o por decidir: solo cuando el tipo queda activo (D-1062, §3.1). */
@@ -261,7 +261,7 @@ export function createOperationType(context: LogisticsWriteContext, request: Ope
     validFrom: input.validFrom,
     validTo: input.validTo,
     regimeCode: input.regimeCode,
-    sunatCode: input.sunatCode,
+    customsCode: input.customsCode,
   };
   applyActive(context, record, request.active);
   context.store.operationTypes.set(code, record);
@@ -269,7 +269,7 @@ export function createOperationType(context: LogisticsWriteContext, request: Ope
 }
 
 /**
- * OT-04: nombre, régimen, código SUNAT y vigencia. El código del cuerpo debe ser el de la ruta. A un tipo inactivo se le
+ * OT-04: nombre, régimen, código aduanero y vigencia. El código del cuerpo debe ser el de la ruta. A un tipo inactivo se le
  * asigna cualquier régimen del catálogo, también inactivo (D-1062); a uno activo, cambiarlo a otro inactivo es `409`
  * (conservar el suyo, aunque se haya desactivado, no lo es), como `mdm-api`.
  */
@@ -285,7 +285,7 @@ export function changeOperationType(context: LogisticsWriteContext, code: string
   applyActive(context, record, request.active);
   record.name = input.name;
   record.regimeCode = input.regimeCode;
-  record.sunatCode = input.sunatCode;
+  record.customsCode = input.customsCode;
   record.validFrom = input.validFrom;
   record.validTo = input.validTo;
   return touch(context, record);

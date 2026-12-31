@@ -10,6 +10,7 @@ import { attemptWrite, findIdentifierOwner } from '../../../application/party-wr
 import { useLadder } from '../../../application/place-ladder.ts';
 import { assignableRoleTypes, mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { limaToday } from '../../../domain/field-rules.ts';
 import {
   emptyDraft,
@@ -70,8 +71,9 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
   const inPartyApi = useInPartyApiArea();
   const formId = useId();
   const today = limaToday();
+  const tenantCountry = useTenantCountry();
   const [initial] = useState<OrganizationDraft>(() => ({
-    ...emptyDraft(today, defaultIdentifierChoice(schemes)),
+    ...emptyDraft(today, defaultIdentifierChoice(schemes, [tenantCountry])),
     ...prefilledIdentifier(params),
   }));
   const [draft, setDraft] = useState(initial);

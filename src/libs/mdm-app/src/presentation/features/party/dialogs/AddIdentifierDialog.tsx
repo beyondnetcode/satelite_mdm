@@ -3,6 +3,7 @@ import { Checkbox, DateField, ErrorSummary, LoadError, LoadingBar, SelectField, 
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useCountryName } from '../../../../application/countries.ts';
+import { useTenantCountry } from '../../../../application/tenant-region.ts';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, findIdentifierOwner, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
@@ -94,7 +95,8 @@ function AddIdentifierForm({ party, cache, onClose, schemes }: FormProps) {
   // D-1056 y D-1057: el país de la organización (su ubicación o, sin ella, su primario vigente) viene preseleccionado
   // (sigue siendo editable) y el foco cae en «Esquema».
   const [ownCountry] = useState(() => organizationCountry(party));
-  const [initial] = useState(() => emptyIdentifierDraft(today, defaultIdentifierChoice(schemes, ownCountry)));
+  const tenantCountry = useTenantCountry();
+  const [initial] = useState(() => emptyIdentifierDraft(today, defaultIdentifierChoice(schemes, [ownCountry, tenantCountry])));
   const countryPreselected = ownCountry !== null && initial.countryCode === ownCountry;
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});

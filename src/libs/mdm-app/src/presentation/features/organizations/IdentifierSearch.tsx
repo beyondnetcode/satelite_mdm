@@ -7,7 +7,8 @@ import { ORGANIZATIONS_TEXTS as T } from './texts.ts';
 
 export type IdentifierErrors = Partial<Record<IdentifierField, string>>;
 
-export const DEFAULT_IDENTIFIER_DRAFT: IdentifierDraft = { countryCode: 'PE', schemeCode: 'PE-RUC', value: '' };
+/** Sin país elegido todavía: el panel ofrece el del tenant y su esquema (`defaultIdentifierChoice`). */
+export const EMPTY_IDENTIFIER_DRAFT: IdentifierDraft = { countryCode: '', schemeCode: '', value: '' };
 
 /** Id del campo de la búsqueda por identificador, para llevarle el foco. */
 export function identifierFieldId(prefix: string, field: IdentifierField): string {

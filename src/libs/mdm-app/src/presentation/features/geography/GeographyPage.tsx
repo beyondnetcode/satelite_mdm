@@ -3,6 +3,7 @@ import { PageHeader } from '@suite/header';
 import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useCallback, useRef, useState } from 'react';
 import { useMdmSession } from '../../../application/session-context.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { EMPTY_GEOGRAPHY_SEARCH, geographyOptionsCount } from '../../../domain/geography-search.ts';
 import { FILTER_OPTIONS_TEXTS, FilterOptionsDialog } from '../../common/FilterOptionsDialog.tsx';
 import { useAdvancedSearch } from '../../common/use-advanced-search.ts';
@@ -32,6 +33,7 @@ export function GeographyPage() {
   const filters = useGeographyFilters(rescueFocus);
   if (filtersApplied !== filters.canClear) setFiltersApplied(filters.canClear);
   const { idle, countries, countryList, levels, places } = useGeographyData(filters);
+  const tenantCountry = useTenantCountry();
   const panel = useAdvancedSearch();
   const optionsApplied = geographyOptionsCount(filters.search);
 
@@ -65,7 +67,7 @@ export function GeographyPage() {
           validate={(name) => (name.length < MIN_NAME ? T.nameTooShort : null)}
           onSearch={(name) => filters.applyText({ name: name.length === 0 ? null : name, code: null })}
           options={{ label: FILTER_OPTIONS_TEXTS.applied(optionsApplied), applied: optionsApplied, expanded: panel.open, onOpen: panel.show }}
-          matches={(text) => geographyMatches(text, { apply: filters.applyText, pickCountry: filters.pickCountry, countries: countryList })}
+          matches={(text) => geographyMatches(text, { apply: filters.applyText, pickCountry: filters.pickCountry, countries: countryList, tenantCountry })}
         />
       }
       filters={
@@ -101,7 +103,7 @@ export function GeographyPage() {
         onClose={panel.hide}
         compact={size === 'compact'}
         text={{ label: T.nameField, help: T.nameFieldHelp, maxLength: 100, validate: (name) => (name.length < MIN_NAME ? T.nameTooShort : null) }}
-        fields={optionFields(countryList, filters.search.countryCode, levels)}
+        fields={optionFields(countryList, tenantCountry, filters.search.countryCode, levels)}
         initial={optionValuesOf(filters.search)}
         empty={optionValuesOf(EMPTY_GEOGRAPHY_SEARCH)}
         onApply={(values) => {

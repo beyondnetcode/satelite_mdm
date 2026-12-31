@@ -119,7 +119,7 @@ export const CREATE_DETRACTION_CODE = shape(['code', 'countryCode', 'officialCod
 /** SC-23: los tramos reemplazan a los guardados. */
 export const DETRACTION_CODE = shape(['code', 'name', 'rates'], { arrays: { rates: DETRACTION_RATE } });
 /** OT-02 y OT-04 (API-MDM-005 §3.1): el `PUT` repite el código. */
-export const OPERATION_TYPE = shape(['code', 'name', 'regimeCode', 'sunatCode', 'validFrom', 'validTo', 'active']);
+export const OPERATION_TYPE = shape(['code', 'name', 'regimeCode', 'customsCode', 'validFrom', 'validTo', 'active']);
 /** RG-02 (§3.2): el país solo en el alta. */
 export const CREATE_OPERATION_REGIME = shape(['code', 'name', 'countryCode', 'axis', 'validFrom', 'validTo', 'active']);
 /** RG-04: el país queda fijo y no viaja. */

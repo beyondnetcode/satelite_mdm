@@ -52,20 +52,25 @@ describe('reglas de campo', () => {
   it('la precarga del alta no asume Perú: depende de lo que el catálogo tenga activo', () => {
     const other: IdentifierScheme = { ...RUC, code: 'AR-CUIT', countryCode: 'AR' };
     const second: IdentifierScheme = { ...RUC, code: 'AR-DNI', countryCode: 'AR' };
-    expect(defaultIdentifierChoice([other, RUC])).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
-    expect(defaultIdentifierChoice([{ ...RUC, isActive: false }, other])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
-    expect(defaultIdentifierChoice([other, second])).toEqual({ countryCode: 'AR', schemeCode: '' });
-    expect(defaultIdentifierChoice([{ ...RUC, isActive: false }])).toEqual({ countryCode: '', schemeCode: '' });
+    expect(defaultIdentifierChoice([other, RUC], ['PE'])).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
+    expect(defaultIdentifierChoice([RUC, other], ['AR'])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    // El país del tenant sin esquemas activos: el del primero que los tenga, sin preferir Perú.
+    expect(defaultIdentifierChoice([other, RUC], ['CL'])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    expect(defaultIdentifierChoice([{ ...RUC, isActive: false }, other], ['PE'])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    // Con varios esquemas en el país se elige el fiscal, si solo hay uno.
+    expect(defaultIdentifierChoice([other, second], ['AR'])).toEqual({ countryCode: 'AR', schemeCode: '' });
+    expect(defaultIdentifierChoice([{ ...second, isFiscal: false }, other], ['AR'])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    expect(defaultIdentifierChoice([{ ...RUC, isActive: false }], ['PE'])).toEqual({ countryCode: '', schemeCode: '' });
     expect(emptyDraft(TODAY)).toMatchObject({ countryCode: '', schemeCode: '' });
   });
 
-  it('D-1056: en la ficha, el país del socio de negocio va primero si tiene esquemas activos; si no, la precarga de siempre', () => {
+  it('D-1056: en la ficha, el país del socio de negocio va primero si tiene esquemas activos; si no, el del tenant', () => {
     const cuit: IdentifierScheme = { ...RUC, code: 'AR-CUIT', countryCode: 'AR' };
     const dni: IdentifierScheme = { ...RUC, code: 'AR-DNI', countryCode: 'AR' };
-    expect(defaultIdentifierChoice([RUC, cuit], 'AR')).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
-    expect(defaultIdentifierChoice([RUC, cuit, dni], 'AR')).toEqual({ countryCode: 'AR', schemeCode: '' });
-    expect(defaultIdentifierChoice([RUC, cuit], 'PE')).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
-    expect(defaultIdentifierChoice([RUC, { ...cuit, isActive: false }], 'AR')).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
+    expect(defaultIdentifierChoice([RUC, cuit], ['AR', 'PE'])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    expect(defaultIdentifierChoice([RUC, cuit, dni], ['AR', 'PE'])).toEqual({ countryCode: 'AR', schemeCode: '' });
+    expect(defaultIdentifierChoice([RUC, cuit], [null, 'AR'])).toEqual({ countryCode: 'AR', schemeCode: 'AR-CUIT' });
+    expect(defaultIdentifierChoice([RUC, { ...cuit, isActive: false }], ['AR', 'PE'])).toEqual({ countryCode: 'PE', schemeCode: 'PE-RUC' });
   });
 
   it('fechas: formato, existencia y no anterior al inicio', () => {

@@ -64,7 +64,7 @@ export interface LogisticsGateway {
   getOperationType(code: string, options?: ReadOptions): Promise<OperationType>;
   /** OT-02: alta en `Inactive`. */
   createOperationType(request: OperationTypeInput): Promise<LogisticsCreatedResponse>;
-  /** OT-04: nombre, régimen, código SUNAT y vigencia; el código no cambia. */
+  /** OT-04: nombre, régimen, código aduanero y vigencia; el código no cambia. */
   changeOperationType(code: string, request: OperationTypeInput, ifMatch: number): Promise<WriteResult>;
   /** OT-05: activa; exige régimen activo (`409` `logistics.regime_inactive`). La primera activación de un sembrado es su validación. */
   activateOperationType(code: string, ifMatch: number): Promise<WriteResult>;

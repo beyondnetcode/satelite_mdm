@@ -41,7 +41,7 @@ import {
 const TODAY = '2026-11-03';
 
 const base = { validFrom: '2026-11-01', validTo: null, status: 'Inactive' as const, seeded: true, firstActivatedAt: null, firstActivatedBy: null, version: 1 };
-const type = (code: string, over: Partial<OperationType> = {}): OperationType => ({ ...base, code, name: code, regimeCode: 'EXPORT', sunatCode: null, ...over });
+const type = (code: string, over: Partial<OperationType> = {}): OperationType => ({ ...base, code, name: code, regimeCode: 'EXPORT', customsCode: null, ...over });
 const regime = (code: string, over: Partial<OperationRegime> = {}): OperationRegime => ({ ...base, code, name: code, countryCode: 'PE', axis: 'CUSTOMS', ...over });
 
 describe('estado visible y filtros locales (RC-01, RC-04, RC-06)', () => {
@@ -115,11 +115,11 @@ describe('formularios (RC-02, RC-03, US-CEX-005, SU-CEX-07)', () => {
     });
     expect(validateOperationTypeDraft({ ...draft, code: 'expo', name: 'Otra', regimeCode: 'EXPORT' }, { creating: true, takenCodes: ['EXPO'] })).toEqual({ code: { kind: 'taken' } });
     expect(validateOperationTypeDraft({ ...draft, code: 'X', name: 'X', regimeCode: 'EXPORT', validFrom: TODAY, validTo: '2026-11-01' }, { creating: true, takenCodes: [] })).toEqual({ validTo: { kind: 'before' } });
-    expect(toOperationTypeInput({ ...draft, code: ' expo-frio ', name: ' Exportación refrigerada ', regimeCode: 'EXPORT', sunatCode: ' ' })).toEqual({
+    expect(toOperationTypeInput({ ...draft, code: ' expo-frio ', name: ' Exportación refrigerada ', regimeCode: 'EXPORT', customsCode: ' ' })).toEqual({
       code: 'EXPO-FRIO',
       name: 'Exportación refrigerada',
       regimeCode: 'EXPORT',
-      sunatCode: null,
+      customsCode: null,
       validFrom: null,
       validTo: null,
     });

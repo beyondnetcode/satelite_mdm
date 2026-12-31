@@ -1,10 +1,12 @@
 import { PARTY_STATUSES, type IdentifierFilter, type IdentifierScheme } from '@mdm/contracts';
 import { AdvancedSearchFrame, MultiMasterDataField, SelectField, TextField, type ChoiceOption } from '@suite/ui';
 import { useId, useState } from 'react';
+import { defaultIdentifierChoice } from '../../../domain/identifier-form.ts';
 import { checkIdentifierDraft, normalizeRoleFilter, type IdentifierDraft, type IdentifierDraftCheck, type OrganizationSearch } from '../../../domain/organization-search.ts';
+import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { CountrySelect } from '../../common/CountrySelect.tsx';
 import { PARTY_STATUS_DISPLAY } from '../../common/PartyStatusTag.tsx';
-import { DEFAULT_IDENTIFIER_DRAFT, IdentifierFields, identifierFieldId, type IdentifierErrors } from './IdentifierSearch.tsx';
+import { EMPTY_IDENTIFIER_DRAFT, IdentifierFields, identifierFieldId, type IdentifierErrors } from './IdentifierSearch.tsx';
 import { ORGANIZATIONS_TEXTS as T } from './texts.ts';
 
 /** Lo que el panel aplica a la búsqueda al pulsar «Buscar». */
@@ -23,7 +25,7 @@ interface Draft {
 function draftOf(search: OrganizationSearch): Draft {
   return {
     text: search.text,
-    identifier: search.identifier ?? DEFAULT_IDENTIFIER_DRAFT,
+    identifier: search.identifier ?? EMPTY_IDENTIFIER_DRAFT,
     countryCode: search.countryCode ?? '',
     roleTypeCodes: search.roleTypeCodes,
     status: search.status ?? '',
@@ -31,7 +33,7 @@ function draftOf(search: OrganizationSearch): Draft {
   };
 }
 
-const EMPTY_DRAFT: Draft = { text: '', identifier: DEFAULT_IDENTIFIER_DRAFT, countryCode: '', roleTypeCodes: [], status: '', businessUnitCodes: [] };
+const EMPTY_DRAFT: Draft = { text: '', identifier: EMPTY_IDENTIFIER_DRAFT, countryCode: '', roleTypeCodes: [], status: '', businessUnitCodes: [] };
 
 /** Sin valor no hay búsqueda por identificador, aunque país y esquema tengan su valor por defecto. */
 function checkIdentifier(draft: IdentifierDraft): IdentifierDraftCheck {
@@ -63,13 +65,16 @@ export function SearchOptionsDialog({ open, onClose, compact, focusIdentifier, s
   const id = useId();
   const formId = `${id}-formulario`;
   const [draft, setDraft] = useState<Draft>(() =>
-    focusIdentifier && search.identifier === null ? { ...draftOf(search), text: '', identifier: { ...DEFAULT_IDENTIFIER_DRAFT, value: search.text } } : draftOf(search),
+    focusIdentifier && search.identifier === null ? { ...draftOf(search), text: '', identifier: { ...EMPTY_IDENTIFIER_DRAFT, value: search.text } } : draftOf(search),
   );
   const [errors, setErrors] = useState<IdentifierErrors>({});
+  const tenantCountry = useTenantCountry();
+  // Sin país elegido se ofrece el del tenant; se deriva al pintar porque los esquemas pueden llegar con el panel ya abierto.
+  const identifierDraft: IdentifierDraft = draft.identifier.countryCode === '' ? { ...draft.identifier, ...defaultIdentifierChoice(schemes, [tenantCountry]) } : draft.identifier;
   const statusOptions = PARTY_STATUSES.map((status) => ({ id: status, name: PARTY_STATUS_DISPLAY[status].text }));
 
   function submit(): void {
-    const check = checkIdentifier(draft.identifier);
+    const check = checkIdentifier(identifierDraft);
     if (check.kind === 'incomplete') {
       setErrors(Object.fromEntries(check.missing.map((field) => [field, T.identifierMissing(field)])));
       document.getElementById(identifierFieldId(id, check.missing[0] ?? 'value'))?.focus();
@@ -121,7 +126,7 @@ export function SearchOptionsDialog({ open, onClose, compact, focusIdentifier, s
         <IdentifierFields
           idPrefix={id}
           schemes={schemes}
-          draft={draft.identifier}
+          draft={identifierDraft}
           errors={errors}
           focusValue={focusIdentifier}
           onChange={(identifier, field) => {

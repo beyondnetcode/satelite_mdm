@@ -22,7 +22,7 @@ const EXPO = {
   code: 'EXPO',
   name: 'Exportación',
   regimeCode: 'EXPORT',
-  sunatCode: null,
+  customsCode: null,
   validFrom: '2026-11-01',
   validTo: null,
   status: 'Inactive',
@@ -54,7 +54,7 @@ describe('tipo de operación (OT-01, OT-03)', () => {
 
   it('tolera lo que el servidor aún no emite y exige lo esencial', () => {
     const minimal = { code: 'IMPO', name: 'Importación', status: 'Active', version: 2 };
-    expect(parseOrNull(parseOperationType, minimal)).toMatchObject({ regimeCode: null, sunatCode: null, seeded: false, firstActivatedAt: null, validFrom: null });
+    expect(parseOrNull(parseOperationType, minimal)).toMatchObject({ regimeCode: null, customsCode: null, seeded: false, firstActivatedAt: null, validFrom: null });
     expect(parseOperationType({ ...minimal, status: 'Activo' }, '$')).toMatchObject({ ok: false, path: '$.status' });
     expect(parseOperationType({ ...minimal, version: 0 }, '$')).toMatchObject({ ok: false, path: '$.version' });
   });

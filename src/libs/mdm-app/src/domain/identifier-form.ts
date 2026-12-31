@@ -1,4 +1,4 @@
-import { RUC_SCHEME_CODE, normalizeIdentifierValue, type AddIdentifierRequest, type IdentifierScheme, type PartyIdentifier } from '@mdm/contracts';
+import { normalizeIdentifierValue, type AddIdentifierRequest, type IdentifierScheme, type PartyIdentifier } from '@mdm/contracts';
 import { checkDate, checkIdentifierValue, type FieldIssue } from './field-rules.ts';
 
 /** Borrador de D-MDM-02 «Agregar identificador» (US-MDM-006). */
@@ -21,26 +21,19 @@ export interface IdentifierChoice {
 }
 
 /**
- * Lo que se precarga de un catálogo activo (0.7.0): Perú y su RUC solo si existen y están activos; si no, el país del
- * primer esquema activo (y su esquema, si es el único del país), o nada. El catálogo es administrable: no se asume.
+ * Lo que se precarga de un catálogo activo (0.7.0): el primero de los países preferidos que tenga esquemas activos (el de
+ * la organización, D-1056, y luego el del tenant, G-776); si ninguno los tiene, el país del primer esquema activo, o nada.
  */
-export function defaultIdentifierChoice(schemes: readonly IdentifierScheme[], preferredCountry: string | null = null): IdentifierChoice {
+export function defaultIdentifierChoice(schemes: readonly IdentifierScheme[], preferredCountries: ReadonlyArray<string | null>): IdentifierChoice {
   const active = schemes.filter((scheme) => scheme.isActive);
-  // D-1056: en la ficha, el país de la organización va primero si el catálogo tiene esquemas activos para él.
-  const preferred = preferredCountry === null ? [] : active.filter((scheme) => scheme.countryCode === preferredCountry);
-  if (preferredCountry !== null && preferred.length > 0) return { countryCode: preferredCountry, schemeCode: schemeIn(preferred) };
-  if (active.some((scheme) => scheme.code === RUC_SCHEME_CODE && scheme.countryCode === 'PE')) return { countryCode: 'PE', schemeCode: RUC_SCHEME_CODE };
-  const first = active[0];
-  if (first === undefined) return { countryCode: '', schemeCode: '' };
-  const inCountry = active.filter((scheme) => scheme.countryCode === first.countryCode);
-  return { countryCode: first.countryCode, schemeCode: inCountry.length === 1 ? first.code : '' };
+  const countryCode = preferredCountries.find((country) => active.some((scheme) => scheme.countryCode === country)) ?? active[0]?.countryCode ?? '';
+  return { countryCode, schemeCode: schemeIn(active.filter((scheme) => scheme.countryCode === countryCode)) };
 }
 
-/** Esquema que se precarga dentro de un país: el RUC si es de ese país; si no, el único, o ninguno. */
+/** Esquema que se precarga dentro de un país: el único o, si hay varios, el único fiscal (en Perú, el RUC); si no, ninguno. */
 function schemeIn(inCountry: readonly IdentifierScheme[]): string {
-  if (inCountry.some((scheme) => scheme.code === RUC_SCHEME_CODE)) return RUC_SCHEME_CODE;
-  const [only, ...rest] = inCountry;
-  return only !== undefined && rest.length === 0 ? only.code : '';
+  const candidates = inCountry.length > 1 ? inCountry.filter((scheme) => scheme.isFiscal) : inCountry;
+  return candidates.length === 1 ? (candidates[0]?.code ?? '') : '';
 }
 
 export function emptyIdentifierDraft(today: string, choice: IdentifierChoice = { countryCode: '', schemeCode: '' }): IdentifierDraft {

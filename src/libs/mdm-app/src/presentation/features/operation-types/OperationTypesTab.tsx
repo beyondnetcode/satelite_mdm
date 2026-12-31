@@ -50,7 +50,7 @@ function RegimeCell({ item, regimes }: { readonly item: OperationType; readonly 
 
 /**
  * Pestaña «Tipos de operación» de P-CEX-01 (UX-MDM-005 US-CEX-001 a 004 y 027; API-MDM-005 OT-01 a OT-06): catálogo
- * pequeño con código, nombre, régimen (nombre · eje), código SUNAT, vigencia y estado. Quien tiene `logistics.maintain`
+ * pequeño con código, nombre, régimen (nombre · eje), código aduanero, vigencia y estado. Quien tiene `logistics.maintain`
  * da de alta, corrige, activa y desactiva; validar lo sembrado (su primera activación) se ofrece al responsable de MDM.
  */
 export function OperationTypesTab({ types, regimes, regimeLabel, canMaintain, canValidate, today, cache, fallback }: Props) {
@@ -67,7 +67,7 @@ export function OperationTypesTab({ types, regimes, regimeLabel, canMaintain, ca
   const columns: ReadonlyArray<CatalogColumn<OperationType>> = [
     // D-1062: la relación con el régimen es parte de la identidad del tipo; la columna no se oculta.
     { id: 'regime', heading: C.regime, inMedium: true, required: true, cell: (item) => <RegimeCell item={item} regimes={regimes} /> },
-    { id: 'sunat', heading: C.sunat, cell: (item) => (item.sunatCode === null ? <span className="text-on-surface-variant">{T.noSunat}</span> : <span translate="no">{item.sunatCode}</span>) },
+    { id: 'customs', heading: C.customs, cell: (item) => (item.customsCode === null ? <span className="text-on-surface-variant">{T.noCustomsCode}</span> : <span translate="no">{item.customsCode}</span>) },
     { id: 'validity', heading: C.validity, cell: (item) => <span className="whitespace-nowrap tabular-nums">{CATALOG_TEXTS.validity(item.validFrom, item.validTo)}</span> },
   ];
 

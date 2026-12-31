@@ -1,9 +1,13 @@
 openapi: 3.1.0
 info:
   title: MDM — catálogos de operación logística (tipo de operación, régimen, contenedor, instituciones portuarias, clases IMO, naves y productos)
-  version: 0.12.0
+  version: 0.13.0
   summary: Contrato API-MDM-005 de mdm-api para el tipo de operación, el régimen, los catálogos de contenedor, las asociaciones puerto ↔ institución y las clases IMO, con la superficie de lectura de consumidores.
   description: |
+    0.13.0 (INCOMPATIBLE, D-098 y G-776 de organizacion-mdm): el tipo de operación deja de suponer Perú. Se retira sunatCode
+    del tipo, de sus cuerpos y de IC-01 (enviarlo es 400 validation.field_not_allowed) y entra customsCode, el código del
+    trámite en la aduana del país de su régimen. El valor no cambia, solo el nombre: el país lo da regime.countryCode.
+
     Documento máquina del contrato `API-MDM-005` 0.7.0 (Borrador): tipo de operación (OT-01 a OT-06), régimen (RG-01 a
     RG-06), tipo, tamaño y tecnología de contenedor (CT, CZ y CX 01 a 06), asociaciones puerto ↔ institución portuaria
     (PI-01 a PI-07), categorías IMO (DG-01 a DG-05), IMO (DD-01 a DD-06), importación de clases IMO en Excel (DI-01 a
@@ -193,7 +197,7 @@ paths:
     put:
       tags: [OperationTypes]
       operationId: updateOperationType
-      summary: OT-04 Cambia name, regimeCode, sunatCode, validFrom y validTo
+      summary: OT-04 Cambia name, regimeCode, customsCode, validFrom y validTo
       description: |
         Se admite también desactivado. A un tipo inactivo se le asigna cualquier régimen del catálogo, también uno inactivo
         (D-1062). Un tipo activo conserva su régimen aunque se haya desactivado (conservarlo no es elegirlo), pero elegirle otro
@@ -2391,9 +2395,9 @@ components:
     Status:
       type: string
       enum: [Active, Inactive]
-    SunatCode:
+    CustomsCode:
       type: [string, 'null']
-      description: Opcional y no verificado contra la tabla oficial (0292-D3.3, G-1020). Se recorta y pasa a mayúsculas; ^[A-Z0-9]{1,10}$.
+      description: 0.13.0. Código del trámite en la aduana del país del régimen (en Perú, la destinación de la DAM). Opcional y no verificado contra la tabla oficial (0292-D3.3, G-1020). Se recorta y pasa a mayúsculas; ^[A-Z0-9]{1,10}$.
       maxLength: 10
     Actor:
       type: string
@@ -2538,7 +2542,7 @@ components:
         - $ref: '#/components/schemas/Audit'
         - $ref: '#/components/schemas/Validation'
         - type: object
-          required: [code, mdmReferenceId, name, regimeCode, sunatCode, validFrom, validTo, status, deactivationReason, version]
+          required: [code, mdmReferenceId, name, regimeCode, customsCode, validFrom, validTo, status, deactivationReason, version]
           properties:
             code: { $ref: '#/components/schemas/StoredCode' }
             mdmReferenceId: { type: string, format: uuid, description: 'MDMReferenceId determinista del tipo de operación (UUID v5 del código sobre 4f3c9a5e-1d2b-4b7a-9c61-6d6d0a000004, organizacion_arch#ADR-0305 D3; 0.15.0 §3.1): su única identidad en MDM. EXPO → e706ddc8-0d61-5ae4-a677-2fbd62ef4163.' }
@@ -2547,7 +2551,7 @@ components:
               type: [string, 'null']
               maxLength: 20
               description: null solo en un sembrado con el régimen por decidir (TRANSPORTE y DISTRIBUCION, G-1020).
-            sunatCode: { $ref: '#/components/schemas/SunatCode' }
+            customsCode: { $ref: '#/components/schemas/CustomsCode' }
             validFrom: { type: [string, 'null'], format: date }
             validTo: { type: [string, 'null'], format: date }
             status: { $ref: '#/components/schemas/Status' }
@@ -2574,13 +2578,13 @@ components:
           description: Obligatorio; normalizado debe ser el de la ruta (422 logistics.code_immutable).
         name: { $ref: '#/components/schemas/Name' }
         regimeCode: { type: string, minLength: 1, maxLength: 20 }
-        sunatCode: { $ref: '#/components/schemas/SunatCode' }
+        customsCode: { $ref: '#/components/schemas/CustomsCode' }
         validFrom: { type: [string, 'null'], format: date }
         validTo: { type: [string, 'null'], format: date, description: '≥ validFrom (400 validation.valid_to_before_valid_from).' }
         active:
           type: boolean
           description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos en una sola transacción, con un solo ETag; si una regla lo impide (409 logistics.regime_inactive, 409 logistics.regime_has_active_types, 403 auth.forbidden al validar un sembrado sin logistics.approve) no se guarda nada. Ausente, no cambia el estado.'
-      example: { code: EXPO, name: Exportación, regimeCode: EXPORT, sunatCode: null, validFrom: '2026-11-01', validTo: null }
+      example: { code: EXPO, name: Exportación, regimeCode: EXPORT, customsCode: null, validFrom: '2026-11-01', validTo: null }
     CreateOperationTypeRequest:
       type: object
       required: [code, name, regimeCode]
@@ -2589,13 +2593,13 @@ components:
         code: { $ref: '#/components/schemas/LogisticsCode' }
         name: { $ref: '#/components/schemas/Name' }
         regimeCode: { type: string, minLength: 1, maxLength: 20 }
-        sunatCode: { $ref: '#/components/schemas/SunatCode' }
+        customsCode: { $ref: '#/components/schemas/CustomsCode' }
         validFrom: { type: [string, 'null'], format: date }
         validTo: { type: [string, 'null'], format: date }
         active:
           type: boolean
           description: 'Estado deseado (0.12.0, D-1062). Se aplica con los datos en una sola transacción, con un solo ETag; si una regla lo impide (409 logistics.regime_inactive, 409 logistics.regime_has_active_types, 403 auth.forbidden al validar un sembrado sin logistics.approve) no se guarda nada. Ausente, no cambia el estado.'
-      example: { code: EXPO, name: Exportación, regimeCode: EXPORT, sunatCode: null, validFrom: '2026-11-01', validTo: null }
+      example: { code: EXPO, name: Exportación, regimeCode: EXPORT, customsCode: null, validFrom: '2026-11-01', validTo: null }
 
     OperationRegime:
       allOf:
@@ -2677,7 +2681,7 @@ components:
         countryCode: { $ref: '#/components/schemas/CountryCode' }
     OperationTypeCatalogItem:
       type: object
-      required: [code, mdmReferenceId, name, regime, sunatCode, status, validFrom, validTo]
+      required: [code, mdmReferenceId, name, regime, customsCode, status, validFrom, validTo]
       properties:
         code: { $ref: '#/components/schemas/StoredCode' }
         mdmReferenceId: { type: string, format: uuid, description: 'MDMReferenceId determinista del tipo de operación (UUID v5 del código sobre 4f3c9a5e-1d2b-4b7a-9c61-6d6d0a000004, organizacion_arch#ADR-0305 D3; 0.15.0 §3.1): su única identidad en MDM. EXPO → e706ddc8-0d61-5ae4-a677-2fbd62ef4163.' }
@@ -2687,7 +2691,7 @@ components:
           oneOf:
             - { $ref: '#/components/schemas/RegimeRef' }
             - { type: 'null' }
-        sunatCode: { $ref: '#/components/schemas/SunatCode' }
+        customsCode: { $ref: '#/components/schemas/CustomsCode' }
         status: { $ref: '#/components/schemas/Status' }
         validFrom: { type: [string, 'null'], format: date }
         validTo: { type: [string, 'null'], format: date }

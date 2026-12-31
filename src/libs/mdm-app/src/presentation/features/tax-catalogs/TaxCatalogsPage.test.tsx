@@ -49,10 +49,10 @@ async function openRowAction(user: User, name: string, action: string) {
   await user.click(await screen.findByRole('menuitem', { name: action }));
 }
 
-describe('Afectaciones IGV (UI-MDM-003 §7)', () => {
+describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
   it('abre vacía y sin consultar; el chip «País» consulta y muestra código, nombre, código oficial y estado', async () => {
     let calls = 0;
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones IGV', {
+    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias', {
       decorateGateway: (base) =>
         overrideGateway(base, {
           listTaxAffectationTypes: (...args) => {
@@ -81,7 +81,7 @@ describe('Afectaciones IGV (UI-MDM-003 §7)', () => {
   });
 
   it('alta: el país como prefijo, el código repetido en su campo y nace «Sin activar» con «Activar»', async () => {
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones IGV');
+    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias');
     await search(user);
     await user.click(screen.getByRole('button', { name: 'Nuevo tipo de afectación' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuevo tipo de afectación' });
@@ -100,7 +100,7 @@ describe('Afectaciones IGV (UI-MDM-003 §7)', () => {
   });
 
   it('desactivar avisa que los servicios lo conservan y pasa a «Inactivo» (solo se ve con «Incluir inactivos»)', async () => {
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones IGV');
+    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias');
     await search(user);
     await openRowAction(user, 'Gravado - Operación Onerosa', 'Desactivar');
     const dialog = await screen.findByRole('dialog', { name: '¿Desactivar Gravado - Operación Onerosa?' });
@@ -113,7 +113,7 @@ describe('Afectaciones IGV (UI-MDM-003 §7)', () => {
   });
 
   it('el código de la fila abre su hoja de edición y, al cerrarla, el foco vuelve al código', async () => {
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones IGV');
+    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias');
     await choosePeru(user);
     const code = await screen.findByRole('button', { name: 'PE-10' });
     await user.click(code);
@@ -124,7 +124,7 @@ describe('Afectaciones IGV (UI-MDM-003 §7)', () => {
 
   it('si otra persona lo cambió, 412 con «Recargar y revisar»', async () => {
     const store = new MdmMockStore();
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones IGV', { store });
+    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias', { store });
     await search(user);
     const pe10 = store.taxAffectationTypes.get('PE-10');
     if (pe10 === undefined) throw new Error('Falta la semilla');
@@ -140,7 +140,7 @@ describe('Afectaciones IGV (UI-MDM-003 §7)', () => {
   it('sin service.approve no está en el riel y la dirección explica por qué', async () => {
     renderMdm({ role: 'ANALISTA_DATOS_MAESTROS', path: '/mdm/afectaciones-igv' });
     expect(await screen.findByText(/requiere el permiso de aprobar servicios/)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Afectaciones IGV' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Afectaciones tributarias' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Buscar' })).not.toBeInTheDocument();
   });
 });

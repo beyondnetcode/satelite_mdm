@@ -157,6 +157,22 @@ describe('P-MDM-01 Socios de negocio', () => {
     expect(await screen.findByText(IDLE)).toBeInTheDocument();
   });
 
+  it.each([
+    ['CL', 'CL-RUT'],
+    ['PE', 'PE-RUC'],
+  ])('opciones de búsqueda: el identificador nace en el país del tenant (%s) y su esquema fiscal, también al restablecer (G-776)', async (countryCode, scheme) => {
+    const { user } = renderMdm({ tenantRegion: { countryCode } });
+    await screen.findByText(IDLE);
+    await user.click(screen.getByRole('button', { name: 'Opciones de búsqueda' }));
+    const dialog = screen.getByRole('dialog', { name: 'Opciones de búsqueda' });
+    const country = within(dialog).getByRole('combobox', { name: 'País' });
+    await waitFor(() => expect(country).toHaveValue(countryCode));
+    expect(within(dialog).getByRole('combobox', { name: 'Esquema' })).toHaveValue(scheme);
+    await user.selectOptions(country, countryCode === 'CL' ? 'PE' : 'CL');
+    await user.click(within(dialog).getByRole('button', { name: 'Restablecer' }));
+    expect(country).toHaveValue(countryCode);
+  });
+
   it('opciones de búsqueda: la unidad de negocio (PROP-MDM-006 §9.3) lista las empresas del grupo que la operan hoy', async () => {
     const calls = vi.fn();
     const { user } = renderMdm({ decorateGateway: spyListParties(calls) });

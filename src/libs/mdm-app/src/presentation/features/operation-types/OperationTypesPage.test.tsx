@@ -66,9 +66,9 @@ async function openRowAction(user: User, label: string, action: string) {
 }
 
 describe('P-CEX-01 Tipos de operación: consulta (US-CEX-001)', () => {
-  it('carga al abrir con régimen (nombre · eje), código SUNAT, vigencia y estado; lo sembrado está pendiente de validar', async () => {
+  it('carga al abrir con régimen (nombre · eje), código aduanero, vigencia y estado; lo sembrado está pendiente de validar', async () => {
     await openTypes();
-    expect(within(table(/^Tipos de operación,/)).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'Régimen', 'Código SUNAT', 'Vigencia', 'Estado', 'Acciones']);
+    expect(within(table(/^Tipos de operación,/)).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'Régimen', 'Código aduanero', 'Vigencia', 'Estado', 'Acciones']);
     expect(screen.getByText('8 tipos de operación')).toBeInTheDocument();
     const expo = rowOf('EXPO');
     expect(within(expo).getByText('Exportación · Aduanero')).toBeInTheDocument();
@@ -378,7 +378,7 @@ describe('D-1062: la relación régimen ↔ tipo se ve y se asigna', () => {
     await user.click(screen.getByRole('button', { name: 'Mostrar u ocultar columnas' }));
     const menu = screen.getByRole('menu', { name: 'Columnas' });
     expect(within(menu).getByRole('menuitemcheckbox', { name: /Régimen/ })).toHaveAttribute('aria-disabled', 'true');
-    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Código SUNAT' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(within(menu).getByRole('menuitemcheckbox', { name: 'Código aduanero' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('asigna un régimen inactivo a un tipo por decidir; con «Activo» encendido avisa y enlaza a «Regímenes»', async () => {
