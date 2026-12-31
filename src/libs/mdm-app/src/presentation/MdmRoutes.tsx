@@ -1,5 +1,6 @@
-import { lazy } from 'react';
+import { lazy, use, useEffect } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation, useParams } from 'react-router';
+import { MdmLegacyAddressContext } from '../application/legacy-address-report.ts';
 import { useInPartyApiArea, useServesTenants } from '../application/party-api.ts';
 import { useMdmSession } from '../application/session-context.ts';
 import { NoAccess } from './common/NoAccess.tsx';
@@ -109,10 +110,15 @@ function TenantScreen() {
   return useInPartyApiArea() ? <SuiteTenantPage /> : <NotFound message={ROUTES_TEXTS.notFound} />;
 }
 
-/** Las direcciones anteriores, en español (D-103): los enlaces guardados y los de otros sistemas siguen llegando, con su consulta. */
-function LegacyAddressRedirect() {
-  const { pathname, search, hash } = useLocation();
+/** Las direcciones anteriores, en español (D-103): los enlaces guardados y los de otros sistemas siguen llegando, con su consulta. Cada uso se avisa, para retirarlas cuando no quede ninguno (D-105). */
+function LegacyAddressRedirect({ area }: { readonly area: string }) {
+  const { pathname, search, hash, key } = useLocation();
+  const report = use(MdmLegacyAddressContext);
   const current = currentAddress({ pathname, search });
+  const redirects = current !== null;
+  useEffect(() => {
+    if (redirects) report(area);
+  }, [report, redirects, area, key]);
   return current === null ? <NotFound message={ROUTES_TEXTS.notFound} /> : <Navigate to={{ ...current, hash }} replace />;
 }
 
@@ -141,7 +147,7 @@ export function MdmRoutes() {
     <Routes>
       <Route index element={<MdmHome />} />
       {LEGACY_AREAS.map((area) => (
-        <Route key={area} path={`${area}/*`} element={<LegacyAddressRedirect />} />
+        <Route key={area} path={`${area}/*`} element={<LegacyAddressRedirect area={area} />} />
       ))}
       <Route element={<AreaGuard />}>
         {/* Socios de negocio, sus catálogos, sitios, puertos, Geografía y lo regional de cada país: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079, D-102). */}

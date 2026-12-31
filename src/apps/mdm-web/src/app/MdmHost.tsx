@@ -1,5 +1,6 @@
 import {
   MdmGrantedScopesContext,
+  MdmLegacyAddressContext,
   MdmPartyApiContext,
   MdmTenantAdminContext,
   MdmTenantRegionContext,
@@ -34,7 +35,10 @@ import { useTenantBranding } from "../studio/useTenantBranding.ts";
 import { useTenantRegion } from "../studio/useTenantRegion.ts";
 import { useTenantType } from "../studio/useTenantType.ts";
 import { useTenantConfiguration } from "../studio/useTenantConfiguration.ts";
-import { GATEWAY_SESSION_ENABLED } from "../session/gateway-session.ts";
+import {
+  GATEWAY_SESSION_ENABLED,
+  reportLegacyAddress,
+} from "../session/gateway-session.ts";
 import { mdmGrantedProfile, withCurrentProfile } from "../session/mdm-session.ts";
 import { useSession } from "../session/SessionContext.tsx";
 import { volverALaSuite } from "../session/salida-al-lanzador.ts";
@@ -219,7 +223,9 @@ export function MdmHost({ session, search, system, entryRole }: MdmHostProps) {
               <MdmPartyApiContext value={GATEWAY_SESSION_ENABLED}>
                 <MdmTenantAdminContext value={tenantAdminUrl}>
                   <MdmTenantTypeContext value={tenantType}>
-                    <Entry key={context.currentProfile.profileId} context={context} />
+                    <MdmLegacyAddressContext value={reportLegacyAddress}>
+                      <Entry key={context.currentProfile.profileId} context={context} />
+                    </MdmLegacyAddressContext>
                   </MdmTenantTypeContext>
                 </MdmTenantAdminContext>
               </MdmPartyApiContext>
