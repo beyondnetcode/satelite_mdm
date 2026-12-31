@@ -234,7 +234,7 @@ export function DateField({
           ref={inputRef}
           inputMode="numeric"
           autoComplete="off"
-          placeholder="dd/mm/aaaa"
+          placeholder={UI_TEXTS.date.placeholder}
           aria-required={required}
           aria-invalid={hasError ? true : undefined}
           aria-describedby={hasError || help !== undefined ? supportingTextId : undefined}

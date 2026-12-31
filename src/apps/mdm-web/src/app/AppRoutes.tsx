@@ -95,10 +95,8 @@ function HomeRedirect() {
 function AccessUnavailable() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
-      <h1 className="text-headline-medium">Acceso no disponible</h1>
-      <p className="text-body-medium text-on-surface-variant">
-        Este despliegue de MDM aún no tiene inicio de sesión: llegará con la identidad de la suite (UMS).
-      </p>
+      <h1 className="text-headline-medium">{ACCESS_ROUTE_TEXTS.noSignInTitle}</h1>
+      <p className="text-body-medium text-on-surface-variant">{ACCESS_ROUTE_TEXTS.noSignInText}</p>
     </main>
   );
 }

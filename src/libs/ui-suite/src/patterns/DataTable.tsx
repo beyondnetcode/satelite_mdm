@@ -5,6 +5,7 @@ import { formatDateTime } from '../format.ts';
 import { Icon } from '../Icon.tsx';
 import { joinClasses } from '../join-classes.ts';
 import { TABLE_STYLES } from '../table-styles.ts';
+import { UI_TEXTS } from '../ui-texts.ts';
 
 export type SortDirection = 'asc' | 'desc';
 
@@ -138,7 +139,7 @@ export function EmptyCell() {
       <span aria-hidden="true" className="text-on-surface-variant">
         —
       </span>
-      <span className="sr-only">Sin dato</span>
+      <span className="sr-only">{UI_TEXTS.noValue}</span>
     </>
   );
 }
