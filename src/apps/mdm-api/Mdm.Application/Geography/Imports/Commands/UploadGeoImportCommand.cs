@@ -25,8 +25,6 @@ public sealed record UploadGeoImportCommand(string FileName, byte[] Content, Imp
 internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports, IUnitOfWork unitOfWork, RequestAudit audit)
     : ICommandHandler<UploadGeoImportCommand, ImportAcceptedDto>
 {
-    private const int MaxSourceCode = 20;
-    private const int MaxSourceVersion = 50;
     private const int MaxFileName = 260;
 
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
@@ -64,8 +62,8 @@ internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports
         (bool Invalid, string Error)[] rules =
         [
             (request.Content.Length == 0 || request.FileName.Length is 0 or > MaxFileName, GeoImportValidation.FileRequired),
-            (string.IsNullOrWhiteSpace(source) || source.Length > MaxSourceCode, GeoImportValidation.SourceCodeInvalid),
-            (string.IsNullOrWhiteSpace(version) || version.Trim().Length > MaxSourceVersion, GeoImportValidation.SourceVersionInvalid),
+            (string.IsNullOrWhiteSpace(source) || source.Length > SourceReference.MaxCode, GeoImportValidation.SourceCodeInvalid),
+            (string.IsNullOrWhiteSpace(version) || version.Trim().Length > SourceReference.MaxVersion, GeoImportValidation.SourceVersionInvalid),
             (cutoff is null, GeoImportValidation.CutoffDateInvalid),
             (GeographyLiterals.Find<ImportFormat>(format) is null, GeoImportValidation.FormatInvalid),
             (country is not null && CountryCode.Find(country) is null, PartyErrors.Validation.CountryCodeInvalid),

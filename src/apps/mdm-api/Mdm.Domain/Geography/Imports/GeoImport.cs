@@ -33,21 +33,29 @@ public sealed record GeoImportState(Guid Id, ImportStatus Status, string Uploade
 /// Ciclo de un lote de importación (ADR-MDM-002): nada llega al catálogo sin que alguien distinto de quien subió el archivo lo apruebe
 /// con todo lo que exige decisión ya decidido. Las diferencias son miles y se guardan aparte; aquí solo vive cuántas faltan.
 /// </summary>
-public sealed class GeoImport
+public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
 {
     private GeoImport(GeoImportState state)
+        : base(GeoImportProps.From(state))
     {
-        State = state;
+        SetId(state.Id.ToString());
+        Version = state.Version;
         PersistedVersion = state.Version;
     }
 
-    public GeoImportState State { get; private set; }
+    /// <summary>Lo que se guarda.</summary>
+    public GeoImportState State => new(Props.Id, Props.Status, Props.UploadedBy.GetValue(), Version)
+    {
+        PendingDecisions = Props.PendingDecisions,
+        Resolution = Props.Verdict?.GetValue(),
+    };
 
-    public Guid Id => State.Id;
+    public Guid ImportId => Props.Id;
 
-    public ImportStatus Status => State.Status;
+    public ImportStatus Status => Props.Status;
 
-    public long Version => State.Version;
+    /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>. Es su <c>ETag</c>.</summary>
+    public new long Version { get; private set; }
 
     /// <summary>La versión con la que se leyó: la que debe seguir en la base al guardar.</summary>
     public long PersistedVersion { get; }
@@ -66,7 +74,7 @@ public sealed class GeoImport
             return Result.Failure(error);
         }
 
-        Change(State with { PendingDecisions = State.PendingDecisions - resolved });
+        Change(Props with { PendingDecisions = Props.PendingDecisions - resolved });
         return Result.Success();
     }
 
@@ -74,38 +82,42 @@ public sealed class GeoImport
     public string? CheckResolver(ActorId actor)
     {
         ArgumentNullException.ThrowIfNull(actor);
-        return CheckCycle() ?? (State.UploadedBy == actor.GetValue() ? GeoImportErrors.SameActor : null);
+        return CheckCycle() ?? (Props.UploadedBy.GetValue() == actor.GetValue() ? GeoImportErrors.SameActor : null);
     }
 
     /// <summary>Aprueba. <paramref name="isStale"/>: algún lugar cambió desde que se calcularon las diferencias.</summary>
     public Result Approve(ImportResolution resolution, bool isStale)
     {
         ArgumentNullException.ThrowIfNull(resolution);
-        var error = CheckResolver(ActorId.Create(resolution.DecidedBy)) ?? CheckReview(isStale);
+        var verdict = ImportVerdict.Create(resolution);
+        var error = verdict.FirstErrorCode() ?? CheckResolver(ActorId.Create(resolution.DecidedBy)) ?? CheckReview(isStale);
         if (error is not null)
         {
             return Result.Failure(error);
         }
 
-        Change(State with { Status = ImportStatus.Approved, Resolution = resolution });
+        Change(Props with { Status = ImportStatus.Approved, Verdict = verdict });
         return Result.Success();
     }
 
+    /// <summary>Rechaza, siempre con motivo.</summary>
     public Result Reject(ImportResolution resolution)
     {
         ArgumentNullException.ThrowIfNull(resolution);
-        if (CheckResolver(ActorId.Create(resolution.DecidedBy)) is { } error)
+        var verdict = ImportVerdict.Create(resolution);
+        var invalid = verdict.FirstErrorCode() ?? ReviewForm.CheckGiven(resolution.Reason);
+        if ((invalid ?? CheckResolver(ActorId.Create(resolution.DecidedBy))) is { } error)
         {
             return Result.Failure(error);
         }
 
-        Change(State with { Status = ImportStatus.Rejected, Resolution = resolution });
+        Change(Props with { Status = ImportStatus.Rejected, Verdict = verdict });
         return Result.Success();
     }
 
     private string? CheckReview(bool isStale)
     {
-        if (State.PendingDecisions > 0)
+        if (Props.PendingDecisions > 0)
         {
             return GeoImportErrors.NotReviewed;
         }
@@ -115,13 +127,18 @@ public sealed class GeoImport
 
     private string? CheckCycle()
     {
-        if (State.Status.IsDecided)
+        if (Status.IsDecided)
         {
             return GeoImportErrors.AlreadyDecided;
         }
 
-        return Equals(State.Status, ImportStatus.ReadyForReview) ? null : GeoImportErrors.NotReady;
+        return Equals(Status, ImportStatus.ReadyForReview) ? null : GeoImportErrors.NotReady;
     }
 
-    private void Change(GeoImportState next) => State = next with { Version = State.Version + 1 };
+    private void Change(GeoImportProps next)
+    {
+        SetProps(next);
+        Version++;
+        TrackingState.MarkAsDirty();
+    }
 }

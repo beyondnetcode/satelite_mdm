@@ -54,7 +54,7 @@ public sealed record PlaceNamesState(Guid PlaceId, PlaceType Type, PlaceStatus S
 /// Los nombres de un lugar: el oficial se corrige y los demás se añaden y se vencen. Ninguno se borra. Un nombre que cambia por ley no pasa
 /// por aquí, sino por una sucesión.
 /// </summary>
-public sealed partial class PlaceNames
+public sealed partial class PlaceNames : AggregateRoot<PlaceNames, PlaceNamesProps>
 {
     public const int MaxLength = 200;
 
@@ -65,14 +65,18 @@ public sealed partial class PlaceNames
         [PlaceNameKind.Alternative, PlaceNameKind.InternationalTrade, PlaceNameKind.Transliterated, PlaceNameKind.Short];
 
     private PlaceNames(PlaceNamesState state)
+        : base(PlaceNamesProps.From(state))
     {
-        State = state;
+        SetId(state.PlaceId.ToString());
+        Version = state.Version;
         PersistedVersion = state.Version;
     }
 
-    public PlaceNamesState State { get; private set; }
+    /// <summary>Lo que se guarda.</summary>
+    public PlaceNamesState State => new(Props.PlaceId, Props.Type, Props.Status, Version) { OfficialName = Props.OfficialName, Names = Props.Names };
 
-    public long Version => State.Version;
+    /// <summary>Oculta la de la shell, que es <c>int</c>: la columna es <c>bigint</c>. Es su <c>ETag</c>.</summary>
+    public new long Version { get; private set; }
 
     /// <summary>La versión con la que se leyó: la que debe seguir en la base al guardar.</summary>
     public long PersistedVersion { get; }
@@ -98,13 +102,13 @@ public sealed partial class PlaceNames
     public Result Correct(string languageCode, string name, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (CheckWritable(PlaceType.AdministrativeDivision, PlaceType.Locality) is { } error)
+        if ((CheckLanguage(languageCode) ?? CheckName(name) ?? CheckWritable(PlaceType.AdministrativeDivision, PlaceType.Locality)) is { } error)
         {
             return Result.Failure(error);
         }
 
         var text = name.Trim();
-        var open = State.Names.FirstOrDefault(n => n.IsOpen && n.Kind == PlaceNameKind.Official && n.LanguageCode == languageCode);
+        var open = FindOfficial(n => n.LanguageCode == languageCode);
         if (open is null)
         {
             return Result.Failure(PlaceNameErrors.OfficialNotInLanguage);
@@ -115,11 +119,11 @@ public sealed partial class PlaceNames
             return Result.Success();
         }
 
-        var isMain = open.Name == State.OfficialName;
-        Change(State with
+        var isMain = open.Name == Props.OfficialName;
+        Change(Props with
         {
-            OfficialName = isMain ? text : State.OfficialName,
-            Names = [.. State.Names.Where(n => n.Id != open.Id), .. Succeed(open, text, today)],
+            OfficialName = isMain ? text : Props.OfficialName,
+            Names = [.. Props.Names.Where(n => n.Id != open.Id), .. Succeed(open, text, today)],
         });
         return Result.Success();
     }
@@ -128,40 +132,39 @@ public sealed partial class PlaceNames
     public Result Rename(string name, DateOnly from)
     {
         ArgumentNullException.ThrowIfNull(name);
-        if (CheckWritable() is { } error)
+        if ((CheckName(name) ?? CheckWritable()) is { } error)
         {
             return Result.Failure(error);
         }
 
-        var open = State.Names.FirstOrDefault(n => n.IsOpen && n.Kind == PlaceNameKind.Official && n.Name == State.OfficialName);
+        var open = FindOfficial(n => n.Name == Props.OfficialName);
         if (open is null)
         {
             return Result.Failure(PlaceNameErrors.OfficialNotInLanguage);
         }
 
-        Change(State with { OfficialName = name, Names = [.. State.Names.Where(n => n.Id != open.Id), .. Succeed(open, name, from)] });
+        Change(Props with { OfficialName = name, Names = [.. Props.Names.Where(n => n.Id != open.Id), .. Succeed(open, name, from)] });
         return Result.Success();
     }
 
     public Result Add(PlaceNameEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        if (CheckWritable() is { } error)
+        if ((AdditionalName.Create(entry).FirstErrorCode() ?? CheckWritable()) is { } error)
         {
             return Result.Failure(error);
         }
 
-        var normalized = GeographyText.NormalizeName(entry.Name);
-        if (State.Names.Any(n => n.IsOpen && n.Kind == entry.Kind && n.LanguageCode == entry.LanguageCode && GeographyText.NormalizeName(n.Name) == normalized))
+        if (HasOpen(entry))
         {
             return Result.Failure(PlaceNameErrors.Duplicate);
         }
 
         // Un solo preferido por idioma entre los que no son el oficial.
         var others = entry.IsPreferred
-            ? State.Names.Select(n => n.IsPreferred && n.Kind != PlaceNameKind.Official && n.LanguageCode == entry.LanguageCode ? n with { IsPreferred = false } : n)
-            : State.Names;
-        Change(State with { Names = [.. others, entry] });
+            ? Props.Names.Select(n => n.IsPreferred && n.Kind != PlaceNameKind.Official && n.LanguageCode == entry.LanguageCode ? n with { IsPreferred = false } : n)
+            : Props.Names;
+        Change(Props with { Names = [.. others, entry] });
         return Result.Success();
     }
 
@@ -172,13 +175,13 @@ public sealed partial class PlaceNames
             return Result.Failure(error);
         }
 
-        var entry = State.Names.FirstOrDefault(n => n.Id == nameId);
+        var entry = Props.Names.FirstOrDefault(n => n.Id == nameId);
         if (CheckExpirable(entry, validTo) is { } reason)
         {
             return Result.Failure(reason);
         }
 
-        Change(State with { Names = [.. State.Names.Select(n => n.Id == nameId ? n with { ValidTo = validTo } : n)] });
+        Change(Props with { Names = [.. Props.Names.Select(n => n.Id == nameId ? n with { ValidTo = validTo } : n)] });
         return Result.Success();
     }
 
@@ -217,17 +220,33 @@ public sealed partial class PlaceNames
         return validTo < entry.ValidFrom ? PlaceNameErrors.ValidToInvalid : null;
     }
 
+    /// <summary>El nombre oficial vigente que cumple la condición.</summary>
+    private PlaceNameEntry? FindOfficial(Func<PlaceNameEntry, bool> condition) =>
+        Props.Names.FirstOrDefault(n => n.IsOpen && n.Kind == PlaceNameKind.Official && condition(n));
+
+    /// <summary>¿Hay ya uno vigente igual, sin mirar tildes ni mayúsculas, de su clase y en su idioma?</summary>
+    private bool HasOpen(PlaceNameEntry entry)
+    {
+        var normalized = GeographyText.NormalizeName(entry.Name);
+        return Props.Names.Any(n => n.IsOpen && n.Kind == entry.Kind && n.LanguageCode == entry.LanguageCode && GeographyText.NormalizeName(n.Name) == normalized);
+    }
+
     private string? CheckWritable(params PlaceType[] types)
     {
-        if (types.Length > 0 && !types.Contains(State.Type))
+        if (types.Length > 0 && !types.Contains(Props.Type))
         {
             return PlaceNameErrors.PlaceTypeNotSupported;
         }
 
-        return State.Status == PlaceStatus.Historical ? DomainErrors.Geography.PlaceHistorical : null;
+        return Props.Status == PlaceStatus.Historical ? DomainErrors.Geography.PlaceHistorical : null;
     }
 
-    private void Change(PlaceNamesState next) => State = next with { Version = State.Version + 1 };
+    private void Change(PlaceNamesProps next)
+    {
+        SetProps(next);
+        Version++;
+        TrackingState.MarkAsDirty();
+    }
 
     [GeneratedRegex("^[a-z]{2,3}(-[A-Z]{2})?\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
     private static partial Regex Language();

@@ -86,7 +86,7 @@ internal sealed class SuccessionRepository(MdmDbContext dbContext) : ISuccession
     public async Task UpdateAsync(Succession succession, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(succession);
-        var row = await FindAsync(succession.Id, ct).ConfigureAwait(false) ?? throw new ConcurrencyConflictException("La sucesión ya no existe en el maestro.");
+        var row = await FindAsync(succession.SuccessionId, ct).ConfigureAwait(false) ?? throw new ConcurrencyConflictException("La sucesión ya no existe en el maestro.");
         Apply(row, succession.State);
         dbContext.Entry(row).Property(s => s.Version).OriginalValue = succession.PersistedVersion;
     }

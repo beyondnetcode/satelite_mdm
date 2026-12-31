@@ -3,6 +3,7 @@ namespace Mdm.Application.Geography;
 using Mdm.Application.Common;
 using Mdm.Application.Organization;
 using Mdm.Application.Organization.Abstractions;
+using Mdm.Domain.Geography;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 
@@ -18,8 +19,6 @@ public interface ISourceCatalog
 /// <summary>Lo común de toda escritura de Geografía: quién la hace, cuándo y su asiento, en la misma transacción que el cambio.</summary>
 internal sealed class GeographyWriter(IUnitOfWork unitOfWork, RequestAudit audit, TimeProvider clock)
 {
-    public const int MaxReason = 500;
-
     /// <summary>Al milisegundo, como lo guarda la columna.</summary>
     public DateTimeOffset Now
     {
@@ -46,5 +45,5 @@ internal sealed class GeographyWriter(IUnitOfWork unitOfWork, RequestAudit audit
     /// <summary>Sin espacios sobrantes; en blanco es no darlo.</summary>
     public static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-    public static string? CheckReason(string? reason) => Clean(reason)?.Length > MaxReason ? DomainErrors.Validation.ReasonTooLong : null;
+    public static string? CheckReason(string? reason) => Clean(reason)?.Length > ReviewReason.MaxLength ? DomainErrors.Validation.ReasonTooLong : null;
 }

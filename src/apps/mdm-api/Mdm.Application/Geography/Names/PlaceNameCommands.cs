@@ -108,8 +108,6 @@ internal sealed class CorrectOfficialNameCommandHandler(PlaceNameWriter writer) 
 
 internal sealed class AddPlaceNameCommandHandler(PlaceNameWriter writer, ISourceCatalog sources) : ICommandHandler<AddPlaceNameCommand, GeographyWritten>
 {
-    private const int MaxSourceVersion = 50;
-
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(AddPlaceNameCommand request, CancellationToken cancellationToken)
     {
@@ -140,7 +138,7 @@ internal sealed class AddPlaceNameCommandHandler(PlaceNameWriter writer, ISource
         PlaceNames.CheckName(input.Name) ?? PlaceNames.CheckLanguage(input.LanguageCode)
         ?? (kind is null ? PlaceNameErrors.KindInvalid : null)
         ?? (string.IsNullOrWhiteSpace(input.SourceCode) ? GeoImportValidation.SourceCodeInvalid : null)
-        ?? (GeographyWriter.Clean(input.SourceVersion)?.Length > MaxSourceVersion ? GeoImportValidation.SourceVersionInvalid : null);
+        ?? (GeographyWriter.Clean(input.SourceVersion)?.Length > SourceReference.MaxVersion ? GeoImportValidation.SourceVersionInvalid : null);
 }
 
 internal sealed class ExpirePlaceNameCommandHandler(PlaceNameWriter writer) : ICommandHandler<ExpirePlaceNameCommand, GeographyWritten>

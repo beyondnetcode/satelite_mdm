@@ -10,6 +10,7 @@ using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Parties.Queries;
 using Mdm.Application.Reference.DTOs;
+using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Kernel;
@@ -163,8 +164,6 @@ internal sealed class GetPostalZoneQueryHandler(IPostalZoneReadStore store, Time
 internal sealed class RegisterPostalZoneCommandHandler(IPostalZoneRepository zones, ISourceCatalog sources, GeographyWriter writer)
     : ICommandHandler<RegisterPostalZoneCommand, GeographyWritten>
 {
-    private const int MaxSourceVersion = 50;
-
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(RegisterPostalZoneCommand request, CancellationToken cancellationToken)
     {
@@ -208,7 +207,7 @@ internal sealed class RegisterPostalZoneCommandHandler(IPostalZoneRepository zon
             (code is null, PostalZoneErrors.CodeInvalid),
             (!PostalZone.AreValid(r.PlaceIds), PostalZoneErrors.PlacesInvalid),
             (string.IsNullOrWhiteSpace(r.SourceCode), GeoImportValidation.SourceCodeInvalid),
-            (GeographyWriter.Clean(r.SourceVersion)?.Length > MaxSourceVersion, GeoImportValidation.SourceVersionInvalid),
+            (GeographyWriter.Clean(r.SourceVersion)?.Length > SourceReference.MaxVersion, GeoImportValidation.SourceVersionInvalid),
         ];
         return Array.Find(rules, x => x.Invalid).Error;
     }

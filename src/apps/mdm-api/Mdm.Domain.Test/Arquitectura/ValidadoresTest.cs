@@ -2,19 +2,29 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using BeyondNetCode.Shell.Ddd;
 using FluentAssertions;
+using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Geography.Names;
+using Mdm.Domain.Geography.PostalZones;
+using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 
 namespace Mdm.Domain.Test.Arquitectura;
 
-/// <summary>D-088: en los contextos ya migrados, toda entidad tiene su validador de la shell y todos viven en <c>Validators/</c>.</summary>
+/// <summary>
+/// D-088 y D-089: en los contextos ya migrados, toda raíz hereda de la shell, la que nace en el dominio tiene su validador y todos viven en
+/// <c>Validators/</c>. <c>PlaceNames</c> y <c>GeoImport</c> no nacen en el dominio: solo comprueban lo que les llega.
+/// </summary>
 public sealed class ValidadoresTest
 {
-    private static readonly string[] Migrated = ["Locations", "Parties"];
+    private static readonly string[] Migrated = ["Locations", "Parties", "Geography"];
 
     [Theory]
     [InlineData(typeof(Location))]
     [InlineData(typeof(Party))]
+    [InlineData(typeof(TenantCompany))]
+    [InlineData(typeof(PostalZone))]
+    [InlineData(typeof(Succession))]
     public void Toda_entidad_migrada_tiene_su_validador(Type entity) =>
         entity.GetMethod(nameof(Location.AddValidators), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Should().NotBeNull();
 
@@ -22,7 +32,7 @@ public sealed class ValidadoresTest
     public void Todo_objeto_de_valor_migrado_tiene_su_validador()
     {
         var types = typeof(Party).Assembly.GetTypes()
-            .Where(t => Migrated.Contains(t.Namespace?.Split('.')[^1]) && t.BaseType is { IsGenericType: true } b && b.GetGenericTypeDefinition() == typeof(ValueObject<>))
+            .Where(t => Migrated.Contains(t.Namespace?.Split('.').ElementAtOrDefault(2)) && IsValueObject(t))
             .ToList();
 
         types.Should().NotBeEmpty();
@@ -38,6 +48,30 @@ public sealed class ValidadoresTest
 
         files.Should().NotBeEmpty();
         files.Where(f => Path.GetFileName(Path.GetDirectoryName(f)) != "Validators").Should().BeEmpty();
+    }
+
+    /// <summary>Toda clase del dominio que guarda con qué versión se leyó es una raíz.</summary>
+    [Fact]
+    public void Toda_raiz_hereda_de_la_shell()
+    {
+        var roots = typeof(Party).Assembly.GetTypes().Where(t => t.GetProperty(nameof(Party.PersistedVersion)) is not null).ToList();
+
+        roots.Should().Contain([typeof(TenantCompany), typeof(PostalZone), typeof(PlaceNames), typeof(Succession), typeof(GeoImport)]);
+        roots.Where(t => t.BaseType is not { IsGenericType: true } b || b.GetGenericTypeDefinition() != typeof(AggregateRoot<,>)).Should().BeEmpty();
+    }
+
+    /// <summary>También los de texto, que heredan de <see cref="ValueObject{T}"/> a través de la shell.</summary>
+    private static bool IsValueObject(Type type)
+    {
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(ValueObject<>))
+            {
+                return !type.IsAbstract;
+            }
+        }
+
+        return false;
     }
 
     private static string ThisFile([CallerFilePath] string path = "") => path;

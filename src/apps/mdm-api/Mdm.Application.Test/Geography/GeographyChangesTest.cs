@@ -81,7 +81,7 @@ public sealed class GeographyChangesTest
             succession.Approve(new SuccessionDecision("carla", DateTimeOffset.UtcNow, null), _successions.Object.DescribeAsync(null!, Ct).Result).IsSuccess.Should().BeTrue();
         }
 
-        _successions.Setup(s => s.GetAsync(succession.Id, It.IsAny<CancellationToken>())).ReturnsAsync(succession);
+        _successions.Setup(s => s.GetAsync(succession.SuccessionId, It.IsAny<CancellationToken>())).ReturnsAsync(succession);
         return succession;
     }
 
@@ -127,13 +127,13 @@ public sealed class GeographyChangesTest
         var address = new AffectedAddressDto(Guid.NewGuid(), "Location", A, [B], "Pending") { Code = "ALM-1", Version = 1 };
         _store.Setup(s => s.ListAffectedAsync(It.IsAny<(Guid, AddressReviewStatus?)>(), It.IsAny<StoreSlice<AddressPosition>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new StorePage<AffectedAddressDto, AddressPosition>([address], null));
-        _store.Setup(s => s.CountAffectedAsync(succession.Id, It.IsAny<CancellationToken>())).ReturnsAsync((1, 7));
+        _store.Setup(s => s.CountAffectedAsync(succession.SuccessionId, It.IsAny<CancellationToken>())).ReturnsAsync((1, 7));
         var handler = new ApproveSuccessionCommandHandler(new SuccessionReviewer(_successions.Object, _writer), _successions.Object, _store.Object);
 
-        (await handler.Handle(new ApproveSuccessionCommand(succession.Id, 1, new string('a', 501)), Ct)).Error.Should().Be(DomainErrors.Validation.ReasonTooLong);
-        (await handler.Handle(new ApproveSuccessionCommand(succession.Id, 9, null), Ct)).Error.Should().Be(ApplicationErrors.VersionMismatch);
+        (await handler.Handle(new ApproveSuccessionCommand(succession.SuccessionId, 1, new string('a', 501)), Ct)).Error.Should().Be(DomainErrors.Validation.ReasonTooLong);
+        (await handler.Handle(new ApproveSuccessionCommand(succession.SuccessionId, 9, null), Ct)).Error.Should().Be(ApplicationErrors.VersionMismatch);
         (await handler.Handle(new ApproveSuccessionCommand(Guid.NewGuid(), 1, null), Ct)).Error.Should().Be(SuccessionErrors.NotFound);
-        var approved = (await handler.Handle(new ApproveSuccessionCommand(succession.Id, 1, "Revisado"), Ct)).Value;
+        var approved = (await handler.Handle(new ApproveSuccessionCommand(succession.SuccessionId, 1, "Revisado"), Ct)).Value;
 
         approved.Should().Match<SuccessionApprovalDto>(a => a.TotalCount == 1 && a.OtherTenantsCount == 7 && a.Version == 2 && a.Status == "Approved");
         approved.Affected.Items.Should().Equal(address);
@@ -147,17 +147,17 @@ public sealed class GeographyChangesTest
         var reject = new RejectSuccessionCommandHandler(reviewer);
         var own = Stored("bruno");
 
-        (await reject.Handle(new RejectSuccessionCommand(own.Id, 1, " "), Ct)).Error.Should().Be(GeoImportValidation.ReasonRequired);
-        (await reject.Handle(new RejectSuccessionCommand(own.Id, 1, "No procede"), Ct)).Error.Should().Be(SuccessionErrors.SameActor);
-        (await reject.Handle(new RejectSuccessionCommand(Stored().Id, 1, "No procede"), Ct)).Value.Version.Should().Be(2);
+        (await reject.Handle(new RejectSuccessionCommand(own.SuccessionId, 1, " "), Ct)).Error.Should().Be(GeoImportValidation.ReasonRequired);
+        (await reject.Handle(new RejectSuccessionCommand(own.SuccessionId, 1, "No procede"), Ct)).Error.Should().Be(SuccessionErrors.SameActor);
+        (await reject.Handle(new RejectSuccessionCommand(Stored().SuccessionId, 1, "No procede"), Ct)).Value.Version.Should().Be(2);
 
         var failed = Stored(isApproved: true);
         var participant = failed.State.Participants[0].Id;
         var retry = new RetryParticipantCommandHandler(reviewer);
-        (await retry.Handle(new RetryParticipantCommand(failed.Id, 2, participant), Ct)).Error.Should().Be(SuccessionErrors.ParticipantNotFailed);
+        (await retry.Handle(new RetryParticipantCommand(failed.SuccessionId, 2, participant), Ct)).Error.Should().Be(SuccessionErrors.ParticipantNotFailed);
         failed.MarkFailed(participant, (SuccessionErrors.HasChildren, true), DateTimeOffset.UtcNow);
-        (await retry.Handle(new RetryParticipantCommand(failed.Id, 3, participant) { Reason = "Ya no tiene" }, Ct)).Value.Version.Should().Be(4);
-        (await retry.Handle(new RetryParticipantCommand(failed.Id, 4, participant) { Reason = new string('a', 501) }, Ct)).Error.Should().Be(DomainErrors.Validation.ReasonTooLong);
+        (await retry.Handle(new RetryParticipantCommand(failed.SuccessionId, 3, participant) { Reason = "Ya no tiene" }, Ct)).Value.Version.Should().Be(4);
+        (await retry.Handle(new RetryParticipantCommand(failed.SuccessionId, 4, participant) { Reason = new string('a', 501) }, Ct)).Error.Should().Be(DomainErrors.Validation.ReasonTooLong);
     }
 
     [Fact]
@@ -166,11 +166,11 @@ public sealed class GeographyChangesTest
         var succession = Stored(isApproved: true);
         var review = Guid.NewGuid();
         var address = new AffectedAddressDto(review, "Establishment", A, [B], "Pending") { Code = "S1", Version = 1 };
-        _store.Setup(s => s.FindAffectedAsync(succession.Id, review, It.IsAny<CancellationToken>())).ReturnsAsync(() => address);
+        _store.Setup(s => s.FindAffectedAsync(succession.SuccessionId, review, It.IsAny<CancellationToken>())).ReturnsAsync(() => address);
         AddressReview? added = null;
         _successions.Setup(s => s.AddReviewAsync(It.IsAny<AddressReview>(), It.IsAny<CancellationToken>())).Callback((AddressReview r, CancellationToken _) => added = r);
         var handler = new ResolveAffectedAddressCommandHandler(_successions.Object, _store.Object, _writer);
-        var command = new ResolveAffectedAddressCommand(succession.Id, review, 1) { Decision = "Reassign", TargetPlaceId = B, Reason = " Ley " };
+        var command = new ResolveAffectedAddressCommand(succession.SuccessionId, review, 1) { Decision = "Reassign", TargetPlaceId = B, Reason = " Ley " };
 
         (await handler.Handle(command with { Decision = "Mover" }, Ct)).Error.Should().Be(SuccessionErrors.DecisionInvalid);
         (await handler.Handle(command with { SuccessionId = Guid.NewGuid() }, Ct)).Error.Should().Be(SuccessionErrors.NotFound);
