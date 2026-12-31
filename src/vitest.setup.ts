@@ -26,7 +26,8 @@ configure({
 
 // jsdom construye `CSSStyleSheet` pero no implementa `document.adoptedStyleSheets`, por donde se aplica el tema del
 // tenant (CSSOM, compatible con la CSP: G-674). Se suple con una lista en memoria con la misma forma.
-if (!('adoptedStyleSheets' in Document.prototype)) {
+// Una prueba con `@vitest-environment node` no tiene documento.
+if (typeof Document !== 'undefined' && !('adoptedStyleSheets' in Document.prototype)) {
   const adopted = new WeakMap<Document, CSSStyleSheet[]>();
   Object.defineProperty(Document.prototype, 'adoptedStyleSheets', {
     configurable: true,

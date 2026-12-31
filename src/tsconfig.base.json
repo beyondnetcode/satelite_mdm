@@ -26,6 +26,7 @@
       "@mdm/mock": ["./libs/mdm-mock/src/index.ts"],
       "@sil/ui-tokens": ["./libs/ui-tokens/src/index.ts"],
       "@suite/ui": ["./libs/ui-suite/src/index.ts"],
+      "@suite/ui/locale": ["./libs/ui-suite/src/i18n.tsx"],
       "@suite/ui/testing": ["./libs/ui-suite/src/testing/index.ts"],
       "@suite/http": ["./libs/suite-http/src/index.ts"],
       "@suite/zip": ["./libs/suite-zip/src/index.ts"],

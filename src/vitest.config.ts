@@ -18,12 +18,13 @@ export default defineConfig({
   cacheDir: resolve(import.meta.dirname, 'node_modules/.vite/vitest', proyecto),
   resolve: {
     alias: {
-      // Las entradas `/testing` van antes que su librería: el alias se resuelve por prefijo.
+      // Las entradas estrechas (`/testing`, `/locale`) van antes que su librería: el alias se resuelve por prefijo.
       '@mdm/app/testing': resolve(import.meta.dirname, 'libs/mdm-app/src/testing/index.ts'),
       '@mdm/app': resolve(import.meta.dirname, 'libs/mdm-app/src/index.ts'),
       '@mdm/contracts': resolve(import.meta.dirname, 'libs/mdm-contracts/src/index.ts'),
       '@mdm/mock': resolve(import.meta.dirname, 'libs/mdm-mock/src/index.ts'),
       '@sil/ui-tokens': resolve(import.meta.dirname, 'libs/ui-tokens/src/index.ts'),
+      '@suite/ui/locale': resolve(import.meta.dirname, 'libs/ui-suite/src/i18n.tsx'),
       '@suite/ui/testing': resolve(import.meta.dirname, 'libs/ui-suite/src/testing/index.ts'),
       '@suite/ui': resolve(import.meta.dirname, 'libs/ui-suite/src/index.ts'),
       '@suite/http': resolve(import.meta.dirname, 'libs/suite-http/src/index.ts'),

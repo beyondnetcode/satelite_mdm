@@ -43,12 +43,13 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), themeColor(), contentSecurityPolicy()],
   resolve: {
     alias: {
-      // Las entradas `/testing` van antes que su librería: el alias se resuelve por prefijo.
+      // Las entradas estrechas (`/testing`, `/locale`) van antes que su librería: el alias se resuelve por prefijo.
       '@mdm/app/testing': resolve(raizWorkspace, 'libs/mdm-app/src/testing/index.ts'),
       '@mdm/app': resolve(raizWorkspace, 'libs/mdm-app/src/index.ts'),
       '@mdm/contracts': resolve(raizWorkspace, 'libs/mdm-contracts/src/index.ts'),
       '@mdm/mock': resolve(raizWorkspace, 'libs/mdm-mock/src/index.ts'),
       '@sil/ui-tokens': resolve(raizWorkspace, 'libs/ui-tokens/src/index.ts'),
+      '@suite/ui/locale': resolve(raizWorkspace, 'libs/ui-suite/src/i18n.tsx'),
       '@suite/ui/testing': resolve(raizWorkspace, 'libs/ui-suite/src/testing/index.ts'),
       '@suite/ui': resolve(raizWorkspace, 'libs/ui-suite/src/index.ts'),
       '@suite/http': resolve(raizWorkspace, 'libs/suite-http/src/index.ts'),
