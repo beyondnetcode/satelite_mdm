@@ -73,20 +73,13 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
     public static Result<Tenant> Create(NewTenant data, ActorId createdBy)
     {
         ArgumentNullException.ThrowIfNull(data);
+        if (createdBy.FirstErrorCode() is { } actorError)
+        {
+            return Result<Tenant>.Failure(actorError);
+        }
+
         var tenantId = data.Id ?? TenantId.Create();
         var tenant = new Tenant(TenantProps.New(tenantId, data, createdBy), version: 0);
-        tenant.BrokenRules.AddBrokenRulesOf(createdBy);
-
-        if (data.Type is null)
-        {
-            tenant.BrokenRules.Add(new BrokenRule(nameof(Type), DomainErrors.Tenant.OrganizationTypeRequired));
-        }
-
-        if (data.ParentTenantId is not null && data.ParentTenantId.GetValue() == tenantId.GetValue())
-        {
-            tenant.BrokenRules.Add(new BrokenRule(nameof(ParentTenantId), DomainErrors.Tenant.ParentInvalid));
-        }
-
         if (!tenant.IsValid())
         {
             return Result<Tenant>.Failure(tenant.BrokenRules.FirstErrorCode());
@@ -118,13 +111,7 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
     {
         ArgumentNullException.ThrowIfNull(data);
         BeginOperation(updatedBy);
-        BrokenRules.AddBrokenRulesOf(data.Name);
-        BrokenRules.AddBrokenRulesOf(data.CompanyReference);
-        if (data.Type is null)
-        {
-            BrokenRules.Add(new BrokenRule(nameof(Type), DomainErrors.Tenant.OrganizationTypeRequired));
-        }
-
+        BrokenRules.AddBrokenRulesOf(TenantProfile.Create(data));
         EnsureNotArchived();
         if (HasBrokenRules)
         {
@@ -249,14 +236,15 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
     public Result DeactivateBranch(BranchId branchId, ActorId updatedBy, string? reason = null)
     {
         BeginOperation(updatedBy);
-        var normalizedReason = ValidateReason(reason);
+        var given = LifecycleReason.CreateOptional(reason);
+        BrokenRules.AddBrokenRulesOf(given);
         var branch = FindBranch(branchId, b => b.CanDeactivate());
         if (HasBrokenRules)
         {
             return Fail();
         }
 
-        branch!.DeactivateInternal(new BranchChange(updatedBy, normalizedReason, Now()));
+        branch!.DeactivateInternal(new BranchChange(updatedBy, given?.GetValue(), Now()));
         Touch(updatedBy);
         DomainEvents.RaiseEvent(new BranchDeactivatedEvent(Props.Id.GetValue(), Version, branch.BranchId.GetValue()));
         return Result.Success();
@@ -269,7 +257,8 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
     public Result ReactivateBranch(BranchId branchId, ActorId updatedBy, string? reason = null)
     {
         BeginOperation(updatedBy);
-        var normalizedReason = ValidateReason(reason);
+        var given = LifecycleReason.CreateOptional(reason);
+        BrokenRules.AddBrokenRulesOf(given);
         EnsureActive();
         var branch = FindBranch(branchId, b => b.CanReactivate());
         if (HasBrokenRules)
@@ -277,7 +266,7 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
             return Fail();
         }
 
-        branch!.ReactivateInternal(new BranchChange(updatedBy, normalizedReason, Now()));
+        branch!.ReactivateInternal(new BranchChange(updatedBy, given?.GetValue(), Now()));
         Touch(updatedBy);
         DomainEvents.RaiseEvent(new BranchReactivatedEvent(Props.Id.GetValue(), Version, branch.BranchId.GetValue()));
         return Result.Success();
@@ -291,14 +280,15 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
     public Result CloseBranch(BranchId branchId, ActorId closedBy, string? reason = null)
     {
         BeginOperation(closedBy);
-        var normalizedReason = ValidateReason(reason);
+        var given = LifecycleReason.CreateOptional(reason);
+        BrokenRules.AddBrokenRulesOf(given);
         var branch = FindBranch(branchId, b => b.CanClose());
         if (HasBrokenRules)
         {
             return Fail();
         }
 
-        branch!.CloseInternal(new BranchChange(closedBy, normalizedReason, Now()));
+        branch!.CloseInternal(new BranchChange(closedBy, given?.GetValue(), Now()));
         Touch(closedBy);
         DomainEvents.RaiseEvent(new BranchClosedEvent(Props.Id.GetValue(), Version, branch.BranchId.GetValue(), branch.Code.GetValue()));
         return Result.Success();
@@ -318,6 +308,12 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
 
         PersistedVersion = Version;
         TrackingState.MarkAsClean();
+    }
+
+    public override void AddValidators()
+    {
+        base.AddValidators();
+        ValidatorRules.Add(new TenantValidator(this));
     }
 
     private static DateTimeOffset Now() => TimeProvider.System.GetUtcNow();
@@ -350,17 +346,6 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
         {
             BrokenRules.Add(new BrokenRule(nameof(Status), DomainErrors.Tenant.NotActive));
         }
-    }
-
-    private string? ValidateReason(string? reason)
-    {
-        var normalized = DomainGuards.NormalizeOptionalText(reason);
-        if (normalized is { Length: > BranchLifecycleEntry.ReasonMaxLength })
-        {
-            BrokenRules.Add(new BrokenRule(nameof(reason), DomainErrors.Validation.ReasonTooLong));
-        }
-
-        return normalized;
     }
 
     /// <summary>Busca la sede y aplica la guarda de la transición; registra la regla rota si falla.</summary>

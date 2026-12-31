@@ -20,6 +20,15 @@ public sealed class RegionalSettingsTest
         settings.ClockCycle.Should().Be(ClockCycle.H23);
     }
 
+    [Fact]
+    public void Dos_configuraciones_con_los_mismos_valores_son_la_misma_aunque_la_zona_llegue_en_minusculas()
+    {
+        var settings = RegionalSettings.Create(Chile).Value;
+
+        settings.Equals(RegionalSettings.Create(Chile with { TimeZones = ["america/santiago", "Pacific/Easter"] }).Value).Should().BeTrue();
+        settings.Equals(RegionalSettings.Create(Chile with { CurrencyCodes = ["USD", "CLP"] }).Value).Should().BeFalse("el orden importa");
+    }
+
     public static TheoryData<string, string[]> MonedasInvalidas() => new()
     {
         { DomainErrors.Validation.CurrenciesRequired, [] },
