@@ -143,7 +143,7 @@ internal sealed class AddLocationIdentifierCommandHandler(LocationWriter writer)
     public Task<Result<LocationWritten>> Handle(AddLocationIdentifierCommand request, CancellationToken cancellationToken)
     {
         var key = request.Data.ToKey();
-        var validity = new Validity(request.Data.ValidFrom ?? writer.Today, request.Data.ValidTo);
+        var validity = request.Data.ToValidity(writer.Today);
         return writer.WriteAsync(
             new LocationWrite(request.LocationId, request.ExpectedVersion, AuditActions.LocationIdentifierAdded) { Identifier = (key, validity) },
             (location, operation) => location.AddIdentifier(key, validity, operation),

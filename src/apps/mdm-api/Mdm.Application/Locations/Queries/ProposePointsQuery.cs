@@ -5,6 +5,7 @@ using FluentValidation;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Aop;
+using Mdm.Application.Common.Validation;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Locations.Abstractions;
 using Mdm.Application.Locations.DTOs;
@@ -13,16 +14,26 @@ using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 
 /// <summary>LO-12: propone puntos para una dirección. No guarda nada.</summary>
-public sealed record ProposePointsQuery(string? CountryCode, Guid? GeoPlaceId, LocationAddressInput Address) : IQuery<PointProposalsDto>;
+public sealed record ProposePointsQuery(string? CountryCode, Guid? GeoPlaceId, LocationAddressInput Address) : IQuery<PointProposalsDto>
+{
+    internal PostalAddress ToAddress()
+    {
+        var lines = Address.ToLines();
+        return new PostalAddress(lines.Line1, CountryCode ?? string.Empty)
+        {
+            GeoPlaceId = GeoPlaceId,
+            Line2 = lines.Line2,
+            LocalityText = lines.LocalityText,
+            AdministrativeAreaText = lines.AdministrativeAreaText,
+            PostalCode = lines.PostalCode,
+            Reference = lines.Reference,
+        };
+    }
+}
 
 internal sealed class ProposePointsQueryValidator : AbstractValidator<ProposePointsQuery>
 {
-    public ProposePointsQueryValidator()
-    {
-        RuleFor(q => q.CountryCode).MustBeCountry();
-        RuleFor(q => q.GeoPlaceId).Must(id => id != Guid.Empty).WithMessage(AddressErrors.Validation.GeoPlaceIdInvalid);
-        RuleFor(q => q.Address).SetValidator(new LocationAddressInputValidator());
-    }
+    public ProposePointsQueryValidator() => RuleFor(q => q).MustHold(q => AddressDetails.Create(q.ToAddress()).FirstErrorCode());
 }
 
 #pragma warning disable S107 // Dependencias inyectadas: proveedor, licencia, territorio y reloj.
@@ -71,14 +82,7 @@ internal sealed class ProposePointsQueryHandler(IGeocoder geocoder, ILocationRea
     /// <summary>La segunda línea y la referencia no salen: no ayudan a situar la puerta y pueden nombrar a alguien (D6).</summary>
     private static string TextOf(ProposePointsQuery request, AddressGeography geography)
     {
-        var lines = request.Address.ToLines();
-        var address = new PostalAddress(lines.Line1, request.CountryCode!)
-        {
-            GeoPlaceId = request.GeoPlaceId,
-            LocalityText = lines.LocalityText,
-            AdministrativeAreaText = lines.AdministrativeAreaText,
-            PostalCode = lines.PostalCode,
-        };
+        var address = request.ToAddress() with { Line2 = null, Reference = null };
         return string.Join(", ", AddressWriting.LinesOf(address, geography.Place, geography.Format));
     }
 }

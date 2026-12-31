@@ -7,13 +7,11 @@ using Mdm.Domain.Parties;
 /// <summary>Identificador recibido. Sin <c>ValidFrom</c> vale desde hoy.</summary>
 public sealed record IdentifierInput(string? CountryCode, string? SchemeCode, string? Value, DateOnly? ValidFrom = null)
 {
-    /// <summary>País, esquema y valor normalizados: el valor va en mayúsculas y sin espacios ni guiones.</summary>
-    internal IdentifierKey ToKey() => new(Text(CountryCode), Text(SchemeCode), Normalize(Value));
+    /// <summary>Esquema y valor normalizados: el valor va en mayúsculas y sin espacios ni guiones. El país, como llega.</summary>
+    internal IdentifierKey ToKey() => new(CountryCode ?? string.Empty, (SchemeCode ?? string.Empty).Trim(), Normalize(Value));
 
     internal static string Normalize(string? value) =>
         string.Concat((value ?? string.Empty).Where(c => !char.IsWhiteSpace(c) && c != '-')).ToUpperInvariant();
-
-    private static string Text(string? value) => (value ?? string.Empty).Trim();
 }
 
 /// <summary>Rol recibido; con <c>CompanyPartyId</c> vale solo ante esa empresa del grupo.</summary>

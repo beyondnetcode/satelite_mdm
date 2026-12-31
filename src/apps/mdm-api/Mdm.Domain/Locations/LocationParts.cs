@@ -22,6 +22,10 @@ public sealed record GeoPoint(decimal Latitude, decimal Longitude)
     public string? SourceCode { get; init; }
 
     public required DateTimeOffset CapturedAt { get; init; }
+
+    public static bool IsLatitude(decimal value) => Math.Abs(value) <= MaxLatitude;
+
+    public static bool IsLongitude(decimal value) => Math.Abs(value) <= MaxLongitude;
 }
 
 /// <summary>Las líneas de la dirección. El país y el lugar son los de la ubicación: no se repiten aquí.</summary>

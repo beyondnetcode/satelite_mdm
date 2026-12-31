@@ -6,6 +6,7 @@ using Mdm.Application.Common;
 using Mdm.Application.Common.Aop;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.DTOs;
+using Mdm.Domain.Kernel.Validators;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Parties;
 
@@ -209,7 +210,7 @@ internal static class PartyListRules
             (q.Type is not null && PartyCodes.TypeOf(q.Type) is null, PartyErrors.Validation.TypeInvalid),
             (q.Search?.Trim().Length > SearchMaxLength, ApplicationErrors.Validation.SearchTooLong),
             (q.RoleTypeCodes.Count > MaxRoleTypeCodes, PartyListErrors.RoleTypeCodesTooMany),
-            (q.CountryCode is not null && !PartyValidationRules.IsCountry(q.CountryCode), PartyErrors.Validation.CountryCodeInvalid),
+            (q.CountryCode is not null && CountryForm.Check(q.CountryCode) is not null, PartyErrors.Validation.CountryCodeInvalid),
             (q.UpdatedSince is not null && q.RoleTypeCodes.Count > 0, PartyListErrors.RoleSyncNotSupported),
         ];
         return Array.Find(rules, r => r.Invalid).Error;

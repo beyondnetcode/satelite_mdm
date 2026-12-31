@@ -43,8 +43,7 @@ internal sealed class RegisterPartyCommandValidator : AbstractValidator<Register
     {
         RuleFor(c => c.Type).Must(v => PartyCodes.TypeOf(v) is not null).WithMessage(PartyErrors.Validation.TypeInvalid);
         RuleFor(c => c.Code!).MustBeCode();
-        RuleFor(c => c.LegalName).MustBeText(PartyNameLimits.LegalName);
-        RuleFor(c => c.TradeName).MustFit(PartyNames.MaxLength, PartyErrors.Validation.TradeNameTooLong);
+        RuleFor(c => c).MustHold(c => PartyName.Create(PartyNameInput.Read(c.LegalName, c.TradeName)).FirstErrorCode());
         RuleFor(c => c.PrimaryIdentifier).NotNull().WithMessage(PartyErrors.Validation.IdentifierValueRequired);
         RuleFor(c => c.PrimaryIdentifier!).SetValidator(new IdentifierInputValidator()).When(c => c.PrimaryIdentifier is not null);
         RuleFor(c => c.Roles).Must(r => r.Count <= MaxRoles).WithMessage(PartyErrors.Validation.RolesTooMany);
@@ -57,8 +56,7 @@ internal sealed class RenamePartyCommandValidator : AbstractValidator<RenamePart
     public RenamePartyCommandValidator()
     {
         this.AddWriteRules();
-        RuleFor(c => c.LegalName).MustBeText(PartyNameLimits.LegalName);
-        RuleFor(c => c.TradeName).MustFit(PartyNames.MaxLength, PartyErrors.Validation.TradeNameTooLong);
+        RuleFor(c => c).MustHold(c => PartyName.Create(PartyNameInput.Read(c.LegalName, c.TradeName)).FirstErrorCode());
     }
 }
 
@@ -67,11 +65,10 @@ internal sealed class ChangePartyStatusCommandValidator : AbstractValidator<Chan
     public ChangePartyStatusCommandValidator() => this.AddWriteRules();
 }
 
-internal static class PartyNameLimits
+internal static class PartyNameInput
 {
-    public static readonly TextLimit LegalName = new(PartyNames.MaxLength, PartyErrors.Validation.LegalNameRequired, PartyErrors.Validation.LegalNameTooLong);
-
-    public static PartyNames Read(string? legalName, string? tradeName) => new(legalName!.Trim(), DomainGuards.NormalizeOptionalText(tradeName));
+    public static PartyNames Read(string? legalName, string? tradeName) =>
+        new((legalName ?? string.Empty).Trim(), DomainGuards.NormalizeOptionalText(tradeName));
 }
 
 internal sealed class RegisterPartyCommandHandler(PartyWriter writer) : ICommandHandler<RegisterPartyCommand, PartyWritten>
@@ -82,7 +79,7 @@ internal sealed class RegisterPartyCommandHandler(PartyWriter writer) : ICommand
             today => new NewParty(
                 PartyCodes.TypeOf(request.Type)!,
                 Code.Create(request.Code),
-                PartyNameLimits.Read(request.LegalName, request.TradeName),
+                PartyNameInput.Read(request.LegalName, request.TradeName),
                 new NewIdentifier(request.PrimaryIdentifier!.ToKey(), request.PrimaryIdentifier.ValidFrom ?? today) { IsPrimary = true },
                 [.. request.Roles.Select(r => r.ToRole(today))]),
             cancellationToken);
@@ -94,7 +91,7 @@ internal sealed class RenamePartyCommandHandler(PartyWriter writer) : ICommandHa
     public Task<Result<PartyWritten>> Handle(RenamePartyCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.PartyRenamed),
-            (party, operation) => party.Rename(PartyNameLimits.Read(request.LegalName, request.TradeName), operation),
+            (party, operation) => party.Rename(PartyNameInput.Read(request.LegalName, request.TradeName), operation),
             cancellationToken);
 }
 

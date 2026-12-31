@@ -12,7 +12,7 @@ internal sealed class CreateTenantCommandValidator : AbstractValidator<CreateTen
         RuleFor(c => c.Name).MustBeName();
         RuleFor(c => c.Type).MustBeOrganizationType();
         RuleFor(c => c.CompanyReference).MustBeOptionalCompanyReference();
-        RuleFor(c => c.ParentTenantId).Must(v => v is null || v != Guid.Empty).WithMessage(DomainErrors.Validation.IdRequired);
-        RuleFor(c => c.Id).Must(v => v is null || v != Guid.Empty).WithMessage(DomainErrors.Validation.IdRequired);
+        RuleFor(c => c.ParentTenantId).MustBeOptionalId();
+        RuleFor(c => c.Id).MustBeOptionalId();
     }
 }

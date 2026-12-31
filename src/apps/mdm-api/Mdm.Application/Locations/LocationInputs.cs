@@ -94,4 +94,6 @@ public sealed record LocationIdentifierInput(string? Scheme, string? Value, Guid
     public DateOnly? ValidTo { get; init; }
 
     internal LocationIdentifierKey ToKey() => new(Scheme ?? string.Empty, (Value ?? string.Empty).Trim(), ExternalSystemId);
+
+    internal Validity ToValidity(DateOnly today) => new(ValidFrom ?? today, ValidTo);
 }

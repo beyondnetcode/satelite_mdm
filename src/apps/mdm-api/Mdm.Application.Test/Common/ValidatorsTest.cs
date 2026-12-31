@@ -29,7 +29,8 @@ public sealed class ValidatorsTest
     [Fact]
     public void Create_acepta_el_limite_exacto_de_longitud()
     {
-        var command = ValidCreate() with { Code = new string('x', Code.MaxLength), Name = new string('x', Name.MaxLength) };
+        // Se mide lo que se guarda: sin los espacios de los extremos.
+        var command = ValidCreate() with { Code = $" {new string('x', Code.MaxLength)} ", Name = $" {new string('x', Name.MaxLength)} " };
 
         FirstError(new CreateTenantCommandValidator(), command).Should().BeNull();
     }

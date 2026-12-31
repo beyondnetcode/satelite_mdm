@@ -26,6 +26,9 @@ public sealed record ClassifyPartyCommand(Guid PartyId, long ExpectedVersion, st
     public DateOnly? ValidFrom { get; init; }
 
     public bool ReplacesCurrent { get; init; }
+
+    internal NewClassification ToClassification(DateOnly today) =>
+        new((SchemeCode ?? string.Empty).Trim(), (Value ?? string.Empty).Trim(), ValidFrom ?? today, ReplacesCurrent);
 }
 
 /// <summary>Parte de la Party cuya vigencia se cierra.</summary>
@@ -75,12 +78,7 @@ internal sealed class ClassifyPartyCommandValidator : AbstractValidator<Classify
     public ClassifyPartyCommandValidator()
     {
         this.AddWriteRules();
-        RuleFor(c => c.SchemeCode).MustBeText(new TextLimit(
-            PartyValidationRules.CatalogCodeMaxLength, PartyErrors.Validation.SchemeCodeRequired, PartyErrors.Validation.SchemeCodeTooLong));
-        RuleFor(c => c.Value).MustBeText(new TextLimit(
-            PartyValidationRules.CatalogCodeMaxLength,
-            PartyErrors.Validation.ClassificationValueRequired,
-            PartyErrors.Validation.ClassificationValueTooLong));
+        RuleFor(c => c).MustHold(c => ClassificationAssignment.Create(c.ToClassification(default)).FirstErrorCode());
     }
 }
 
@@ -135,8 +133,7 @@ internal sealed class ClassifyPartyCommandHandler(PartyWriter writer) : ICommand
     public Task<Result<PartyWritten>> Handle(ClassifyPartyCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.PartyClassified),
-            (party, operation) => party.Classify(
-                new NewClassification(request.SchemeCode!.Trim(), request.Value!.Trim(), request.ValidFrom ?? operation.Today, request.ReplacesCurrent), operation),
+            (party, operation) => party.Classify(request.ToClassification(operation.Today), operation),
             cancellationToken);
 }
 
