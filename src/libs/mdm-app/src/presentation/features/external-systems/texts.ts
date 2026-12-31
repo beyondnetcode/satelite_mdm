@@ -148,7 +148,7 @@ export const EXTERNAL_SYSTEM_DIALOG_TEXTS = localized({
       'Al pasar a «De clientes», las unidades de negocio que ya lo usan lo conservan con un aviso, pero no se podrá añadir a otras.',
     acceptsReferences: 'Admite referencias externas',
     acceptsReferencesHelp:
-      'Márcalo si en este sistema viven claves de los socios de negocio o los servicios. Sin referencias no hacen falta tipos de objeto; el sistema solo se usa en las unidades de negocio.',
+      'Márcalo si este sistema da códigos a los sitios, los socios de negocio o los servicios, como hace un ERP. Sin marcarlo no se puede elegir al agregar un código a un sitio.',
     name: 'Nombre',
     description: 'Descripción (opcional)',
     created: (code: string) => `Sistema ${code} creado.`,
@@ -209,7 +209,7 @@ export const EXTERNAL_SYSTEM_DIALOG_TEXTS = localized({
       'When switching to «Customers», business units that already use it keep it with a warning, but it cannot be added to others.',
     acceptsReferences: 'Accepts external references',
     acceptsReferencesHelp:
-      'Check it if this system holds keys for business partners or services. Without references no object types are needed; the system is only used in business units.',
+      'Check it if this system gives codes to sites, business partners or services, as an ERP does. If unchecked, it cannot be chosen when adding a code to a site.',
     name: 'Name',
     description: 'Description (optional)',
     created: (code: string) => `System ${code} created.`,

@@ -102,7 +102,7 @@ describe('formulario del sistema externo (C-10, C-11, G-564)', () => {
   it('G-770: un sistema activo exige un tipo de objeto activo; uno desactivado, no', () => {
     const base = { ...emptyExternalSystemDraft(), code: 'WMS', name: 'Almacén', acceptsReferences: true };
     expect(validateExternalSystemDraft(base, CREATING)).toEqual({ objectTypes: { kind: 'type_required' } });
-    // G-1799: el alta nace sin referencias externas, así que no exige tipos de objeto.
+    // Sin referencias externas no exige tipos de objeto.
     expect(validateExternalSystemDraft({ ...base, acceptsReferences: false }, CREATING)).toEqual({});
     const inactive = { ...base, objectTypes: [{ ...newEntryDraft(), code: 'A', name: 'A', isActive: false, appliesTo: ['PARTY' as const] }] };
     expect(validateExternalSystemDraft(inactive, CREATING)).toEqual({ objectTypes: { kind: 'type_required' } });

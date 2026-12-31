@@ -596,7 +596,7 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   },
   'external_system.object_type_required': {
     message: 'An active system that accepts references needs at least one active object type; without it, nothing could be linked.',
-    hint: 'This screen no longer edits object types. Ask the MDM team to review this system, or deactivate it.',
+    hint: 'Add one or uncheck «Accepts external references».',
   },
   'external_system.applies_to_invalid': {
     message: 'An object type declares what it applies to with a value MDM does not recognize.',

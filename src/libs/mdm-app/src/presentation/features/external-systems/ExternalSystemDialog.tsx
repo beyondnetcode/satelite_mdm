@@ -1,5 +1,5 @@
 import { hasProblemCode, normalizeExternalSystemCode, type ExternalSystem, type SystemOrigin } from '@mdm/contracts';
-import { InlineNotice, RadioGroup, useSnackbar } from '@suite/ui';
+import { Checkbox, InlineNotice, RadioGroup, useSnackbar } from '@suite/ui';
 import { useLoadedExternalSystem, type ExternalSystemCache } from '../../../application/external-system-writes.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import {
@@ -25,10 +25,10 @@ type Errors = Readonly<Record<string, string>>;
 
 /** Error del servidor → campo (UX-MDM-001 §6.1, «Dónde»); `null` si va en el aviso del formulario. */
 function rejectionErrors(error: unknown): Errors | null {
-  // G-1799: la pantalla ya no muestra tipos de objeto; `external_system.object_type_required` (G-770) va en el aviso del formulario.
   if (hasProblemCode(error, 'external_system.code_duplicate') || hasProblemCode(error, 'external_system.code_invalid')) return { code: problemSentence(error) };
   // PROP-MDM-001 O-2: «De la suite» solo con una sigla de la suite; la procedencia de la suite no cambia.
   if (hasProblemCode(error, 'external_system.internal_code_unknown')) return { origin: problemSentence(error) };
+  if (hasProblemCode(error, 'external_system.object_type_required')) return { objectTypes: problemSentence(error) };
   const invalid = serverFieldIssue(error);
   if (invalid === null) return null;
   if (invalid.field !== 'name' && invalid.field !== 'description') return null;
@@ -61,12 +61,11 @@ interface FormProps extends Props {
 
 /**
  * Formulario de alta o edición de un sistema externo (P-MDM-05, G-564): código solo en el alta (se normaliza al salir
- * del campo y después es inmutable), nombre, descripción y la lista de instancias. La edición agrega y renombra; lo que ya
- * existe no se quita, se desactiva. `412` con D-MDM-14; `409` y `422` en su campo.
+ * del campo y después es inmutable), nombre, descripción y las listas de instancias y de tipos de objeto. La edición agrega
+ * y renombra; lo que ya existe no se quita, se desactiva. `412` con D-MDM-14; `409` y `422` en su campo.
  *
- * G-1799 (2026-12-03): el mapeo de códigos con terceros pasa a XMS, así que la pantalla oculta los tipos de objeto y
- * «Admite referencias externas». Solo se ocultan: el alta los envía vacíos y desmarcado, y la edición devuelve los que
- * el sistema ya tenía (C-11 no deja quitarlos). La API y la base no cambian hasta el ADR (expand/contract).
+ * «Admite referencias externas» vuelve a mostrarse (D-107, G-751): sin ella ningún sistema puede dar códigos a los sitios. Los
+ * tipos de objeto salen al marcarla, y también si el sistema ya los tenía, porque C-11 no deja quitarlos.
  */
 function ExternalSystemForm({ system, takenCodes, cache, onClose, version }: FormProps) {
   const gateway = useMdmGateway();
@@ -78,7 +77,6 @@ function ExternalSystemForm({ system, takenCodes, cache, onClose, version }: For
     validate: (source) =>
       Object.fromEntries(
         Object.entries(validateExternalSystemDraft(source, rules))
-          .filter(([key]) => !key.startsWith('objectTypes'))
           .map(([key, issue]) => [key, externalSystemFieldMessage(key, issue)]),
       ),
   });
@@ -123,6 +121,17 @@ function ExternalSystemForm({ system, takenCodes, cache, onClose, version }: For
       <CatalogNameField form={form} pending={submit.pending} label={T.name} editing={system !== null} />
       <CatalogDescriptionField form={form} pending={submit.pending} label={T.description} />
       <EntryListEditor list="instances" entries={draft.instances} errors={errors} readOnly={submit.pending} idPrefix={formId} onChange={(instances, touched) => change({ instances }, touched)} onBlurField={blur} />
+      <Checkbox
+        fieldId={id('acceptsReferences')}
+        label={T.acceptsReferences}
+        description={T.acceptsReferencesHelp}
+        checked={draft.acceptsReferences}
+        readOnly={submit.pending}
+        onChange={(acceptsReferences) => change({ acceptsReferences }, 'objectTypes')}
+      />
+      {(draft.acceptsReferences || draft.objectTypes.length > 0) && (
+        <EntryListEditor list="objectTypes" entries={draft.objectTypes} errors={errors} readOnly={submit.pending} idPrefix={formId} onChange={(objectTypes, touched) => change({ objectTypes }, touched ?? 'objectTypes')} onBlurField={blur} />
+      )}
     </CatalogDialogSheet>
   );
 }
@@ -138,7 +147,7 @@ interface OriginProps {
 
 /**
  * Procedencia (PROP-MDM-006 §9.3, DA-18): «De la suite» solo en el alta y fija después; entre «Del grupo» y «De clientes» se
- * corrige al editar, con aviso si pasa a clientes. «Admite referencias externas» ya no se muestra (G-1799).
+ * corrige al editar, con aviso si pasa a clientes.
  */
 function OriginFields({ system, draft, error, fieldId, readOnly, onOrigin }: OriginProps) {
   return (
