@@ -35,12 +35,27 @@ public sealed record GeoImportState(Guid Id, ImportStatus Status, string Uploade
 /// </summary>
 public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
 {
+    /// <summary>El ciclo entero. Aquí solo se aprueba o se rechaza: los demás pasos los da el procesador en segundo plano, que aún no pasa por el agregado (G-772).</summary>
+    private static readonly Dictionary<object, List<object>> Transitions = new()
+    {
+        [ImportStatus.Received] = [ImportStatus.Parsing],
+        [ImportStatus.Parsing] = [ImportStatus.ReadyForReview, ImportStatus.Failed],
+        [ImportStatus.ReadyForReview] = [ImportStatus.Approved, ImportStatus.Rejected],
+        [ImportStatus.Failed] = [],
+        [ImportStatus.Approved] = [ImportStatus.Applying],
+        [ImportStatus.Applying] = [ImportStatus.Applied, ImportStatus.AppliedWithErrors],
+        [ImportStatus.Applied] = [],
+        [ImportStatus.AppliedWithErrors] = [],
+        [ImportStatus.Rejected] = [],
+    };
+
     private GeoImport(GeoImportState state)
         : base(GeoImportProps.From(state))
     {
         SetId(state.Id.ToString());
         Version = state.Version;
         PersistedVersion = state.Version;
+        DefineValidTransitions(Transitions);
     }
 
     /// <summary>Lo que se guarda.</summary>
@@ -69,20 +84,13 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
     /// <summary>Anota decisiones; <paramref name="resolved"/> son las que faltaban por decidir.</summary>
     public Result RecordDecisions(int resolved)
     {
-        if (CheckCycle() is { } error)
+        if (Status != ImportStatus.ReadyForReview)
         {
-            return Result.Failure(error);
+            return Result.Failure(NotReviewable);
         }
 
         Change(Props with { PendingDecisions = Props.PendingDecisions - resolved });
         return Result.Success();
-    }
-
-    /// <summary>¿Puede esta persona aprobar o rechazar el lote? Quien lo subió, no (G-629).</summary>
-    public string? CheckResolver(ActorId actor)
-    {
-        ArgumentNullException.ThrowIfNull(actor);
-        return CheckCycle() ?? (Props.UploadedBy.GetValue() == actor.GetValue() ? GeoImportErrors.SameActor : null);
     }
 
     /// <summary>Aprueba. <paramref name="isStale"/>: algún lugar cambió desde que se calcularon las diferencias.</summary>
@@ -90,7 +98,7 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
     {
         ArgumentNullException.ThrowIfNull(resolution);
         var verdict = ImportVerdict.Create(resolution);
-        var error = verdict.FirstErrorCode() ?? CheckResolver(ActorId.Create(resolution.DecidedBy)) ?? CheckReview(isStale);
+        var error = verdict.FirstErrorCode() ?? CheckResolver(resolution, ImportStatus.Approved) ?? CheckReview(isStale);
         if (error is not null)
         {
             return Result.Failure(error);
@@ -106,7 +114,7 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
         ArgumentNullException.ThrowIfNull(resolution);
         var verdict = ImportVerdict.Create(resolution);
         var invalid = verdict.FirstErrorCode() ?? ReviewForm.CheckGiven(resolution.Reason);
-        if ((invalid ?? CheckResolver(ActorId.Create(resolution.DecidedBy))) is { } error)
+        if ((invalid ?? CheckResolver(resolution, ImportStatus.Rejected)) is { } error)
         {
             return Result.Failure(error);
         }
@@ -125,15 +133,19 @@ public sealed class GeoImport : AggregateRoot<GeoImport, GeoImportProps>
         return isStale ? GeoImportErrors.Stale : null;
     }
 
-    private string? CheckCycle()
+    /// <summary>¿Puede esta persona aprobar o rechazar el lote? Quien lo subió, no (G-629).</summary>
+    private string? CheckResolver(ImportResolution resolution, ImportStatus target)
     {
-        if (Status.IsDecided)
+        if (!CanTransitionTo(Status, target))
         {
-            return GeoImportErrors.AlreadyDecided;
+            return NotReviewable;
         }
 
-        return Equals(Status, ImportStatus.ReadyForReview) ? null : GeoImportErrors.NotReady;
+        return Props.UploadedBy.GetValue() == ActorId.Create(resolution.DecidedBy).GetValue() ? GeoImportErrors.SameActor : null;
     }
+
+    /// <summary>Por qué un lote que no está en revisión no admite decisiones.</summary>
+    private string NotReviewable => Status.IsDecided ? GeoImportErrors.AlreadyDecided : GeoImportErrors.NotReady;
 
     private void Change(GeoImportProps next)
     {

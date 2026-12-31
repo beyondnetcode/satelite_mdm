@@ -29,14 +29,14 @@ public sealed partial class Party
         ChangeRole(
             id,
             operation,
-            role => CheckWritable() ?? CheckNotTerminated(role) ?? (role.Status == PartyRoleStatus.Suspended ? PartyErrors.RoleAlreadySuspended : null),
+            role => CheckWritable() ?? CheckTransition(role, PartyRoleStatus.Suspended, PartyErrors.RoleAlreadySuspended),
             role => role with { Status = PartyRoleStatus.Suspended });
 
     public Result ActivateRole(Guid id, PartyOperation operation) =>
         ChangeRole(
             id,
             operation,
-            role => CheckActive() ?? CheckNotTerminated(role) ?? (role.Status == PartyRoleStatus.Active ? PartyErrors.RoleAlreadyActive : null),
+            role => CheckActive() ?? CheckTransition(role, PartyRoleStatus.Active, PartyErrors.RoleAlreadyActive),
             role => role with { Status = PartyRoleStatus.Active });
 
     /// <summary>Termina el rol en esa fecha. Es terminal: para retomarlo se asigna otro.</summary>
@@ -44,7 +44,7 @@ public sealed partial class Party
         ChangeRole(
             id,
             operation,
-            role => ValidityPeriod.Create(role.Validity with { To = validTo }).FirstErrorCode() ?? CheckWritable() ?? CheckNotTerminated(role),
+            role => ValidityPeriod.Create(role.Validity with { To = validTo }).FirstErrorCode() ?? CheckWritable() ?? CheckTransition(role, PartyRoleStatus.Terminated, PartyErrors.RoleTerminated),
             role => role with { Status = PartyRoleStatus.Terminated, Validity = role.Validity with { To = validTo } });
 
     /// <summary>
@@ -160,8 +160,15 @@ public sealed partial class Party
         return _roles.Exists(r => r.Clashes(role)) ? PartyErrors.RoleOverlap : null;
     }
 
-    private static string? CheckNotTerminated(PartyRole role) =>
-        role.Status == PartyRoleStatus.Terminated ? PartyErrors.RoleTerminated : null;
+    private string? CheckTransition(PartyRole role, PartyRoleStatus target, string repeated)
+    {
+        if (CanTransitionTo(role.Status, target))
+        {
+            return null;
+        }
+
+        return role.Status == PartyRoleStatus.Terminated ? PartyErrors.RoleTerminated : repeated;
+    }
 
 #pragma warning disable S107 // Un cambio de rol son cuatro piezas: cuál, quién, si se puede y en qué queda.
     private Result ChangeRole(Guid id, PartyOperation operation, Func<PartyRole, string?> check, Func<PartyRole, PartyRole> change)

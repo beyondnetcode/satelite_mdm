@@ -9,6 +9,13 @@ namespace Mdm.Domain.Locations;
 /// </summary>
 public sealed class Location : AggregateRoot<Location, LocationProps>
 {
+    /// <summary>Reversible. Quedarse en el mismo estado no es una transición.</summary>
+    private static readonly Dictionary<object, List<object>> Transitions = new()
+    {
+        [LocationStatus.Active] = [LocationStatus.Inactive],
+        [LocationStatus.Inactive] = [LocationStatus.Active],
+    };
+
     private readonly List<LocationIdentifier> _identifiers;
 
     private Location(LocationSnapshot snapshot)
@@ -18,6 +25,7 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
         Version = snapshot.Version;
         PersistedVersion = snapshot.Version;
         _identifiers = [.. snapshot.Identifiers];
+        DefineValidTransitions(Transitions);
     }
 
     public Guid LocationId => Props.Id;
@@ -186,7 +194,7 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
     }
 
     private Result Switch(LocationStatus status, string already, LocationOperation operation) =>
-        Write(operation, Status == status ? already : null, () => SetProps(Props with { Status = status }));
+        Write(operation, CanTransitionTo(Status, status) ? null : already, () => SetProps(Props with { Status = status }));
 
     /// <summary>Toda escritura con éxito pasa por aquí: aplica, sube la versión y sella la auditoría.</summary>
     private Result Write(LocationOperation operation, string? error, Action apply)
