@@ -32,7 +32,7 @@ public sealed class GeoImportHandlersTest
     private readonly Mock<IGeoImportReadStore> _store = new();
     private readonly List<AuditEntry> _audit = [];
     private readonly RequestAudit _requestAudit;
-    private NewGeoImport? _added;
+    private GeoImport? _added;
     private GeoImport _batch = Batch(pending: 0);
 
     public GeoImportHandlersTest()
@@ -42,7 +42,7 @@ public sealed class GeoImportHandlersTest
         _user.SetupGet(u => u.ActorId).Returns("bruno");
         _requestAudit = new RequestAudit(_user.Object, trail.Object);
         _imports.Setup(i => i.SourceExistsAsync("UNECE", It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        _imports.Setup(i => i.AddAsync(It.IsAny<NewGeoImport>(), It.IsAny<CancellationToken>())).Callback((NewGeoImport n, CancellationToken _) => _added = n);
+        _imports.Setup(i => i.AddAsync(It.IsAny<GeoImport>(), It.IsAny<CancellationToken>())).Callback((GeoImport n, CancellationToken _) => _added = n);
         _imports.Setup(i => i.GetAsync(Id, It.IsAny<CancellationToken>())).ReturnsAsync(() => _batch);
     }
 
@@ -62,7 +62,8 @@ public sealed class GeoImportHandlersTest
         var result = await UploadAsync(Metadata);
 
         result.Value.Should().Match<ImportAcceptedDto>(a => a.Status == "Received" && a.Version == 1);
-        _added.Should().Match<NewGeoImport>(n => n.UploadedBy == "bruno" && n.SourceVersion == "2026-1" && n.File.Content == Csv && n.File.Sha256.Length == 32);
+        _added!.State.Should().Match<GeoImportState>(s => s.UploadedBy == "bruno" && s.Status == ImportStatus.Received && s.Version == 1);
+        _added.Submitted.Should().Match<ImportUpload>(u => u.SourceVersion == "2026-1" && u.File.Content == Csv && u.File.Sha256.Length == 32);
         _audit.Should().ContainSingle(a => a.Action == AuditActions.GeoImportUploaded);
     }
 

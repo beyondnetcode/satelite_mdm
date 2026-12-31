@@ -118,6 +118,46 @@ public sealed class TransicionesTest
         ErrorOf(At().RecordDecisions(0)).Should().Be(error);
     }
 
+    /// <summary>D-092: lo que avanza el procesador. Repetir el paso en que se cortó vale; cualquier otro salto es un error de programación.</summary>
+    [Theory]
+    [InlineData("Received", "StartComparing")]
+    [InlineData("Parsing", "StartComparing", "FinishComparing", "FailComparing")]
+    [InlineData("ReadyForReview")]
+    [InlineData("Failed")]
+    [InlineData("Approved", "StartApplying")]
+    [InlineData("Applying", "StartApplying", "RecordApplied", "FinishApplying")]
+    [InlineData("Applied")]
+    [InlineData("AppliedWithErrors")]
+    [InlineData("Rejected")]
+    public void El_procesador_solo_avanza_un_lote_como_dice_su_tabla(string from, params string[] allowed)
+    {
+        var steps = new Dictionary<string, Action<GeoImport>>
+        {
+            ["StartComparing"] = i => i.StartComparing(),
+            ["FinishComparing"] = i => i.FinishComparing(1),
+            ["FailComparing"] = i => i.FailComparing("Ilegible"),
+            ["StartApplying"] = i => i.StartApplying(),
+            ["RecordApplied"] = i => i.RecordApplied(1, 0),
+            ["FinishApplying"] = i => i.FinishApplying(),
+        };
+
+        foreach (var (name, step) in steps)
+        {
+            var import = GeoImport.Load(new GeoImportState(Guid.NewGuid(), Named<ImportStatus>(from), "ana", 1));
+            var act = () => step(import);
+            if (allowed.Contains(name))
+            {
+                act.Should().NotThrow(name);
+                import.Version.Should().Be(2, name);
+            }
+            else
+            {
+                act.Should().Throw<InvalidOperationException>(name);
+                import.State.Should().Match<GeoImportState>(s => s.Version == 1 && s.Status.Name == from, name);
+            }
+        }
+    }
+
     [Theory]
     [InlineData("Proposed", null, false)]
     [InlineData("Approved", SuccessionErrors.AlreadyDecided, true)]

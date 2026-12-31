@@ -151,6 +151,37 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
     }
 
     [Fact]
+    public async Task Un_lote_cortado_a_medias_sigue_y_un_archivo_ilegible_queda_fallido_con_su_motivo()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        var processor = services.GetRequiredService<GeoImportProcessor>();
+        await using var context = Fixture.CreateContext();
+        Task<ImportBatchRecord> ReadAsync(Guid batch) => context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == batch);
+        Task CutAtAsync(Guid batch, ImportStatus status) =>
+            context.ImportBatches.Where(b => b.Id == batch).ExecuteUpdateAsync(s => s.SetProperty(b => b.StatusId, (byte)status.Id));
+
+        // Se cortó mientras comparaba: empieza de nuevo, y cada paso sube la versión.
+        var id = await UploadAsync(services, Header + ",EC,MEC,Manta,Manta,M,AI,1-------,0401,,0057S 08043W,\n", "2026-1", country: "EC");
+        await CutAtAsync(id, ImportStatus.Parsing);
+        await processor.ProcessNextAsync(CancellationToken.None);
+        (await ReadAsync(id)).Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.ReadyForReview.Id && b.AddedCount == 1 && b.Version == 3);
+
+        // Se cortó mientras aplicaba: sigue por lo que queda.
+        await ApproveAsync(id, isStale: false);
+        await CutAtAsync(id, ImportStatus.Applying);
+        await processor.ProcessNextAsync(CancellationToken.None);
+        (await ReadAsync(id)).Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applied.Id && b.AppliedCount == 1 && b.FailedCount == 0);
+
+        // La base es de todas las pruebas: activo, el puerto contaría como retirado en el lote de otra.
+        await context.GeoPlaces.Where(p => p.PathSegment == "ECMEC").ExecuteUpdateAsync(s => s.SetProperty(p => p.StatusId, (byte)PlaceStatus.Inactive.Id));
+
+        var broken = await UploadAsync(services, "esto no es una lista de puertos", "2026-2");
+        await processor.ProcessNextAsync(CancellationToken.None);
+        (await ReadAsync(broken)).Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Failed.Id && b.FailureReason != null && b.Version == 3);
+    }
+
+    [Fact]
     public async Task Si_Kafka_falla_el_mensaje_espera_con_su_error_y_otra_replica_no_barre_a_la_vez()
     {
         RequireSqlServer();
@@ -219,20 +250,24 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         return await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == id);
     }
 
-    private async Task<Guid> UploadAsync(ServiceProvider services, string csv, string version)
+#pragma warning disable S107 // El archivo, su edición y, si se acota, su país.
+    private async Task<Guid> UploadAsync(ServiceProvider services, string csv, string version, string? country = null)
+#pragma warning restore S107
     {
         // Los lotes de otras pruebas ya terminaron: el siguiente que se trabaja es este.
         (await services.GetRequiredService<GeoImportProcessor>().ProcessNextAsync(CancellationToken.None)).Should().BeFalse();
         var content = Encoding.UTF8.GetBytes(csv);
-        var import = new NewGeoImport(Guid.NewGuid(), UnLocode.Source, version, Today, ImportFormat.UnlocodeCsv)
+        var upload = new ImportUpload(UnLocode.Source, version, Today)
         {
-            File = new ImportFile("unlocode.csv", content, System.Security.Cryptography.SHA256.HashData(content)),
-            UploadedBy = "quien-sube",
+            Format = ImportFormat.UnlocodeCsv,
+            CountryCode = country,
+            File = ImportFile.Create("unlocode.csv", content),
         };
+        var import = GeoImport.Upload(upload, ActorId.Create("quien-sube")).Value;
         await using var context = Fixture.CreateContext();
         await new GeoImportRepository(context, TimeProvider.System).AddAsync(import, CancellationToken.None);
         await context.SaveChangesAsync();
-        return import.Id;
+        return import.ImportId;
     }
 
     private async Task ApproveAsync(Guid id, bool isStale)

@@ -62,7 +62,7 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
 
     private async Task CompareAsync(MdmDbContext context, Guid id, CancellationToken ct)
     {
-        await ChangeAsync(context, id, b => b.StatusId = (byte)ImportStatus.Parsing.Id, ct).ConfigureAwait(false);
+        await AdvanceAsync(context, id, import => import.StartComparing(), ct).ConfigureAwait(false);
         await context.ImportDiffs.Where(d => d.ImportId == id).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         var file = await context.ImportFiles.AsNoTracking().Where(f => f.ImportId == id).Select(f => f.Content).SingleAsync(ct).ConfigureAwait(false);
         var country = await context.ImportBatches.Where(b => b.Id == id).Select(b => b.CountryCode).SingleAsync(ct).ConfigureAwait(false);
@@ -92,18 +92,14 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
         }
 
         var kinds = diffs.CountBy(d => d.Kind).ToDictionary();
-        await ChangeAsync(
-            context, id,
-            b =>
-            {
-                b.AddedCount = kinds.GetValueOrDefault(DiffKind.Added);
-                b.ChangedCount = kinds.GetValueOrDefault(DiffKind.Changed);
-                b.RemovedCount = kinds.GetValueOrDefault(DiffKind.Removed);
-                b.ErrorCount = kinds.GetValueOrDefault(DiffKind.Error);
-                b.PendingDecisionCount = diffs.Count(d => d.RequiresDecision);
-                b.StatusId = (byte)ImportStatus.ReadyForReview.Id;
-            },
-            ct).ConfigureAwait(false);
+
+        // Las cuentas por clase solo describen el lote: van a su fila, en el mismo guardado que el paso.
+        var batch = await context.ImportBatches.SingleAsync(b => b.Id == id, ct).ConfigureAwait(false);
+        batch.AddedCount = kinds.GetValueOrDefault(DiffKind.Added);
+        batch.ChangedCount = kinds.GetValueOrDefault(DiffKind.Changed);
+        batch.RemovedCount = kinds.GetValueOrDefault(DiffKind.Removed);
+        batch.ErrorCount = kinds.GetValueOrDefault(DiffKind.Error);
+        await AdvanceAsync(context, id, import => import.FinishComparing(diffs.Count(d => d.RequiresDecision)), ct).ConfigureAwait(false);
         LogCompared(id, diffs.Count);
     }
 
@@ -144,15 +140,14 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
 
     private async Task ApplyAsync(MdmDbContext context, Guid id, CancellationToken ct)
     {
-        await ChangeAsync(context, id, b => b.StatusId = (byte)ImportStatus.Applying.Id, ct).ConfigureAwait(false);
+        await AdvanceAsync(context, id, import => import.StartApplying(), ct).ConfigureAwait(false);
         while (await ApplyChunkAsync(context, (id, ApplyChunk), ct).ConfigureAwait(false))
         {
             context.ChangeTracker.Clear();
         }
 
         context.ChangeTracker.Clear();
-        await ChangeAsync(
-            context, id, b => b.StatusId = (byte)(b.FailedCount > 0 ? ImportStatus.AppliedWithErrors : ImportStatus.Applied).Id, ct).ConfigureAwait(false);
+        await AdvanceAsync(context, id, import => import.FinishApplying(), ct).ConfigureAwait(false);
         LogApplied(id);
     }
 
@@ -209,26 +204,27 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
         await CountAsync(context, work, ct).ConfigureAwait(false);
     }
 
-    private static Task CountAsync(MdmDbContext context, (Guid Id, List<ImportDiffRecord> Diffs) work, CancellationToken ct) => ChangeAsync(
+    private Task CountAsync(MdmDbContext context, (Guid Id, List<ImportDiffRecord> Diffs) work, CancellationToken ct) => AdvanceAsync(
         context, work.Id,
-        b =>
-        {
-            b.AppliedCount += work.Diffs.Count(d => d.ApplyStatusId == DiffApplyStatus.Applied.Id);
-            b.FailedCount += work.Diffs.Count(d => d.ApplyStatusId == DiffApplyStatus.Failed.Id);
-        },
+        import => import.RecordApplied(
+            work.Diffs.Count(d => d.ApplyStatusId == DiffApplyStatus.Applied.Id), work.Diffs.Count(d => d.ApplyStatusId == DiffApplyStatus.Failed.Id)),
         ct);
 
-    private static Task FailAsync(MdmDbContext context, (Guid Id, string Reason) failure, CancellationToken ct) =>
-        ChangeAsync(context, failure.Id, b => (b.StatusId, b.FailureReason) = ((byte)ImportStatus.Failed.Id, failure.Reason), ct);
+    private Task FailAsync(MdmDbContext context, (Guid Id, string Reason) failure, CancellationToken ct) =>
+        AdvanceAsync(context, failure.Id, import => import.FailComparing(failure.Reason), ct);
 
-    /// <summary>Cada avance sube la versión, y con ella el ETag: quien sigue el lote ve las cuentas nuevas.</summary>
-#pragma warning disable S107 // Dónde, qué lote, qué cambia y la cancelación.
-    private static async Task ChangeAsync(MdmDbContext context, Guid id, Action<ImportBatchRecord> change, CancellationToken ct)
+    /// <summary>
+    /// Un paso del lote, con todo lo que el contexto tenga pendiente. Cada uno sube la versión, y con ella el ETag: quien sigue el lote ve
+    /// las cuentas nuevas.
+    /// </summary>
+#pragma warning disable S107 // Dónde, qué lote, qué paso y la cancelación.
+    private async Task AdvanceAsync(MdmDbContext context, Guid id, Action<GeoImport> step, CancellationToken ct)
 #pragma warning restore S107
     {
-        var batch = await context.ImportBatches.SingleAsync(b => b.Id == id, ct).ConfigureAwait(false);
-        change(batch);
-        batch.Version++;
+        var repository = new GeoImportRepository(context, clock);
+        var import = await repository.GetAsync(id, ct).ConfigureAwait(false) ?? throw new InvalidOperationException($"La importación {id} ya no existe.");
+        step(import);
+        await repository.UpdateAsync(import, ct).ConfigureAwait(false);
         await context.SaveChangesAsync(ct).ConfigureAwait(false);
     }
 

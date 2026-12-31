@@ -20,27 +20,29 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
     public Task<bool> FileExistsAsync(string sourceCode, byte[] sha256, CancellationToken ct) => dbContext.ImportBatches.AsNoTracking()
         .AnyAsync(b => b.Source.Code == sourceCode && b.FileSha256 == sha256 && b.StatusId != Failed && b.StatusId != Rejected, ct);
 
-    public async Task AddAsync(NewGeoImport import, CancellationToken ct)
+    public async Task AddAsync(GeoImport import, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(import);
+        var upload = import.Submitted ?? throw new ArgumentException("El lote ya existe: solo se da de alta uno recién subido.", nameof(import));
+        var state = import.State;
         var now = clock.GetUtcNow();
         dbContext.ImportBatches.Add(new ImportBatchRecord
         {
-            Id = import.Id,
-            SourceLicenseId = await dbContext.SourceLicenses.Where(s => s.Code == import.SourceCode).Select(s => s.Id).SingleAsync(ct).ConfigureAwait(false),
-            SourceVersion = import.SourceVersion,
-            DataCutoffDate = import.DataCutoffDate,
-            FormatId = (byte)import.Format.Id,
-            CountryCode = import.CountryCode,
-            FileName = import.File.Name,
-            FileSha256 = import.File.Sha256,
-            FileSizeBytes = import.File.Content.Length,
-            StatusId = (byte)ImportStatus.Received.Id,
+            Id = state.Id,
+            SourceLicenseId = await dbContext.SourceLicenses.Where(s => s.Code == upload.SourceCode).Select(s => s.Id).SingleAsync(ct).ConfigureAwait(false),
+            SourceVersion = upload.SourceVersion,
+            DataCutoffDate = upload.DataCutoffDate,
+            FormatId = (byte)upload.Format.Id,
+            CountryCode = upload.CountryCode,
+            FileName = upload.File.Name,
+            FileSha256 = upload.File.Sha256,
+            FileSizeBytes = upload.File.Content.Length,
+            StatusId = (byte)state.Status.Id,
             UploadedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond)),
-            UploadedBy = import.UploadedBy,
-            Version = 1,
+            UploadedBy = state.UploadedBy,
+            Version = state.Version,
         });
-        dbContext.ImportFiles.Add(new ImportFileRecord { ImportId = import.Id, Content = import.File.Content });
+        dbContext.ImportFiles.Add(new ImportFileRecord { ImportId = state.Id, Content = upload.File.Content });
     }
 
     public async Task<GeoImport?> GetAsync(Guid id, CancellationToken ct)
@@ -53,6 +55,9 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
     {
         PendingDecisions = row.PendingDecisionCount,
         Resolution = row.DecidedBy is null ? null : new ImportResolution(row.DecidedBy, row.DecidedAt!.Value, row.DecisionReason),
+        FailureReason = row.FailureReason,
+        AppliedCount = row.AppliedCount,
+        FailedCount = row.FailedCount,
     };
 
     public async Task UpdateAsync(GeoImport import, CancellationToken ct)
@@ -66,6 +71,7 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
         row.DecidedAt = state.Resolution?.DecidedAt;
         row.DecidedBy = state.Resolution?.DecidedBy;
         row.DecisionReason = state.Resolution?.Reason;
+        (row.FailureReason, row.AppliedCount, row.FailedCount) = (state.FailureReason, state.AppliedCount, state.FailedCount);
         row.Version = state.Version;
         dbContext.Entry(row).Property(b => b.Version).OriginalValue = import.PersistedVersion;
     }
