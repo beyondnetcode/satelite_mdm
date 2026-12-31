@@ -22,8 +22,9 @@ cd "$ROOT"
 FAILED=0
 WEB="src/apps/mdm-web"
 # Lo que la API responde en las pruebas E2E: lo graba el gate `tests-dotnet` y lo lee `contraste` (D-094).
-TRAFICO="$(mktemp -d)"
-trap 'rm -rf "$TRAFICO"' EXIT
+# verificar-commit.sh corre cada gate en su proceso: indica la carpeta en MDM_GRABAR_TRAFICO, y la borra él.
+TRAFICO="${MDM_GRABAR_TRAFICO:-}"
+[ -n "$TRAFICO" ] || { TRAFICO="$(mktemp -d)"; trap 'rm -rf "$TRAFICO"' EXIT; }
 
 # Soluciones .NET: una por app, descubiertas como src/apps/<app>/*.slnx. Cada gate .NET las recorre
 # todas una sola vez; una app nueva entra en las puertas sin tocar este script.

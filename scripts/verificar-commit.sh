@@ -49,7 +49,9 @@ matar_arbol() { # las puertas lanzan hijos (nx, dotnet): se paran todos
   for hijo in $(pgrep -P "$1" 2>/dev/null); do matar_arbol "$hijo"; done
   kill "$1" 2>/dev/null
 }
-trap 'rm -rf "$CERROJO"' EXIT
+# Lo que graba `tests-dotnet` y compara `contraste` (D-094).
+MDM_GRABAR_TRAFICO="$(mktemp -d)"; export MDM_GRABAR_TRAFICO
+trap 'rm -rf "$CERROJO" "$MDM_GRABAR_TRAFICO"' EXIT
 trap 'for p in $(jobs -p); do matar_arbol "$p"; done; echo "✘ Verificación interrumpida." >&2; exit 130' INT TERM
 
 # Sin Docker las pruebas con contenedor se SALTAN y cuentan para el suelo: sería un verde falso.
@@ -92,6 +94,8 @@ cadena_frontend & frontend=$!
 fallos=0
 wait "$dotnet" || fallos=1
 wait "$frontend" || fallos=1
+# Al final: necesita la grabación de una cadena y las dependencias de Node de la otra.
+[ "$fallos" -ne 0 ] || puerta contraste || fallos=1
 if [ "$fallos" -ne 0 ]; then
   printf '\n\033[31m✘ Verificación local con fallos: %s no se aprueba.\033[0m\n' "${SHA:0:9}"; exit 1
 fi
