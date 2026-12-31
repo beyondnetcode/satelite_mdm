@@ -1,5 +1,6 @@
 import { mdmRoleLabel } from '@mdm/contracts';
-import { getLocale, pick } from '@suite/ui';
+// No del índice de `@suite/ui`: arrastra el generador de color, que Node no carga, y Playwright se queda sin pruebas (G-723).
+import { getLocale, pick } from '@suite/ui/locale';
 import type { MdmTestUser } from './mdm-session.ts';
 
 /**
