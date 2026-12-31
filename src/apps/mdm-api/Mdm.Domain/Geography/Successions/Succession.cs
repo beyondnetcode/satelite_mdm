@@ -106,12 +106,22 @@ public sealed class Succession : AggregateRoot<Succession, SuccessionProps>
 
     public const int MaxParticipants = 50;
 
+    /// <summary>Se decide una sola vez y se aplica solo lo aprobado.</summary>
+    private static readonly Dictionary<object, List<object>> Transitions = new()
+    {
+        [SuccessionStatus.Proposed] = [SuccessionStatus.Approved, SuccessionStatus.Rejected],
+        [SuccessionStatus.Approved] = [SuccessionStatus.Applied],
+        [SuccessionStatus.Applied] = [],
+        [SuccessionStatus.Rejected] = [],
+    };
+
     private Succession(SuccessionState state, long persistedVersion)
         : base(SuccessionProps.From(state))
     {
         SetId(state.Id.ToString());
         Version = state.Version;
         PersistedVersion = persistedVersion;
+        DefineValidTransitions(Transitions);
     }
 
     /// <summary>Lo que se guarda.</summary>
@@ -176,7 +186,7 @@ public sealed class Succession : AggregateRoot<Succession, SuccessionProps>
         ArgumentNullException.ThrowIfNull(decision);
         ArgumentNullException.ThrowIfNull(facts);
         var verdict = SuccessionVerdict.Create(decision);
-        var error = verdict.FirstErrorCode() ?? CheckDecider(decision) ?? SuccessionRules.CheckSuccessorsActive(State, facts) ?? SuccessionRules.CheckPlaces(State, facts);
+        var error = verdict.FirstErrorCode() ?? CheckDecider(decision, SuccessionStatus.Approved) ?? SuccessionRules.CheckSuccessorsActive(State, facts) ?? SuccessionRules.CheckPlaces(State, facts);
         if (error is not null)
         {
             return Result.Failure(error);
@@ -191,7 +201,7 @@ public sealed class Succession : AggregateRoot<Succession, SuccessionProps>
     {
         ArgumentNullException.ThrowIfNull(decision);
         var verdict = SuccessionVerdict.Create(decision);
-        if ((verdict.FirstErrorCode() ?? ReviewForm.CheckGiven(decision.Reason) ?? CheckDecider(decision)) is { } error)
+        if ((verdict.FirstErrorCode() ?? ReviewForm.CheckGiven(decision.Reason) ?? CheckDecider(decision, SuccessionStatus.Rejected)) is { } error)
         {
             return Result.Failure(error);
         }
@@ -211,6 +221,12 @@ public sealed class Succession : AggregateRoot<Succession, SuccessionProps>
     /// <summary>El lugar ya cambió. Con el último, la sucesión queda aplicada.</summary>
     public void MarkApplied(Guid participantId, DateTimeOffset at)
     {
+        // Quien aplica solo toma sucesiones aprobadas: otra cosa es un error de programación.
+        if (!CanTransitionTo(Status, SuccessionStatus.Applied))
+        {
+            throw new InvalidOperationException($"Una sucesión en {Status.Name} no se aplica.");
+        }
+
         Update(participantId, p => p with { AppliedAt = at, FailureReason = null });
         if (Participants.All(p => p.AppliedAt is not null))
         {
@@ -261,9 +277,9 @@ public sealed class Succession : AggregateRoot<Succession, SuccessionProps>
         ValidatorRules.Add(new SuccessionValidator(this));
     }
 
-    private string? CheckDecider(SuccessionDecision decision)
+    private string? CheckDecider(SuccessionDecision decision, SuccessionStatus target)
     {
-        if (Status != SuccessionStatus.Proposed)
+        if (!CanTransitionTo(Status, target))
         {
             return SuccessionErrors.AlreadyDecided;
         }

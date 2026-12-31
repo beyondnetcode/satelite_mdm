@@ -11,6 +11,18 @@ namespace Mdm.Domain.Parties;
 /// </summary>
 public sealed partial class Party : AggregateRoot<Party, PartyProps>
 {
+    /// <summary>Los estados de la Party y los de sus roles, que la shell distingue por su tipo. <c>Merged</c> espera a la fusión (G-548).</summary>
+    private static readonly Dictionary<object, List<object>> Transitions = new()
+    {
+        [PartyStatus.Active] = [PartyStatus.Suspended, PartyStatus.Archived],
+        [PartyStatus.Suspended] = [PartyStatus.Active, PartyStatus.Archived],
+        [PartyStatus.Archived] = [],
+        [PartyStatus.Merged] = [],
+        [PartyRoleStatus.Active] = [PartyRoleStatus.Suspended, PartyRoleStatus.Terminated],
+        [PartyRoleStatus.Suspended] = [PartyRoleStatus.Active, PartyRoleStatus.Terminated],
+        [PartyRoleStatus.Terminated] = [],
+    };
+
     private readonly List<PartyRole> _roles;
     private readonly List<PartyClassification> _classifications;
     private readonly List<Establishment> _establishments;
@@ -24,6 +36,7 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
         _roles = [.. snapshot.Roles];
         _classifications = [.. snapshot.Classifications];
         _establishments = [.. snapshot.Establishments];
+        DefineValidTransitions(Transitions);
     }
 
     public Guid PartyId => Props.Id;
@@ -105,22 +118,13 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
     }
 
     /// <summary>Active → Suspended.</summary>
-    public Result Suspend(PartyOperation operation) =>
-        Write(
-            operation,
-            CheckWritable() ?? (Status == PartyStatus.Suspended ? PartyErrors.AlreadySuspended : null),
-            () => SetProps(Props with { Status = PartyStatus.Suspended }));
+    public Result Suspend(PartyOperation operation) => ChangeStatus(PartyStatus.Suspended, PartyErrors.AlreadySuspended, operation);
 
     /// <summary>Suspended → Active.</summary>
-    public Result Activate(PartyOperation operation) =>
-        Write(
-            operation,
-            CheckWritable() ?? (Status == PartyStatus.Active ? PartyErrors.AlreadyActive : null),
-            () => SetProps(Props with { Status = PartyStatus.Active }));
+    public Result Activate(PartyOperation operation) => ChangeStatus(PartyStatus.Active, PartyErrors.AlreadyActive, operation);
 
     /// <summary>→ Archived, terminal. No termina roles ni cierra sedes; su código y su identificador siguen ocupados.</summary>
-    public Result Archive(PartyOperation operation) =>
-        Write(operation, CheckWritable(), () => SetProps(Props with { Status = PartyStatus.Archived }));
+    public Result Archive(PartyOperation operation) => ChangeStatus(PartyStatus.Archived, PartyErrors.Archived, operation);
 
     public override void AddValidators()
     {
@@ -155,6 +159,13 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
 
         return operation.Facts.IdentifierTaken ? PartyErrors.IdentifierDuplicate : null;
     }
+
+    /// <summary>Lo que no admite la tabla se explica con el estado terminal en que está o, si no, con <paramref name="repeated"/>.</summary>
+    private Result ChangeStatus(PartyStatus target, string repeated, PartyOperation operation) =>
+        Write(
+            operation,
+            CanTransitionTo(Status, target) ? null : CheckWritable() ?? repeated,
+            () => SetProps(Props with { Status = target }));
 
     /// <summary><c>INV-PTY-11</c>.</summary>
     private string? CheckWritable()

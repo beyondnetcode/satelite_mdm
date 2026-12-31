@@ -17,6 +17,14 @@ using BranchEntity = Mdm.Domain.Organization.Tenant.Branch.Branch;
 /// </summary>
 public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
 {
+    /// <summary><c>Archived</c> es terminal. Quedarse en el mismo estado no es una transición.</summary>
+    private static readonly Dictionary<object, List<object>> Transitions = new()
+    {
+        [TenantStatus.Active] = [TenantStatus.Suspended, TenantStatus.Archived],
+        [TenantStatus.Suspended] = [TenantStatus.Active, TenantStatus.Archived],
+        [TenantStatus.Archived] = [],
+    };
+
     private readonly List<BranchEntity> _branches = [];
 
     private Tenant(TenantProps props, long version) : base(props)
@@ -24,6 +32,7 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
         SetId(props.Id.GetValue().ToString());
         Version = version;
         PersistedVersion = version;
+        DefineValidTransitions(Transitions);
     }
 
     /// <summary>
@@ -125,61 +134,19 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
     }
 
     /// <summary>Active → Suspended. Exige que no queden sedes activas sin cerrar.</summary>
-    public Result Suspend(ActorId updatedBy)
-    {
-        BeginOperation(updatedBy);
-        if (Props.Status != TenantStatus.Active)
-        {
-            BrokenRules.Add(new BrokenRule(
-                nameof(Status),
-                Props.Status == TenantStatus.Archived ? DomainErrors.Tenant.Archived : DomainErrors.Tenant.AlreadySuspended));
-        }
-        else if (HasActiveBranches)
-        {
-            BrokenRules.Add(new BrokenRule(nameof(Branches), DomainErrors.Tenant.HasActiveBranches));
-        }
-
-        return HasBrokenRules
-            ? Fail()
-            : ChangeStatus(TenantStatus.Suspended, updatedBy, v => new TenantSuspendedEvent(Props.Id.GetValue(), v));
-    }
+    public Result Suspend(ActorId updatedBy) =>
+        ChangeStatus(TenantStatus.Suspended, updatedBy, v => new TenantSuspendedEvent(Props.Id.GetValue(), v));
 
     /// <summary>Suspended → Active. Un tenant archivado no se reactiva.</summary>
-    public Result Activate(ActorId updatedBy)
-    {
-        BeginOperation(updatedBy);
-        if (Props.Status != TenantStatus.Suspended)
-        {
-            BrokenRules.Add(new BrokenRule(
-                nameof(Status),
-                Props.Status == TenantStatus.Archived ? DomainErrors.Tenant.Archived : DomainErrors.Tenant.AlreadyActive));
-        }
-
-        return HasBrokenRules
-            ? Fail()
-            : ChangeStatus(TenantStatus.Active, updatedBy, v => new TenantActivatedEvent(Props.Id.GetValue(), v));
-    }
+    public Result Activate(ActorId updatedBy) =>
+        ChangeStatus(TenantStatus.Active, updatedBy, v => new TenantActivatedEvent(Props.Id.GetValue(), v));
 
     /// <summary>
     /// Active | Suspended → Archived (terminal; es el «borrado» lógico del maestro y el código queda
     /// ocupado). Exige que no queden sedes activas sin cerrar.
     /// </summary>
-    public Result Archive(ActorId updatedBy)
-    {
-        BeginOperation(updatedBy);
-        if (Props.Status == TenantStatus.Archived)
-        {
-            BrokenRules.Add(new BrokenRule(nameof(Status), DomainErrors.Tenant.Archived));
-        }
-        else if (HasActiveBranches)
-        {
-            BrokenRules.Add(new BrokenRule(nameof(Branches), DomainErrors.Tenant.HasActiveBranches));
-        }
-
-        return HasBrokenRules
-            ? Fail()
-            : ChangeStatus(TenantStatus.Archived, updatedBy, v => new TenantArchivedEvent(Props.Id.GetValue(), v));
-    }
+    public Result Archive(ActorId updatedBy) =>
+        ChangeStatus(TenantStatus.Archived, updatedBy, v => new TenantArchivedEvent(Props.Id.GetValue(), v));
 
     /// <summary>
     /// Alta de una sede. El tenant debe estar activo. El código no puede repetirse dentro del tenant,
@@ -328,6 +295,20 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
 
     private Result Fail() => Result.Failure(BrokenRules.FirstErrorCode());
 
+    /// <summary>La tabla admite el cambio y, si reduce la actividad del tenant, no quedan sedes activas.</summary>
+    private void EnsureTransition(TenantStatus target)
+    {
+        if (!CanTransitionTo(Props.Status, target))
+        {
+            var repeated = target == TenantStatus.Suspended ? DomainErrors.Tenant.AlreadySuspended : DomainErrors.Tenant.AlreadyActive;
+            BrokenRules.Add(new BrokenRule(nameof(Status), Props.Status == TenantStatus.Archived ? DomainErrors.Tenant.Archived : repeated));
+        }
+        else if (target != TenantStatus.Active && HasActiveBranches)
+        {
+            BrokenRules.Add(new BrokenRule(nameof(Branches), DomainErrors.Tenant.HasActiveBranches));
+        }
+    }
+
     private void EnsureNotArchived()
     {
         if (Props.Status == TenantStatus.Archived)
@@ -369,6 +350,13 @@ public sealed class Tenant : AggregateRoot<Tenant, TenantProps>
 
     private Result ChangeStatus(TenantStatus status, ActorId actor, Func<long, IDomainEvent> eventFor)
     {
+        BeginOperation(actor);
+        EnsureTransition(status);
+        if (HasBrokenRules)
+        {
+            return Fail();
+        }
+
         SetProps(Props.WithStatus(status));
         Touch(actor);
         DomainEvents.RaiseEvent(eventFor(Version));
