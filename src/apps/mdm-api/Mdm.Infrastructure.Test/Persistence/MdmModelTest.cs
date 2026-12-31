@@ -142,7 +142,7 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(60);
+        foreignKeys.Should().HaveCount(61);
         // La región del tenant es parte de su proyección: EF la borra con él (Doukast.Tenancy.Projection).
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction || fk.GetConstraintName() == "FK_TenantRegion_tenant_TenantId");
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
@@ -152,7 +152,7 @@ public sealed class MdmModelTest : IDisposable
             "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
             "FK_Countries_Id", "FK_GeoPlaces_CountryPlaceId", "FK_GeoPlaces_ParentId", "FK_GeoPlaces_PointSourceLicenseId", "FK_TradeLocationFunctions_GeoPlaceId",
             "FK_ImportBatches_SourceLicenseId", "FK_ImportFiles_ImportId", "FK_ImportDiffs_ImportId", "FK_ImportDiffs_TargetPlaceId",
-            "FK_SuccessionParticipants_SuccessionId", "FK_SuccessionParticipants_GeoPlaceId", "FK_SuccessionParticipants_NewParentId",
+            "FK_SuccessionParticipants_SuccessionId", "FK_SuccessionParticipants_GeoPlaceId", "FK_SuccessionParticipants_NewParentId", "FK_SuccessionParticipants_PreviousParentId",
             "FK_GeoPlaceSuccessors_GeoPlaceId", "FK_GeoPlaceSuccessors_SuccessorId",
             "FK_SuccessionAddressReviews_SuccessionId", "FK_SuccessionAddressReviews_TargetPlaceId", "FK_SuccessionAddressReviews_tenant_TenantId",
             "FK_PostalZones_CountryPlaceId", "FK_PostalZones_SourceLicenseId", "FK_PostalZonePlaces_PostalZoneId", "FK_PostalZonePlaces_GeoPlaceId",

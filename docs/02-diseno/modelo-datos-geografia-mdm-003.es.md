@@ -456,6 +456,7 @@ Construidas el 2026-12-26 ([D-079](../../DECISIONS.md#decisiones-locales)). `Geo
 | | `RoleId` | `tinyint` | No | 1 `Predecessor`, 2 `Successor`, 3 `Subject` |
 | | `ContinuesAfter` | `bit` | Sí | Solo `Predecessor` (`CK_SuccessionParticipants_Continues`) |
 | | `NewParentId` · `NewSchemeCode` · `NewCodeValue` · `NewOfficialName` | `uniqueidentifier` · `varchar(30)` · `varchar(35)` · `nvarchar(200)` | Sí | Solo `Subject` según el tipo |
+| | `PreviousParentId` | `uniqueidentifier` | Sí | FK a `GeoPlaces(Id)`. El padre que tenía, anotado al aplicar un `Reassignment` (`CK_SuccessionParticipants_PreviousParent`); con él se sabe de quién colgaba antes ([D-104](../../DECISIONS.md#decisiones-locales)) |
 | | `AppliedAt` | `datetimeoffset(3)` | Sí | Marca la aplicación idempotente al lugar |
 | | `Attempts` · `FailedAt` · `FailureReason` | `tinyint` · `datetimeoffset(3)` · `varchar(100)` | No · Sí · Sí | Con `FailedAt` ya no se reintenta solo |
 | `mdm.SuccessionAddressReviews` | `SuccessionId` · `OwnerId` | `uniqueidentifier` | No | PK compuesta. `OwnerId` es la sede o la ubicación, sin FK |

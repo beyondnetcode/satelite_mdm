@@ -119,6 +119,43 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
     }
 
     [Fact]
+    public async Task Antes_de_cambiar_de_provincia_un_distrito_cuelga_de_la_de_entonces()
+    {
+        RequireSqlServer();
+        var district = await PlaceAsync("220202");
+        var (first, second, third) = (await PlaceAsync("2202"), await PlaceAsync("2203"), await PlaceAsync("2204"));
+        var (before, between) = (Past.AddDays(-1), Past.AddDays(29));
+        var children = await CountChildrenAsync(first);
+        await ApproveAsync(await ProposeAsync(SuccessionType.Reassignment, Subject(district) with { NewParentId = second }));
+        await ApplyAllAsync();
+        await ApproveAsync(await ProposeAsync(SuccessionType.Reassignment, Subject(district) with { NewParentId = third }, Past.AddDays(30)));
+        await ApplyAllAsync();
+
+        await using var context = Fixture.CreateContext();
+        var store = new PlaceReadStore(context);
+        foreach (var (day, parent, code) in new[] { (before, first, "2202"), (between, second, "2203"), (Today, third, "2204") })
+        {
+            var node = (await store.GetAsync(new PlaceLookup(district, day, Full: false), CancellationToken.None))!.Node;
+            (node.ParentId, node.Path).Should().Be((parent, $"PE/22/{code}/220202"));
+            node.Ancestors.Select(a => a.CanonicalCode!.Value).Should().Equal("PE", "22", code);
+
+            foreach (var province in new[] { first, second, third })
+            {
+                (await ChildrenAsync(new PlaceFilter(day) { ParentId = province })).Contains(district).Should().Be(province == parent);
+            }
+
+            (await ChildrenAsync(new PlaceFilter(day) { PathPrefix = $"PE/22/{code}/" })).Should().Contain(district);
+            (await ChildrenAsync(new PlaceFilter(day) { PathPrefix = "PE/22/2202/" })).Contains(district).Should().Be(parent == first);
+        }
+
+        (await store.GetAsync(new PlaceLookup(first, before, Full: true), CancellationToken.None))!.ChildCount.Should().Be(children);
+        (await store.GetAsync(new PlaceLookup(first, Today, Full: true), CancellationToken.None))!.ChildCount.Should().Be(children - 1);
+
+        async Task<IEnumerable<Guid>> ChildrenAsync(PlaceFilter filter) =>
+            (await store.ListAsync(filter with { Statuses = [PlaceStatus.Active] }, new PlaceWindow(200), CancellationToken.None)).Items.Select(i => i.Node.Self.Id);
+    }
+
+    [Fact]
     public async Task Lo_que_ya_no_se_puede_aplicar_queda_en_fallo_y_se_reintenta_cuando_una_persona_lo_pide()
     {
         RequireSqlServer();
@@ -259,6 +296,12 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
 
     private static SuccessionState Draft(SuccessionType type, IReadOnlyList<SuccessionParticipant> participants, DateOnly effectiveOn) =>
         new(Guid.NewGuid(), type, SuccessionStatus.Proposed, 0) { LegalAct = "Ley de prueba", EffectiveOn = effectiveOn, ProposedBy = "ana", ProposedAt = DateTimeOffset.UtcNow, Participants = participants };
+
+    private async Task<int> CountChildrenAsync(Guid parent)
+    {
+        await using var context = Fixture.CreateContext();
+        return await context.GeoPlaces.CountAsync(p => p.ParentId == parent);
+    }
 
     private async Task<Guid> PlaceAsync(string code)
     {

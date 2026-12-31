@@ -67,6 +67,11 @@ internal sealed class PlaceReadStore(MdmDbContext dbContext) : IPlaceReadStore
         ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(window);
         var query = Filter(dbContext.GeoPlaces.AsNoTracking(), filter);
+        if (filter.ParentId is not null || filter.PathPrefix is not null)
+        {
+            query = FilterByParent(query, filter, await FormerParents.LoadAsync(dbContext, filter.Day, ct).ConfigureAwait(false));
+        }
+
         int? total = window.WithTotal ? await query.CountAsync(ct).ConfigureAwait(false) : null;
         var ordered = PlacePaging.Order(PlacePaging.After(query, filter, window.After), filter).Skip(window.Skip).Take(window.Take + 1);
 
@@ -118,7 +123,7 @@ internal sealed class PlaceReadStore(MdmDbContext dbContext) : IPlaceReadStore
                 Codes = [.. row.Codes.OrderBy(c => c.Scheme.Code, StringComparer.Ordinal).ThenBy(c => c.Id).Select(c => PlaceMapper.ToCode(c, tree.CanonicalSchemeOf(row), day))],
                 Successions = await SuccessionsOfAsync(id, ct).ConfigureAwait(false),
                 GeoReference = PlaceMapper.ToGeoReference(row),
-                ChildCount = await dbContext.GeoPlaces.CountAsync(p => p.ParentId == id, ct).ConfigureAwait(false),
+                ChildCount = await dbContext.GeoPlaces.CountAsync(IsChildOf(id, await FormerParents.LoadAsync(dbContext, day, ct).ConfigureAwait(false)), ct).ConfigureAwait(false),
             };
     }
 
@@ -171,14 +176,35 @@ internal sealed class PlaceReadStore(MdmDbContext dbContext) : IPlaceReadStore
             ExistsOn(f.Day),
             HasName(f),
             f.CodeValue is null ? null : HasCode(f.CodeValue, f.SchemeCode, f.Day),
-            f.PathPrefix is { } prefix ? p => p.Path.StartsWith(prefix) : null,
-            f.ParentId is { } parent ? p => p.ParentId == parent : null,
             f.CountryCode is { } country ? p => dbContext.Countries.Any(c => c.Id == p.CountryPlaceId && c.Alpha2 == country) : null,
             f.Type is null ? null : HasType((byte)f.Type.Id),
             f.Level is { } level ? p => p.LevelOrder == level : null,
             f.UsableForAddresses ? IsUsableForAddresses() : null,
         ];
         return conditions.OfType<Expression<Func<GeoPlaceRecord, bool>>>().Aggregate(query, (filtered, condition) => filtered.Where(condition));
+    }
+
+    private static IQueryable<GeoPlaceRecord> FilterByParent(IQueryable<GeoPlaceRecord> query, PlaceFilter f, FormerParents former)
+    {
+        if (f.ParentId is { } parent)
+        {
+            query = query.Where(IsChildOf(parent, former));
+        }
+
+        if (f.PathPrefix is { } prefix)
+        {
+            var (moved, under) = (former.Ids, former.Under(prefix));
+            query = query.Where(p => (p.Path.StartsWith(prefix) && !moved.Contains(p.Id)) || under.Contains(p.Id));
+        }
+
+        return query;
+    }
+
+    /// <summary>Hijo ese día: los de hoy menos los que llegaron después, más los que se fueron.</summary>
+    private static Expression<Func<GeoPlaceRecord, bool>> IsChildOf(Guid parent, FormerParents former)
+    {
+        var (moved, children) = (former.Ids, former.ChildrenOf(parent));
+        return p => (p.ParentId == parent && !moved.Contains(p.Id)) || children.Contains(p.Id);
     }
 
     private static Expression<Func<GeoPlaceRecord, bool>> HasStatus(byte[] statuses) => p => statuses.Contains(p.StatusId);
@@ -249,6 +275,7 @@ internal sealed class PlaceTree
     private readonly ILookup<Guid, OfficialCodeRecord> _codes;
     private readonly Dictionary<Guid, string> _formerNames;
     private readonly DateOnly _day;
+    private readonly FormerParents _parents;
 
 #pragma warning disable S107 // Las lecturas que componen el árbol y la fecha a la que se mira.
     private PlaceTree(
@@ -256,22 +283,24 @@ internal sealed class PlaceTree
         Dictionary<Guid, string> countries,
         Dictionary<(Guid Country, byte Level), CountryTerritorialLevelRecord> levels,
         ILookup<Guid, OfficialCodeRecord> codes,
-        (Dictionary<Guid, string> Names, DateOnly Day) then)
+        (Dictionary<Guid, string> Names, FormerParents Parents, DateOnly Day) then)
 #pragma warning restore S107
     {
         (_byPath, _countries, _levels, _codes) = (byPath, countries, levels, codes);
-        (_formerNames, _day) = then;
+        (_formerNames, _parents, _day) = then;
     }
 
 #pragma warning disable S107 // Dónde leer, qué lugares, a qué fecha y la cancelación.
     public static async Task<PlaceTree> LoadAsync(MdmDbContext db, IReadOnlyList<GeoPlaceRecord> places, DateOnly day, CancellationToken ct)
 #pragma warning restore S107
     {
-        var known = places.ToDictionary(p => p.Path, StringComparer.Ordinal);
-        var missing = places.SelectMany(p => AncestorPathsOf(p.Path)).Distinct(StringComparer.Ordinal).Where(p => !known.ContainsKey(p)).ToArray();
-        foreach (var ancestor in await db.GeoPlaces.AsNoTracking().Where(p => missing.Contains(p.Path)).ToListAsync(ct).ConfigureAwait(false))
+        var parents = await FormerParents.LoadAsync(db, day, ct).ConfigureAwait(false);
+        var known = places.ToDictionary(parents.PathOf, StringComparer.Ordinal);
+        var missing = places.SelectMany(p => AncestorPathsOf(parents.PathOf(p))).Distinct(StringComparer.Ordinal).Where(p => !known.ContainsKey(p)).ToArray();
+        var moved = parents.At(missing);
+        foreach (var ancestor in await db.GeoPlaces.AsNoTracking().Where(p => missing.Contains(p.Path) || moved.Contains(p.Id)).ToListAsync(ct).ConfigureAwait(false))
         {
-            known[ancestor.Path] = ancestor;
+            known[parents.PathOf(ancestor)] = ancestor;
         }
 
         var countryIds = places.Select(p => p.CountryPlaceId).Distinct().ToArray();
@@ -286,7 +315,7 @@ internal sealed class PlaceTree
             .ToListAsync(ct)
             .ConfigureAwait(false);
         return new PlaceTree(known, countries, levels.ToDictionary(l => (l.CountryId, l.LevelOrder)), codes.ToLookup(c => c.GeoPlaceId),
-            (await FormerNamesAsync(db, ids, day, ct).ConfigureAwait(false), day));
+            (await FormerNamesAsync(db, ids, day, ct).ConfigureAwait(false), parents, day));
     }
 
     /// <summary>El nombre oficial que tenía cada lugar ese día, si después cambió: el que se guardó como histórico, en el idioma del de hoy.</summary>
@@ -312,9 +341,9 @@ internal sealed class PlaceTree
     public PlaceNodeDto NodeOf(GeoPlaceRecord place) => new(
         RefOf(place),
         _countries[place.CountryPlaceId],
-        place.ParentId,
-        place.Path,
-        [.. AncestorPathsOf(place.Path).Select(path => RefOf(_byPath[path]))],
+        _parents.ParentOf(place),
+        _parents.PathOf(place),
+        [.. AncestorPathsOf(_parents.PathOf(place)).Select(path => RefOf(_byPath[path]))],
         place.Version);
 
     /// <summary>«Distrito» en el Perú, «Comuna» en Chile; nulo si el lugar no es una división de la escalera.</summary>

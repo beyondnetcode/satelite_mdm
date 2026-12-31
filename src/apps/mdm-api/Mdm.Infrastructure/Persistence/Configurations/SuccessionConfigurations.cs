@@ -54,6 +54,8 @@ internal sealed class SuccessionConfiguration :
             table.HasCheckConstraint(
                 "CK_SuccessionParticipants_NewCode", "([NewSchemeCode] IS NULL AND [NewCodeValue] IS NULL) OR ([NewSchemeCode] IS NOT NULL AND [NewCodeValue] IS NOT NULL)");
             table.HasCheckConstraint("CK_SuccessionParticipants_Applied", "[AppliedAt] IS NULL OR [FailedAt] IS NULL");
+            table.HasCheckConstraint(
+                "CK_SuccessionParticipants_PreviousParent", "[PreviousParentId] IS NULL OR ([NewParentId] IS NOT NULL AND [AppliedAt] IS NOT NULL)");
         });
         builder.HasKey(x => x.Id).HasName("PK_SuccessionParticipants");
         builder.Property(x => x.Id).ValueGeneratedNever();
@@ -68,6 +70,7 @@ internal sealed class SuccessionConfiguration :
         builder.HasOne(x => x.Succession).WithMany(x => x.Participants).HasForeignKey(x => x.SuccessionId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_SuccessionParticipants_SuccessionId");
         builder.HasOne<GeoPlaceRecord>().WithMany().HasForeignKey(x => x.GeoPlaceId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_SuccessionParticipants_GeoPlaceId");
         builder.HasOne<GeoPlaceRecord>().WithMany().HasForeignKey(x => x.NewParentId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_SuccessionParticipants_NewParentId");
+        builder.HasOne<GeoPlaceRecord>().WithMany().HasForeignKey(x => x.PreviousParentId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_SuccessionParticipants_PreviousParentId");
     }
 
     public void Configure(EntityTypeBuilder<GeoPlaceSuccessorRecord> builder)
