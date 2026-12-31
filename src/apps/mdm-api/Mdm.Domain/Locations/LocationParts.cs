@@ -130,22 +130,30 @@ public sealed record LocationSnapshot(Guid Id, string Code, LocationData Data, L
     public IReadOnlyList<LocationIdentifier> Identifiers { get; init; } = [];
 }
 
-/// <summary>Estado de la ubicación. El código no cambia nunca.</summary>
-public sealed class LocationProps : IProps
+/// <summary>
+/// Estado de la ubicación, inmutable: cada cambio produce una copia. El código no cambia nunca. La identidad va aquí porque la shell
+/// valida al construir, antes de que la raíz asigne nada propio.
+/// </summary>
+public sealed record LocationProps : IProps
 {
-    internal LocationProps(Code code, AuditValueObject audit) => (Code, Audit) = (code, audit);
+    public required Guid Id { get; init; }
 
-    public Code Code { get; }
+    public required Code Code { get; init; }
 
-    public AuditValueObject Audit { get; }
-
-    public required LocationData Data { get; init; }
+    public required LocationDetails Details { get; init; }
 
     public required LocationStatus Status { get; init; }
 
-    internal LocationProps With(LocationData data) => new(Code, Audit) { Data = data, Status = Status };
+    public required AuditValueObject Audit { get; init; }
 
-    internal LocationProps With(LocationStatus status) => new(Code, Audit) { Data = Data, Status = status };
+    object ICloneable.Clone() => this with { };
 
-    public object Clone() => MemberwiseClone();
+    internal static LocationProps From(LocationSnapshot snapshot) => new()
+    {
+        Id = snapshot.Id,
+        Code = Code.Create(snapshot.Code),
+        Details = LocationDetails.Create(snapshot.Data),
+        Status = snapshot.Status,
+        Audit = AuditValueObject.Load(snapshot.Audit),
+    };
 }

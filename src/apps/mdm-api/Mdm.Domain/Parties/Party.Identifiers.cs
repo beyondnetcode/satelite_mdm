@@ -3,10 +3,10 @@ namespace Mdm.Domain.Parties;
 /// <content>Identificadores: P-09 y P-10 del contrato.</content>
 public sealed partial class Party
 {
-    public PartyIdentifier? FindIdentifier(Guid id) => _identifiers.Find(i => i.Id == id);
+    public PartyIdentifier? FindIdentifier(Guid id) => Identifiers.FirstOrDefault(i => i.Id == id);
 
     /// <summary>El primario vigente ese día.</summary>
-    public PartyIdentifier? PrimaryOn(DateOnly day) => _identifiers.Find(i => i.IsPrimary && i.Validity.Includes(day));
+    public PartyIdentifier? PrimaryOn(DateOnly day) => Identifiers.FirstOrDefault(i => i.IsPrimary && i.Validity.Includes(day));
 
     /// <summary>
     /// Añade un identificador. Un primario nuevo exige <c>ReplacesPrimary</c>: el anterior vence el día previo (<c>INV-PTY-03</c>).
@@ -16,20 +16,19 @@ public sealed partial class Party
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(operation);
         // El último de la serie: puede estar vigente hoy o empezar después, y en los dos casos ocupa el sitio.
-        var previous = data.IsPrimary ? _identifiers.Where(i => i.IsPrimary).MaxBy(i => i.Validity.From) : null;
-        var error = CheckIdentifierValue(data.Key, operation.Catalogs)
+        var previous = data.IsPrimary ? Identifiers.Where(i => i.IsPrimary).MaxBy(i => i.Validity.From) : null;
+        var error = PartyIdentifierCode.Create(data.Key).FirstErrorCode()
+            ?? CheckIdentifierValue(data.Key, operation.Catalogs)
             ?? CheckWritable()
             ?? (operation.Facts.IdentifierTaken ? PartyErrors.IdentifierDuplicate : null)
             ?? (previous is null ? null : CheckReplacement(previous, data, operation));
         return Write(operation, error, () =>
         {
-            if (previous is not null)
-            {
-                Replace(_identifiers, previous, previous with { Validity = previous.Validity with { To = data.ValidFrom.AddDays(-1) } });
-            }
-
+            var kept = previous is null
+                ? Identifiers
+                : Replaced(previous, previous with { Validity = previous.Validity with { To = data.ValidFrom.AddDays(-1) } });
             var added = new PartyIdentifier(Guid.NewGuid(), data.Key, data.IsPrimary, new Validity(data.ValidFrom, null));
-            _identifiers.Add(added);
+            SetProps(Props with { Identifiers = [.. kept, added] });
             return added.Id;
         });
     }
@@ -44,13 +43,19 @@ public sealed partial class Party
             return Result.Failure(PartyErrors.NotFound);
         }
 
-        var error = CheckWritable()
+        var expired = identifier.Validity with { To = validTo };
+        var error = ValidityPeriod.Create(expired).FirstErrorCode()
+            ?? CheckWritable()
             ?? (identifier.Validity.To < operation.Today ? PartyErrors.IdentifierAlreadyExpired : null)
             ?? (identifier.IsPrimary ? PartyErrors.PrimaryRequired : null)
             ?? CheckFiscalKept(identifier, null, operation);
         return Write(operation, error, () =>
-            Replace(_identifiers, identifier, identifier with { Validity = identifier.Validity with { To = validTo } }));
+            SetProps(Props with { Identifiers = Replaced(identifier, identifier with { Validity = expired }) }));
     }
+
+    /// <summary>Los identificadores con uno cambiado, en el mismo orden.</summary>
+    private List<PartyIdentifier> Replaced(PartyIdentifier current, PartyIdentifier changed) =>
+        [.. Identifiers.Select(i => i.Id == current.Id ? changed : i)];
 
     private string? CheckIdentifierValue(IdentifierKey key, PartyCatalogs catalogs)
     {
@@ -87,7 +92,7 @@ public sealed partial class Party
     }
 
     private bool HasFiscal(PartyOperation operation, Guid? except = null) =>
-        _identifiers.Exists(i => i.Id != except && IsFiscal(i.Key, operation) && i.Validity.Includes(operation.Today));
+        Identifiers.Any(i => i.Id != except && IsFiscal(i.Key, operation) && i.Validity.Includes(operation.Today));
 
     /// <summary>Cuenta también un esquema desactivado: los identificadores existentes se conservan.</summary>
     private static bool IsFiscal(IdentifierKey key, PartyOperation operation) =>

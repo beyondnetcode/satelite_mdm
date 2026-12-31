@@ -27,7 +27,7 @@ public static class PartyErrors
         public const string RoleTypeCodeTooLong = "validation.role_type_code_too_long";
         public const string RolesTooMany = "validation.roles_too_many";
         public const string DateInvalid = "validation.date_invalid";
-        public const string ValidToBeforeValidFrom = "validation.valid_to_before_valid_from";
+        public const string ValidToBeforeValidFrom = DomainErrors.Validation.ValidToBeforeValidFrom;
         public const string ValidToAfterCurrentValidTo = "validation.valid_to_after_current_valid_to";
         public const string ReplacesPrimaryRequiresPrimary = "validation.replaces_primary_requires_primary";
         public const string ValidFromNotAfterPrimary = "validation.valid_from_not_after_primary";

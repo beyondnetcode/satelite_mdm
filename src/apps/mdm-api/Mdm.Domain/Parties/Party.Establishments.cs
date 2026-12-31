@@ -14,7 +14,9 @@ public sealed partial class Party
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(operation);
         var opened = new Establishment(Guid.NewGuid(), code.GetValue(), data with { Purposes = data.Purposes ?? [] }, IsActive: true);
-        var error = CheckEstablishmentValue(data, null, operation)
+        var error = code.FirstErrorCode()
+            ?? EstablishmentDetails.Create(data).FirstErrorCode()
+            ?? CheckEstablishmentValue(data, null, operation)
             ?? CheckActive()
             ?? (_establishments.Exists(e => e.Code == opened.Code) ? PartyErrors.EstablishmentCodeNotUnique : null)
             ?? CheckActiveSlots(opened);
@@ -37,7 +39,8 @@ public sealed partial class Party
         }
 
         var changed = current with { Data = data with { Purposes = data.Purposes ?? current.Purposes } };
-        var error = CheckEstablishmentValue(data, current, operation)
+        var error = EstablishmentDetails.Create(data).FirstErrorCode()
+            ?? CheckEstablishmentValue(data, current, operation)
             ?? CheckWritable()
             ?? CheckNotClosed(current)
             ?? (current.IsActive ? CheckActiveSlots(changed) : null);
@@ -103,11 +106,6 @@ public sealed partial class Party
         if (!kind.IsSupported && current?.Data.KindCode != data.KindCode)
         {
             return PartyErrors.EstablishmentKindNotSupported;
-        }
-
-        if (data.LocationId is null == data.Address is null)
-        {
-            return PartyErrors.Validation.AddressOrLocation;
         }
 
         return data.LocationId is null ? CheckOwnAddress(data, current, operation) : CheckLocation(data.LocationId, current, operation.Facts.Location);

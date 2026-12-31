@@ -19,6 +19,7 @@ public static class DomainErrors
         public const string ActorTooLong = "validation.actor_too_long";
         public const string IdRequired = "validation.id_required";
         public const string ReasonTooLong = "validation.reason_too_long";
+        public const string ValidToBeforeValidFrom = "validation.valid_to_before_valid_from";
 
         // Configuración regional del país (D-070, RS-03 de API-MDM-006).
         public const string CurrenciesRequired = "validation.currencies_required";

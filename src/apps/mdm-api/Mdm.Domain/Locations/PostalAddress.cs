@@ -8,6 +8,10 @@ using Mdm.Domain.Geography;
 /// </summary>
 public sealed record PostalAddress(string Line1, string CountryCode)
 {
+    public const int MaxLine = 200;
+    public const int MaxAreaText = 100;
+    public const int MaxPostalCode = 20;
+
     public Guid? GeoPlaceId { get; init; }
 
     public string? Line2 { get; init; }

@@ -16,29 +16,36 @@ public sealed record PartySnapshot(Guid Id, PartyType Type, string Code, PartyNa
     public IReadOnlyList<Establishment> Establishments { get; init; } = [];
 }
 
-/// <summary>Estado propio de la Party. Tipo y código no cambian nunca (<c>INV-PTY-01</c>, <c>INV-PTY-07</c>).</summary>
-public sealed class PartyProps : IProps
+/// <summary>
+/// Estado propio de la Party, inmutable: cada cambio produce una copia. Tipo y código no cambian nunca (<c>INV-PTY-01</c>, <c>INV-PTY-07</c>).
+/// La identidad y los identificadores van aquí porque la shell valida al construir, antes de que la raíz asigne nada propio.
+/// </summary>
+public sealed record PartyProps : IProps
 {
-    internal PartyProps(PartyType type, Code code, AuditValueObject audit)
-    {
-        Type = type;
-        Code = code;
-        Audit = audit;
-    }
+    public required Guid Id { get; init; }
 
-    public PartyType Type { get; }
+    public required PartyType Type { get; init; }
 
-    public Code Code { get; }
+    public required Code Code { get; init; }
 
-    public AuditValueObject Audit { get; }
-
-    public required PartyNames Names { get; init; }
+    public required PartyName Name { get; init; }
 
     public required PartyStatus Status { get; init; }
 
-    internal PartyProps With(PartyNames names) => new(Type, Code, Audit) { Names = names, Status = Status };
+    public required AuditValueObject Audit { get; init; }
 
-    internal PartyProps With(PartyStatus status) => new(Type, Code, Audit) { Names = Names, Status = status };
+    public required IReadOnlyList<PartyIdentifier> Identifiers { get; init; }
 
-    public object Clone() => MemberwiseClone();
+    object ICloneable.Clone() => this with { };
+
+    internal static PartyProps From(PartySnapshot snapshot) => new()
+    {
+        Id = snapshot.Id,
+        Type = snapshot.Type,
+        Code = Code.Create(snapshot.Code),
+        Name = PartyName.Create(snapshot.Names),
+        Status = snapshot.Status,
+        Audit = AuditValueObject.Load(snapshot.Audit),
+        Identifiers = [.. snapshot.Identifiers],
+    };
 }

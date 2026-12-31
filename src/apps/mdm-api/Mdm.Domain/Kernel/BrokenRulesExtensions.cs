@@ -13,6 +13,13 @@ internal static class BrokenRulesExtensions
         return rules.Count == 0 ? string.Empty : rules[0].Message;
     }
 
+    /// <summary>Código de la primera regla que rompe el valor; nulo si vale o si es un opcional ausente.</summary>
+    public static string? FirstErrorCode<TValue>(this ValueObject<TValue>? valueObject)
+    {
+        var rules = valueObject?.BrokenRules.GetBrokenRules();
+        return rules is { Count: > 0 } ? rules[0].Message : null;
+    }
+
     /// <summary>
     /// Copia al agregado las reglas rotas de un objeto de valor que llega como ARGUMENTO de una
     /// transición, antes de asignarlo: así el agregado no queda mutado con un valor inválido aunque
