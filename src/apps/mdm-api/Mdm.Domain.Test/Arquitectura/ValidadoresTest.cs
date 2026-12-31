@@ -8,7 +8,6 @@ using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
-using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 namespace Mdm.Domain.Test.Arquitectura;
 
@@ -19,14 +18,13 @@ namespace Mdm.Domain.Test.Arquitectura;
 /// </summary>
 public sealed class ValidadoresTest
 {
-    private static readonly string[] Migrated = ["Locations", "Parties", "Geography", "Organization", "Regional"];
+    private static readonly string[] Migrated = ["Locations", "Parties", "Geography", "Regional"];
 
     [Theory]
     [InlineData(typeof(Location))]
     [InlineData(typeof(Party))]
     [InlineData(typeof(TenantCompany))]
     [InlineData(typeof(PostalZone))]
-    [InlineData(typeof(TenantAggregate))]
     [InlineData(typeof(Succession))]
     public void Toda_entidad_migrada_tiene_su_validador(Type entity) =>
         entity.GetMethod(nameof(Location.AddValidators), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Should().NotBeNull();

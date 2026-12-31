@@ -94,8 +94,8 @@ Abre la fase en la que trabajas. Cada una declara su **meta**, sus documentos y 
 | :--- | :--- | :--- |
 | Código (`src/`) | Runtime de MDM, bajo la raíz de fuente | Código |
 | [Hub de Fase 3](./docs/03-construccion/README.md) | Especificaciones técnicas y contratos | Hub |
-| [Especificación técnica de organización y sede (MDM)](./docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Diseño del CRUD de Tenant y Branch en `mdm-api` (D-031), en revisión por D-043 | Especificación |
-| [Contrato de la API de organización y sede (MDM)](./docs/03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints, códigos, `If-Match`/`ETag` y errores de `mdm-api` | Contrato |
+| [Especificación técnica de organización y sede (MDM)](./docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | Histórico: diseño del CRUD de Tenant y Branch (D-031), retirado de `mdm-api` por D-095 | Especificación |
+| [Contrato de la API de organización y sede (MDM)](./docs/03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) | Histórico: endpoints de Tenant y Branch, retirados de `mdm-api` por D-095 | Contrato |
 | [Contrato de la API de Party (MDM)](./docs/03-construccion/contrato-api-party-mdm-002.es.md) | Partes, roles, establecimientos y catálogos | Contrato |
 | [Contrato de la API de geografía (MDM)](./docs/03-construccion/contrato-api-geografia-mdm-003.es.md) | Países, divisiones, lugares y esquemas de códigos | Contrato |
 

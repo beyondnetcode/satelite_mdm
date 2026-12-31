@@ -54,16 +54,6 @@ public sealed class ValueObjectsTest
     }
 
     [Fact]
-    public void CompanyReference_valida_obligatorio_y_longitud()
-    {
-        CompanyReference.Create(" 20100412447 ").GetValue().Should().Be("20100412447");
-        PrimerError(CompanyReference.Create(null).BrokenRules.GetBrokenRules())
-            .Should().Be(DomainErrors.Validation.CompanyReferenceRequired);
-        PrimerError(CompanyReference.Create(new string('9', CompanyReference.MaxLength + 1)).BrokenRules.GetBrokenRules())
-            .Should().Be(DomainErrors.Validation.CompanyReferenceTooLong);
-    }
-
-    [Fact]
     public void ActorId_valida_obligatorio_y_longitud()
     {
         PrimerError(ActorId.Create(null).BrokenRules.GetBrokenRules()).Should().Be(DomainErrors.Validation.ActorRequired);
@@ -72,12 +62,12 @@ public sealed class ValueObjectsTest
     }
 
     [Fact]
-    public void Ids_vacios_rompen_la_regla_y_los_generados_no()
+    public void LifecycleReason_es_opcional_se_recorta_y_valida_la_longitud()
     {
-        PrimerError(TenantId.Load(Guid.Empty).BrokenRules.GetBrokenRules()).Should().Be(DomainErrors.Validation.IdRequired);
-        PrimerError(BranchId.Load(Guid.Empty).BrokenRules.GetBrokenRules()).Should().Be(DomainErrors.Validation.IdRequired);
-        TenantId.Create().IsValid.Should().BeTrue();
-        BranchId.Create().IsValid.Should().BeTrue();
+        LifecycleReason.CreateOptional("  ").Should().BeNull();
+        LifecycleReason.CreateOptional(" impago ")!.GetValue().Should().Be("impago");
+        PrimerError(LifecycleReason.CreateOptional(new string('x', LifecycleReason.MaxLength + 1))!.BrokenRules.GetBrokenRules())
+            .Should().Be(DomainErrors.Validation.ReasonTooLong);
     }
 
     [Fact]

@@ -61,7 +61,7 @@ public sealed class SuiteTenantQueriesTest
         var handler = new GetSuiteTenantQueryHandler(_store.Object);
 
         (await handler.Handle(new GetSuiteTenantQuery(Acme.Id), CancellationToken.None)).Value.Should().Be(Acme);
-        (await handler.Handle(new GetSuiteTenantQuery(Guid.NewGuid()), CancellationToken.None)).Error.Should().Be(DomainErrors.Tenant.SuiteTenantNotFound);
+        (await handler.Handle(new GetSuiteTenantQuery(Guid.NewGuid()), CancellationToken.None)).Error.Should().Be(DomainErrors.SuiteTenant.NotFound);
     }
 
     private Task<Result<SuiteTenantPageDto>> ListAsync(ListSuiteTenantsQuery query) =>

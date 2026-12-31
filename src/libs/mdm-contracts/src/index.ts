@@ -37,7 +37,6 @@ export * from './dangerous-goods-imports.ts';
 export * from './port-institutions.ts';
 export * from './vessels.ts';
 export * from './products.ts';
-export * from './tenants.ts';
 export * from './suite-tenants.ts';
 export * from './scope.ts';
 export { withResponseValidation } from './validating-gateway.ts';

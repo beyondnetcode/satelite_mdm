@@ -2,7 +2,6 @@ using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Mdm.Application.Parties.Commands;
 using Mdm.Application.Parties.Queries;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
 

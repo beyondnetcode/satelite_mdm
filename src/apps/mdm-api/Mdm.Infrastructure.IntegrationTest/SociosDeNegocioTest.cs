@@ -38,7 +38,7 @@ public sealed class SociosDeNegocioTest(MsSqlContainerFixture fixture) : MsSqlTe
         var repository = new PartyRepository(context);
         var party = Party.Register(data, await OperationAsync(repository, companies)).Value;
         await repository.AddAsync(party);
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         return party;
     }
 
@@ -58,7 +58,7 @@ public sealed class SociosDeNegocioTest(MsSqlContainerFixture fixture) : MsSqlTe
         var party = (await repository.GetAsync(id))!;
         change(party, await OperationAsync(repository)).Should().BeTrue();
         await repository.UpdateAsync(party);
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private static Task<int> SetCreatedAsync(MdmDbContext context, Guid id, DateTimeOffset at) =>
@@ -183,7 +183,7 @@ public sealed class SociosDeNegocioTest(MsSqlContainerFixture fixture) : MsSqlTe
 
         stale.AssignRole(Role("CUSTOMER"), await OperationAsync(repository));
         await repository.UpdateAsync(stale);
-        var save = () => new SqlServerTenantRepository(slow).SaveChangesAsync();
+        var save = () => new SqlServerUnitOfWork(slow).SaveChangesAsync(TestContext.Current.CancellationToken);
 
         await save.Should().ThrowAsync<ConcurrencyConflictException>();
         (await LoadPartyAsync(id)).Should().Match<Party>(p => p.Names.LegalName == "Primero" && p.Roles.Count == 0);

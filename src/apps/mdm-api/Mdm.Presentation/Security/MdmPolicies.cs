@@ -10,16 +10,16 @@ public static class MdmPolicies
     /// <summary>Política por defecto: autenticado y con tenant. Sin scope: solo para lo que no lee datos.</summary>
     public const string Tenant = "mdm.tenant";
 
-    /// <summary>Listar y leer organizaciones y sedes.</summary>
+    /// <summary>Listar y leer socios de negocio, sus sedes y las ubicaciones.</summary>
     public const string Read = "mdm.organizacion.leer";
 
-    /// <summary>Dar de alta una organización.</summary>
+    /// <summary>Dar de alta un socio de negocio o una ubicación.</summary>
     public const string Create = "mdm.organizacion.crear";
 
-    /// <summary>Modificar una organización, dar de alta y modificar sedes.</summary>
+    /// <summary>Modificar un socio o una ubicación, y dar de alta y modificar las sedes de un socio.</summary>
     public const string Update = "mdm.organizacion.modificar";
 
-    /// <summary>Suspender, activar y archivar organizaciones; desactivar, reactivar y cerrar sedes.</summary>
+    /// <summary>Suspender, activar y archivar socios; desactivar, reactivar y cerrar sedes; activar y desactivar ubicaciones.</summary>
     public const string Lifecycle = "mdm.organizacion.ciclo-vida";
 
     /// <summary>Leer países (<c>geo.read</c> de API-MDM-003).</summary>

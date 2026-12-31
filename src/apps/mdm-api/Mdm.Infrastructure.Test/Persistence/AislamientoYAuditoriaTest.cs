@@ -23,13 +23,13 @@ public sealed class AislamientoYAuditoriaTest
 
     private static MdmDbContext ContextFor(Guid? tenant) => new(Options(), new FixedTenant(tenant));
 
-    private static TenantRecord NewRecord(Guid owner = default) => new()
+    private static PartyRecord NewRecord(Guid owner = default) => new()
     {
         Id = Guid.NewGuid(),
         TenantId = owner,
-        Code = "ORG_" + Guid.NewGuid().ToString("N")[..6],
-        Name = "Organización de prueba",
-        OrganizationTypeId = 1,
+        TypeId = 2,
+        Code = "SOC_" + Guid.NewGuid().ToString("N")[..6],
+        LegalName = "Socio de prueba",
         StatusId = 1,
         Version = 1,
         CreatedBy = "prueba",
@@ -37,9 +37,12 @@ public sealed class AislamientoYAuditoriaTest
     };
 
     [Theory]
-    [InlineData(typeof(TenantRecord))]
-    [InlineData(typeof(TenantBranchRecord))]
-    [InlineData(typeof(BranchLifecycleEntryRecord))]
+    [InlineData(typeof(PartyRecord))]
+    [InlineData(typeof(EstablishmentRecord))]
+    [InlineData(typeof(LocationRecord))]
+    [InlineData(typeof(TenantCompanyRecord))]
+    [InlineData(typeof(SuccessionAddressReviewRecord))]
+    [InlineData(typeof(OutboxMessageRecord))]
     [InlineData(typeof(AuditEntryRecord))]
     public void Toda_tabla_tiene_filtro_global_por_tenant(Type record)
     {
@@ -50,9 +53,12 @@ public sealed class AislamientoYAuditoriaTest
     }
 
     [Theory]
-    [InlineData(typeof(TenantRecord))]
-    [InlineData(typeof(TenantBranchRecord))]
-    [InlineData(typeof(BranchLifecycleEntryRecord))]
+    [InlineData(typeof(PartyRecord))]
+    [InlineData(typeof(EstablishmentRecord))]
+    [InlineData(typeof(LocationRecord))]
+    [InlineData(typeof(TenantCompanyRecord))]
+    [InlineData(typeof(SuccessionAddressReviewRecord))]
+    [InlineData(typeof(OutboxMessageRecord))]
     [InlineData(typeof(AuditEntryRecord))]
     public void Toda_tabla_lleva_solo_el_filtro_de_tenant(Type record)
     {
@@ -72,7 +78,7 @@ public sealed class AislamientoYAuditoriaTest
         var unfiltered = context.GetService<IDesignTimeModel>().Model.GetEntityTypes()
             .Where(e => e.GetDeclaredQueryFilters().Count == 0)
             .Select(e => e.ClrType)
-            .Where(t => t.Namespace == typeof(TenantRecord).Namespace)
+            .Where(t => t.Namespace == typeof(PartyRecord).Namespace)
             .ToList();
 
         unfiltered.Should().NotBeEmpty().And.OnlyContain(t => typeof(IPlatformRecord).IsAssignableFrom(t));
@@ -104,11 +110,11 @@ public sealed class AislamientoYAuditoriaTest
     }
 
     [Fact]
-    public void El_filtro_de_organizaciones_se_traduce_a_un_where_por_el_tenant_del_llamante()
+    public void El_filtro_de_socios_se_traduce_a_un_where_por_el_tenant_del_llamante()
     {
         using var context = ContextFor(TenantA);
 
-        var sql = context.Tenants.ToQueryString();
+        var sql = context.Parties.ToQueryString();
 
         sql.Should().Contain("[TenantId] = @");
         sql.Should().Contain(TenantA.ToString(), "el tenant viaja como parámetro de la consulta");
@@ -120,14 +126,14 @@ public sealed class AislamientoYAuditoriaTest
         using var context = ContextFor(null);
 
         context.CurrentTenantId.Should().Be(Guid.Empty);
-        context.Tenants.ToQueryString().Should().Contain(Guid.Empty.ToString());
+        context.Parties.ToQueryString().Should().Contain(Guid.Empty.ToString());
     }
 
     [Fact]
     public void Sin_tenant_no_se_guarda_nada()
     {
         using var context = ContextFor(null);
-        context.Tenants.Add(NewRecord());
+        context.Parties.Add(NewRecord());
 
         var act = () => context.SaveChanges();
 
@@ -139,7 +145,7 @@ public sealed class AislamientoYAuditoriaTest
     {
         using var context = ContextFor(null);
         context.EnablePlatformWrites();
-        context.Tenants.Add(NewRecord());
+        context.Parties.Add(NewRecord());
 
         var act = () => context.SaveChanges();
 
@@ -164,8 +170,8 @@ public sealed class AislamientoYAuditoriaTest
     {
         await using var context = ContextFor(TenantA);
         var foreign = NewRecord(TenantB);
-        context.Tenants.Attach(foreign);
-        foreign.Name = "Renombrada desde A";
+        context.Parties.Attach(foreign);
+        foreign.LegalName = "Renombrada desde A";
 
         var act = () => context.SaveChangesAsync();
 
@@ -176,7 +182,7 @@ public sealed class AislamientoYAuditoriaTest
     public void Una_fila_nueva_con_el_dueno_de_otro_tenant_se_rechaza()
     {
         using var context = ContextFor(TenantA);
-        context.Tenants.Add(NewRecord(TenantB));
+        context.Parties.Add(NewRecord(TenantB));
 
         var act = () => context.SaveChanges();
 
@@ -187,7 +193,7 @@ public sealed class AislamientoYAuditoriaTest
     public void Un_asiento_de_auditoria_no_se_modifica()
     {
         using var context = ContextFor(TenantA);
-        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "tenant.suspended", ActorId = "prueba" };
+        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "party.suspended", ActorId = "prueba" };
         context.AuditEntries.Attach(entry);
         entry.Reason = "reescrito";
 
@@ -200,22 +206,9 @@ public sealed class AislamientoYAuditoriaTest
     public void Un_asiento_de_auditoria_no_se_borra()
     {
         using var context = ContextFor(TenantA);
-        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "tenant.archived", ActorId = "prueba" };
+        var entry = new AuditEntryRecord { Id = Guid.NewGuid(), TenantId = TenantA, Action = "party.archived", ActorId = "prueba" };
         context.AuditEntries.Attach(entry);
         context.AuditEntries.Remove(entry);
-
-        var act = () => context.SaveChanges();
-
-        act.Should().Throw<InvalidOperationException>().WithMessage("*solo inserción*");
-    }
-
-    [Fact]
-    public void La_bitacora_de_sede_tampoco_se_modifica()
-    {
-        using var context = ContextFor(TenantA);
-        var entry = new BranchLifecycleEntryRecord { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), BranchId = Guid.NewGuid(), EpisodeId = 1, ActorId = "prueba", NameSnapshot = "Sede" };
-        context.BranchLifecycleEntries.Attach(entry);
-        context.BranchLifecycleEntries.Remove(entry);
 
         var act = () => context.SaveChanges();
 
@@ -229,7 +222,7 @@ public sealed class AislamientoYAuditoriaTest
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 16, 10, 30, 15, 123, TimeSpan.Zero).AddTicks(4567));
         var trail = new SqlServerAuditTrail(context, clock);
 
-        trail.Append(new AuditEntry("tenant.suspended", Guid.NewGuid(), null, "rosa.medina", "Impago"));
+        trail.Append(new AuditEntry("party.suspended", Guid.NewGuid(), null, "rosa.medina", "Impago"));
 
         var added = context.ChangeTracker.Entries<AuditEntryRecord>().Should().ContainSingle().Subject;
         added.State.Should().Be(EntityState.Added);

@@ -3,8 +3,6 @@ namespace Mdm.Application.Test.Parties;
 using Moq;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.Commands;
 using Mdm.Application.Parties.DTOs;

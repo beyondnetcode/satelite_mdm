@@ -63,7 +63,7 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
     public static readonly Guid DefaultTenant = Guid.Parse("a1a1a1a1-0000-0000-0000-00000000000a");
 
     /// <summary>
-    /// Tenants que la proyección de SSM conoce al empezar (D-033): <c>Tenants.TenantId</c> es clave foránea a ella. Las
+    /// Tenants que la proyección de SSM conoce al empezar (D-033): los datos de un tenant la referencian. Las
     /// pruebas que usan otro tenant lo proyectan con <see cref="ProjectTenantAsync"/>.
     /// </summary>
     public static readonly IReadOnlyList<Guid> ProjectedTenants =
@@ -115,22 +115,6 @@ public sealed class MsSqlContainerFixture : IAsyncLifetime
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", MdmDbContext.Schema);
             })
             .Options;
-
-    /// <summary>
-    /// Inserta una sede por SQL directo, como lo haría otro escritor, para provocar el choque con
-    /// el índice único que el dominio no puede ver desde su copia cargada del agregado.
-    /// </summary>
-    public async Task InsertBranchRowAsync(Guid tenantId, string code)
-    {
-        await using var context = CreateContext();
-        var now = DateTimeOffset.UtcNow;
-        await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO mdm.TenantBranches
-                (Id, TenantId, Code, Name, IsActive, IsClosed, CreatedBy, CreatedAt, AuditTimeSpan)
-            VALUES ({Guid.NewGuid()}, {tenantId}, {code}, {"Sede " + code}, 1, 0, {"otro-escritor"}, {now}, {"0"})
-            """);
-    }
 
     private sealed class FixedTenantContext(Guid tenant) : Mdm.Application.Common.ITenantContext
     {

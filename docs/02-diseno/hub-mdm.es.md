@@ -22,7 +22,7 @@ MDM es el sistema de registro de **quién es quién** en la suite —personas y 
 | Tema | Estado |
 | :--- | :--- |
 | Modelo base | **Party con roles, establecimientos y relaciones** ([D-043](../../DECISIONS.md#decisiones-locales), 2026-10-24). Diseño en `Borrador` |
-| Código | `src/apps/mdm-api` tiene el CRUD de Tenant y Branch de [D-031](../../DECISIONS.md#decisiones-locales), y desde el 2026-12-25 el núcleo de Party ([D-074](../../DECISIONS.md#decisiones-locales), [G-741](../../GAPS.md)) y la lectura de lugares, niveles y códigos de Perú y Chile ([D-075](../../DECISIONS.md#decisiones-locales)). Falta retirar Tenant y Branch ([G-552](../../GAPS-backlog.md)) |
+| Código | `src/apps/mdm-api` tiene desde el 2026-12-25 el núcleo de Party ([D-074](../../DECISIONS.md#decisiones-locales), [G-741](../../GAPS.md)) y la lectura de lugares, niveles y códigos de Perú y Chile ([D-075](../../DECISIONS.md#decisiones-locales)). El CRUD de Tenant y Branch de [D-031](../../DECISIONS.md#decisiones-locales) se retiró el 2026-12-30 ([D-095](../../DECISIONS.md#decisiones-locales)) |
 | Respaldo | [ADR-0264](https://github.com/organizacion-peru/organizacion-arch/blob/develop/reference/architecture/adrs/core/0264-el-maestro-de-partes-es-party-con-roles-y-sigue-los-dos-ejes-del-erp.es.md) (modelo Party) y [ADR-0265](https://github.com/organizacion-peru/organizacion-arch/blob/develop/reference/architecture/adrs/core/0265-mdm-es-dueno-de-la-organizacion-y-ums-del-tenant.es.md) (dueños MDM/UMS), **aceptados el 2026-10-24** y fusionados en `develop` de `organizacion_arch`; promoción a `main` pendiente de revisión ([PR 565](https://github.com/organizacion-peru/organizacion-arch/pull/565)). El código del nuevo modelo espera a que el plugin los publique ([G-552](../../GAPS.md)) |
 | Interfaz web | `mdm-app` construida contra el mock (`mdm-contracts`, `mdm-mock`) y montada en su anfitrión autónomo `mdm-web` ([D-051](../../DECISIONS.md#decisiones-locales)) ([D-044](../../DECISIONS.md#decisiones-locales)): las 14 historias de UX-MDM-001, incluido el mantenimiento del catálogo de tipos de rol ([D-046](../../DECISIONS.md#decisiones-locales)), con 257 pruebas unitarias y de componente en sus tres librerías y 26 casos E2E con axe en tres tamaños de ventana. Sin backend real hasta vincular ADR-0264/0265 ([G-552](../../GAPS.md)) |
 | Integración | Nada se publica todavía: falta el outbox ([G-312](../../GAPS.md)) y el contrato con UMS ([G-553](../../GAPS.md)) |
@@ -61,8 +61,8 @@ Lee en este orden: cada nivel supone el anterior.
 | 5d | [Especificación UI — UI-MDM-001](./especificacion-ui-mdm-001.es.md) | Tokens, anatomía, estados y componentes Material 3 de `mdm-app` | `Borrador`, **aprobada por el propietario el 2026-10-24** (0.1.1); la 0.2.0 (P-MDM-04, D-046) pendiente de aprobación |
 | 5e | [Contrato de la API de Party — API-MDM-002](../03-construccion/contrato-api-party-mdm-002.es.md) · [OpenAPI](../03-construccion/openapi-party-mdm-002.yaml) | 38 operaciones, con el mantenimiento de tipos de rol (C-05 a C-08, [D-046](../../DECISIONS.md#decisiones-locales)); fuente del mock `mdm-mock` | `Borrador`, **aprobada por el propietario el 2026-10-24** (0.1.1); la 0.2.0 pendiente de aprobación |
 | 6 | [Modelo de dominio del rol Cliente — DOM-MDM-001](./modelo-dominio-cliente-mdm-001.es.md) | Reglas del rol `CUSTOMER`, identificación y datos personales. Su §0 dice qué sigue vigente tras D-043 | `Borrador`, en realineación |
-| 7 | [Especificación técnica de organización y sede](../03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | El código construido bajo D-031 | En revisión |
-| 8 | [Contrato de la API de organización y sede](../03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints vigentes de `mdm-api` | En revisión |
+| 7 | [Especificación técnica de organización y sede](../03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) | El código construido bajo D-031, ya retirado | Histórico |
+| 8 | [Contrato de la API de organización y sede](../03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) | Endpoints retirados de `mdm-api` ([D-095](../../DECISIONS.md#decisiones-locales)) | Histórico |
 | 9 | [ADR-MDM-001 — modelo físico](../../reference/architecture/adrs/MDM-001-nomenclatura-y-conceptos-no-portables-de-mdm.es.md) | Esquema `mdm`, nomenclatura y conceptos no portables de SQL Server | `Borrador`, en revisión |
 
 **Vista de referencia:** la [vista SIL Fase 1](vistas-referencia-arquitectura-suite-sil.es.md#2-vista-2--sil-fase-1-embarques) muestra a MDM publicando en Kafka hacia UMS y SIL; su convención de topics difiere de la propuesta de contrato ([G-557](../../GAPS.md)).
@@ -94,7 +94,7 @@ Todos viven en [GAPS.md](../../GAPS.md) (SD-07). Agrupados por tema:
 
 1. Que el PR 565 lleve ADR-0264 y ADR-0265 a `main` de `organizacion_arch` y que la siguiente versión del plugin los publique; vincularla aquí (S-28).
 2. Enviar el cuestionario a TI (G-545) y obtener la respuesta de `organizacion-ums` a la consulta 324 (G-553).
-3. Con los ADR aceptados: rehacer `mdm-api` sobre Party (G-552) y llevar DOM-MDM-001 a la v0.3.0.
+3. Con los ADR aceptados: llevar DOM-MDM-001 a la v0.3.0.
 
 ---
 

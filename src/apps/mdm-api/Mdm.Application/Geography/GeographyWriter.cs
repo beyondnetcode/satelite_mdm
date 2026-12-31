@@ -1,8 +1,6 @@
 namespace Mdm.Application.Geography;
 
 using Mdm.Application.Common;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;

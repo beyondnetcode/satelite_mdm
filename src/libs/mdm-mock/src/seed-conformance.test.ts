@@ -132,12 +132,6 @@ describe('la semilla del simulador cumple las reglas de mdm-api', () => {
       'UNILOG GROUP_MEMBER_OF ORG',
     ]);
     expect(new Set([...store.businessUnitAssignments.values()].map((item) => codeOf(item.partyId)))).toEqual(new Set(group));
-    // Cada inquilino de la suite, vinculado a su empresa del grupo (D-078).
-    expect([...store.tenants.values()].map((tenant) => [tenant.code, tenant.partyId === null ? null : codeOf(tenant.partyId)])).toEqual([
-      ['ORG', 'ORG'],
-      ['ORG_TRANSPORTES', 'ORG-TRANSPORTES'],
-      ['UNILOG', 'UNILOG'],
-    ]);
   });
 
   it('el RUC inventado de las empresas de demostración es válido y no repite el de otra organización (G-269)', () => {

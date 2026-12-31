@@ -19,9 +19,6 @@ internal static partial class SqlServerErrors
 
     private static readonly string[] KnownIndexes =
     [
-        DuplicateKeyConflictException.TenantCode,
-        DuplicateKeyConflictException.TenantCompanyReference,
-        DuplicateKeyConflictException.TenantBranchCode,
         DuplicateKeyConflictException.CountrySettings,
         DuplicateKeyConflictException.CountrySettingsCurrency,
         DuplicateKeyConflictException.CountrySettingsTimeZone,

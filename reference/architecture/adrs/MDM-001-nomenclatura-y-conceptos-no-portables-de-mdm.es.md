@@ -17,7 +17,7 @@ ambito_runtime: dotnet
 > Fecha: 2026-10-21
 > Owner: Arquitectura MDM (aarroyo)
 > Fase relacionada: Construcción
-> **En revisión por [D-043](../../../DECISIONS.md#decisiones-locales):** el agregado Tenant/Branch que este ADR describe se rehace como Party con roles y establecimientos ([DOM-MDM-002](../../../docs/02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md), [G-552](../../../GAPS.md)); las convenciones físicas (esquema `mdm`, inglés y `PascalCase`, conceptos no portables) siguen como propuesta
+> **En revisión por [D-043](../../../DECISIONS.md#decisiones-locales):** el agregado Tenant/Branch que este ADR describe se retiró de `mdm-api` el 2026-12-30 ([D-095](../../../DECISIONS.md#decisiones-locales)) y su lugar lo ocupa Party con roles y establecimientos ([DOM-MDM-002](../../../docs/02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)); los ejemplos con `mdm.Tenants` son históricos y las convenciones físicas (esquema `mdm`, inglés y `PascalCase`, conceptos no portables) siguen como propuesta
 > Artefactos relacionados: [Especificación técnica del maestro de organización y sede](../../../docs/03-construccion/especificacion-tecnica-organizacion-sede-mdm-001.es.md) · [Contrato de la API](../../../docs/03-construccion/contrato-api-organizacion-sede-mdm-001.es.md) · [DECISIONS.md D-031](../../../DECISIONS.md#decisiones-locales) · [ADR-SIL-005](./SIL-005-nomenclatura-y-conceptos-no-portables-del-modelo-fisico.es.md) · [ADR-0229 §3.4 y §3.5](https://github.com/organizacion-peru/organizacion_arch/blob/main/reference/architecture/adrs/core/0229-modelo-datos-logico-fisico-fase-diseno.es.md)
 
 ---

@@ -3,7 +3,6 @@ using Mdm.Presentation.Bootstrapping;
 using Mdm.Presentation.Endpoints.Geography;
 using Mdm.Presentation.Endpoints.Health;
 using Mdm.Presentation.Endpoints.Locations;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Endpoints.Reference;
 using Mdm.Presentation.Endpoints.SuiteTenants;
@@ -27,7 +26,6 @@ app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapHealthEndpoints();
-app.MapOrganizationEndpoints();
 app.MapReferenceEndpoints();
 app.MapPlaceEndpoints();
 app.MapTradeLocationEndpoints();

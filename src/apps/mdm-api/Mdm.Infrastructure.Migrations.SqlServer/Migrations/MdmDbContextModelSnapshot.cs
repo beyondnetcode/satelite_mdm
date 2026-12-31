@@ -217,52 +217,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.BranchLifecycleEntryRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("ActorId")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<Guid>("BranchId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("EpisodeId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("NameSnapshot")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("datetimeoffset(3)");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id")
-                        .HasName("PK_BranchLifecycleEntries");
-
-                    b.HasIndex("TenantId")
-                        .HasDatabaseName("IX_BranchLifecycleEntries_TenantId");
-
-                    b.HasIndex("BranchId", "OccurredAt")
-                        .HasDatabaseName("IX_BranchLifecycleEntries_BranchId_OccurredAt");
-
-                    b.ToTable("BranchLifecycleEntries", "mdm", t =>
-                        {
-                            t.HasCheckConstraint("CK_BranchLifecycleEntries_EpisodeId", "[EpisodeId] IN (1, 2, 3, 4)");
-                        });
-                });
-
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CodeSchemeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2748,72 +2702,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("AuditTimeSpan")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<DateTimeOffset?>("ClosedAt")
-                        .HasColumnType("datetimeoffset(3)");
-
-                    b.Property<string>("ClosedBy")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .UseCollation("Latin1_General_100_CI_AS");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset(3)");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsClosed")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .UseCollation("Latin1_General_100_CI_AS");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("datetimeoffset(3)");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.HasKey("Id")
-                        .HasName("PK_TenantBranches");
-
-                    b.HasIndex("TenantId", "Code")
-                        .IsUnique()
-                        .HasDatabaseName("UX_TenantBranches_TenantId_Code");
-
-                    b.ToTable("TenantBranches", "mdm", t =>
-                        {
-                            t.HasCheckConstraint("CK_TenantBranches_Closure", "([IsClosed] = 0 AND [ClosedAt] IS NULL AND [ClosedBy] IS NULL) OR ([IsClosed] = 1 AND [ClosedAt] IS NOT NULL AND [IsActive] = 0)");
-                        });
-                });
-
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantCompanyRecord", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -2860,97 +2748,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.ToTable("TenantCompanies", "mdm", t =>
                         {
                             t.HasCheckConstraint("CK_TenantCompanies_Version", "[Version] >= 1");
-                        });
-                });
-
-            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("AuditTimeSpan")
-                        .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .UseCollation("Latin1_General_100_CI_AS");
-
-                    b.Property<string>("CompanyReference")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
-                        .UseCollation("Latin1_General_100_CI_AS");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("datetimeoffset(3)");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)")
-                        .UseCollation("Latin1_General_100_CI_AS");
-
-                    b.Property<int>("OrganizationTypeId")
-                        .HasColumnType("int");
-
-                    b.Property<Guid?>("ParentTenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<int>("StatusId")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("TenantId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTimeOffset?>("UpdatedAt")
-                        .HasColumnType("datetimeoffset(3)");
-
-                    b.Property<string>("UpdatedBy")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id")
-                        .HasName("PK_Tenants");
-
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("UX_Tenants_Code");
-
-                    b.HasIndex("CompanyReference")
-                        .IsUnique()
-                        .HasDatabaseName("UX_Tenants_CompanyReference")
-                        .HasFilter("[CompanyReference] IS NOT NULL");
-
-                    b.HasIndex("ParentTenantId")
-                        .HasDatabaseName("IX_Tenants_ParentTenantId");
-
-                    b.HasIndex("StatusId", "Code")
-                        .HasDatabaseName("IX_Tenants_StatusId_Code");
-
-                    b.HasIndex("TenantId", "Code")
-                        .HasDatabaseName("IX_Tenants_TenantId_Code");
-
-                    b.ToTable("Tenants", "mdm", t =>
-                        {
-                            t.HasCheckConstraint("CK_Tenants_OrganizationTypeId", "[OrganizationTypeId] IN (1, 2, 3)");
-
-                            t.HasCheckConstraint("CK_Tenants_ParentNotSelf", "[ParentTenantId] IS NULL OR [ParentTenantId] <> [Id]");
-
-                            t.HasCheckConstraint("CK_Tenants_StatusId", "[StatusId] IN (1, 2, 3)");
-
-                            t.HasCheckConstraint("CK_Tenants_Version", "[Version] >= 1");
                         });
                 });
 
@@ -3141,23 +2938,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_AddressFormats_CountryId");
-                });
-
-            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.BranchLifecycleEntryRecord", b =>
-                {
-                    b.HasOne("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", null)
-                        .WithMany()
-                        .HasForeignKey("BranchId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("FK_BranchLifecycleEntries_BranchId");
-
-                    b.HasOne("Mdm.Infrastructure.Persistence.Records.TenantRecord", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("FK_BranchLifecycleEntries_TenantId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CodeSchemeRecord", b =>
@@ -3626,18 +3406,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("Succession");
                 });
 
-            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantBranchRecord", b =>
-                {
-                    b.HasOne("Mdm.Infrastructure.Persistence.Records.TenantRecord", "Tenant")
-                        .WithMany("Branches")
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("FK_TenantBranches_TenantId");
-
-                    b.Navigation("Tenant");
-                });
-
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantCompanyRecord", b =>
                 {
                     b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
@@ -3655,23 +3423,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_TenantCompanies_PartyId");
-                });
-
-            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>
-                {
-                    b.HasOne("Mdm.Infrastructure.Persistence.Records.TenantRecord", null)
-                        .WithMany()
-                        .HasForeignKey("ParentTenantId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .HasConstraintName("FK_Tenants_ParentTenantId");
-
-                    b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .HasPrincipalKey("SsmTenantParentId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("FK_Tenants_tenant_TenantId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TradeLocationFunctionRecord", b =>
@@ -3746,11 +3497,6 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", b =>
                 {
                     b.Navigation("Participants");
-                });
-
-            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantRecord", b =>
-                {
-                    b.Navigation("Branches");
                 });
 #pragma warning restore 612, 618
         }

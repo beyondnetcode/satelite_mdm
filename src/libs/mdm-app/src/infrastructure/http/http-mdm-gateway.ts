@@ -100,8 +100,6 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     writeResult(`${method} ${path}`, await transport.request(method, path, { ifMatch, ...(body === undefined ? {} : { body }) }));
 
   const party = (partyId: string): string => `/parties/${segment(partyId)}`;
-  const tenant = (tenantId: string): string => `/tenants/${segment(tenantId)}`;
-  const tenantBranch = (tenantId: string, branchId: string): string => `${tenant(tenantId)}/branches/${segment(branchId)}`;
   const establishment = (partyId: string, establishmentId: string): string => `${party(partyId)}/establishments/${segment(establishmentId)}`;
   const role = (partyId: string, roleId: string): string => `${party(partyId)}/roles/${segment(roleId)}`;
   const contact = (partyId: string, contactId: string): string => `${party(partyId)}/contacts/${segment(contactId)}`;
@@ -738,22 +736,5 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     deactivateProduct: (productId, ifMatch) => write('POST', `/logistics/products/${encodeURIComponent(productId)}/deactivate`, ifMatch),
     importPortInstitutions: async (request) =>
       (await transport.request('POST', '/logistics/port-institutions/imports', { query: { dryRun: request.dryRun }, body: new Blob([request.file], { type: 'text/csv; charset=utf-8' }) })).body as never,
-
-    // --- Tenant y sus sedes (API-MDM-001 1.0.0, T-01 a T-19) ---
-    listTenants: (query, options) =>
-      get('/tenants', { search: query.search, status: query.status, linked: query.linked, limit: query.limit, cursor: query.cursor }, options?.signal),
-    registerTenant: (request) => create<CreatedResponse>('/tenants', lean(request)),
-    getTenant: (tenantId, options) => get(tenant(tenantId), undefined, options?.signal),
-    // Reemplazo completo: `identifier: null` retira el identificador propio, así que viaja aunque sea nulo.
-    changeTenant: (tenantId, request, ifMatch) => write('PUT', tenant(tenantId), ifMatch, { name: request.name, identifier: request.identifier }),
-    suspendTenant: (tenantId, ifMatch) => write('POST', `${tenant(tenantId)}/suspend`, ifMatch),
-    activateTenant: (tenantId, ifMatch) => write('POST', `${tenant(tenantId)}/activate`, ifMatch),
-    archiveTenant: (tenantId, ifMatch) => write('DELETE', tenant(tenantId), ifMatch),
-    unlinkTenantOrganization: (tenantId, ifMatch) => write('POST', `${tenant(tenantId)}/unlink-organization`, ifMatch),
-    openTenantBranch: (tenantId, request, ifMatch) => create<CreatedResponse>(`${tenant(tenantId)}/branches`, lean(request), ifMatch),
-    changeTenantBranch: (tenantId, branchId, request, ifMatch) => write('PUT', tenantBranch(tenantId, branchId), ifMatch, lean(request)),
-    deactivateTenantBranch: (tenantId, branchId, ifMatch) => write('POST', `${tenantBranch(tenantId, branchId)}/deactivate`, ifMatch),
-    reactivateTenantBranch: (tenantId, branchId, ifMatch) => write('POST', `${tenantBranch(tenantId, branchId)}/reactivate`, ifMatch),
-    closeTenantBranch: (tenantId, branchId, ifMatch) => write('DELETE', tenantBranch(tenantId, branchId), ifMatch),
   };
 }

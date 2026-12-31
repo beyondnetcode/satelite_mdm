@@ -7,10 +7,6 @@ namespace Mdm.Application.Common.Exceptions;
 /// </summary>
 public sealed class DuplicateKeyConflictException : Exception
 {
-    public const string TenantCode = "UX_Tenants_Code";
-    public const string TenantCompanyReference = "UX_Tenants_CompanyReference";
-    public const string TenantBranchCode = "UX_TenantBranches_TenantId_Code";
-
     public const string PartyCode = "UX_Parties_TenantId_Code";
     public const string LocationCode = "UX_Locations_TenantId_Code";
 

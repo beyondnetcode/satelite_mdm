@@ -427,53 +427,6 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(calls[2]?.init.body).toBeUndefined();
   });
 
-  it('Tenant (API-MDM-001 1.0.0, T-01 a T-19): rutas, cursor, If-Match en toda escritura salvo el alta y PUT con identificador nulo', async () => {
-    const id = '0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11';
-    const branch = '1b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c12';
-    const { calls, gateway } = harness((call) => {
-      if (call.init.method === 'GET') return json({ items: [], nextCursor: null, hasMore: false });
-      return call.init.method === 'POST' && (call.url.endsWith('/tenants') || call.url.endsWith('/branches')) ? json({ id, version: 1 }, { status: 201 }) : noContent('"5"');
-    });
-    await gateway.listTenants({ search: 'uni', status: null, linked: false, limit: 50, cursor: 'c1' });
-    await gateway.registerTenant({ code: 'UNILOG', name: 'UNILOG', partyId: null, identifier: null });
-    await expect(gateway.changeTenant(id, { name: 'UNILOG', identifier: null }, 4)).resolves.toEqual({ version: 5 });
-    await gateway.suspendTenant(id, 4);
-    await gateway.activateTenant(id, 4);
-    await gateway.archiveTenant(id, 4);
-    await gateway.unlinkTenantOrganization(id, 4);
-    const address = { line1: 'Av. 1', line2: null, ubigeo: null, department: null, province: null, district: null, postalCode: null, countryCode: 'PE', reference: null };
-    await gateway.openTenantBranch(id, { code: 'LIMA', kindCode: 'BRANCH', name: 'Lima', taxEstablishmentCode: null, isPrincipal: false, address }, 4);
-    await gateway.changeTenantBranch(id, branch, { kindCode: 'BRANCH', name: 'Lima', taxEstablishmentCode: null, isPrincipal: false, address }, 4);
-    await gateway.deactivateTenantBranch(id, branch, 4);
-    await gateway.reactivateTenantBranch(id, branch, 4);
-    await gateway.closeTenantBranch(id, branch, 4);
-    const tenant = `/api/mdm/tenants/${id}`;
-    expect(calls.map((call) => `${call.init.method ?? ''} ${call.url}`)).toEqual([
-      'GET /api/mdm/tenants?search=uni&linked=false&limit=50&cursor=c1',
-      'POST /api/mdm/tenants',
-      `PUT ${tenant}`,
-      `POST ${tenant}/suspend`,
-      `POST ${tenant}/activate`,
-      `DELETE ${tenant}`,
-      `POST ${tenant}/unlink-organization`,
-      `POST ${tenant}/branches`,
-      `PUT ${tenant}/branches/${branch}`,
-      `POST ${tenant}/branches/${branch}/deactivate`,
-      `POST ${tenant}/branches/${branch}/reactivate`,
-      `DELETE ${tenant}/branches/${branch}`,
-    ]);
-    const bodyOf = (index: number): unknown => {
-      const body = calls[index]?.init.body;
-      return typeof body === 'string' ? (JSON.parse(body) as unknown) : body;
-    };
-    // El alta omite lo nulo (cuerpo estricto); el PUT conserva `identifier: null`, que retira el identificador.
-    expect(bodyOf(1)).toEqual({ code: 'UNILOG', name: 'UNILOG' });
-    expect(bodyOf(2)).toEqual({ name: 'UNILOG', identifier: null });
-    expect(new Headers(calls[1]?.init.headers).has('If-Match')).toBe(false);
-    expect(calls.slice(2).every((call) => new Headers(call.init.headers).get('If-Match') === '"4"')).toBe(true);
-    expect(calls[3]?.init.body).toBeUndefined();
-  });
-
   it('tipos de operación y regímenes (API-MDM-005 OT y RG): rutas por código, PUT con el código y desactivar sin cuerpo', async () => {
     const { calls, gateway } = harness((call) =>
       call.init.method === 'GET' ? json({ items: [] }) : call.init.method === 'POST' && /\/operation-(types|regimes)$/.test(call.url) ? json({ code: 'EXPO-FRIO', version: 1 }, { status: 201 }) : noContent('"2"'),

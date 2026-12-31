@@ -19,10 +19,10 @@ public sealed class ResultTest
     [Fact]
     public void Fallo_lleva_el_codigo_y_no_expone_valor()
     {
-        var result = Result<int>.Failure(DomainErrors.Tenant.NotFound);
+        var result = Result<int>.Failure(DomainErrors.SuiteTenant.NotFound);
 
         result.IsFailure.Should().BeTrue();
-        result.Error.Should().Be(DomainErrors.Tenant.NotFound);
+        result.Error.Should().Be(DomainErrors.SuiteTenant.NotFound);
         var leer = () => result.Value;
         leer.Should().Throw<InvalidOperationException>();
     }

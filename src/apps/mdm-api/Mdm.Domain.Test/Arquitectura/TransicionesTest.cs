@@ -5,10 +5,8 @@ using FluentAssertions;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
-using Mdm.Domain.Organization.Tenant;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Test.Parties;
-using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 namespace Mdm.Domain.Test.Arquitectura;
 
@@ -31,7 +29,7 @@ public sealed class TransicionesTest
     [Fact]
     public void Toda_raiz_con_estado_declara_una_fila_por_cada_uno()
     {
-        Roots.Select(r => r.Name).Should().BeEquivalentTo("Tenant", "Party", "Location", "Succession", "GeoImport");
+        Roots.Select(r => r.Name).Should().BeEquivalentTo("Party", "Location", "Succession", "GeoImport");
         foreach (var root in Roots)
         {
             TableOf(root).Keys.Should().Contain(ValuesOf(StatusOf(root)!), root.Name);
@@ -48,22 +46,6 @@ public sealed class TransicionesTest
             table.Where(row => row.Value.Contains(row.Key)).Should().BeEmpty();
             table.Keys.Should().Contain(table.Values.SelectMany(targets => targets).Distinct());
         }
-    }
-
-    [Theory]
-    [InlineData("Active", DomainErrors.Tenant.AlreadyActive, null, null)]
-    [InlineData("Suspended", null, DomainErrors.Tenant.AlreadySuspended, null)]
-    [InlineData("Archived", DomainErrors.Tenant.Archived, DomainErrors.Tenant.Archived, DomainErrors.Tenant.Archived)]
-#pragma warning disable S107 // El estado y lo que responde a cada verbo.
-    public void Un_tenant_solo_cambia_como_dice_su_tabla(string from, string? activate, string? suspend, string? archive)
-#pragma warning restore S107
-    {
-        TenantAggregate At() => TenantAggregate.Load(new TenantSnapshot(
-            Guid.NewGuid(), "ORG", "Org", OrganizationType.CLIENT.Id, null, null, Named<TenantStatus>(from).Id, Audit, 1, []));
-
-        ErrorOf(At().Activate(TenantActor)).Should().Be(activate);
-        ErrorOf(At().Suspend(TenantActor)).Should().Be(suspend);
-        ErrorOf(At().Archive(TenantActor)).Should().Be(archive);
     }
 
     [Theory]
@@ -188,8 +170,6 @@ public sealed class TransicionesTest
             succession.Version.Should().Be(1);
         }
     }
-
-    private static Mdm.Domain.Kernel.ValueObjects.ActorId TenantActor => Mdm.Domain.Kernel.ValueObjects.ActorId.Create("ana");
 
     private static AuditProps Audit => AuditValueObject.Create("ana").GetValue();
 

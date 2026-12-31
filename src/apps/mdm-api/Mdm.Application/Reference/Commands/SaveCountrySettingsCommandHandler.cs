@@ -4,8 +4,6 @@ using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Aop;
-using Mdm.Application.Organization;
-using Mdm.Application.Organization.Abstractions;
 using Mdm.Domain.Regional;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;

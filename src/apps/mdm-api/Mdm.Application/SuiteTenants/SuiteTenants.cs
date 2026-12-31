@@ -104,6 +104,6 @@ internal sealed class GetSuiteTenantQueryHandler(ISuiteTenantReadStore store) : 
     public async Task<Result<SuiteTenantDto>> Handle(GetSuiteTenantQuery request, CancellationToken cancellationToken)
     {
         var tenant = await store.GetAsync(request.TenantId, cancellationToken).ConfigureAwait(false);
-        return tenant is null ? Result<SuiteTenantDto>.Failure(DomainErrors.Tenant.SuiteTenantNotFound) : Result<SuiteTenantDto>.Success(tenant);
+        return tenant is null ? Result<SuiteTenantDto>.Failure(DomainErrors.SuiteTenant.NotFound) : Result<SuiteTenantDto>.Success(tenant);
     }
 }

@@ -6,7 +6,6 @@ using Mdm.Application.Parties.DTOs;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Parties;
-using Mdm.Presentation.Endpoints.Organization;
 using Mdm.Presentation.Http;
 using Mdm.Presentation.Security;
 
@@ -25,7 +24,7 @@ public static class PartyEndpoints
         ArgumentNullException.ThrowIfNull(app);
         var parties = app.MapGroup(Root).WithTags("Parties");
         parties.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.Read);
-        parties.MapPost("/", RegisterAsync).RequireAuthorization(MdmPolicies.Create);
+        parties.MapPost("/", RegisterAsync).RequireAuthorization(MdmPolicies.Create).RequireRateLimiting(HttpHardening.CreatePolicy);
         parties.MapGet("/{partyId:guid}", ([AsParameters] PartyCall c) => ReadAsync(c, party => party)).RequireAuthorization(MdmPolicies.Read);
         parties.MapPut("/{partyId:guid}", RenameAsync).RequireAuthorization(MdmPolicies.Update);
         parties.MapTransition("/{partyId:guid}/suspend", PartyTransition.Suspend);

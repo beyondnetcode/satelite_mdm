@@ -18,7 +18,7 @@ public sealed class TenantProjectionE2ETest(MdmApiFixture fixture) : EndToEndTes
 
     private string Token => Fixture.Issue(new TokenSpec { TenantClaim = _tenant.ToString(), Subject = "usuario-" + Unique });
 
-    private Task<HttpResponseMessage> ListAsync() => SendAsync(new Call(HttpMethod.Get, TenantsUrl) { Token = Token });
+    private Task<HttpResponseMessage> ListAsync() => SendAsync(new Call(HttpMethod.Get, $"{PartiesUrl}?search=org") { Token = Token });
 
     [Fact]
     public async Task Un_tenant_que_la_suite_no_conoce_es_403()

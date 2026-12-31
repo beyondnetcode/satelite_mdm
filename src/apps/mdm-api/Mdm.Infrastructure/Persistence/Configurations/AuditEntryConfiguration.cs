@@ -1,6 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Mdm.Domain.Organization.Tenant.Branch;
+using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
 
@@ -17,7 +17,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
 
     public void Configure(EntityTypeBuilder<AuditEntryRecord> builder)
     {
-        // Cada asiento describe una organización o un país, nunca los dos ni ninguno.
+        // Cada asiento describe algo de un tenant (un socio, una ubicación) o un país, nunca los dos ni ninguno.
         builder.ToTable(TableName, MdmDbContext.Schema, table => table.HasCheckConstraint(
             "CK_AuditEntries_Subject",
             "([OrganizationId] IS NOT NULL AND [CountryCode] IS NULL)"
@@ -29,11 +29,11 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(x => x.TenantId).IsRequired();
         builder.Property(x => x.Action).HasMaxLength(ActionLength).IsRequired();
         builder.Property(x => x.ActorId).HasMaxLength(AuditColumns.ActorLength).IsRequired();
-        builder.Property(x => x.Reason).HasMaxLength(BranchLifecycleEntry.ReasonMaxLength);
+        builder.Property(x => x.Reason).HasMaxLength(LifecycleReason.MaxLength);
         builder.Property(x => x.CountryCode).HasMaxLength(CountryCode.Length).IsFixedLength().IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation);
         builder.Property(x => x.OccurredAt).HasColumnType(AuditColumns.InstantType).IsRequired();
 
-        // Historia de una organización dentro de su tenant, en orden cronológico.
+        // Historia de lo que describe el asiento dentro de su tenant, en orden cronológico.
         builder.HasIndex(x => new { x.TenantId, x.OrganizationId, x.OccurredAt })
             .HasDatabaseName("IX_AuditEntries_TenantId_OrganizationId_OccurredAt");
 

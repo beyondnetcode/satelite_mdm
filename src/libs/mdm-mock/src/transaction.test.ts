@@ -78,7 +78,7 @@ describe('escrituras atómicas del simulador', () => {
     const failing = store.transaction(async () => {
       store.newId();
       store.dangerousGoodsCatalogVersion += 1;
-      store.tenants.clear();
+      store.parties.clear();
       await Promise.resolve();
       throw new Error('fallo a mitad');
     });

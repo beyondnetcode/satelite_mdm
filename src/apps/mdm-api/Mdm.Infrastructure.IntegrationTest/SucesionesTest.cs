@@ -334,7 +334,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         await new SuccessionRepository(context).AddReviewAsync(
             new AddressReview(succession, owner, AddressOwnerType.Location, AddressReviewDecision.Reassign) { TargetPlaceId = target, ResolvedAt = DateTimeOffset.UtcNow, ResolvedBy = "dueño" },
             CancellationToken.None);
-        await new SqlServerTenantRepository(context).SaveChangesAsync();
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task ChangeNamesAsync(Guid place, Func<PlaceNames, Mdm.Domain.Kernel.Result> change)

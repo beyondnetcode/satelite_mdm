@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(14);
+        applied.Should().HaveCount(15);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_RegionDelTenantEnSuTabla");
+        applied.Last().Should().EndWith("_RetiradaDelModeloDeOrganizaciones");
         history.Should().Equal("mdm");
     }
 
@@ -54,16 +54,13 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             + "AND type IN ('C', 'F')").ToListAsync();
 
         indexes.Should().Contain(
-            "UX_Tenants_Code", "UX_Tenants_CompanyReference", "UX_TenantBranches_TenantId_Code",
-            "IX_Tenants_StatusId_Code", "IX_BranchLifecycleEntries_BranchId_OccurredAt",
-            "IX_Tenants_TenantId_Code", "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code",
+            "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code",
             "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code",
             "UX_Parties_TenantId_Code", "UX_Locations_TenantId_Code", "UX_LocationIdentifiers_TenantId_Key", "UX_PartyIdentifiers_TenantId_Key",
             "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
             "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");
         constraints.Should().Contain(
-            "CK_Tenants_StatusId", "CK_TenantBranches_Closure", "FK_Tenants_ParentTenantId", "FK_TenantBranches_TenantId",
-            "FK_Tenants_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
+            "FK_Parties_tenant_TenantId", "FK_Locations_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
             "FK_CountrySettingsCurrencies_CurrencyCode", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
             "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_TenantRegion_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
@@ -124,6 +121,41 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
     }
 
     [Fact]
+    public async Task RetiradaDelModeloDeOrganizaciones_se_detiene_sin_borrar_nada_si_hay_organizaciones_guardadas()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmRetirada" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("RegionDelTenantEnSuTabla");
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE [mdm].[Tenants] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[Tenants] ([Id], [TenantId], [Code], [Name], [OrganizationTypeId], [StatusId], [Version], [CreatedBy], [CreatedAt], [AuditTimeSpan])
+            VALUES (NEWID(), NEWID(), N'ORG', N'Org', 1, 1, 1, N'prueba', SYSDATETIMEOFFSET(), N'0');
+            INSERT INTO [mdm].[AuditEntries] ([Id], [TenantId], [Action], [OrganizationId], [ActorId], [OccurredAt])
+            VALUES (NEWID(), NEWID(), N'tenant.created', NEWID(), N'prueba', SYSDATETIMEOFFSET());
+            """);
+
+        var migrate = () => migrator.MigrateAsync("RetiradaDelModeloDeOrganizaciones");
+
+        (await migrate.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+        (await context.Database.SqlQueryRaw<string>("SELECT [Code] AS [Value] FROM [mdm].[Tenants]").ToListAsync()).Should().Equal("ORG");
+
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [mdm].[Tenants]");
+        await migrate.Should().NotThrowAsync();
+        (await OldTablesAsync(context)).Should().BeEmpty();
+        (await context.Database.SqlQueryRaw<string>("SELECT [Action] AS [Value] FROM [mdm].[AuditEntries]").ToListAsync())
+            .Should().Equal(["tenant.created"], "la auditoría se conserva (ADR-0016)");
+
+        await migrator.MigrateAsync("RegionDelTenantEnSuTabla");
+        (await OldTablesAsync(context)).Should().HaveCount(3, "revertir las vuelve a crear, vacías");
+    }
+
+    private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(
+        "SELECT name AS [Value] FROM sys.tables WHERE SCHEMA_NAME(schema_id) = N'mdm' AND name IN (N'Tenants', N'TenantBranches', N'BranchLifecycleEntries')").ToListAsync();
+
+    [Fact]
     public async Task Los_instantes_se_guardan_con_precision_de_milisegundos()
     {
         RequireSqlServer();
@@ -131,7 +163,7 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         var scales = await context.Database.SqlQueryRaw<int>(
             "SELECT CAST(scale AS int) AS [Value] FROM sys.columns "
-            + "WHERE object_id = OBJECT_ID(N'mdm.Tenants') AND name IN (N'CreatedAt', N'UpdatedAt')").ToListAsync();
+            + "WHERE object_id = OBJECT_ID(N'mdm.Parties') AND name IN (N'CreatedAt', N'UpdatedAt')").ToListAsync();
 
         scales.Should().Equal(3, 3);
     }

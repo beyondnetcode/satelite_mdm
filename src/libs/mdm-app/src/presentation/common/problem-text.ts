@@ -1387,97 +1387,6 @@ const ES_ENTRIES = {
     message: 'No tienes permiso para esta acción.',
     hint: 'Pide el permiso a tu responsable.',
   },
-  // Tenant y sus sedes (API-MDM-001 1.0.0; ADR-0270 D2 a D4, DP-TEN-02 b).
-  'tenant.code_not_unique': {
-    message: 'Ya existe un inquilino con este código, aunque esté archivado. Un código no se reutiliza.',
-    hint: 'Usa otro código.',
-  },
-  'tenant.archived': {
-    message: 'Este inquilino está archivado y ya no se puede modificar.',
-    reload: true,
-  },
-  'tenant.already_active': {
-    message: 'El inquilino ya estaba activo. Otra persona lo cambió hace poco.',
-    reload: true,
-  },
-  'tenant.already_suspended': {
-    message: 'El inquilino ya estaba suspendido. Otra persona lo cambió hace poco.',
-    reload: true,
-  },
-  'tenant.not_active': {
-    message: 'El inquilino está suspendido: no se pueden abrir ni reactivar sedes.',
-    hint: 'Reactiva el inquilino primero.',
-  },
-  'tenant.party_not_found': {
-    message: 'El socio de negocio elegido ya no existe en MDM.',
-    hint: 'Búscala de nuevo.',
-  },
-  'tenant.party_not_organization': {
-    message: 'Solo se puede vincular una organización, no una persona.',
-    hint: 'Elige otro socio de negocio.',
-  },
-  'tenant.party_not_linkable': {
-    message: 'El socio de negocio elegido está archivado o fusionado y no se puede vincular.',
-    hint: 'Elige otro socio de negocio.',
-  },
-  'tenant.party_already_linked': {
-    message: 'Ese socio de negocio ya está vinculado a otro inquilino. Un socio de negocio es, como mucho, un inquilino.',
-    hint: 'Elige otro socio de negocio o desvincúlalo del otro inquilino.',
-  },
-  'tenant.not_linked': {
-    message: 'El inquilino ya no estaba vinculado. Otra persona lo cambió hace poco.',
-    reload: true,
-  },
-  'tenant.branches_from_organization': {
-    message: 'Las sedes de un inquilino vinculado son los establecimientos de su socio de negocio y se editan en él.',
-    hint: 'Abre el socio de negocio para cambiarlas.',
-    reload: true,
-  },
-  'tenant.data_from_organization': {
-    message: 'El nombre y el identificador de un inquilino vinculado son los de su socio de negocio y se editan en él.',
-    hint: 'Abre el socio de negocio para cambiarlos.',
-    reload: true,
-  },
-  'tenant.parent_not_found': {
-    message: 'El inquilino padre elegido ya no existe.',
-    reload: true,
-  },
-  'tenant.parent_self': {
-    message: 'Un inquilino no puede ser su propio padre.',
-  },
-  'tenant.parent_cycle': {
-    message: 'El padre elegido depende de este inquilino: se formaría un ciclo.',
-  },
-  'tenant.parent_archived': {
-    message: 'Un inquilino archivado no puede ser padre.',
-  },
-  'tenant.branch.code_not_unique': {
-    message: 'Ya hay una sede con este código en el inquilino, aunque esté cerrada.',
-    hint: 'Usa otro código.',
-  },
-  'tenant.branch.principal_exists': {
-    message: ({ principal }) =>
-      principal === undefined
-        ? 'Ya hay otra sede principal activa. Solo puede haber una activa.'
-        : `La principal actual es ${principal.code} · ${principal.name}. Solo puede haber una activa.`,
-    hint: 'Quita antes su marca de principal.',
-  },
-  'tenant.branch.already_active': {
-    message: 'La sede ya estaba activa. Otra persona la cambió hace poco.',
-    reload: true,
-  },
-  'tenant.branch.already_inactive': {
-    message: 'La sede ya estaba inactiva. Otra persona la cambió hace poco.',
-    reload: true,
-  },
-  'tenant.branch.closed': {
-    message: 'Esta sede está cerrada y ya no se puede modificar.',
-    reload: true,
-  },
-  'tenant.branch.code_conflict': {
-    message: 'Un establecimiento del socio de negocio tiene el código de otra sede propia del inquilino. No se desvinculó nada.',
-    hint: 'Cambia el código de uno de los dos antes de desvincular.',
-  },
   'common.not_found': {
     message: ({ notFoundSubject = 'el socio de negocio' }) => `No encontramos ${notFoundSubject}. Puede que el enlace esté mal.`,
     reload: true,
@@ -1559,6 +1468,7 @@ const VALIDATION_DETAIL = localized<Readonly<Record<string, Entry>>>({ es: ES_VA
  * OpenAPI publica (deriva API-contrato, ver GAPS); caen al texto genérico igual que estos.
  */
 export const GENERIC_BY_DESIGN: Readonly<Record<string, string>> = {
+  'request.too_many_requests': 'La web no lee el cuerpo de un 429: dice cuánto esperar con Retry-After (GatewayThrottledError).',
   'validation.mdm_object_filter_incomplete': 'La pantalla envía tipo e identificador del objeto siempre juntos.',
   'validation.location_identifier_filter_incomplete': 'La web busca los sitios por texto, que ya mira sus identificadores; no usa el filtro exacto (API-MDM-007).',
   'validation.point_source_code_not_allowed': 'La web solo envía la fuente con un punto geocodificado, y ahí siempre (API-MDM-007 0.2.0).',
@@ -1573,8 +1483,6 @@ export const GENERIC_BY_DESIGN: Readonly<Record<string, string>> = {
   'validation.pagination_mode_conflict': 'La interfaz usa un solo modo de paginación y no mezcla cursor con páginas numeradas.',
   'validation.too_many_ids': 'La web no consulta lugares de llenado por lote (F-13): es una lectura para otros sistemas de la suite.',
   'validation.ids_required': 'La web no consulta lugares de llenado por lote (F-13): es una lectura para otros sistemas de la suite.',
-  'validation.tenant_name_with_party': 'El alta vinculada de «Inquilinos» no envía nombre: lo pone el socio de negocio (API-MDM-001 1.0.0 T-02).',
-  'validation.tenant_identifier_with_party': 'El alta vinculada de «Inquilinos» no envía identificador: lo pone el socio de negocio (T-02).',
 };
 
 /** Todos los códigos con texto propio en este módulo (la prueba de cobertura los cruza con los OpenAPI). */
