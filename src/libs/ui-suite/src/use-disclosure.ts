@@ -113,6 +113,8 @@ export function useDisclosure(): Disclosure {
     (event: KeyboardEvent<HTMLElement>) => {
       if (!open) return;
       if (event.key === 'Escape') {
+        // Se cierra solo el panel: sin anular la tecla, el `<dialog>` que lo contiene recibiría además su `cancel` (G-774).
+        event.preventDefault();
         event.stopPropagation();
         restoreFocus.current = true;
         setOpen(false);

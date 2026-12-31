@@ -1,4 +1,4 @@
-import { useId, type KeyboardEvent } from 'react';
+import { useId } from 'react';
 import type { SelectOption } from './Fields.tsx';
 import { FieldError } from './FieldError.tsx';
 import { Icon } from './Icon.tsx';
@@ -36,8 +36,7 @@ function summaryOf(names: readonly string[], loading: boolean, emptyText: string
  * lista: SIL no crea maestros.
  *
  * Dentro de un `<dialog>` (una hoja de alta o edición), `Escape` con el panel abierto cierra SOLO el panel, como
- * `MasterDataField`: se anula la acción por defecto de la tecla para que la plataforma no cierre también el diálogo
- * y se pierda lo escrito (ADR-0110 P-UX-08: se cierra el elemento más interno).
+ * `MasterDataField`; lo resuelve `useDisclosure` (ADR-0110 P-UX-08: se cierra el elemento más interno).
  */
 export function MultiMasterDataField({ label, options, selection, onValueChange, name, error, help, fieldId, loading = false, emptyText = UI_TEXTS.noSelection, className }: MultiMasterDataFieldProps) {
   const autoId = useId();
@@ -49,14 +48,10 @@ export function MultiMasterDataField({ label, options, selection, onValueChange,
   const hasError = error !== undefined && error !== '';
   const names = options.filter((o) => selection.includes(o.id)).map((o) => o.name);
   const summary = summaryOf(names, loading, emptyText);
-  const onPanelKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (open && event.key === 'Escape') event.preventDefault();
-    onKeyDown(event);
-  };
 
   return (
     <div className={joinClasses('relative flex min-w-0 flex-col gap-1', className)}>
-      <div ref={pinContainer} role="presentation" className="relative" onKeyDown={onPanelKeyDown}>
+      <div ref={pinContainer} role="presentation" className="relative" onKeyDown={onKeyDown}>
         {name !== undefined && selection.map((value) => <input key={value} type="hidden" name={name} value={value} />)}
         <button
           ref={pinButton}

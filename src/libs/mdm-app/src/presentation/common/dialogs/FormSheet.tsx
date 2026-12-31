@@ -60,11 +60,13 @@ export function FormSheet({ title, formId, submitLabel, pendingLabel = COMMON_TE
         </>
       }
     >
-      {/* Con cambios, `Escape` no lo resuelve la plataforma (`closable`): aquí se pide confirmación. */}
+      {/* Con cambios, `Escape` no lo resuelve la plataforma (`closable`): aquí se pide confirmación. El de un diálogo anidado
+          (el calendario modal en `compact`) es suyo y no se toca: anularlo lo dejaría sin poder cerrarse (G-774). */}
       <div
         role="presentation"
         onKeyDown={(event) => {
-          if (event.key === 'Escape' && (dirty || pending)) {
+          const nested = event.target instanceof Element && event.target.closest('dialog') !== event.currentTarget.closest('dialog');
+          if (event.key === 'Escape' && !nested && (dirty || pending)) {
             event.preventDefault();
             requestClose();
           }
