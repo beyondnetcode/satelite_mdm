@@ -21,13 +21,13 @@ import { PARTY_TEXTS as T } from './texts.ts';
 /* Pestañas de la ficha con lógica propia: unidades de negocio, contactos y lugares de llenado (G-1867). */
 
 /**
- * Un enlace a `?seccion=unidades-negocio` de una organización sin la pestaña cae en «Datos» con un aviso (§9.1). Mientras llega
+ * Un enlace a `?section=business-units` de una organización sin la pestaña cae en «Datos» con un aviso (§9.1). Mientras llega
  * C-02, la bandera del tipo de rol aún no se conoce: no se avisa.
  */
 export function UnitsUnavailableNotice({ requested, shown, catalogLoaded }: { readonly requested: Section; readonly shown: Section; readonly catalogLoaded: boolean }) {
   // Con `mdm-api` la pestaña falta porque aún no se sirve, no por los roles de la empresa: el aviso no aplica.
   const inPartyApi = useInPartyApiArea();
-  if (inPartyApi || requested !== 'unidades-negocio' || shown !== 'datos' || !catalogLoaded) return null;
+  if (inPartyApi || requested !== 'business-units' || shown !== 'details' || !catalogLoaded) return null;
   return <InlineNotice severity="info">{T.businessUnitsUnavailable}</InlineNotice>;
 }
 
@@ -49,7 +49,7 @@ export function PartyBusinessUnitsSection({
   readonly open: (dialog: OpenDialog, returnFocusTo: FocusTarget) => void;
 }) {
   const today = useToday();
-  if (section !== 'unidades-negocio') return null;
+  if (section !== 'business-units') return null;
   const canAssign = can('businessUnit.assign');
   const availability = assignAvailability(party, tab, canAssign);
   const trigger = (unit: PartyBusinessUnit): FocusTarget => () => document.querySelector<HTMLElement>(businessUnitMenuSelector(unit.id));

@@ -18,7 +18,7 @@ afterAll(() => {
 });
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/sistemas-externos' });
+  const rendered = renderMdm({ ...options, path: '/mdm/external-systems' });
   await screen.findByRole('heading', { level: 1, name: 'Sistemas' });
   await screen.findByText(/\d+ sistemas?/);
   return rendered;
@@ -82,13 +82,13 @@ describe('P-MDM-05 Sistemas: consulta (G-564)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Unidades de negocio que usan ERP corporativo' });
     const rows = await within(dialog).findAllByRole('row');
     expect(rows.slice(1).map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['Depósito (propuesta)', 'Contenedores vacíos (propuesta)', 'Transportes (propuesta)']);
-    expect(within(dialog).getAllByRole('link', { name: 'ORG S.A.' })[0]).toHaveAttribute('href', expect.stringContaining('seccion=unidades-negocio'));
+    expect(within(dialog).getAllByRole('link', { name: 'ORG S.A.' })[0]).toHaveAttribute('href', expect.stringContaining('section=business-units'));
   });
 
   it('por defecto solo los activos; «Mostrar inactivos» incluye los desactivados con su estado en texto', async () => {
     const store = new MdmMockStore();
     for (const system of store.externalSystems.values()) system.isActive = false;
-    const { user } = renderMdm({ store, role: 'CONSULTOR', path: '/mdm/sistemas-externos' });
+    const { user } = renderMdm({ store, role: 'CONSULTOR', path: '/mdm/external-systems' });
     expect(await screen.findByText('No hay sistemas activos.')).toBeInTheDocument();
     // El contador va en la barra de resultados (UI-SUITE-001 §4.2): sin resultados no se pinta.
     expect(screen.queryByText(/\d+ sistemas?/)).not.toBeInTheDocument();

@@ -14,7 +14,7 @@ afterAll(() => {
 });
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ role: 'RESPONSABLE_MDM', ...options, path: '/mdm/tipos-de-contacto' });
+  const rendered = renderMdm({ role: 'RESPONSABLE_MDM', ...options, path: '/mdm/contact-types' });
   await screen.findByRole('heading', { level: 1, name: 'Tipos de contacto' });
   await screen.findByText(/\d+ tipos? de contacto/);
   return rendered;
@@ -109,7 +109,7 @@ describe('P-MDM-09 Tipos de contacto (API-MDM-002 0.20.0 §3.11)', () => {
   });
 
   it.each<MdmRole>(['CONSULTOR', 'INTEGRADOR_ERP'])('%s: si llega por la dirección, se le explica y no ve el catálogo', async (role) => {
-    renderMdm({ role, path: '/mdm/tipos-de-contacto' });
+    renderMdm({ role, path: '/mdm/contact-types' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de contacto' })).toBeInTheDocument();
     expect(screen.getByText(/los mantiene quien administra los catálogos de MDM/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nuevo tipo de contacto' })).not.toBeInTheDocument();

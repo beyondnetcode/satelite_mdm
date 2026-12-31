@@ -14,7 +14,7 @@ afterAll(() => {
 });
 
 async function openSources(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/geografia/fuentes' });
+  const rendered = renderMdm({ ...options, path: '/mdm/geography/sources' });
   await screen.findByRole('heading', { level: 1, name: 'Fuentes y licencias' });
   await screen.findByText(/^\d+ fuentes?$/);
   return rendered;
@@ -138,7 +138,7 @@ describe('P-GEO-15: alta y licencia (D-GEO-17, D-GEO-18)', () => {
 
 describe('P-GEO-15: ficha (SL-03)', () => {
   it('muestra la licencia y ofrece «Cambiar licencia» a quien aprueba; sin desactivar ni borrar', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia/fuentes/ORG', role: 'RESPONSABLE_MDM' });
+    const { user } = renderMdm({ path: '/mdm/geography/sources/ORG', role: 'RESPONSABLE_MDM' });
     expect(await screen.findByRole('heading', { level: 1, name: 'ORG' })).toBeInTheDocument();
     const license = screen.getByRole('region', { name: 'Licencia' });
     expect(within(license).getByText('Dato propio')).toBeInTheDocument();
@@ -150,10 +150,10 @@ describe('P-GEO-15: ficha (SL-03)', () => {
   });
 
   it('una fuente que no existe es la página no encontrada; el consultor no ve «Cambiar licencia»', async () => {
-    renderMdm({ path: '/mdm/geografia/fuentes/NADIE', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/geography/sources/NADIE', role: 'CONSULTOR' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Página no encontrada' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Volver a Fuentes y licencias' })).toHaveAttribute('href', '/mdm/geografia/fuentes');
-    renderMdm({ path: '/mdm/geografia/fuentes/INEI', role: 'CONSULTOR' });
+    expect(screen.getByRole('link', { name: 'Volver a Fuentes y licencias' })).toHaveAttribute('href', '/mdm/geography/sources');
+    renderMdm({ path: '/mdm/geography/sources/INEI', role: 'CONSULTOR' });
     expect(await screen.findByRole('heading', { level: 1, name: 'INEI' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cambiar licencia' })).not.toBeInTheDocument();
   });

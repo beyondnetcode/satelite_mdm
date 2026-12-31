@@ -48,7 +48,10 @@ export const SIGN_IN_TEXTS = localized({
   },
 });
 
-/** Parámetro de `/mdm/acceso` con que el gateway dice por qué no se pudo entrar. Sus valores son las claves de abajo. */
+/** Inicio de sesión propio de MDM, sin gateway (el `SIGN_IN_PATH` de `@suite/contracts` es solo del anfitrión). */
+export const SIGN_IN_PATH = '/sign-in';
+
+/** Parámetro de `/mdm/access` con que el gateway dice por qué no se pudo entrar. Sus valores son las claves de abajo. */
 export const ACCESS_REASON_PARAM = 'reason';
 
 /** Por qué no se pudo entrar, por el código que da el gateway. */

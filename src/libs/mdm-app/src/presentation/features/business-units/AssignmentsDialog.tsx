@@ -51,7 +51,7 @@ function AssignmentsTable({ items }: { readonly items: readonly BusinessUnitAssi
           {items.map((item) => (
             <tr key={item.id} className={TABLE_STYLES.rowOneLine}>
               <th scope="row" className={joinClasses(TABLE_STYLES.cell, 'text-left font-normal')}>
-                <Link to={`${organizationPath(item.partyId)}?seccion=unidades-negocio`} className="text-primary underline-offset-2 hover:underline">
+                <Link to={`${organizationPath(item.partyId)}?section=business-units`} className="text-primary underline-offset-2 hover:underline">
                   {item.partyLegalName}
                 </Link>
               </th>

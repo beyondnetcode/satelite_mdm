@@ -17,8 +17,8 @@ export function diffQueryOf(filter: DiffFilter, cursor: string | null): ImportDi
   return { kind, requiresDecision: filter === 'decision' ? true : null, decision: null, applyStatus: null, limit: DIFFS_PER_PAGE, cursor };
 }
 
-/** Valor de la dirección (`?ver=`) de cada tarjeta. */
-const FILTER_PARAM: Readonly<Record<DiffFilter, string | null>> = { all: null, Added: 'altas', Changed: 'cambios', Removed: 'bajas', decision: 'requieren-decision' };
+/** Valor de la dirección (`?view=`) de cada tarjeta. */
+const FILTER_PARAM: Readonly<Record<DiffFilter, string | null>> = { all: null, Added: 'added', Changed: 'changed', Removed: 'removed', decision: 'needs-decision' };
 
 export function parseDiffFilter(value: string | null): DiffFilter {
   return DIFF_FILTERS.find((filter) => FILTER_PARAM[filter] === value) ?? 'all';

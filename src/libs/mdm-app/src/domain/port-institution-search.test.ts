@@ -33,10 +33,10 @@ describe('búsqueda con filtro mínimo', () => {
   it('la dirección va en español y lo mal formado se ignora', () => {
     const search = { text: 'dp world', unLocode: 'PECLL', institutionPartyId: PARTY, status: 'active' as const };
     const params = portInstitutionSearchToParams(search);
-    expect(params.toString()).toBe(`q=dp+world&puerto=PECLL&institucion=${PARTY}&estado=activas`);
+    expect(params.toString()).toBe(`q=dp+world&port=PECLL&institution=${PARTY}&status=active`);
     expect(parsePortInstitutionSearch(params)).toEqual(search);
-    expect(parsePortInstitutionSearch(new URLSearchParams('q=%20%20dp%20%20%20world&puerto=pecll&institucion=x&estado=todas'))).toEqual({ text: 'dp world', unLocode: 'PECLL', institutionPartyId: null, status: null });
-    expect(parsePortInstitutionSearch(new URLSearchParams('puerto=PECL1'))).toEqual(EMPTY_PORT_INSTITUTION_SEARCH);
+    expect(parsePortInstitutionSearch(new URLSearchParams('q=%20%20dp%20%20%20world&port=pecll&institution=x&status=todas'))).toEqual({ text: 'dp world', unLocode: 'PECLL', institutionPartyId: null, status: null });
+    expect(parsePortInstitutionSearch(new URLSearchParams('port=PECL1'))).toEqual(EMPTY_PORT_INSTITUTION_SEARCH);
   });
 
   it('la consulta PI-01 pide 50 por página con el cursor de la anterior', () => {

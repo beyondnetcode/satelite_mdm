@@ -21,14 +21,14 @@ const ANALYST = 'ANALISTA_DATOS_MAESTROS';
 const CONSULTANT = 'CONSULTOR';
 
 async function openCategories(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/categorias-de-servicio' });
+  const rendered = renderMdm({ ...options, path: '/mdm/service-categories' });
   await screen.findByRole('heading', { level: 1, name: 'Categorías de servicio' });
   await screen.findByText(/^\d+ categorías?$/);
   return rendered;
 }
 
 async function openUnits(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/unidades-de-medida' });
+  const rendered = renderMdm({ ...options, path: '/mdm/units-of-measure' });
   await screen.findByRole('heading', { level: 1, name: 'Unidades de medida' });
   await screen.findByText(/^\d+ unidad(es)?$/);
   return rendered;

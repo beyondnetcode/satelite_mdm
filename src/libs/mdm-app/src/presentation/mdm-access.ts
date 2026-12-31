@@ -9,39 +9,39 @@ type ReadAction = Extract<MdmAction, `${string}.read`>;
  * Ocultar no es control de acceso: el servidor responde `403` igualmente (ADR-0165 P-SEC-01).
  */
 const READ_BY_SEGMENT: Readonly<Record<string, ReadAction>> = {
-  'socios-de-negocio': 'party.read',
+  'business-partners': 'party.read',
   // «Sitios» (API-MDM-007): `mdm-api` los protege con los permisos de los socios.
-  sitios: 'party.read',
+  sites: 'party.read',
   // «Tipos de rol» y los demás catálogos de partes tienen su propia lectura: UMS los concede aparte (G-163 de SSM).
-  'tipos-de-rol': 'roleType.read',
-  'sistemas-externos': 'partyCatalog.read',
-  'tipos-de-documento': 'partyCatalog.read',
-  'tipos-de-relacion': 'partyCatalog.read',
-  'tipos-de-contacto': 'partyCatalog.read',
-  'unidades-de-negocio': 'partyCatalog.read',
-  // Configuración (Studio, D-061): cada sección tiene su lectura; `configuracion` sola no es una pantalla, redirige.
-  'configuracion/conexiones': 'connection.read',
-  'configuracion/comunicacion': 'configuration.read',
+  'role-types': 'roleType.read',
+  'external-systems': 'partyCatalog.read',
+  'document-types': 'partyCatalog.read',
+  'relationship-types': 'partyCatalog.read',
+  'contact-types': 'partyCatalog.read',
+  'business-units': 'partyCatalog.read',
+  // Configuración (Studio, D-061): cada sección tiene su lectura; `settings` sola no es una pantalla, redirige.
+  'settings/connections': 'connection.read',
+  'settings/communication': 'configuration.read',
   // Geografía, sus catálogos (esquemas de código y fuentes) y los puertos (UN/LOCODE): `geo.read`.
-  geografia: 'geography.read',
-  puertos: 'geography.read',
+  geography: 'geography.read',
+  ports: 'geography.read',
   // Configuración regional por país y monedas (API-MDM-006, D-070): lectura propia, aparte de Geografía.
-  'configuracion-regional': 'regional.read',
-  monedas: 'regional.read',
-  'puertos-instituciones': 'logistics.read',
-  'tipos-de-operacion': 'logistics.read',
-  contenedores: 'logistics.read',
-  'clases-imo': 'logistics.read',
-  'tipos-de-carga': 'logistics.read',
-  naves: 'vessel.read',
-  productos: 'product.read',
+  'regional-settings': 'regional.read',
+  currencies: 'regional.read',
+  'port-institutions': 'logistics.read',
+  'operation-types': 'logistics.read',
+  containers: 'logistics.read',
+  'dangerous-goods': 'logistics.read',
+  'cargo-types': 'logistics.read',
+  vessels: 'vessel.read',
+  products: 'product.read',
   // Servicios y sus catálogos, también los tributarios, que el servidor lee con `service.read` (SC-03, SC-04, SC-17, SC-22).
-  servicios: 'service.read',
-  'categorias-de-servicio': 'service.read',
-  'unidades-de-medida': 'service.read',
-  'afectaciones-igv': 'service.read',
-  detracciones: 'service.read',
-  inquilinos: 'tenant.read',
+  services: 'service.read',
+  'service-categories': 'service.read',
+  'units-of-measure': 'service.read',
+  'tax-affectation-types': 'service.read',
+  'detraction-codes': 'service.read',
+  tenants: 'tenant.read',
 };
 
 /** La lectura que exige `pathname` (`/mdm/...`), o `null` si la dirección no es una pantalla conocida de MDM. */

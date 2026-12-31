@@ -36,7 +36,7 @@ describe('marca del tenant', () => {
   beforeEach(() => {
     globalThis.sessionStorage.clear();
     globalThis.localStorage.clear();
-    globalThis.history.replaceState(null, '', '/mdm/servicios');
+    globalThis.history.replaceState(null, '', '/mdm/services');
   });
   afterEach(() => {
     globalThis.history.replaceState(null, '', '/');

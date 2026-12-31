@@ -24,14 +24,14 @@ async function chooseAction(user: User, code: string, action: string) {
 
 describe('Sitios (API-MDM-007)', () => {
   it('abre vacía y busca por un identificador', async () => {
-    const { user } = renderMdm({ path: '/mdm/sitios', role: 'ANALISTA_DATOS_MAESTROS' });
+    const { user } = renderMdm({ path: '/mdm/sites', role: 'ANALISTA_DATOS_MAESTROS' });
     expect(await screen.findByText(/Escribe al menos 2 caracteres o elige un tipo/)).toBeInTheDocument();
     await user.type(screen.getByRole('combobox', { name: 'Buscar por código, nombre o identificador' }), '7750000000014{Enter}');
     expect(await screen.findByRole('button', { name: 'ALM-LURIN' })).toBeInTheDocument();
   });
 
   it('la ficha dice qué identificadores tiene y quién lo usa', async () => {
-    const { user } = renderMdm({ path: '/mdm/sitios?q=ALM-LURIN', role: 'CONSULTOR' });
+    const { user } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'CONSULTOR' });
     await user.click(await screen.findByRole('button', { name: 'ALM-LURIN' }));
     const sheet = await screen.findByRole('dialog', { name: 'Sitio ALM-LURIN' });
     expect(await within(sheet).findByText('7750000000014')).toBeInTheDocument();
@@ -42,7 +42,7 @@ describe('Sitios (API-MDM-007)', () => {
   });
 
   it('registra un sitio solo con su punto y avisa si falta decir dónde está', async () => {
-    const { user, store } = renderMdm({ path: '/mdm/sitios', role: 'ANALISTA_DATOS_MAESTROS' });
+    const { user, store } = renderMdm({ path: '/mdm/sites', role: 'ANALISTA_DATOS_MAESTROS' });
     await user.click(await screen.findByRole('button', { name: 'Nuevo sitio' }));
     const sheet = await screen.findByRole('dialog', { name: 'Nuevo sitio' });
     await user.type(await within(sheet).findByRole('textbox', { name: 'Código (obligatorio)' }), 'patio-norte');
@@ -58,7 +58,7 @@ describe('Sitios (API-MDM-007)', () => {
   });
 
   it('propone el punto desde la dirección, la persona elige y se guarda con su fuente (LO-12)', async () => {
-    const { user, store } = renderMdm({ path: '/mdm/sitios?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
+    const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
     await chooseAction(user, 'ALM-LURIN', 'Editar');
     const sheet = await screen.findByRole('dialog', { name: 'Editar ALM-LURIN' });
     const line1 = await within(sheet).findByRole('textbox', { name: 'Dirección' });
@@ -86,7 +86,7 @@ describe('Sitios (API-MDM-007)', () => {
   it('sin geocodificador, lo dice y el punto se escribe a mano', async () => {
     const problem = { status: 503, code: 'geocoding.not_configured', title: '', detail: null, instance: 'x', errors: {} } as const;
     const { user } = renderMdm({
-      path: '/mdm/sitios?q=ALM-LURIN',
+      path: '/mdm/sites?q=ALM-LURIN',
       role: 'ANALISTA_DATOS_MAESTROS',
       decorateGateway: (base) => new Proxy(base, { get: (target, key) => (key === 'proposeSiteLocationPoints' ? () => Promise.reject(new MdmProblemError(problem, 'x')) : (Reflect.get(target, key) as unknown)) }),
     });
@@ -97,7 +97,7 @@ describe('Sitios (API-MDM-007)', () => {
   });
 
   it('corregir la dirección les llega a los establecimientos que lo usan', async () => {
-    const { user, store } = renderMdm({ path: '/mdm/sitios?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
+    const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
     await chooseAction(user, 'ALM-LURIN', 'Editar');
     const sheet = await screen.findByRole('dialog', { name: 'Editar ALM-LURIN' });
     expect(await within(sheet).findByText(/Lo usa 1 establecimiento/)).toBeInTheDocument();
@@ -111,7 +111,7 @@ describe('Sitios (API-MDM-007)', () => {
   });
 
   it('agrega un GLN con su dígito de control, termina otro y desactiva el sitio', async () => {
-    const { user, store } = renderMdm({ path: '/mdm/sitios?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
+    const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
     await chooseAction(user, 'ALM-LURIN', 'Agregar identificador');
     const sheet = await screen.findByRole('dialog', { name: 'Agregar identificador a ALM-LURIN' });
     const value = within(sheet).getByRole('textbox', { name: 'Valor (obligatorio)' });

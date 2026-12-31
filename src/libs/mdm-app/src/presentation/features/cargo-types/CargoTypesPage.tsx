@@ -27,14 +27,13 @@ import {
 } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
-/** Pestañas de «Tipos de carga»: cada una tiene su dirección (`/mdm/tipos-de-carga/productos|embarques`). */
+/** Pestañas de «Tipos de carga»: cada una tiene su dirección (`/mdm/cargo-types/products|shipments`). */
 const TABS = ['products', 'shipments'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_PATH: Readonly<Record<Tab, string>> = { products: PRODUCT_TYPES_PATH, shipments: SHIPMENT_TYPES_PATH };
 /** Se lee al pintar (no al importar): el texto sigue el idioma actual. */
 const tabLabel = (tab: Tab): string => (tab === 'products' ? T.productsTab : T.shipmentsTab);
-const SEGMENT_TAB: Readonly<Record<string, Tab>> = { productos: 'products', embarques: 'shipments' };
 const BASE_ID = 'mdm-tipos-de-carga';
 
 function isTab(id: string): id is Tab {
@@ -116,7 +115,7 @@ function ShipmentTypesTab({ canMaintain, canValidate, today, cache, fallback, fi
  */
 export function CargoTypesPage() {
   const { tab: segment } = useParams();
-  const tab = segment === undefined ? null : (SEGMENT_TAB[segment] ?? null);
+  const tab = segment !== undefined && isTab(segment) ? segment : null;
   useDocumentTitle(tab === null || tab === 'products' ? T.title : `${tabLabel(tab)} · ${T.title}`, MDM_TITLE_SUFFIX);
   const navigate = useNavigate();
   const session = useMdmSession();

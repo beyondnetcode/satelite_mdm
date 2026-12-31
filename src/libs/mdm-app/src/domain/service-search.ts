@@ -61,14 +61,14 @@ export const EMPTY_SERVICE_SEARCH: ServiceSearch = {
   pageSize: DEFAULT_PAGE_SIZE,
 };
 
-export const USAGE_PARAM: Readonly<Record<UsageKind, string>> = { SALE: 'venta', PURCHASE: 'compra' };
+export const USAGE_PARAM: Readonly<Record<UsageKind, string>> = { SALE: 'sale', PURCHASE: 'purchase' };
 
 export const SERVICE_STATUS_PARAM: Readonly<Record<ServiceStatus, string>> = {
-  Draft: 'borrador',
-  Active: 'activo',
-  Blocked: 'bloqueado',
-  Discontinued: 'descontinuado',
-  Discarded: 'descartado',
+  Draft: 'draft',
+  Active: 'active',
+  Blocked: 'blocked',
+  Discontinued: 'discontinued',
+  Discarded: 'discarded',
 };
 
 const MAX_TEXT = 200;
@@ -85,7 +85,7 @@ function catalogCodeOf(value: string | null): string | null {
 
 /** `si` / `no` de la URL; cualquier otro valor es «Todos». */
 function yesNoOf(value: string | null): boolean | null {
-  if (value === 'si') return true;
+  if (value === 'yes') return true;
   return value === 'no' ? false : null;
 }
 
@@ -101,18 +101,18 @@ function positiveInteger(value: string | null): number {
 export function parseServiceSearch(params: URLSearchParams): ServiceSearch {
   return {
     text: (params.get('q') ?? '').trim().slice(0, MAX_TEXT),
-    usageKind: keyOf(USAGE_KINDS, USAGE_PARAM, params.get('uso')),
-    status: keyOf(SERVICE_STATUSES, SERVICE_STATUS_PARAM, params.get('estado')),
-    categoryCode: catalogCodeOf(params.get('categoria')),
-    unitOfMeasureCode: catalogCodeOf(params.get('medida')),
-    integrated: yesNoOf(params.get('integral')),
-    pendingOnly: params.get('pendientes') === 'si',
-    partyId: uuidOf(params.get('empresa')),
-    businessUnitCode: catalogCodeOf(params.get('unidad')),
-    establishmentId: uuidOf(params.get('sede')),
-    sheet: params.get('sabana') === 'si',
-    page: positiveInteger(params.get('pagina')),
-    pageSize: SERVICE_PAGE_SIZES.find((size) => String(size) === params.get('filas')) ?? DEFAULT_PAGE_SIZE,
+    usageKind: keyOf(USAGE_KINDS, USAGE_PARAM, params.get('usage')),
+    status: keyOf(SERVICE_STATUSES, SERVICE_STATUS_PARAM, params.get('status')),
+    categoryCode: catalogCodeOf(params.get('category')),
+    unitOfMeasureCode: catalogCodeOf(params.get('unit-of-measure')),
+    integrated: yesNoOf(params.get('integrated')),
+    pendingOnly: params.get('pending') === 'yes',
+    partyId: uuidOf(params.get('company')),
+    businessUnitCode: catalogCodeOf(params.get('business-unit')),
+    establishmentId: uuidOf(params.get('establishment')),
+    sheet: params.get('sheet') === 'yes',
+    page: positiveInteger(params.get('page')),
+    pageSize: SERVICE_PAGE_SIZES.find((size) => String(size) === params.get('page-size')) ?? DEFAULT_PAGE_SIZE,
   };
 }
 
@@ -123,22 +123,22 @@ function putParam(params: URLSearchParams, key: string, value: string | null): v
 /** Criterios del catálogo que van en la dirección. */
 function putCatalogParams(params: URLSearchParams, search: ServiceSearch): void {
   putParam(params, 'q', search.text);
-  putParam(params, 'uso', search.usageKind === null ? null : USAGE_PARAM[search.usageKind]);
-  putParam(params, 'estado', search.status === null ? null : SERVICE_STATUS_PARAM[search.status]);
-  putParam(params, 'categoria', search.categoryCode);
-  putParam(params, 'medida', search.unitOfMeasureCode);
-  putParam(params, 'integral', search.integrated === null ? null : search.integrated ? 'si' : 'no');
+  putParam(params, 'usage', search.usageKind === null ? null : USAGE_PARAM[search.usageKind]);
+  putParam(params, 'status', search.status === null ? null : SERVICE_STATUS_PARAM[search.status]);
+  putParam(params, 'category', search.categoryCode);
+  putParam(params, 'unit-of-measure', search.unitOfMeasureCode);
+  putParam(params, 'integrated', search.integrated === null ? null : search.integrated ? 'yes' : 'no');
 }
 
 /** Criterios del corte y de la página que van en la dirección. */
 function putSliceParams(params: URLSearchParams, search: ServiceSearch): void {
-  putParam(params, 'pendientes', search.pendingOnly ? 'si' : null);
-  putParam(params, 'empresa', search.partyId);
-  putParam(params, 'unidad', search.businessUnitCode);
-  putParam(params, 'sede', search.establishmentId);
-  putParam(params, 'sabana', search.sheet ? 'si' : null);
-  putParam(params, 'pagina', search.page === 1 ? null : String(search.page));
-  putParam(params, 'filas', search.pageSize === DEFAULT_PAGE_SIZE ? null : String(search.pageSize));
+  putParam(params, 'pending', search.pendingOnly ? 'yes' : null);
+  putParam(params, 'company', search.partyId);
+  putParam(params, 'business-unit', search.businessUnitCode);
+  putParam(params, 'establishment', search.establishmentId);
+  putParam(params, 'sheet', search.sheet ? 'yes' : null);
+  putParam(params, 'page', search.page === 1 ? null : String(search.page));
+  putParam(params, 'page-size', search.pageSize === DEFAULT_PAGE_SIZE ? null : String(search.pageSize));
 }
 
 /** A la URL solo va lo que difiere del valor por defecto. */

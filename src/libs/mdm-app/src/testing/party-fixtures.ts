@@ -15,7 +15,7 @@ export function partyIdOf(store: MdmMockStore, code: string): string {
 }
 
 export interface OpenPartyOptions extends Omit<MdmRenderOptions, 'path'> {
-  /** `?seccion=`: `roles`, `establecimientos`… */
+  /** `?section=`: `roles`, `establecimientos`… */
   readonly section?: string;
 }
 
@@ -37,8 +37,8 @@ export async function preloadPartyPage(): Promise<void> {
 export async function openPartySection(code: string, options: OpenPartyOptions = {}) {
   const store = options.store ?? new MdmMockStore();
   const partyId = partyIdOf(store, code);
-  const query = options.section === undefined ? '' : `?seccion=${options.section}`;
-  const rendered = renderMdm({ ...options, store, path: `/mdm/socios-de-negocio/${partyId}${query}` });
+  const query = options.section === undefined ? '' : `?section=${options.section}`;
+  const rendered = renderMdm({ ...options, store, path: `/mdm/business-partners/${partyId}${query}` });
   await screen.findByRole('heading', { level: 1, name: code });
   return { ...rendered, partyId };
 }

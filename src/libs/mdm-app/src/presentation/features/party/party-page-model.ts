@@ -17,7 +17,7 @@ import { PARTY_SECTIONS, type PartySection } from './party-sections.ts';
 export type Section = PartySection;
 
 export function sectionOf(value: string | null): Section {
-  return PARTY_SECTIONS.find((section) => section === value) ?? 'datos';
+  return PARTY_SECTIONS.find((section) => section === value) ?? 'details';
 }
 
 export type OpenDialog =
@@ -164,7 +164,7 @@ export function runEstablishmentQuickAction({ runner, gateway, party }: QuickTar
 
 /**
  * Contactos: solo organizaciones y con su permiso (`party.read_contact`, API-MDM-002 0.20.0 §8.1). Sin él, la pestaña no
- * figura y `?seccion=contactos` cae a «Datos generales».
+ * figura y `?section=contacts` cae a «Datos generales».
  */
 export function canSeeContacts(party: Party, can: (action: MdmAction) => boolean): boolean {
   return party.type === 'ORGANIZATION' && can('contact.read');
@@ -172,13 +172,13 @@ export function canSeeContacts(party: Party, can: (action: MdmAction) => boolean
 
 /**
  * «Referencias externas» ya no figura (G-1799, 2026-12-03): el mapeo de códigos con terceros pasa a XMS. Un enlace antiguo a
- * `?seccion=referencias` cae en «Datos generales». La API no cambia hasta el ADR (expand/contract).
+ * `?section=references` cae en «Datos generales». La API no cambia hasta el ADR (expand/contract).
  */
 export function shownSection(requested: Section, contactsVisible: boolean, unitsVisible: boolean, relationshipsVisible = true): Section {
-  if (requested === 'relaciones' && !relationshipsVisible) return 'datos';
-  if (requested === 'referencias') return 'datos';
-  if (requested === 'contactos' && !contactsVisible) return 'datos';
-  return requested === 'unidades-negocio' && !unitsVisible ? 'datos' : requested;
+  if (requested === 'relationships' && !relationshipsVisible) return 'details';
+  if (requested === 'references') return 'details';
+  if (requested === 'contacts' && !contactsVisible) return 'details';
+  return requested === 'business-units' && !unitsVisible ? 'details' : requested;
 }
 
 /** Estado de «Unidades de negocio»; `served: false`, sin pestaña: el servidor aún no las sirve (G-741). */
@@ -189,7 +189,7 @@ export function businessUnitTabOf(party: Party, roleTypes: readonly PartyRoleTyp
 /** «Unidades de negocio» tras «Roles» (§9.1), con el contador de las vigentes; solo si la pestaña existe (DA-11). */
 export function businessUnitTabItem(tab: BusinessUnitTab, party: Party): ReadonlyArray<{ readonly id: Section; readonly label: string; readonly count?: number }> {
   if (tab.kind === 'hidden') return [];
-  return [{ id: 'unidades-negocio', label: S.businessUnits, count: party.businessUnits.filter((unit) => unit.displayStatus === 'Current').length }];
+  return [{ id: 'business-units', label: S.businessUnits, count: party.businessUnits.filter((unit) => unit.displayStatus === 'Current').length }];
 }
 
 /** Aviso del estado de la pestaña: rol o Party suspendidos (con la pestaña abierta) o solo historia. */
@@ -202,22 +202,22 @@ export function businessUnitNotice(tab: BusinessUnitTab, party: Party, roleNames
 
 /** La pestaña «Contactos» si se ve (sin contador: se cargan al abrirla, P-26). */
 export function contactTab(visible: boolean): ReadonlyArray<{ readonly id: Section; readonly label: string }> {
-  return visible ? [{ id: 'contactos', label: S.contacts }] : [];
+  return visible ? [{ id: 'contacts', label: S.contacts }] : [];
 }
 
 /** La pestaña «Relaciones» si el servidor las sirve (sin contador: se cargan al abrirla). */
 export function relationshipsTab(visible: boolean): ReadonlyArray<{ readonly id: Section; readonly label: string }> {
-  return visible ? [{ id: 'relaciones', label: S.relationships }] : [];
+  return visible ? [{ id: 'relationships', label: S.relationships }] : [];
 }
 
 export const SECTION_HEADINGS: Readonly<Record<Section, (code: string) => string>> = {
-  datos: S.generalHeading,
-  identificadores: S.identifiersHeading,
+  details: S.generalHeading,
+  identifiers: S.identifiersHeading,
   roles: S.rolesHeading,
-  'unidades-negocio': S.businessUnitsHeading,
-  establecimientos: S.establishmentsHeading,
-  contactos: S.contactsHeading,
-  relaciones: S.relationshipsHeading,
-  referencias: S.referencesHeading,
-  historial: S.historyHeading,
+  'business-units': S.businessUnitsHeading,
+  establishments: S.establishmentsHeading,
+  contacts: S.contactsHeading,
+  relationships: S.relationshipsHeading,
+  references: S.referencesHeading,
+  history: S.historyHeading,
 };

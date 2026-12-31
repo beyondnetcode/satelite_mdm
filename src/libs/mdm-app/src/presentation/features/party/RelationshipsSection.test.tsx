@@ -16,7 +16,7 @@ afterAll(() => {
 });
 beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 
-const openRelationships = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) => openPartySection(code, { ...options, section: 'relaciones' });
+const openRelationships = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) => openPartySection(code, { ...options, section: 'relationships' });
 
 type User = Awaited<ReturnType<typeof openRelationships>>['user'];
 
@@ -72,7 +72,7 @@ describe('Relaciones: lista (US-MDM-011, UX-MDM-001 §5.4)', () => {
     const { user } = await openRelationships('ORG', { role: 'CONSULTOR' });
     expect(screen.getByRole('heading', { level: 2, name: 'Relaciones de ORG' })).toBeInTheDocument();
     const current = await rowWith('ORG', 'Agente de');
-    expect(await within(current).findByRole('link', { name: NAVIERA })).toHaveAttribute('href', expect.stringMatching(/^\/mdm\/socios-de-negocio\/b0000000-/));
+    expect(await within(current).findByRole('link', { name: NAVIERA })).toHaveAttribute('href', expect.stringMatching(/^\/mdm\/business-partners\/b0000000-/));
     expect(within(current).getByText('Agente de')).toBeInTheDocument();
     expect(within(current).getByText('Vigente')).toBeInTheDocument();
     // O12: «Sentido» se fusionó con «Tipo»: una sola columna («Agente de»).

@@ -17,7 +17,7 @@ afterAll(() => {
 });
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/tipos-de-rol' });
+  const rendered = renderMdm({ ...options, path: '/mdm/role-types' });
   await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' });
   await screen.findByText(/\d+ tipos de rol/);
   return rendered;

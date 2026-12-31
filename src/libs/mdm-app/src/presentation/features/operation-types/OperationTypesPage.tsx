@@ -18,7 +18,7 @@ import { RegimesTab } from './RegimesTab.tsx';
 import { AXIS_LABEL, OPERATION_TYPE_PAGE_TEXTS as T } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
-/** Pestañas de P-CEX-01: van en la dirección (`/mdm/tipos-de-operacion[/regimenes]`). */
+/** Pestañas de P-CEX-01: van en la dirección (`/mdm/operation-types[/regimes]`). */
 const TABS = ['types', 'regimes'] as const;
 type Tab = (typeof TABS)[number];
 
@@ -28,7 +28,7 @@ const BASE_ID = 'mdm-tipos-de-operacion';
 
 function tabOfSegment(segment: string | undefined): Tab | null {
   if (segment === undefined) return 'types';
-  return segment === 'regimenes' ? 'regimes' : null;
+  return segment === 'regimes' ? 'regimes' : null;
 }
 
 /**

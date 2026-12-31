@@ -197,13 +197,13 @@ const COUNTRY = /^[A-Z]{2}$/;
 const CATALOG_CODE = /^[A-Z0-9_-]{1,50}$/;
 
 /**
- * Identificador que llega de una búsqueda sin resultado (`?pais=&esquema=&valor=`, WCAG 3.3.7). La URL es
+ * Identificador que llega de una búsqueda sin resultado (`?country=&scheme=&value=`, WCAG 3.3.7). La URL es
  * entrada no confiable: lo que no tiene la forma del contrato se descarta.
  */
 export function prefilledIdentifier(params: URLSearchParams): Pick<OrganizationDraft, 'countryCode' | 'schemeCode' | 'value'> | null {
-  const countryCode = params.get('pais') ?? '';
-  const schemeCode = params.get('esquema') ?? '';
-  const value = normalizeIdentifierValue(params.get('valor') ?? '').slice(0, 50);
+  const countryCode = params.get('country') ?? '';
+  const schemeCode = params.get('scheme') ?? '';
+  const value = normalizeIdentifierValue(params.get('value') ?? '').slice(0, 50);
   if (!COUNTRY.test(countryCode) || !CATALOG_CODE.test(schemeCode) || value === '') return null;
   return { countryCode, schemeCode, value };
 }

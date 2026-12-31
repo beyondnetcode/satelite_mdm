@@ -18,7 +18,7 @@ afterAll(() => {
 });
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/tipos-de-documento' });
+  const rendered = renderMdm({ ...options, path: '/mdm/document-types' });
   await screen.findByRole('heading', { level: 1, name: 'Tipos de documento' });
   await screen.findByText(/\d+ tipos? de documento/);
   return rendered;

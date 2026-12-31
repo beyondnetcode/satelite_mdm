@@ -8,7 +8,7 @@ describe('SystemFrame: destinos activos y grupos del riel', () => {
   beforeEach(() => globalThis.localStorage.removeItem(RAIL_COLLAPSED_KEY));
 
   it('el destino está activo en sus subrutas y en sus `matchPrefixes`', () => {
-    renderFrame({ path: '/mdm/organizaciones/nueva' });
+    renderFrame({ path: '/mdm/business-partners/new' });
     const rail = screen.getByRole('navigation', { name: 'Navegación de MDM' });
     expect(within(rail).getByRole('link', { name: 'Organizaciones' })).toHaveAttribute('aria-current', 'page');
   });
@@ -36,13 +36,13 @@ describe('SystemFrame: destinos activos y grupos del riel', () => {
   describe('destinos agrupados (NavGroup)', () => {
     const GROUPED: Partial<SystemFrameProps> = {
       destinations: [
-        { id: 'partes', label: 'Partes', items: [{ path: '/mdm/organizaciones', label: 'Organizaciones', icon: 'group' }] },
+        { id: 'partes', label: 'Partes', items: [{ path: '/mdm/business-partners', label: 'Organizaciones', icon: 'group' }] },
         {
           id: 'configuracion',
           label: 'Configuración',
           items: [
-            { path: '/mdm/tipos-de-rol', label: 'Tipos de rol', icon: 'list_alt' },
-            { path: '/mdm/sistemas-externos', label: 'Sistemas externos', icon: 'apps' },
+            { path: '/mdm/role-types', label: 'Tipos de rol', icon: 'list_alt' },
+            { path: '/mdm/external-systems', label: 'Sistemas externos', icon: 'apps' },
           ],
         },
       ],
@@ -72,7 +72,7 @@ describe('SystemFrame: destinos activos y grupos del riel', () => {
 
     it('expanded: un grupo plegado se abre solo al entrar en uno de sus destinos', () => {
       globalThis.localStorage.setItem('suite.nav.groups.mdm', '["configuracion"]');
-      renderFrame({ props: GROUPED, path: '/mdm/tipos-de-rol' });
+      renderFrame({ props: GROUPED, path: '/mdm/role-types' });
       const rail = screen.getByRole('navigation', { name: 'Navegación de MDM' });
       expect(within(rail).getByRole('link', { name: 'Tipos de rol' })).toHaveAttribute('aria-current', 'page');
       expect(within(rail).queryByRole('button', { name: 'Configuración' })).not.toBeInTheDocument();
@@ -88,7 +88,7 @@ describe('SystemFrame: destinos activos y grupos del riel', () => {
     });
 
     it('el FAB de compact aparece en el primer nivel de un destino agrupado', () => {
-      renderFrame({ props: GROUPED, width: WIDTHS.compact, path: '/mdm/sistemas-externos' });
+      renderFrame({ props: GROUPED, width: WIDTHS.compact, path: '/mdm/external-systems' });
       expect(screen.getByRole('link', { name: 'Nueva organización' })).toBeInTheDocument();
     });
   });

@@ -41,7 +41,7 @@ test.describe('flujo de la analista de datos maestros', () => {
   test.use({ session: null });
 
   test('entra, busca, abre ORG, asigna un rol y abre un establecimiento', async ({ page }) => {
-    await page.goto('/mdm/socios-de-negocio');
+    await page.goto('/mdm/business-partners');
     await expect(page.getByRole('heading', { level: 1, name: 'Inicia sesión' })).toBeVisible();
     await chooseTestUser(page, 'Rosa Medina');
     await page.getByRole('button', { name: 'Iniciar sesión' }).click();
@@ -66,7 +66,7 @@ test.describe('flujo de la analista de datos maestros', () => {
 
     await organizacion.click();
     await expect(page.getByRole('heading', { level: 1, name: 'ORG' })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`/mdm/socios-de-negocio/${ORG_ID}`));
+    await expect(page).toHaveURL(new RegExp(`/mdm/business-partners/${ORG_ID}`));
 
     // La semilla le da a ORG dos roles: empresa del grupo y agente marítimo (G-790).
     await page.getByRole('tab', { name: 'Roles (2)' }).click();
@@ -113,7 +113,7 @@ test.describe('tipos de rol (US-MDM-014, D-046)', () => {
 
   test('Rosa Medina abre «Tipos de rol», da de alta uno y lo ve en «Asignar rol»', async ({ page }, info) => {
     const compact = info.project.name === 'compact';
-    await page.goto('/mdm/socios-de-negocio');
+    await page.goto('/mdm/business-partners');
     await expect(page.getByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeVisible();
     await openDestination(page, compact, 'Tipos de rol');
     await expect(page.getByRole('heading', { level: 1, name: 'Tipos de rol' })).toBeVisible();
@@ -151,7 +151,7 @@ test.describe('tipos de rol (US-MDM-014, D-046)', () => {
 test.describe('Escape dentro de un diálogo (G-774)', () => {
   for (const filled of [false, true]) {
     test(`cierra solo el calendario, con la hoja ${filled ? 'rellena' : 'vacía'}`, async ({ page }) => {
-      await page.goto(`/mdm/socios-de-negocio/${ORG_ID}`);
+      await page.goto(`/mdm/business-partners/${ORG_ID}`);
       await page.getByRole('tab', { name: 'Roles (2)' }).click();
       await page.getByRole('button', { name: 'Asignar rol' }).click();
       const sheet = page.getByRole('dialog', { name: 'Asignar rol' });
@@ -177,7 +177,7 @@ test.describe('sistemas externos (G-564)', () => {
 
   test('Rosa Medina ve el catálogo de sistemas y las claves de la semilla en el detalle del establecimiento', async ({ page }, info) => {
     const compact = info.project.name === 'compact';
-    await page.goto('/mdm/socios-de-negocio');
+    await page.goto('/mdm/business-partners');
     await expect(page.getByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeVisible();
     await openDestination(page, compact, 'Sistemas');
     await expect(page.getByRole('heading', { level: 1, name: 'Sistemas' })).toBeVisible();
@@ -208,7 +208,7 @@ test.describe('tipos de documento (esquemas de identificador, 0.7.0)', () => {
 
   test('Rosa Medina crea el CUIT de Argentina y registra con él un socio de negocio del exterior', async ({ page }, info) => {
     const compact = info.project.name === 'compact';
-    await page.goto('/mdm/socios-de-negocio');
+    await page.goto('/mdm/business-partners');
     await expect(page.getByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeVisible();
     await openDestination(page, compact, 'Tipos de documento');
     await expect(page.getByRole('heading', { level: 1, name: 'Tipos de documento' })).toBeVisible();
@@ -252,7 +252,7 @@ test.describe('marco común: MDM tiene el mismo riel que SIL (ADR-0245 D4.1, G-5
     test.use({ session: { user: 'rosa.medina' } });
 
     test('riel con «Socios de negocio» activo y la acción «Nuevo socio de negocio» en el encabezado de la pantalla', async ({ page }, info) => {
-      await page.goto('/mdm/socios-de-negocio');
+      await page.goto('/mdm/business-partners');
       await expect(page.getByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeVisible();
       // La acción «Nuevo socio de negocio» va en el encabezado de P-MDM-01 (OrganizationsPage): el riel de MDM lleva solo
       // destinos. La prueba pedía un FAB en el riel, que el rediseño retiró (`ee102e5`); el defecto era de la prueba.
@@ -274,7 +274,7 @@ test.describe('marco común: MDM tiene el mismo riel que SIL (ADR-0245 D4.1, G-5
     test.use({ session: { user: 'carlos.vega' } });
 
     test('ve el riel con «Socios de negocio» pero no la acción «Nuevo socio de negocio»', async ({ page }, info) => {
-      await page.goto('/mdm/socios-de-negocio');
+      await page.goto('/mdm/business-partners');
       await expect(page.getByText(ORGANIZATIONS_IDLE)).toBeVisible();
       await searchOrganizations(page, 'acme');
       await expect(page.getByText('ACME PERÚ S.A.C.').first()).toBeVisible();
@@ -297,29 +297,29 @@ const LIMA_PROVINCE_ID = '90000000-0000-4000-8000-000000000003';
 /** Miraflores (ubigeo 150122): sin lugares que dependan de él ni punto de referencia; admite mover y fijar punto. */
 const MIRAFLORES_ID = '90000000-0000-4000-8000-000000000004';
 
-const recordPath = (section: string): string => `/mdm/socios-de-negocio/${ORG_ID}?seccion=${section}`;
+const recordPath = (section: string): string => `/mdm/business-partners/${ORG_ID}?section=${section}`;
 
 const VIEWS: readonly View[] = [
-  { name: 'P-MDM-01 Socios de negocio recién abierta (vacía, ADR-0283)', path: '/mdm/socios-de-negocio', ready: (p) => p.getByText(ORGANIZATIONS_IDLE) },
-  { name: 'P-MDM-01 Socios de negocio con resultados', path: '/mdm/socios-de-negocio?q=acme', ready: (p) => p.getByText('ACME PERÚ S.A.C.').first() },
-  { name: 'P-MDM-02 Datos generales', path: recordPath('datos'), ready: (p) => p.getByText('Razón social') },
+  { name: 'P-MDM-01 Socios de negocio recién abierta (vacía, ADR-0283)', path: '/mdm/business-partners', ready: (p) => p.getByText(ORGANIZATIONS_IDLE) },
+  { name: 'P-MDM-01 Socios de negocio con resultados', path: '/mdm/business-partners?q=acme', ready: (p) => p.getByText('ACME PERÚ S.A.C.').first() },
+  { name: 'P-MDM-02 Datos generales', path: recordPath('details'), ready: (p) => p.getByText('Razón social') },
   { name: 'P-MDM-02 Roles', path: recordPath('roles'), ready: (p) => p.getByText('Empresa del grupo').first() },
-  { name: 'P-MDM-02 Establecimientos', path: recordPath('establecimientos'), ready: (p) => p.getByText('CALLAO · Sede Callao').first() },
-  { name: 'P-MDM-02 Relaciones', path: recordPath('relaciones'), ready: (p) => p.getByRole('link', { name: 'NAVIERA-PACIFICO · NAVIERA DEL PACÍFICO S.A.C.' }) },
-  { name: 'P-MDM-02 Historial', path: recordPath('historial'), ready: (p) => p.getByRole('list', { name: 'Historial de ORG' }) },
-  { name: 'P-MDM-03 Nuevo socio de negocio', path: '/mdm/socios-de-negocio/nuevo', ready: (p) => p.getByRole('heading', { level: 1, name: 'Nuevo socio de negocio' }) },
-  { name: 'P-MDM-04 Tipos de rol', path: '/mdm/tipos-de-rol', ready: (p) => p.getByText('CONSIGNEE', { exact: true }) },
-  { name: 'P-MDM-05 Sistemas', path: '/mdm/sistemas-externos', ready: (p) => p.getByText('ERP', { exact: true }) },
-  { name: 'P-MDM-06 Tipos de documento', path: '/mdm/tipos-de-documento', ready: (p) => p.getByText('PE-RUC', { exact: true }) },
-  { name: 'P-GEO-01 Geografía recién abierta (vacía, ADR-0283)', path: '/mdm/geografia', ready: (p) => p.getByText(PLACES_IDLE) },
-  { name: 'P-GEO-01 Geografía (lista por cursor)', path: '/mdm/geografia?pais=PE', ready: (p) => p.getByText(/^\d+ lugares/) },
-  { name: 'P-GEO-02 Ficha de país', path: '/mdm/geografia/paises/PE', ready: (p) => p.getByText('Se usa código postal: 5 dígitos.') },
-  { name: 'P-GEO-03 Ficha de lugar con sus sedes', path: `/mdm/geografia/lugares/${LIMA_PROVINCE_ID}`, ready: (p) => p.getByRole('region', { name: 'Sedes que usan este lugar' }).getByRole('listitem').first() },
-  { name: 'P-GEO-14 Esquemas de código', path: '/mdm/geografia/esquemas-de-codigo', ready: (p) => p.getByRole('link', { name: 'UBIGEO-INEI' }) },
-  { name: 'P-GEO-14 Ficha de esquema', path: '/mdm/geografia/esquemas-de-codigo/UBIGEO-INEI', ready: (p) => p.getByRole('region', { name: 'Datos del esquema' }) },
-  { name: 'P-GEO-15 Fuentes y licencias', path: '/mdm/geografia/fuentes', ready: (p) => p.getByRole('link', { name: 'UNECE' }) },
-  { name: 'Comunicación y red, fuera del menú (D-053, D-062)', path: '/mdm/configuracion/comunicacion', ready: (p) => p.getByRole('button', { name: 'Probar conexión' }) },
-  { name: 'P-GEO-15 Ficha de fuente', path: '/mdm/geografia/fuentes/ORG', ready: (p) => p.getByRole('region', { name: 'Licencia' }) },
+  { name: 'P-MDM-02 Establecimientos', path: recordPath('establishments'), ready: (p) => p.getByText('CALLAO · Sede Callao').first() },
+  { name: 'P-MDM-02 Relaciones', path: recordPath('relationships'), ready: (p) => p.getByRole('link', { name: 'NAVIERA-PACIFICO · NAVIERA DEL PACÍFICO S.A.C.' }) },
+  { name: 'P-MDM-02 Historial', path: recordPath('history'), ready: (p) => p.getByRole('list', { name: 'Historial de ORG' }) },
+  { name: 'P-MDM-03 Nuevo socio de negocio', path: '/mdm/business-partners/new', ready: (p) => p.getByRole('heading', { level: 1, name: 'Nuevo socio de negocio' }) },
+  { name: 'P-MDM-04 Tipos de rol', path: '/mdm/role-types', ready: (p) => p.getByText('CONSIGNEE', { exact: true }) },
+  { name: 'P-MDM-05 Sistemas', path: '/mdm/external-systems', ready: (p) => p.getByText('ERP', { exact: true }) },
+  { name: 'P-MDM-06 Tipos de documento', path: '/mdm/document-types', ready: (p) => p.getByText('PE-RUC', { exact: true }) },
+  { name: 'P-GEO-01 Geografía recién abierta (vacía, ADR-0283)', path: '/mdm/geography', ready: (p) => p.getByText(PLACES_IDLE) },
+  { name: 'P-GEO-01 Geografía (lista por cursor)', path: '/mdm/geography?country=PE', ready: (p) => p.getByText(/^\d+ lugares/) },
+  { name: 'P-GEO-02 Ficha de país', path: '/mdm/geography/countries/PE', ready: (p) => p.getByText('Se usa código postal: 5 dígitos.') },
+  { name: 'P-GEO-03 Ficha de lugar con sus sedes', path: `/mdm/geography/places/${LIMA_PROVINCE_ID}`, ready: (p) => p.getByRole('region', { name: 'Sedes que usan este lugar' }).getByRole('listitem').first() },
+  { name: 'P-GEO-14 Esquemas de código', path: '/mdm/geography/code-schemes', ready: (p) => p.getByRole('link', { name: 'UBIGEO-INEI' }) },
+  { name: 'P-GEO-14 Ficha de esquema', path: '/mdm/geography/code-schemes/UBIGEO-INEI', ready: (p) => p.getByRole('region', { name: 'Datos del esquema' }) },
+  { name: 'P-GEO-15 Fuentes y licencias', path: '/mdm/geography/sources', ready: (p) => p.getByRole('link', { name: 'UNECE' }) },
+  { name: 'Comunicación y red, fuera del menú (D-053, D-062)', path: '/mdm/settings/communication', ready: (p) => p.getByRole('button', { name: 'Probar conexión' }) },
+  { name: 'P-GEO-15 Ficha de fuente', path: '/mdm/geography/sources/ORG', ready: (p) => p.getByRole('region', { name: 'Licencia' }) },
 ];
 
 for (const scheme of ['light', 'dark'] as const) {
@@ -336,7 +336,7 @@ for (const scheme of ['light', 'dark'] as const) {
     }
 
     test('P-MDM-04 con «Nuevo tipo de rol» abierto y un error de campo sin violaciones', async ({ page }) => {
-      await page.goto('/mdm/tipos-de-rol');
+      await page.goto('/mdm/role-types');
       await expect(page.getByText('CONSIGNEE', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Nuevo tipo de rol' }).click();
       const dialog = page.getByRole('dialog', { name: 'Nuevo tipo de rol' });
@@ -346,7 +346,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-GEO-14 con «Nuevo esquema» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
-      await page.goto('/mdm/geografia/esquemas-de-codigo');
+      await page.goto('/mdm/geography/code-schemes');
       await expect(page.getByRole('link', { name: 'UBIGEO-INEI' })).toBeVisible();
       await page.getByRole('button', { name: 'Nuevo esquema' }).click();
       const dialog = page.getByRole('dialog', { name: 'Nuevo esquema de código' });
@@ -356,7 +356,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-GEO-15 con «Cambiar licencia» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
-      await page.goto('/mdm/geografia/fuentes/SERPOST');
+      await page.goto('/mdm/geography/sources/SERPOST');
       await page.getByRole('button', { name: 'Cambiar licencia' }).click();
       const dialog = page.getByRole('dialog', { name: 'Cambiar la licencia de SERPOST' });
       await dialog.getByRole('combobox', { name: /Redistribución/ }).selectOption({ label: 'Redistribuible' });
@@ -366,7 +366,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-MDM-06 con «Nuevo tipo de documento» abierto y errores de campo sin violaciones', async ({ page }) => {
-      await page.goto('/mdm/tipos-de-documento');
+      await page.goto('/mdm/document-types');
       await expect(page.getByText('PE-RUC', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Nuevo tipo de documento' }).click();
       const dialog = page.getByRole('dialog', { name: 'Nuevo tipo de documento' });
@@ -376,7 +376,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('D-MDM-05 en un país sin escalera: ciudad y región «sin catálogo», con el país ordenado y sin violaciones', async ({ page }) => {
-      await page.goto(recordPath('establecimientos'));
+      await page.goto(recordPath('establishments'));
       await expect(page.getByText('CALLAO · Sede Callao').first()).toBeVisible();
       await page.getByRole('button', { name: 'Abrir establecimiento' }).click();
       const dialog = page.getByRole('dialog', { name: 'Abrir establecimiento' });
@@ -403,7 +403,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-GEO-03 con «Corregir nombre» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
-      await page.goto(`/mdm/geografia/lugares/${LIMA_PROVINCE_ID}`);
+      await page.goto(`/mdm/geography/places/${LIMA_PROVINCE_ID}`);
       await page.getByRole('button', { name: 'Corregir nombre' }).click();
       const dialog = page.getByRole('dialog', { name: /Corregir el nombre de/ });
       await dialog.getByRole('button', { name: 'Guardar' }).click();
@@ -412,7 +412,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-GEO-03 con «Fijar punto de referencia» abierto y errores de campo sin violaciones (G-779)', async ({ page }) => {
-      await page.goto(`/mdm/geografia/lugares/${MIRAFLORES_ID}`);
+      await page.goto(`/mdm/geography/places/${MIRAFLORES_ID}`);
       await page.getByRole('button', { name: 'Fijar punto de referencia' }).click();
       const dialog = page.getByRole('dialog', { name: 'Punto de referencia de Miraflores' });
       await dialog.getByRole('textbox', { name: /Latitud/ }).fill('95');
@@ -423,7 +423,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-GEO-03 con «Mover de lugar superior» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
-      await page.goto(`/mdm/geografia/lugares/${MIRAFLORES_ID}`);
+      await page.goto(`/mdm/geography/places/${MIRAFLORES_ID}`);
       await page.getByRole('button', { name: 'Mover de lugar superior' }).click();
       const dialog = page.getByRole('dialog', { name: 'Mover Miraflores a otro lugar superior' });
       await dialog.getByRole('button', { name: 'Mover' }).click();
@@ -432,7 +432,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-GEO-02 con «Cambiar escalera territorial» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
-      await page.goto('/mdm/geografia/paises/PE');
+      await page.goto('/mdm/geography/countries/PE');
       await page.getByRole('button', { name: 'Cambiar escalera territorial' }).click();
       const dialog = page.getByRole('dialog', { name: 'Cambiar la escalera territorial de Perú' });
       await dialog.getByRole('group', { name: 'Nivel ADM1' }).getByRole('textbox', { name: /Nombre local/ }).fill('');
@@ -442,7 +442,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-MDM-01 con VARIOS roles elegidos y el menú del chip abierto sin violaciones (O25)', async ({ page }) => {
-      await page.goto('/mdm/socios-de-negocio?rol=CARRIER&rol=CUSTOMER');
+      await page.goto('/mdm/business-partners?role=CARRIER&role=CUSTOMER');
       const chip = page.getByRole('button', { name: 'Rol: Transportista y Cliente' });
       await expect(chip).toBeVisible();
       await chip.click();
@@ -457,7 +457,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('P-MDM-01 «Opciones de búsqueda» con el selector de varios roles abierto sin violaciones (O25)', async ({ page }) => {
-      await page.goto('/mdm/socios-de-negocio');
+      await page.goto('/mdm/business-partners');
       await page.getByRole('button', { name: 'Opciones de búsqueda' }).click();
       const dialog = page.getByRole('dialog', { name: 'Opciones de búsqueda' });
       await dialog.getByRole('button', { name: /Roles vigentes/ }).click();
@@ -467,7 +467,7 @@ for (const scheme of ['light', 'dark'] as const) {
     });
 
     test('D-MDM-06 con el buscador abierto sin violaciones', async ({ page }) => {
-      await page.goto(recordPath('relaciones'));
+      await page.goto(recordPath('relationships'));
       await page.getByRole('button', { name: 'Nueva relación' }).click();
       const dialog = page.getByRole('dialog', { name: 'Nueva relación' });
       await dialog.getByRole('combobox', { name: 'Tipo de relación (obligatorio)' }).selectOption({ label: 'Matriz de' });

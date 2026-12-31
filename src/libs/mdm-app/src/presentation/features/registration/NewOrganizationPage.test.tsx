@@ -8,7 +8,7 @@ import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
-const NEW_PATH = '/mdm/socios-de-negocio/nuevo';
+const NEW_PATH = '/mdm/business-partners/new';
 /** RUC válido por módulo 11 que la semilla no usa. */
 const FREE_RUC = '20101010105';
 
@@ -185,7 +185,7 @@ describe('P-MDM-03 Nuevo socio de negocio (US-MDM-003)', () => {
     expect(searches).toHaveBeenCalledWith({ countryCode: 'PE', schemeCode: 'PE-RUC', value: '20471471471' });
     expect(store.parties.size).toBe(before);
     const existing = [...store.parties.values()].find((party) => party.code === 'IMPORTADORA-ORIENTE');
-    expect(screen.getByRole('link', { name: 'Abrir socio de negocio existente' })).toHaveAttribute('href', `/mdm/socios-de-negocio/${existing?.id ?? ''}`);
+    expect(screen.getByRole('link', { name: 'Abrir socio de negocio existente' })).toHaveAttribute('href', `/mdm/business-partners/${existing?.id ?? ''}`);
     // Se conserva el formulario.
     expect(screen.getByRole('textbox', { name: 'Código (obligatorio)' })).toHaveValue('OTRA');
 
@@ -251,7 +251,7 @@ describe('P-MDM-03 Nuevo socio de negocio (US-MDM-003)', () => {
   });
 
   it('llega con el identificador de la búsqueda sin resultado ya escrito (WCAG 3.3.7)', async () => {
-    await openForm({ path: `${NEW_PATH}?pais=PE&esquema=PE-RUC&valor=${FREE_RUC}` });
+    await openForm({ path: `${NEW_PATH}?country=PE&scheme=PE-RUC&value=${FREE_RUC}` });
     expect(screen.getByRole('textbox', { name: 'Valor (obligatorio)' })).toHaveValue(FREE_RUC);
     expect(screen.getByRole('combobox', { name: 'País (obligatorio)' })).toHaveValue('PE');
   });
@@ -337,7 +337,7 @@ describe('P-MDM-03 Nuevo socio de negocio (US-MDM-003)', () => {
       for (const scheme of store.identifierSchemes.values()) scheme.isActive = false;
       renderMdm({ path: NEW_PATH, store });
       expect(await screen.findByText(/Sin un tipo de documento activo no se puede registrar el socio de negocio\./)).toBeInTheDocument();
-      expect(screen.getByRole('link', { name: 'Administrar los tipos de documento' })).toHaveAttribute('href', '/mdm/tipos-de-documento');
+      expect(screen.getByRole('link', { name: 'Administrar los tipos de documento' })).toHaveAttribute('href', '/mdm/document-types');
       expect(screen.getByRole('option', { name: 'No hay países con tipos de documento activos.' })).toBeInTheDocument();
     });
   });

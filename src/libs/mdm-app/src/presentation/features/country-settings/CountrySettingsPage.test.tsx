@@ -12,7 +12,7 @@ afterAll(() => {
   polyfill.uninstall();
 });
 
-const PATH = '/mdm/configuracion-regional';
+const PATH = '/mdm/regional-settings';
 const rowOf = async (country: string) => {
   const row = (await screen.findByRole('cell', { name: country })).closest('tr');
   if (row === null) throw new Error(`Sin fila de ${country}`);
@@ -32,7 +32,7 @@ describe('Configuración regional por país (API-MDM-006, D-070)', () => {
   });
 
   it('la ficha del país en Geografía ya no la lleva, y quien aprueba lugares no la cambia por eso', async () => {
-    const geography = renderMdm({ path: '/mdm/geografia/paises/EC', role: 'RESPONSABLE_MDM' });
+    const geography = renderMdm({ path: '/mdm/geography/countries/EC', role: 'RESPONSABLE_MDM' });
     await screen.findByRole('heading', { level: 1, name: /Ecuador/ });
     expect(screen.queryByText('Configuración regional', { selector: 'h2' })).not.toBeInTheDocument();
     geography.unmount();

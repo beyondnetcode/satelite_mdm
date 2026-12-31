@@ -13,7 +13,7 @@ describe('SystemFrame: marco común de un sistema (ADR-0245 D4.1)', () => {
     expect(rail.parentElement?.className).toContain('drawer-width');
     const links = within(rail).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual(['Nueva organización', 'Organizaciones', 'Personas']);
-    expect(links[0]).toHaveAttribute('href', '/mdm/organizaciones/nueva');
+    expect(links[0]).toHaveAttribute('href', '/mdm/business-partners/new');
     expect(within(rail).getByRole('link', { name: 'Organizaciones' })).toHaveAttribute('aria-current', 'page');
     expect(within(rail).getByRole('link', { name: 'Personas' })).not.toHaveAttribute('aria-current');
     expect(screen.getByRole('button', { name: 'Plegar menú de navegación' })).toHaveAttribute('aria-expanded', 'true');

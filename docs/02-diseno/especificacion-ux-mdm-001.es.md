@@ -13,6 +13,7 @@
 > **Base funcional:** [PRD-MDM-001](../01-concepcion/prd-mdm-001.es.md), elaborado a posteriori el 2026-10-24. Antes de existir, esta especificación hizo de base funcional con sus supuestos marcados (§8), según [D-044](../../DECISIONS.md#decisiones-locales).
 > **Fuentes:** [modelo de dominio DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md) y [contrato de la API de Party](../03-construccion/contrato-api-party-mdm-002.es.md).
 > **Cambiado por:** [D-074](../../DECISIONS.md#decisiones-locales) (2026-12-25): donde dice «Organizaciones», la pantalla dice «Socios de negocio», en `/mdm/socios-de-negocio`; la dirección anterior redirige. La ficha añade la empresa de cada rol, la clasificación y el propósito de cada sede. El texto de abajo no se ha reescrito
+> **Direcciones:** desde [D-103](../../DECISIONS.md#decisiones-locales) (2026-12-31) las direcciones de MDM van en inglés y las que cita este documento, en español, redirigen; la equivalencia está en `src/libs/mdm-app/src/presentation/legacy-addresses.ts`
 > **Hub del área:** [MDM — Datos Maestros](./hub-mdm.es.md)
 
 ---

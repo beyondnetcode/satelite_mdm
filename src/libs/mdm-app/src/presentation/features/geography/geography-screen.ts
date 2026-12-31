@@ -93,9 +93,9 @@ export function geographyMatches(text: string, { apply, pickCountry, countries, 
 }
 
 /**
- * Los filtros de la pantalla viven todos en la dirección (`?q=`, `?codigo=`, `?pais=`, `?nivel=`, `?padre=`, `?estado=`,
- * `?tipo=`): «Atrás» devuelve la búsqueda y se puede enlazar desde otras fichas. El tipo por omisión son las divisiones
- * administrativas y no se escribe; «Todos los tipos» es `?tipo=todos` (ver `domain/geography-search.ts`).
+ * Los filtros de la pantalla viven todos en la dirección (`?q=`, `?code=`, `?country=`, `?level=`, `?parent=`, `?status=`,
+ * `?type=`): «Atrás» devuelve la búsqueda y se puede enlazar desde otras fichas. El tipo por omisión son las divisiones
+ * administrativas y no se escribe; «Todos los tipos» es `?type=all` (ver `domain/geography-search.ts`).
  */
 export function useGeographyFilters(beforeClear: () => void) {
   const [searchParams, setSearchParams] = useSearchParams();

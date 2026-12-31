@@ -71,7 +71,7 @@ function problem(code: 'address.geo_place.country_mismatch' | 'address.geo_place
 
 describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => {
   it('con ubicación: bandera, país y ruta; el país del socio de negocio sale de ella', async () => {
-    await openPartySection('ORG', { section: 'datos', store: storeInMiraflores() });
+    await openPartySection('ORG', { section: 'details', store: storeInMiraflores() });
     const section = locationSection();
     expect(within(section).getByText('Perú · Lima › Lima › Miraflores')).toBeInTheDocument();
     expect(within(section).getByText('🇵🇪')).toHaveAttribute('aria-hidden', 'true');
@@ -83,7 +83,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
   });
 
   it('sin ubicación: «Sin ubicación» con su pista, y el país se deriva del primario vigente', async () => {
-    await openPartySection('ORG', { section: 'datos', store: storeWithoutLocation('ORG') });
+    await openPartySection('ORG', { section: 'details', store: storeWithoutLocation('ORG') });
     const section = locationSection();
     expect(within(section).getByText('Sin ubicación')).toBeInTheDocument();
     expect(within(section).getByText(/las sedes nuevas nacerán en ella/)).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
     const party = store.parties.get(partyIdOf(store, 'ORG'));
     if (party === undefined) throw new Error('No existe ORG');
     party.location = { countryCode: 'CL', placeId: null };
-    const { user } = await openPartySection('ORG', { section: 'datos', store });
+    const { user } = await openPartySection('ORG', { section: 'details', store });
     expect(within(locationSection()).getByText('Chile')).toBeInTheDocument();
     expect(within(locationSection()).getByText(/basta el país/)).toBeInTheDocument();
     expect(await within(definition('País del socio de negocio')).findByText('Chile (CL)')).toBeInTheDocument();
@@ -106,7 +106,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
   });
 
   it('«Editar ubicación» abre con la cascada precargada, guarda otro distrito y el foco vuelve al botón', async () => {
-    const { user, store } = await openPartySection('ORG', { section: 'datos' });
+    const { user, store } = await openPartySection('ORG', { section: 'details' });
     const { dialog, country } = await openLocationDialog(user);
     expect(country).toHaveValue('Perú');
     expect(await within(dialog).findByRole('combobox', { name: 'Distrito (obligatorio)' })).toHaveDisplayValue('Callao');
@@ -119,7 +119,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
   });
 
   it('sin distrito en Perú no envía: el error va en la cascada y el resumen lo enlaza', async () => {
-    const { user } = await openPartySection('ORG', { section: 'datos', store: storeWithoutLocation('ORG') });
+    const { user } = await openPartySection('ORG', { section: 'details', store: storeWithoutLocation('ORG') });
     const { dialog, country } = await openLocationDialog(user);
     await chooseOption(user, country, 'Perú');
     await within(dialog).findByRole('combobox', { name: 'Departamento (obligatorio)' });
@@ -131,7 +131,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
 
   it('un 422 del servidor se pinta en su campo con un texto amable y sin el código técnico', async () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { renameParty: () => Promise.reject(problem('address.geo_place.country_mismatch')) });
-    const { user } = await openPartySection('ORG', { section: 'datos', decorateGateway });
+    const { user } = await openPartySection('ORG', { section: 'details', decorateGateway });
     const { dialog, country } = await openLocationDialog(user);
     await within(dialog).findByRole('combobox', { name: 'Distrito (obligatorio)' });
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
@@ -143,7 +143,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
 
   it('el 422 geo_place.required va en la cascada', async () => {
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { renameParty: () => Promise.reject(problem('address.geo_place.required')) });
-    const { user } = await openPartySection('ORG', { section: 'datos', decorateGateway });
+    const { user } = await openPartySection('ORG', { section: 'details', decorateGateway });
     const { dialog } = await openLocationDialog(user);
     await within(dialog).findByRole('combobox', { name: 'Distrito (obligatorio)' });
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
@@ -151,7 +151,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
   });
 
   it('«Quitar ubicación» la deja sin ubicación y el país vuelve a derivarse del primario', async () => {
-    const { user, store } = await openPartySection('ORG', { section: 'datos' });
+    const { user, store } = await openPartySection('ORG', { section: 'details' });
     const { dialog, country } = await openLocationDialog(user);
     await user.click(within(dialog).getByRole('button', { name: 'Quitar ubicación' }));
     expect(country).toHaveValue('');
@@ -165,7 +165,7 @@ describe('Datos generales: «Ubicación del socio de negocio» (D-1057)', () => 
 
 describe('D-MDM-05: la sede nueva nace en la ubicación del socio de negocio (D-1057)', () => {
   it('país y cascada vienen precargados; se completan o cambian y «Cambiar país» se mantiene', async () => {
-    const { user } = await openPartySection('ORG', { section: 'establecimientos', store: storeInMiraflores() });
+    const { user } = await openPartySection('ORG', { section: 'establishments', store: storeInMiraflores() });
     await user.click(screen.getByRole('button', { name: 'Abrir establecimiento' }));
     const dialog = await screen.findByRole('dialog', { name: 'Abrir establecimiento' });
     expect(await within(dialog).findByText('Perú (PE) · del socio de negocio')).toBeInTheDocument();
@@ -179,7 +179,7 @@ describe('D-MDM-05: la sede nueva nace en la ubicación del socio de negocio (D-
   });
 
   it('F-21: la lista de Provincia del Callao ofrece solo provincias, no el lugar de comercio «Puerto del Callao» (PECLL)', async () => {
-    const { user } = await openPartySection('ORG', { section: 'establecimientos', store: storeInMiraflores() });
+    const { user } = await openPartySection('ORG', { section: 'establishments', store: storeInMiraflores() });
     await user.click(screen.getByRole('button', { name: 'Abrir establecimiento' }));
     const dialog = await screen.findByRole('dialog', { name: 'Abrir establecimiento' });
     await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Departamento (obligatorio)' }), 'Callao');
@@ -189,7 +189,7 @@ describe('D-MDM-05: la sede nueva nace en la ubicación del socio de negocio (D-
   });
 
   it('al editar una sede existente no se toca nada: conserva su propio lugar', async () => {
-    const { user } = await openPartySection('ORG', { section: 'establecimientos', store: storeInMiraflores() });
+    const { user } = await openPartySection('ORG', { section: 'establishments', store: storeInMiraflores() });
     // La sede CALLAO está en el Callao; la organización, en Miraflores: editarla no la mueve.
     await user.click(await screen.findByRole('button', { name: 'Más acciones del establecimiento CALLAO' }));
     await user.click(screen.getByRole('menuitem', { name: 'Editar' }));

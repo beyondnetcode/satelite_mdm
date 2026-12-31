@@ -98,13 +98,13 @@ function Results({ filter, canMaintain, onOpen }: { readonly filter: PostalZoneF
   );
 }
 
-/** «Zonas postales» (PZ-01 a PZ-05): por país, con los lugares que cubre cada código. El país va en la dirección (`?pais=`). */
+/** «Zonas postales» (PZ-01 a PZ-05): por país, con los lugares que cubre cada código. El país va en la dirección (`?country=`). */
 export function PostalZonesPage() {
   useDocumentTitle(C.postalZones, MDM_TITLE_SUFFIX);
   const gateway = useMdmGateway();
   const session = useMdmSession();
   const [params, setParams] = useSearchParams();
-  const countryCode = params.get('pais') ?? '';
+  const countryCode = params.get('country') ?? '';
   const [code, setCode] = useState('');
   const [expired, setExpired] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(NONE);
@@ -125,7 +125,7 @@ export function PostalZonesPage() {
           label={T.country}
           value={countryCode}
           options={(countries.data?.items ?? []).map((country) => ({ id: country.alpha2, name: country.officialName }))}
-          onChange={(event) => setParams(event.target.value === '' ? {} : { pais: event.target.value })}
+          onChange={(event) => setParams(event.target.value === '' ? {} : { country: event.target.value })}
         />
         <TextField label={T.codeFilter} value={code} maxLength={20} onChange={(event) => setCode(event.target.value)} />
         <Checkbox label={T.showExpired} checked={expired} onChange={setExpired} />

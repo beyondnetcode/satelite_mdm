@@ -27,38 +27,38 @@ describe('búsqueda de P-MDM-01 en la dirección', () => {
       pageSize: 50 as const,
     };
     const params = toSearchParams(search);
-    expect(params.toString()).toBe('q=acme&rol=CARRIER&rol=CUSTOMER&estado=suspendida&pais=PE&esquema=PE-RUC&valor=20601234565&orden=razon-social&dir=desc&pagina=3&filas=50');
+    expect(params.toString()).toBe('q=acme&role=CARRIER&role=CUSTOMER&status=suspended&country=PE&scheme=PE-RUC&value=20601234565&sort=legal-name&dir=desc&page=3&page-size=50');
     expect(parseOrganizationSearch(params)).toEqual(search);
   });
 
   it('el país solo (0.13.0, G-764): va a la URL como pais y a la consulta; con un identificador exacto no coexiste', () => {
     const byCountry = { ...EMPTY_SEARCH, countryCode: 'PE' };
     const params = toSearchParams(byCountry);
-    expect(params.toString()).toBe('pais=PE');
+    expect(params.toString()).toBe('country=PE');
     expect(parseOrganizationSearch(params)).toEqual(byCountry);
     expect(toPartyQuery(byCountry)).toMatchObject({ countryCode: 'PE', identifier: null });
     // Con los tres parámetros `pais` es parte del identificador y no un filtro aparte.
-    const exact = parseOrganizationSearch(new URLSearchParams('pais=PE&esquema=PE-RUC&valor=20601234565'));
+    const exact = parseOrganizationSearch(new URLSearchParams('country=PE&scheme=PE-RUC&value=20601234565'));
     expect(exact).toMatchObject({ identifier: { countryCode: 'PE', schemeCode: 'PE-RUC', value: '20601234565' }, countryCode: null });
     // Entrada no confiable: un país que no son dos letras mayúsculas se descarta.
-    expect(parseOrganizationSearch(new URLSearchParams('pais=peru')).countryCode).toBeNull();
-    expect(parseOrganizationSearch(new URLSearchParams('pais=pe')).countryCode).toBeNull();
+    expect(parseOrganizationSearch(new URLSearchParams('country=peru')).countryCode).toBeNull();
+    expect(parseOrganizationSearch(new URLSearchParams('country=pe')).countryCode).toBeNull();
   });
 
   it('varios roles: sin repetidos, ordenados, sin códigos inválidos y hasta 10; la consulta los envía todos (O25)', () => {
     const many = Array.from({ length: 14 }, (_, index) => `ROL_${String(index).padStart(2, '0')}`);
-    const params = new URLSearchParams([...many.toReversed().map((code) => ['rol', code]), ['rol', 'ROL_00'], ['rol', 'a b']]);
+    const params = new URLSearchParams([...many.toReversed().map((code) => ['role', code]), ['role', 'ROL_00'], ['role', 'a b']]);
     const search = parseOrganizationSearch(params);
     expect(search.roleTypeCodes).toEqual(many.slice(0, 10));
-    expect(toSearchParams(search).getAll('rol')).toEqual(many.slice(0, 10));
+    expect(toSearchParams(search).getAll('role')).toEqual(many.slice(0, 10));
     expect(toPartyQuery(search)).toMatchObject({ roleTypeCode: null, roleTypeCodes: many.slice(0, 10) });
-    expect(parseOrganizationSearch(new URLSearchParams('rol=CARRIER,CUSTOMER')).roleTypeCodes).toEqual([]);
+    expect(parseOrganizationSearch(new URLSearchParams('role=CARRIER,CUSTOMER')).roleTypeCodes).toEqual([]);
   });
 
-  it('unidad de negocio (PROP-MDM-006 §9.3): va a la URL como unidad, cuenta como filtro y la consulta envía businessUnitCodes', () => {
-    const search = parseOrganizationSearch(new URLSearchParams('unidad=TRANSPORT&unidad=DEPOT&unidad=DEPOT&unidad=a b'));
+  it('unidad de negocio (PROP-MDM-006 §9.3): va a la URL como business-unit, cuenta como filtro y la consulta envía businessUnitCodes', () => {
+    const search = parseOrganizationSearch(new URLSearchParams('business-unit=TRANSPORT&business-unit=DEPOT&business-unit=DEPOT&business-unit=a b'));
     expect(search.businessUnitCodes).toEqual(['DEPOT', 'TRANSPORT']);
-    expect(toSearchParams(search).getAll('unidad')).toEqual(['DEPOT', 'TRANSPORT']);
+    expect(toSearchParams(search).getAll('business-unit')).toEqual(['DEPOT', 'TRANSPORT']);
     expect(hasFilters(search)).toBe(true);
     expect(appliedOptionsCount(search)).toBe(1);
     expect(toPartyQuery(search)).toMatchObject({ businessUnitCodes: ['DEPOT', 'TRANSPORT'] });
@@ -70,7 +70,7 @@ describe('búsqueda de P-MDM-01 en la dirección', () => {
   });
 
   it('lo que llega por la URL es entrada no confiable: lo inválido vuelve al valor por defecto', () => {
-    const search = parseOrganizationSearch(new URLSearchParams('rol=<script>&estado=borrada&pagina=-2&filas=7&orden=x&pais=peru&esquema=PE-RUC&valor=1'));
+    const search = parseOrganizationSearch(new URLSearchParams('role=<script>&status=borrada&page=-2&page-size=7&sort=x&country=peru&scheme=PE-RUC&value=1'));
     expect(search).toEqual(EMPTY_SEARCH);
   });
 

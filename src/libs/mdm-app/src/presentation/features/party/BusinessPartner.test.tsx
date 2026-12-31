@@ -2,7 +2,6 @@ import { MdmProblemError, type MdmGateway, type MdmProblem } from '@mdm/contract
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
-import { renderMdm } from '../../../testing/mdm-harness.tsx';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
 import { openPartySection, PARTY_PAGE_PRELOAD_TIMEOUT, partyIdOf, preloadPartyPage } from '../../../testing/party-fixtures.ts';
 
@@ -68,18 +67,5 @@ describe('clasificación', () => {
     expect(await screen.findByRole('heading', { level: 2 })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Clasificación' })).not.toBeInTheDocument());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-});
-
-describe('dirección anterior', () => {
-  it('/mdm/organizaciones lleva a «Socios de negocio» con su consulta', async () => {
-    renderMdm({ path: '/mdm/organizaciones?q=acme' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'ACME' })).toBeInTheDocument();
-  });
-
-  it('/mdm/organizaciones/nueva lleva al alta', async () => {
-    renderMdm({ path: '/mdm/organizaciones/nueva' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nuevo socio de negocio' })).toBeInTheDocument();
   });
 });

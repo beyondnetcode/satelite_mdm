@@ -217,7 +217,7 @@ function PlaceData({ place }: { readonly place: Place }) {
         <dd className="text-body-large">
           {place.childCount}
           {place.childCount > 0 && (
-            <Link className="ms-3 text-body-medium text-primary underline-offset-4 hover:underline" to={`${GEOGRAPHY_PATH}?pais=${encodeURIComponent(place.countryCode)}&padre=${encodeURIComponent(place.id)}`}>
+            <Link className="ms-3 text-body-medium text-primary underline-offset-4 hover:underline" to={`${GEOGRAPHY_PATH}?country=${encodeURIComponent(place.countryCode)}&parent=${encodeURIComponent(place.id)}`}>
               {L.viewChildren(place.childCount)}
             </Link>
           )}

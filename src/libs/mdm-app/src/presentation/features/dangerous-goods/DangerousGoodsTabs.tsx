@@ -144,7 +144,7 @@ export function DangerousGoodsClassesTab({ canMaintain, canValidate, today, cach
 }
 
 interface DivisionsTabProps extends DangerousGoodsTabProps {
-  /** Categoría del filtro (de la dirección, `?categoria=`), ya validada contra el catálogo; `null`, todas. */
+  /** Categoría del filtro (de la dirección, `?class=`), ya validada contra el catálogo; `null`, todas. */
   readonly classCode: string | null;
   readonly onClassChange: (classCode: string | null) => void;
 }

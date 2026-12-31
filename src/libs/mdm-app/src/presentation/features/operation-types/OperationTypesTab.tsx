@@ -22,7 +22,7 @@ type OpenDialog =
   | { readonly kind: 'validate'; readonly items: readonly OperationType[] };
 
 /** Parámetro de la dirección con el que «Regímenes» enlaza a los tipos de un régimen (US-CEX-005). */
-const REGIME_PARAM = 'regimen';
+const REGIME_PARAM = 'regime';
 
 interface Props {
   readonly types: { readonly data: readonly OperationType[] | undefined; readonly isFetching: boolean; readonly error: unknown; readonly refetch: () => void; readonly updatedAt: number };

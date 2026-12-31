@@ -14,7 +14,7 @@ afterAll(() => {
 
 const OWNER = 'RESPONSABLE_MDM';
 const ANALYST = 'ANALISTA_DATOS_MAESTROS';
-const READY = '/mdm/puertos/importaciones/9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+const READY = '/mdm/ports/imports/9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 
 function lots(): HTMLElement {
   return screen.getByRole('table', { name: 'Lotes de importación de UN/LOCODE' });
@@ -22,7 +22,7 @@ function lots(): HTMLElement {
 
 describe('P-CEX-07 Importaciones de UN/LOCODE (US-CEX-025)', () => {
   it('lista los lotes con el pendiente de revisar primero, su estado y sus totales', async () => {
-    renderMdm({ path: '/mdm/puertos/importaciones', role: OWNER });
+    renderMdm({ path: '/mdm/ports/imports', role: OWNER });
     expect(await screen.findByRole('heading', { level: 1, name: 'Importaciones de UN/LOCODE' })).toBeInTheDocument();
     await screen.findByRole('table', { name: 'Lotes de importación de UN/LOCODE' });
     const rows = within(lots()).getAllByRole('row').slice(1);
@@ -33,7 +33,7 @@ describe('P-CEX-07 Importaciones de UN/LOCODE (US-CEX-025)', () => {
   });
 
   it('el analista sube la publicación: fuente fija, licencia de uso interno, y el lote aparece «Procesando»', async () => {
-    const { user } = renderMdm({ path: '/mdm/puertos', role: ANALYST });
+    const { user } = renderMdm({ path: '/mdm/ports', role: ANALYST });
     await screen.findByRole('heading', { level: 1, name: 'Puertos' });
     await user.click(screen.getByRole('button', { name: 'Importar UN/LOCODE' }));
     const dialog = await screen.findByRole('dialog', { name: 'Importar UN/LOCODE' });
@@ -54,7 +54,7 @@ describe('P-CEX-07 Importaciones de UN/LOCODE (US-CEX-025)', () => {
   });
 
   it('el mismo archivo otra vez es 409 en «Archivo» con «Abrir importación»', async () => {
-    const { user } = renderMdm({ path: '/mdm/puertos/importaciones', role: ANALYST });
+    const { user } = renderMdm({ path: '/mdm/ports/imports', role: ANALYST });
     await user.click(await screen.findByRole('button', { name: 'Importar UN/LOCODE' }));
     const dialog = await screen.findByRole('dialog', { name: 'Importar UN/LOCODE' });
     const file = new File(['x'], 'loc251csv.zip');

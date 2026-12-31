@@ -119,12 +119,12 @@ describe('borrador del alta (P-MDM-03)', () => {
   });
 
   it('el identificador de la URL se valida: lo que no tiene la forma del contrato se descarta', () => {
-    expect(prefilledIdentifier(new URLSearchParams('pais=PE&esquema=PE-RUC&valor=2010-0412447'))).toEqual({
+    expect(prefilledIdentifier(new URLSearchParams('country=PE&scheme=PE-RUC&value=2010-0412447'))).toEqual({
       countryCode: 'PE',
       schemeCode: 'PE-RUC',
       value: '20100412447',
     });
-    expect(prefilledIdentifier(new URLSearchParams('pais=peru&esquema=PE-RUC&valor=1'))).toBeNull();
+    expect(prefilledIdentifier(new URLSearchParams('country=peru&scheme=PE-RUC&value=1'))).toBeNull();
     expect(isDraftTouched(emptyDraft(TODAY), emptyDraft(TODAY))).toBe(false);
     expect(isDraftTouched({ ...emptyDraft(TODAY), legalName: 'X' }, emptyDraft(TODAY))).toBe(true);
   });

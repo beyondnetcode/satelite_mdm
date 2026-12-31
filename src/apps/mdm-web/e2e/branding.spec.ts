@@ -10,7 +10,7 @@ test.describe('Marca del tenant', () => {
   test('la marca publicada en la suite cambia los colores y la forma de los botones de MDM', async ({ page }) => {
     const primary = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--md-sys-color-primary').trim());
     const button = page.getByRole('button', { name: 'Probar conexión' });
-    await page.goto('/mdm/configuracion/comunicacion');
+    await page.goto('/mdm/settings/communication');
     await expect(button).toBeVisible();
     const platformPrimary = await primary();
 

@@ -36,7 +36,7 @@ interface Screen {
 const SCREENS: readonly Screen[] = [
   {
     name: 'Puertos',
-    path: '/mdm/puertos',
+    path: '/mdm/ports',
     heading: 'Puertos',
     spy: (calls) => (base) => overrideGateway(base, { searchTradeLocations: (query: TradeLocationQuery, options) => (calls.push(query), base.searchTradeLocations(query, options)) }),
     select: { label: 'País', value: 'PE' },
@@ -44,7 +44,7 @@ const SCREENS: readonly Screen[] = [
   },
   {
     name: 'Geografía',
-    path: '/mdm/geografia',
+    path: '/mdm/geography',
     heading: 'Geografía',
     spy: (calls) => (base) => overrideGateway(base, { searchPlacesByCursor: (query: PlaceCursorQuery, options) => (calls.push(query), base.searchPlacesByCursor(query, options)) }),
     select: { label: 'País', value: 'PE' },
@@ -52,7 +52,7 @@ const SCREENS: readonly Screen[] = [
   },
   {
     name: 'Servicios',
-    path: '/mdm/servicios',
+    path: '/mdm/services',
     heading: 'Servicios',
     spy: (calls) => (base) => overrideGateway(base, { listServices: (query: ServiceQuery, options) => (calls.push(query), base.listServices(query, options)) }),
     select: { label: 'Uso', value: 'SALE' },

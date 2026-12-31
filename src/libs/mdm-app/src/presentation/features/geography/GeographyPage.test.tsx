@@ -77,13 +77,13 @@ function countrySummary(alpha2: string, name: string): CountrySummary {
 
 describe('P-GEO-01 Explorador geográfico', () => {
   it('no ofrece el alta a roles sin mantenimiento geográfico', async () => {
-    renderMdm({ path: '/mdm/geografia', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/geography', role: 'CONSULTOR' });
     await screen.findByRole('heading', { level: 1, name: 'Geografía' });
     expect(screen.queryByRole('button', { name: 'Nuevo lugar' })).not.toBeInTheDocument();
   });
 
   it('registra un país sin escalera y permite declarar su árbol después', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia', role: 'RESPONSABLE_MDM' });
+    const { user } = renderMdm({ path: '/mdm/geography', role: 'RESPONSABLE_MDM' });
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo país' }));
     await user.type(screen.getByRole('textbox', { name: 'Nombre oficial (obligatorio)' }), 'Fiyi');
@@ -115,7 +115,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
   });
 
   it('permite al analista registrar países para mantener el árbol manualmente', async () => {
-    renderMdm({ path: '/mdm/geografia', role: 'ANALISTA_DATOS_MAESTROS' });
+    renderMdm({ path: '/mdm/geography', role: 'ANALISTA_DATOS_MAESTROS' });
     await screen.findByRole('heading', { level: 1, name: 'Geografía' });
     expect(screen.getByRole('button', { name: 'Nuevo país' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nuevo lugar' })).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
         return base.registerPlace(request);
       },
     });
-    const { user } = renderMdm({ path: '/mdm/geografia', role: 'ANALISTA_DATOS_MAESTROS', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography', role: 'ANALISTA_DATOS_MAESTROS', decorateGateway });
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo lugar' }));
     await user.type(screen.getByRole('searchbox', { name: 'Buscar país o división' }), 'Miraflores{Enter}');
@@ -165,7 +165,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
         return Promise.resolve(PLACE_CURSOR_PAGE);
       },
     });
-    const { user } = renderMdm({ path: '/mdm/geografia', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography', decorateGateway });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Geografía' })).toBeInTheDocument();
     // Regla de listados vacíos: al abrir no hay consulta de lugares; se filtra primero.
@@ -179,9 +179,9 @@ describe('P-GEO-01 Explorador geográfico', () => {
     await user.click(screen.getByRole('button', { name: 'País' }));
     await user.click(screen.getByRole('menuitemradio', { name: 'Perú' }));
     await waitFor(() => expect(calls.at(-1)?.countryCode).toBe('PE'));
-    expect(await screen.findByRole('link', { name: 'Miraflores' })).toHaveAttribute('href', `/mdm/geografia/lugares/${PLACE_ID}`);
+    expect(await screen.findByRole('link', { name: 'Miraflores' })).toHaveAttribute('href', `/mdm/geography/places/${PLACE_ID}`);
     // Con país elegido, la puerta a su ficha (provisional hasta P-GEO-03).
-    expect(screen.getByRole('link', { name: 'Ver ficha de Perú' })).toHaveAttribute('href', '/mdm/geografia/paises/PE');
+    expect(screen.getByRole('link', { name: 'Ver ficha de Perú' })).toHaveAttribute('href', '/mdm/geography/countries/PE');
 
     const search = screen.getByRole('combobox', { name: 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre' });
     await user.type(search, 'Lima{Enter}');
@@ -210,7 +210,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
       searchPlacesByCursor: () => Promise.resolve(PLACE_CURSOR_PAGE),
       getTerritorialSchema: () => Promise.resolve(SCHEMA),
     });
-    renderMdm({ path: '/mdm/geografia?pais=PE', decorateGateway });
+    renderMdm({ path: '/mdm/geography?country=PE', decorateGateway });
     const table = await screen.findByRole('table', { name: 'Resultados del catálogo geográfico' });
     expect(within(table).getByRole('columnheader', { name: 'Nivel' })).toBeInTheDocument();
     expect(await within(table).findByRole('cell', { name: 'Distrito' })).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
       ...base,
       listCountries: () => Promise.resolve({ items: [{ placeId: COUNTRY_ID, alpha2: 'PE', alpha3: 'PER', numeric: '604', officialName: 'Perú', englishName: 'Peru', status: 'Active', levelCount: 3, version: 1 }] }),
     });
-    renderMdm({ path: `/mdm/geografia/lugares/${PLACE_ID}`, decorateGateway });
+    renderMdm({ path: `/mdm/geography/places/${PLACE_ID}`, decorateGateway });
     const general = await screen.findByRole('region', { name: 'Datos del lugar' });
     expect(within(general).getByText('División administrativa')).toBeInTheDocument();
     expect(within(general).queryByText('AdministrativeDivision')).not.toBeInTheDocument();
@@ -234,7 +234,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
   it('no envía un nombre de un solo carácter al servicio', async () => {
     const searchPlaces = vi.fn(() => Promise.resolve(PLACE_CURSOR_PAGE));
     const decorateGateway = (base: MdmGateway): MdmGateway => ({ ...base, searchPlacesByCursor: searchPlaces });
-    const { user } = renderMdm({ path: '/mdm/geografia?pais=PE', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography?country=PE', decorateGateway });
     await screen.findByRole('link', { name: 'Miraflores' });
     const before = searchPlaces.mock.calls.length;
     await user.type(screen.getByRole('combobox', { name: 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre' }), 'L{Enter}');
@@ -247,7 +247,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
 
   it('con solo el estado o el tipo elegidos tampoco consulta: la API exige nombre, código, país o lugar superior', async () => {
     const searchPlaces = vi.fn(() => Promise.resolve(PLACE_CURSOR_PAGE));
-    renderMdm({ path: '/mdm/geografia?estado=vigente', decorateGateway: (base) => ({ ...base, searchPlacesByCursor: searchPlaces }) });
+    renderMdm({ path: '/mdm/geography?status=active', decorateGateway: (base) => ({ ...base, searchPlacesByCursor: searchPlaces }) });
     expect(await screen.findByText('Busca un lugar para ver resultados.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Limpiar filtros' })).toBeInTheDocument();
     expect(screen.queryByText(/No pudimos cargar lugares/)).not.toBeInTheDocument();
@@ -256,14 +256,14 @@ describe('P-GEO-01 Explorador geográfico', () => {
 
   it('al abrir no consulta y muestra el estado vacío que invita a filtrar', async () => {
     const searchPlaces = vi.fn(() => Promise.resolve(PLACE_CURSOR_PAGE));
-    renderMdm({ path: '/mdm/geografia', decorateGateway: (base) => ({ ...base, searchPlacesByCursor: searchPlaces }) });
+    renderMdm({ path: '/mdm/geography', decorateGateway: (base) => ({ ...base, searchPlacesByCursor: searchPlaces }) });
     expect(await screen.findByText('Busca un lugar para ver resultados.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(searchPlaces).not.toHaveBeenCalled();
   });
 
   it('el aviso del carácter único se va al escribir un segundo carácter', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia' });
+    const { user } = renderMdm({ path: '/mdm/geography' });
     const search = await screen.findByRole('combobox', { name: 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre' });
     await user.type(search, 'L{Enter}');
     expect(screen.getByText('Escribe al menos dos caracteres para buscar por nombre.', { selector: '.text-error' })).toBeVisible();
@@ -277,18 +277,18 @@ describe('P-GEO-01 Explorador geográfico', () => {
       getCountry: () => Promise.resolve(COUNTRY),
       getTerritorialSchema: () => Promise.resolve(SCHEMA),
     });
-    renderMdm({ path: '/mdm/geografia/paises/PE', decorateGateway });
+    renderMdm({ path: '/mdm/geography/countries/PE', decorateGateway });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Perú' })).toBeInTheDocument();
     expect(screen.getByText('PER')).toBeInTheDocument();
     // El formato de dirección también nombra los niveles: basta con que la escalera los diga.
     expect((await screen.findAllByText(/Departamento/)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Distrito/).length).toBeGreaterThan(0);
-    expect(screen.getByRole('link', { name: 'Ver lugares de Perú' })).toHaveAttribute('href', '/mdm/geografia?pais=PE');
+    expect(screen.getByRole('link', { name: 'Ver lugares de Perú' })).toHaveAttribute('href', '/mdm/geography?country=PE');
   });
 
   it('registra una división bajo un padre vigente y abre la ficha creada', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia', role: 'ANALISTA_DATOS_MAESTROS' });
+    const { user } = renderMdm({ path: '/mdm/geography', role: 'ANALISTA_DATOS_MAESTROS' });
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo lugar' }));
     await user.type(screen.getByRole('searchbox', { name: 'Buscar país o división' }), 'Lima{Enter}');
@@ -307,7 +307,7 @@ describe('P-GEO-01 Explorador geográfico', () => {
   });
 
   it('registra una localidad sin código canónico bajo un distrito y abre su ficha (D-1044)', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia', role: 'ANALISTA_DATOS_MAESTROS' });
+    const { user } = renderMdm({ path: '/mdm/geography', role: 'ANALISTA_DATOS_MAESTROS' });
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo lugar' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Tipo de ubicación (obligatorio)' }), 'Locality');
@@ -340,7 +340,7 @@ describe('G-1473: el rechazo del alta de un lugar se marca en su campo o se expl
       searchPlaces: (query, options) => query.name === 'Miraflores' ? Promise.resolve(PLACE_PAGE) : base.searchPlaces(query, options),
       registerPlace: () => Promise.reject(rejection),
     });
-    const { user } = renderMdm({ path: '/mdm/geografia', role: 'ANALISTA_DATOS_MAESTROS', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography', role: 'ANALISTA_DATOS_MAESTROS', decorateGateway });
     await user.click(await screen.findByRole('button', { name: 'Nuevo lugar' }));
     await user.type(screen.getByRole('searchbox', { name: 'Buscar país o división' }), 'Miraflores{Enter}');
     const parent = screen.getByRole('combobox', { name: 'Lugar superior (obligatorio)' });
@@ -379,7 +379,7 @@ describe('G-1473: el rechazo del alta de un lugar se marca en su campo o se expl
       ...base,
       registerPlace: () => Promise.reject(placeProblem(400, 'validation.failed', { 'canonicalCode.value': ['validation.pattern_mismatch'] })),
     });
-    const { user } = renderMdm({ path: '/mdm/geografia', role: 'ANALISTA_DATOS_MAESTROS', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography', role: 'ANALISTA_DATOS_MAESTROS', decorateGateway });
     await user.click(await screen.findByRole('button', { name: 'Nuevo lugar' }));
     await user.type(screen.getByRole('searchbox', { name: 'Buscar país o división' }), 'Lima{Enter}');
     const parent = screen.getByRole('combobox', { name: 'Lugar superior (obligatorio)' });
@@ -408,7 +408,7 @@ describe('G-773: la pantalla principal escala', () => {
         return Promise.resolve(PLACE_CURSOR_PAGE);
       },
     });
-    const { user } = renderMdm({ path: '/mdm/geografia', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography', decorateGateway });
     const search = await screen.findByRole('combobox', { name: 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre' });
 
     // «País número» coincide con los 30, pero la barra sugiere solo cinco.
@@ -445,7 +445,7 @@ describe('G-773: la pantalla principal escala', () => {
         return base.searchPlacesByCursor(query, options);
       },
     });
-    const { user } = renderMdm({ path: '/mdm/geografia?pais=PE&nivel=3', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography?country=PE&level=3', decorateGateway });
 
     const table = await screen.findByRole('table', { name: 'Resultados del catálogo geográfico' });
     await waitFor(() => expect(within(table).getAllByRole('row')).toHaveLength(26));
@@ -468,7 +468,7 @@ describe('G-773: la pantalla principal escala', () => {
         return Promise.resolve(PLACE_CURSOR_PAGE);
       },
     });
-    const { user } = renderMdm({ path: '/mdm/geografia', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography', decorateGateway });
 
     await screen.findByRole('button', { name: 'País' });
     // Sin país no hay chip de nivel (nada deshabilitado ni texto de apoyo).
@@ -498,7 +498,7 @@ describe('G-773: la pantalla principal escala', () => {
         return base.searchPlacesByCursor(query, options);
       },
     });
-    const { user } = renderMdm({ path: '/mdm/geografia/lugares/90000000-0000-4000-8000-000000000003', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography/places/90000000-0000-4000-8000-000000000003', decorateGateway });
 
     await user.click(await screen.findByRole('link', { name: /Ver los \d+ lugares? que depende/ }));
 
@@ -531,7 +531,7 @@ describe('P-GEO-01: una barra, una línea de chips y una tabla de tres columnas 
   });
 
   it('tres columnas; solo lo que no es vigente lleva etiqueta; la ruta va bajo el nombre sin repetirlo; el recuento está junto a los filtros', async () => {
-    renderMdm({ path: '/mdm/geografia?pais=PE', decorateGateway: withPlaces(TWO_PLACES) });
+    renderMdm({ path: '/mdm/geography?country=PE', decorateGateway: withPlaces(TWO_PLACES) });
     const table = await screen.findByRole('table', { name: 'Resultados del catálogo geográfico' });
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Lugar', 'Nivel', 'Código oficial']);
     const miraflores = within(table).getByRole('row', { name: /Miraflores/ });
@@ -547,7 +547,7 @@ describe('P-GEO-01: una barra, una línea de chips y una tabla de tres columnas 
 
   it('el tipo viene como chip con su valor por omisión; «Todos los tipos» pide los lugares sin filtrar por tipo y el estado viaja al contrato', async () => {
     const calls: PlaceCursorQuery[] = [];
-    const { user } = renderMdm({ path: '/mdm/geografia?pais=PE', decorateGateway: withPlaces(TWO_PLACES, calls) });
+    const { user } = renderMdm({ path: '/mdm/geography?country=PE', decorateGateway: withPlaces(TWO_PLACES, calls) });
     await screen.findByRole('table', { name: 'Resultados del catálogo geográfico' });
     expect(calls.at(-1)?.type).toBe('AdministrativeDivision');
     await user.click(screen.getByRole('button', { name: 'Tipo: División administrativa' }));
@@ -560,7 +560,7 @@ describe('P-GEO-01: una barra, una línea de chips y una tabla de tres columnas 
 
   it('«Limpiar filtros» solo aparece con algo aplicado, lo deja todo como al abrir y el foco va al título', async () => {
     const calls: PlaceCursorQuery[] = [];
-    const { user } = renderMdm({ path: '/mdm/geografia?pais=PE&nivel=3', decorateGateway: withPlaces(TWO_PLACES, calls) });
+    const { user } = renderMdm({ path: '/mdm/geography?country=PE&level=3', decorateGateway: withPlaces(TWO_PLACES, calls) });
     await screen.findByRole('table', { name: 'Resultados del catálogo geográfico' });
     await user.click(screen.getByRole('button', { name: 'Estado' }));
     await user.click(screen.getByRole('menuitemradio', { name: 'Desactivado' }));
@@ -576,19 +576,19 @@ describe('P-GEO-01: una barra, una línea de chips y una tabla de tres columnas 
   });
 
   it('en compact los resultados son tarjetas con todo el nombre como enlace, sin tabla ni desplazamiento horizontal', async () => {
-    renderMdm({ path: '/mdm/geografia?pais=PE', decorateGateway: withPlaces(TWO_PLACES), width: WIDTHS.compact });
+    renderMdm({ path: '/mdm/geography?country=PE', decorateGateway: withPlaces(TWO_PLACES), width: WIDTHS.compact });
     const list = await screen.findByRole('list', { name: 'Resultados del catálogo geográfico' });
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     const [first, second, ...rest] = within(list).getAllByRole('listitem');
     if (first === undefined || second === undefined) throw new Error('Debe haber dos tarjetas');
     expect(rest).toHaveLength(0);
-    expect(within(first).getByRole('link', { name: 'Miraflores' })).toHaveAttribute('href', `/mdm/geografia/lugares/${PLACE_ID}`);
+    expect(within(first).getByRole('link', { name: 'Miraflores' })).toHaveAttribute('href', `/mdm/geography/places/${PLACE_ID}`);
     expect(within(second).getByText('Desactivado')).toBeInTheDocument();
     expect(within(first).getByText('Lima › Perú')).toBeInTheDocument();
   });
 
   it('en medium la tabla lleva dos columnas y el nivel abre la línea de antecesores', async () => {
-    renderMdm({ path: '/mdm/geografia?pais=PE', decorateGateway: withPlaces(TWO_PLACES), width: WIDTHS.medium });
+    renderMdm({ path: '/mdm/geography?country=PE', decorateGateway: withPlaces(TWO_PLACES), width: WIDTHS.medium });
     const table = await screen.findByRole('table', { name: 'Resultados del catálogo geográfico' });
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Lugar', 'Código oficial']);
     expect(await within(within(table).getByRole('row', { name: /Miraflores/ })).findByText('Distrito › Lima › Perú')).toBeInTheDocument();
@@ -600,7 +600,7 @@ describe('P-GEO-01: una barra, una línea de chips y una tabla de tres columnas 
       listCountries: () => Promise.resolve({ items: [] }),
       searchPlacesByCursor: () => Promise.resolve({ items: [], nextCursor: null, hasMore: false }),
     });
-    renderMdm({ path: '/mdm/geografia', decorateGateway });
+    renderMdm({ path: '/mdm/geography', decorateGateway });
     expect(await screen.findByText(/Aún no hay países registrados/)).toBeInTheDocument();
   });
 });
@@ -620,7 +620,7 @@ describe('filtros en la dirección (UX-MDM-002 §5.2: «Atrás» devuelve la bú
 
   it('abrir con la dirección completa ya trae el texto, el estado y el tipo: la primera consulta los lleva', async () => {
     const { calls, decorateGateway } = recording();
-    renderMdm({ path: '/mdm/geografia?q=Lima&pais=pe&nivel=3&estado=desactivado&tipo=localidad', decorateGateway });
+    renderMdm({ path: '/mdm/geography?q=Lima&country=pe&level=3&status=inactive&type=locality', decorateGateway });
     expect(await screen.findByRole('link', { name: 'Miraflores' })).toBeInTheDocument();
     expect(calls[0]).toMatchObject({ name: 'Lima', countryCode: 'PE', level: 3, statuses: ['Inactive'], type: 'Locality' });
     expect(screen.getByRole('combobox', { name: 'Buscar por ubigeo, UN/LOCODE, código ISO o nombre' })).toHaveValue('Lima');
@@ -628,9 +628,9 @@ describe('filtros en la dirección (UX-MDM-002 §5.2: «Atrás» devuelve la bú
     expect(screen.getByRole('button', { name: 'Tipo: Localidad' })).toBeInTheDocument();
   });
 
-  it('`?tipo=todos` es «Todos los tipos»: la consulta no filtra por tipo y el chip queda sin valor', async () => {
+  it('`?type=all` es «Todos los tipos»: la consulta no filtra por tipo y el chip queda sin valor', async () => {
     const { calls, decorateGateway } = recording();
-    renderMdm({ path: '/mdm/geografia?tipo=todos&pais=PE', decorateGateway });
+    renderMdm({ path: '/mdm/geography?type=all&country=PE', decorateGateway });
     await screen.findByRole('link', { name: 'Miraflores' });
     expect(calls[0]?.type).toBeNull();
     expect(screen.getByRole('button', { name: 'Tipo' })).toBeInTheDocument();
@@ -638,7 +638,7 @@ describe('filtros en la dirección (UX-MDM-002 §5.2: «Atrás» devuelve la bú
 
   it('un valor que no vale en la dirección se ignora: nombre de un carácter, estado desconocido', async () => {
     const { calls, decorateGateway } = recording();
-    renderMdm({ path: '/mdm/geografia?q=L&estado=borrado&pais=PE', decorateGateway });
+    renderMdm({ path: '/mdm/geography?q=L&status=borrado&country=PE', decorateGateway });
     await screen.findByRole('link', { name: 'Miraflores' });
     expect(calls[0]).toMatchObject({ name: null, statuses: null, countryCode: 'PE', type: 'AdministrativeDivision' });
   });
@@ -646,7 +646,7 @@ describe('filtros en la dirección (UX-MDM-002 §5.2: «Atrás» devuelve la bú
   it('elegir un estado y «Limpiar filtros» cambian la consulta y devuelven lo que se ve al abrir', async () => {
     const { calls, decorateGateway } = recording();
     // El estado solo no basta para consultar (ADR-0283 D2): se parte de un país.
-    const { user } = renderMdm({ path: '/mdm/geografia?pais=PE', decorateGateway });
+    const { user } = renderMdm({ path: '/mdm/geography?country=PE', decorateGateway });
     await screen.findByRole('button', { name: 'Estado' });
     await user.click(screen.getByRole('button', { name: 'Estado' }));
     await user.click(screen.getByRole('menuitemradio', { name: 'Histórico' }));

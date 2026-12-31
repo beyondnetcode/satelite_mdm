@@ -32,12 +32,12 @@ describe('SystemFrame: compact y unidad de negocio del perfil', () => {
     });
 
     it('fuera de la pantalla de primer nivel no hay FAB flotante; el sistema puede elegir dónde', () => {
-      renderFrame({ width: WIDTHS.compact, path: '/mdm/organizaciones/7' });
+      renderFrame({ width: WIDTHS.compact, path: '/mdm/business-partners/7' });
       expect(screen.queryByRole('link', { name: 'Nueva organización' })).not.toBeInTheDocument();
     });
 
     it('el sistema decide dónde va el FAB flotante y qué pantallas cubren la barra', () => {
-      renderFrame({ width: WIDTHS.compact, path: '/mdm/organizaciones/7', props: { showCompactFab: () => true, hidesBarInCompact: (path) => path.endsWith('/7') } });
+      renderFrame({ width: WIDTHS.compact, path: '/mdm/business-partners/7', props: { showCompactFab: () => true, hidesBarInCompact: (path) => path.endsWith('/7') } });
       expect(screen.getByRole('link', { name: 'Nueva organización' })).toBeInTheDocument();
       expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     });

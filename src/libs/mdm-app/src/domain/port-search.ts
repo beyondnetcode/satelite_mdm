@@ -37,19 +37,19 @@ export interface PortSearch {
 
 export const EMPTY_PORT_SEARCH: PortSearch = { countryCode: null, text: null, function: null, uneceStatus: null, usableOnly: true, origin: null, includeInactive: false };
 
-/** Valores de la dirección (`?funcion=`): en español y sin tildes, como las demás pantallas de MDM. */
+/** Valores de la dirección (`?function=`): en inglés, como las demás pantallas de MDM. */
 const FUNCTION_PARAM: Readonly<Record<TradeFunction, string>> = {
-  SEAPORT: 'puerto',
-  RAIL: 'ferrocarril',
-  ROAD: 'carretera',
-  AIRPORT: 'aeropuerto',
+  SEAPORT: 'seaport',
+  RAIL: 'rail',
+  ROAD: 'road',
+  AIRPORT: 'airport',
   POSTAL: 'postal',
-  MULTIMODAL: 'terminal-interior',
-  FIXED_TRANSPORT: 'transporte-fijo',
-  INLAND_WATERWAY: 'via-fluvial',
-  SPECIAL_ECONOMIC_ZONE: 'zona-economica-especial',
-  NOT_OFFICIAL: 'no-oficial',
-  BORDER_CROSSING: 'paso-de-frontera',
+  MULTIMODAL: 'inland-terminal',
+  FIXED_TRANSPORT: 'fixed-transport',
+  INLAND_WATERWAY: 'inland-waterway',
+  SPECIAL_ECONOMIC_ZONE: 'special-economic-zone',
+  NOT_OFFICIAL: 'not-official',
+  BORDER_CROSSING: 'border-crossing',
 };
 const ORIGIN_PARAM: Readonly<Record<TradeLocationOrigin, string>> = { Unece: 'unece', Manual: 'manual' };
 
@@ -60,28 +60,28 @@ function textOf(value: string | null): string | null {
 
 /** Dirección → búsqueda. Lo desconocido se ignora. */
 export function parsePortSearch(params: URLSearchParams): PortSearch {
-  const country = textOf(params.get('pais'))?.toUpperCase() ?? null;
+  const country = textOf(params.get('country'))?.toUpperCase() ?? null;
   return {
     countryCode: country !== null && /^[A-Z]{2}$/.test(country) ? country : null,
     text: textOf(params.get('q')),
-    function: TRADE_FUNCTIONS.find((item) => FUNCTION_PARAM[item] === params.get('funcion')) ?? null,
-    uneceStatus: UNECE_STATUSES.find((item) => item === params.get('estado')?.toUpperCase()) ?? null,
-    usableOnly: params.get('validos') !== 'no',
-    origin: TRADE_LOCATION_ORIGINS.find((item) => ORIGIN_PARAM[item] === params.get('origen')) ?? null,
-    includeInactive: params.get('inactivos') === 'si',
+    function: TRADE_FUNCTIONS.find((item) => FUNCTION_PARAM[item] === params.get('function')) ?? null,
+    uneceStatus: UNECE_STATUSES.find((item) => item === params.get('status')?.toUpperCase()) ?? null,
+    usableOnly: params.get('usable') !== 'no',
+    origin: TRADE_LOCATION_ORIGINS.find((item) => ORIGIN_PARAM[item] === params.get('origin')) ?? null,
+    includeInactive: params.get('inactive') === 'yes',
   };
 }
 
 /** Búsqueda → dirección: solo lo que se aparta del valor por omisión. */
 export function portSearchToParams(search: PortSearch): URLSearchParams {
   const params = new URLSearchParams();
-  if (search.countryCode !== null) params.set('pais', search.countryCode);
+  if (search.countryCode !== null) params.set('country', search.countryCode);
   if (search.text !== null) params.set('q', search.text);
-  if (search.function !== null) params.set('funcion', FUNCTION_PARAM[search.function]);
-  if (search.uneceStatus !== null) params.set('estado', search.uneceStatus);
-  if (!search.usableOnly) params.set('validos', 'no');
-  if (search.origin !== null) params.set('origen', ORIGIN_PARAM[search.origin]);
-  if (search.includeInactive) params.set('inactivos', 'si');
+  if (search.function !== null) params.set('function', FUNCTION_PARAM[search.function]);
+  if (search.uneceStatus !== null) params.set('status', search.uneceStatus);
+  if (!search.usableOnly) params.set('usable', 'no');
+  if (search.origin !== null) params.set('origin', ORIGIN_PARAM[search.origin]);
+  if (search.includeInactive) params.set('inactive', 'yes');
   return params;
 }
 

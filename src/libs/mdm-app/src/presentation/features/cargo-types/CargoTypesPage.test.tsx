@@ -30,15 +30,15 @@ function rowOf(code: string, name: RegExp): HTMLElement {
 
 /** «Tipos de carga» (API-MDM-005 0.7.0 §3.10 y §3.11, propuesta; UX-MDM-005 US-CEX-032 a 035). */
 describe('Tipos de carga: pestañas en la dirección', () => {
-  it('/mdm/tipos-de-carga lleva a «Tipos de producto», con la carga inicial y la ayuda de las marcas', async () => {
-    await open('/mdm/tipos-de-carga', /^3 tipos de producto$/);
+  it('/mdm/cargo-types lleva a «Tipos de producto», con la carga inicial y la ayuda de las marcas', async () => {
+    await open('/mdm/cargo-types', /^3 tipos de producto$/);
     expect(screen.getByRole('tab', { name: 'Tipos de producto' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText(/se indica en la carga, no en el tipo/)).toBeInTheDocument();
     expect(within(rowOf('SECO', /^Tipos de producto,/)).getByText('Activo')).toBeInTheDocument();
   });
 
   it('«Tipos de embarque» muestra la modalidad de cada uno', async () => {
-    await open('/mdm/tipos-de-carga/embarques', /^7 tipos de embarque$/);
+    await open('/mdm/cargo-types/shipments', /^7 tipos de embarque$/);
     expect(within(screen.getByRole('table', { name: /^Tipos de embarque,/ })).getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
       'Código',
       'Nombre',
@@ -52,7 +52,7 @@ describe('Tipos de carga: pestañas en la dirección', () => {
 
 describe('Tipos de carga: altas', () => {
   it('el tipo de embarque exige la modalidad y nace «Sin activar»', async () => {
-    const { user } = await open('/mdm/tipos-de-carga/embarques', /^7 tipos de embarque$/, { role: ANALYST });
+    const { user } = await open('/mdm/cargo-types/shipments', /^7 tipos de embarque$/, { role: ANALYST });
     await user.click(screen.getByRole('button', { name: 'Nuevo tipo de embarque' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuevo tipo de embarque' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'lcl-fcl');
@@ -67,7 +67,7 @@ describe('Tipos de carga: altas', () => {
   });
 
   it('el tipo de producto se crea con código y nombre', async () => {
-    const { user } = await open('/mdm/tipos-de-carga/productos', /^3 tipos de producto$/, { role: ANALYST });
+    const { user } = await open('/mdm/cargo-types/products', /^3 tipos de producto$/, { role: ANALYST });
     await user.click(screen.getByRole('button', { name: 'Nuevo tipo de producto' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuevo tipo de producto' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'granel');
@@ -79,7 +79,7 @@ describe('Tipos de carga: altas', () => {
 
 describe('D-1062: «Activo» y periodo en los tipos de carga', () => {
   it('alta de un tipo de producto con «Activo»: una sola llamada y el aviso dice que quedó activo', async () => {
-    const { user } = await open('/mdm/tipos-de-carga', /^\d+ tipos? de producto$/, { role: ANALYST });
+    const { user } = await open('/mdm/cargo-types', /^\d+ tipos? de producto$/, { role: ANALYST });
     await user.click(screen.getByRole('button', { name: 'Nuevo tipo de producto' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuevo tipo de producto' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'granel');

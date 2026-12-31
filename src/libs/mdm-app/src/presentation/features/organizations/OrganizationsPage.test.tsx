@@ -38,7 +38,7 @@ function spyListParties(calls: (query: unknown) => void): (base: MdmGateway) => 
 describe('P-MDM-01 Socios de negocio', () => {
   it('lista los socios de negocio por código, de 20 en 20, con su estado en texto y el código como enlace a la ficha', async () => {
     // 53 de la semilla general más las cinco instituciones portuarias de PROP-MDM-008 §7, todas activas.
-    renderMdm({ path: '/mdm/socios-de-negocio?estado=activa' });
+    renderMdm({ path: '/mdm/business-partners?status=active' });
     expect(screen.getByRole('heading', { level: 1, name: 'Socios de negocio' })).toBeInTheDocument();
     expect(await screen.findByText('65 socios de negocio')).toBeInTheDocument();
     const codes = await resultCodes();
@@ -46,7 +46,7 @@ describe('P-MDM-01 Socios de negocio', () => {
     expect(codes[0]).toBe('ACME');
     expect(codes).not.toContain('IMPORTADORA-ORIENTE');
     expect(within(rowOf('ACME')).getByText('Activo')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'ACME' })).toHaveAttribute('href', expect.stringMatching(/^\/mdm\/socios-de-negocio\/[0-9a-f-]{36}$/));
+    expect(screen.getByRole('link', { name: 'ACME' })).toHaveAttribute('href', expect.stringMatching(/^\/mdm\/business-partners\/[0-9a-f-]{36}$/));
     expect(screen.getByRole('columnheader', { name: /Código/ })).toHaveAttribute('aria-sort', 'ascending');
     expect(document.title).toBe('Socios de negocio · MDM · Suite');
   });
@@ -97,7 +97,7 @@ describe('P-MDM-01 Socios de negocio', () => {
 
   it('filtra por VARIOS roles (alguno de ellos, O25): se leen de la URL, se envían repetidos y se quitan con el teclado', async () => {
     const calls = vi.fn();
-    const { user } = renderMdm({ path: '/mdm/socios-de-negocio?rol=CUSTOMER&rol=CARRIER&rol=%3Cscript%3E', decorateGateway: spyListParties(calls) });
+    const { user } = renderMdm({ path: '/mdm/business-partners?role=CUSTOMER&role=CARRIER&role=%3Cscript%3E', decorateGateway: spyListParties(calls) });
     // La URL es entrada no confiable: lo que no es un código se descarta; los roles quedan ordenados.
     expect(await screen.findByRole('button', { name: 'Rol: Transportista y Cliente' })).toBeInTheDocument();
     await waitFor(() => expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ roleTypeCode: null, roleTypeCodes: ['CARRIER', 'CUSTOMER'] })));
@@ -254,7 +254,7 @@ describe('P-MDM-01 Socios de negocio', () => {
   });
 
   it('vacío por texto: lo dice con el texto buscado y ofrece buscar por identificador', async () => {
-    const { user } = renderMdm({ path: '/mdm/socios-de-negocio?q=zzz' });
+    const { user } = renderMdm({ path: '/mdm/business-partners?q=zzz' });
     expect(await screen.findByText('Ningún socio de negocio coincide con «zzz».')).toBeInTheDocument();
     expect(screen.getByText('Prueba con el identificador: es la búsqueda más segura.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -265,14 +265,14 @@ describe('P-MDM-01 Socios de negocio', () => {
   });
 
   it('vacío por identificador: lleva el identificador al alta (WCAG 3.3.7)', async () => {
-    renderMdm({ path: '/mdm/socios-de-negocio?pais=PE&esquema=PE-RUC&valor=20101010105' });
+    renderMdm({ path: '/mdm/business-partners?country=PE&scheme=PE-RUC&value=20101010105' });
     expect(await screen.findByText('No hay ningún socio de negocio con PE-RUC 20101010105, ni vigente ni vencido.')).toBeInTheDocument();
     const links = screen.getAllByRole('link', { name: 'Nuevo socio de negocio' });
-    expect(links.map((link) => link.getAttribute('href'))).toContain('/mdm/socios-de-negocio/nuevo?pais=PE&esquema=PE-RUC&valor=20101010105');
+    expect(links.map((link) => link.getAttribute('href'))).toContain('/mdm/business-partners/new?country=PE&scheme=PE-RUC&value=20101010105');
   });
 
   it('vacío inicial: el maestro sin socios de negocio', async () => {
-    renderMdm({ path: '/mdm/socios-de-negocio?estado=activa', settings: { mode: 'empty' } });
+    renderMdm({ path: '/mdm/business-partners?status=active', settings: { mode: 'empty' } });
     // Con el maestro vacío, tras filtrar, el aviso es el de filtros sin resultados («Aún no hay…» ya no es alcanzable).
     expect(await screen.findByText(EMPTY_FILTERS)).toBeInTheDocument();
     // El contador va en la barra de resultados (UI-SUITE-001 §4.2): sin resultados no se pinta «0 organizaciones».
@@ -280,7 +280,7 @@ describe('P-MDM-01 Socios de negocio', () => {
   });
 
   it('error: aviso con «Reintentar» y nunca una lista parcial', async () => {
-    renderMdm({ path: '/mdm/socios-de-negocio?estado=activa', settings: { mode: 'error' } });
+    renderMdm({ path: '/mdm/business-partners?status=active', settings: { mode: 'error' } });
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('No pudimos cargar los socios de negocio.');
     expect(within(alert).getByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
@@ -296,13 +296,13 @@ describe('P-MDM-01 Socios de negocio', () => {
         return { ...page, items: [{ ...page.items[0], status: 'Borrada' }] } as unknown as typeof page;
       },
     });
-    renderMdm({ path: '/mdm/socios-de-negocio?estado=activa', decorateGateway });
+    renderMdm({ path: '/mdm/business-partners?status=active', decorateGateway });
     expect(await screen.findByRole('alert')).toHaveTextContent('No pudimos cargar los socios de negocio.');
     expect(screen.queryByRole('link', { name: 'ACME' })).not.toBeInTheDocument();
   });
 
   it('ordena por código descendente y pagina', async () => {
-    const { user } = renderMdm({ path: '/mdm/socios-de-negocio?estado=activa' });
+    const { user } = renderMdm({ path: '/mdm/business-partners?status=active' });
     await screen.findByText('65 socios de negocio');
     await user.click(screen.getByRole('button', { name: /^Código/ }));
     await waitFor(() => expect(screen.getByRole('columnheader', { name: /Código/ })).toHaveAttribute('aria-sort', 'descending'));
@@ -320,7 +320,7 @@ describe('P-MDM-01 Socios de negocio', () => {
   });
 
   it('compact: lista de tarjetas con «Cargar más», sin tabla', async () => {
-    const { user } = renderMdm({ path: '/mdm/socios-de-negocio?estado=activa', width: WIDTHS.compact });
+    const { user } = renderMdm({ path: '/mdm/business-partners?status=active', width: WIDTHS.compact });
     expect(await screen.findByText('65 socios de negocio')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     const list = screen.getByRole('list', { name: /^Socios de negocio, \d+ resultados?$/ });
@@ -336,13 +336,13 @@ describe('P-MDM-01 Socios de negocio', () => {
   });
 
   it('la acción «Nuevo socio de negocio» solo se ofrece a quien puede registrar (supuesto SU-MDM-02)', async () => {
-    renderMdm({ path: '/mdm/socios-de-negocio?estado=activa', role: 'CONSULTOR' });
+    renderMdm({ path: '/mdm/business-partners?status=active', role: 'CONSULTOR' });
     await screen.findByText('65 socios de negocio');
     expect(screen.queryByRole('link', { name: 'Nuevo socio de negocio' })).not.toBeInTheDocument();
   });
 
   it('abre la ficha desde el código y vuelve a la lista', async () => {
-    const { user } = renderMdm({ path: '/mdm/socios-de-negocio?q=organizacion' });
+    const { user } = renderMdm({ path: '/mdm/business-partners?q=organizacion' });
     await user.click(await screen.findByRole('link', { name: 'ORG' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'ORG' })).toBeInTheDocument();
     expect(screen.getAllByText('ORG S.A.').length).toBeGreaterThan(0);
@@ -355,14 +355,14 @@ describe('P-MDM-01 Socios de negocio', () => {
 
 describe('P-MDM-02 y rutas de MDM', () => {
   it('un socio de negocio inexistente es «no encontrada» con vuelta a Socios de negocio', async () => {
-    renderMdm({ path: '/mdm/socios-de-negocio/00000000-0000-4000-8000-000000000000' });
+    renderMdm({ path: '/mdm/business-partners/00000000-0000-4000-8000-000000000000' });
     expect(await screen.findByText('No encontramos el socio de negocio. Puede que el enlace esté mal.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Volver a Socios de negocio' })).toHaveAttribute('href', '/mdm/socios-de-negocio');
+    expect(screen.getByRole('link', { name: 'Volver a Socios de negocio' })).toHaveAttribute('href', '/mdm/business-partners');
   });
 
   it('un socio de negocio archivado se lee con su aviso de solo lectura', async () => {
     // IMPORTADORA-ORIENTE: la archivada de los datos de ejemplo.
-    renderMdm({ path: `/mdm/socios-de-negocio/${mockUuid('b0000000', 24)}` });
+    renderMdm({ path: `/mdm/business-partners/${mockUuid('b0000000', 24)}` });
     expect(await screen.findByRole('heading', { level: 1, name: 'IMPORTADORA-ORIENTE' })).toBeInTheDocument();
     expect(screen.getByText(/^Socio de negocio archivado el .+\d{1,2}:\d{2}:\d{2}(\s[ap]\.\sm\.)?; se muestra en solo lectura\.$/)).toBeInTheDocument();
   });
@@ -378,11 +378,11 @@ describe('P-MDM-02 y rutas de MDM', () => {
   it('U18: /socios de negocio/{id}/roles lleva a la sección de la ficha; una sección que no existe es el 404 de MDM', async () => {
     const store = new MdmMockStore();
     const partyId = [...store.parties.values()].find((item) => item.code === 'ACME')?.id ?? '';
-    const first = renderMdm({ path: `/mdm/socios-de-negocio/${partyId}/roles`, store });
+    const first = renderMdm({ path: `/mdm/business-partners/${partyId}/roles`, store });
     expect(await screen.findByRole('heading', { level: 1, name: 'ACME' })).toBeInTheDocument();
     expect(await screen.findByRole('tab', { name: /^Roles/ })).toHaveAttribute('aria-selected', 'true');
     first.unmount();
-    renderMdm({ path: `/mdm/socios-de-negocio/${partyId}/inventada`, store });
+    renderMdm({ path: `/mdm/business-partners/${partyId}/inventada`, store });
     expect(await screen.findByText('La dirección que abriste no existe en MDM.')).toBeInTheDocument();
   });
 });

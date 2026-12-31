@@ -17,7 +17,7 @@ afterAll(() => {
 /** Mantener los catálogos tributarios exige `service.approve` (API-MDM-004 0.10.0 §3.10): la responsable de MDM. */
 const OWNER = 'RESPONSABLE_MDM';
 
-async function open(path: '/mdm/afectaciones-igv' | '/mdm/detracciones', title: string, options: Omit<MdmRenderOptions, 'path'> = {}) {
+async function open(path: '/mdm/tax-affectation-types' | '/mdm/detraction-codes', title: string, options: Omit<MdmRenderOptions, 'path'> = {}) {
   const rendered = renderMdm({ role: OWNER, ...options, path });
   await screen.findByRole('heading', { level: 1, name: title });
   return rendered;
@@ -52,7 +52,7 @@ async function openRowAction(user: User, name: string, action: string) {
 describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
   it('abre vacía y sin consultar; el chip «País» consulta y muestra código, nombre, código oficial y estado', async () => {
     let calls = 0;
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias', {
+    const { user } = await open('/mdm/tax-affectation-types', 'Afectaciones tributarias', {
       decorateGateway: (base) =>
         overrideGateway(base, {
           listTaxAffectationTypes: (...args) => {
@@ -81,7 +81,7 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
   });
 
   it('alta: el país como prefijo, el código repetido en su campo y nace «Sin activar» con «Activar»', async () => {
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias');
+    const { user } = await open('/mdm/tax-affectation-types', 'Afectaciones tributarias');
     await search(user);
     await user.click(screen.getByRole('button', { name: 'Nuevo tipo de afectación' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nuevo tipo de afectación' });
@@ -100,7 +100,7 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
   });
 
   it('desactivar avisa que los servicios lo conservan y pasa a «Inactivo» (solo se ve con «Incluir inactivos»)', async () => {
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias');
+    const { user } = await open('/mdm/tax-affectation-types', 'Afectaciones tributarias');
     await search(user);
     await openRowAction(user, 'Gravado - Operación Onerosa', 'Desactivar');
     const dialog = await screen.findByRole('dialog', { name: '¿Desactivar Gravado - Operación Onerosa?' });
@@ -113,7 +113,7 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
   });
 
   it('el código de la fila abre su hoja de edición y, al cerrarla, el foco vuelve al código', async () => {
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias');
+    const { user } = await open('/mdm/tax-affectation-types', 'Afectaciones tributarias');
     await choosePeru(user);
     const code = await screen.findByRole('button', { name: 'PE-10' });
     await user.click(code);
@@ -124,7 +124,7 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
 
   it('si otra persona lo cambió, 412 con «Recargar y revisar»', async () => {
     const store = new MdmMockStore();
-    const { user } = await open('/mdm/afectaciones-igv', 'Afectaciones tributarias', { store });
+    const { user } = await open('/mdm/tax-affectation-types', 'Afectaciones tributarias', { store });
     await search(user);
     const pe10 = store.taxAffectationTypes.get('PE-10');
     if (pe10 === undefined) throw new Error('Falta la semilla');
@@ -138,7 +138,7 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
   });
 
   it('sin service.approve no está en el riel y la dirección explica por qué', async () => {
-    renderMdm({ role: 'ANALISTA_DATOS_MAESTROS', path: '/mdm/afectaciones-igv' });
+    renderMdm({ role: 'ANALISTA_DATOS_MAESTROS', path: '/mdm/tax-affectation-types' });
     expect(await screen.findByText(/requiere el permiso de aprobar servicios/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Afectaciones tributarias' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Buscar' })).not.toBeInTheDocument();
@@ -147,7 +147,7 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
 
 describe('Detracciones (UI-MDM-003 §7)', () => {
   it('muestra la tasa de hoy con sus tramos y la del 027 sin tramo como «Sin tasa vigente»', async () => {
-    const { user } = await open('/mdm/detracciones', 'Detracciones');
+    const { user } = await open('/mdm/detraction-codes', 'Detracciones');
     await search(user);
     expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'Código oficial', 'Tasa hoy', 'Estado', 'Acciones']);
     expect(within(rowOf('PE-037')).getByText('12 %')).toBeInTheDocument();
@@ -156,7 +156,7 @@ describe('Detracciones (UI-MDM-003 §7)', () => {
   });
 
   it('cargar la tasa del 027 con un tramo; el solape se marca antes de enviar', async () => {
-    const { user } = await open('/mdm/detracciones', 'Detracciones');
+    const { user } = await open('/mdm/detraction-codes', 'Detracciones');
     await search(user);
     await openRowAction(user, 'Servicio de transporte de carga', 'Editar');
     const dialog = await screen.findByRole('dialog', { name: 'Editar Servicio de transporte de carga' });
@@ -174,7 +174,7 @@ describe('Detracciones (UI-MDM-003 §7)', () => {
   });
 
   it('compact: tarjetas en vez de tabla', async () => {
-    const { user } = await open('/mdm/detracciones', 'Detracciones', { width: WIDTHS.compact });
+    const { user } = await open('/mdm/detraction-codes', 'Detracciones', { width: WIDTHS.compact });
     await choosePeru(user);
     expect(await screen.findByRole('list', { name: 'Detracciones' })).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

@@ -40,9 +40,9 @@ describe('búsqueda de Puertos: filtro mínimo (US-CEX-020, ADR-0283 D2)', () =>
   it('la dirección guarda solo lo que se aparta de lo por omisión y se lee igual', () => {
     const applied = search({ countryCode: 'PE', text: 'callao', function: 'BORDER_CROSSING', uneceStatus: 'RL', usableOnly: false, origin: 'Manual', includeInactive: true });
     const params = portSearchToParams(applied);
-    expect(params.toString()).toBe('pais=PE&q=callao&funcion=paso-de-frontera&estado=RL&validos=no&origen=manual&inactivos=si');
+    expect(params.toString()).toBe('country=PE&q=callao&function=border-crossing&status=RL&usable=no&origin=manual&inactive=yes');
     expect(parsePortSearch(params)).toEqual(applied);
-    expect(parsePortSearch(new URLSearchParams('pais=peru&funcion=x&estado=zz'))).toEqual(EMPTY_PORT_SEARCH);
+    expect(parsePortSearch(new URLSearchParams('country=peru&function=x&status=zz'))).toEqual(EMPTY_PORT_SEARCH);
   });
 });
 

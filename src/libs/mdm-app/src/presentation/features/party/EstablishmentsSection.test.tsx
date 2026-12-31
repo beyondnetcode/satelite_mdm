@@ -23,7 +23,7 @@ beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
  * que prueban estos casos. La precarga desde la ubicación se prueba en `OrganizationLocation.test.tsx`.
  */
 const openEstablishments = (code: string, options: Omit<OpenPartyOptions, 'section'> = {}) =>
-  openPartySection(code, { ...options, store: options.store ?? storeWithoutLocation(code), section: 'establecimientos' });
+  openPartySection(code, { ...options, store: options.store ?? storeWithoutLocation(code), section: 'establishments' });
 
 type User = Awaited<ReturnType<typeof openEstablishments>>['user'];
 
@@ -480,7 +480,7 @@ describe('D-074: sedes anteriores sin lugar y ficha con el lugar', () => {
     const detail = await screen.findByRole('region', { name: 'Establecimiento CALLAO' });
     // U7: la ubicación va en una sola línea «Dep › Prov › Dist» con enlace al lugar; no se repite en tres campos.
     expect(within(detail).getByText('Ubicación')).toBeInTheDocument();
-    expect(within(detail).getByRole('link', { name: 'Callao › Callao › Callao' })).toHaveAttribute('href', expect.stringContaining('/geografia/lugares/'));
+    expect(within(detail).getByRole('link', { name: 'Callao › Callao › Callao' })).toHaveAttribute('href', expect.stringContaining('/geography/places/'));
     expect(within(detail).queryByText('Departamento')).not.toBeInTheDocument();
     expect(within(detail).queryByText('Ubigeo')).not.toBeInTheDocument();
   });

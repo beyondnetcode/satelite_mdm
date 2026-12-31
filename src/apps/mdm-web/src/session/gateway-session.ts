@@ -135,7 +135,7 @@ export async function readGatewaySession(fetcher: typeof fetch = globalThis.fetc
 
 /** Ruta de vuelta segura: solo una ruta propia de MDM (`/mdm/…`); cualquier otra vuelve al inicio de MDM. */
 export function safeReturnPath(path: string): string {
-  return /^\/mdm(\/[^\\]*)?$/u.test(path) && !path.startsWith('//') ? path : '/mdm/socios-de-negocio';
+  return /^\/mdm(\/[^\\]*)?$/u.test(path) && !path.startsWith('//') ? path : '/mdm/business-partners';
 }
 
 /**

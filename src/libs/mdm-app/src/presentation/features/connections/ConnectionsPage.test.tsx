@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 async function openPage(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/configuracion/conexiones' });
+  const rendered = renderMdm({ ...options, path: '/mdm/settings/connections' });
   await screen.findByRole('heading', { level: 1, name: 'Conexiones' });
   return rendered;
 }

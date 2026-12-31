@@ -5,13 +5,13 @@
  * componentes: el nombre del icono es un parámetro de tipo que el marco fija con los iconos de `@suite/ui`.
  */
 export interface NavDestination<TIcon extends string = string> {
-  /** Dirección del destino, absoluta y en español (p. ej. `/mdm/organizaciones`). */
+  /** Dirección del destino, absoluta y en inglés (p. ej. `/mdm/business-partners`). */
   readonly path: string;
   readonly label: string;
   readonly icon: TIcon;
   /**
    * Otras raíces de dirección en las que el destino también es el activo. Las subrutas de `path` ya cuentan:
-   * `/mdm/organizaciones` está activo en `/mdm/organizaciones/nueva` sin declararlo.
+   * `/mdm/business-partners` está activo en `/mdm/business-partners/new` sin declararlo.
    */
   readonly matchPrefixes?: readonly string[];
 }
@@ -70,7 +70,7 @@ export interface PrimaryAction<TIcon extends string = string> {
   readonly icon: TIcon;
 }
 
-/** ¿`pathname` es `prefix` o una de sus subrutas? Compara por segmentos: `/mdm/org` no cubre `/mdm/organizaciones`. */
+/** ¿`pathname` es `prefix` o una de sus subrutas? Compara por segmentos: `/mdm/org` no cubre `/mdm/business-partners`. */
 function underPrefix(pathname: string, prefix: string): boolean {
   const root = prefix.length > 1 && prefix.endsWith('/') ? prefix.slice(0, -1) : prefix;
   return pathname === root || pathname.startsWith(root === '/' ? '/' : `${root}/`);
@@ -88,7 +88,7 @@ function matchLength(destination: Pick<NavDestination, 'path' | 'matchPrefixes'>
 
 /**
  * Dirección del destino activo: el que contiene `pathname` con la raíz MÁS ESPECÍFICA (la más larga). Así un destino
- * que vive bajo otro (`/mdm/geografia/fuentes` bajo `/mdm/geografia`) es el único activo en su pantalla y el riel no
+ * que vive bajo otro (`/mdm/geography/sources` bajo `/mdm/geography`) es el único activo en su pantalla y el riel no
  * lleva dos `aria-current="page"`; sin anidamiento, coincide con `isDestinationActive`. A igual raíz gana el primero.
  */
 export function activeDestinationPath(entries: readonly NavEntry[], pathname: string): string | null {

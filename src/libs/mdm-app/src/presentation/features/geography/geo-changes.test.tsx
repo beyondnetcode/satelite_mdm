@@ -10,8 +10,8 @@ import { renderMdm } from '../../../testing/mdm-harness.tsx';
  */
 
 const OWNER = 'RESPONSABLE_MDM';
-const SUCCESSION = '/mdm/geografia/sucesiones/5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d';
-const MIRAFLORES = '/mdm/geografia/lugares/90000000-0000-4000-8000-000000000004';
+const SUCCESSION = '/mdm/geography/successions/5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d';
+const MIRAFLORES = '/mdm/geography/places/90000000-0000-4000-8000-000000000004';
 
 type User = ReturnType<typeof renderMdm>['user'];
 
@@ -33,7 +33,7 @@ afterAll(() => {
 
 describe('sucesiones', () => {
   it('se llega desde Geografía y abre con las que esperan decisión', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia', role: OWNER });
+    const { user } = renderMdm({ path: '/mdm/geography', role: OWNER });
     await user.click(await screen.findByRole('link', { name: 'Sucesiones' }));
     expect(await screen.findByRole('link', { name: 'Fusión' })).toHaveAttribute('href', SUCCESSION);
   });
@@ -76,7 +76,7 @@ describe('sucesiones', () => {
   });
 
   it('proponer una fusión pide cuál queda y abre su ficha', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia/sucesiones', role: OWNER });
+    const { user } = renderMdm({ path: '/mdm/geography/successions', role: OWNER });
     await user.click(await screen.findByRole('button', { name: 'Proponer sucesión' }));
     const submit = await screen.findByRole('button', { name: 'Proponer' });
     await user.click(submit);
@@ -116,7 +116,7 @@ describe('nombres de un lugar', () => {
 
 describe('zonas postales', () => {
   it('se elige el país, se registra una y se le cambian los lugares', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia/zonas-postales', role: OWNER });
+    const { user } = renderMdm({ path: '/mdm/geography/postal-zones', role: OWNER });
     expect(await screen.findByText('Elige un país para ver sus zonas postales')).toBeInTheDocument();
     await screen.findByRole('option', { name: 'Perú' });
     await user.selectOptions(screen.getByRole('combobox', { name: 'País' }), 'PE');
@@ -134,7 +134,7 @@ describe('zonas postales', () => {
   });
 
   it('un código con otra forma dice por qué no se guarda', async () => {
-    const { user } = renderMdm({ path: '/mdm/geografia/zonas-postales?pais=PE', role: OWNER });
+    const { user } = renderMdm({ path: '/mdm/geography/postal-zones?country=PE', role: OWNER });
     await user.click(await screen.findByRole('button', { name: 'Registrar zona postal' }));
     await user.type(await screen.findByRole('textbox', { name: /Código postal/ }), 'ABC');
     await user.click(screen.getByRole('button', { name: 'Guardar' }));

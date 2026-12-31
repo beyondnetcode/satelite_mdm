@@ -28,8 +28,8 @@ async function open(path: string, count: RegExp, options: MdmRenderOptions = {})
   return rendered;
 }
 
-const openClasses = (options: MdmRenderOptions = {}) => open('/mdm/clases-imo/categorias', /^\d+ categorías?$/, options);
-const openDivisions = (options: MdmRenderOptions = {}, query = '') => open(`/mdm/clases-imo/imo${query}`, /^\d+ IMO$/, options);
+const openClasses = (options: MdmRenderOptions = {}) => open('/mdm/dangerous-goods/classes', /^\d+ categorías?$/, options);
+const openDivisions = (options: MdmRenderOptions = {}, query = '') => open(`/mdm/dangerous-goods/divisions${query}`, /^\d+ IMO$/, options);
 
 function rowOf(code: string, name: RegExp): HTMLElement {
   const row = within(screen.getByRole('table', { name }))
@@ -56,8 +56,8 @@ async function templateOf(store: MdmMockStore, name = 'clases-imo.xlsx'): Promis
 }
 
 describe('«Clases IMO»: pestañas, cabecera e indicadores', () => {
-  it('/mdm/clases-imo lleva a «Categorías»; los indicadores cuentan la historia sembrada', async () => {
-    await open('/mdm/clases-imo', /^\d+ categorías$/);
+  it('/mdm/dangerous-goods lleva a «Categorías»; los indicadores cuentan la historia sembrada', async () => {
+    await open('/mdm/dangerous-goods', /^\d+ categorías$/);
     expect(screen.getByRole('tab', { name: 'Categorías' })).toHaveAttribute('aria-selected', 'true');
     const indicators = within(screen.getByRole('region', { name: 'Estado del catálogo' }));
     const value = (label: string) => indicators.getByText(label).nextElementSibling?.textContent ?? '';
@@ -70,7 +70,7 @@ describe('«Clases IMO»: pestañas, cabecera e indicadores', () => {
     const { user } = await openClasses({ role: OWNER });
     expect(within(screen.getByRole('table', { name: /^Categorías IMO,/ })).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'IMO activos', 'Estado', 'Acciones']);
     expect(screen.queryByRole('button', { name: 'Nueva categoría' })).not.toBeInTheDocument();
-    expect(within(classRow('2')).getByRole('link', { name: /^2\/3/ })).toHaveAttribute('href', '/mdm/clases-imo/imo?categoria=2');
+    expect(within(classRow('2')).getByRole('link', { name: /^2\/3/ })).toHaveAttribute('href', '/mdm/dangerous-goods/divisions?class=2');
     expect(within(classRow('2')).getByText('Activa')).toBeInTheDocument();
     expect(within(classRow('1')).getByText('Pendiente de validar')).toBeInTheDocument();
     expect(screen.getByText('9 categorías')).toBeInTheDocument();
@@ -82,7 +82,7 @@ describe('«Clases IMO»: pestañas, cabecera e indicadores', () => {
   });
 
   it('IMO: el chip de categoría filtra y va en la dirección; 4.3 activo y vencido sale como observado', async () => {
-    const { user } = await openDivisions({}, '?categoria=4');
+    const { user } = await openDivisions({}, '?class=4');
     expect(screen.getByText('3 IMO')).toBeInTheDocument();
     expect(within(screen.getByRole('table', { name: /^IMO,/ })).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Código', 'Nombre', 'Categoría', 'Descripción', 'Estado', 'Acciones']);
     expect(within(divisionRow('4.3')).getByText('Observado: venció el 31/10/2026')).toBeInTheDocument();
@@ -91,13 +91,13 @@ describe('«Clases IMO»: pestañas, cabecera e indicadores', () => {
     expect(await screen.findByText('20 IMO')).toBeInTheDocument();
   });
 
-  it('un ?categoria= que no es un dígito de 1 a 9 se ignora (frontera validada)', async () => {
-    await openDivisions({}, '?categoria=<script>');
+  it('un ?class= que no es un dígito de 1 a 9 se ignora (frontera validada)', async () => {
+    await openDivisions({}, '?class=<script>');
     expect(screen.getByText('20 IMO')).toBeInTheDocument();
   });
 
   it('si falla la carga de una pestaña, el error y «Reintentar» quedan en ella', async () => {
-    renderMdm({ path: '/mdm/clases-imo/imo', decorateGateway: (base) => overrideGateway(base, { listDangerousGoodsDivisions: () => Promise.reject(new Error('caída')) }) });
+    renderMdm({ path: '/mdm/dangerous-goods/divisions', decorateGateway: (base) => overrideGateway(base, { listDangerousGoodsDivisions: () => Promise.reject(new Error('caída')) }) });
     expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument();
   });
 });
@@ -126,7 +126,7 @@ describe('mantenimiento de categorías (DG-03 a DG-05)', () => {
     expect(within(dialog).getByText('Tiene 2 IMO activos: no se puede desactivar hasta desactivarlos.')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Desactivar' }));
     expect(await within(dialog).findByText('No se desactivó: la categoría tiene IMO activos.')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: /Ver sus IMO/ })).toHaveAttribute('href', '/mdm/clases-imo/imo?categoria=2');
+    expect(within(dialog).getByRole('link', { name: /Ver sus IMO/ })).toHaveAttribute('href', '/mdm/dangerous-goods/divisions?class=2');
     await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
 
     await openRowAction(user, 'Más acciones de la categoría Sustancias corrosivas', 'Desactivar');
@@ -181,7 +181,7 @@ describe('mantenimiento de IMO (DD-02 a DD-06)', () => {
   });
 
   it('activar un IMO con su categoría inactiva: el 409 lo dice con el nombre de la categoría', async () => {
-    const { user } = await openDivisions({ role: OWNER }, '?categoria=1');
+    const { user } = await openDivisions({ role: OWNER }, '?class=1');
     await openRowAction(user, 'Más acciones del IMO Explosivos con peligro de explosión en masa', 'Activar');
     const dialog = await screen.findByRole('dialog', { name: '¿Activar 1.1?' });
     await user.click(within(dialog).getByRole('button', { name: 'Activar' }));

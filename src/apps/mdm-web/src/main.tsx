@@ -10,7 +10,7 @@ import "./styles.css";
 recordarLanzador();
 
 // Cierre global sin restos (D-038 de SSM): bajo el gateway, MDM comparte origen con la suite; si se cierra la sesión en
-// otra pestaña, esta vuelve al acceso de la suite, y «Atrás» no revive una página de MDM desde la caché.
+// otra pestaña, esta vuelve al acceso de la suite (`/acceso`, dirección de satelite_ssm), y «Atrás» no revive una página de MDM desde la caché.
 if (GATEWAY_SESSION_ENABLED) watchSuiteSession("/acceso");
 
 const root = document.getElementById("raiz");

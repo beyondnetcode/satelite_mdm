@@ -17,7 +17,7 @@ describe('«hoy» del tenant (G-731)', () => {
     ['sin región elegida', undefined, '14/06/2026'],
     ['en Madrid', { countryCode: 'ES', timeZone: 'Europe/Madrid' }, '15/06/2026'],
   ])('%s, un alta propone el día de su zona', async (_, tenantRegion, day) => {
-    renderMdm({ path: '/mdm/socios-de-negocio/nuevo', ...(tenantRegion === undefined ? {} : { tenantRegion }) });
+    renderMdm({ path: '/mdm/business-partners/new', ...(tenantRegion === undefined ? {} : { tenantRegion }) });
     const [validFrom] = await screen.findAllByRole('textbox', { name: /Vigente desde/ });
     expect(validFrom).toHaveValue(day);
   });

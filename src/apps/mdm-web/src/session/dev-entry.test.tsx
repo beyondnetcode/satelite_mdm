@@ -9,7 +9,7 @@ import '../testing/preload-mdm.ts';
 describe('entrada directa de desarrollo (VITE_MDM_DEV_USER)', () => {
   beforeEach(() => {
     globalThis.sessionStorage.clear();
-    globalThis.history.replaceState(null, '', '/mdm/tipos-de-rol');
+    globalThis.history.replaceState(null, '', '/mdm/role-types');
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -20,7 +20,7 @@ describe('entrada directa de desarrollo (VITE_MDM_DEV_USER)', () => {
     vi.stubEnv('VITE_MDM_DEV_USER', 'jorge.paredes');
     render(<App />);
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de rol' }, { timeout: 5000 })).toBeInTheDocument();
-    expect(globalThis.location.pathname).toBe('/mdm/tipos-de-rol');
+    expect(globalThis.location.pathname).toBe('/mdm/role-types');
   });
 
   it('respeta la sesión que ya tenía la pestaña', async () => {
