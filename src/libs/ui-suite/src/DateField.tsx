@@ -97,7 +97,7 @@ function Calendar({ selected, initial, onChoose, label, min, docked = false }: C
         <IconButton aria-label={UI_TEXTS.date.previousMonth} onClick={() => setFocus(addMonths(focus, -1))}>
           <Icon name="navigate_before" />
         </IconButton>
-        <p aria-live="polite" className="text-title-small capitalize">
+        <p aria-live="polite" className="text-title-small first-letter:uppercase">
           {monthText(focus)}
         </p>
         <IconButton aria-label={UI_TEXTS.date.nextMonth} onClick={() => setFocus(addMonths(focus, 1))}>

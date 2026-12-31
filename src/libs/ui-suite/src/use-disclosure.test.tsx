@@ -59,6 +59,21 @@ describe('menú: gestión del foco (P-UX-08)', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('el Escape que cierra el panel queda anulado, para que no cierre también el diálogo que lo contiene (G-774)', async () => {
+    const user = userEvent.setup();
+    renderMenu();
+    // Se guardan al capturar y se leen al final: el panel detiene la propagación.
+    const events: KeyboardEvent[] = [];
+    const capture = (event: KeyboardEvent): void => void events.push(event);
+    window.addEventListener('keydown', capture, true);
+    await user.click(screen.getByRole('button', { name: 'Más acciones' }));
+    await user.keyboard('{Escape}');
+    await user.keyboard('{Escape}');
+    window.removeEventListener('keydown', capture, true);
+    // El segundo, con el panel ya cerrado, sigue siendo del diálogo.
+    expect(events.map((event) => event.defaultPrevented)).toEqual([true, false]);
+  });
+
   it('elegir un elemento cierra el menú y devuelve el foco al botón', async () => {
     const user = userEvent.setup();
     renderMenu();

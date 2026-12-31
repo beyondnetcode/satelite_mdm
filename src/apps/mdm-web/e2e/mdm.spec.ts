@@ -148,6 +148,30 @@ test.describe('tipos de rol (US-MDM-014, D-046)', () => {
   });
 });
 
+test.describe('Escape dentro de un diálogo (G-774)', () => {
+  for (const filled of [false, true]) {
+    test(`cierra solo el calendario, con la hoja ${filled ? 'rellena' : 'vacía'}`, async ({ page }) => {
+      await page.goto(`/mdm/socios-de-negocio/${ORG_ID}`);
+      await page.getByRole('tab', { name: 'Roles (2)' }).click();
+      await page.getByRole('button', { name: 'Asignar rol' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Asignar rol' });
+      const type = sheet.getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
+      if (filled) await type.selectOption({ label: 'Cliente' });
+      const opener = sheet.getByRole('button', { name: /^Elegir fecha de/ }).first();
+      await opener.click();
+      const previousMonth = page.getByRole('button', { name: 'Mes anterior' });
+      await expect(previousMonth).toBeVisible();
+
+      await page.keyboard.press('Escape');
+      await expect(previousMonth).toBeHidden();
+      await expect(opener).toBeFocused();
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByText('¿Descartar los cambios sin guardar?')).toHaveCount(0);
+      if (filled) await expect(type.locator('option:checked')).toHaveText('Cliente');
+    });
+  }
+});
+
 test.describe('sistemas externos (G-564)', () => {
   test.use({ session: { user: 'rosa.medina' } });
 
