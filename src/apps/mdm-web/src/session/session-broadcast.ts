@@ -68,7 +68,7 @@ export function reloadPagesRestoredFromCache(reload: () => void = () => globalTh
 }
 
 /** Lo que hace una pestaña de la suite cuando otra cierra la sesión: olvidar y volver al acceso. */
-export function watchSuiteSession(signInPath = '/acceso'): () => void {
+export function watchSuiteSession(signInPath = '/sign-in'): () => void {
   const stopChannel = onSignOutElsewhere(() => {
     forgetSessionState();
     globalThis.location.replace(signInPath);

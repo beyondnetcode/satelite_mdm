@@ -2,7 +2,7 @@ import type { SuiteTenantType } from '@mdm/app';
 import { scopesFromView } from '../session/gateway-session.ts';
 
 /** La pantalla «Tenants» de la Administración de la Suite, en el mismo origen que MDM (D-082). */
-export const SUITE_TENANTS_SCREEN = '/studio/plataforma/tenants';
+export const SUITE_TENANTS_SCREEN = '/studio/platform/tenants';
 export const SUITE_SESSION = '/auth/ssm/session';
 export const SUITE_MY_TENANT = '/api/ssm/v1/me/tenant';
 
