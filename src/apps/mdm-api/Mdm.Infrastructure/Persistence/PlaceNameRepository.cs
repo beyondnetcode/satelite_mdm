@@ -6,7 +6,7 @@ using Mdm.Domain.Geography.Names;
 using Mdm.Infrastructure.Messaging;
 using Mdm.Infrastructure.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
-using Unimar.Shells.Net.Ddd;
+using BeyondNetCode.Shell.Ddd;
 
 namespace Mdm.Infrastructure.Persistence;
 

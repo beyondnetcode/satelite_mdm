@@ -1,7 +1,7 @@
 using Mdm.Domain.Organization.Tenant;
 using Mdm.Domain.Organization.Tenant.Branch;
 using Mdm.Infrastructure.Persistence.Records;
-using Unimar.Shells.Net.Ddd.ValueObjects.Audit;
+using BeyondNetCode.Shell.Ddd.ValueObjects.Audit;
 using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 namespace Mdm.Infrastructure.Persistence;
@@ -119,7 +119,7 @@ internal static class TenantRecordMapper
         record.Id,
         record.TenantId,
         record.BranchId,
-        Unimar.Shells.Net.Ddd.DomainEnumeration.FromValue<BranchLifecycleEpisode>(record.EpisodeId)
+        BeyondNetCode.Shell.Ddd.DomainEnumeration.FromValue<BranchLifecycleEpisode>(record.EpisodeId)
             ?? throw new InvalidOperationException($"Episodio {record.EpisodeId} desconocido."),
         record.OccurredAt,
         record.ActorId,

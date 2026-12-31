@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.Imports.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Imports.DTOs;
@@ -83,6 +85,7 @@ internal static class CursorLists
 
 internal sealed class ListGeoImportsQueryHandler(IGeoImportReadStore store) : IQueryHandler<ListGeoImportsQuery, CursorPage<GeoImportDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CursorPage<GeoImportDto>>> Handle(ListGeoImportsQuery request, CancellationToken cancellationToken)
     {
         var status = GeographyLiterals.Find<ImportStatus>(request.Status);
@@ -118,6 +121,7 @@ internal sealed class ListGeoImportsQueryHandler(IGeoImportReadStore store) : IQ
 
 internal sealed class GetGeoImportQueryHandler(IGeoImportReadStore store) : IQueryHandler<GetGeoImportQuery, GeoImportDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeoImportDto>> Handle(GetGeoImportQuery request, CancellationToken cancellationToken)
     {
         var import = await store.GetAsync(request.Id, cancellationToken).ConfigureAwait(false);
@@ -127,6 +131,7 @@ internal sealed class GetGeoImportQueryHandler(IGeoImportReadStore store) : IQue
 
 internal sealed class ListImportDiffsQueryHandler(IGeoImportReadStore store) : IQueryHandler<ListImportDiffsQuery, CursorPage<ImportDiffDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CursorPage<ImportDiffDto>>> Handle(ListImportDiffsQuery request, CancellationToken cancellationToken)
     {
         if (Check(request) is { } error)

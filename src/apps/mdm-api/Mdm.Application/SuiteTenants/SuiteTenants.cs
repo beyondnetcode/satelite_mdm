@@ -1,7 +1,9 @@
 namespace Mdm.Application.SuiteTenants;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
 
@@ -67,6 +69,7 @@ internal sealed class ListSuiteTenantsQueryHandler(ISuiteTenantReadStore store) 
 
     private static readonly string[] Statuses = ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED", "DELETED"];
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<SuiteTenantPageDto>> Handle(ListSuiteTenantsQuery request, CancellationToken cancellationToken)
     {
         var fingerprint = OpaqueCursor.FingerprintOf(request with { Limit = null, Cursor = null });
@@ -97,6 +100,7 @@ internal sealed class ListSuiteTenantsQueryHandler(ISuiteTenantReadStore store) 
 
 internal sealed class GetSuiteTenantQueryHandler(ISuiteTenantReadStore store) : IQueryHandler<GetSuiteTenantQuery, SuiteTenantDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<SuiteTenantDto>> Handle(GetSuiteTenantQuery request, CancellationToken cancellationToken)
     {
         var tenant = await store.GetAsync(request.TenantId, cancellationToken).ConfigureAwait(false);

@@ -1,6 +1,5 @@
 using Doukast.Tenancy.Projection;
-using Mdm.Application;
-using Mdm.Infrastructure;
+using Mdm.Presentation.Bootstrapping;
 using Mdm.Presentation.Endpoints.Geography;
 using Mdm.Presentation.Endpoints.Health;
 using Mdm.Presentation.Endpoints.Locations;
@@ -13,18 +12,7 @@ using Mdm.Presentation.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Errores como application/problem+json (RFC 9457) en toda la API, incluidas las excepciones no
-// controladas y los 401/403/404 que genera el framework: todos llevan `type` y `code`.
-builder.Services.AddProblemDetails(options =>
-    options.CustomizeProblemDetails = context => ProblemDetailsDefaults.Apply(context.HttpContext, context.ProblemDetails));
-builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
-builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new Iso8601MillisecondsConverter()));
-
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddMdmAuthentication(builder.Environment);
-builder.AddMdmHttpHardening();
+builder.AddMdmApi();
 
 var app = builder.Build();
 

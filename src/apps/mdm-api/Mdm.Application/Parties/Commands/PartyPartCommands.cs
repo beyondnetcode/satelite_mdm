@@ -1,8 +1,10 @@
 namespace Mdm.Application.Parties.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using FluentValidation;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Parties;
@@ -102,6 +104,7 @@ internal sealed class SetPartyRoleActiveCommandValidator : AbstractValidator<Set
 
 internal sealed class AddPartyIdentifierCommandHandler(PartyWriter writer) : ICommandHandler<AddPartyIdentifierCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(AddPartyIdentifierCommand request, CancellationToken cancellationToken)
     {
         var data = new NewIdentifier(request.Identifier.ToKey(), request.Identifier.ValidFrom ?? writer.Today)
@@ -118,6 +121,7 @@ internal sealed class AddPartyIdentifierCommandHandler(PartyWriter writer) : ICo
 
 internal sealed class AssignPartyRoleCommandHandler(PartyWriter writer) : ICommandHandler<AssignPartyRoleCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(AssignPartyRoleCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.PartyRoleAssigned) { CompanyPartyId = request.Role.CompanyPartyId },
@@ -127,6 +131,7 @@ internal sealed class AssignPartyRoleCommandHandler(PartyWriter writer) : IComma
 
 internal sealed class ClassifyPartyCommandHandler(PartyWriter writer) : ICommandHandler<ClassifyPartyCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(ClassifyPartyCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.PartyClassified),
@@ -137,6 +142,7 @@ internal sealed class ClassifyPartyCommandHandler(PartyWriter writer) : ICommand
 
 internal sealed class SetPartyRoleActiveCommandHandler(PartyWriter writer) : ICommandHandler<SetPartyRoleActiveCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(SetPartyRoleActiveCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new PartyWrite(
@@ -152,6 +158,7 @@ internal sealed class SetPartyRoleActiveCommandHandler(PartyWriter writer) : ICo
 
 internal sealed class EndPartyPartCommandHandler(PartyWriter writer) : ICommandHandler<EndPartyPartCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(EndPartyPartCommand request, CancellationToken cancellationToken)
     {
         var (id, validTo) = (request.PartId, request.ValidTo ?? writer.Today);

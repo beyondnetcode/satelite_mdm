@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.PostalZones;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Geography.Imports.Abstractions;
@@ -109,6 +111,7 @@ internal sealed class ListPostalZonesQueryHandler(IPostalZoneReadStore store, Ti
 {
     private const int MinPrefix = 3;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CursorPage<PostalZoneDto>>> Handle(ListPostalZonesQuery request, CancellationToken cancellationToken)
     {
         var prefix = PostalZone.NormalizeCode(request.Code);
@@ -149,6 +152,7 @@ internal sealed class ListPostalZonesQueryHandler(IPostalZoneReadStore store, Ti
 
 internal sealed class GetPostalZoneQueryHandler(IPostalZoneReadStore store, TimeProvider clock) : IQueryHandler<GetPostalZoneQuery, PostalZoneDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PostalZoneDto>> Handle(GetPostalZoneQuery request, CancellationToken cancellationToken)
     {
         var zone = await store.GetAsync(request.Id, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
@@ -161,6 +165,7 @@ internal sealed class RegisterPostalZoneCommandHandler(IPostalZoneRepository zon
 {
     private const int MaxSourceVersion = 50;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(RegisterPostalZoneCommand request, CancellationToken cancellationToken)
     {
         var actor = writer.Actor();
@@ -241,6 +246,7 @@ internal sealed class PostalZoneWriter(IPostalZoneRepository zones, GeographyWri
 internal sealed class ReplacePostalZonePlacesCommandHandler(PostalZoneWriter writer, IPostalZoneRepository zones)
     : ICommandHandler<ReplacePostalZonePlacesCommand, GeographyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(ReplacePostalZonePlacesCommand request, CancellationToken cancellationToken) =>
         !PostalZone.AreValid(request.PlaceIds)
             ? GeographyWriter.Fail(PostalZoneErrors.PlacesInvalid)
@@ -253,6 +259,7 @@ internal sealed class ReplacePostalZonePlacesCommandHandler(PostalZoneWriter wri
 
 internal sealed class ExpirePostalZoneCommandHandler(PostalZoneWriter writer) : ICommandHandler<ExpirePostalZoneCommand, GeographyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<GeographyWritten>> Handle(ExpirePostalZoneCommand request, CancellationToken cancellationToken) =>
         GeographyWriter.CheckReason(request.Reason) is { } error
             ? GeographyWriter.Fail(error)

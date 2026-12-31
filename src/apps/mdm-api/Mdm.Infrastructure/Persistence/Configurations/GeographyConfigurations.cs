@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Mdm.Domain.Geography;
 using Mdm.Infrastructure.Persistence.Records;
-using Unimar.Shells.Net.Ddd;
+using BeyondNetCode.Shell.Ddd;
 
 namespace Mdm.Infrastructure.Persistence.Configurations;
 

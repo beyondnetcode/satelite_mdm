@@ -87,6 +87,6 @@ public sealed class ValueObjectsTest
         DomainGuards.NormalizeOptionalText(" motivo ").Should().Be("motivo");
     }
 
-    private static string? PrimerError(IReadOnlyList<Unimar.Shells.Net.Ddd.Rules.BrokenRule> reglas) =>
+    private static string? PrimerError(IReadOnlyList<BeyondNetCode.Shell.Ddd.Rules.BrokenRule> reglas) =>
         reglas.Count == 0 ? null : reglas[0].Message;
 }

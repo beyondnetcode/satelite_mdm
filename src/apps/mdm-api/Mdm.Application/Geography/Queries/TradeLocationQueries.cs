@@ -1,8 +1,10 @@
 namespace Mdm.Application.Geography.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using System.Text.RegularExpressions;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
@@ -61,6 +63,7 @@ internal sealed partial class SearchTradeLocationsQueryHandler(ITradeLocationRea
     [GeneratedRegex("^[A-Z]{2}[A-Z2-9]{0,3}$", RegexOptions.None, matchTimeoutMilliseconds: 100)]
     private static partial Regex CodePrefix();
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CursorPage<PlaceSummaryDto>>> Handle(SearchTradeLocationsQuery request, CancellationToken cancellationToken)
     {
         if ((CheckText(request) ?? CheckLiterals(request) ?? CheckLimits(request)) is { } error)
@@ -121,6 +124,7 @@ internal sealed partial class SearchTradeLocationsQueryHandler(ITradeLocationRea
 
 internal sealed class GetTradeLocationQueryHandler(IPlaceReadStore places, TimeProvider clock) : IQueryHandler<GetTradeLocationQuery, PlaceDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlaceDto>> Handle(GetTradeLocationQuery request, CancellationToken cancellationToken)
     {
         var place = await places.GetAsync(new PlaceLookup(request.Id, BusinessClock.Today(clock), Full: false), cancellationToken).ConfigureAwait(false);
@@ -136,6 +140,7 @@ internal sealed class GetTradeLocationQueryHandler(IPlaceReadStore places, TimeP
 internal sealed class GetTradeLocationByCodeQueryHandler(ITradeLocationReadStore store, IPlaceReadStore places, TimeProvider clock)
     : IQueryHandler<GetTradeLocationByCodeQuery, PlaceDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlaceDto>> Handle(GetTradeLocationByCodeQuery request, CancellationToken cancellationToken)
     {
         var id = await store.FindByCodeAsync(GeographyText.NormalizeCode(request.UnLocode), cancellationToken).ConfigureAwait(false);

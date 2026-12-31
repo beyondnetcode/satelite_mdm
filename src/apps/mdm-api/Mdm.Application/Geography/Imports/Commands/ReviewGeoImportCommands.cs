@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.Imports.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Imports.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
@@ -80,6 +82,7 @@ internal sealed class DecideImportDiffsCommandHandler(GeoImportReviewer reviewer
 {
     private const int MaxDecisions = 500;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<ImportAcceptedDto>> Handle(DecideImportDiffsCommand request, CancellationToken cancellationToken)
     {
         if (request.Decisions.Count is 0 or > MaxDecisions)
@@ -110,6 +113,7 @@ internal sealed class DecideImportDiffsCommandHandler(GeoImportReviewer reviewer
 internal sealed class ApproveGeoImportCommandHandler(GeoImportReviewer reviewer, IGeoImportRepository imports)
     : ICommandHandler<ApproveGeoImportCommand, ImportAcceptedDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<ImportAcceptedDto>> Handle(ApproveGeoImportCommand request, CancellationToken cancellationToken)
     {
         var reason = GeoImportReviewer.Clean(request.Reason);
@@ -129,6 +133,7 @@ internal sealed class ApproveGeoImportCommandHandler(GeoImportReviewer reviewer,
 
 internal sealed class RejectGeoImportCommandHandler(GeoImportReviewer reviewer) : ICommandHandler<RejectGeoImportCommand, ImportAcceptedDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<ImportAcceptedDto>> Handle(RejectGeoImportCommand request, CancellationToken cancellationToken)
     {
         var reason = GeoImportReviewer.Clean(request.Reason);

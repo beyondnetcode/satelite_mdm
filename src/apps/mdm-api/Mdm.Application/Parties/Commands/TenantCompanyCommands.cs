@@ -1,8 +1,10 @@
 namespace Mdm.Application.Parties.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using FluentValidation;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Application.Organization;
 using Mdm.Application.Organization.Abstractions;
@@ -49,6 +51,7 @@ internal sealed class LinkTenantCompanyCommandHandler(
 #pragma warning restore S107
     : ICommandHandler<LinkTenantCompanyCommand, TenantCompanyLinked>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<TenantCompanyLinked>> Handle(LinkTenantCompanyCommand request, CancellationToken cancellationToken)
     {
         var actor = audit.Actor();
@@ -102,6 +105,7 @@ internal sealed class LinkTenantCompanyCommandHandler(
 internal sealed class UnlinkTenantCompanyCommandHandler(ITenantCompanyRepository companies, IUnitOfWork unitOfWork, RequestAudit audit)
     : ICommandHandler<UnlinkTenantCompanyCommand>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result> Handle(UnlinkTenantCompanyCommand request, CancellationToken cancellationToken)
     {
         var actor = audit.Actor();

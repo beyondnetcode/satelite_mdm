@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.Successions;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Geography;
@@ -51,6 +53,7 @@ public static class SuccessionListErrors
 
 internal sealed class ListSuccessionsQueryHandler(ISuccessionReadStore store) : IQueryHandler<ListSuccessionsQuery, CursorPage<SuccessionSummaryDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<CursorPage<SuccessionSummaryDto>>> Handle(ListSuccessionsQuery request, CancellationToken cancellationToken)
     {
         var filter = new SuccessionFilter
@@ -108,6 +111,7 @@ internal sealed class ListSuccessionsQueryHandler(ISuccessionReadStore store) : 
 
 internal sealed class GetSuccessionQueryHandler(ISuccessionReadStore store) : IQueryHandler<GetSuccessionQuery, SuccessionDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<SuccessionDto>> Handle(GetSuccessionQuery request, CancellationToken cancellationToken)
     {
         var succession = await store.GetAsync(request.Id, cancellationToken).ConfigureAwait(false);
@@ -117,6 +121,7 @@ internal sealed class GetSuccessionQueryHandler(ISuccessionReadStore store) : IQ
 
 internal sealed class ListAffectedAddressesQueryHandler(ISuccessionReadStore store) : IQueryHandler<ListAffectedAddressesQuery, CursorPage<AffectedAddressDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<CursorPage<AffectedAddressDto>>> Handle(ListAffectedAddressesQuery request, CancellationToken cancellationToken) =>
         AffectedAddresses.ReadAsync(store, request, cancellationToken);
 }

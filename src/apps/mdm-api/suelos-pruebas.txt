@@ -12,14 +12,15 @@
 # 2026-12-29: suben cuatro por la empresa del tenant (D-080), con el total medido con Docker.
 # 2026-12-29: suben dos por la lectura de los tenants de la suite (D-082), con el total medido con Docker.
 # 2026-12-30: Presentation.IntegrationTest sube a 431 con el idioma de los errores (D-086), con el total medido con Docker.
+# 2026-12-30: suben tres por los aspectos y el arranque por bloques (D-087), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 253
+Mdm.Domain.Test 254
 Mdm.Application.Test 441
-Mdm.Infrastructure.Test 110
+Mdm.Infrastructure.Test 112
 Mdm.Infrastructure.IntegrationTest 88
-Mdm.Presentation.IntegrationTest 431
+Mdm.Presentation.IntegrationTest 434

@@ -1,8 +1,10 @@
 namespace Mdm.Application.Parties.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using FluentValidation;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
@@ -74,6 +76,7 @@ internal static class PartyNameLimits
 
 internal sealed class RegisterPartyCommandHandler(PartyWriter writer) : ICommandHandler<RegisterPartyCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(RegisterPartyCommand request, CancellationToken cancellationToken) =>
         writer.RegisterAsync(
             today => new NewParty(
@@ -87,6 +90,7 @@ internal sealed class RegisterPartyCommandHandler(PartyWriter writer) : ICommand
 
 internal sealed class RenamePartyCommandHandler(PartyWriter writer) : ICommandHandler<RenamePartyCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(RenamePartyCommand request, CancellationToken cancellationToken) =>
         writer.WriteAsync(
             new PartyWrite(request.PartyId, request.ExpectedVersion, AuditActions.PartyRenamed),
@@ -96,6 +100,7 @@ internal sealed class RenamePartyCommandHandler(PartyWriter writer) : ICommandHa
 
 internal sealed class ChangePartyStatusCommandHandler(PartyWriter writer) : ICommandHandler<ChangePartyStatusCommand, PartyWritten>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public Task<Result<PartyWritten>> Handle(ChangePartyStatusCommand request, CancellationToken cancellationToken)
     {
         (string Action, Func<Party, PartyOperation, Result> Change) step = request.Transition switch

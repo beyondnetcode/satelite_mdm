@@ -1,7 +1,9 @@
 namespace Mdm.Application.Geography.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Parties.Queries;
@@ -82,6 +84,7 @@ internal sealed class ListPlacesQueryHandler(IPlaceReadStore store, TimeProvider
 {
     private const int DefaultLimit = 50;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PlacePageDto>> Handle(ListPlacesQuery request, CancellationToken cancellationToken)
     {
         if (PlaceListRules.Check(request) is { } error)

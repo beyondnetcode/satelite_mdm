@@ -1,7 +1,9 @@
 namespace Mdm.Application.Parties.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Common;
 using Mdm.Application.Abstractions.Messaging;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.DTOs;
 using Mdm.Domain.Kernel;
@@ -24,6 +26,7 @@ public sealed record ListEstablishmentKindsQuery(bool IncludeInactive) : IQuery<
 
 internal sealed class GetPartyQueryHandler(IPartyReadStore store, TimeProvider clock) : IQueryHandler<GetPartyQuery, PartyDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<PartyDto>> Handle(GetPartyQuery request, CancellationToken cancellationToken)
     {
         var party = await store.GetAsync(request.PartyId, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
@@ -34,6 +37,7 @@ internal sealed class GetPartyQueryHandler(IPartyReadStore store, TimeProvider c
 internal sealed class ListIdentifierSchemesQueryHandler(IPartyReadStore store)
     : IQueryHandler<ListIdentifierSchemesQuery, IReadOnlyList<IdentifierSchemeDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<IdentifierSchemeDto>>> Handle(ListIdentifierSchemesQuery request, CancellationToken cancellationToken)
     {
         var all = await store.ListIdentifierSchemesAsync(cancellationToken).ConfigureAwait(false);
@@ -46,6 +50,7 @@ internal sealed class ListIdentifierSchemesQueryHandler(IPartyReadStore store)
 
 internal sealed class ListPartyRoleTypesQueryHandler(IPartyReadStore store) : IQueryHandler<ListPartyRoleTypesQuery, IReadOnlyList<PartyRoleTypeDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<PartyRoleTypeDto>>> Handle(ListPartyRoleTypesQuery request, CancellationToken cancellationToken)
     {
         var all = await store.ListRoleTypesAsync(cancellationToken).ConfigureAwait(false);
@@ -57,6 +62,7 @@ internal sealed class ListPartyRoleTypesQueryHandler(IPartyReadStore store) : IQ
 internal sealed class ListClassificationSchemesQueryHandler(IPartyReadStore store)
     : IQueryHandler<ListClassificationSchemesQuery, IReadOnlyList<ClassificationSchemeDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<ClassificationSchemeDto>>> Handle(ListClassificationSchemesQuery request, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<ClassificationSchemeDto>>.Success(await store.ListClassificationSchemesAsync(cancellationToken).ConfigureAwait(false));
 }
@@ -64,6 +70,7 @@ internal sealed class ListClassificationSchemesQueryHandler(IPartyReadStore stor
 internal sealed class ListEstablishmentKindsQueryHandler(IPartyReadStore store)
     : IQueryHandler<ListEstablishmentKindsQuery, IReadOnlyList<EstablishmentKindDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<EstablishmentKindDto>>> Handle(ListEstablishmentKindsQuery request, CancellationToken cancellationToken)
     {
         var all = await store.ListEstablishmentKindsAsync(cancellationToken).ConfigureAwait(false);

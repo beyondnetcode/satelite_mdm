@@ -4,7 +4,7 @@ using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Organization.Tenant;
 using Mdm.Infrastructure.Persistence.Records;
 using AppUnitOfWork = Mdm.Application.Organization.Abstractions.IUnitOfWork;
-using ShellsUnitOfWork = Unimar.Shells.Net.Ddd.Interfaces.IUnitOfWork;
+using ShellsUnitOfWork = BeyondNetCode.Shell.Ddd.Interfaces.IUnitOfWork;
 using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 namespace Mdm.Infrastructure.Persistence;

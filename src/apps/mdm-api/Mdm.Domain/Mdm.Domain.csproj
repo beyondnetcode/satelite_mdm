@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="Unimar.Shells.Net.Ddd" />
-    <PackageReference Include="Unimar.Shells.Net.Ddd.ValueObjects" />
+    <PackageReference Include="BeyondNetCode.Shell.Ddd" />
+    <PackageReference Include="BeyondNetCode.Shell.Ddd.ValueObjects" />
   </ItemGroup>
 
   <ItemGroup>

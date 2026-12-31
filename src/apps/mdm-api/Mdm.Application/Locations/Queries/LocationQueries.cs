@@ -1,7 +1,9 @@
 namespace Mdm.Application.Locations.Queries;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Locations.Abstractions;
 using Mdm.Application.Locations.DTOs;
 using Mdm.Application.Parties;
@@ -49,6 +51,7 @@ public sealed record ListLocationsQuery : IQuery<LocationPageDto>
 
 internal sealed class GetLocationQueryHandler(ILocationReadStore store, TimeProvider clock) : IQueryHandler<GetLocationQuery, LocationDto>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<LocationDto>> Handle(GetLocationQuery request, CancellationToken cancellationToken)
     {
         var location = await store.GetAsync(request.LocationId, BusinessClock.Today(clock), cancellationToken).ConfigureAwait(false);
@@ -58,6 +61,7 @@ internal sealed class GetLocationQueryHandler(ILocationReadStore store, TimeProv
 
 internal sealed class ListLocationUsesQueryHandler(ILocationReadStore store) : IQueryHandler<ListLocationUsesQuery, IReadOnlyList<LocationUseDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<LocationUseDto>>> Handle(ListLocationUsesQuery request, CancellationToken cancellationToken)
     {
         var uses = await store.ListUsesAsync(request.LocationId, cancellationToken).ConfigureAwait(false);
@@ -68,6 +72,7 @@ internal sealed class ListLocationUsesQueryHandler(ILocationReadStore store) : I
 internal sealed class FindSimilarLocationsQueryHandler(ILocationReadStore store, TimeProvider clock)
     : IQueryHandler<FindSimilarLocationsQuery, IReadOnlyList<LocationCandidateDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<LocationCandidateDto>>> Handle(FindSimilarLocationsQuery request, CancellationToken cancellationToken)
     {
         var error = Check(request.Likeness);
@@ -93,6 +98,7 @@ internal sealed class FindSimilarLocationsQueryHandler(ILocationReadStore store,
 
 internal sealed class ListLocationTypesQueryHandler(ILocationReadStore store) : IQueryHandler<ListLocationTypesQuery, IReadOnlyList<LocationTypeDto>>
 {
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<LocationTypeDto>>> Handle(ListLocationTypesQuery request, CancellationToken cancellationToken)
     {
         var all = await store.ListTypesAsync(cancellationToken).ConfigureAwait(false);
@@ -106,6 +112,7 @@ internal sealed class ListLocationsQueryHandler(ILocationReadStore store, TimePr
     private const int MaxLimit = 200;
     private const int SearchMaxLength = 200;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<LocationPageDto>> Handle(ListLocationsQuery request, CancellationToken cancellationToken)
     {
         var error = CheckValues(request) ?? CheckLimits(request);

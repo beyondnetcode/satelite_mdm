@@ -1,8 +1,10 @@
 namespace Mdm.Application.Geography.Imports.Commands;
 
+using BeyondNetCode.Shell.Aop.Aspects;
 using System.Security.Cryptography;
 using Mdm.Application.Abstractions.Messaging;
 using Mdm.Application.Common;
+using Mdm.Application.Common.Aop;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Imports.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
@@ -27,6 +29,7 @@ internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports
     private const int MaxSourceVersion = 50;
     private const int MaxFileName = 260;
 
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<ImportAcceptedDto>> Handle(UploadGeoImportCommand request, CancellationToken cancellationToken)
     {
         var actor = audit.Actor();
