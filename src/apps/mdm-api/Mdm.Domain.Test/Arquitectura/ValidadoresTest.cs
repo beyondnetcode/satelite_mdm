@@ -8,22 +8,25 @@ using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
+using TenantAggregate = Mdm.Domain.Organization.Tenant.Tenant;
 
 namespace Mdm.Domain.Test.Arquitectura;
 
 /// <summary>
-/// D-088 y D-089: en los contextos ya migrados, toda raíz hereda de la shell, la que nace en el dominio tiene su validador y todos viven en
-/// <c>Validators/</c>. <c>PlaceNames</c> y <c>GeoImport</c> no nacen en el dominio: solo comprueban lo que les llega.
+/// D-088 a D-090: en los contextos ya migrados, toda raíz hereda de la shell, la que nace en el dominio tiene su validador y todos viven en
+/// <c>Validators/</c>. <c>PlaceNames</c> y <c>GeoImport</c> no nacen en el dominio: solo comprueban lo que les llega. <c>CountrySettings</c> no cruza datos: le bastan los
+/// validadores de sus objetos de valor.
 /// </summary>
 public sealed class ValidadoresTest
 {
-    private static readonly string[] Migrated = ["Locations", "Parties", "Geography"];
+    private static readonly string[] Migrated = ["Locations", "Parties", "Geography", "Organization", "Regional"];
 
     [Theory]
     [InlineData(typeof(Location))]
     [InlineData(typeof(Party))]
     [InlineData(typeof(TenantCompany))]
     [InlineData(typeof(PostalZone))]
+    [InlineData(typeof(TenantAggregate))]
     [InlineData(typeof(Succession))]
     public void Toda_entidad_migrada_tiene_su_validador(Type entity) =>
         entity.GetMethod(nameof(Location.AddValidators), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly).Should().NotBeNull();

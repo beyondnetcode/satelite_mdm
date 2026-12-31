@@ -29,5 +29,13 @@ public sealed class CountryCode : StringValueObject
 
     /// <summary>El país con ese código exacto, o <c>null</c> si ISO 3166-1 no lo asigna.</summary>
     public static CountryCode? Find(string? value) =>
-        value is not null && Assigned.Contains(value) ? new CountryCode(value) : null;
+        value is not null && IsAssigned(value) ? new CountryCode(value) : null;
+
+    public override void AddValidators()
+    {
+        base.AddValidators();
+        ValidatorRules.Add(new CountryCodeValidator(this));
+    }
+
+    internal static bool IsAssigned(string value) => Assigned.Contains(value);
 }

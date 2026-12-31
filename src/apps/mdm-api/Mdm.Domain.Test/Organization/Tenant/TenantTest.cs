@@ -82,6 +82,16 @@ public sealed class TenantTest
         };
     }
 
+    /// <summary>Lo que el contrato responde con 400 sale antes que una regla de negocio.</summary>
+    [Fact]
+    public void Un_dato_mal_escrito_sale_antes_que_la_matriz_invalida()
+    {
+        var id = TenantId.Create();
+        var data = TenantMother.NewTenantData() with { Id = id, ParentTenantId = id, Name = Name.Create(" ") };
+
+        TenantAggregate.Create(data, Actor).Error.Should().Be(DomainErrors.Validation.NameRequired);
+    }
+
     [Fact]
     public void Create_sin_datos_es_un_error_de_programacion()
     {

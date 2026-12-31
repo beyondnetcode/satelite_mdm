@@ -34,9 +34,12 @@ public sealed class CountrySettings : AggregateRoot<CountrySettings, CountrySett
     {
         ArgumentNullException.ThrowIfNull(countryCode);
         ArgumentNullException.ThrowIfNull(settings);
+        if (createdBy.FirstErrorCode() is { } actorError)
+        {
+            return Result<CountrySettings>.Failure(actorError);
+        }
+
         var region = new CountrySettings(CountrySettingsProps.New(countryCode, settings, createdBy), version: 0);
-        region.BrokenRules.AddBrokenRulesOf(countryCode);
-        region.BrokenRules.AddBrokenRulesOf(createdBy);
         if (!region.IsValid())
         {
             return Result<CountrySettings>.Failure(region.BrokenRules.FirstErrorCode());
@@ -64,11 +67,9 @@ public sealed class CountrySettings : AggregateRoot<CountrySettings, CountrySett
     public Result Change(RegionalSettings settings, ActorId updatedBy)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        BrokenRules.Clear();
-        BrokenRules.AddBrokenRulesOf(updatedBy);
-        if (BrokenRules.GetBrokenRules().Count > 0)
+        if (updatedBy.FirstErrorCode() is { } actorError)
         {
-            return Result.Failure(BrokenRules.FirstErrorCode());
+            return Result.Failure(actorError);
         }
 
         SetProps(Props.WithSettings(settings));

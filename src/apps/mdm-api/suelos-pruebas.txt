@@ -15,13 +15,14 @@
 # 2026-12-30: suben tres por los aspectos y el arranque por bloques (D-087), con el total medido con Docker.
 # 2026-12-30: Domain.Test sube a 284 por la forma de Location y Party en el dominio (D-088).
 # 2026-12-30: Domain.Test sube a 316 por los agregados de Geografía y la empresa del tenant (D-089).
+# 2026-12-30: Domain.Test sube a 319 por los validadores de Tenant y de la configuración regional (D-090).
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 316
+Mdm.Domain.Test 319
 Mdm.Application.Test 441
 Mdm.Infrastructure.Test 112
 Mdm.Infrastructure.IntegrationTest 88

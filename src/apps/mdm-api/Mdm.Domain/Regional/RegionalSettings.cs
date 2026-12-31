@@ -1,5 +1,3 @@
-using System.Text.RegularExpressions;
-
 namespace Mdm.Domain.Regional;
 
 /// <summary>Lo que se declara de un país, en los literales del contrato y sin validar.</summary>
@@ -16,7 +14,7 @@ public sealed record RegionalSettingsInput(
 /// BCP 47, sistema de medidas, primer día de la semana y reloj. Solo se obtiene con <see cref="Create"/>, así que quien
 /// la recibe no la vuelve a comprobar. Que la moneda exista en el catálogo lo comprueba la aplicación.
 /// </summary>
-public sealed partial class RegionalSettings
+public sealed class RegionalSettings : ValueObject<RegionalSettingsInput>
 {
     public const int MaxCurrencies = 10;
     public const int MaxTimeZones = 40;
@@ -27,31 +25,25 @@ public sealed partial class RegionalSettings
     private const int Saturday = 6;
     private const int Sunday = 7;
 
-    private RegionalSettings(
-        (IReadOnlyList<string> Currencies, IReadOnlyList<string> TimeZones) lists,
-        string formatLocale,
-        (MeasurementSystem Measurement, int WeekStart, ClockCycle Clock) habits)
+    private RegionalSettings(RegionalSettingsInput value) : base(value)
     {
-        CurrencyCodes = lists.Currencies;
-        TimeZones = lists.TimeZones;
-        FormatLocale = formatLocale;
-        MeasurementSystem = habits.Measurement;
-        WeekStart = habits.WeekStart;
-        ClockCycle = habits.Clock;
+        // Nulos solo si el valor no es válido, y ese no sale de Create.
+        MeasurementSystem = ByName<MeasurementSystem>(value.MeasurementSystem)!;
+        ClockCycle = ByName<ClockCycle>(value.ClockCycle)!;
     }
 
     /// <summary>Monedas en uso, sin repetir; la primera es la principal.</summary>
-    public IReadOnlyList<string> CurrencyCodes { get; }
+    public IReadOnlyList<string> CurrencyCodes => GetValue().CurrencyCodes;
 
     /// <summary>Zonas de la base IANA, sin repetir; la primera es la que se propone.</summary>
-    public IReadOnlyList<string> TimeZones { get; }
+    public IReadOnlyList<string> TimeZones => GetValue().TimeZones;
 
-    public string FormatLocale { get; }
+    public string FormatLocale => GetValue().FormatLocale;
 
     public MeasurementSystem MeasurementSystem { get; }
 
     /// <summary>ISO 8601: 1 lunes, 6 sábado, 7 domingo.</summary>
-    public int WeekStart { get; }
+    public int WeekStart => GetValue().WeekStart;
 
     public ClockCycle ClockCycle { get; }
 
@@ -61,85 +53,38 @@ public sealed partial class RegionalSettings
     public static Result<RegionalSettings> Create(RegionalSettingsInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        var zones = input.TimeZones.Select(CanonicalZone).ToList();
-        var measurement = ByName<MeasurementSystem>(input.MeasurementSystem);
-        var clock = ByName<ClockCycle>(input.ClockCycle);
-
-        var error = CurrencyError(input.CurrencyCodes) ?? TimeZoneError(zones) ?? HabitError(input, measurement, clock);
-        return error is null
-            ? Result<RegionalSettings>.Success(new RegionalSettings(
-                ([.. input.CurrencyCodes], [.. zones.OfType<string>()]),
-                input.FormatLocale,
-                (measurement!, input.WeekStart, clock!)))
-            : Result<RegionalSettings>.Failure(error);
+        var settings = new RegionalSettings(input with
+        {
+            CurrencyCodes = [.. input.CurrencyCodes],
+            TimeZones = [.. input.TimeZones.Select(z => CanonicalZone(z) ?? z)],
+        });
+        return settings.FirstErrorCode() is { } error ? Result<RegionalSettings>.Failure(error) : Result<RegionalSettings>.Success(settings);
     }
 
-    private static string? CurrencyError(IReadOnlyList<string> codes)
+    public override void AddValidators()
     {
-        if (codes.Count == 0)
-        {
-            return DomainErrors.Validation.CurrenciesRequired;
-        }
-
-        var valid = codes.Count <= MaxCurrencies && AreUnique(codes) && codes.All(c => c is not null && CurrencyCode().IsMatch(c));
-        return valid ? null : DomainErrors.Validation.UnknownCurrency;
+        base.AddValidators();
+        ValidatorRules.Add(new RegionalSettingsValidator(this));
     }
 
-    private static string? TimeZoneError(IReadOnlyList<string?> zones)
+    protected override IEnumerable<object> GetEqualityComponents()
     {
-        if (zones.Count == 0)
-        {
-            return DomainErrors.Validation.TimeZonesRequired;
-        }
-
-        var valid = zones.Count <= MaxTimeZones && !zones.Contains(null) && AreUnique(zones);
-        return valid ? null : DomainErrors.Validation.UnknownTimeZone;
-    }
-
-    private static string? HabitError(RegionalSettingsInput input, MeasurementSystem? measurement, ClockCycle? clock)
-    {
-        if (input.FormatLocale is not { Length: > 0 and <= LocaleMaxLength } || !LocaleTag().IsMatch(input.FormatLocale))
-        {
-            return DomainErrors.Validation.UnknownLocale;
-        }
-
-        if (measurement is null)
-        {
-            return DomainErrors.Validation.MeasurementSystemInvalid;
-        }
-
-        if (!WeekStarts.Contains(input.WeekStart))
-        {
-            return DomainErrors.Validation.WeekStartInvalid;
-        }
-
-        return clock is null ? DomainErrors.Validation.ClockCycleInvalid : null;
+        var value = GetValue();
+        return [string.Join(',', value.CurrencyCodes), string.Join(',', value.TimeZones), value.FormatLocale, value.MeasurementSystem, value.WeekStart, value.ClockCycle];
     }
 
     /// <summary>
     /// La zona tal como la escribe la base IANA, o <c>null</c> si no existe. .NET también acepta los nombres de Windows
     /// («Eastern Standard Time»); esos no son de la base y se rechazan.
     /// </summary>
-    private static string? CanonicalZone(string? zone) =>
+    internal static string? CanonicalZone(string? zone) =>
         zone is { Length: > 0 and <= TimeZoneMaxLength }
         && TimeZoneInfo.TryFindSystemTimeZoneById(zone, out var found)
         && found.HasIanaId
             ? found.Id
             : null;
 
-    private static T? ByName<T>(string? name)
+    internal static T? ByName<T>(string? name)
         where T : DomainEnumeration =>
         DomainEnumeration.GetAll<T>().FirstOrDefault(e => string.Equals(e.Name, name, StringComparison.Ordinal));
-
-    private static bool AreUnique(IReadOnlyList<string?> values) => values.Distinct(StringComparer.Ordinal).Count() == values.Count;
-
-    [GeneratedRegex("^[A-Z]{3}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 100)]
-    private static partial Regex CurrencyCode();
-
-    /// <summary>Etiqueta BCP 47 (RFC 5646 §2.1) bien formada: idioma, escritura, región, variantes y extensiones.</summary>
-    [GeneratedRegex(
-        "^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(-[A-WY-Za-wy-z0-9](-[A-Za-z0-9]{2,8})+)*\\z",
-        RegexOptions.CultureInvariant,
-        matchTimeoutMilliseconds: 100)]
-    private static partial Regex LocaleTag();
 }
