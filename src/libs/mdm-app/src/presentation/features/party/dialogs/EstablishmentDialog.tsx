@@ -7,6 +7,7 @@ import { attemptWrite, useLoadedVersion } from '../../../../application/party-wr
 import { useAddressFormat, useLadder } from '../../../../application/place-ladder.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
 import { useMdmSession } from '../../../../application/session-context.ts';
+import { siteLocationQueries } from '../../../../application/site-location-queries.ts';
 import { useTenantCountry } from '../../../../application/tenant-region.ts';
 import {
   ESTABLISHMENT_DRAFT_FIELDS,
@@ -14,6 +15,7 @@ import {
   emptyEstablishmentDraft,
   establishmentRulesFor,
   findActivePrincipal,
+  hasTaxEstablishmentCode,
   countryPatch,
   isEstablishmentDraftDirty,
   isFormatRequired,
@@ -23,6 +25,7 @@ import {
   validateEstablishmentDraft,
   type EstablishmentDraft,
   type EstablishmentDraftField,
+  type SiteRecord,
 } from '../../../../domain/establishment-form.ts';
 import { placeSelectionOf } from '../../../../domain/location-form.ts';
 import { organizationCountryOf } from '../../../../domain/party-policy.ts';
@@ -90,6 +93,26 @@ function useCountryAddress(country: string) {
   };
 }
 
+/**
+ * Anexo SUNAT del borrador (D-100): si se muestra y el borrador que se valida y se envía. Lo escrito antes de pasar a un
+ * país sin anexo no viaja; si se vuelve a Perú, sigue ahí. El país es el de la dirección o el del sitio registrado.
+ */
+function useTaxCode(draft: EstablishmentDraft, initial: EstablishmentDraft) {
+  const gateway = useMdmGateway();
+  const { role } = useMdmSession();
+  const [saved, setSaved] = useState(initial.taxEstablishmentCode);
+  const site = useQuery({ ...siteLocationQueries.item(gateway, role, draft.locationId), enabled: draft.usesLocation && draft.locationId !== '' });
+  const country = (draft.usesLocation ? site.data?.countryCode : undefined) ?? draft.countryCode;
+  const shown = hasTaxEstablishmentCode(country, saved);
+  return { shown, setSaved, effective: shown ? draft : { ...draft, taxEstablishmentCode: '' } };
+}
+
+/** Aviso de que ya hay otro principal. Un inactivo marcado no choca hasta reactivarlo (`INV-PTY-09` cuenta los activos). */
+function principalWarningOf(draft: EstablishmentDraft, principal: SiteRecord | undefined, editing: SiteRecord | null): string | undefined {
+  const clashes = draft.isPrincipal && (editing === null || editing.isActive);
+  return clashes && principal !== undefined ? T.principalWarning(principal.code) : undefined;
+}
+
 interface OwnAddressProps {
   readonly owner: SiteOwner;
   readonly draft: EstablishmentDraft;
@@ -141,7 +164,7 @@ function OwnAddress({ owner, draft, errors, rules, address, country, suggestion,
 /**
  * D-MDM-05 «Abrir o editar establecimiento» (US-MDM-009; UX-MDM-001 §4.4 y §5.6; UI-MDM-001 §3.5): grupo
  * «Establecimiento» (código solo al abrir —después es inmutable—, tipo de C-03 con `isSupported`, nombre, anexo SUNAT
- * y «Principal», con aviso que nombra al principal actual) y grupo «Ubicación» con `autocomplete`: el país primero,
+ * en Perú (D-100) y «Principal», con aviso que nombra al principal actual) y grupo «Ubicación» con `autocomplete`: el país primero,
  * de solo lectura con «Cambiar país» (D-1056), y después la cascada y las líneas. `principal_exists` y el código
  * repetido se pintan en su campo.
  */
@@ -155,20 +178,19 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
     editing === null ? emptyEstablishmentDraft(owner.defaultCountryCode, owner.defaultPlace) : draftFromEstablishment(editing, ancestorIds, suggestion),
   );
   const [draft, setDraft] = useState(initial);
+  const taxCode = useTaxCode(draft, initial);
   const [errors, setErrors] = useState<Errors>({});
   const saved = useRef(false);
   // Solo los admitidos en la primera entrega (sin almacén, G-547); al editar, se conserva el tipo vigente aunque no lo sea.
   const options = kinds.filter((kind) => kind.isSupported || kind.code === editing?.kindCode).map((kind) => ({ id: kind.code, name: kind.name }));
   const principal = findActivePrincipal(owner.sites, editing?.id ?? null);
-  // Un inactivo marcado como principal no choca hasta reactivarlo (`INV-PTY-09` cuenta los activos).
-  const warnPrincipal = draft.isPrincipal && principal !== undefined && (editing === null || editing.isActive);
   const country = normalizeCountry(draft.countryCode);
   const address = useCountryAddress(country);
   const rules = establishmentRulesFor(owner.sites, editing, address);
   const retiredKindCode = retiredKindOf(editing, kinds);
 
   function localErrors(): Errors {
-    const issues = validateEstablishmentDraft(draft, rules);
+    const issues = validateEstablishmentDraft(taxCode.effective, rules);
     return Object.fromEntries(
       ESTABLISHMENT_DRAFT_FIELDS.flatMap((field) => {
         const issue = issues[field];
@@ -196,7 +218,7 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
     const found = localErrors();
     setErrors(found);
     if (Object.keys(found).length > 0) return { kind: 'invalid' };
-    const outcome = await attemptWrite(() => writeSite(owner, draft, { editing, version: loaded.version }));
+    const outcome = await attemptWrite(() => writeSite(owner, taxCode.effective, { editing, version: loaded.version }));
     if (outcome.kind === 'saved') {
       saved.current = true;
       await owner.afterWrite();
@@ -238,7 +260,9 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
     if (fresh === null) return;
     if (!keepDraft) {
       const current = editing === null ? undefined : fresh.sites.find((item) => item.id === editing.id);
-      setDraft(current === undefined ? initial : draftFromEstablishment(current, ancestorIds, suggestion));
+      const next = current === undefined ? initial : draftFromEstablishment(current, ancestorIds, suggestion);
+      setDraft(next);
+      taxCode.setSaved(next.taxEstablishmentCode);
     }
     submit.dismiss();
   }
@@ -310,14 +334,14 @@ function EstablishmentForm({ owner, onClose, mode, kinds, ancestorIds, suggestio
           {...(editing === null ? {} : { 'data-autofocus': '' })}
         />
         {text('name', T.establishmentName, { required: true, autoComplete: 'off' })}
-        {text('taxEstablishmentCode', T.taxCode, { inputMode: 'numeric', autoComplete: 'off', help: T.taxCodeHelp, maxLength: 4 })}
+        {taxCode.shown && text('taxEstablishmentCode', T.taxCode, { inputMode: 'numeric', autoComplete: 'off', help: T.taxCodeHelp, maxLength: 4 })}
         <Checkbox
           fieldId={id('isPrincipal')}
           label={T.isPrincipal}
           checked={draft.isPrincipal}
           readOnly={submit.pending}
           error={errors.isPrincipal}
-          description={warnPrincipal ? T.principalWarning(principal.code) : owner.texts.principalHelp}
+          description={principalWarningOf(draft, principal, editing) ?? owner.texts.principalHelp}
           onChange={(checked) => change({ isPrincipal: checked }, 'isPrincipal')}
         />
         <PurposesField

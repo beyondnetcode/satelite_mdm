@@ -307,6 +307,48 @@ describe('D-MDM-05 Abrir y editar establecimiento (US-MDM-009)', () => {
     await waitFor(() => expect(optionTexts(country)).toEqual(['País de prueba T']));
   });
 
+  it('G-782: fuera de Perú no se pide ni se envía el anexo SUNAT, y la ficha no dice «Sin anexo»', async () => {
+    const { user, store } = await openEstablishments('ORG');
+    const dialog = await openForm(user);
+    // Mal escrito a propósito: al pasar a Chile no bloquea ni viaja; al volver a Perú sigue ahí.
+    await user.type(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' }), '12');
+    const country = await openCountryList(user, dialog);
+    await chooseOption(user, country, 'Chile');
+    await waitFor(() => expect(within(dialog).queryByRole('textbox', { name: 'Anexo SUNAT (opcional)' })).not.toBeInTheDocument());
+    await chooseOption(user, country, 'Perú');
+    expect(await within(dialog).findByRole('textbox', { name: 'Anexo SUNAT (opcional)' })).toHaveValue('12');
+    await chooseOption(user, country, 'Chile');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'santiago');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo (obligatorio)' }), 'Planta');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Oficina Santiago');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Dirección (obligatorio)' }), 'Av. Ejemplo 1');
+    await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
+    expect(await screen.findByText('Establecimiento abierto.')).toBeInTheDocument();
+    expect(store.parties.get(ORG_PARTY_ID)?.establishments.find((item) => item.code === 'SANTIAGO')?.taxEstablishmentCode).toBeNull();
+    const row = await screen.findByRole('button', { name: /SANTIAGO · Oficina Santiago/ });
+    expect(row).not.toHaveTextContent('Sin anexo');
+    await user.click(row);
+    expect(within(await screen.findByRole('region', { name: 'Establecimiento SANTIAGO' })).queryByText('Anexo SUNAT')).not.toBeInTheDocument();
+  });
+
+  it('G-782: un anexo ya guardado en una sede de otro país se ve y se conserva al editar', async () => {
+    const store = storeWithoutLocation('ORG');
+    addEstablishment(store, 'ORG', { id: 'e0000000-0000-4000-8000-0000000000c1' });
+    const saved = store.parties.get(ORG_PARTY_ID)?.establishments.find((item) => item.code === 'ANEXO');
+    if (saved === undefined) throw new Error('Sin ANEXO');
+    Object.assign(saved, { taxEstablishmentCode: '0009', address: { ...ADDRESS, countryCode: 'CL' } });
+    const { user } = await openEstablishments('ORG', { store });
+    await user.click(await screen.findByRole('button', { name: /ANEXO · Anexo de prueba/ }));
+    await chooseAction(user, 'ANEXO', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar el establecimiento ANEXO' });
+    expect(await within(dialog).findByRole('textbox', { name: 'Anexo SUNAT (opcional)' })).toHaveValue('0009');
+    const name = within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' });
+    await user.clear(name);
+    await user.type(name, 'Oficina');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(store.parties.get(ORG_PARTY_ID)?.establishments.find((item) => item.code === 'ANEXO')).toMatchObject({ name: 'Oficina', taxEstablishmentCode: '0009' }));
+  });
+
   it('G-759: address.country_unknown se pinta en el país, en español y sin el código técnico', async () => {
     const problem = new MdmProblemError({ title: 'Valor no admisible', detail: null, instance: 'prueba-0422', errors: {}, status: 422, code: 'address.country_unknown' }, 'prueba-0422');
     const decorateGateway = (base: MdmGateway) => overrideGateway(base, { openEstablishment: () => Promise.reject(problem) });
@@ -656,6 +698,20 @@ describe('Establecimientos con un sitio registrado (ADR-MDM-003)', () => {
     expect(added?.locationId).toBe(site?.id);
     expect(added?.address.line1).toBe(site?.address?.line1);
     expect(store.siteLocations.size).toBe(sites);
+  });
+
+  it('G-782: con un sitio registrado, el anexo SUNAT depende del país del sitio', async () => {
+    const store = storeWithoutLocation('ORG');
+    const site = [...store.siteLocations.values()].find((item) => item.code === 'ALM-LURIN');
+    if (site?.address === undefined || site.address === null) throw new Error('Sin ALM-LURIN');
+    Object.assign(site, { countryCode: 'CL' });
+    const { user } = await openEstablishments('ORG', { store });
+    const dialog = await openForm(user);
+    await user.click(within(dialog).getByRole('checkbox', { name: /Usar un sitio registrado/ }));
+    expect(within(dialog).getByRole('textbox', { name: 'Anexo SUNAT (opcional)' })).toBeInTheDocument();
+    await user.type(within(dialog).getByRole('combobox', { name: /Sitio registrado/ }), 'ALM-LURIN');
+    await user.click(await within(dialog).findByRole('option', { name: 'ALM-LURIN · Almacén Lurín' }));
+    await waitFor(() => expect(within(dialog).queryByRole('textbox', { name: 'Anexo SUNAT (opcional)' })).not.toBeInTheDocument());
   });
 
   it('al escribir la dirección de un sitio registrado, ofrece usarlo', async () => {

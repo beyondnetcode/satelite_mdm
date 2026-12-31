@@ -8,6 +8,7 @@ import {
   establishmentRowCommands,
   establishmentState,
   findActivePrincipal,
+  hasTaxEstablishmentCode,
   isEstablishmentDraftDirty,
   toEstablishmentInput,
   toOpenEstablishmentRequest,
@@ -74,6 +75,13 @@ describe('D-MDM-05 Abrir o editar establecimiento (US-MDM-009)', () => {
       countryCode: { kind: 'required' },
     });
     expect(validateEstablishmentDraft(emptyEstablishmentDraft(), rules)).toMatchObject({ geoPlaceId: { kind: 'required' } });
+  });
+
+  it('D-100: el anexo SUNAT es de Perú; en otro país solo se ve si ya había uno guardado', () => {
+    expect(hasTaxEstablishmentCode(' pe ', null)).toBe(true);
+    expect(hasTaxEstablishmentCode('CL', null)).toBe(false);
+    expect(hasTaxEstablishmentCode('CL', '')).toBe(false);
+    expect(hasTaxEstablishmentCode('CL', '0001')).toBe(true);
   });
 
   it('código ya usado (aunque esté cerrado) y anexo de 4 dígitos', () => {
