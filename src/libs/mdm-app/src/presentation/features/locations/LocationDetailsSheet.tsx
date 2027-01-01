@@ -115,6 +115,7 @@ function Uses({ locationId }: { readonly locationId: string }) {
           <Link to={`${organizationPath(use.partyId)}?section=establishments`} className="text-primary underline">
             {T.usedBy(use.partyLegalName, use.code, use.name)}
           </Link>
+          {use.kind === 'FILLING_SITE' && <span className="text-body-small text-on-surface-variant">{` · ${T.useFillingSite}`}</span>}
           {!use.isActive && <span className="text-body-small text-on-surface-variant">{` · ${T.useInactive}`}</span>}
         </li>
       ))}

@@ -132,6 +132,12 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<PartyBusinessUnitSystemRecord> PartyBusinessUnitSystems => Set<PartyBusinessUnitSystemRecord>();
 
+    public DbSet<FillingSiteRecord> FillingSites => Set<FillingSiteRecord>();
+
+    public DbSet<FillingZoneRecord> FillingZones => Set<FillingZoneRecord>();
+
+    public DbSet<FillingSiteKindRecord> FillingSiteKinds => Set<FillingSiteKindRecord>();
+
     public DbSet<PartyRelationshipRecord> PartyRelationships => Set<PartyRelationshipRecord>();
 
     public DbSet<BusinessUnitRecord> BusinessUnits => Set<BusinessUnitRecord>();
@@ -291,6 +297,8 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<PartyClassificationSchemeRecord>(catalogs);
         modelBuilder.ApplyConfiguration<PartyClassificationValueRecord>(catalogs);
         modelBuilder.ApplyConfiguration<EstablishmentKindRecord>(catalogs);
+        var fillingSites = new FillingSiteConfiguration();
+        modelBuilder.ApplyConfiguration<FillingSiteKindRecord>(fillingSites);
 
         var links = new RelationshipKindConfiguration();
         modelBuilder.ApplyConfiguration<BusinessUnitRecord>(new BusinessUnitConfiguration());
@@ -308,6 +316,8 @@ public sealed class MdmDbContext : DbContext
         var assignments = new PartyBusinessUnitConfiguration();
         modelBuilder.ApplyConfiguration<PartyBusinessUnitRecord>(assignments);
         modelBuilder.ApplyConfiguration<PartyBusinessUnitSystemRecord>(assignments);
+        modelBuilder.ApplyConfiguration<FillingSiteRecord>(fillingSites);
+        modelBuilder.ApplyConfiguration<FillingZoneRecord>(fillingSites);
         modelBuilder.ApplyConfiguration(new PartyRelationshipConfiguration());
 
         modelBuilder.Entity<PartyRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
@@ -319,6 +329,8 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<EstablishmentPurposeRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyBusinessUnitRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyBusinessUnitSystemRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<FillingSiteRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<FillingZoneRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyRelationshipRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 

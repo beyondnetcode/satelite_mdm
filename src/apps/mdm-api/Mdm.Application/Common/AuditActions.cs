@@ -34,6 +34,15 @@ public static class AuditActions
     public const string EstablishmentChanged = "establishment.changed";
     public const string EstablishmentDeactivated = "establishment.deactivated";
     public const string EstablishmentReactivated = "establishment.reactivated";
+    public const string FillingSiteOpened = "filling_site.opened";
+    public const string FillingSiteChanged = "filling_site.changed";
+    public const string FillingSiteDeactivated = "filling_site.deactivated";
+    public const string FillingSiteReactivated = "filling_site.reactivated";
+    public const string FillingSiteClosed = "filling_site.closed";
+    public const string FillingZoneAdded = "filling_zone.added";
+    public const string FillingZoneChanged = "filling_zone.changed";
+    public const string FillingZoneDeactivated = "filling_zone.deactivated";
+    public const string FillingZoneReactivated = "filling_zone.reactivated";
     public const string LocationRegistered = "location.registered";
     public const string LocationChanged = "location.changed";
     public const string LocationActivated = "location.activated";

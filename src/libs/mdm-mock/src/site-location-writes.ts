@@ -118,18 +118,16 @@ function usesOf(context: MockContext, locationId: string): ReadonlyArray<{ reado
 /** LO-09. */
 export function listUses(context: MockContext, locationId: string): { readonly items: readonly SiteLocationUse[] } {
   recordOf(context, locationId);
-  return {
-    items: usesOf(context, locationId).map(({ party, establishment }) => ({
-      kind: 'ESTABLISHMENT',
-      id: establishment.id,
-      code: establishment.code,
-      name: establishment.name,
-      isActive: establishment.isActive,
-      partyId: party.id,
-      partyCode: party.code,
-      partyLegalName: party.legalName,
-    })),
-  };
+  const useOf = (kind: SiteLocationUse['kind'], party: PartyRecord, { id, code, name, isActive }: Pick<SiteLocationUse, 'id' | 'code' | 'name' | 'isActive'>): SiteLocationUse => ({
+    kind, id, code, name, isActive, partyId: party.id, partyCode: party.code, partyLegalName: party.legalName,
+  });
+  const establishments = usesOf(context, locationId).map(({ party, establishment }) => useOf('ESTABLISHMENT', party, establishment));
+  const fillingSites = [...context.store.fillingSites.values()].flatMap((site) => {
+    const party = site.locationId === locationId ? context.store.parties.get(site.partyId) : undefined;
+    return party === undefined ? [] : [useOf('FILLING_SITE', party, { ...site, isActive: site.status === 'Active' })];
+  });
+  // Por socio, tipo y código, como `mdm-api`.
+  return { items: [...establishments, ...fillingSites].toSorted((a, b) => a.partyCode.localeCompare(b.partyCode) || a.kind.localeCompare(b.kind) || a.code.localeCompare(b.code)) };
 }
 
 function reasonsOf(record: SiteLocationRecord, { name, line1, geoPlaceId, point }: SimilarLocationQuery): readonly DuplicateReason[] {

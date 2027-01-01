@@ -161,9 +161,9 @@ export interface SiteLocationPage {
   readonly hasMore: boolean;
 }
 
-/** LO-09: quién la usa. Hoy, las sedes de los socios. */
+/** LO-09: quién la usa: las sedes de los socios y sus lugares de llenado (0.6.0). */
 export interface SiteLocationUse {
-  readonly kind: 'ESTABLISHMENT';
+  readonly kind: 'ESTABLISHMENT' | 'FILLING_SITE';
   readonly id: string;
   readonly code: string;
   readonly name: string;
@@ -317,7 +317,7 @@ export const parseSiteLocationPage: Parser<SiteLocationPage> = object<SiteLocati
 
 export const parseSiteLocationUses = items(
   object<SiteLocationUse>({
-    kind: oneOf(['ESTABLISHMENT']),
+    kind: oneOf(['ESTABLISHMENT', 'FILLING_SITE']),
     id: uuid,
     code: partyCode,
     name: name200,

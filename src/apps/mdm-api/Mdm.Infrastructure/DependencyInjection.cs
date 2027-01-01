@@ -162,6 +162,7 @@ public static class DependencyInjection
         services.AddScoped<IServiceReadStore, ServiceReadStore>();
         services.AddScoped<IPartyRepository, PartyRepository>();
         services.AddScoped<IPartyReadStore, PartyReadStore>();
+        services.AddScoped<IFillingSiteReadStore, FillingSiteReadStore>();
         services.AddScoped<IBusinessUnitAssignmentReadStore, BusinessUnitAssignmentReadStore>();
         services.AddScoped<IPartyRelationshipRepository, PartyRelationshipRepository>();
         services.AddScoped<IPartyRelationshipReadStore, PartyRelationshipReadStore>();

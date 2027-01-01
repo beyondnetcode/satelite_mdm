@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, type ReactNode } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { logisticsQueries } from '../../../application/logistics-queries.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useActorLabel } from '../../../application/session-context.ts';
 import { canAddZoneTo, fillingSiteRowCommands, fillingZoneRowCommands } from '../../../domain/filling-site-policy.ts';
 import { RowCodeButton } from '../../common/RowCodeButton.tsx';
@@ -154,10 +155,12 @@ function Zones({ site, level, compact, ...actions }: { readonly site: FillingSit
  * el nombre (detalle); sin él, solo el código (columna de la tabla).
  */
 export function DangerousGoodsValue({ site, full }: { readonly site: FillingSite; readonly full: boolean }) {
+  const inPartyApi = useInPartyApiArea();
   const gateway = useMdmGateway();
-  const divisions = useQuery(logisticsQueries.dangerousGoodsDivisions(gateway)).data?.items;
+  const divisions = useQuery({ ...logisticsQueries.dangerousGoodsDivisions(gateway), enabled: site.acceptedDangerousGoodsCodes.length > 0 }).data?.items;
   if (!site.acceptsDangerousGoods) return <>{T.no}</>;
-  if (site.acceptedDangerousGoodsCodes.length === 0) return <>{T.anyDangerousGoods}</>;
+  // `mdm-api` no guarda los IMO (G-801): una lista vacía suya no quiere decir que los admita todos.
+  if (site.acceptedDangerousGoodsCodes.length === 0) return <>{inPartyApi ? T.dangerousGoodsUnspecified : T.anyDangerousGoods}</>;
   return (
     <ul className="flex flex-wrap gap-x-2 gap-y-1">
       {site.acceptedDangerousGoodsCodes.map((code) => {

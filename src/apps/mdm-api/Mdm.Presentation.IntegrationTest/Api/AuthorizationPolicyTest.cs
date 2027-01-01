@@ -19,6 +19,9 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string PartyUrl = "/api/v1/parties/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c11";
     private const string PartId = "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c12";
     private const string SiteUrl = PartyUrl + "/establishments" + PartId;
+    private const string FillingSitesUrl = SiteUrl + "/filling-sites";
+    private const string FillingSiteUrl = FillingSitesUrl + PartId;
+    private const string ZoneOfSiteUrl = FillingSiteUrl + "/zones" + PartId;
 
     private const string RegionUrl = "/api/v1/catalogs/regional-settings/PE";
     private const string CurrenciesUrl = "/api/v1/catalogs/currencies";
@@ -63,6 +66,22 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "GET", PartyUrl + "/roles", TestJwtIssuer.ReadScope },
         { "GET", PartyUrl + "/establishments", TestJwtIssuer.ReadScope },
         { "GET", SiteUrl, TestJwtIssuer.ReadScope },
+        { "GET", "/api/v1/catalogs/filling-site-kinds", TestJwtIssuer.ReadScope },
+        { "GET", "/api/v1/filling-sites?code=P1", TestJwtIssuer.ReadScope },
+        { "GET", "/api/v1/filling-sites/batch?ids=0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c12", TestJwtIssuer.ReadScope },
+        { "GET", "/api/v1/filling-sites/by-place" + PartId, TestJwtIssuer.ReadScope },
+        { "GET", FillingSitesUrl, TestJwtIssuer.ReadScope },
+        { "POST", FillingSitesUrl, TestJwtIssuer.UpdateScope },
+        { "GET", FillingSiteUrl, TestJwtIssuer.ReadScope },
+        { "PUT", FillingSiteUrl, TestJwtIssuer.UpdateScope },
+        { "DELETE", FillingSiteUrl, TestJwtIssuer.LifecycleScope },
+        { "POST", FillingSiteUrl + "/deactivate", TestJwtIssuer.LifecycleScope },
+        { "POST", FillingSiteUrl + "/reactivate", TestJwtIssuer.LifecycleScope },
+        { "POST", FillingSiteUrl + "/zones", TestJwtIssuer.UpdateScope },
+        { "GET", ZoneOfSiteUrl, TestJwtIssuer.ReadScope },
+        { "PUT", ZoneOfSiteUrl, TestJwtIssuer.UpdateScope },
+        { "POST", ZoneOfSiteUrl + "/deactivate", TestJwtIssuer.LifecycleScope },
+        { "POST", ZoneOfSiteUrl + "/reactivate", TestJwtIssuer.LifecycleScope },
         { "GET", "/api/v1/catalogs/identifier-schemes", TestJwtIssuer.ReadScope },
         { "GET", SystemsUrl, TestJwtIssuer.ReadScope },
         { "GET", SystemUrl, TestJwtIssuer.ReadScope },

@@ -2,7 +2,7 @@ namespace Mdm.Domain.Parties;
 
 /// <summary>
 /// Raíz del socio de negocio (ADR-0264, D-074): una persona u organización con sus identificadores, roles, clasificaciones,
-/// sedes y, si es empresa del grupo, unidades de negocio. En pantallas y eventos se llama <c>BusinessPartner</c>; es la misma entidad.
+/// sedes con sus lugares de llenado y, si es empresa del grupo, unidades de negocio. En pantallas y eventos se llama <c>BusinessPartner</c>; es la misma entidad.
 ///
 /// <para><b>Versión.</b> Sube en toda escritura con éxito, también en la de una parte: es su <c>ETag</c> y su concurrencia.</para>
 ///
@@ -11,7 +11,7 @@ namespace Mdm.Domain.Parties;
 /// </summary>
 public sealed partial class Party : AggregateRoot<Party, PartyProps>
 {
-    /// <summary>Los estados de la Party, los de sus roles y los de sus unidades de negocio, que la shell distingue por su tipo. <c>Merged</c> espera a la fusión (G-548).</summary>
+    /// <summary>Los estados de la Party, los de sus roles, los de sus unidades de negocio y los de sus lugares y zonas de llenado, que la shell distingue por su tipo. <c>Merged</c> espera a la fusión (G-548).</summary>
     private static readonly Dictionary<object, List<object>> Transitions = new()
     {
         [PartyStatus.Active] = [PartyStatus.Suspended, PartyStatus.Archived],
@@ -23,12 +23,18 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
         [PartyRoleStatus.Terminated] = [],
         [AssignmentStatus.Active] = [AssignmentStatus.Ended],
         [AssignmentStatus.Ended] = [],
+        [FillingSiteStatus.Active] = [FillingSiteStatus.Inactive, FillingSiteStatus.Closed],
+        [FillingSiteStatus.Inactive] = [FillingSiteStatus.Active, FillingSiteStatus.Closed],
+        [FillingSiteStatus.Closed] = [],
+        [FillingZoneStatus.Active] = [FillingZoneStatus.Inactive],
+        [FillingZoneStatus.Inactive] = [FillingZoneStatus.Active],
     };
 
     private readonly List<PartyRole> _roles;
     private readonly List<PartyClassification> _classifications;
     private readonly List<Establishment> _establishments;
     private readonly List<BusinessUnitAssignment> _assignments;
+    private readonly List<FillingSite> _fillingSites;
 
     private Party(PartySnapshot snapshot)
         : base(PartyProps.From(snapshot))
@@ -40,6 +46,7 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
         _classifications = [.. snapshot.Classifications];
         _establishments = [.. snapshot.Establishments];
         _assignments = [.. snapshot.BusinessUnits];
+        _fillingSites = [.. snapshot.FillingSites];
         DefineValidTransitions(Transitions);
     }
 
@@ -70,6 +77,8 @@ public sealed partial class Party : AggregateRoot<Party, PartyProps>
     public IReadOnlyList<Establishment> Establishments => _establishments;
 
     public IReadOnlyList<BusinessUnitAssignment> BusinessUnits => _assignments;
+
+    public IReadOnlyList<FillingSite> FillingSites => _fillingSites;
 
     /// <summary>Rehidrata una Party persistida.</summary>
     public static Party Load(PartySnapshot snapshot)

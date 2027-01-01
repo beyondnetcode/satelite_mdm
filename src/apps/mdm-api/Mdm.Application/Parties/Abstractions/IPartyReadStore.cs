@@ -20,6 +20,9 @@ public interface IPartyReadStore
     Task<IReadOnlyList<RelationshipKindDto>> ListRelationshipKindsAsync(CancellationToken ct);
 
     Task<IReadOnlyList<EstablishmentKindDto>> ListEstablishmentKindsAsync(CancellationToken ct);
+
+    /// <summary>C-26, por código.</summary>
+    Task<IReadOnlyList<FillingSiteKindDto>> ListFillingSiteKindsAsync(CancellationToken ct);
 }
 
 /// <summary>Campo de orden de P-01; el <c>id</c> desempata siempre.</summary>

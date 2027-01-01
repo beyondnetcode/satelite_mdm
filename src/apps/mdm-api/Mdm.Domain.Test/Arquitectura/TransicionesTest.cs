@@ -40,6 +40,8 @@ public sealed class TransicionesTest
 
         TableOf(typeof(Party)).Keys.Should().Contain(ValuesOf(typeof(PartyRoleStatus)));
         TableOf(typeof(Party)).Keys.Should().Contain(ValuesOf(typeof(AssignmentStatus)));
+        TableOf(typeof(Party)).Keys.Should().Contain(ValuesOf(typeof(FillingSiteStatus)));
+        TableOf(typeof(Party)).Keys.Should().Contain(ValuesOf(typeof(FillingZoneStatus)));
         TableOf(typeof(Service)).Keys.Should().Contain(ValuesOf(typeof(UsageStatus)));
     }
 

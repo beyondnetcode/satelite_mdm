@@ -5,7 +5,7 @@ import type { MdmAction } from '../domain/permissions.ts';
 import type { MdmSession } from './session-context.ts';
 
 /*
- * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077), Geografía (D-079), la configuración regional con sus monedas (D-102), los sistemas externos (D-106), las unidades de medida (D-109), las categorías de servicio (D-110), los servicios (D-111), y las unidades de negocio y las relaciones entre socios con sus catálogos (D-114); el resto de MDM sigue en el simulador.
+ * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077), Geografía (D-079), la configuración regional con sus monedas (D-102), los sistemas externos (D-106), las unidades de medida (D-109), las categorías de servicio (D-110), los servicios (D-111), y las unidades de negocio y las relaciones entre socios con sus catálogos (D-114), y los lugares de llenado de las sedes (D-118); el resto de MDM sigue en el simulador.
  * El corte es por ÁREA, no por operación: las pantallas de socios, «Tipos de rol», «Tipos de documento», «Tipos de relación», «Unidades de negocio», «Sitios», «Puertos», «Inquilinos» (D-082), «Geografía» (con sus sucesiones y zonas postales), «Configuración regional», «Monedas», «Sistemas externos», «Unidades de medida», «Categorías de servicio» y «Servicios» hablan solo
  * con la API, con su propia caché, y las demás solo con el simulador. Así ninguna pantalla junta datos reales y de ejemplo.
  */
@@ -28,8 +28,8 @@ export const PartyAreaDataContext = createContext<PartyAreaData | null>(null);
 export const InPartyApiAreaContext = createContext(false);
 
 /**
- * ¿Esta pantalla lee de `mdm-api`? Entonces no pinta lo que la API aún no guarda (G-741): contactos, lugares
- * de llenado, referencias externas, ubicación propia y a qué empresas y unidades se ofrece cada servicio. Las sedes sí eligen su lugar en Geografía de la misma API.
+ * ¿Esta pantalla lee de `mdm-api`? Entonces no pinta lo que la API aún no guarda (G-741): contactos,
+ * referencias externas, los IMO de un lugar de llenado (G-801), ubicación propia y a qué empresas y unidades se ofrece cada servicio. Las sedes sí eligen su lugar en Geografía de la misma API.
  */
 export function useInPartyApiArea(): boolean {
   return use(InPartyApiAreaContext);
@@ -45,7 +45,6 @@ const NOT_SERVED: ReadonlySet<MdmAction> = new Set<MdmAction>([
   'contact.read',
   'contact.maintain',
   'externalReference.maintain',
-  'fillingSite.maintain',
   'roleType.maintain',
   'identifierScheme.maintain',
 ]);

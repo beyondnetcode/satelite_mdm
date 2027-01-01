@@ -100,6 +100,9 @@ public sealed record EstablishmentDto(Guid Id, Guid PartyId, string Code, string
     public required AddressDto Address { get; init; }
 
     public IReadOnlyList<EstablishmentPurposeDto> Purposes { get; init; } = [];
+
+    /// <summary>Sus lugares de llenado en cualquier estado, por código.</summary>
+    public IReadOnlyList<FillingSiteDto> FillingSites { get; init; } = [];
 }
 
 /// <summary>Ficha completa (P-03).</summary>
@@ -215,6 +218,9 @@ public sealed record ClassificationSchemeDto(string Code, string Name, bool IsAc
     : PartyCatalogDto(Code, Name, IsActive);
 
 public sealed record EstablishmentKindDto(string Code, string Name, bool IsActive, bool IsSupported) : PartyCatalogDto(Code, Name, IsActive);
+
+/// <summary>Tipo de lugar de llenado (C-26).</summary>
+public sealed record FillingSiteKindDto(string Code, string Name, bool IsActive) : PartyCatalogDto(Code, Name, IsActive);
 
 /// <summary>Tipo de relación (C-04), con los roles de los que cada extremo debe tener alguno; una lista vacía admite a cualquier socio.</summary>
 public sealed record RelationshipKindDto(string Code, string Name, bool IsActive) : PartyCatalogDto(Code, Name, IsActive)

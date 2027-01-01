@@ -3,6 +3,7 @@ using Mdm.Application.Locations;
 using Mdm.Application.Locations.Abstractions;
 using Mdm.Application.Locations.DTOs;
 using Mdm.Domain.Locations;
+using Mdm.Domain.Parties;
 using Mdm.Infrastructure.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,8 @@ namespace Mdm.Infrastructure.Persistence;
 internal sealed class LocationReadStore(MdmDbContext dbContext) : ILocationReadStore
 {
     private const string SearchCollation = "Latin1_General_100_CI_AI";
+
+    private static readonly byte ActiveFillingSite = (byte)FillingSiteStatus.Active.Id;
 
     /// <summary>Lo que hace falta para publicar una página de ubicaciones.</summary>
     private sealed record Context(AddressBook Book, Dictionary<Guid, LocationRefDto> Parents, Dictionary<string, PointLicenseDto> Licenses);
@@ -45,13 +48,16 @@ internal sealed class LocationReadStore(MdmDbContext dbContext) : ILocationReadS
             return null;
         }
 
-        return await dbContext.Establishments.AsNoTracking()
-            .Where(e => e.LocationId == id)
-            .Join(dbContext.Parties.AsNoTracking(), e => e.PartyId, p => p.Id, (e, p) => new { e, p })
-            .OrderBy(x => x.p.Code).ThenBy(x => x.e.Code)
-            .Select(x => new LocationUseDto(LocationUseDto.Establishment, x.e.Id, x.e.Code, x.e.Name)
+        var sites = dbContext.Establishments.AsNoTracking().Where(e => e.LocationId == id)
+            .Select(e => new { Kind = LocationUseDto.Establishment, e.Id, e.Code, e.Name, e.IsActive, e.PartyId });
+        var fillingSites = dbContext.FillingSites.AsNoTracking().Where(s => s.LocationId == id)
+            .Select(s => new { Kind = LocationUseDto.FillingSite, s.Id, s.Code, s.Name, IsActive = s.StatusId == ActiveFillingSite, s.PartyId });
+        return await sites.Concat(fillingSites)
+            .Join(dbContext.Parties.AsNoTracking(), u => u.PartyId, p => p.Id, (u, p) => new { u, p })
+            .OrderBy(x => x.p.Code).ThenBy(x => x.u.Kind).ThenBy(x => x.u.Code)
+            .Select(x => new LocationUseDto(x.u.Kind, x.u.Id, x.u.Code, x.u.Name)
             {
-                IsActive = x.e.IsActive,
+                IsActive = x.u.IsActive,
                 PartyId = x.p.Id,
                 PartyCode = x.p.Code,
                 PartyLegalName = x.p.LegalName,

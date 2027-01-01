@@ -208,12 +208,12 @@ interface FormProps extends SheetProps {
   readonly types: ReadonlyArray<{ readonly id: string; readonly name: string }>;
 }
 
-/** Cuántos la usan: corregir la dirección les llega a todos. */
+/** Cuántas sedes la usan: corregir la dirección les llega a todas. Un lugar de llenado no cuenta: su dirección es la de su sede. */
 function UsesNotice({ locationId }: { readonly locationId: string }) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const uses = useQuery(siteLocationQueries.uses(gateway, role, locationId));
-  const count = uses.data?.items.length ?? 0;
+  const count = uses.data?.items.filter((use) => use.kind === 'ESTABLISHMENT').length ?? 0;
   return count === 0 ? null : <InlineNotice severity="info" title={F.usedBy(count)} />;
 }
 

@@ -60,7 +60,7 @@ async function version(api: MdmGateway, partyId: string): Promise<number> {
 }
 
 describe('F-01, F-02 y catálogo: lectura', () => {
-  it('siembra lugares ficticios con sus zonas en la planta de Agronorte, en el orden activos → inactivos', async () => {
+  it('siembra lugares ficticios con sus zonas en la planta de Agronorte, por código', async () => {
     const store = new MdmMockStore();
     const { partyId, establishmentId } = plant(store, 'AGROEXPORT-NORTE', 'PLANTA-PIURA');
     const sites = await gateway(null, store).listFillingSites(partyId, establishmentId, null);
@@ -256,6 +256,23 @@ describe('F-08 a F-11: zonas', () => {
     await api.reactivateFillingZone(ref, await version(api, partyId));
     await api.changeFillingZone(ref, { name: 'Andén C renovado', maxSimultaneousContainers: 1, observations: null }, await version(api, partyId));
     expect((await api.getFillingSite(ref)).zones.find((item) => item.id === zone.id)).toMatchObject({ name: 'Andén C renovado', status: 'Active' });
+  });
+
+  it('F-11: una zona que ya no cabe en el lugar no vuelve (422), y con el socio suspendido tampoco (409)', async () => {
+    const store = new MdmMockStore();
+    const { partyId, establishmentId } = plant(store, 'AGROEXPORT-NORTE', 'PLANTA-PIURA');
+    const api = gateway(null, store);
+    const [packing] = await api.listFillingSites(partyId, establishmentId, 'active');
+    const site = store.fillingSites.get(packing?.id ?? '');
+    const zone = site?.zones.find((item) => item.code === 'C');
+    if (site === undefined || zone === undefined) throw new Error('sin zona');
+    const ref = { partyId, establishmentId, fillingSiteId: site.id, zoneId: zone.id };
+    site.maxSimultaneousContainers = 4;
+    zone.maxSimultaneousContainers = 5;
+    await expectProblem(api.reactivateFillingZone(ref, await version(api, partyId)), 422, 'filling_zone.capacity_exceeds_site');
+    zone.maxSimultaneousContainers = 4;
+    await api.suspendParty(partyId, { reason: null }, await version(api, partyId));
+    await expectProblem(api.reactivateFillingZone(ref, await version(api, partyId)), 409, 'party.not_active');
   });
 });
 

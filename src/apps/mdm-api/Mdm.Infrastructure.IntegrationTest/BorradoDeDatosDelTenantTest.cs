@@ -113,7 +113,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
             await context.Currencies.CountAsync(), await context.Countries.CountAsync(),
             await context.CountrySettings.CountAsync(), await context.UnitsOfMeasure.CountAsync(), await context.ServiceCategories.CountAsync(),
             await context.TaxAffectationTypes.CountAsync(), await context.DetractionCodes.CountAsync(), await context.AdditionalDataProfiles.CountAsync(),
-            await context.BusinessUnits.CountAsync(), await context.RelationshipKinds.CountAsync(), await context.Set<RelationshipKindRoleTypeRecord>().CountAsync(),
+            await context.FillingSiteKinds.CountAsync(), await context.BusinessUnits.CountAsync(), await context.RelationshipKinds.CountAsync(), await context.Set<RelationshipKindRoleTypeRecord>().CountAsync(),
         ];
     }
 
@@ -193,6 +193,35 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         (await context.PartyRelationships.Select(r => r.ToPartyId).ToListAsync(Ct)).Should().Equal(later.Company);
         await using var others = Fixture.CreateContext(_other);
         (await others.PartyBusinessUnitSystems.Select(s => s.ExternalSystemId).ToListAsync(Ct)).Should().Equal(other.System);
+    }
+
+    /// <summary>D-118: los lugares de un socio borrado salen con sus zonas; el de uno posterior se conserva, pero deja de nombrar la ubicación borrada.</summary>
+    [Fact]
+    public async Task Borra_los_lugares_de_llenado_de_lo_borrado_y_suelta_los_posteriores_de_su_ubicacion()
+    {
+        RequireSqlServer();
+        await ConsumeAsync(new State(_tenant, 1));
+        await ConsumeAsync(new State(_other, 1));
+        var old = await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "A" + Unique);
+        var kept = await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "B" + Unique, old.Location);
+        var later = await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "C" + Unique);
+        var other = await LugaresDeLlenadoTest.SeedAsync(Fixture, _other, "D" + Unique);
+        await using var context = Fixture.CreateContext(_tenant);
+        await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, p => p.Id == old.Party ? Before : After), Ct);
+        await context.Locations.ExecuteUpdateAsync(s => s.SetProperty(l => l.CreatedAt, l => l.Id == old.Location ? Before : After), Ct);
+
+        (await ConsumeAsync(new State(_tenant, 2, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
+
+        (await context.FillingSites.Select(s => new { s.Id, s.LocationId }).ToListAsync(Ct))
+            .Should().BeEquivalentTo([new { Id = kept.Site, LocationId = (Guid?)null }, new { Id = later.Site, LocationId = (Guid?)later.Location }]);
+        (await context.FillingZones.Select(z => z.FillingSiteId).ToListAsync(Ct)).Should().BeEquivalentTo([kept.Site, later.Site]);
+        (await context.Parties.Select(p => new { p.Id, p.Version }).ToListAsync(Ct))
+            .Should().BeEquivalentTo([new { Id = kept.Party, Version = kept.Version + 1 }, new { Id = later.Party, later.Version }]);
+        await using var others = Fixture.CreateContext(_other);
+        (await others.FillingSites.Select(s => s.LocationId).ToListAsync(Ct)).Should().Equal(other.Location);
+
+        (await ConsumeAsync(new State(_tenant, 3, Reset, TenantStatuses.Deleted))).Outcome.Should().Be(ProjectionOutcome.Updated);
+        (await context.FillingSites.CountAsync(Ct) + await context.FillingZones.CountAsync(Ct)).Should().Be(0);
     }
 
     private async Task SeedServiceAsync(Guid tenant, string code, DateTimeOffset createdAt)

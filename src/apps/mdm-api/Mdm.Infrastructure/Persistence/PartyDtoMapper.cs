@@ -23,7 +23,10 @@ internal static class PartyDtoMapper
                 ValidTo = c.Validity.To,
                 IsCurrent = c.Validity.Includes(day),
             })],
-            Establishments = [.. party.Establishments.Select(e => ToDto(e, row.Id, context.Sites))],
+            Establishments = [.. party.Establishments.Select(e => ToDto(e, row.Id, context.Sites) with
+            {
+                FillingSites = [.. party.FillingSites.Where(s => s.EstablishmentId == e.Id).Select(s => ToDto(s, row.Id, day))],
+            })],
             BusinessUnits = [.. party.BusinessUnits.Select(a => context.Units.Describe(party, a, new AssignmentDay(day, day, OnlySystemsInUse: false)))],
             CreatedAt = row.CreatedAt,
             CreatedBy = row.CreatedBy,
@@ -94,6 +97,36 @@ internal static class PartyDtoMapper
         IsCurrent = r.IsCurrent(day),
         CompanyPartyId = r.CompanyPartyId,
         CompanyParty = r.CompanyPartyId is { } id ? companies.GetValueOrDefault(id) : null,
+    };
+
+    public static FillingSiteDto ToDto(FillingSite s, Guid partyId, DateOnly day) => new(s.Id, partyId, s.EstablishmentId, s.Code, s.Data.Name)
+    {
+        KindCode = s.Data.KindCode,
+        Status = s.Status.Name,
+        ValidFrom = s.Data.Validity.From,
+        ValidTo = s.Data.Validity.To,
+        IsCurrent = s.IsCurrent(day),
+        Location = s.Data.Point is { Latitude: { } latitude, Longitude: { } longitude } point
+            ? new FillingPointDto(latitude, longitude, point.GeofenceRadiusMeters)
+            : null,
+        LocationId = s.Data.LocationId,
+        AccessReference = s.Data.AccessReference,
+        MaxSimultaneousContainers = s.Data.MaxSimultaneousContainers,
+        AcceptsReefer = s.Data.AcceptsReefer,
+        AcceptsDangerousGoods = s.Data.AcceptsDangerousGoods,
+        ScheduleNotes = s.Data.ScheduleNotes,
+        Observations = s.Data.Observations,
+        ClosedAt = s.Closure?.At,
+        ClosedBy = s.Closure?.By,
+        Zones = [.. s.Zones.Select(z => new FillingZoneDto(z.Id, z.Code, z.Data.Name, z.Status.Name)
+        {
+            MaxSimultaneousContainers = z.Data.MaxSimultaneousContainers,
+            Observations = z.Data.Observations,
+        })],
+        CreatedAt = s.Audit.CreatedAt,
+        CreatedBy = s.Audit.CreatedBy,
+        UpdatedAt = s.Audit.UpdatedAt,
+        UpdatedBy = s.Audit.UpdatedBy,
     };
 
     private static EstablishmentDto ToDto(Establishment e, Guid partyId, SiteBook sites) => new(e.Id, partyId, e.Code, e.Data.KindCode, e.Data.Name)

@@ -44,7 +44,7 @@ public sealed partial class Party
             {
                 Observations = data.Terms.Observations,
                 Systems = plan.Systems,
-                Audit = new AssignmentAudit(operation.Now, operation.Actor.GetValue()),
+                Audit = new PartAudit(operation.Now, operation.Actor.GetValue()),
             };
             _assignments.Add(added);
             return added.Id;
@@ -82,7 +82,7 @@ public sealed partial class Party
             Validity = validity,
             Observations = terms.Observations,
             Systems = plan.Systems,
-            Audit = assignment.Audit with { UpdatedAt = operation.Now, UpdatedBy = operation.Actor.GetValue() },
+            Audit = assignment.Audit.ChangedBy(operation),
         }));
     }
 

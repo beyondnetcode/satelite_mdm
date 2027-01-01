@@ -3,6 +3,7 @@ import { Checkbox, DateField, ErrorSummary, LoadError, LoadingBar, MultiMasterDa
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../../application/party-api.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { logisticsQueries } from '../../../../application/logistics-queries.ts';
 import { mdmQueries } from '../../../../application/queries.ts';
@@ -134,6 +135,8 @@ function DangerousGoodsField({ fieldId, selection, site, today, error, onChange 
  */
 function FillingSiteForm({ party, cache, onClose, establishment, mode, kinds, siblings }: FormProps) {
   const gateway = useMdmGateway();
+  // `mdm-api` aún no tiene el catálogo de clases IMO (G-801): allí solo se guarda la marca.
+  const inPartyApi = useInPartyApiArea();
   const snackbar = useSnackbar();
   const formId = useId();
   const loaded = useLoadedVersion(party.version, cache);
@@ -310,7 +313,7 @@ function FillingSiteForm({ party, cache, onClose, establishment, mode, kinds, si
           readOnly={submit.pending}
           onChange={(checked) => change(dangerousGoodsFlagChange(checked), 'acceptedDangerousGoodsCodes')}
         />
-        {draft.acceptsDangerousGoods && (
+        {draft.acceptsDangerousGoods && !inPartyApi && (
           <DangerousGoodsField
             fieldId={id('acceptedDangerousGoodsCodes')}
             selection={draft.acceptedDangerousGoodsCodes}

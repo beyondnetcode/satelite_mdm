@@ -7,7 +7,7 @@ namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
 /// Borra físicamente lo que MDM guarda de un tenant cuando SSM lo pide: sus
-/// socios de negocio con sus unidades de negocio y sus relaciones, cuál de ellos es su empresa, sus ubicaciones, su catálogo de sistemas externos, sus servicios y lo que decidió sobre sus direcciones en una sucesión.
+/// socios de negocio con sus lugares de llenado, sus unidades de negocio y sus relaciones, cuál de ellos es su empresa, sus ubicaciones, su catálogo de sistemas externos, sus servicios y lo que decidió sobre sus direcciones en una sucesión.
 /// Es la única ruta de borrado físico del maestro, y corre en la transacción con que el consumidor guarda la proyección.
 ///
 /// <para><b>Qué se borra.</b> Si el tenant se eliminó, todo. Si empieza de cero, los socios, las ubicaciones, los sistemas externos y los servicios creados hasta el instante
@@ -72,6 +72,11 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
             .Where(x => dbContext.Establishments.IgnoreQueryFilters(IgnoredFilters)
                 .Any(e => e.Id == x.EstablishmentId && erased.Any(p => p.Id == e.PartyId)))
             .ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.FillingZones.IgnoreQueryFilters(IgnoredFilters)
+            .Where(z => dbContext.FillingSites.IgnoreQueryFilters(IgnoredFilters)
+                .Any(s => s.Id == z.FillingSiteId && erased.Any(p => p.Id == s.PartyId)))
+            .ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await ErasePartsAsync(dbContext.FillingSites, erased, ct).ConfigureAwait(false);
         await ErasePartsAsync(dbContext.Establishments, erased, ct).ConfigureAwait(false);
         await ErasePartsAsync(dbContext.PartyClassifications, erased, ct).ConfigureAwait(false);
         await ErasePartsAsync(dbContext.PartyIdentifiers, erased, ct).ConfigureAwait(false);
@@ -88,8 +93,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
 
     /// <summary>
     /// Ubicaciones (ADR-MDM-003), después de los socios y con la misma regla. Una sede nueva que usaba una que se borra se queda con su
-    /// dirección como propia, y una ubicación nueva que estaba dentro de otra que se borra queda suelta: no se pierde un dato nuevo ni
-    /// sobrevive uno que el tenant pidió borrar. En los dos casos sube la versión.
+    /// dirección como propia, un lugar de llenado nuevo deja de nombrarla, y una ubicación nueva que estaba dentro de otra que se borra queda suelta: no se pierde un dato nuevo ni
+    /// sobrevive uno que el tenant pidió borrar. En todos los casos sube la versión.
     /// </summary>
     private async Task EraseLocationsAsync(TenantErasure erasure, CancellationToken ct)
     {
@@ -179,8 +184,10 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
     private async Task DetachSitesAsync(Guid tenantId, IQueryable<LocationRecord> erased, CancellationToken ct)
     {
         var sites = dbContext.Establishments.IgnoreQueryFilters(IgnoredFilters).Where(e => e.TenantId == tenantId && erased.Any(l => l.Id == e.LocationId));
-        await dbContext.Parties.IgnoreQueryFilters(IgnoredFilters).Where(p => sites.Any(e => e.PartyId == p.Id))
+        var fillingSites = dbContext.FillingSites.IgnoreQueryFilters(IgnoredFilters).Where(s => s.TenantId == tenantId && erased.Any(l => l.Id == s.LocationId));
+        await dbContext.Parties.IgnoreQueryFilters(IgnoredFilters).Where(p => sites.Any(e => e.PartyId == p.Id) || fillingSites.Any(s => s.PartyId == p.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Version, p => p.Version + 1), ct).ConfigureAwait(false);
+        await fillingSites.ExecuteUpdateAsync(setters => setters.SetProperty(s => s.LocationId, (Guid?)null), ct).ConfigureAwait(false);
         // Una sola sentencia: SQL Server lee la ubicación anterior en todas las columnas y comprueba CK_Establishments_Location al final.
         await sites.ExecuteUpdateAsync(
             setters => setters

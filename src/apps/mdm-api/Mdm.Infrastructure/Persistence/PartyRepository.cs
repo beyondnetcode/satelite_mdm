@@ -28,6 +28,7 @@ internal sealed class PartyRepository(MdmDbContext dbContext) : IPartyRepository
         var classifications = await dbContext.PartyClassificationSchemes.AsNoTracking()
             .Where(s => s.IsActive).Include(s => s.Values).ToListAsync(cancellationToken).ConfigureAwait(false);
         var kinds = await dbContext.EstablishmentKinds.AsNoTracking().Where(k => k.IsActive).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var fillingKinds = await dbContext.FillingSiteKinds.AsNoTracking().Where(k => k.IsActive).Select(k => k.Code).ToListAsync(cancellationToken).ConfigureAwait(false);
         var countries = await dbContext.Countries.AsNoTracking()
             .Where(c => c.StatusId == ActiveCountry).Select(c => c.Alpha2).ToListAsync(cancellationToken).ConfigureAwait(false);
 
@@ -52,6 +53,7 @@ internal sealed class PartyRepository(MdmDbContext dbContext) : IPartyRepository
             Classifications = classifications.ToDictionary(
                 s => s.Code, IReadOnlySet<string> (s) => s.Values.Where(v => v.IsActive).Select(v => v.Code).ToHashSet()),
             Kinds = kinds.ToDictionary(k => k.Code, k => new EstablishmentKind(k.Code, k.IsSupported)),
+            FillingSiteKinds = fillingKinds.ToHashSet(StringComparer.Ordinal),
             Countries = countries.ToHashSet(),
         };
     }
@@ -162,5 +164,6 @@ internal static class PartyQueries
         .Include(p => p.Classifications)
         .Include(p => p.Establishments).ThenInclude(e => e.Purposes)
         .Include(p => p.BusinessUnits).ThenInclude(a => a.Systems)
+        .Include(p => p.FillingSites).ThenInclude(s => s.Zones)
         .AsSplitQuery();
 }

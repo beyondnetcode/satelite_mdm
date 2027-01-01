@@ -16,6 +16,8 @@ public sealed record PartySnapshot(Guid Id, PartyType Type, string Code, PartyNa
     public IReadOnlyList<Establishment> Establishments { get; init; } = [];
 
     public IReadOnlyList<BusinessUnitAssignment> BusinessUnits { get; init; } = [];
+
+    public IReadOnlyList<FillingSite> FillingSites { get; init; } = [];
 }
 
 /// <summary>

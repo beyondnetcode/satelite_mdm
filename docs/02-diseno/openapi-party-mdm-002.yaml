@@ -1,14 +1,21 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.38.2
+  version: 0.38.3
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
-    de este contrato; `mdm-api` de este repositorio, 58: el núcleo del socio de negocio, los sistemas externos, las unidades de negocio y las relaciones (D-074, D-106, D-114; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    de este contrato; `mdm-api` de este repositorio, 74: el núcleo del socio de negocio, los sistemas externos, las unidades de negocio, las relaciones y los lugares de llenado (D-074, D-106, D-114, D-118; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.38.3 (corrección; D-118, G-741, G-753, 2026-12-31): mdm-api implementa F-01 a F-15 y C-26, con el locationId de 0.35.0, y cerrar una sede cierra
+    sus lugares. C-26 trae cuatro tipos con nombre propuesto (G-802). F-11 declara el 422 filling_zone.capacity_exceeds_site, porque la capacidad del
+    lugar pudo bajar mientras la zona estaba desactivada. Un IMO en blanco es 400 validation.accepted_dangerous_goods_codes_invalid, como ya respondía el
+    simulador; antes decía validation.required. mdm-api aún no tiene el catálogo de clases IMO (G-801): acepta la marca acceptsDangerousGoods, pero
+    cualquier código responde 422 y acceptedDangerousGoodsCodes vuelve siempre vacía. F-14 mira la dirección de la sede o, si usa una ubicación
+    registrada, la de esta. Ningún campo cambia.
 
     0.38.2 (corrección; D-114, G-741, 2026-12-31): mdm-api implementa BU-01 a BU-06, C-04, C-24, C-25, C-27 a C-31, C-36, R-01 a R-04 y el filtro
     businessUnitCode de P-01. Los dos catálogos son dato de la plataforma y solo los escribe el tenant interno; los sistemas de una asignación,
@@ -1488,7 +1495,9 @@ paths:
       operationId: reactivateFillingZone
       x-required-permission: party.maintain
       summary: F-11 Reactiva una zona (0.23.0)
-      description: Sin cuerpo. Exige la Party Active y el lugar no cerrado. Evento FillingZoneReactivated.
+      description: |
+        Sin cuerpo. Exige la Party Active y el lugar no cerrado. Evento FillingZoneReactivated. Si su capacidad ya no cabe en la del lugar, 422
+        filling_zone.capacity_exceeds_site (0.38.3).
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       responses:
@@ -1499,6 +1508,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
 
@@ -4379,7 +4389,7 @@ components:
             0.26.0 (opcional): IMO que admite, códigos del catálogo de clases IMO (API-MDM-005 §3.8, p. ej. 3 o 2.1). Ausente o
             vacía, «sin precisar». Exige acceptsDangerousGoods true (422 filling_site.dangerous_goods_not_accepted); cada código
             añadido debe existir y estar activo (422 filling_site.dangerous_goods_unknown / dangerous_goods_inactive). Un elemento
-            en blanco es 400 validation.required.
+            en blanco es 400 validation.accepted_dangerous_goods_codes_invalid (0.38.3).
           items: { type: string, minLength: 1, maxLength: 20 }
         scheduleNotes: { type: [string, 'null'], maxLength: 500, description: Horario en texto (DA-07). }
         observations: { type: [string, 'null'], maxLength: 1000 }

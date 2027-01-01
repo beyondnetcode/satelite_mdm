@@ -77,6 +77,13 @@ internal sealed class PartyReadStore(MdmDbContext dbContext) : IPartyReadStore
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<FillingSiteKindDto>> ListFillingSiteKindsAsync(CancellationToken ct) =>
+        await dbContext.FillingSiteKinds.AsNoTracking()
+            .OrderBy(k => k.Code)
+            .Select(k => new FillingSiteKindDto(k.Code, k.Name, k.IsActive))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
     public async Task<IReadOnlyList<RelationshipKindDto>> ListRelationshipKindsAsync(CancellationToken ct)
     {
         var rows = await dbContext.RelationshipKinds.AsNoTracking().Include(k => k.RoleTypes).OrderBy(k => k.Name).ToListAsync(ct).ConfigureAwait(false);

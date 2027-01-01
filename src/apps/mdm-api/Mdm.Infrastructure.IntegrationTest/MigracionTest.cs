@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(21);
+        applied.Should().HaveCount(22);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_UnidadesDeNegocioYRelaciones");
+        applied.Last().Should().EndWith("_LugaresDeLlenado");
         history.Should().Equal("mdm");
     }
 
@@ -60,11 +60,13 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "UX_Parties_TenantId_Code", "UX_Locations_TenantId_Code", "UX_LocationIdentifiers_TenantId_Key", "UX_PartyIdentifiers_TenantId_Key",
             "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
             "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId",
-            "UX_PartyBusinessUnits_PartyId_Unit_ValidFrom", "UX_PartyBusinessUnitSystems_InUse", "IX_PartyRelationships_TenantId_ToPartyId_KindCode");
+            "UX_PartyBusinessUnits_PartyId_Unit_ValidFrom", "UX_PartyBusinessUnitSystems_InUse", "IX_PartyRelationships_TenantId_ToPartyId_KindCode",
+            "UX_FillingSites_PartyId_Code", "UX_FillingZones_FillingSiteId_Code", "IX_FillingSites_TenantId_Code", "IX_FillingSites_TenantId_LocationId");
         constraints.Should().Contain(
             "FK_Parties_tenant_TenantId", "FK_Locations_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
             "FK_CountrySettingsCurrencies_CurrencyCode", "FK_UnitOfMeasureTaxCodes_UnitId", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
             "FK_ServiceTaxTreatments_Usage", "FK_ServiceTaxTreatments_DetractionCode", "FK_ServiceHistory_ServiceId", "CK_Services_FirstActivation",
+            "FK_FillingSites_EstablishmentId", "FK_FillingSites_LocationId", "FK_FillingZones_FillingSiteId", "CK_FillingSites_Closure", "CK_FillingSites_Point",
             "FK_PartyBusinessUnitSystems_InstanceCode", "CK_PartyBusinessUnits_Closure", "CK_PartyRelationships_Ends", "FK_PartyRelationships_ToPartyId",
             "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_TenantRegion_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
@@ -248,6 +250,33 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         await revert.Should().NotThrowAsync();
         await migrator.MigrateAsync("UnidadesDeNegocioYRelaciones");
         (await context.BusinessUnits.Select(u => u.Code).ToListAsync()).Should().BeEquivalentTo("DEPOT", "EMPTY_CONTAINERS", "TRANSPORT");
+    }
+
+    [Theory]
+    [InlineData("UPDATE [mdm].[FillingSiteKinds] SET [Version] = 2 WHERE [Code] = 'FIELD'", "UPDATE [mdm].[FillingSiteKinds] SET [Version] = 1")]
+    [InlineData(
+        "INSERT INTO [mdm].[FillingSiteKinds] ([Code], [Name], [IsActive], [Version], [CreatedBy], [CreatedAt], [AuditTimeSpan]) VALUES ('NUEVO', N'Nuevo', 1, 1, N'ana', SYSDATETIMEOFFSET(), N'')",
+        "DELETE FROM [mdm].[FillingSiteKinds] WHERE [Code] = 'NUEVO'")]
+    [InlineData(
+        "ALTER TABLE [mdm].[FillingSites] NOCHECK CONSTRAINT ALL; INSERT INTO [mdm].[FillingSites] ([Id], [TenantId], [PartyId], [EstablishmentId], [Code], [Name], [KindCode], [StatusId], [AcceptsReefer], [AcceptsDangerousGoods], [ValidFrom], [CreatedAt], [CreatedBy]) VALUES (NEWID(), NEWID(), NEWID(), NEWID(), N'P1', N'Planta', 'FIELD', 1, 0, 0, '2026-01-01', SYSDATETIMEOFFSET(), N'ana')",
+        "DELETE FROM [mdm].[FillingSites]")]
+    public async Task LugaresDeLlenado_no_revierte_si_perderia_algo_guardado(string save, string discard)
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmLugaresDeLlenado" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("LugaresDeLlenado");
+        await context.Database.ExecuteSqlRawAsync(save);
+        var revert = () => migrator.MigrateAsync("UnidadesDeNegocioYRelaciones");
+
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+        (await context.FillingSiteKinds.CountAsync()).Should().BeGreaterThanOrEqualTo(4, "no se borró nada");
+
+        await context.Database.ExecuteSqlRawAsync(discard);
+        await revert.Should().NotThrowAsync();
+        await migrator.MigrateAsync("LugaresDeLlenado");
+        (await context.FillingSiteKinds.Select(k => k.Code).ToListAsync()).Should().BeEquivalentTo("FIELD", "OTHER", "PACKING_PLANT", "WAREHOUSE");
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(

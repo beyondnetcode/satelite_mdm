@@ -43,7 +43,7 @@ public sealed record EstablishmentData(string KindCode, string Name, PostalAddre
     public IReadOnlyList<EstablishmentPurpose>? Purposes { get; init; }
 }
 
-/// <summary>Cierre definitivo de una sede.</summary>
+/// <summary>Cierre definitivo de una sede o de un lugar de llenado.</summary>
 public sealed record EstablishmentClosure(DateTimeOffset At, string By);
 
 /// <summary>Sede de la Party. Activa y cerrada son ejes distintos: cerrar es terminal (<c>INV-PTY-10</c>).</summary>
@@ -54,6 +54,16 @@ public sealed record Establishment(Guid Id, string Code, EstablishmentData Data,
     public bool IsClosed => Closure is not null;
 
     public IReadOnlyList<EstablishmentPurpose> Purposes => Data.Purposes ?? [];
+}
+
+/// <summary>Quién creó y quién cambió por última vez una parte que lleva su propia autoría, y cuándo.</summary>
+public sealed record PartAudit(DateTimeOffset CreatedAt, string CreatedBy)
+{
+    public DateTimeOffset? UpdatedAt { get; init; }
+
+    public string? UpdatedBy { get; init; }
+
+    internal PartAudit ChangedBy(PartyOperation operation) => this with { UpdatedAt = operation.Now, UpdatedBy = operation.Actor.GetValue() };
 }
 
 /// <summary>Identificador que llega en un alta.</summary>
