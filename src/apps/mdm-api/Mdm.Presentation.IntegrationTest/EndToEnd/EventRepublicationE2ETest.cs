@@ -192,4 +192,40 @@ public sealed class EventRepublicationE2ETest(MdmApiFixture fixture) : EndToEndT
         body.GetProperty("estado").GetString().Should().Be("stalled");
         body.GetProperty("oldestPendingSeconds").GetInt64().Should().BeGreaterThanOrEqualTo(0);
     }
+
+    [Fact]
+    public async Task La_sonda_cuenta_los_mensajes_de_flujos_desconocidos_sin_cambiar_su_estado()
+    {
+        RequireApi();
+        await LocationOfAsync(TestJwtIssuer.TenantA);
+        await using var patient = WithKafka(TimeSpan.FromDays(1));
+        using var client = patient.CreateClient();
+        async Task<(HttpStatusCode Code, string? Status, int Unknown)> ProbeAsync()
+        {
+            using var response = await client.GetAsync(Probe, Ct);
+            var body = await JsonOf(response);
+            return (response.StatusCode, body.GetProperty("estado").GetString(), body.GetProperty("unknownStreamPending").GetInt32());
+        }
+
+        (await ProbeAsync()).Should().Be((HttpStatusCode.OK, "ok", 0));
+
+        // Llevan dos días: si contaran para el estado, sería un atasco.
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        await InDatabaseAsync(db =>
+        {
+            db.OutboxMessages.AddRange(ids.Select(id => new OutboxMessageRecord
+            {
+                EventId = id, Stream = "futuro", Type = "mdm.futuro.state", Key = id.ToString(), OccurredAt = DateTimeOffset.UtcNow.AddDays(-2),
+            }));
+            return db.SaveChangesAsync(Ct);
+        });
+        try
+        {
+            (await ProbeAsync()).Should().Be((HttpStatusCode.OK, "ok", 2));
+        }
+        finally
+        {
+            await InDatabaseAsync(db => db.OutboxMessages.IgnoreQueryFilters().Where(m => ids.Contains(m.EventId)).ExecuteDeleteAsync(Ct));
+        }
+    }
 }

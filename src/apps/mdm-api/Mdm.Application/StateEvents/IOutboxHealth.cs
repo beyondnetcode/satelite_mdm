@@ -3,7 +3,8 @@ namespace Mdm.Application.StateEvents;
 /// <summary>Cómo va la salida de eventos (D-096).</summary>
 /// <param name="Status">Uno de <see cref="OutboxStatuses"/>.</param>
 /// <param name="OldestPendingSeconds">Cuánto lleva esperando el mensaje más antiguo; nulo si no hay ninguno.</param>
-public sealed record OutboxHealth(string Status, long? OldestPendingSeconds);
+/// <param name="UnknownStreamPending">Pendientes de flujos que esta versión no publica; no cambian el estado. Nulo sin Kafka, porque no se mira la cola.</param>
+public sealed record OutboxHealth(string Status, long? OldestPendingSeconds, int? UnknownStreamPending);
 
 public static class OutboxStatuses
 {

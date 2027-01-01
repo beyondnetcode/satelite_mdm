@@ -162,7 +162,7 @@ La versión anterior a `mdm.service.state` ([D-120](../../../DECISIONS.md#decisi
 
 Al volver a desplegar la nueva, repite el paso 3 del despliegue.
 
-Desde esta versión, los mensajes de un flujo que `mdm-api` no conoce quedan pendientes sin frenar a los demás. Lo avisa una vez por flujo y arranque con el evento `outbox.unknown_stream` (5001), y `/health/outbox` no los cuenta.
+Desde esta versión, los mensajes de un flujo que `mdm-api` no conoce quedan pendientes sin frenar a los demás. Lo avisa una vez por flujo y arranque con el evento `outbox.unknown_stream` (5001), y `/health/outbox` los cuenta en `unknownStreamPending` sin cambiar su estado ni su código.
 
 ### Proyección del tenant de SSM
 
@@ -193,7 +193,7 @@ Resumen de los socios de negocio; las demás rutas están en los OpenAPI de [`do
 | Método | Ruta | Respuesta |
 | :--- | :--- | :--- |
 | `GET` | `/health` | `200` con `{"estado":"ok"}`. Anónimo; sonda de vida que no consulta dependencias |
-| `GET` | `/health/outbox` | `200` con `estado` `ok` o `disabled` (sin Kafka); `503` con `stalled` si el primer mensaje de un flujo conocido espera más de `StalledAfter`. Anónimo. No la uses como sonda de vida: reiniciar no arregla un Kafka caído |
+| `GET` | `/health/outbox` | `200` con `estado` `ok` o `disabled` (sin Kafka); `503` con `stalled` si el primer mensaje de un flujo conocido espera más de `StalledAfter`. `unknownStreamPending` cuenta los de flujos desconocidos. Anónimo. No la uses como sonda de vida: reiniciar no arregla un Kafka caído |
 | `POST` | `/api/v1/event-republications` | Vuelve a publicar los lugares (`Places`), o las ubicaciones (`Locations`) o los servicios (`Services`) de todos o de un `tenantId`. Solo el tenant interno |
 | `GET` · `POST` | `/api/v1/parties` | Lista de socios por cursor (exige un filtro) · alta |
 | `GET` · `PUT` · `DELETE` | `/api/v1/parties/{id}` | Ficha con todas sus partes · cambio de nombre · archivado |
