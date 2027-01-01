@@ -123,6 +123,22 @@ public sealed class PartyBusinessUnitTest
     }
 
     [Fact]
+    public void Adelantar_el_hasta_acorta_tambien_lo_que_ya_se_habia_quitado()
+    {
+        var party = Company();
+        var assignment = Assigned(party, From(Today, Using("ERP", "WMS")));
+        party.ChangeAssignment(assignment.Id, Using("WMS") with { RemovedOn = Today.AddDays(20) }, Operation).IsSuccess.Should().BeTrue();
+
+        party.ChangeAssignment(assignment.Id, Using("WMS") with { ValidTo = Today.AddDays(30) }, Operation).IsSuccess.Should().BeTrue();
+        party.FindAssignment(assignment.Id)!.Systems.Single(s => !s.IsInUse).RemovedOn.Should().Be(Today.AddDays(20));
+
+        party.ChangeAssignment(assignment.Id, Using("WMS") with { ValidTo = Today.AddDays(10) }, Operation).IsSuccess.Should().BeTrue();
+        var systems = party.FindAssignment(assignment.Id)!.Systems;
+        systems.Single(s => !s.IsInUse).RemovedOn.Should().Be(Today.AddDays(11));
+        systems.Should().ContainSingle(s => s.IsInUse);
+    }
+
+    [Fact]
     public void Con_el_rol_suspendido_se_quita_y_se_termina_pero_no_se_anade()
     {
         var party = Company();

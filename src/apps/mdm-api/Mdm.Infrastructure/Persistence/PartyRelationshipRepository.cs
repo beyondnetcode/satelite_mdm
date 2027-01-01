@@ -26,8 +26,20 @@ internal sealed class PartyRelationshipRepository(MdmDbContext dbContext) : IPar
         return PartyRelationship.Load(new PartyRelationshipSnapshot(row.Id, terms, StatusOf(row)) { Audit = AuditMapper.ToProps(row), Version = row.Version });
     }
 
-    public async Task<IAsyncDisposable> LockStartsAsync(CancellationToken cancellationToken = default) =>
-        await SessionLock.WaitAsync(dbContext, SessionLock.RelationshipsOf(dbContext.CurrentTenantId), cancellationToken).ConfigureAwait(false);
+    public async Task<IAsyncDisposable> LockStartsAsync(string kindCode, CancellationToken cancellationToken = default)
+    {
+        // Siempre en este orden: el tenant y después el tipo. Quien cambia la regla solo toma el tipo, así que nadie se bloquea en cruz.
+        var tenant = await SessionLock.WaitAsync(dbContext, SessionLock.RelationshipsOf(dbContext.CurrentTenantId), cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return new StartTurn(tenant, await SessionLock.WaitSharedAsync(dbContext, SessionLock.RulesOf(kindCode), cancellationToken).ConfigureAwait(false));
+        }
+        catch
+        {
+            await tenant.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
 
     public async Task<RelationshipFacts> GetFactsAsync(RelationshipTerms terms, CancellationToken cancellationToken = default)
     {
@@ -97,6 +109,15 @@ internal sealed class PartyRelationshipRepository(MdmDbContext dbContext) : IPar
 
         var party = PartyRecordMapper.ToParty(row);
         return new RelatedParty(id, party.Status, party.Roles);
+    }
+
+    private sealed class StartTurn(SessionLock tenant, SessionLock rules) : IAsyncDisposable
+    {
+        public async ValueTask DisposeAsync()
+        {
+            await rules.DisposeAsync().ConfigureAwait(false);
+            await tenant.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>¿Se llega de una Party a otra siguiendo relaciones, de origen a destino?</summary>

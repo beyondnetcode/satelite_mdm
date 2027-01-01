@@ -103,6 +103,16 @@ describe('C-24: cambiar los roles admitidos', () => {
     expect(await problemOf(api.getRelationshipKindImpact('OTRO', { ...proposal, limit: 1, cursor: null }))).toEqual({ status: 404, code: 'common.not_found' });
   });
 
+  it('C-25 dice primero lo mal formado, después que el tipo no existe y después el límite', async () => {
+    const api = gateway();
+    const ask = (code: string, change: { readonly cursor?: string; readonly fromRoleTypeCodes?: readonly string[] } = {}) =>
+      problemOf(api.getRelationshipKindImpact(code, { fromRoleTypeCodes: null, toRoleTypeCodes: null, cursor: null, limit: 0, ...change }));
+    expect(await ask('OTRO', { fromRoleTypeCodes: ['CUSTOMS_BROKER', 'CUSTOMS_BROKER'] })).toMatchObject({ status: 400 });
+    expect(await ask('OTRO', { cursor: 'x' })).toEqual({ status: 400, code: 'validation.cursor_invalid' });
+    expect(await ask('OTRO')).toEqual({ status: 404, code: 'common.not_found' });
+    expect(await ask('AGENT_OF')).toEqual({ status: 422, code: 'validation.limit_out_of_range' });
+  });
+
   it('con un rol sin permiso de administrar catálogos, 403', async () => {
     const api = gateway({ role: 'CONSULTOR' });
     expect(await problemOf(api.changeRelationshipKindRoleRules('AGENT_OF', { fromRoleTypeCodes: AGENT_FROM, toRoleTypeCodes: [] }, 1))).toEqual({ status: 403, code: 'auth.forbidden' });

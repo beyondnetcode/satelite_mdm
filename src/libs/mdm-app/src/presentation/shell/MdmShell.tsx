@@ -1,11 +1,12 @@
 import { FRAME_TEXTS, SystemFrame, type SystemEntry } from '@suite/header';
-import type { ReactNode } from 'react';
+import { use, type ReactNode } from 'react';
 import type { MdmAction } from '../../domain/permissions.ts';
 import { canOpen, configurationHomePath, CONFIGURATION_SECTIONS } from '../mdm-access.ts';
 import { sessionRoleLabel } from '../role-label.ts';
 import { localized } from '@suite/ui';
 import { TAX_CATALOG_KIND_TEXTS } from '../features/tax-catalogs/texts.ts';
 import { useServesTenants } from '../../application/party-api.ts';
+import { MdmTenantTypeContext, withPlatformData } from '../../application/platform-data.ts';
 import { useMdmSession } from '../../application/session-context.ts';
 import { useSystemSwitcher } from './suite-systems.ts';
 import { ORGANIZATIONS_TEXTS } from '../features/organizations/texts.ts';
@@ -232,12 +233,15 @@ export function MdmShell({
 }) {
   const session = useMdmSession();
   const servesTenants = useServesTenants();
+  const tenantType = use(MdmTenantTypeContext);
+  // Con `mdm-api` detrás, un tenant cliente no mantiene los datos de la plataforma: su menú tampoco los ofrece (D-069).
+  const { can } = servesTenants ? withPlatformData(session, tenantType) : session;
   const systemSwitcher = useSystemSwitcher(tenantCode);
   return (
     <SystemFrame
       systemName="MDM"
       systemSwitcher={systemSwitcher}
-      destinations={destinationsFor(session.can, servesTenants)}
+      destinations={destinationsFor(can, servesTenants)}
       signIn={{ fullName: session.displayName, roleLabel: sessionRoleLabel(session), site: tenantName, siteLabel: FRAME_TEXTS.tenant }}
       screenKey={mdmScreenKey}
       {...studioLinkFor(session.can)}

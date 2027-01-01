@@ -8,6 +8,7 @@ using Mdm.Application.Common.Aop;
 using Mdm.Application.Common.Validation;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.PartyRelationships;
 
 /// <summary>El tipo de relación cambiado y su nueva versión.</summary>
@@ -138,6 +139,16 @@ internal sealed class RelationshipKindWriter(IRelationshipKindRepository kinds, 
             return Fail(actor.Error);
         }
 
+        // Antes de leer el tipo: una relación que se está iniciando depende de la regla que aquí cambia.
+        var turn = await kinds.LockRulesAsync(command.Code, ct).ConfigureAwait(false);
+        await using (turn.ConfigureAwait(false))
+        {
+            return await ReplaceRulesAsync(command, (rules, actor.Value), ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<Result<RelationshipKindWritten>> ReplaceRulesAsync(ChangeRoleRulesCommand command, (RoleRules Rules, ActorId Actor) change, CancellationToken ct)
+    {
         var kind = await kinds.GetAsync(command.Code, ct).ConfigureAwait(false);
         if (kind is null)
         {
@@ -149,14 +160,14 @@ internal sealed class RelationshipKindWriter(IRelationshipKindRepository kinds, 
             return Fail(ApplicationErrors.VersionMismatch);
         }
 
-        var outcome = kind.ReplaceRules(rules, await kinds.GetFactsAsync(kind, (rules, clock.Today), ct).ConfigureAwait(false), actor.Value);
+        var outcome = kind.ReplaceRules(change.Rules, await kinds.GetFactsAsync(kind, (change.Rules, clock.Today), ct).ConfigureAwait(false), change.Actor);
         if (outcome.IsFailure)
         {
             return Fail(outcome.Error);
         }
 
         await kinds.UpdateAsync(kind, ct).ConfigureAwait(false);
-        audit.Record(new AuditEntry(AuditActions.RelationshipKindRulesChanged, kind.KindId, null, actor.Value.GetValue(), null));
+        audit.Record(new AuditEntry(AuditActions.RelationshipKindRulesChanged, kind.KindId, null, change.Actor.GetValue(), null));
         var saved = await unitOfWork.TrySaveAsync(ct).ConfigureAwait(false);
         return saved.IsFailure ? Fail(saved.Error) : Result<RelationshipKindWritten>.Success(new RelationshipKindWritten(kind.Code, kind.Version));
     }

@@ -318,6 +318,17 @@ describe('BU-UC-03: cambiar el «hasta», las observaciones o los sistemas (BU-0
     await expectProblem(api.changeBusinessUnitAssignment(ORG_PARTY_ID, '00000000-0000-4000-8000-000000000000', { ...base, removedOn: null }, before.partyVersion), 404, 'common.not_found');
   });
 
+  it('adelantar el «hasta» acorta también los sistemas que ya se habían quitado', async () => {
+    const { api } = setup();
+    const before = await depot(api);
+    const change = { observations: null, systems: [] };
+    const { version: removed } = await api.changeBusinessUnitAssignment(ORG_PARTY_ID, before.id, { ...change, validTo: null, removedOn: '2026-12-15' }, before.partyVersion);
+    await api.changeBusinessUnitAssignment(ORG_PARTY_ID, before.id, { ...change, validTo: '2026-11-30', removedOn: null }, removed);
+    const after = await api.getPartyBusinessUnit(ORG_PARTY_ID, before.id);
+    expect(after.systems.length).toBeGreaterThan(0);
+    expect(after.systems.every((system) => system.status === 'Removed' && system.removedOn === '2026-12-01')).toBe(true);
+  });
+
   it('con el rol suspendido se puede quitar y acortar, pero no añadir (409 role_required)', async () => {
     const { api } = setup();
     const organizacion = await api.getParty(ORG_PARTY_ID);

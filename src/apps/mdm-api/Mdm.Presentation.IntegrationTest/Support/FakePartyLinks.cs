@@ -25,6 +25,8 @@ internal sealed class FakePartyLinks :
 
     Task<RelationshipKind?> IRelationshipKindRepository.GetAsync(string code, CancellationToken cancellationToken) => Task.FromResult<RelationshipKind?>(null);
 
+    public Task<IAsyncDisposable> LockRulesAsync(string code, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
     public Task<RoleRuleFacts> GetFactsAsync(RelationshipKind kind, (RoleRules Rules, DateOnly Day) change, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException();
 

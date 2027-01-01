@@ -15,8 +15,9 @@ internal sealed class SystemPlan
 
     private SystemPlan(IReadOnlyList<SystemUse> current, (AssignmentTerms Terms, Validity Validity) wanted, PartyOperation operation)
     {
-        _result = [.. current];
         (_terms, _validity) = wanted;
+        // Uno ya quitado tampoco sobrevive a un «hasta» adelantado, igual que al terminar.
+        _result = [.. current.Select(s => s.IsInUse || _validity.To is not { } last ? s : s.EndBy(last.AddDays(1)))];
         _operation = operation;
     }
 

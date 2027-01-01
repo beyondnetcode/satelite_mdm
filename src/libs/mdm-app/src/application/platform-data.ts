@@ -4,7 +4,7 @@ import type { MdmAction } from '../domain/permissions.ts';
 import type { MdmSession } from './session-context.ts';
 
 /*
- * DATOS DE LA PLATAFORMA (D-069). Los lugares, los puertos, la configuración regional de cada país, las unidades de medida y las categorías de servicio son los mismos para todos los
+ * DATOS DE LA PLATAFORMA (D-069). Los lugares, los puertos, la configuración regional de cada país, las unidades de medida, las categorías de servicio, las unidades de negocio y los tipos de relación son los mismos para todos los
  * tenants: `mdm-api` solo deja cambiarlos al tenant interno, tenga el permiso que tenga la persona. Aquí se deja de ofrecer lo que
  * respondería 403 (G-732, D-102). Ocultar no es control de acceso: decide el servidor.
  */
@@ -16,7 +16,7 @@ import type { MdmSession } from './session-context.ts';
 export const MdmTenantTypeContext = createContext<SuiteTenantType | null>(null);
 
 /** Las mismas que `MdmPolicies.InternalOnly` de `mdm-api`, con los nombres de la web. */
-const INTERNAL_ONLY: ReadonlySet<MdmAction> = new Set<MdmAction>(['geography.maintain', 'geography.approve', 'port.approve', 'regional.approve', 'serviceCatalog.maintain']);
+const INTERNAL_ONLY: ReadonlySet<MdmAction> = new Set<MdmAction>(['geography.maintain', 'geography.approve', 'port.approve', 'regional.approve', 'serviceCatalog.maintain', 'businessUnit.maintain', 'relationshipKind.maintain']);
 
 /** La misma sesión, sin cambiar datos de la plataforma si el tenant es un cliente. */
 export function withPlatformData(session: MdmSession, tenantType: SuiteTenantType | null): MdmSession {

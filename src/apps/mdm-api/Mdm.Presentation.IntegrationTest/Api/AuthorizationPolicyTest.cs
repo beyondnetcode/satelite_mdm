@@ -274,6 +274,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
             Update = "mdm_gestionar_organizaciones.manage",
             Lifecycle = "mdm_gestionar_organizaciones.manage",
             CatalogAdmin = "mdm_gestionar_catalogos_de_partes.manage",
+            PartyCatalogAdmin = "mdm_gestionar_catalogos_de_partes.manage",
             GeographyRead = "mdm_ver_geografia.view",
             GeographyMaintain = "mdm_gestionar_geografia.manage",
             GeographyApprove = "mdm_aprobar_geografia.approve",

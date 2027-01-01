@@ -17,6 +17,9 @@ internal sealed class RelationshipKindRepository(MdmDbContext dbContext) : IRela
         return row is null ? null : ToKind(row);
     }
 
+    public async Task<IAsyncDisposable> LockRulesAsync(string code, CancellationToken cancellationToken = default) =>
+        await SessionLock.WaitAsync(dbContext, SessionLock.RulesOf(code), cancellationToken).ConfigureAwait(false);
+
     public async Task<RoleRuleFacts> GetFactsAsync(
         RelationshipKind kind, (RoleRules Rules, DateOnly Day) change, CancellationToken cancellationToken = default)
     {

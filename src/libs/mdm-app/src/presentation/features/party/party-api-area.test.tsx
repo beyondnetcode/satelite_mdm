@@ -306,6 +306,25 @@ describe('socios de negocio con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
+  it('G-741: a un tenant cliente no se le ofrecen las unidades de negocio ni los tipos de relación, y sí sus sistemas', async () => {
+    const entries = async (tenantType: 'EXTERNAL' | 'INTERNAL') => {
+      const view = renderMdm({ partyApi: true, tenantType, path: '/mdm/external-systems', role: 'RESPONSABLE_MDM' });
+      expect(await screen.findByText('SAP de la API')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Nuevo sistema/ })).toBeInTheDocument();
+      const names = screen.getAllByRole('link').map((link) => link.textContent);
+      view.unmount();
+      return ['Unidades de negocio', 'Tipos de relación', 'Sistemas'].filter((name) => names.includes(name));
+    };
+    expect(await entries('INTERNAL')).toEqual(['Unidades de negocio', 'Tipos de relación', 'Sistemas']);
+    expect(await entries('EXTERNAL')).toEqual(['Sistemas']);
+
+    const units = renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/business-units', role: 'RESPONSABLE_MDM' });
+    expect(await screen.findByText(/Las unidades de negocio las mantiene quien administra/)).toBeInTheDocument();
+    units.unmount();
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/relationship-types', role: 'RESPONSABLE_MDM' });
+    expect(await screen.findByText(/Esta pantalla es para quien administra los catálogos/)).toBeInTheDocument();
+  });
+
   it('las demás áreas siguen en el simulador: no llaman a la API', async () => {
     renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/contact-types' });
     expect(await screen.findByRole('heading', { level: 1, name: 'Tipos de contacto' })).toBeInTheDocument();

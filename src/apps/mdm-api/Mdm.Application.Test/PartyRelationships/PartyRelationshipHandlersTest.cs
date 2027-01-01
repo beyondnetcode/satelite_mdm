@@ -29,7 +29,8 @@ public sealed class PartyRelationshipHandlersTest : HandlerFixture
         time.Setup(c => c.GetUtcNow()).Returns(new DateTimeOffset(2026, 6, 15, 2, 0, 0, TimeSpan.Zero));
         _clock = new BusinessClock(time.Object);
         _facts = new RelationshipFacts(Kind(), new RelatedParty(From, PartyStatus.Active, []), new RelatedParty(To, PartyStatus.Active, []));
-        _relationships.Setup(r => r.LockStartsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(_turn.Object);
+        _relationships.Setup(r => r.LockStartsAsync("AGENT_OF", It.IsAny<CancellationToken>())).ReturnsAsync(_turn.Object);
+        _kinds.Setup(k => k.LockRulesAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(_turn.Object);
         _relationships.Setup(r => r.GetFactsAsync(It.IsAny<RelationshipTerms>(), It.IsAny<CancellationToken>())).ReturnsAsync(() => _facts);
     }
 
@@ -121,6 +122,24 @@ public sealed class PartyRelationshipHandlersTest : HandlerFixture
         (await handler.Handle(new ChangeRoleRulesCommand("AGENT_OF", 3) { From = ["SUPPLIER", " CUSTOMER"], To = [] }, Ct)).Value.Version.Should().Be(4);
         kind.Rules.From.Should().Equal("CUSTOMER", "SUPPLIER");
         Appended.Should().ContainSingle().Which.Action.Should().Be(AuditActions.RelationshipKindRulesChanged);
+    }
+
+    [Fact]
+    public async Task La_regla_se_lee_con_su_turno_ya_tomado_y_se_guarda_antes_de_cederlo()
+    {
+        var isLocked = false;
+        _kinds.Setup(k => k.LockRulesAsync("AGENT_OF", It.IsAny<CancellationToken>())).Callback(() => isLocked = true).ReturnsAsync(_turn.Object);
+        _turn.Setup(t => t.DisposeAsync()).Callback(() => isLocked = false);
+        _kinds.Setup(k => k.GetAsync("AGENT_OF", It.IsAny<CancellationToken>())).Callback(() => isLocked.Should().BeTrue()).ReturnsAsync(Kind());
+        _kinds.Setup(k => k.GetFactsAsync(It.IsAny<RelationshipKind>(), It.IsAny<(RoleRules, DateOnly)>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RoleRuleFacts(new Dictionary<string, bool>(), false));
+        UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => isLocked.Should().BeTrue());
+
+        var changed = await new ChangeRoleRulesCommandHandler(new RelationshipKindWriter(_kinds.Object, UnitOfWork.Object, Audit, _clock))
+            .Handle(new ChangeRoleRulesCommand("AGENT_OF", 3) { From = [], To = [] }, Ct);
+
+        changed.IsSuccess.Should().BeTrue();
+        _turn.Verify(t => t.DisposeAsync(), Times.Once);
     }
 
     [Fact]

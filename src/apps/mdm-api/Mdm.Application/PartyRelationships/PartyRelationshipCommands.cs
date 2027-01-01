@@ -73,7 +73,7 @@ internal sealed class PartyRelationshipWriter(
         }
 
         var terms = read(clock.Today);
-        var turn = await relationships.LockStartsAsync(ct).ConfigureAwait(false);
+        var turn = await relationships.LockStartsAsync(terms.KindCode, ct).ConfigureAwait(false);
         await using (turn.ConfigureAwait(false))
         {
             var started = PartyRelationship.Start(terms, await relationships.GetFactsAsync(terms, ct).ConfigureAwait(false), actor.Value);

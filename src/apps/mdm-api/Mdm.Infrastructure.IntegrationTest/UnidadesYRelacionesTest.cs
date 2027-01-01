@@ -160,14 +160,40 @@ public sealed class UnidadesYRelacionesTest(MsSqlContainerFixture fixture) : MsS
         await using var first = Fixture.CreateContext(_tenant);
         await using var second = Fixture.CreateContext(_tenant);
         await using var other = Fixture.CreateContext(MsSqlContainerFixture.ProjectedTenants[1]);
-        var held = await new PartyRelationshipRepository(first).LockStartsAsync(Ct);
+        var held = await new PartyRelationshipRepository(first).LockStartsAsync("PARENT_OF", Ct);
 
-        var waiting = new PartyRelationshipRepository(second).LockStartsAsync(Ct);
-        await (await new PartyRelationshipRepository(other).LockStartsAsync(Ct)).DisposeAsync();
+        var waiting = new PartyRelationshipRepository(second).LockStartsAsync("PARENT_OF", Ct);
+        await (await new PartyRelationshipRepository(other).LockStartsAsync("PARENT_OF", Ct)).DisposeAsync();
         await Task.Delay(300, Ct);
         waiting.IsCompleted.Should().BeFalse();
 
         await held.DisposeAsync();
+        await (await waiting).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Cambiar_la_regla_de_un_tipo_espera_a_las_altas_que_lo_usan_y_las_hace_esperar()
+    {
+        RequireSqlServer();
+        await using var first = Fixture.CreateContext(_tenant);
+        await using var other = Fixture.CreateContext(MsSqlContainerFixture.ProjectedTenants[1]);
+        await using var admin = Fixture.CreateContext(_tenant);
+        var (mine, theirs, kinds) = (new PartyRelationshipRepository(first), new PartyRelationshipRepository(other), new RelationshipKindRepository(admin));
+
+        // Dos tenants comparten el tipo; otro tipo no espera a nadie.
+        var starting = await mine.LockStartsAsync("PARENT_OF", Ct);
+        await (await theirs.LockStartsAsync("PARENT_OF", Ct)).DisposeAsync();
+        await (await kinds.LockRulesAsync("AGENT_OF", Ct)).DisposeAsync();
+        var changing = kinds.LockRulesAsync("PARENT_OF", Ct);
+        await Task.Delay(300, Ct);
+        changing.IsCompleted.Should().BeFalse();
+        await starting.DisposeAsync();
+
+        var rules = await changing;
+        var waiting = theirs.LockStartsAsync("PARENT_OF", Ct);
+        await Task.Delay(300, Ct);
+        waiting.IsCompleted.Should().BeFalse();
+        await rules.DisposeAsync();
         await (await waiting).DisposeAsync();
     }
 
