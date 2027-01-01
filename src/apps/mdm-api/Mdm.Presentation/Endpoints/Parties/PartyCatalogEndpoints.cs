@@ -17,6 +17,7 @@ internal static class PartyCatalogEndpoints
             ListAsync(c, f => new ListIdentifierSchemesQuery(f.CountryCode, f.PartyType, f.IncludeInactive)));
         catalogs.MapGet("/party-role-types", ([AsParameters] RootCall c) => ListAsync(c, f => new ListPartyRoleTypesQuery(f.PartyType, f.IncludeInactive)));
         catalogs.MapGet("/party-classification-schemes", ([AsParameters] RootCall c) => ListAsync(c, _ => new ListClassificationSchemesQuery()));
+        catalogs.MapGet("/relationship-kinds", ([AsParameters] RootCall c) => ListAsync(c, f => new ListRelationshipKindsQuery(f.IncludeInactive)));
         catalogs.MapGet("/establishment-kinds", ([AsParameters] RootCall c) => ListAsync(c, f => new ListEstablishmentKindsQuery(f.IncludeInactive)));
     }
 

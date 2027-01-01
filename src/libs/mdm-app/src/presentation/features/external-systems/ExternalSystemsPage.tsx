@@ -25,7 +25,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { useExternalSystemCache, type ExternalSystemCache } from '../../../application/external-system-writes.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog-host.ts';
@@ -71,8 +70,8 @@ function codeSelector(code: string): string {
 interface RowProps {
   /** `null` si la persona solo consulta: sin editar, desactivar ni reactivar. */
   readonly onCommand: ((command: RowCommand, system: ExternalSystem) => void) | null;
-  /** «Ver unidades que lo usan» (BU-06 `?systemCode=`, PROP-MDM-006 §9.3): lectura, de todos. `null` con `mdm-api`, que no la sirve (G-741). */
-  readonly onViewUnits: ((system: ExternalSystem) => void) | null;
+  /** «Ver unidades que lo usan» (BU-06 `?systemCode=`, PROP-MDM-006 §9.3): lectura, de todos. */
+  readonly onViewUnits: (system: ExternalSystem) => void;
   /** El código de la fila abre su hoja: editar para quien puede mantener, ver (solo lectura) para quien no. */
   readonly onOpen: (system: ExternalSystem) => void;
 }
@@ -97,7 +96,7 @@ function RowMenu({ system, onCommand, onViewUnits }: { readonly system: External
             : { id: 'activate', label: T.activate, onSelect: () => onCommand('activate', system) },
         ];
   // Solo los de la suite y del grupo se asignan a una unidad; uno de clientes conserva los usos que tenía (§3.8).
-  const items: MenuItem[] = onViewUnits === null ? maintain : [...maintain, { id: 'units', label: T.viewUnits, onSelect: () => onViewUnits(system) }];
+  const items: MenuItem[] = [...maintain, { id: 'units', label: T.viewUnits, onSelect: () => onViewUnits(system) }];
   if (items.length === 0) return null;
   return (
     <div data-external-system-menu={system.code}>
@@ -165,7 +164,7 @@ function ExternalSystemsTable({
       columns={columns}
       preference={preference}
       toolbarStart={<ResultCount>{summary}</ResultCount>}
-      rowActions={onCommand === null && onViewUnits === null ? undefined : { label: T.rowActions, render: (system) => <RowMenu system={system} onCommand={onCommand} onViewUnits={onViewUnits} /> }}
+      rowActions={{ label: T.rowActions, render: (system) => <RowMenu system={system} onCommand={onCommand} onViewUnits={onViewUnits} /> }}
     />
   );
 }
@@ -287,7 +286,6 @@ export function ExternalSystemsPage() {
   useDocumentTitle(T.title, MDM_TITLE_SUFFIX);
   const gateway = useMdmGateway();
   const session = useMdmSession();
-  const inApi = useInPartyApiArea();
   const sizeClass = useWindowSizeClass();
   const cache = useExternalSystemCache();
   const catalog = useQuery(mdmQueries.externalSystemCatalog(gateway));
@@ -364,7 +362,7 @@ export function ExternalSystemsPage() {
           text={text}
           sizeClass={sizeClass}
           onCommand={onCommand}
-          onViewUnits={inApi ? null : (system) => host.open({ kind: 'units', system }, () => document.querySelector<HTMLElement>(menuSelector(system.code)))}
+          onViewUnits={(system) => host.open({ kind: 'units', system }, () => document.querySelector<HTMLElement>(menuSelector(system.code)))}
           onOpen={onOpen}
         />
       )}

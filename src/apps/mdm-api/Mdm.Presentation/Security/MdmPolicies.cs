@@ -25,6 +25,12 @@ public static class MdmPolicies
     /// <summary>Mantener los catálogos de socios que son del tenant: hoy, los sistemas externos (<c>party.catalog_admin</c> de API-MDM-002).</summary>
     public const string CatalogAdmin = "mdm.catalogos.administrar";
 
+    /// <summary>
+    /// Mantener los catálogos de socios que son de la plataforma: unidades de negocio y roles de los tipos de relación (D-114). Es el mismo
+    /// <c>party.catalog_admin</c>, pero cambia datos de todos los tenants: también exige ser el tenant interno.
+    /// </summary>
+    public const string PartyCatalogAdmin = "mdm.catalogos.administrar-plataforma";
+
     /// <summary>Leer países (<c>geo.read</c> de API-MDM-003).</summary>
     public const string GeographyRead = "mdm.geografia.leer";
 
@@ -69,10 +75,11 @@ public static class MdmPolicies
     /// <summary>Todas las políticas que se registran.</summary>
     internal static readonly string[] All =
     [
-        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead,
-        ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TenantsRead, EventsRepublish,
+        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, PartyCatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove,
+        ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TenantsRead, EventsRepublish,
     ];
 
     /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>
-    internal static readonly string[] InternalOnly = [GeographyMaintain, GeographyApprove, RegionalApprove, ServiceCatalogAdmin, EventsRepublish];
+    internal static readonly string[] InternalOnly =
+        [PartyCatalogAdmin, GeographyMaintain, GeographyApprove, RegionalApprove, ServiceCatalogAdmin, EventsRepublish];
 }

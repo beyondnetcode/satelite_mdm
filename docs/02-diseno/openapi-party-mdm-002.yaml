@@ -1,14 +1,21 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.38.1
+  version: 0.38.2
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
-    de este contrato; `mdm-api` de este repositorio, 39: el núcleo del socio de negocio y los sistemas externos (D-074, D-106; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    de este contrato; `mdm-api` de este repositorio, 58: el núcleo del socio de negocio, los sistemas externos, las unidades de negocio y las relaciones (D-074, D-106, D-114; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.38.2 (corrección; D-114, G-741, 2026-12-31): mdm-api implementa BU-01 a BU-06, C-04, C-24, C-25, C-27 a C-31, C-36, R-01 a R-04 y el filtro
+    businessUnitCode de P-01. Los dos catálogos son dato de la plataforma y solo los escribe el tenant interno; los sistemas de una asignación,
+    del catálogo del tenant. El ETag débil de BU-01 y BU-02 añade una «i» al final si asOf no es hoy, porque entonces isEffective se calcula de
+    otra forma con las mismas versiones. R-03 no responde 304, ni P-03 si el socio tiene unidades: llevan nombres de otros agregados y estados
+    que cambian con el día. En C-25, relationshipCount y affectedCount cuentan todos los tenants e items trae solo los del que pregunta, así que
+    affectedCount puede ser mayor que lo listado con hasMore en false. mdm-api aún no publica los eventos de Party (G-312).
 
     0.38.1 (D-106, G-751, 2026-12-31): mdm-api implementa C-09 a C-13 y C-35, con un catálogo por tenant. Ningún campo cambia. El ETag de C-09
     resume el contenido de la lista, como el de los demás catálogos que ya sirve mdm-api, y no la suma de las versiones.
@@ -3349,7 +3356,7 @@ components:
       description: |
         0.24.0 (BU-01 y BU-02): ETag DÉBIL y compuesto —versión de la Party, ETag de C-27, ETag de C-09 y asOf—, solo para
         If-None-Match. Para escribir, el If-Match es el ETag fuerte de la Party.
-      schema: { type: string, pattern: '^W/"p[1-9][0-9]*\.u[0-9]+\.s[0-9]+\.d[0-9]{8}"$' }
+      schema: { type: string, pattern: '^W/"p[1-9][0-9]*\.u[0-9]+\.s[0-9]+\.d[0-9]{8}i?"$' }
       example: 'W/"p42.u7.s15.d20261105"'
     ETagView:
       description: Versión de la Party entre comillas; con el sufijo `-min` si la representación omitió algún campo personal (P-26).

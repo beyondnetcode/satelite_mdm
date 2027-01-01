@@ -32,7 +32,7 @@ internal static class PartyMother
             ["SUPPLIER"] = new("SUPPLIER") { IsActive = true, AllowedTypes = Both },
             ["OLD"] = new("OLD") { AllowedTypes = Both },
             ["ONLY_PERSON"] = new("ONLY_PERSON") { IsActive = true, AllowedTypes = new HashSet<PartyType> { PartyType.PERSON } },
-            [RoleType.InternalCompany] = new(RoleType.InternalCompany) { IsActive = true, RequiresFiscalIdentifier = true, AllowedTypes = Organization },
+            [RoleType.InternalCompany] = new(RoleType.InternalCompany) { IsActive = true, RequiresFiscalIdentifier = true, AllowsBusinessUnits = true, AllowedTypes = Organization },
         })
     {
         Classifications = new Dictionary<string, IReadOnlySet<string>> { ["LEGAL_FORM"] = new HashSet<string> { "PE-SA", "PE-SAC" } },

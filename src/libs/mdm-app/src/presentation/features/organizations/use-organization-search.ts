@@ -9,16 +9,10 @@ export interface OrganizationSearchState {
   readonly clear: () => void;
 }
 
-/**
- * La búsqueda vive en la dirección (SU-MDM-13): «Atrás» y el enlace compartido llevan a la misma lista. `byBusinessUnit: false`
- * ignora el filtro por unidad de negocio de un enlace guardado: `mdm-api` aún no lo admite (G-741).
- */
-export function useOrganizationSearch({ byBusinessUnit }: { readonly byBusinessUnit: boolean }): OrganizationSearchState {
+/** La búsqueda vive en la dirección (SU-MDM-13): «Atrás» y el enlace compartido llevan a la misma lista. */
+export function useOrganizationSearch(): OrganizationSearchState {
   const [params, setParams] = useSearchParams();
-  const search = useMemo(() => {
-    const parsed = parseOrganizationSearch(params);
-    return byBusinessUnit ? parsed : { ...parsed, businessUnitCodes: [] };
-  }, [params, byBusinessUnit]);
+  const search = useMemo(() => parseOrganizationSearch(params), [params]);
   const update = useCallback(
     (change: Partial<OrganizationSearch>) => {
       setParams(toSearchParams({ ...search, page: 1, ...change }));

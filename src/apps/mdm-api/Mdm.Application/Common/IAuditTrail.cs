@@ -7,8 +7,8 @@ namespace Mdm.Application.Common;
 /// D-095 son del modelo de organizaciones retirado; se conservan (ADR-0016).
 /// </summary>
 /// <param name="Action">Acción estable, p. ej. <c>party.suspended</c>.</param>
-/// <param name="OrganizationId">Socio de negocio (<c>party.*</c>, <c>establishment.*</c>), ubicación (<c>location.*</c>), sistema externo (<c>external_system.*</c>), moneda (<c>currency.*</c>), unidad de medida (<c>unit_of_measure.*</c>), categoría de servicio (<c>service_category.*</c>), servicio (<c>service.*</c>) o lote de importación (<c>geo.import.*</c>) afectados; en <c>*.republish_requested</c>, la propia republicación; o <c>null</c> si la acción es sobre un país.</param>
-/// <param name="BranchId">En un socio, la parte afectada: identificador, rol, clasificación o sede; en una ubicación, su identificador; en un servicio, el tratamiento tributario; en <c>location.republish_requested</c>, el tenant, si es uno.</param>
+/// <param name="OrganizationId">Socio de negocio (<c>party.*</c>, <c>establishment.*</c>), relación entre dos socios (<c>party_relationship.*</c>), tipo de relación (<c>relationship_kind.*</c>), unidad de negocio (<c>business_unit.*</c>), ubicación (<c>location.*</c>), sistema externo (<c>external_system.*</c>), moneda (<c>currency.*</c>), unidad de medida (<c>unit_of_measure.*</c>), categoría de servicio (<c>service_category.*</c>), servicio (<c>service.*</c>) o lote de importación (<c>geo.import.*</c>) afectados; en <c>*.republish_requested</c>, la propia republicación; o <c>null</c> si la acción es sobre un país.</param>
+/// <param name="BranchId">En un socio, la parte afectada: identificador, rol, clasificación, sede o asignación de una unidad de negocio; en una ubicación, su identificador; en un servicio, el tratamiento tributario; en <c>location.republish_requested</c>, el tenant, si es uno.</param>
 /// <param name="ActorId">Sujeto autenticado (<c>sub</c> del portador).</param>
 /// <param name="Reason">Motivo declarado por el usuario, si lo dio.</param>
 public sealed record AuditEntry(string Action, Guid? OrganizationId, Guid? BranchId, string ActorId, string? Reason)

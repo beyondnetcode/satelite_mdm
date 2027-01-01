@@ -1,0 +1,194 @@
+using FluentAssertions;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Mdm.Application.Common.Exceptions;
+using Mdm.Application.Parties.Abstractions;
+using Mdm.Domain.ExternalSystems;
+using Mdm.Domain.Kernel;
+using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Parties;
+using Mdm.Domain.PartyRelationships;
+using Mdm.Infrastructure.IntegrationTest.Infrastructure;
+using Mdm.Infrastructure.Persistence;
+using Mdm.Infrastructure.Persistence.Records;
+
+namespace Mdm.Infrastructure.IntegrationTest;
+
+/// <summary>Las unidades de negocio de una empresa y las relaciones entre socios contra SQL Server real (D-114).</summary>
+[Collection(MsSqlCollection.Name)]
+public sealed class UnidadesYRelacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture)
+{
+    private static readonly DateOnly Today = new(2026, 6, 15);
+
+    private readonly Guid _tenant = MsSqlContainerFixture.ProjectedTenants[0];
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    /// <summary>Lo que siembra una prueba: la empresa, su asignación y el sistema que usa.</summary>
+    internal sealed record Seeded(Guid Company, Guid Assignment, Guid System);
+
+    /// <summary>Una empresa del grupo con la unidad «DEPOT» y un sistema: el que se da, o uno nuevo de ese tenant. Queda en la versión 2.</summary>
+#pragma warning disable S107 // La base, el tenant, el prefijo y el sistema ya guardado, si se reutiliza.
+    internal static async Task<Seeded> SeedAsync(MsSqlContainerFixture fixture, Guid tenant, string code, Guid? existing = null)
+#pragma warning restore S107
+    {
+        await using var context = fixture.CreateContext(tenant);
+        var repository = new PartyRepository(context);
+        if (existing is null)
+        {
+            var created = ExternalSystem.Register(
+                SystemCode.Create(code + "S"),
+                new ExternalSystemData("Sistema", SystemOrigin.GROUP, AcceptsReferences: false) { Instances = [new ExternalSystemInstance("PRD", "Producción", true)] },
+                Actor).Value;
+            await new ExternalSystemRepository(context).AddAsync(created, Ct);
+            await context.SaveChangesAsync(Ct);
+        }
+
+        var systemCode = await context.ExternalSystems.Where(s => existing == null ? s.Code == code + "S" : s.Id == existing).Select(s => s.Code).SingleAsync(Ct);
+        var systems = await repository.FindSystemsAsync([systemCode], Ct);
+        var operation = new PartyOperation(
+            Actor, Today, await repository.GetCatalogsAsync(Ct), new PartyFacts { BusinessUnitIsActive = await repository.IsBusinessUnitActiveAsync("DEPOT", Ct), Systems = systems });
+        var party = Party.Register(
+            new NewParty(
+                PartyType.ORGANIZATION,
+                Code.Create(code),
+                new PartyNames("Empresa " + code, null),
+                new NewIdentifier(new IdentifierKey("PE", "PE-RUC", NewRuc()), new DateOnly(2026, 1, 1)) { IsPrimary = true },
+                [new NewRole(RoleType.InternalCompany, new Validity(new DateOnly(2026, 1, 1), null), null)]),
+            operation).Value;
+        var terms = new AssignmentTerms(null) { Observations = "Propia", Systems = [new NewSystemUse(systemCode, "PRD", null)] };
+        var assigned = party.AssignBusinessUnit(new NewAssignment("DEPOT", Today, terms), operation);
+        assigned.IsSuccess.Should().BeTrue(assigned.IsFailure ? assigned.Error : string.Empty);
+        await repository.AddAsync(party, Ct);
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+        return new Seeded(party.PartyId, assigned.Value, systems[systemCode].Id);
+    }
+
+    internal static async Task<Guid> RelateAsync(MsSqlContainerFixture fixture, Guid tenant, (Guid From, Guid To) ends)
+    {
+        await using var context = fixture.CreateContext(tenant);
+        var repository = new PartyRelationshipRepository(context);
+        var terms = new RelationshipTerms(ends.From, ends.To, "PARENT_OF", new Validity(Today, null));
+        var started = PartyRelationship.Start(terms, await repository.GetFactsAsync(terms, Ct), Actor);
+        started.IsSuccess.Should().BeTrue(started.IsFailure ? started.Error : string.Empty);
+        await repository.AddAsync(started.Value, Ct);
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+        return started.Value.RelationshipId;
+    }
+
+    private static string NewRuc()
+    {
+        int[] weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+        var body = "20" + System.Security.Cryptography.RandomNumberGenerator.GetInt32(100_000_000).ToString("D8", System.Globalization.CultureInfo.InvariantCulture);
+        var digit = (11 - (weights.Select((w, i) => w * (body[i] - '0')).Sum() % 11)) % 10;
+        return body + digit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    [Fact]
+    public async Task La_migracion_carga_las_unidades_y_los_tipos_de_relacion()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext(Guid.Empty);
+
+        (await new BusinessUnitReadStore(context).ListAsync(Ct)).Select(u => (u.Code, u.IsActive, u.Version))
+            .Should().Equal(("DEPOT", true, 1L), ("EMPTY_CONTAINERS", true, 1L), ("TRANSPORT", true, 1L));
+        var kinds = await new PartyReadStore(context).ListRelationshipKindsAsync(Ct);
+        kinds.Select(k => k.Code).Should().Equal("AGENT_OF", "GROUP_MEMBER_OF", "PARENT_OF");
+        kinds[0].Should().Match<Mdm.Application.Parties.DTOs.RelationshipKindDto>(k => k.FromRoleRequired && k.ToRoleTypeCodes.Count == 0 && k.UpdatedAt == null);
+        kinds[0].FromRoleTypeCodes.Should().Equal("CUSTOMS_BROKER", "FREIGHT_FORWARDER", "SHIPPING_AGENT");
+        (await new PartyRepository(context).GetCatalogsAsync(Ct)).RoleTypes[RoleType.InternalCompany].AllowsBusinessUnits.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Una_asignacion_vuelve_como_se_guardo_y_quitar_un_sistema_no_lo_borra()
+    {
+        RequireSqlServer();
+        var seeded = await SeedAsync(Fixture, _tenant, "A" + Unique);
+        await using (var context = Fixture.CreateContext(_tenant))
+        {
+            var repository = new PartyRepository(context);
+            var party = (await repository.GetAsync(seeded.Company, Ct))!;
+            var assignment = party.FindAssignment(seeded.Assignment)!;
+            (assignment.Observations, assignment.Systems.Single().InstanceCode, assignment.Audit.CreatedBy).Should().Be(("Propia", "PRD", "prueba"));
+
+            var operation = new PartyOperation(Actor, Today.AddDays(5), await repository.GetCatalogsAsync(Ct), new PartyFacts());
+            party.ChangeAssignment(seeded.Assignment, new AssignmentTerms(null), operation).IsSuccess.Should().BeTrue();
+            await repository.UpdateAsync(party, Ct);
+            await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+        }
+
+        await using var reading = Fixture.CreateContext(_tenant);
+        var use = (await new PartyRepository(reading).GetAsync(seeded.Company, Ct))!.FindAssignment(seeded.Assignment)!.Systems.Single();
+        (use.AddedOn, use.RemovedOn).Should().Be((Today, Today.AddDays(5)));
+        var store = new BusinessUnitAssignmentReadStore(reading);
+        (await store.ListAsync(seeded.Company, new AssignmentDay(Today.AddDays(5), Today.AddDays(5), OnlySystemsInUse: false), Ct))!.Items.Single().Systems.Should().ContainSingle();
+        (await store.ListAsync(seeded.Company, new AssignmentDay(Today.AddDays(5), Today.AddDays(5), OnlySystemsInUse: true), Ct))!.Items.Single().Systems.Should().BeEmpty();
+    }
+
+    /// <summary>La base repite las reglas que no pueden depender de quién escribe.</summary>
+    [Fact]
+    public async Task La_base_rechaza_lo_que_las_reglas_no_admiten()
+    {
+        RequireSqlServer();
+        var mine = await SeedAsync(Fixture, _tenant, "A" + Unique);
+        var foreign = await SeedAsync(Fixture, MsSqlContainerFixture.ProjectedTenants[1], "B" + Unique);
+
+        async Task RejectsAsync(string constraint, Action<MdmDbContext> change)
+        {
+            await using var context = Fixture.CreateContext(_tenant);
+            change(context);
+            var save = () => context.SaveChangesAsync(Ct);
+            (await save.Should().ThrowAsync<DbUpdateException>()).Which.InnerException.Should().BeOfType<SqlException>().Which.Message.Should().Contain(constraint);
+        }
+
+        PartyRelationshipRecord Relation(Guid from, Guid to) => new()
+        {
+            Id = Guid.NewGuid(), TenantId = _tenant, FromPartyId = from, ToPartyId = to, KindCode = "PARENT_OF", ValidFrom = Today, StatusId = 1, Version = 1, CreatedBy = "x", AuditTimeSpan = string.Empty,
+        };
+        PartyBusinessUnitSystemRecord Use(Guid system) => new() { Id = Guid.NewGuid(), TenantId = _tenant, AssignmentId = mine.Assignment, ExternalSystemId = system, AddedOn = Today };
+
+        await RejectsAsync("FK_PartyRelationships_ToPartyId", c => c.PartyRelationships.Add(Relation(mine.Company, foreign.Company)));
+        await RejectsAsync("CK_PartyRelationships_Ends", c => c.PartyRelationships.Add(Relation(mine.Company, mine.Company)));
+        await RejectsAsync("FK_PartyBusinessUnitSystems_ExternalSystemId", c => c.PartyBusinessUnitSystems.Add(Use(foreign.System)));
+        await RejectsAsync("UX_PartyBusinessUnitSystems_InUse", c => c.PartyBusinessUnitSystems.Add(Use(mine.System)));
+    }
+
+    [Fact]
+    public async Task Las_altas_de_relaciones_de_un_tenant_van_de_una_en_una_y_las_de_otro_no_esperan()
+    {
+        RequireSqlServer();
+        await using var first = Fixture.CreateContext(_tenant);
+        await using var second = Fixture.CreateContext(_tenant);
+        await using var other = Fixture.CreateContext(MsSqlContainerFixture.ProjectedTenants[1]);
+        var held = await new PartyRelationshipRepository(first).LockStartsAsync(Ct);
+
+        var waiting = new PartyRelationshipRepository(second).LockStartsAsync(Ct);
+        await (await new PartyRelationshipRepository(other).LockStartsAsync(Ct)).DisposeAsync();
+        await Task.Delay(300, Ct);
+        waiting.IsCompleted.Should().BeFalse();
+
+        await held.DisposeAsync();
+        await (await waiting).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Terminar_una_relacion_ya_cambiada_choca_por_concurrencia()
+    {
+        RequireSqlServer();
+        var (a, b) = (await SeedAsync(Fixture, _tenant, "A" + Unique), await SeedAsync(Fixture, _tenant, "B" + Unique));
+        var id = await RelateAsync(Fixture, _tenant, (a.Company, b.Company));
+        await using var first = Fixture.CreateContext(_tenant);
+        await using var second = Fixture.CreateContext(_tenant);
+        var (one, two) = (new PartyRelationshipRepository(first), new PartyRelationshipRepository(second));
+        var (mine, theirs) = ((await one.GetAsync(id, Ct))!, (await two.GetAsync(id, Ct))!);
+
+        mine.End(Today, Actor).IsSuccess.Should().BeTrue();
+        await one.UpdateAsync(mine, Ct);
+        await new SqlServerUnitOfWork(first).SaveChangesAsync(Ct);
+        theirs.End(Today, Actor).IsSuccess.Should().BeTrue();
+        await two.UpdateAsync(theirs, Ct);
+
+        var save = () => new SqlServerUnitOfWork(second).SaveChangesAsync(Ct);
+        await save.Should().ThrowAsync<ConcurrencyConflictException>();
+    }
+}

@@ -128,6 +128,16 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<EstablishmentPurposeRecord> EstablishmentPurposes => Set<EstablishmentPurposeRecord>();
 
+    public DbSet<PartyBusinessUnitRecord> PartyBusinessUnits => Set<PartyBusinessUnitRecord>();
+
+    public DbSet<PartyBusinessUnitSystemRecord> PartyBusinessUnitSystems => Set<PartyBusinessUnitSystemRecord>();
+
+    public DbSet<PartyRelationshipRecord> PartyRelationships => Set<PartyRelationshipRecord>();
+
+    public DbSet<BusinessUnitRecord> BusinessUnits => Set<BusinessUnitRecord>();
+
+    public DbSet<RelationshipKindRecord> RelationshipKinds => Set<RelationshipKindRecord>();
+
     public DbSet<IdentifierSchemeRecord> IdentifierSchemes => Set<IdentifierSchemeRecord>();
 
     public DbSet<PartyRoleTypeRecord> PartyRoleTypes => Set<PartyRoleTypeRecord>();
@@ -282,6 +292,11 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<PartyClassificationValueRecord>(catalogs);
         modelBuilder.ApplyConfiguration<EstablishmentKindRecord>(catalogs);
 
+        var links = new RelationshipKindConfiguration();
+        modelBuilder.ApplyConfiguration<BusinessUnitRecord>(new BusinessUnitConfiguration());
+        modelBuilder.ApplyConfiguration<RelationshipKindRecord>(links);
+        modelBuilder.ApplyConfiguration<RelationshipKindRoleTypeRecord>(links);
+
         var parties = new PartyConfiguration();
         modelBuilder.ApplyConfiguration<PartyRecord>(parties);
         modelBuilder.ApplyConfiguration<PartyIdentifierRecord>(parties);
@@ -290,6 +305,10 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<EstablishmentRecord>(parties);
         modelBuilder.ApplyConfiguration<EstablishmentPurposeRecord>(parties);
         modelBuilder.ApplyConfiguration(new TenantCompanyConfiguration());
+        var assignments = new PartyBusinessUnitConfiguration();
+        modelBuilder.ApplyConfiguration<PartyBusinessUnitRecord>(assignments);
+        modelBuilder.ApplyConfiguration<PartyBusinessUnitSystemRecord>(assignments);
+        modelBuilder.ApplyConfiguration(new PartyRelationshipConfiguration());
 
         modelBuilder.Entity<PartyRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<TenantCompanyRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
@@ -298,6 +317,9 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<PartyClassificationRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<EstablishmentRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<EstablishmentPurposeRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PartyBusinessUnitRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PartyBusinessUnitSystemRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PartyRelationshipRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
     /// <summary>Los servicios (D-111), después de Party: un uso de compra puede exigir un tipo de rol al proveedor. Sus catálogos son de la plataforma.</summary>

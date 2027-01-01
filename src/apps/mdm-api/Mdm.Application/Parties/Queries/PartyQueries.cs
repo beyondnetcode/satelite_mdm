@@ -24,6 +24,9 @@ public sealed record ListClassificationSchemesQuery : IQuery<IReadOnlyList<Class
 /// <summary>Tipos de sede.</summary>
 public sealed record ListEstablishmentKindsQuery(bool IncludeInactive) : IQuery<IReadOnlyList<EstablishmentKindDto>>;
 
+/// <summary>C-04, por nombre.</summary>
+public sealed record ListRelationshipKindsQuery(bool IncludeInactive) : IQuery<IReadOnlyList<RelationshipKindDto>>;
+
 internal sealed class GetPartyQueryHandler(IPartyReadStore store, BusinessClock clock) : IQueryHandler<GetPartyQuery, PartyDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
@@ -84,4 +87,15 @@ internal static class CatalogFilter
     public static bool Offers(PartyCatalogDto item, bool includeInactive) => includeInactive || item.IsActive;
 
     public static bool Allows(IReadOnlyList<string> allowed, string? partyType) => partyType is null || allowed.Contains(partyType);
+}
+
+internal sealed class ListRelationshipKindsQueryHandler(IPartyReadStore store)
+    : IQueryHandler<ListRelationshipKindsQuery, IReadOnlyList<RelationshipKindDto>>
+{
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
+    public async Task<Result<IReadOnlyList<RelationshipKindDto>>> Handle(ListRelationshipKindsQuery request, CancellationToken cancellationToken)
+    {
+        var kinds = await store.ListRelationshipKindsAsync(cancellationToken).ConfigureAwait(false);
+        return Result<IReadOnlyList<RelationshipKindDto>>.Success([.. kinds.Where(k => request.IncludeInactive || k.IsActive)]);
+    }
 }

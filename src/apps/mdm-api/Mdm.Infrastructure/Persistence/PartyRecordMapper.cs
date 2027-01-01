@@ -21,6 +21,8 @@ internal static class PartyRecordMapper
         Classifications = [.. record.Classifications.OrderBy(c => c.SchemeCode, StringComparer.Ordinal).ThenBy(c => c.ValidFrom)
             .Select(c => new PartyClassification(c.Id, c.SchemeCode, c.ValueCode, ValidityOf(c)))],
         Establishments = [.. record.Establishments.OrderBy(e => e.Code, StringComparer.Ordinal).Select(ToEstablishment)],
+        BusinessUnits = [.. record.BusinessUnits.OrderBy(a => a.BusinessUnitCode, StringComparer.Ordinal).ThenBy(a => a.ValidFrom).ThenBy(a => a.Id)
+            .Select(ToAssignment)],
     });
 
     /// <summary>Vuelca el agregado sobre su fila, nueva o rastreada: EF emite solo lo que cambió.</summary>
@@ -63,6 +65,39 @@ internal static class PartyRecordMapper
         {
             Apply(item, RowOf(record.Establishments, item.Id, record));
         }
+
+        foreach (var item in party.BusinessUnits)
+        {
+            Apply(item, RowOf(record.BusinessUnits, item.Id, record));
+        }
+    }
+
+    private static void Apply(BusinessUnitAssignment item, PartyBusinessUnitRecord row)
+    {
+        row.BusinessUnitCode = item.BusinessUnitCode;
+        row.PartyRoleId = item.RoleId;
+        row.StatusId = (byte)item.Status.Id;
+        row.Observations = item.Observations;
+        row.EndedAt = item.Closure?.At;
+        row.EndedBy = item.Closure?.By;
+        (row.CreatedAt, row.CreatedBy) = (item.Audit.CreatedAt, item.Audit.CreatedBy);
+        (row.UpdatedAt, row.UpdatedBy) = (item.Audit.UpdatedAt, item.Audit.UpdatedBy);
+        SetValidity(row, item.Validity);
+
+        // Un uso no se borra ni cambia de sistema: se añade o se le pone el día en que dejó de usarse.
+        foreach (var use in item.Systems)
+        {
+            var current = row.Systems.Find(s => s.Id == use.Id);
+            if (current is null)
+            {
+                current = new PartyBusinessUnitSystemRecord { Id = use.Id, TenantId = row.TenantId, AssignmentId = row.Id, ExternalSystemId = use.SystemId };
+                row.Systems.Add(current);
+            }
+
+            current.InstanceCode = use.InstanceCode;
+            current.AddedOn = use.AddedOn;
+            current.RemovedOn = use.RemovedOn;
+        }
     }
 
     private static void Apply(Establishment item, EstablishmentRecord row)
@@ -93,6 +128,16 @@ internal static class PartyRecordMapper
             current.IsDefault = purpose.IsDefault;
         }
     }
+
+    private static BusinessUnitAssignment ToAssignment(PartyBusinessUnitRecord row) => new(
+        row.Id, row.BusinessUnitCode, row.PartyRoleId, Of<AssignmentStatus>(row.StatusId), ValidityOf(row))
+    {
+        Observations = row.Observations,
+        Systems = [.. row.Systems.OrderBy(s => s.AddedOn).ThenBy(s => s.Id)
+            .Select(s => new SystemUse(s.Id, s.ExternalSystemId, s.InstanceCode, s.AddedOn) { RemovedOn = s.RemovedOn })],
+        Closure = row.EndedAt is { } at ? new AssignmentClosure(at, row.EndedBy ?? string.Empty) : null,
+        Audit = new AssignmentAudit(row.CreatedAt, row.CreatedBy) { UpdatedAt = row.UpdatedAt, UpdatedBy = row.UpdatedBy },
+    };
 
     private static Establishment ToEstablishment(EstablishmentRecord row) => new(
         row.Id,

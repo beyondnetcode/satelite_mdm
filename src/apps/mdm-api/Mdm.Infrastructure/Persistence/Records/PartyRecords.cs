@@ -35,6 +35,8 @@ public sealed class PartyRecord : AuditedRecord, ITenantOwnedRecord
     public List<PartyClassificationRecord> Classifications { get; set; } = [];
 
     public List<EstablishmentRecord> Establishments { get; set; } = [];
+
+    public List<PartyBusinessUnitRecord> BusinessUnits { get; set; } = [];
 }
 
 /// <summary>Una parte de la Party con identidad propia.</summary>

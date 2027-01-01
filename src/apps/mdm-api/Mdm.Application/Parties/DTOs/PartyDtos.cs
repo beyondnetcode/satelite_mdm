@@ -113,8 +113,8 @@ public sealed record PartyDto(Guid Id, string Type, string Code, string LegalNam
 
     public IReadOnlyList<EstablishmentDto> Establishments { get; init; } = [];
 
-    /// <summary>Las unidades de negocio aún no están en MDM: siempre vacía.</summary>
-    public IReadOnlyList<object> BusinessUnits { get; } = [];
+    /// <summary>Todas sus unidades de negocio, también las terminadas, evaluadas hoy.</summary>
+    public IReadOnlyList<PartyBusinessUnitDto> BusinessUnits { get; init; } = [];
 
     /// <summary>La ubicación necesita Geografía: siempre nula.</summary>
     public object? Location { get; }
@@ -215,3 +215,25 @@ public sealed record ClassificationSchemeDto(string Code, string Name, bool IsAc
     : PartyCatalogDto(Code, Name, IsActive);
 
 public sealed record EstablishmentKindDto(string Code, string Name, bool IsActive, bool IsSupported) : PartyCatalogDto(Code, Name, IsActive);
+
+/// <summary>Tipo de relación (C-04), con los roles de los que cada extremo debe tener alguno; una lista vacía admite a cualquier socio.</summary>
+public sealed record RelationshipKindDto(string Code, string Name, bool IsActive) : PartyCatalogDto(Code, Name, IsActive)
+{
+    public string FromLabel { get; init; } = string.Empty;
+
+    public string ToLabel { get; init; } = string.Empty;
+
+    public IReadOnlyList<string> FromRoleTypeCodes { get; init; } = [];
+
+    public IReadOnlyList<string> ToRoleTypeCodes { get; init; } = [];
+
+    public bool FromRoleRequired { get; init; }
+
+    public bool ToRoleRequired { get; init; }
+
+    public long Version { get; init; }
+
+    public DateTimeOffset? UpdatedAt { get; init; }
+
+    public string? UpdatedBy { get; init; }
+}

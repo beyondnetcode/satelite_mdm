@@ -90,6 +90,7 @@ public static class DomainErrorStatusMapper
     [
         Specs,
         PartyErrorSpecs.All,
+        PartyLinkErrorSpecs.All,
         GeographyErrorSpecs.All,
         LocationErrorSpecs.All,
         ExternalSystemErrorSpecs.All,
@@ -103,6 +104,7 @@ public static class DomainErrorStatusMapper
     [
         ValidationFields,
         PartyErrorSpecs.Fields,
+        PartyLinkErrorSpecs.Fields,
         GeographyErrorSpecs.Fields,
         LocationErrorSpecs.Fields,
         ExternalSystemErrorSpecs.Fields,

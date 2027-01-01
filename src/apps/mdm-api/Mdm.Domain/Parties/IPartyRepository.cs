@@ -18,6 +18,12 @@ public interface IPartyRepository
     /// <summary>La ubicación del tenant que usaría una sede ese día; nula si no existe.</summary>
     Task<SiteLocation?> FindLocationAsync(Guid id, DateOnly day, CancellationToken cancellationToken = default);
 
+    /// <summary>¿Está activa esa unidad de negocio? Nulo si el catálogo no la tiene.</summary>
+    Task<bool?> IsBusinessUnitActiveAsync(string code, CancellationToken cancellationToken = default);
+
+    /// <summary>De esos códigos, los sistemas que tiene el catálogo del tenant.</summary>
+    Task<IReadOnlyDictionary<string, AssignableSystem>> FindSystemsAsync(IReadOnlyCollection<string> codes, CancellationToken cancellationToken = default);
+
     Task AddAsync(Party party, CancellationToken cancellationToken = default);
 
     /// <summary>Guarda con concurrencia optimista sobre <see cref="Party.PersistedVersion"/>.</summary>

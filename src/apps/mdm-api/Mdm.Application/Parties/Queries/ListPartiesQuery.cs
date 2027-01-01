@@ -19,6 +19,9 @@ public sealed record ListPartiesQuery : IQuery<PartyPageDto>
 
     public IReadOnlyList<string> RoleTypeCodes { get; init; } = [];
 
+    /// <summary>Con alguna de estas unidades de negocio efectiva el día de la consulta.</summary>
+    public IReadOnlyList<string> BusinessUnitCodes { get; init; } = [];
+
     public DateOnly? AsOf { get; init; }
 
     public DateTimeOffset? UpdatedSince { get; init; }
@@ -65,8 +68,7 @@ public static class PartyListErrors
     /// <summary>La sincronización por rol (roles perdidos en el intervalo) aún no está en MDM: se rechaza en vez de dar un resultado incompleto.</summary>
     public const string RoleSyncNotSupported = "validation.role_sync_not_supported";
 
-    /// <summary>Las unidades de negocio aún no están en MDM.</summary>
-    public const string BusinessUnitFilterNotSupported = "validation.business_unit_filter_not_supported";
+    public const string BusinessUnitCodesTooMany = "validation.business_unit_codes_too_many";
 
     // 422
     public const string FilterRequired = "validation.filter_required";
@@ -122,6 +124,7 @@ internal sealed class ListPartiesQueryHandler(IPartyReadStore store, BusinessClo
 internal static class PartyListRules
 {
     private const int MaxRoleTypeCodes = 10;
+    private const int MaxBusinessUnitCodes = 10;
     private const int MaxLimit = 200;
     private const int MaxPageSize = 100;
     private const int MaxOffsetDepth = 10_000;
@@ -144,8 +147,9 @@ internal static class PartyListRules
     {
         var searchValue = IdentifierInput.Normalize(q.Search);
         var byIdentifier = q.SchemeCode is not null;
-        return new PartyFilter(q.AsOf ?? today)
+        return new PartyFilter(q.AsOf ?? today, today)
         {
+            BusinessUnitCodes = q.BusinessUnitCodes,
             Search = q.Search?.Trim(),
             SearchIdentifier = searchValue.Length >= MinIdentifierSearch ? searchValue : null,
             RoleTypeCodes = q.RoleTypeCodes,
@@ -210,6 +214,7 @@ internal static class PartyListRules
             (q.Type is not null && PartyCodes.TypeOf(q.Type) is null, PartyErrors.Validation.TypeInvalid),
             (q.Search?.Trim().Length > SearchMaxLength, ApplicationErrors.Validation.SearchTooLong),
             (q.RoleTypeCodes.Count > MaxRoleTypeCodes, PartyListErrors.RoleTypeCodesTooMany),
+            (q.BusinessUnitCodes.Count > MaxBusinessUnitCodes, PartyListErrors.BusinessUnitCodesTooMany),
             (q.CountryCode is not null && CountryForm.Check(q.CountryCode) is not null, PartyErrors.Validation.CountryCodeInvalid),
             (q.UpdatedSince is not null && q.RoleTypeCodes.Count > 0, PartyListErrors.RoleSyncNotSupported),
         ];
@@ -240,7 +245,7 @@ internal static class PartyListRules
         }
 
         // ADR-0283 D2: sin ningún filtro no se consulta el maestro entero.
-        var filtered = q.RoleTypeCodes.Count > 0 || q.UpdatedSince is not null
+        var filtered = q.RoleTypeCodes.Count > 0 || q.BusinessUnitCodes.Count > 0 || q.UpdatedSince is not null
             || Array.Exists([q.Search, q.Status, q.Type, q.CountryCode], v => !string.IsNullOrWhiteSpace(v));
         return filtered ? null : PartyListErrors.FilterRequired;
     }

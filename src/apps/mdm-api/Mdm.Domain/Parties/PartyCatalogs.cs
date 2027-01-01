@@ -50,6 +50,9 @@ public sealed record RoleType(string Code)
 
     public bool RequiresFiscalIdentifier { get; init; }
 
+    /// <summary>Con un rol de este tipo, la Party puede tener unidades de negocio (<c>INV-PTY-27</c>).</summary>
+    public bool AllowsBusinessUnits { get; init; }
+
     public bool IsActive { get; init; }
 
     public IReadOnlySet<PartyType> AllowedTypes { get; init; } = new HashSet<PartyType>();
@@ -88,6 +91,12 @@ public sealed record PartyFacts
 
     /// <summary>La ubicación que se escribe; nula si no se pidió o no existe en el tenant.</summary>
     public SiteLocation? Location { get; init; }
+
+    /// <summary>¿La unidad de negocio que se asigna está activa? Nulo si el catálogo no la tiene.</summary>
+    public bool? BusinessUnitIsActive { get; init; }
+
+    /// <summary>De los sistemas que nombra la petición, los que tiene el catálogo del tenant, por su código.</summary>
+    public IReadOnlyDictionary<string, AssignableSystem> Systems { get; init; } = new Dictionary<string, AssignableSystem>();
 }
 
 /// <summary>Lo que una sede necesita saber de una ubicación: si admite usos nuevos y si tiene dirección.</summary>

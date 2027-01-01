@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Mdm.Application.Common;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Services;
 using Mdm.Presentation.Security;
@@ -34,16 +35,19 @@ public static class Problems
             SecurityEvents.UniquenessConflict(http, error);
         }
 
+        // De qué campo es un 400 lo dice el propio fallo si dos campos comparten regla; si no, la tabla.
+        var details = limits ?? [.. PartyErrorSpecs.LimitsOf(error)];
+        var field = details.FirstOrDefault(d => d.Key == ApplicationErrors.FieldDetail).Value as string;
         var problem = Build(http, error, spec);
         if (spec.Code == DomainErrorStatusMapper.ValidationFailed)
         {
             problem.Extensions["errors"] = new Dictionary<string, string[]>
             {
-                [DomainErrorStatusMapper.FieldOf(error)] = [error],
+                [field ?? DomainErrorStatusMapper.FieldOf(error)] = [error],
             };
         }
 
-        foreach (var (name, value) in limits ?? PartyErrorSpecs.LimitsOf(error))
+        foreach (var (name, value) in details.Where(d => d.Key != ApplicationErrors.FieldDetail))
         {
             problem.Extensions[name] = value;
         }

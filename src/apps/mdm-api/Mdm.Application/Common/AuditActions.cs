@@ -18,6 +18,16 @@ public static class AuditActions
     public const string PartyRoleTerminated = "party.role_terminated";
     public const string PartyClassified = "party.classified";
     public const string PartyClassificationEnded = "party.classification_ended";
+    public const string PartyBusinessUnitAssigned = "party.business_unit_assigned";
+    public const string PartyBusinessUnitChanged = "party.business_unit_changed";
+    public const string PartyBusinessUnitEnded = "party.business_unit_ended";
+    public const string PartyRelationshipStarted = "party_relationship.started";
+    public const string PartyRelationshipEnded = "party_relationship.ended";
+    public const string RelationshipKindRulesChanged = "relationship_kind.role_rules_changed";
+    public const string BusinessUnitRegistered = "business_unit.registered";
+    public const string BusinessUnitChanged = "business_unit.changed";
+    public const string BusinessUnitActivated = "business_unit.activated";
+    public const string BusinessUnitDeactivated = "business_unit.deactivated";
     public const string TenantCompanyLinked = "tenant_company.linked";
     public const string TenantCompanyUnlinked = "tenant_company.unlinked";
     public const string EstablishmentOpened = "establishment.opened";

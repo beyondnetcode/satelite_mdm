@@ -3,6 +3,7 @@ namespace Mdm.Application;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Mdm.Application.BusinessUnits;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Behaviors;
 using Mdm.Application.Geography;
@@ -13,6 +14,7 @@ using Mdm.Application.Geography.Successions;
 using Mdm.Application.ExternalSystems;
 using Mdm.Application.Locations;
 using Mdm.Application.Parties;
+using Mdm.Application.PartyRelationships;
 using Mdm.Application.Reference;
 using Mdm.Application.Services;
 
@@ -39,6 +41,9 @@ public static class DependencyInjection
         services.AddScoped<BusinessClock>();
         services.AddScoped<RequestAudit>();
         services.AddScoped<PartyWriter>();
+        services.AddScoped<BusinessUnitWriter>();
+        services.AddScoped<PartyRelationshipWriter>();
+        services.AddScoped<RelationshipKindWriter>();
         services.AddScoped<LocationWriter>();
         services.AddScoped<ExternalSystemWriter>();
         services.AddScoped<CurrencyWriter>();

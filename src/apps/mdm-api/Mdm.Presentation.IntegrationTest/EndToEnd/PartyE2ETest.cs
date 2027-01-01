@@ -263,10 +263,8 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
         {
             Body = new { type = "PERSON", code = Unique + "P", legalName = "P", primaryIdentifier = new { countryCode = "PE", schemeCode = "PE-DNI", value = "12345678" } },
         });
-        using var units = await SendAsync(new Call(HttpMethod.Get, $"{Parties}?search=x&businessUnitCode=ADUANAS"));
 
         await ShouldBeProblemAsync(person, HttpStatusCode.UnprocessableEntity, "party.person_not_supported");
-        await ShouldBeProblemAsync(units, HttpStatusCode.BadRequest, "validation.failed");
     }
 
     [Fact]

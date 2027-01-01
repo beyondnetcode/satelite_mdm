@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using Mdm.Application.Common;
 using Mdm.Application.Parties.Queries;
+using Mdm.Domain.BusinessUnits;
 using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
@@ -9,6 +10,7 @@ using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
+using Mdm.Domain.PartyRelationships;
 using Mdm.Domain.Regional;
 using Mdm.Domain.ServiceCategories;
 using Mdm.Domain.Services;
@@ -28,7 +30,7 @@ internal static class EnglishProblemTexts
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
             .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units()).Concat(ServiceCategories())
-            .Concat(Services()).Concat(ServiceParts())
+            .Concat(Services()).Concat(ServiceParts()).Concat(BusinessUnits()).Concat(Relationships())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
     public static bool Contains(string error) => Texts.ContainsKey(error);
@@ -52,6 +54,47 @@ internal static class EnglishProblemTexts
         (DomainErrors.Geography.CountryNotFound, NotFoundTitle, "The country is not in the master data."),
         (DomainErrors.Regional.CountryUnknown, NotFoundTitle, "That code does not belong to any ISO 3166-1 country."),
         (DomainErrors.Regional.SettingsNotFound, NotFoundTitle, "That country has no regional settings yet."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] BusinessUnits() =>
+    [
+        (BusinessUnitErrors.NotFound, NotFoundTitle, "No business unit has that code."),
+        (BusinessUnitErrors.CodeInvalid, "The business unit code is not valid", "It starts with a letter and has 2 to 50 letters, digits or underscores."),
+        (BusinessUnitErrors.CodeDuplicate, CodeInUse, "Another business unit, even if deactivated, uses that code; codes are not reused."),
+        (BusinessUnitErrors.AlreadyActive, "The business unit is already active", "The business unit is not deactivated."),
+        (BusinessUnitErrors.AlreadyInactive, "The business unit is already deactivated", "The business unit is already deactivated."),
+        (PartyBusinessUnitErrors.BusinessUnitUnknown, "The business unit does not exist", "That business unit is not in the catalogue."),
+        (PartyBusinessUnitErrors.BusinessUnitInactive, "The business unit is inactive", "An inactive business unit is not assigned to anyone else."),
+        (PartyBusinessUnitErrors.SystemUnknown, "The system does not exist", "No external system of the tenant has that code."),
+        (PartyBusinessUnitErrors.SystemInactive, "The system is inactive", "An inactive system is not added to a business unit."),
+        (PartyBusinessUnitErrors.SystemNotAssignable, "The system cannot be assigned", "A business unit only uses the group's own systems, not those of a customer."),
+        (PartyBusinessUnitErrors.SystemInstanceUnknown, "The system instance does not exist", "That system has no instance with that code."),
+        (PartyBusinessUnitErrors.SystemInstanceInactive, "The system instance is inactive", "Choose an active instance of the system."),
+        (PartyBusinessUnitErrors.SystemDuplicate, "The system is repeated", "Each system goes only once in the business unit."),
+        (PartyBusinessUnitErrors.SystemDateOutsideAssignment, "The system date is outside the assignment", "A system is added and removed within the validity of the assignment."),
+        (PartyBusinessUnitErrors.ValidityOutsideRole, "The validity is outside the role", "The assignment stays within the validity of the group company role that enables it."),
+        (PartyBusinessUnitErrors.RoleRequired, "A current group company role is missing", "Only a partner with a current and active role that allows business units can have them."),
+        (PartyBusinessUnitErrors.Overlap, "The business unit is already assigned on those dates", "It overlaps with another assignment of the same business unit."),
+        (PartyBusinessUnitErrors.Ended, "The assignment has ended", "Ending is final: assign the business unit again."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Relationships() =>
+    [
+        (PartyRelationshipErrors.NotFound, NotFoundTitle, "No relationship of the tenant has that identifier."),
+        (PartyRelationshipErrors.SelfReference, "A partner cannot be related to itself", "Choose a different partner for one of the two ends."),
+        (PartyRelationshipErrors.KindUnknown, "The relationship type does not exist", "That relationship type does not exist or is inactive."),
+        (PartyRelationshipErrors.PartyNotFound, "One of the partners does not exist", "No partner of the tenant has that identifier."),
+        (PartyRelationshipErrors.Cycle, "The relationship would close a cycle", "A partner would end up above itself in that hierarchy."),
+        (PartyRelationshipErrors.RoleRequired, "A role required by the relationship type is missing", "The partner at that end has none of the roles in requiredRoleTypeCodes."),
+        (PartyRelationshipErrors.RoleNotCurrent, "The required role is not current", "The partner at that end has one of the roles in requiredRoleTypeCodes, but not on the day the relationship starts."),
+        (PartyRelationshipErrors.PartyNotActive, "One of the partners no longer accepts relationships", "An archived or merged partner does not start relationships."),
+        (PartyRelationshipErrors.Overlap, "They are already related on those dates", "It overlaps with another relationship of the same type between the same two partners."),
+        (PartyRelationshipErrors.AlreadyEnded, "The relationship has ended", "Ending is final: start another relationship."),
+        (RelationshipKindErrors.NotFound, NotFoundTitle, "No relationship type has that code."),
+        (RelationshipKindErrors.RoleTypeUnknown, "The role type does not exist", "One of the role types is not in the catalogue."),
+        (RelationshipKindErrors.EndRuleRequired, "That end cannot be left without roles", "The relationship type requires at least one role at that end."),
+        (RelationshipKindErrors.RoleTypeInactive, "The role type is inactive", "An inactive role type is not added to a rule."),
+        (RelationshipKindErrors.RoleInUse, "There are current relationships that depend on that role", "End them, or keep the role. The impact query says which ones they are."),
     ];
 
     private static (string Error, string Title, string Detail)[] Parties() =>

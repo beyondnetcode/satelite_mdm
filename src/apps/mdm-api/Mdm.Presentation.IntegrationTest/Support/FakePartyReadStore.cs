@@ -26,5 +26,7 @@ internal sealed class FakePartyReadStore : IPartyReadStore
 
     public Task<IReadOnlyList<ClassificationSchemeDto>> ListClassificationSchemesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<ClassificationSchemeDto>>([]);
 
+    public Task<IReadOnlyList<RelationshipKindDto>> ListRelationshipKindsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<RelationshipKindDto>>([]);
+
     public Task<IReadOnlyList<EstablishmentKindDto>> ListEstablishmentKindsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<EstablishmentKindDto>>([]);
 }

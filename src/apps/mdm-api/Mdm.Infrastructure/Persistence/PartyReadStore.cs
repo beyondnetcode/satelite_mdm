@@ -3,6 +3,7 @@ using Mdm.Application.Parties.Abstractions;
 using Mdm.Application.Parties.DTOs;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Parties;
+using Mdm.Domain.PartyRelationships;
 using Mdm.Infrastructure.Persistence.Records;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,7 +25,8 @@ internal sealed class PartyReadStore(MdmDbContext dbContext) : IPartyReadStore
 
         var companies = await LabelsAsync(row.Roles, ct).ConfigureAwait(false);
         var sites = await SiteBook.LoadAsync(dbContext, (row.Establishments, today), ct).ConfigureAwait(false);
-        return PartyDtoMapper.ToParty(row, today, new PartyContext(companies, sites));
+        var units = await BusinessUnitBook.LoadAsync(dbContext, row.BusinessUnits, ct).ConfigureAwait(false);
+        return PartyDtoMapper.ToParty(row, today, new PartyContext(companies, sites, units));
     }
 
     public async Task<PartyRows> ListAsync(PartyFilter filter, PartyWindow window, CancellationToken ct)
@@ -75,6 +77,23 @@ internal sealed class PartyReadStore(MdmDbContext dbContext) : IPartyReadStore
             .ToListAsync(ct)
             .ConfigureAwait(false);
 
+    public async Task<IReadOnlyList<RelationshipKindDto>> ListRelationshipKindsAsync(CancellationToken ct)
+    {
+        var rows = await dbContext.RelationshipKinds.AsNoTracking().Include(k => k.RoleTypes).OrderBy(k => k.Name).ToListAsync(ct).ConfigureAwait(false);
+        return [.. rows.Select(k => new RelationshipKindDto(k.Code, k.Name, k.IsActive)
+        {
+            FromLabel = k.FromLabel,
+            ToLabel = k.ToLabel,
+            FromRoleTypeCodes = RelationshipKindRepository.CodesOf(k, RelationshipEnd.From),
+            ToRoleTypeCodes = RelationshipKindRepository.CodesOf(k, RelationshipEnd.To),
+            FromRoleRequired = k.FromRoleRequired,
+            ToRoleRequired = k.ToRoleRequired,
+            Version = k.Version,
+            UpdatedAt = k.UpdatedAt,
+            UpdatedBy = k.UpdatedBy,
+        })];
+    }
+
     private static IQueryable<PartyRecord> Filter(IQueryable<PartyRecord> query, PartyFilter f)
     {
         Expression<Func<PartyRecord, bool>>?[] conditions =
@@ -82,6 +101,7 @@ internal sealed class PartyReadStore(MdmDbContext dbContext) : IPartyReadStore
             f.Statuses.Count == 0 ? null : HasStatus([.. f.Statuses.Select(s => (byte)s.Id)]),
             f.Type is null ? null : HasType((byte)f.Type.Id),
             f.RoleTypeCodes.Count == 0 ? null : HasCurrentRole([.. f.RoleTypeCodes], f.Day),
+            f.BusinessUnitCodes.Count == 0 ? null : HasEffectiveUnit([.. f.BusinessUnitCodes], new AssignmentDay(f.Day, f.Today, OnlySystemsInUse: false)),
             f.CountryCode is null ? null : HasPrimaryOf(f.CountryCode, f.Day),
             f.Identifier is null ? null : HasIdentifier(f.Identifier),
             f.UpdatedSince is { } since ? p => (p.UpdatedAt ?? p.CreatedAt) >= since : null,
@@ -99,6 +119,16 @@ internal sealed class PartyReadStore(MdmDbContext dbContext) : IPartyReadStore
         var active = (byte)PartyRoleStatus.Active.Id;
         return p => p.Roles.Any(r =>
             codes.Contains(r.RoleTypeCode) && r.StatusId == active && r.ValidFrom <= day && (r.ValidTo == null || r.ValidTo >= day));
+    }
+
+    /// <summary>Lo mismo que <see cref="Party.IsEffective"/>, en la base.</summary>
+    private static Expression<Func<PartyRecord, bool>> HasEffectiveUnit(string[] codes, AssignmentDay when)
+    {
+        var (day, isToday, active) = (when.AsOf, when.IsToday, (byte)PartyStatus.Active.Id);
+        var enabling = EnablingRole.On(when);
+        return p => (!isToday || p.StatusId == active) && p.BusinessUnits.Any(a =>
+            codes.Contains(a.BusinessUnitCode) && a.ValidFrom <= day && (a.ValidTo == null || a.ValidTo >= day)
+            && p.Roles.AsQueryable().Where(enabling).Any(r => r.Id == a.PartyRoleId));
     }
 
     private static Expression<Func<PartyRecord, bool>> HasPrimaryOf(string country, DateOnly day) => p => p.Identifiers.Any(i =>

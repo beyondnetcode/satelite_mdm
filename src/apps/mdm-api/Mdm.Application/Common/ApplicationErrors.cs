@@ -12,6 +12,12 @@ public static class ApplicationErrors
     /// <summary>La operación exige un usuario autenticado.</summary>
     public const string UserRequired = "auth.user_required";
 
+    /// <summary>
+    /// Dato de un fallo de forma (400) que dice de qué campo es, cuando el código solo no lo dice: la misma regla vale para varios. No se
+    /// publica con ese nombre: es la clave de <c>errors</c>.
+    /// </summary>
+    public const string FieldDetail = "field";
+
     /// <summary>Volver a publicar el estado (D-096).</summary>
     public static class Events
     {

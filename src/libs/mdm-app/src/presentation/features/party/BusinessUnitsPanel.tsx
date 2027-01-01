@@ -19,6 +19,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
 import { isKeptWithWarning } from '../../../domain/business-unit-assignment.ts';
@@ -164,6 +165,8 @@ function RowMenu({ unit, onEdit, onEnd }: { readonly unit: PartyBusinessUnit } &
 
 /** Unidades con sus servicios abiertos (S-28 se consulta al abrir, ADR-0283). */
 interface ServicesDisclosure {
+  /** `false` con `mdm-api`, que aún no guarda a qué unidades se ofrece cada servicio (G-741): no se ofrece verlos. */
+  readonly withServices: boolean;
   readonly partyId: string;
   readonly expanded: ReadonlySet<string>;
   readonly onToggle: (unitId: string) => void;
@@ -187,18 +190,26 @@ function ServicesToggle({ unit, expanded, onToggle }: { readonly unit: PartyBusi
   );
 }
 
+const servicesColumn = (disclosure: Pick<ServicesDisclosure, 'expanded' | 'onToggle'>): CollectionColumn<PartyBusinessUnit> => ({
+  id: 'services',
+  label: S.column,
+  required: true,
+  primary: true,
+  render: (unit) => <ServicesToggle unit={unit} {...disclosure} />,
+});
+
 /**
  * Unidades de negocio de la ficha sobre `CollectionView` (G-1578): unidad, sistemas, vigencia, estado y «Ver servicios»
  * (siempre visible), con la lista de servicios desplegada debajo de la fila.
  */
-function UnitsTable({ code, items, partyId, expanded, onToggle, onOpen, ...actions }: ListProps) {
+function UnitsTable({ code, items, partyId, withServices, expanded, onToggle, onOpen, ...actions }: ListProps) {
   const withActions = actions.onEdit !== null || actions.onEnd !== null;
   const columns: ReadonlyArray<CollectionColumn<PartyBusinessUnit>> = [
     { id: 'unit', label: T.columns.unit, required: true, render: (unit) => <UnitName unit={unit} onOpen={onOpen} /> },
     { id: 'systems', label: T.columns.systems, primary: true, render: (unit) => <SystemTags unit={unit} /> },
     { id: 'validity', label: T.columns.validity, primary: true, cellClassName: 'whitespace-nowrap tabular-nums', render: validityText },
     { id: 'status', label: T.columns.status, primary: true, render: (unit) => <UnitStatus unit={unit} /> },
-    { id: 'services', label: S.column, required: true, primary: true, render: (unit) => <ServicesToggle unit={unit} expanded={expanded} onToggle={onToggle} /> },
+    ...(withServices ? [servicesColumn({ expanded, onToggle })] : []),
   ];
   const preference = useListView('ficha.unidades-negocio', columns);
   return (
@@ -220,7 +231,7 @@ function UnitsTable({ code, items, partyId, expanded, onToggle, onOpen, ...actio
 }
 
 /** Tarjetas en `compact`: sin tablas a 320 px (WCAG 1.4.10). */
-function UnitCards({ code, items, partyId, expanded, onToggle, onOpen, ...actions }: ListProps) {
+function UnitCards({ code, items, partyId, withServices, expanded, onToggle, onOpen, ...actions }: ListProps) {
   return (
     <ul aria-label={T.caption(code, items.length)} className="flex flex-col gap-2">
       {items.map((unit) => (
@@ -232,9 +243,11 @@ function UnitCards({ code, items, partyId, expanded, onToggle, onOpen, ...action
             <span>
               <UnitStatus unit={unit} />
             </span>
-            <span>
-              <ServicesToggle unit={unit} expanded={expanded} onToggle={onToggle} />
-            </span>
+            {withServices && (
+              <span>
+                <ServicesToggle unit={unit} expanded={expanded} onToggle={onToggle} />
+              </span>
+            )}
             {expanded.has(unit.id) && <UnitServices partyId={partyId} businessUnitCode={unit.businessUnitCode} unitName={unit.businessUnitName} id={servicesId(unit)} />}
           </div>
           <RowMenu unit={unit} {...actions} />
@@ -313,6 +326,7 @@ function ReassignNotice({ units, onReassign }: { readonly units: readonly PartyB
 export function BusinessUnitsPanel({ partyId, code, notice, assign, canAssign, reassignable, onReassign, onEdit, onEnd }: Props) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
+  const withServices = !useInPartyApiArea();
   const details = useRowDetails<PartyBusinessUnit>();
   // El código abre la hoja de la unidad: la de edición si su menú ofrece «Editar» (asignación no terminada y permiso);
   // si no, la de detalles. Al cerrar, el foco vuelve al código.
@@ -359,6 +373,7 @@ export function BusinessUnitsPanel({ partyId, code, notice, assign, canAssign, r
           onViewAll={() => setFilterId('all')}
           empty={empty}
           partyId={partyId}
+          withServices={withServices}
           expanded={expanded}
           onToggle={toggle}
           onEdit={onEdit}

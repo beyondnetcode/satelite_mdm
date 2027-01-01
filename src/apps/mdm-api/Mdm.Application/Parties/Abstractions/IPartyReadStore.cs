@@ -16,6 +16,9 @@ public interface IPartyReadStore
 
     Task<IReadOnlyList<ClassificationSchemeDto>> ListClassificationSchemesAsync(CancellationToken ct);
 
+    /// <summary>Por nombre, con su regla de roles.</summary>
+    Task<IReadOnlyList<RelationshipKindDto>> ListRelationshipKindsAsync(CancellationToken ct);
+
     Task<IReadOnlyList<EstablishmentKindDto>> ListEstablishmentKindsAsync(CancellationToken ct);
 }
 
@@ -28,9 +31,11 @@ public enum PartySort
     UpdatedAt,
 }
 
-/// <summary>Filtros de P-01 ya validados. <c>Day</c> es el día en que se evalúan las vigencias.</summary>
-public sealed record PartyFilter(DateOnly Day)
+/// <summary>Filtros de P-01 ya validados. <c>Day</c> es el día en que se evalúan las vigencias, que puede no ser hoy.</summary>
+public sealed record PartyFilter(DateOnly Day, DateOnly Today)
 {
+    public IReadOnlyList<string> BusinessUnitCodes { get; init; } = [];
+
     public string? Search { get; init; }
 
     /// <summary>El texto buscado, normalizado como identificador; nulo si es demasiado corto para compararlo.</summary>

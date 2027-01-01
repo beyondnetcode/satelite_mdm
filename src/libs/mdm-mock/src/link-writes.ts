@@ -61,8 +61,8 @@ export function startRelationship(context: MockContext, request: StartRelationsh
   const ends = [context.store.parties.get(request.fromPartyId), context.store.parties.get(request.toPartyId)];
   if (ends.some((party) => party === undefined)) unprocessable('party_relationship.party_not_found');
   if (HIERARCHICAL_KINDS.has(request.kindCode) && reaches(context, request.kindCode, request.toPartyId, request.fromPartyId)) unprocessable('party_relationship.cycle');
-  if (ends.some((party) => party !== undefined && isTerminalPartyStatus(party.status))) conflict('party_relationship.party_not_active');
   checkRoles(context, request, ends);
+  if (ends.some((party) => party !== undefined && isTerminalPartyStatus(party.status))) conflict('party_relationship.party_not_active');
   const clash = [...context.store.relationships.values()].some(
     (existing) =>
       existing.status === 'Active' &&

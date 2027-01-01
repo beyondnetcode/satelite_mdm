@@ -1,7 +1,6 @@
 import type { Establishment, Party, PartyBusinessUnit, PartyContact } from '@mdm/contracts';
 import { InlineNotice } from '@suite/ui';
 import type { ReactNode } from 'react';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useToday } from '../../../application/tenant-region.ts';
 import { assignAvailability, canChangeAssignment, reassignableUnits, reassignmentDraft, type BusinessUnitTab } from '../../../domain/business-unit-assignment.ts';
 import type { PartyCommand } from '../../../domain/party-policy.ts';
@@ -25,9 +24,7 @@ import { PARTY_TEXTS as T } from './texts.ts';
  * C-02, la bandera del tipo de rol aún no se conoce: no se avisa.
  */
 export function UnitsUnavailableNotice({ requested, shown, catalogLoaded }: { readonly requested: Section; readonly shown: Section; readonly catalogLoaded: boolean }) {
-  // Con `mdm-api` la pestaña falta porque aún no se sirve, no por los roles de la empresa: el aviso no aplica.
-  const inPartyApi = useInPartyApiArea();
-  if (inPartyApi || requested !== 'business-units' || shown !== 'details' || !catalogLoaded) return null;
+  if (requested !== 'business-units' || shown !== 'details' || !catalogLoaded) return null;
   return <InlineNotice severity="info">{T.businessUnitsUnavailable}</InlineNotice>;
 }
 

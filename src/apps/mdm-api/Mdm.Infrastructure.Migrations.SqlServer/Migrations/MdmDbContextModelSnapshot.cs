@@ -265,6 +265,63 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.BusinessUnitRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Code")
+                        .HasName("PK_BusinessUnits");
+
+                    b.ToTable("BusinessUnits", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_BusinessUnits_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.CodeSchemeRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2232,6 +2289,140 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.ToTable("OutboxMessages", "mdm");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyBusinessUnitRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BusinessUnitCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PartyRoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id")
+                        .HasName("PK_PartyBusinessUnits");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("AK_PartyBusinessUnits_TenantId_Id");
+
+                    b.HasIndex("BusinessUnitCode")
+                        .HasDatabaseName("IX_PartyBusinessUnits_BusinessUnitCode");
+
+                    b.HasIndex("PartyRoleId")
+                        .HasDatabaseName("IX_PartyBusinessUnits_PartyRoleId");
+
+                    b.HasIndex("TenantId", "BusinessUnitCode")
+                        .HasDatabaseName("IX_PartyBusinessUnits_TenantId_BusinessUnitCode");
+
+                    b.HasIndex("TenantId", "PartyId")
+                        .HasDatabaseName("IX_PartyBusinessUnits_TenantId_PartyId");
+
+                    b.HasIndex("PartyId", "BusinessUnitCode", "ValidFrom")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PartyBusinessUnits_PartyId_Unit_ValidFrom");
+
+                    b.ToTable("PartyBusinessUnits", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_PartyBusinessUnits_Closure", "([StatusId] = 1 AND [EndedAt] IS NULL AND [EndedBy] IS NULL) OR ([StatusId] = 2 AND [EndedAt] IS NOT NULL AND [EndedBy] IS NOT NULL AND [ValidTo] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_PartyBusinessUnits_StatusId", "[StatusId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_PartyBusinessUnits_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom] OR ([StatusId] = 2 AND [ValidTo] = DATEADD(day, -1, [ValidFrom]))");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyBusinessUnitSystemRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("AddedOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ExternalSystemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("InstanceCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly?>("RemovedOn")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id")
+                        .HasName("PK_PartyBusinessUnitSystems");
+
+                    b.HasIndex("AssignmentId", "ExternalSystemId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PartyBusinessUnitSystems_InUse")
+                        .HasFilter("[RemovedOn] IS NULL");
+
+                    b.HasIndex("TenantId", "AssignmentId")
+                        .HasDatabaseName("IX_PartyBusinessUnitSystems_TenantId_AssignmentId");
+
+                    b.HasIndex("TenantId", "ExternalSystemId", "InstanceCode")
+                        .HasDatabaseName("IX_PartyBusinessUnitSystems_System");
+
+                    b.ToTable("PartyBusinessUnitSystems", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_PartyBusinessUnitSystems_Dates", "[RemovedOn] IS NULL OR [RemovedOn] >= [AddedOn]");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyClassificationRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2497,6 +2688,86 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyRelationshipRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("FromPartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("KindCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ToPartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_PartyRelationships");
+
+                    b.HasIndex("KindCode")
+                        .HasDatabaseName("IX_PartyRelationships_KindCode");
+
+                    b.HasIndex("TenantId", "FromPartyId", "KindCode")
+                        .HasDatabaseName("IX_PartyRelationships_TenantId_FromPartyId_KindCode");
+
+                    b.HasIndex("TenantId", "ToPartyId", "KindCode")
+                        .HasDatabaseName("IX_PartyRelationships_TenantId_ToPartyId_KindCode");
+
+                    b.ToTable("PartyRelationships", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_PartyRelationships_Ended", "[StatusId] = 1 OR [ValidTo] IS NOT NULL");
+
+                            t.HasCheckConstraint("CK_PartyRelationships_Ends", "[FromPartyId] <> [ToPartyId]");
+
+                            t.HasCheckConstraint("CK_PartyRelationships_StatusId", "[StatusId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_PartyRelationships_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+
+                            t.HasCheckConstraint("CK_PartyRelationships_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyRoleRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2716,6 +2987,104 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                             t.HasCheckConstraint("CK_PostalZones_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
 
                             t.HasCheckConstraint("CK_PostalZones_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.RelationshipKindRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FromLabel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("FromRoleRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("ToLabel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("ToRoleRequired")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Code")
+                        .HasName("PK_RelationshipKinds");
+
+                    b.ToTable("RelationshipKinds", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_RelationshipKinds_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.RelationshipKindRoleTypeRecord", b =>
+                {
+                    b.Property<string>("KindCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("EndId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("RoleTypeCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("KindCode", "EndId", "RoleTypeCode")
+                        .HasName("PK_RelationshipKindRoleTypes");
+
+                    b.HasIndex("RoleTypeCode")
+                        .HasDatabaseName("IX_RelationshipKindRoleTypes_RoleTypeCode");
+
+                    b.ToTable("RelationshipKindRoleTypes", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_RelationshipKindRoleTypes_EndId", "[EndId] IN (1, 2)");
                         });
                 });
 
@@ -4031,6 +4400,56 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("Source");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyBusinessUnitRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.BusinessUnitRecord", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessUnitCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyBusinessUnits_BusinessUnitCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRoleRecord", null)
+                        .WithMany()
+                        .HasForeignKey("PartyRoleId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyBusinessUnits_PartyRoleId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
+                        .WithMany("BusinessUnits")
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyBusinessUnits_PartyId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyBusinessUnitSystemRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyBusinessUnitRecord", null)
+                        .WithMany("Systems")
+                        .HasForeignKey("TenantId", "AssignmentId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyBusinessUnitSystems_AssignmentId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyBusinessUnitSystems_ExternalSystemId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId", "InstanceCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_PartyBusinessUnitSystems_InstanceCode");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyClassificationRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyClassificationValueRecord", null)
@@ -4086,6 +4505,32 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Parties_tenant_TenantId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyRelationshipRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.RelationshipKindRecord", null)
+                        .WithMany()
+                        .HasForeignKey("KindCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyRelationships_KindCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "FromPartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyRelationships_FromPartyId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ToPartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_PartyRelationships_ToPartyId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyRoleRecord", b =>
@@ -4147,6 +4592,23 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_PostalZones_SourceLicenseId");
 
                     b.Navigation("Source");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.RelationshipKindRoleTypeRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.RelationshipKindRecord", null)
+                        .WithMany("RoleTypes")
+                        .HasForeignKey("KindCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_RelationshipKindRoleTypes_KindCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRoleTypeRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RoleTypeCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_RelationshipKindRoleTypes_RoleTypeCode");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceHistoryRecord", b =>
@@ -4380,6 +4842,11 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("Identifiers");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyBusinessUnitRecord", b =>
+                {
+                    b.Navigation("Systems");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyClassificationSchemeRecord", b =>
                 {
                     b.Navigation("Values");
@@ -4387,6 +4854,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PartyRecord", b =>
                 {
+                    b.Navigation("BusinessUnits");
+
                     b.Navigation("Classifications");
 
                     b.Navigation("Establishments");
@@ -4399,6 +4868,11 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PostalZoneRecord", b =>
                 {
                     b.Navigation("Places");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.RelationshipKindRecord", b =>
+                {
+                    b.Navigation("RoleTypes");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceRecord", b =>

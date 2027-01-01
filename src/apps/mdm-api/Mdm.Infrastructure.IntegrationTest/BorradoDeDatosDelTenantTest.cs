@@ -11,6 +11,7 @@ using Mdm.Application.Common.Exceptions;
 using Mdm.Domain.Parties;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Persistence;
+using Mdm.Infrastructure.Persistence.Records;
 
 namespace Mdm.Infrastructure.IntegrationTest;
 
@@ -112,6 +113,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
             await context.Currencies.CountAsync(), await context.Countries.CountAsync(),
             await context.CountrySettings.CountAsync(), await context.UnitsOfMeasure.CountAsync(), await context.ServiceCategories.CountAsync(),
             await context.TaxAffectationTypes.CountAsync(), await context.DetractionCodes.CountAsync(), await context.AdditionalDataProfiles.CountAsync(),
+            await context.BusinessUnits.CountAsync(), await context.RelationshipKinds.CountAsync(), await context.Set<RelationshipKindRoleTypeRecord>().CountAsync(),
         ];
     }
 
@@ -161,6 +163,36 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         (await ServicesAsync(_tenant)).Should().Equal("DESPUES:1:1:3");
         (await ServicesAsync(_other)).Should().Equal("ANTES:1:1:3");
         await SeedServiceAsync(_tenant, "ANTES", After);
+    }
+
+    /// <summary>
+    /// D-114: la unidad de una empresa borrada sale con ella; la de una posterior se conserva, pero deja de usar el sistema borrado y su empresa
+    /// sube de versión. Una relación sale si se borra uno de sus dos extremos.
+    /// </summary>
+    [Fact]
+    public async Task Borra_las_unidades_y_las_relaciones_de_lo_borrado_y_conserva_las_posteriores()
+    {
+        RequireSqlServer();
+        await ConsumeAsync(new State(_tenant, 1));
+        await ConsumeAsync(new State(_other, 1));
+        var old = await UnidadesYRelacionesTest.SeedAsync(Fixture, _tenant, "A" + Unique);
+        var kept = await UnidadesYRelacionesTest.SeedAsync(Fixture, _tenant, "B" + Unique, old.System);
+        var later = await UnidadesYRelacionesTest.SeedAsync(Fixture, _tenant, "C" + Unique);
+        var other = await UnidadesYRelacionesTest.SeedAsync(Fixture, _other, "D" + Unique);
+        await UnidadesYRelacionesTest.RelateAsync(Fixture, _tenant, (old.Company, kept.Company));
+        await UnidadesYRelacionesTest.RelateAsync(Fixture, _tenant, (kept.Company, later.Company));
+        await using var context = Fixture.CreateContext(_tenant);
+        await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, p => p.Id == old.Company ? Before : After), Ct);
+        await context.ExternalSystems.ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, x => x.Id == old.System ? Before : After), Ct);
+
+        (await ConsumeAsync(new State(_tenant, 2, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
+
+        (await context.Parties.Select(p => new { p.Id, p.Version }).ToListAsync(Ct)).Should().BeEquivalentTo([new { Id = kept.Company, Version = 3L }, new { Id = later.Company, Version = 2L }]);
+        (await context.PartyBusinessUnits.CountAsync(Ct)).Should().Be(2);
+        (await context.PartyBusinessUnitSystems.Select(s => s.ExternalSystemId).ToListAsync(Ct)).Should().Equal(later.System);
+        (await context.PartyRelationships.Select(r => r.ToPartyId).ToListAsync(Ct)).Should().Equal(later.Company);
+        await using var others = Fixture.CreateContext(_other);
+        (await others.PartyBusinessUnitSystems.Select(s => s.ExternalSystemId).ToListAsync(Ct)).Should().Equal(other.System);
     }
 
     private async Task SeedServiceAsync(Guid tenant, string code, DateTimeOffset createdAt)
