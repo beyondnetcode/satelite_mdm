@@ -54,6 +54,32 @@ describe('sucesiones', () => {
     expect(addresses()).toBe(before);
   });
 
+  it('una sede puesta en el lugar después de que cambiara no está afectada; si no se sabe cuándo, sí (G-768)', async () => {
+    const kit = setup();
+    const { ana, bruno, as, store, byCode } = kit;
+    const ate = byCode('150103').id;
+    const later = as('ana', '2027-01-20');
+    const { id } = await ana.proposeSuccession({
+      type: 'Split', legalAct: 'Ley de prueba', effectiveOn: TODAY, note: null,
+      participants: [{ ...NONE, placeId: ate, role: 'Predecessor', continues: true }, { ...NONE, placeId: byCode('150140').id, role: 'Successor' }],
+    });
+    await bruno.approveSuccession(id, { reason: null }, 1);
+    const count = (await ana.getSuccession(id)).affectedAddressCount ?? 0;
+    expect(count).toBeGreaterThan(0);
+
+    const party = [...store.parties.values()].find((item) => item.status === 'Active' && item.establishments.every((site) => site.address.geoPlaceId !== ate));
+    if (party === undefined) throw new Error('La semilla debe traer un socio activo sin sedes en Ate');
+    const address = { line1: 'Av. Nueva 1', line2: null, countryCode: 'PE', department: null, province: null, district: null, ubigeo: null, postalCode: null, reference: null, geoPlaceId: ate };
+    const site = { code: 'NUEVA-768', kindCode: 'BRANCH', name: 'Nueva', taxEstablishmentCode: null, isPrincipal: false, address };
+    const created = await later.openEstablishment(party.id, site, party.version);
+    await expect(ana.getSuccession(id)).resolves.toMatchObject({ affectedAddressCount: count });
+
+    const stored = store.parties.get(party.id)?.establishments.find((item) => item.id === created.id);
+    if (stored === undefined) throw new Error('Falta la sede');
+    stored.placedAt = null;
+    await expect(ana.getSuccession(id)).resolves.toMatchObject({ affectedAddressCount: count + 1 });
+  });
+
   it('quien propone no decide, y lo aprobado espera a su fecha', async () => {
     const kit = setup();
     const { ana, bruno, as, byCode } = kit;

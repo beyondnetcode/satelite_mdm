@@ -164,6 +164,12 @@ Al volver a desplegar la nueva, repite el paso 3 del despliegue.
 
 Desde esta versión, los mensajes de un flujo que `mdm-api` no conoce quedan pendientes sin frenar a los demás. Lo avisa una vez por flujo y arranque con el evento `outbox.unknown_stream` (5001), y `/health/outbox` los cuenta en `unknownStreamPending` sin cambiar su estado ni su código.
 
+### Fecha del lugar de una sede
+
+La migración `FechaDelLugarDeLaSede` ([D-122](../../../DECISIONS.md#decisiones-locales)) añade una columna que admite nulo y no toca ningún dato. Aplícala antes de desplegar `mdm-api`: la versión anterior funciona con ella puesta, pero no escribe la fecha; si cambia el lugar de una sede que ya la tenía, deja la antigua.
+
+**Vuelta atrás.** Basta con volver a la versión anterior de `mdm-api`; la columna no le estorba. Si además se revierte la migración (destino: `EventoDeServicios`), se pierden esas fechas y ningún otro dato: al volver a aplicarla, esas sedes salen otra vez como afectadas si su lugar cambió.
+
 ### Proyección del tenant de SSM
 
 SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una copia de solo lectura en `mdm.tenant`, y su configuración regional en `mdm.TenantRegion` (una fila si el tenant la eligió), que alimenta el consumidor de `ssm.tenant.state` del paquete `Doukast.Tenancy.Projection`.

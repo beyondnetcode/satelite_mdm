@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(25);
+        applied.Should().HaveCount(26);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_EventoDeServicios");
+        applied.Last().Should().EndWith("_FechaDelLugarDeLaSede");
         history.Should().Equal("mdm");
     }
 
@@ -352,6 +352,28 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             """);
         await migrator.MigrateAsync("AsociacionesDeServicios");
         (await context.Database.SqlQueryRaw<string>("SELECT [Stream] AS [Value] FROM [mdm].[OutboxMessages]").ToListAsync()).Should().Equal("location");
+    }
+
+    [Fact]
+    public async Task FechaDelLugarDeLaSede_deja_sin_fecha_las_sedes_que_ya_habia_y_al_revertir_las_conserva()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmFechaDelLugar" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("EventoDeServicios");
+        await context.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE [mdm].[Establishments] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[Establishments] ([Id], [TenantId], [PartyId], [Code], [KindCode], [Name], [IsPrincipal], [IsActive], [IsClosed], [AddressLine1], [AddressCountryCode], [GeoPlaceId])
+            VALUES (NEWID(), NEWID(), NEWID(), 'S1', 'BRANCH', 'Sede', 0, 1, 0, 'Calle 1', 'PE', NEWID())
+            """);
+
+        await migrator.MigrateAsync("FechaDelLugarDeLaSede");
+        (await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [mdm].[Establishments] WHERE [PlacedAt] IS NULL").ToListAsync()).Should().Equal(1);
+
+        await context.Database.ExecuteSqlRawAsync("UPDATE [mdm].[Establishments] SET [PlacedAt] = SYSDATETIMEOFFSET()");
+        await migrator.MigrateAsync("EventoDeServicios");
+        (await context.Database.SqlQueryRaw<string>("SELECT [Code] AS [Value] FROM [mdm].[Establishments] WHERE [GeoPlaceId] IS NOT NULL").ToListAsync()).Should().Equal("S1");
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(
