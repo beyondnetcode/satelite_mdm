@@ -5,7 +5,7 @@ public sealed partial class Service
 {
     public ServiceUsage? FindUsage(UsageKind kind) => Usages.FirstOrDefault(u => u.Kind == kind);
 
-    /// <summary>S-13: añade el uso que falta. En un servicio publicado, con un tratamiento vigente: nunca un uso abierto sin tributación.</summary>
+    /// <summary>S-13: añade el uso que falta. En un servicio publicado, con su tratamiento: nunca un uso abierto sin tributación.</summary>
     public Result AddUsage(NewUsage usage, ServiceOperation operation)
     {
         ArgumentNullException.ThrowIfNull(usage);
@@ -17,7 +17,7 @@ public sealed partial class Service
             ?? (FindUsage(usage.Kind) is null ? null : ServiceErrors.UsageDuplicate)
             ?? CheckOffered(usage, operation.Catalogs);
         var added = Build(usage, IsLive);
-        if (error is null && IsLive && !added.HasTreatmentOn(operation.Today))
+        if (error is null && IsUntaxed(added, operation.Today))
         {
             return Unmet([ActivationRequirements.TreatmentMissing], [usage.Kind]);
         }
@@ -68,14 +68,21 @@ public sealed partial class Service
         usage => CheckEditable() ?? (CanTransitionTo(usage.Status, UsageStatus.Blocked) ? null : ServiceErrors.UsageAlreadyBlocked),
         usage => (usage with { Status = UsageStatus.Blocked }, [Event(ServiceEventTypes.UsageBlocked, new() { Usage = kind, Reason = reason })]));
 
-    /// <summary>S-17: lo vuelve a abrir. En un servicio publicado ya no se podrá retirar.</summary>
-    public Result UnblockUsage(UsageKind kind, string? reason, ServiceOperation operation) => ChangeUsage(
-        kind,
-        operation,
-        usage => CheckEditable() ?? (CanTransitionTo(usage.Status, UsageStatus.Open) ? null : ServiceErrors.UsageNotBlocked),
-        usage => (
+    /// <summary>S-17: lo vuelve a abrir. En un servicio publicado pide su tratamiento, como al añadirlo, y ya no se podrá retirar.</summary>
+    public Result UnblockUsage(UsageKind kind, string? reason, ServiceOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        string? Check(ServiceUsage usage) =>
+            CheckEditable() ?? (CanTransitionTo(usage.Status, UsageStatus.Open) ? null : ServiceErrors.UsageNotBlocked);
+        if (FindUsage(kind) is { } blocked && Check(blocked) is null && IsUntaxed(blocked, operation.Today))
+        {
+            return Unmet([ActivationRequirements.TreatmentMissing], [kind]);
+        }
+
+        return ChangeUsage(kind, operation, Check, usage => (
             usage with { Status = UsageStatus.Open, EverActivated = usage.EverActivated || IsLive },
             [Event(ServiceEventTypes.UsageUnblocked, new() { Usage = kind, Reason = reason })]));
+    }
 
     /// <summary>S-18: añade un tratamiento. En un uso, los de un mismo país no se solapan (<c>INV-SRV-04</c>).</summary>
     public Result<Guid> AddTreatment(UsageKind kind, TreatmentData data, ServiceOperation operation)
@@ -95,7 +102,7 @@ public sealed partial class Service
         return written.IsFailure ? Result<Guid>.Failure(written) : Result<Guid>.Success(added.Id);
     }
 
-    /// <summary>S-19: vence un tratamiento. En un servicio publicado, un uso abierto conserva siempre alguno vigente.</summary>
+    /// <summary>S-19: vence un tratamiento. En un servicio publicado, un uso abierto conserva siempre alguno el día que cuenta.</summary>
     public Result EndTreatment(TreatmentRef target, TreatmentEnd end, ServiceOperation operation)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -143,15 +150,22 @@ public sealed partial class Service
     private static TaxTreatment Ended(TaxTreatment treatment, DateOnly validTo) =>
         treatment with { Data = treatment.Data with { Validity = treatment.Data.Validity with { To = validTo } } };
 
+    /// <summary>El día en que un servicio publicado necesita tributación: hoy, o su inicio si aún no empezó.</summary>
+    private DateOnly TaxDay(DateOnly today) => Data.ValidFrom is { } from && from > today ? from : today;
+
+    /// <summary>¿Quedaría abierto sin tributación en un servicio publicado?</summary>
+    private bool IsUntaxed(ServiceUsage usage, DateOnly today) => IsLive && !usage.HasTreatmentOn(TaxDay(today));
+
     private string? CheckLastCurrent((ServiceUsage Usage, TaxTreatment Treatment) target, DateOnly validTo, DateOnly today)
     {
         var (usage, treatment) = target;
-        if (!IsLive || usage.Status != UsageStatus.Open || Ended(treatment, validTo).IsCurrent(today))
+        var day = TaxDay(today);
+        if (!IsLive || usage.Status != UsageStatus.Open || Ended(treatment, validTo).IsCurrent(day))
         {
             return null;
         }
 
-        return usage.Treatments.Any(t => t != treatment && t.IsCurrent(today)) ? null : ServiceErrors.TreatmentLastCurrent;
+        return usage.Treatments.Any(t => t != treatment && t.IsCurrent(day)) ? null : ServiceErrors.TreatmentLastCurrent;
     }
 
 #pragma warning disable S107 // Un cambio de uso son cuatro piezas: cuál, quién, si se puede y en qué queda.

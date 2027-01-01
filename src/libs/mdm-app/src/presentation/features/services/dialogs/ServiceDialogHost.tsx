@@ -8,7 +8,7 @@ import { earliestEndDate, proposedEndDate } from '../../../../domain/usage-assig
 import { ASSIGNMENT_DIALOG_TEXTS as A, DIALOG_TEXTS as T, USAGE_LABEL } from '../texts.ts';
 import type { ServiceCatalogs } from '../use-service-catalogs.ts';
 import { AssignmentSheet } from './AssignmentSheet.tsx';
-import { RequirementsList } from './RequirementsList.tsx';
+import { RequirementsList, UntaxedUsage } from './RequirementsList.tsx';
 import { ServiceActionDialog, type ServiceActionDialogProps } from './ServiceActionDialog.tsx';
 import type { ServiceDialog } from './service-dialog.ts';
 import { AddTreatmentSheet, AddUsageSheet, EditServiceSheet, LinkReferenceSheet, SupplierRoleSheet } from './ServiceSheets.tsx';
@@ -30,6 +30,7 @@ interface DatedWrite {
 type Confirm = Omit<ServiceActionDialogProps, 'cache' | 'onClose'>;
 
 const requirements = (error: unknown) => <RequirementsList error={error} />;
+const untaxed = (error: unknown) => <UntaxedUsage error={error} />;
 
 /** Resumen de usos y tributación de la versión leída: lo que aprueba quien aprueba (§3.2 regla 3). */
 function ApprovalSummary({ service, catalogs }: { readonly service: Service; readonly catalogs: ServiceCatalogs }) {
@@ -193,6 +194,7 @@ function partConfirm(dialog: ServiceDialog, service: Service, catalogs: ServiceC
         operation: blocking ? 'S-16' : 'S-17',
         write: ({ note }) => (blocking ? gateway.blockServiceUsage(id, dialog.usage.kind, reason(note), version) : gateway.unblockServiceUsage(id, dialog.usage.kind, reason(note), version)),
         success: blocking ? `Uso ${label} bloqueado.` : `Uso ${label} desbloqueado.`,
+        detail: untaxed,
       };
     }
     case 'endTreatment': {

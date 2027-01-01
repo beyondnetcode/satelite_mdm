@@ -39,7 +39,7 @@ import { DescriptiveFields, TreatmentFields, supplierRoleOptions } from '../Serv
 import { ServiceWriteNotice } from '../ServiceWriteNotice.tsx';
 import { DIALOG_TEXTS as D, FORM_TEXTS as F, USAGE_LABEL, issueText } from '../texts.ts';
 import type { ServiceCatalogs } from '../use-service-catalogs.ts';
-import { RequirementsList } from './RequirementsList.tsx';
+import { UntaxedUsage } from './RequirementsList.tsx';
 
 interface SheetBase {
   readonly service: Service;
@@ -87,7 +87,7 @@ function useSheetSubmit(options: {
 function Notices({ state, cache, children }: { readonly state: ReturnType<typeof useSubmitAction>['state']; readonly cache: ServiceCache; readonly children?: ReactNode }) {
   return (
     <>
-      <ServiceWriteNotice state={state} onReload={() => void cache.refresh()} detail={(error) => <RequirementsList error={error} />} />
+      <ServiceWriteNotice state={state} onReload={() => void cache.refresh()} detail={(error) => <UntaxedUsage error={error} />} />
       {children}
     </>
   );

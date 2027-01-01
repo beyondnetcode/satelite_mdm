@@ -688,6 +688,8 @@ const REQUIREMENT_TEXTS = localized({
         : `${usages.map((usage) => `El uso ${usage}`).join(' y ')} no tiene tributación vigente en la fecha de inicio.`,
     taxCodeInactive: 'Un tratamiento usa una afectación o una detracción desactivada.',
     other: 'Falta un requisito de activación.',
+    untaxedUsage: (usages: readonly string[]) =>
+      `${usages.length === 0 ? 'El uso' : usages.map((usage) => `El uso ${usage}`).join(' y ')} no tiene tributación vigente hoy o, si el servicio aún no empezó, en su fecha de inicio. Añade un tratamiento que cubra ese día.`,
   },
   en: {
     validFromMissing: 'The validity start date is missing.',
@@ -700,8 +702,15 @@ const REQUIREMENT_TEXTS = localized({
         : `${usages.map((usage) => `The ${usage} usage`).join(' and ')} ${usages.length === 1 ? 'has' : 'have'} no current taxes on the start date.`,
     taxCodeInactive: 'A treatment uses a deactivated tax category or detraction.',
     other: 'An activation requirement is missing.',
+    untaxedUsage: (usages: readonly string[]) =>
+      `${usages.length === 0 ? 'The usage' : usages.map((usage) => `The ${usage} usage`).join(' and ')} has no taxes in force today or, if the service hasn’t started yet, on its start date. Add a treatment that covers that day.`,
   },
 });
+
+/** Un uso que se abre en un servicio publicado sin tributación el día que cuenta (S-13 y S-17, G-785). */
+export function untaxedUsageText(usages: readonly UsageKind[]): string {
+  return REQUIREMENT_TEXTS.untaxedUsage(usages.map((kind) => USAGE_LABEL[kind]));
+}
 
 export function requirementText(requirement: string, usages: readonly UsageKind[]): { readonly text: string; readonly tab: 'details' | 'usages' } {
   const T = REQUIREMENT_TEXTS;

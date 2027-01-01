@@ -417,6 +417,40 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       expect(await failure(api.endServiceTaxTreatment(target, { validTo: '2026-10-01', reason: null }, service.version))).toMatchObject({ code: 'service.tax_treatment.last_current' });
     });
 
+    it('un uso publicado sin tributación no se desbloquea; con ella, sí (G-785)', async () => {
+      const api = gateway();
+      const { id, usages } = await api.getService(SERVICE_IDS.maintenance);
+      const treatment = usages[0]?.taxTreatments[0];
+      if (treatment === undefined) throw new Error('Semilla sin tratamiento');
+      const version = async () => (await api.getService(id)).version;
+      await api.blockServiceUsage(id, 'PURCHASE', { reason: null }, await version());
+      await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'PURCHASE', taxTreatmentId: treatment.id }, { validTo: '2026-10-01', reason: null }, await version());
+      const problem = await failure(api.unblockServiceUsage(id, 'PURCHASE', { reason: null }, await version()));
+      expect(problem).toMatchObject({ status: 409, code: 'service.activation.requirements_unmet' });
+      expect(problem.error.problem.activation).toEqual({ unmetRequirements: ['usage_tax_treatment_missing'], usageKinds: ['PURCHASE'] });
+      await api.addServiceTaxTreatment(id, 'PURCHASE', { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null, validFrom: TODAY, validTo: null }, await version());
+      await api.unblockServiceUsage(id, 'PURCHASE', { reason: null }, await version());
+      expect((await api.getService(id)).usages[0]?.status).toBe('Open');
+    });
+
+    it('en un servicio que aún no empieza, S-13 y S-19 miran el día de su inicio (G-785)', async () => {
+      const api = gateway();
+      const { id, usages } = await api.getService(SERVICE_IDS.future);
+      const treatment = usages[0]?.taxTreatments[0];
+      if (treatment === undefined) throw new Error('Semilla sin tratamiento');
+      const version = async () => (await api.getService(id)).version;
+      const tax = { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null, validFrom: TODAY, validTo: null as string | null };
+      const purchase = { kind: 'PURCHASE' as const, requiredSupplierRoleTypeCode: null };
+      expect(await failure(api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validTo: '2026-12-31' }] }, await version()))).toMatchObject({ code: 'service.activation.requirements_unmet' });
+      await api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validFrom: '2027-01-01' }] }, await version());
+      const added = (await api.getService(id)).usages.find((usage) => usage.kind === 'PURCHASE')?.taxTreatments[0];
+      expect(added?.validFrom).toBe('2027-01-01');
+      // El de venta empieza con el servicio: vencerlo ese mismo día vale, porque ese día todavía rige.
+      await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: treatment.id }, { validTo: '2027-01-01', reason: null }, await version());
+      const early = await api.addServiceTaxTreatment(id, 'SALE', { ...tax, validTo: '2026-12-31' }, await version());
+      await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: early.id }, { validTo: TODAY, reason: null }, early.version);
+    });
+
     it('borra un tratamiento solo en borrador', async () => {
       const api = gateway();
       const draft = await api.getService(SERVICE_IDS.stowageDraft);

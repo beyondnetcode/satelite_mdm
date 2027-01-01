@@ -321,6 +321,38 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     expect(within(alert).getByRole('link', { name: 'Ir a Usos y tributación' })).toBeInTheDocument();
   });
 
+  it('al desbloquear un uso sin tributación dice qué uso la necesita, sin hablar de solicitar la activación (G-785)', async () => {
+    const { user } = renderMdm({
+      role: APPROVER,
+      path: `/mdm/services/${SERVICE_IDS.oceanFreight}/usages`,
+      decorateGateway: (base) =>
+        overrideGateway(base, {
+          unblockServiceUsage: () =>
+            Promise.reject(
+              new MdmProblemError(
+                {
+                  status: 409,
+                  code: 'service.activation.requirements_unmet',
+                  title: 'x',
+                  detail: null,
+                  instance: 'c-1',
+                  errors: {},
+                  activation: { unmetRequirements: ['usage_tax_treatment_missing'], usageKinds: ['PURCHASE'] },
+                },
+                'c-1',
+              ),
+            ),
+        }),
+    });
+    await user.click(await screen.findByRole('button', { name: /Desbloquear uso/ }));
+    const dialog = await screen.findByRole('dialog', { name: '¿Desbloquear el uso Compra?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Desbloquear' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('Falta un requisito para activar el servicio o abrir el uso.');
+    expect(alert).toHaveTextContent('El uso Compra no tiene tributación vigente hoy o, si el servicio aún no empezó, en su fecha de inicio.');
+    expect(alert).not.toHaveTextContent('Antes de solicitar la activación');
+  });
+
   it('un servicio descontinuado es de solo lectura', async () => {
     renderMdm({ path: `/mdm/services/${SERVICE_IDS.discontinued}` });
     expect(await screen.findByText('Descontinuado el 30/06/2026: solo lectura.')).toBeInTheDocument();
