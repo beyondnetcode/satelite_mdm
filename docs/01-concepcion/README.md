@@ -22,7 +22,7 @@ Deriva de `PRD-MDM-001`: aporta el «dónde» al que apuntan las direcciones de 
 
 | Documento | Descripción | Exigencia | Versión | Estado |
 | :--- | :--- | :--- | :--- | :--- |
-| [PRD-MDM-002](./prd-mdm-002.es.md) | Geografía de la suite: países ISO 3166-1, escalera de niveles por país con ubigeo e ISO 3166-2, lugares de comercio exterior UN/LOCODE, códigos postales y coordenadas por etapas | Obligatorio | 0.1.0 | Borrador |
+| [PRD-MDM-002](./prd-mdm-002.es.md) | Geografía de la suite: países ISO 3166-1, escalera de niveles por país con ubigeo e ISO 3166-2, lugares de comercio exterior UN/LOCODE, códigos postales y coordenadas por etapas | Obligatorio | 0.2.0 | Borrador |
 | [Análisis de fuentes y requisitos de geografía](./fuentes/analisis-geografia-mdm.es.md) | Estándares, consumidores, casos peruanos, requisitos candidatos R-GEO y preguntas P-GEO que fundamentan el PRD | Complementario | 0.1.0 | Borrador |
 | [Hub de MDM](../02-diseno/hub-mdm.es.md) | Punto de entrada al área: ruta de lectura del PRD al código, estado y gaps | Complementario | — | Activo |
 

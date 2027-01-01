@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.1.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.0-042139?style=flat-square" alt="Versión">
   <img src="https://img.shields.io/badge/Plantilla-plantilla--prd%200.2.0-003c6b?style=flat-square" alt="Plantilla">
 </p>
 
@@ -46,7 +46,7 @@ La suite necesita un **lenguaje común para decir «dónde»**: dónde está la 
 - **Producto:** MDM — Datos Maestros de la suite (catálogo geográfico)
 - **Suite:** Suite ORG. MDM sirve a toda la suite; vive en su repositorio propio, `satelite_mdm` ([D-051](../../DECISIONS.md#decisiones-locales), ADR-0099 D2; antes [D-027](../../DECISIONS.md#decisiones-locales), [G-257](../../GAPS.md) cerrado)
 - **Sistema:** MDM
-- **Versión:** 0.1.0
+- **Versión:** 0.2.0
 - **Estado:** Borrador
 - **Autor(es):** Producto MDM — aarroyo; redacción con el agente `organizacion-pm`
 - **Aprobador de Negocio:** por designar — dueño funcional del catálogo geográfico de Organización (pregunta abierta [P-GEO-02](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio))
@@ -190,7 +190,7 @@ Prioridad: **Must** para la primera etapa; **Should** para lo que depende de una
 | RF-GEO-009 | Registrar la sucesión territorial con vigencia | Cuando un distrito se divide, el original y el nuevo conservan sus códigos, el nuevo declara a su predecesor y ambos tienen vigencia; consultar el catálogo «tal como era» en un día pasado devuelve las divisiones vigentes ese día | R-GEO-06 | RN-GEO-03 | Must |
 | RF-GEO-010 | Listar las direcciones afectadas por un cambio territorial | Al aprobar una sucesión se obtiene la lista de direcciones que apuntan al lugar de origen para su revisión; ninguna se reasigna sin que quede constancia de quién lo decidió | R-GEO-06 | RN-GEO-03 | Should (quién revisa: [P-GEO-08](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)) |
 | RF-GEO-011 | Mantener los lugares de comercio exterior UN/LOCODE con función, estado y subdivisión | Cada lugar muestra si es puerto marítimo, aeropuerto, ferroviario, carretera, postal, multimodal o depósito interior, o zona económica especial; un lugar en estudio o por eliminar no se ofrece para documentos de comercio exterior | R-GEO-07 | RN-GEO-08 | Must |
-| RF-GEO-012 | Registrar lugares propios sin UN/LOCODE (terminales, depósitos) dentro del lugar UN/LOCODE que los contiene | Un terminal del Callao se registra vinculado al lugar UN/LOCODE del Callao; el catálogo no le asigna un código de cinco caracteres inventado | R-GEO-08 | RN-GEO-09 | Should (lugar o establecimiento: [P-GEO-10](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)) |
+| RF-GEO-012 | Distinguir el recinto propio de la terminal pública ([ADR-MDM-003](../../reference/architecture/adrs/MDM-003-la-ubicacion-es-un-maestro-del-tenant.es.md) D5): el recinto de un tenant (depósito, almacén, patio) se registra como **ubicación** de ese tenant, que puede apuntar al lugar que lo contiene; la terminal que usan varios tenants es un lugar de comercio exterior de Geografía | Un depósito propio en el Callao se registra como ubicación del tenant y otro tenant no lo ve; no aparece en el catálogo de Geografía ni recibe un código de cinco caracteres inventado | R-GEO-08 | RN-GEO-09 | Should (lo que falta, en [G-754](../../GAPS.md)) |
 | RF-GEO-013 | Registrar códigos postales por país | Un país que no usa código postal no lo exige; uno que lo usa valida su formato; el código postal es opcional mientras ningún consumidor lo exija | R-GEO-09 | — | Should ([P-GEO-07](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)) |
 | RF-GEO-014 | Primera etapa: mostrar el punto de referencia que traen los catálogos oficiales | Un lugar UN/LOCODE con coordenadas publicadas las muestra; uno sin ellas se ve «sin punto de referencia» y sigue siendo válido | R-GEO-10 | RN-GEO-05 | Must |
 | RF-GEO-015 | Etapa posterior: registrar las coordenadas de cada dirección | Una dirección puede llevar latitud y longitud con su origen (manual o catálogo); la coordenada no reemplaza al lugar administrativo | R-GEO-10 | — | Could (consumidor y precisión: [P-GEO-11](./fuentes/analisis-geografia-mdm.es.md#8-preguntas-para-negocio)) |
@@ -239,7 +239,7 @@ Las personas de uso son **SUPUESTO**: se infieren del análisis y del patrón de
 | RN-GEO-06 | Un nombre nunca identifica un lugar: solo el código; la presentación muestra siempre la jerarquía para distinguir homónimos | R-GEO-01 |
 | RN-GEO-07 | Cada país tiene su propia escalera de niveles; no se impone un número fijo de niveles | R-GEO-02 |
 | RN-GEO-08 | En documentos de comercio exterior solo se usan lugares de comercio aprobados; los que están en estudio o por eliminar, y los de función «frontera» heredada, no se ofrecen | R-GEO-07; Recomendación 16 citada en el [análisis §2](./fuentes/analisis-geografia-mdm.es.md#2-estándares-y-fuentes) |
-| RN-GEO-09 | Un lugar propio sin UN/LOCODE se vincula al lugar UN/LOCODE que lo contiene; no se inventan códigos de cinco caracteres | R-GEO-08 |
+| RN-GEO-09 | El recinto propio es una ubicación del tenant, no un lugar de Geografía, y puede apuntar al lugar que lo contiene; la terminal de uso común es un lugar de Geografía; no se inventan códigos de cinco caracteres ([ADR-MDM-003](../../reference/architecture/adrs/MDM-003-la-ubicacion-es-un-maestro-del-tenant.es.md)) | R-GEO-08 |
 | RN-GEO-10 | El ubigeo solo aplica a lugares del Perú y debe ser coherente con el país de la dirección | Contrato de organizaciones citado en el [análisis §3](./fuentes/analisis-geografia-mdm.es.md#3-consumidores-y-código-que-necesita-cada-uno) |
 | RN-GEO-11 | Ningún cambio de una importación oficial se aplica sin la aprobación de un responsable | R-GEO-04 |
 | RN-GEO-12 | La geografía administrativa y los lugares de comercio son catálogos relacionados, no una sola lista: un puerto está en una división, pero no es una división | **SUPUESTO** S-GEO-01 del análisis; lo decide [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) |
@@ -319,7 +319,7 @@ El PRD se considera aprobado cuando:
 | RF-GEO-009 | R-GEO-06 | RN-GEO-03 | D-047, ADR-MDM-002 |
 | RF-GEO-010 | R-GEO-06 | RN-GEO-03 | P-GEO-08 abierta |
 | RF-GEO-011 | R-GEO-07 | RN-GEO-08 | D-047, ADR-MDM-002 |
-| RF-GEO-012 | R-GEO-08 | RN-GEO-09 | P-GEO-10 abierta |
+| RF-GEO-012 | R-GEO-08 | RN-GEO-09 | ADR-MDM-003 D5; responde P-GEO-10 |
 | RF-GEO-013 | R-GEO-09 | — | D-047; P-GEO-07 abierta |
 | RF-GEO-014 | R-GEO-10 | RN-GEO-05 | D-047 (primera etapa) |
 | RF-GEO-015 | R-GEO-10 | — | D-047 (etapa posterior); P-GEO-11 abierta |
@@ -357,7 +357,7 @@ Las historias de usuario, el modelo de datos y las notas de lanzamiento de la ge
 | P-GEO-07 — código postal obligatorio | RF-GEO-013 |
 | P-GEO-08 — revisión de direcciones afectadas | RF-GEO-010 |
 | P-GEO-09 — licencias ISO y UN/LOCODE | RF-GEO-020; RR-GEO-01 |
-| P-GEO-10 — terminal: lugar o establecimiento | RF-GEO-012 |
+| P-GEO-10 — terminal: lugar o establecimiento. Respondida por [ADR-MDM-003](../../reference/architecture/adrs/MDM-003-la-ubicacion-es-un-maestro-del-tenant.es.md) D5: ubicación del tenant si es propia, lugar si es de uso común | RF-GEO-012 |
 | P-GEO-11 — quién necesita coordenadas | RF-GEO-015, 016; RR-GEO-08 |
 | P-GEO-12 — idioma de los nombres | RF-GEO-018 |
 | P-GEO-13 — frecuencia de revisión de fuentes | RF-GEO-008; RNF-GEO-04 |
@@ -386,6 +386,7 @@ Las historias de usuario, el modelo de datos y las notas de lanzamiento de la ge
 
 | Versión | Fecha | Autor | Cambios |
 | --- | --- | --- | --- |
+| 0.2.0 | 2026-12-31 | aarroyo, con Claude Code | RF-GEO-012 y RN-GEO-09 según [ADR-MDM-003](../../reference/architecture/adrs/MDM-003-la-ubicacion-es-un-maestro-del-tenant.es.md): el recinto propio es una ubicación del tenant y la terminal de uso común, un lugar de Geografía; P-GEO-10 pasa a respondida ([D-113](../../DECISIONS.md#decisiones-locales)) |
 | 0.1.0 | 2026-10-24 | aarroyo, con el agente `organizacion-pm` | Versión inicial a partir del análisis de fuentes de geografía (agente `organizacion-analyst`) y del alcance decidido por el propietario: países ISO 3166-1, escalera de niveles por país con ubigeo e ISO 3166-2, UN/LOCODE, códigos postales y coordenadas y geocodificación por etapas; fuera, puntos de interés generales y rutas y distancias. Deriva de PRD-MDM-001. 20 requisitos funcionales trazados a R-GEO-01 a R-GEO-15, 7 no funcionales y 12 reglas; personas, dueño funcional, esquema de ubigeo, códigos de comercio exterior, emisor de documentos y volumen quedan como supuestos. Cita D-047 y ADR-MDM-002, en redacción por Arquitectura |
 
 ---
