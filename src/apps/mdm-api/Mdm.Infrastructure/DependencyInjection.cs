@@ -20,6 +20,7 @@ using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
+using Mdm.Domain.Units;
 using Mdm.Infrastructure.Geocoding;
 using Mdm.Infrastructure.Imports;
 using Mdm.Infrastructure.Messaging;
@@ -85,6 +86,7 @@ public static class DependencyInjection
         services.AddScoped<IAddressReadStore, AddressReadStore>();
         services.AddScoped<ICountrySettingsRepository, CountrySettingsRepository>();
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
+        services.AddScoped<IUnitOfMeasureRepository, UnitOfMeasureRepository>();
         services.AddScoped<IPartyRepository, PartyRepository>();
         services.AddScoped<IPartyReadStore, PartyReadStore>();
         services.AddScoped<ITenantCompanyRepository, TenantCompanyRepository>();

@@ -38,6 +38,10 @@ public static class AuditActions
     public const string CurrencyChanged = "currency.changed";
     public const string CurrencyActivated = "currency.activated";
     public const string CurrencyDeactivated = "currency.deactivated";
+    public const string UnitOfMeasureRegistered = "unit_of_measure.registered";
+    public const string UnitOfMeasureChanged = "unit_of_measure.changed";
+    public const string UnitOfMeasureActivated = "unit_of_measure.activated";
+    public const string UnitOfMeasureDeactivated = "unit_of_measure.deactivated";
     public const string EstablishmentClosed = "establishment.closed";
     public const string GeoImportUploaded = "geo.import.uploaded";
     public const string GeoImportDecided = "geo.import.decided";

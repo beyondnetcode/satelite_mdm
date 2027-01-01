@@ -270,6 +270,27 @@ describe('P-SRV-05 Unidades de medida', () => {
     await waitFor(() => expect(within(unitRow('SERVICE')).getByText('CL UF, PE ZZ')).toBeInTheDocument());
   });
 
+  it('la equivalencia se escribe en la unidad de la magnitud y se corrige; lo que se cuenta no la lleva (D-109)', async () => {
+    const { user } = await openUnits({ role: OWNER });
+    await user.click(within(unitRow('POUND')).getByRole('button', { name: 'POUND' }));
+    const dialog = await screen.findByRole('dialog', { name: /Libra/ });
+    const dimension = within(dialog).getByRole('combobox', { name: /^Magnitud/ });
+    expect(dimension).toHaveValue('mass');
+    await user.selectOptions(dimension, 'count');
+    expect(within(dialog).queryByRole('textbox', { name: /^Equivale a/ })).not.toBeInTheDocument();
+    await user.selectOptions(dimension, 'mass');
+    const factor = within(dialog).getByRole('textbox', { name: 'Equivale a, en kg (opcional)' });
+    expect(factor).toHaveValue('');
+    await user.type(factor, '0,5');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(factor).toHaveAccessibleDescription(/mayor que cero, con punto para los decimales/));
+    await user.clear(factor);
+    await user.type(factor, '0.5');
+    expect(factor).toHaveAccessibleDescription(/^Se mostrará como 0[.,]5 kg\.$/);
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(within(unitRow('POUND')).getByText(/^0[.,]5 kg · Imperial$/)).toBeInTheDocument());
+  });
+
   it('la analista crea unidades (D-996); el consultor ve «Nueva unidad» bloqueada con su motivo y abre los detalles', async () => {
     const analyst = await openUnits({ role: ANALYST });
     const create = screen.getByRole('button', { name: 'Nueva unidad' });

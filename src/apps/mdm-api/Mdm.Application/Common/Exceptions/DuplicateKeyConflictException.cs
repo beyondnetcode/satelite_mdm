@@ -32,6 +32,7 @@ public sealed class DuplicateKeyConflictException : Exception
     /// <summary>Clave alternativa: la referencian los países.</summary>
     public const string CurrencyCode = "AK_Currencies_Code";
     public const string CurrencyNumericCode = "UX_Currencies_NumericCode";
+    public const string UnitOfMeasureCode = "UX_UnitsOfMeasure_Code";
 
     /// <summary>Dos cambios a la vez que añaden la misma moneda o la misma zona al país.</summary>
     public const string CountrySettingsCurrency = "PK_CountrySettingsCurrencies";

@@ -10,6 +10,7 @@ using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
+using Mdm.Domain.Units;
 
 namespace Mdm.Presentation.Http;
 
@@ -24,7 +25,7 @@ internal static class EnglishProblemTexts
 
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
-            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies())
+            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
     public static bool Contains(string error) => Texts.ContainsKey(error);
@@ -195,6 +196,18 @@ internal static class EnglishProblemTexts
         (LocationErrors.AlreadyInactive, "The location is already deactivated", "The location is already in the deactivated state."),
         (LocationErrors.IdentifierDuplicate, "The identifier is already registered", "Another location of the tenant has it on those dates."),
         (LocationErrors.IdentifierAlreadyEnded, "The identifier has already ended", "The identifier already has an end date."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Units() =>
+    [
+        (UnitOfMeasureErrors.NotFound, NotFoundTitle, "No unit of measure has that code."),
+        (UnitOfMeasureErrors.CodeInvalid, "The unit code is not valid", "It starts with a letter and has 2 to 50 letters, digits or underscores."),
+        (UnitOfMeasureErrors.CodeImmutable, "The code cannot be changed", "The code in the body must be the one of the unit."),
+        (UnitOfMeasureErrors.NotConvertible, "This unit is not converted", "Only units of mass, volume, length and time have an equivalence."),
+        (UnitOfMeasureErrors.ReferenceMismatch, "The reference unit is not the one of its dimension", "Use KGM for mass, MTQ for volume, MTR for length and SEC for time."),
+        (UnitOfMeasureErrors.CodeNotUnique, CodeInUse, "Another unit, even a deactivated one, uses that code."),
+        (UnitOfMeasureErrors.AlreadyActive, "The unit is already active", "The unit is not deactivated."),
+        (UnitOfMeasureErrors.AlreadyInactive, "The unit is already deactivated", "The unit is already in the deactivated state."),
     ];
 
     private static (string Error, string Title, string Detail)[] Currencies() =>

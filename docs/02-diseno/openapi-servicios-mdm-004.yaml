@@ -1,13 +1,21 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.18.0
+  version: 0.19.0
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.19.0 (aditiva, PROPUESTA; D-109, G-729, 2026-12-31): los cuerpos de SC-12 y SC-13 ganan dimension, measurementSystem y conversion. La
+    unidad de referencia la fija la magnitud (mass KGM, volume MTQ, length MTR, time SEC): otra es 422 unit_of_measure.reference_mismatch, y
+    una unidad que se cuenta o sin magnitud no se convierte (422 unit_of_measure.not_convertible). El factor es un decimal exacto en texto,
+    mayor que cero, de hasta 13 enteros y 15 decimales (400 validation.unit_factor_invalid en conversion.factor). El PUT reemplaza entero: un
+    cliente anterior que no envíe estos campos los borra, y se acepta porque no hay consumidores externos (D-960). mdm-api sirve SC-11 a
+    SC-15 y solo el tenant interno escribe: las unidades son dato de la plataforma (D-069). En su respuesta, los códigos mal escritos son
+    validation.un_ece_20_code_invalid (unEce20Code) y validation.tax_codes_invalid (taxCodes, sin nombrar la fila).
 
     0.18.0 (PROPUESTA; D-099, G-731, 2026-12-31): «hoy» es el día en la zona horaria que el tenant eligió en la suite, no el de Lima. Afecta a
     lo vigente y a las fechas por omisión. Sin región elegida, sigue siendo America/Lima. Ningún campo cambia.
@@ -1137,7 +1145,7 @@ paths:
       tags: [ServiceCatalogs]
       operationId: createUnitOfMeasure
       summary: SC-12 Alta en Inactive
-      description: Sin If-Match (crea el agregado). Código inmutable y no reutilizable, con el patrón del tipo de rol.
+      description: Sin If-Match (crea el agregado). Código inmutable y no reutilizable, con el patrón del tipo de rol. Solo el tenant interno (0.19.0).
       x-permission: service.catalog_admin
       requestBody:
         required: true
@@ -1180,7 +1188,7 @@ paths:
     put:
       tags: [ServiceCatalogs]
       operationId: updateUnitOfMeasure
-      summary: SC-13 Cambia el nombre y los códigos externos
+      summary: SC-13 Cambia todo menos el código
       description: Se admite también desactivada. Un code en el cuerpo distinto del de la ruta es 422 …code_immutable.
       x-permission: service.catalog_admin
       parameters:
@@ -1911,6 +1919,25 @@ components:
       type: [array, 'null']
       description: 0.17.0. Uno por país como máximo (400 validation.tax_codes_duplicate).
       items: { $ref: '#/components/schemas/CountryTaxCode' }
+    UnitDimensionInput:
+      type: [string, 'null']
+      enum: [mass, volume, length, time, count, null]
+      description: 0.19.0. Lo que mide (400 validation.unit_dimension_invalid).
+    UnitSystemInput:
+      type: [string, 'null']
+      enum: [metric, imperial, null]
+      description: 0.19.0. null si no es de ningún sistema (400 validation.measurement_system_invalid).
+    UnitConversionInput:
+      description: 0.19.0. Cuánto vale en la unidad de referencia de su magnitud; null si no se convierte.
+      oneOf:
+        - type: object
+          required: [referenceUnEce20Code, factor]
+          additionalProperties: false
+          properties:
+            referenceUnEce20Code: { type: string, minLength: 2, maxLength: 3, description: 'La de la magnitud: mass KGM, volume MTQ, length MTR, time SEC.' }
+            factor: { type: string, pattern: '^(?=.*[1-9])[0-9]{1,13}([.][0-9]{1,15})?$', description: 'Decimal exacto en texto, mayor que cero.' }
+          example: { referenceUnEce20Code: KGM, factor: '0.45359237' }
+        - type: 'null'
     UnitStandardCode:
       type: [string, 'null']
       description: |
@@ -2085,6 +2112,8 @@ components:
         - service_category.code_immutable
         - unit_of_measure.code_invalid
         - unit_of_measure.code_immutable
+        - unit_of_measure.not_convertible
+        - unit_of_measure.reference_mismatch
         - tax_affectation_type.code_invalid
         - tax_affectation_type.official_code_invalid
         - tax_affectation_type.code_immutable
@@ -2701,7 +2730,7 @@ components:
       type: object
       required: [name]
       additionalProperties: false
-      description: PUT completo de lo editable; un unEce20Code ausente o null deja la unidad sin él, y taxCodes reemplaza la lista guardada (ausente o null, la vacía).
+      description: PUT completo de lo editable; un unEce20Code ausente o null deja la unidad sin él, taxCodes reemplaza la lista guardada (ausente o null, la vacía) y dimension, measurementSystem y conversion ausentes o null la dejan sin ese dato (0.19.0). La descripción no viaja y se conserva.
       properties:
         code:
           type: string
@@ -2710,6 +2739,9 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         unEce20Code: { $ref: '#/components/schemas/UnitStandardCode' }
         taxCodes: { $ref: '#/components/schemas/CountryTaxCodesInput' }
+        dimension: { $ref: '#/components/schemas/UnitDimensionInput' }
+        measurementSystem: { $ref: '#/components/schemas/UnitSystemInput' }
+        conversion: { $ref: '#/components/schemas/UnitConversionInput' }
         active: { type: [boolean, 'null'], description: 'Estado pedido; se aplica con los datos en la misma transacción y la misma versión (G-1673). Ausente o null: no cambia el estado.' }
       example: { name: Día, unEce20Code: DAY, taxCodes: [{ countryCode: PE, code: DAY }] }
     CreateUnitOfMeasureRequest:
@@ -2721,6 +2753,9 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         unEce20Code: { $ref: '#/components/schemas/UnitStandardCode' }
         taxCodes: { $ref: '#/components/schemas/CountryTaxCodesInput' }
+        dimension: { $ref: '#/components/schemas/UnitDimensionInput' }
+        measurementSystem: { $ref: '#/components/schemas/UnitSystemInput' }
+        conversion: { $ref: '#/components/schemas/UnitConversionInput' }
         active: { type: [boolean, 'null'], description: 'Estado inicial pedido; se aplica en la misma transacción que el alta (regla de atomicidad del 2026-11-26, G-1673). Ausente o null: Inactive.' }
       example: { code: DAY, name: Día, unEce20Code: DAY, taxCodes: [{ countryCode: PE, code: DAY }] }
     ServiceCatalogItemCreatedResponse:

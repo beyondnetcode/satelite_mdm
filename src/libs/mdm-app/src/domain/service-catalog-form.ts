@@ -1,16 +1,21 @@
 import {
   OFFICIAL_TAX_CODE_MAX,
   OFFICIAL_TAX_CODE_PATTERN,
+  REFERENCE_UNITS,
   SERVICE_CATALOG_CODE_PATTERN,
   SERVICE_CATALOG_NAME_MAX,
   UNIT_CODE_MAX,
   UNIT_CODE_PATTERN,
+  UNIT_FACTOR_PATTERN,
   normalizeOfficialTaxCode,
   normalizeServiceCatalogCode,
   normalizeUnitCode,
   type CountryTaxCode,
+  type MeasurementSystem,
   type ServiceCatalogEntry,
   type ServiceCategoryInput,
+  type UnitConversion,
+  type UnitDimension,
   type UnitOfMeasure,
   type UnitOfMeasureInput,
 } from '@mdm/contracts';
@@ -47,6 +52,11 @@ export interface ServiceCatalogDraft {
   readonly unEce20Code: string;
   /** Un código tributario por país, en el orden en que se escriben; una fila añadida se rellena o se quita. */
   readonly taxCodes: readonly CountryTaxCode[];
+  /** Qué mide y de qué sistema es; vacío es «sin dato». */
+  readonly dimension: UnitDimension | '';
+  readonly measurementSystem: MeasurementSystem | '';
+  /** Cuánto vale en la unidad de referencia de su magnitud; vacío es «no se convierte». */
+  readonly factor: string;
 }
 
 export type ServiceCatalogField = keyof ServiceCatalogDraft;
@@ -57,7 +67,7 @@ export type ServiceCatalogErrorKey = ServiceCatalogField | `taxCodes[${number}].
 /** Campos del formulario de cada catálogo, en su orden (el del resumen de errores). */
 export const SERVICE_CATALOG_FIELDS: Readonly<Record<ServiceCatalogKind, readonly ServiceCatalogField[]>> = {
   categories: ['code', 'name'],
-  units: ['code', 'name', 'unEce20Code', 'taxCodes'],
+  units: ['code', 'name', 'unEce20Code', 'dimension', 'factor', 'measurementSystem', 'taxCodes'],
 };
 
 /** Los sitios del formulario que pueden llevar un problema, en el orden en que se leen. */
@@ -77,18 +87,30 @@ export type ServiceCatalogIssue =
   | { readonly kind: 'unit_code_format' }
   /** Un código tributario con algo más que letras y números. */
   | { readonly kind: 'tax_code_format' }
+  /** Una equivalencia que no es un número mayor que cero con punto decimal. */
+  | { readonly kind: 'factor_format' }
   /** El país ya tiene su código en otra fila. */
   | { readonly kind: 'country_repeated' };
 
 export type ServiceCatalogErrors = Partial<Readonly<Record<ServiceCatalogErrorKey, ServiceCatalogIssue>>>;
 
 export function emptyServiceCatalogDraft(): ServiceCatalogDraft {
-  return { code: '', name: '', unEce20Code: '', taxCodes: [] };
+  return { code: '', name: '', unEce20Code: '', taxCodes: [], dimension: '', measurementSystem: '', factor: '' };
 }
 
 export function draftFromServiceCatalogItem(item: ServiceCatalogItem): ServiceCatalogDraft {
-  const unit = 'unEce20Code' in item ? item : null;
-  return { code: item.code, name: item.name, unEce20Code: unit?.unEce20Code ?? '', taxCodes: unit?.taxCodes ?? [] };
+  const base = { ...emptyServiceCatalogDraft(), code: item.code, name: item.name };
+  return 'unEce20Code' in item ? { ...base, ...unitDraftOf(item) } : base;
+}
+
+function unitDraftOf(unit: UnitOfMeasure): Omit<ServiceCatalogDraft, 'code' | 'name'> {
+  return {
+    unEce20Code: unit.unEce20Code ?? '',
+    taxCodes: unit.taxCodes,
+    dimension: unit.dimension ?? '',
+    measurementSystem: unit.measurementSystem ?? '',
+    factor: unit.conversion?.factor ?? '',
+  };
 }
 
 interface Rules {
@@ -136,11 +158,28 @@ function taxCodeIssue(code: string): ServiceCatalogIssue | null {
   return OFFICIAL_TAX_CODE_PATTERN.test(code) ? null : { kind: 'tax_code_format' };
 }
 
+/** La unidad en la que se escribe la equivalencia: la de la magnitud; `null` si no se convierte (lo que se cuenta o sin magnitud). */
+export function referenceUnitOf(dimension: ServiceCatalogDraft['dimension']): string | null {
+  return dimension === '' ? null : REFERENCE_UNITS[dimension];
+}
+
+/** La equivalencia del borrador; `null` si no se convierte o no se ha escrito. */
+export function conversionOf({ dimension, factor }: Pick<ServiceCatalogDraft, 'dimension' | 'factor'>): UnitConversion | null {
+  const referenceUnEce20Code = referenceUnitOf(dimension);
+  const clean = factor.trim();
+  return referenceUnEce20Code === null || clean === '' ? null : { referenceUnEce20Code, factor: clean };
+}
+
+function factorIssue(draft: ServiceCatalogDraft): ServiceCatalogIssue | null {
+  const conversion = conversionOf(draft);
+  return conversion === null || UNIT_FACTOR_PATTERN.test(conversion.factor) ? null : { kind: 'factor_format' };
+}
+
 export function validateServiceCatalogDraft(draft: ServiceCatalogDraft, rules: Rules): ServiceCatalogErrors {
   const issues: ReadonlyArray<readonly [ServiceCatalogErrorKey, ServiceCatalogIssue | null]> = [
     ['code', codeIssue(draft.code, rules)],
     ['name', nameIssue(draft.name)],
-    ...(rules.kind === 'units' ? [['unEce20Code', unitCodeIssue(draft.unEce20Code)] as const, ...taxCodeIssues(draft.taxCodes)] : []),
+    ...(rules.kind === 'units' ? [['unEce20Code', unitCodeIssue(draft.unEce20Code)] as const, ['factor', factorIssue(draft)] as const, ...taxCodeIssues(draft.taxCodes)] : []),
   ];
   return Object.fromEntries(issues.flatMap(([key, issue]) => (issue === null ? [] : [[key, issue]])));
 }
@@ -150,13 +189,16 @@ export function toServiceCategoryInput(draft: ServiceCatalogDraft): ServiceCateg
   return { code: normalizeServiceCatalogCode(draft.code), name: draft.name.trim() };
 }
 
-/** Cuerpo de SC-12 y SC-13: el código UN/ECE vacío viaja como `null` (quitarlo) y los tributarios, enteros. */
+/** Cuerpo de SC-12 y SC-13: lo vacío viaja como `null` (quitarlo) y los códigos tributarios, enteros. */
 export function toUnitOfMeasureInput(draft: ServiceCatalogDraft): UnitOfMeasureInput {
   return {
     code: normalizeServiceCatalogCode(draft.code),
     name: draft.name.trim(),
     unEce20Code: normalizeUnitCode(draft.unEce20Code),
     taxCodes: draft.taxCodes.map((row) => ({ countryCode: row.countryCode, code: normalizeOfficialTaxCode(row.code) })),
+    dimension: draft.dimension === '' ? null : draft.dimension,
+    measurementSystem: draft.measurementSystem === '' ? null : draft.measurementSystem,
+    conversion: conversionOf(draft),
   };
 }
 

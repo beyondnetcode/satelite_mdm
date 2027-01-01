@@ -817,6 +817,14 @@ const ES_ENTRIES = {
     hint: 'Si el código está mal, da de alta otra unidad y desactiva esta.',
     reload: true,
   },
+  'unit_of_measure.not_convertible': {
+    message: 'Una unidad que se cuenta o que no tiene magnitud no lleva equivalencia.',
+    hint: 'Elige su magnitud o quita la equivalencia.',
+  },
+  'unit_of_measure.reference_mismatch': {
+    message: 'La equivalencia va en la unidad de su magnitud: kilos, metros cúbicos, metros o segundos.',
+    hint: 'Vuelve a escribir la equivalencia.',
+  },
   'unit_of_measure.already_active': {
     message: 'Esta unidad de medida ya estaba activa. Otra persona la cambió hace poco.',
     reload: true,

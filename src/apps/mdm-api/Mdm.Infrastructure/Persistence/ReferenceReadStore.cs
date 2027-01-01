@@ -77,6 +77,12 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
         return [.. rows.Select(ToUnit)];
     }
 
+    public async Task<UnitOfMeasureDto?> GetUnitOfMeasureAsync(string code, CancellationToken ct)
+    {
+        var row = await dbContext.UnitsOfMeasure.AsNoTracking().Include(u => u.TaxCodes).FirstOrDefaultAsync(u => u.Code == code, ct).ConfigureAwait(false);
+        return row is null ? null : ToUnit(row);
+    }
+
     private static CountrySummaryDto ToSummary(CountryRecord row, int levelCount) => new(
         row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, ReferenceNames.Of<PlaceStatus>(row.StatusId), row.Version)
     {

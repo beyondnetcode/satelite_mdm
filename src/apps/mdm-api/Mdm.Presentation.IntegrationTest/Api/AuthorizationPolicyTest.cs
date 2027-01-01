@@ -16,6 +16,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
 
     private const string RegionUrl = "/api/v1/catalogs/regional-settings/PE";
     private const string CurrenciesUrl = "/api/v1/catalogs/currencies";
+    private const string UnitsUrl = "/api/v1/catalogs/units-of-measure";
 
     private const string PlacesUrl = "/api/v1/geo/places";
     private const string PlaceUrl = PlacesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c13";
@@ -114,7 +115,12 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", CurrenciesUrl + "/PEN", TestJwtIssuer.RegionalApproveScope },
         { "POST", CurrenciesUrl + "/PEN/deactivate", TestJwtIssuer.RegionalApproveScope },
         { "POST", CurrenciesUrl + "/PEN/activate", TestJwtIssuer.RegionalApproveScope },
-        { "GET", "/api/v1/catalogs/units-of-measure", TestJwtIssuer.ServicesReadScope },
+        { "GET", UnitsUrl, TestJwtIssuer.ServicesReadScope },
+        { "GET", UnitsUrl + "/DAY", TestJwtIssuer.ServicesReadScope },
+        { "POST", UnitsUrl, TestJwtIssuer.ServiceCatalogAdminScope },
+        { "PUT", UnitsUrl + "/DAY", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", UnitsUrl + "/DAY/deactivate", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", UnitsUrl + "/DAY/activate", TestJwtIssuer.ServiceCatalogAdminScope },
         { "GET", "/api/v1/suite-tenants", TestJwtIssuer.TenantsReadScope },
         { "GET", "/api/v1/suite-tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c19", TestJwtIssuer.TenantsReadScope },
     };
@@ -145,7 +151,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     public async Task Con_el_scope_y_el_tenant_pasa_la_autorizacion(string method, string url, string required)
     {
         // Lo de la plataforma solo lo cambia el tenant interno (D-069); lo demás, cualquiera.
-        var platform = url is RegionUrl or RepublicationsUrl || url.StartsWith(CurrenciesUrl, StringComparison.Ordinal)
+        var platform = url is RegionUrl or RepublicationsUrl || url.StartsWith(CurrenciesUrl, StringComparison.Ordinal) || url.StartsWith(UnitsUrl, StringComparison.Ordinal)
             || (url != ResolveUrl && url.StartsWith("/api/v1/geo/", StringComparison.Ordinal));
         var tenant = method != "GET" && platform ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
         using var response = await SendAsync(method, url, new Principal(required, tenant.ToString()));
@@ -160,6 +166,10 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("PUT", CurrenciesUrl + "/PEN", TestJwtIssuer.RegionalApproveScope)]
     [InlineData("POST", CurrenciesUrl + "/PEN/deactivate", TestJwtIssuer.RegionalApproveScope)]
     [InlineData("POST", CurrenciesUrl + "/PEN/activate", TestJwtIssuer.RegionalApproveScope)]
+    [InlineData("POST", UnitsUrl, TestJwtIssuer.ServiceCatalogAdminScope)]
+    [InlineData("PUT", UnitsUrl + "/DAY", TestJwtIssuer.ServiceCatalogAdminScope)]
+    [InlineData("POST", UnitsUrl + "/DAY/deactivate", TestJwtIssuer.ServiceCatalogAdminScope)]
+    [InlineData("POST", UnitsUrl + "/DAY/activate", TestJwtIssuer.ServiceCatalogAdminScope)]
     [InlineData("POST", ImportsUrl, TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", ImportUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope)]

@@ -189,6 +189,17 @@ export const SERVICE_CATALOG_COMMON_TEXTS = localized({
     taxCode: (index: number) => `Código tributario ${index + 1}`,
     taxCodeHelp: 'Hasta 10 letras o números.',
     addTaxCode: 'Añadir país',
+    dimension: 'Magnitud (opcional)',
+    dimensionHelp: 'Qué mide. Solo se convierte entre unidades de la misma magnitud.',
+    dimensionNone: 'Sin magnitud',
+    dimensions: { mass: 'Masa', volume: 'Volumen', length: 'Longitud', time: 'Tiempo', count: 'Conteo (no se convierte)' },
+    system: 'Sistema de medida (opcional)',
+    systemHelp: 'Déjalo sin sistema si vale igual en todos, como una hora.',
+    systemNone: 'Sin sistema',
+    factor: (symbol: string) => `Equivale a, en ${symbol} (opcional)`,
+    factorHelp: (symbol: string) => `Cuántos ${symbol} vale una unidad, con punto para los decimales. Déjalo vacío si no se convierte.`,
+    factorPreview: (equivalence: string) => `Se mostrará como ${equivalence}.`,
+    unitsOnlyPlatform: 'Las unidades de medida son las mismas para todas las empresas de la suite y las cambia quien la opera.',
     removeTaxCode: (index: number) => `Quitar el código tributario ${index + 1}`,
     noCode: 'Sin código',
     saved: 'Cambios guardados.',
@@ -224,6 +235,17 @@ export const SERVICE_CATALOG_COMMON_TEXTS = localized({
     taxCode: (index: number) => `Tax code ${index + 1}`,
     taxCodeHelp: 'Up to 10 letters or numbers.',
     addTaxCode: 'Add country',
+    dimension: 'Quantity (optional)',
+    dimensionHelp: 'What it measures. Only units of the same quantity can be converted.',
+    dimensionNone: 'No quantity',
+    dimensions: { mass: 'Mass', volume: 'Volume', length: 'Length', time: 'Time', count: 'Count (not converted)' },
+    system: 'Measurement system (optional)',
+    systemHelp: 'Leave it without a system if it is the same in all of them, such as an hour.',
+    systemNone: 'No system',
+    factor: (symbol: string) => `Equals, in ${symbol} (optional)`,
+    factorHelp: (symbol: string) => `How many ${symbol} one unit is worth, with a point for decimals. Leave it empty if it is not converted.`,
+    factorPreview: (equivalence: string) => `It will be shown as ${equivalence}.`,
+    unitsOnlyPlatform: 'Units of measure are the same for every company in the suite and are changed by whoever operates it.',
     removeTaxCode: (index: number) => `Remove tax code ${index + 1}`,
     noCode: 'No code',
     saved: 'Changes saved.',
@@ -278,6 +300,9 @@ const FIELD_NAMES = localized<Readonly<Record<ServiceCatalogField | 'countryCode
     code: 'el código',
     name: 'el nombre',
     unEce20Code: 'el código UN/ECE',
+    dimension: 'la magnitud',
+    measurementSystem: 'el sistema de medida',
+    factor: 'la equivalencia',
     taxCodes: 'el código tributario',
     countryCode: 'el país',
   },
@@ -285,6 +310,9 @@ const FIELD_NAMES = localized<Readonly<Record<ServiceCatalogField | 'countryCode
     code: 'the code',
     name: 'the name',
     unEce20Code: 'the UN/ECE code',
+    dimension: 'the quantity',
+    measurementSystem: 'the measurement system',
+    factor: 'the equivalence',
     taxCodes: 'the tax code',
     countryCode: 'the country',
   },
@@ -297,6 +325,7 @@ const ISSUES = localized({
     codeFormat: 'Empieza por una letra y usa letras sin tilde, números y guiones bajos, de 2 a 50 caracteres.',
     unitCodeFormat: 'Usa 2 o 3 letras sin tilde o números, sin espacios.',
     taxCodeFormat: 'Usa solo letras sin tilde y números, sin espacios.',
+    factorFormat: 'Escribe un número mayor que cero, con punto para los decimales y sin separar los miles: hasta 13 enteros y 15 decimales.',
     countryRepeated: 'Ese país ya tiene su código. Cámbialo en su fila o elige otro país.',
   },
   en: {
@@ -305,6 +334,7 @@ const ISSUES = localized({
     codeFormat: 'Start with a letter and use unaccented letters, numbers and underscores, 2 to 50 characters.',
     unitCodeFormat: 'Use 2 or 3 unaccented letters or numbers, with no spaces.',
     taxCodeFormat: 'Use only unaccented letters and numbers, with no spaces.',
+    factorFormat: 'Enter a number greater than zero, with a point for decimals and no thousands separator: up to 13 whole digits and 15 decimals.',
     countryRepeated: 'That country already has its code. Change it in its row or choose another country.',
   },
 });
@@ -330,6 +360,8 @@ export function serviceCatalogIssueText(kind: ServiceCatalogKind, key: ServiceCa
       return ISSUES.unitCodeFormat;
     case 'tax_code_format':
       return ISSUES.taxCodeFormat;
+    case 'factor_format':
+      return ISSUES.factorFormat;
     case 'country_repeated':
       return ISSUES.countryRepeated;
   }

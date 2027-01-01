@@ -24,6 +24,7 @@ internal static partial class SqlServerErrors
         DuplicateKeyConflictException.CountrySettingsTimeZone,
         DuplicateKeyConflictException.CurrencyCode,
         DuplicateKeyConflictException.CurrencyNumericCode,
+        DuplicateKeyConflictException.UnitOfMeasureCode,
         DuplicateKeyConflictException.PartyCode,
         DuplicateKeyConflictException.PartyIdentifier,
         DuplicateKeyConflictException.LocationCode,

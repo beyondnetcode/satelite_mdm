@@ -108,8 +108,8 @@ export const LINK_SERVICE_REFERENCE = shape(['systemCode', 'systemInstance', 'ex
 export const ADD_USAGE_ASSIGNMENT = shape(['partyId', 'businessUnitCode', 'validFrom', 'validTo']);
 /** Categoría (SC-07 y SC-08, PROPUESTA): el `PUT` repite el código. */
 export const SERVICE_CATEGORY = shape(['code', 'name']);
-/** Unidad de medida (SC-12 y SC-13, PROPUESTA): el `PUT` repite el código. */
-export const UNIT_OF_MEASURE = shape(['code', 'name', 'unEce20Code', 'taxCodes'], { arrays: { taxCodes: shape(['countryCode', 'code']) } });
+/** Unidad de medida (SC-12 y SC-13): el `PUT` repite el código. */
+export const UNIT_OF_MEASURE = shape(['code', 'name', 'unEce20Code', 'taxCodes', 'dimension', 'measurementSystem', 'conversion'], { arrays: { taxCodes: shape(['countryCode', 'code']) } });
 /** SC-16 y SC-21 (0.10.0): país y código oficial solo en el alta. */
 export const CREATE_TAX_AFFECTATION_TYPE = shape(['code', 'countryCode', 'officialCode', 'name']);
 /** SC-18: el `PUT` repite el código; país y código oficial quedan fijos y no viajan. */
