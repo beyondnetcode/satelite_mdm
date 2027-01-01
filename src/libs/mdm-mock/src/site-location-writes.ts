@@ -292,12 +292,33 @@ export function registerSiteLocation(context: MockContext, request: RegisterSite
   return { id, version: 1 };
 }
 
+/** Lo que influye en un punto geocodificado: ni la segunda línea ni la referencia. Sin dirección no hay con qué comparar. */
+function geocodedAddressOf({ address, geoPlaceId }: Pick<SiteLocationRecord, 'address' | 'geoPlaceId'>): string | null {
+  if (address === null) return null;
+  // Con lugar, los textos salen de él.
+  const texts = geoPlaceId === null ? [address.district, address.department] : [];
+  return JSON.stringify([geoPlaceId, address.line1, address.postalCode, ...texts]);
+}
+
+/** ¿Es el punto geocodificado que ya estaba, devuelto sin volver a tomarlo? */
+function repeatsPoint(point: GeoPoint | null, saved: GeoPoint | null): boolean {
+  if (point?.source !== 'Geocoded' || saved === null) return false;
+  const same = point.latitude === saved.latitude && point.longitude === saved.longitude && point.sourceCode === saved.sourceCode;
+  return same && Date.parse(point.capturedAt) <= Date.parse(saved.capturedAt);
+}
+
+/** El punto que se geocodificó para la dirección anterior no vale para la nueva (0.5.0, G-766). */
+function keptPointOf(data: Pick<SiteLocationRecord, 'address' | 'geoPlaceId' | 'point'>, record: SiteLocationRecord): GeoPoint | null {
+  const address = geocodedAddressOf(data);
+  return address !== null && address !== geocodedAddressOf(record) && repeatsPoint(data.point, record.point) ? null : data.point;
+}
+
 /** LO-04: la corrección llega a todos los que la usan. */
 export function changeSiteLocation(context: MockContext, locationId: string, request: SiteLocationInput, ifMatch: number): WriteResult {
   const input = checkShape(context, request);
   const record = editable(context, locationId, ifMatch);
   const data = dataOf(context, input, record);
-  Object.assign(record, data);
+  Object.assign(record, { ...data, point: keptPointOf(data, record) });
   for (const { establishment } of usesOf(context, locationId)) if (data.address !== null) establishment.address = { ...data.address };
   return touch(context, record);
 }

@@ -2,7 +2,7 @@ import type { PointLicense, PointProposal, PointProposals } from '@mdm/contracts
 import { Button, InlineNotice } from '@suite/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { acceptProposal, acceptedPointOf, addressKeyOf, proposalRequestOf, type LocationDraft } from '../../../domain/site-location-form.ts';
+import { acceptProposal, acceptedPointOf, addressKeyOf, isPointOutdated, proposalRequestOf, type LocationDraft } from '../../../domain/site-location-form.ts';
 import { logProblem, problemSentence } from '../../common/problem-text.ts';
 import { LicenseLink } from '../geo-catalogs/CatalogTags.tsx';
 import { POINT_PROPOSAL_TEXTS as T, PRECISION_NAMES } from './texts.ts';
@@ -44,13 +44,13 @@ function ProposalList({ found, onUse }: { readonly found: PointProposals; readon
   );
 }
 
-/** El punto aceptado: de quién es y, si la dirección cambió después, que conviene revisarlo. */
+/** El punto aceptado: de quién es y, si la dirección cambió después, que al guardar se quita. */
 function AcceptedNotice({ draft, saved }: { readonly draft: LocationDraft; readonly saved: boolean }) {
   const accepted = acceptedPointOf(draft);
   if (accepted === null) return null;
   return (
     <div className="flex flex-col gap-2">
-      {accepted.addressKey === addressKeyOf(draft) ? !saved && <InlineNotice severity="info" title={T.chosen} /> : <InlineNotice severity="warning" title={T.outdated} />}
+      {isPointOutdated(draft) ? <InlineNotice severity="warning" title={T.outdated} /> : !saved && <InlineNotice severity="info" title={T.chosen} />}
       <PointCredit license={accepted.license} />
     </div>
   );

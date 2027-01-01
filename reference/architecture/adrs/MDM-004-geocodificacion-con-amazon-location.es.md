@@ -82,7 +82,7 @@ Condiciones y precios leídos en las páginas oficiales el 2026-12-26.
 - AWS puede cambiar o retirar un proveedor de datos con un aviso (§82.3).
 - Lo recibido no se puede combinar de forma que obligue a publicarlo con licencia abierta (§82.4.d), ni servir para ofrecer un geocodificador (§82.4.b).
 - Hay que mostrar de dónde sale el dato: la [página de atribución](https://docs.aws.amazon.com/location/latest/developerguide/data-attribution.html) lo pide a la vista del usuario. La pantalla lo muestra junto a las propuestas y en la ficha.
-- La dirección puede cambiar después y el punto quedarse. La pantalla avisa si ocurre en la misma edición; después, nadie lo revisa ([G-766](../../../GAPS.md)).
+- La dirección puede cambiar después y el punto quedarse. Desde el 2026-12-31, al cambiar la dirección el servidor quita el punto geocodificado para la anterior, y la pantalla lo avisa antes de guardar ([D-112](../../../DECISIONS.md#decisiones-locales), [G-766](../../../GAPS.md)).
 
 ### Cuándo NO
 
@@ -108,6 +108,7 @@ Para volúmenes grandes o para validar direcciones: eso es otro servicio, y el d
 | Versión | Fecha | Autor | Cambios |
 | :--- | :--- | :--- | :--- |
 | 1.0.0 | 2026-12-26 | aarroyo, con Claude Code | Aceptado y construido |
+| 1.0.1 | 2026-12-31 | aarroyo, con Claude Code | §5: qué pasa con el punto al cambiar la dirección ([D-112](../../../DECISIONS.md#decisiones-locales)). La decisión no cambia |
 
 ---
 

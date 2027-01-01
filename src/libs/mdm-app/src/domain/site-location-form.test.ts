@@ -1,6 +1,6 @@
 import type { ExternalSystem, PointProposal, SiteLocation } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
-import { acceptProposal, acceptedPointOf, addressKeyOf, codingSystems, draftFromLocation, emptyLocationDraft, lacksExternalSystem, proposalRequestOf, toIdentifierRequest, toLocationInput, validateLocationDraft } from './site-location-form.ts';
+import { acceptProposal, acceptedPointOf, addressKeyOf, codingSystems, draftFromLocation, emptyLocationDraft, isPointOutdated, lacksExternalSystem, proposalRequestOf, toIdentifierRequest, toLocationInput, validateLocationDraft } from './site-location-form.ts';
 
 const LICENSE = { sourceCode: 'GEO', authority: 'Proveedor', name: 'Condiciones', url: null, attributionText: null };
 const PROPOSAL: PointProposal = { latitude: -12.0561234, longitude: -77.1345679, precision: 'Address', label: 'Av. Argentina 100', confidence: 1, isEstimated: false };
@@ -34,6 +34,13 @@ describe('Punto propuesto en el formulario de un sitio (LO-12)', () => {
     expect(toLocationInput(draft, site).point).toEqual(kept);
     expect(acceptedPointOf(draft)?.addressKey).toBe(addressKeyOf(draft));
     expect(addressKeyOf({ ...draft, line1: 'Otra 1' })).not.toBe(acceptedPointOf(draft)?.addressKey);
+
+    // Con otra dirección no se envía; propuesto otra vez para ella es nuevo, aunque caiga en el mismo sitio.
+    const moved = { ...draft, line1: 'Otra 1' };
+    expect(isPointOutdated(moved)).toBe(true);
+    expect(toLocationInput(moved, site).point).toBeNull();
+    const again = { ...moved, ...acceptProposal({ ...PROPOSAL, latitude: point.latitude, longitude: point.longitude }, LICENSE, addressKeyOf(moved)) };
+    expect(toLocationInput(again, site).point).toMatchObject({ source: 'Geocoded', sourceCode: 'GEO', capturedAt: null });
   });
 });
 

@@ -255,6 +255,48 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
     }
 
     [Fact]
+    public async Task Al_cambiar_la_direccion_el_punto_geocodificado_para_la_anterior_no_queda()
+    {
+        RequireApi();
+        var place = await PlaceAsync("070101");
+        object Body(string line1, object? point, string? reference = null) => new
+        {
+            code = Unique + "O",
+            name = "Obsoleto " + Unique,
+            locationTypeCode = "WAREHOUSE",
+            countryCode = "PE",
+            geoPlaceId = place,
+            address = new { line1, reference },
+            point,
+        };
+        var proposed = new { latitude = -12.0561234m, longitude = -77.1345678m, precision = "Address", source = "Geocoded", sourceCode = "AMAZON_LOCATION" };
+        var url = $"{Locations}/{await CreateAsync(Locations, Body("Av. Argentina 100", proposed))}";
+        async Task<JsonElement> SavedAsync() => (await GetAsync(url)).GetProperty("point");
+        static object AsRead(JsonElement point) => new
+        {
+            latitude = point.GetProperty("latitude").GetDecimal(),
+            longitude = point.GetProperty("longitude").GetDecimal(),
+            precision = "Address",
+            source = "Geocoded",
+            sourceCode = "AMAZON_LOCATION",
+            capturedAt = point.GetProperty("capturedAt").GetString(),
+        };
+
+        // La referencia no sitúa el punto: el leído, devuelto tal cual, se conserva.
+        await WriteAsync(HttpMethod.Put, url, (1, Body("Av. Argentina 100", AsRead(await SavedAsync()), "Puerta 3")));
+        var saved = await SavedAsync();
+        saved.GetProperty("source").GetString().Should().Be("Geocoded");
+
+        await WriteAsync(HttpMethod.Put, url, (2, Body("Av. Argentina 200", AsRead(saved))));
+        (await SavedAsync()).ValueKind.Should().Be(JsonValueKind.Null, "ese punto era de la dirección anterior");
+
+        // Propuesto otra vez para la nueva dirección, aunque caiga en el mismo sitio, es un punto nuevo.
+        await WriteAsync(HttpMethod.Put, url, (3, Body("Av. Argentina 200", proposed)));
+        await WriteAsync(HttpMethod.Put, url, (4, Body("Av. Argentina 300", proposed)));
+        (await SavedAsync()).GetProperty("source").GetString().Should().Be("Geocoded");
+    }
+
+    [Fact]
     public async Task Avisa_de_las_que_podrian_ser_el_mismo_sitio_y_dice_por_que()
     {
         RequireApi();
