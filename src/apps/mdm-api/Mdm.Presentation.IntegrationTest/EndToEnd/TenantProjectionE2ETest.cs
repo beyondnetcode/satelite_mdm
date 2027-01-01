@@ -63,4 +63,19 @@ public sealed class TenantProjectionE2ETest(MdmApiFixture fixture) : EndToEndTes
 
         await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, TenantProjectionGuard.NotOperativeCode);
     }
+
+    [Theory]
+    [InlineData("en", "Tenant not operative")]
+    [InlineData("es", "Tenant no operativo")]
+    public async Task El_aviso_va_en_el_idioma_pedido(string language, string title)
+    {
+        RequireApi();
+        Client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(language);
+
+        using var response = await ListAsync();
+
+        await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, TenantProjectionGuard.NotOperativeCode);
+        response.Content.Headers.ContentLanguage.Should().Equal(language);
+        (await response.Content.ReadAsStringAsync(Ct)).Should().Contain(title);
+    }
 }

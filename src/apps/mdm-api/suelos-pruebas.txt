@@ -34,6 +34,7 @@
 # 2026-12-31: suben los cinco por las unidades de negocio y las relaciones entre socios (D-114), con el total medido con Docker.
 # 2026-12-31: suben Domain, Application e Infrastructure.IntegrationTest por los ajustes de D-114, con el total medido con Docker.
 # 2026-12-31: suben los cinco por los lugares de llenado de las sedes y las referencias externas (D-118), con el total medido con Docker.
+# 2026-12-31: Presentation.IntegrationTest sube dos por el idioma del aviso de tenant no operativo (Doukast.Tenancy.Projection 0.6.0).
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -44,4 +45,4 @@ Mdm.Domain.Test 534
 Mdm.Application.Test 397
 Mdm.Infrastructure.Test 132
 Mdm.Infrastructure.IntegrationTest 130
-Mdm.Presentation.IntegrationTest 773
+Mdm.Presentation.IntegrationTest 775
