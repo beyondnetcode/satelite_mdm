@@ -24,6 +24,7 @@ internal static class PartyDtoMapper
                 IsCurrent = c.Validity.Includes(day),
             })],
             Establishments = [.. party.Establishments.Select(e => ToDto(e, row.Id, context.Sites))],
+            BusinessUnits = [.. party.BusinessUnits.Select(a => context.Units.Describe(party, a, new AssignmentDay(day, day, OnlySystemsInUse: false)))],
             CreatedAt = row.CreatedAt,
             CreatedBy = row.CreatedBy,
             UpdatedAt = row.UpdatedAt,
@@ -126,8 +127,8 @@ internal static class PartyDtoMapper
     }
 }
 
-/// <summary>Lo que la ficha necesita de otras filas: las empresas que nombran sus roles y los sitios de sus sedes.</summary>
-internal sealed record PartyContext(IReadOnlyDictionary<Guid, PartyLabelDto> Companies, SiteBook Sites);
+/// <summary>Lo que la ficha necesita de otras filas: las empresas que nombran sus roles, los sitios de sus sedes y los catálogos de sus unidades de negocio.</summary>
+internal sealed record PartyContext(IReadOnlyDictionary<Guid, PartyLabelDto> Companies, SiteBook Sites, BusinessUnitBook Units);
 
 /// <summary>Dónde está cada sede: la dirección sale de su ubicación o, si no la tiene, de la propia.</summary>
 internal sealed class SiteBook(IReadOnlyDictionary<Guid, LocationRecord> locations, AddressBook addresses)

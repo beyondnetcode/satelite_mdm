@@ -17,9 +17,7 @@ internal static class ListPartiesParameters
         ArgumentNullException.ThrowIfNull(query);
         var includes = QueryValues.List(query["include"]);
         var error = FirstUnreadable(query)
-            ?? (includes.Except(Includes).Any() ? PartyListErrors.IncludeInvalid : null)
-            // Se rechaza: ignorarlo devolvería socios de otras unidades de negocio como si cumplieran el filtro.
-            ?? (QueryValues.Text(query["businessUnitCode"]) is null ? null : PartyListErrors.BusinessUnitFilterNotSupported);
+            ?? (includes.Except(Includes).Any() ? PartyListErrors.IncludeInvalid : null);
         if (error is not null)
         {
             return Result<ListPartiesQuery>.Failure(error);
@@ -29,6 +27,7 @@ internal static class ListPartiesParameters
         {
             Search = QueryValues.Text(query["search"]),
             RoleTypeCodes = QueryValues.List(query["roleTypeCode"]),
+            BusinessUnitCodes = QueryValues.List(query["businessUnitCode"]),
             AsOf = QueryValues.Date(query["asOf"]),
             UpdatedSince = Instant(query["updatedSince"]),
             IncludeRoles = includes.Count > 0,

@@ -30,7 +30,6 @@ import {
   contactTab,
   focusTrigger,
   menuItems,
-  relationshipsTab,
   runEstablishmentQuickAction,
   runRoleQuickAction,
   sectionAction,
@@ -55,12 +54,12 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
   const cache = usePartyCache(party.id);
   const [params, setParams] = useSearchParams();
   const contactsVisible = canSeeContacts(party, session.can);
-  // Lo que `mdm-api` aún no guarda no tiene pestaña ni aviso (G-741).
+  // `mdm-api` aún no guarda los lugares de llenado (G-741).
   const inPartyApi = useInPartyApiArea();
   const today = useToday();
-  const unitsTab = businessUnitTabOf(party, roleTypes, { served: !inPartyApi, today });
+  const unitsTab = businessUnitTabOf(party, roleTypes, today);
   const requested = sectionOf(params.get('section'));
-  const section = shownSection(requested, contactsVisible, unitsTab.kind !== 'hidden', !inPartyApi);
+  const section = shownSection(requested, contactsVisible, unitsTab.kind !== 'hidden');
   const sectionHeading = useRef<HTMLHeadingElement>(null);
   const fallback = useCallback<FocusTarget>(() => sectionHeading.current, []);
   const host = useDialogHost<OpenDialog>(fallback, party.version);
@@ -140,7 +139,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
             // Contactos se cargan al abrir su pestaña (P-26, permiso propio): sin contador.
             ...contactTab(contactsVisible),
             // Relaciones se cargan al abrir su pestaña (UX-MDM-001 §5.4): sin contador. Referencias externas ya no (G-1799).
-            ...relationshipsTab(!inPartyApi),
+            { id: 'relationships', label: S.relationships },
             { id: 'history', label: S.history },
           ]}
         />

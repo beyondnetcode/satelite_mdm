@@ -60,7 +60,7 @@ public static partial class ETags
     {
         ArgumentNullException.ThrowIfNull(http);
         Set(http, version);
-        return MatchesIfNoneMatch(http, version)
+        return MatchesIfNoneMatch(http, new EntityTagHeaderValue(Format(version)))
             ? TypedResults.StatusCode(StatusCodes.Status304NotModified)
             : TypedResults.Ok(body);
     }
@@ -70,6 +70,17 @@ public static partial class ETags
     {
         Set(http, version);
         return TypedResults.Ok(body);
+    }
+
+    /// <summary>
+    /// 200 o 304 con un <c>ETag</c> débil, de un cuerpo que sale de varias fuentes: solo sirve para <c>If-None-Match</c>, no para escribir.
+    /// </summary>
+    public static IResult OkOrNotModifiedWeak<T>(HttpContext http, string tag, T body)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        var current = new EntityTagHeaderValue($"\"{tag}\"", isWeak: true);
+        http.Response.Headers.ETag = current.ToString();
+        return MatchesIfNoneMatch(http, current) ? TypedResults.StatusCode(StatusCodes.Status304NotModified) : TypedResults.Ok(body);
     }
 
     /// <summary>
@@ -104,10 +115,7 @@ public static partial class ETags
                 Problems.FromError(http, Mdm.Application.Common.ApplicationErrors.Validation.ExpectedVersionInvalid));
     }
 
-    private static bool MatchesIfNoneMatch(HttpContext http, long version)
-    {
-        var current = new EntityTagHeaderValue(Format(version));
-        return http.Request.GetTypedHeaders().IfNoneMatch
+    private static bool MatchesIfNoneMatch(HttpContext http, EntityTagHeaderValue current) =>
+        http.Request.GetTypedHeaders().IfNoneMatch
             .Any(candidate => candidate.Equals(EntityTagHeaderValue.Any) || candidate.Compare(current, useStrongComparison: false));
-    }
 }

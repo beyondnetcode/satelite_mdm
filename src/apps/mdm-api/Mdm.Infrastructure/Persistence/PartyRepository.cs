@@ -1,4 +1,5 @@
 using Mdm.Application.Common.Exceptions;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Parties;
 using Mdm.Infrastructure.Persistence.Records;
@@ -43,6 +44,7 @@ internal sealed class PartyRepository(MdmDbContext dbContext) : IPartyRepository
             roleTypes.ToDictionary(r => r.Code, r => new RoleType(r.Code)
             {
                 RequiresFiscalIdentifier = r.RequiresFiscalIdentifier,
+                AllowsBusinessUnits = r.AllowsBusinessUnits,
                 IsActive = r.IsActive,
                 AllowedTypes = TypesOf(r.AllowsOrganization, r.AllowsPerson),
             }))
@@ -90,6 +92,24 @@ internal sealed class PartyRepository(MdmDbContext dbContext) : IPartyRepository
     {
         var row = await dbContext.Locations.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id, cancellationToken).ConfigureAwait(false);
         return row is null ? null : new SiteLocation(LocationRecordMapper.ToLocation(row).IsUsableOn(day), row.AddressLine1 is not null);
+    }
+
+    public Task<bool?> IsBusinessUnitActiveAsync(string code, CancellationToken cancellationToken = default) =>
+        dbContext.BusinessUnits.AsNoTracking().Where(u => u.Code == code).Select(u => (bool?)u.IsActive).FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyDictionary<string, AssignableSystem>> FindSystemsAsync(
+        IReadOnlyCollection<string> codes, CancellationToken cancellationToken = default)
+    {
+        var rows = await dbContext.ExternalSystems.AsNoTracking().Where(s => codes.Contains(s.Code)).Include(s => s.Instances)
+            .ToListAsync(cancellationToken).ConfigureAwait(false);
+        return rows.Select(s => (s.Code, System: ExternalSystemRecordMapper.ToExternalSystem(s))).ToDictionary(
+            s => s.Code,
+            s => new AssignableSystem(
+                s.System.ExternalSystemId,
+                s.System.Status == ExternalSystemStatus.Active,
+                s.System.Data.Origin,
+                s.System.Data.Instances.ToDictionary(i => i.Code, i => i.IsActive, StringComparer.Ordinal)),
+            StringComparer.Ordinal);
     }
 
     public Task AddAsync(Party party, CancellationToken cancellationToken = default)
@@ -141,5 +161,6 @@ internal static class PartyQueries
         .Include(p => p.Roles)
         .Include(p => p.Classifications)
         .Include(p => p.Establishments).ThenInclude(e => e.Purposes)
+        .Include(p => p.BusinessUnits).ThenInclude(a => a.Systems)
         .AsSplitQuery();
 }

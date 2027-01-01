@@ -31,14 +31,16 @@
 # 2026-12-31: suben dos por el punto geocodificado que se quita al cambiar la dirección (D-112); Presentation.IntegrationTest, con el total descubierto.
 # 2026-12-31: suben tres por la tributación de los usos publicados y la vuelta atrás de Servicios (D-115), con el total medido con Docker.
 # 2026-12-31: Application.Test sube a 371 por los estados UNECE que la base no admite (D-115).
+# 2026-12-31: suben los cinco por las unidades de negocio y las relaciones entre socios (D-114), con el total medido con Docker.
+# 2026-12-31: suben Domain, Application e Infrastructure.IntegrationTest por los ajustes de D-114, con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 469
-Mdm.Application.Test 371
-Mdm.Infrastructure.Test 119
-Mdm.Infrastructure.IntegrationTest 100
-Mdm.Presentation.IntegrationTest 614
+Mdm.Domain.Test 502
+Mdm.Application.Test 382
+Mdm.Infrastructure.Test 128
+Mdm.Infrastructure.IntegrationTest 112
+Mdm.Presentation.IntegrationTest 693

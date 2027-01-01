@@ -1,6 +1,7 @@
 namespace Mdm.Application.Common;
 
 using Mdm.Application.Common.Exceptions;
+using Mdm.Domain.BusinessUnits;
 using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
@@ -51,6 +52,7 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.CurrencyNumericCode] = CurrencyErrors.NumericCodeNotUnique,
         [DuplicateKeyConflictException.UnitOfMeasureCode] = UnitOfMeasureErrors.CodeNotUnique,
         [DuplicateKeyConflictException.ServiceCategoryCode] = ServiceCategoryErrors.CodeNotUnique,
+        [DuplicateKeyConflictException.BusinessUnitCode] = BusinessUnitErrors.CodeDuplicate,
         [DuplicateKeyConflictException.ServiceCode] = ServiceErrors.CodeNotUnique,
         [DuplicateKeyConflictException.GeoImportFile] = GeoImportErrors.DuplicateFile,
         [DuplicateKeyConflictException.PlaceName] = PlaceNameErrors.Duplicate,

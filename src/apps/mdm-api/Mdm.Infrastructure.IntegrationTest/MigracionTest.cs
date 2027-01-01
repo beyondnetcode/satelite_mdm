@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(20);
+        applied.Should().HaveCount(21);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_Servicios");
+        applied.Last().Should().EndWith("_UnidadesDeNegocioYRelaciones");
         history.Should().Equal("mdm");
     }
 
@@ -59,11 +59,13 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "UX_Services_TenantId_Code", "UX_DetractionCodes_CountryCode_OfficialCode", "UX_TaxAffectationTypes_CountryCode_OfficialCode",
             "UX_Parties_TenantId_Code", "UX_Locations_TenantId_Code", "UX_LocationIdentifiers_TenantId_Key", "UX_PartyIdentifiers_TenantId_Key",
             "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
-            "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");
+            "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId",
+            "UX_PartyBusinessUnits_PartyId_Unit_ValidFrom", "UX_PartyBusinessUnitSystems_InUse", "IX_PartyRelationships_TenantId_ToPartyId_KindCode");
         constraints.Should().Contain(
             "FK_Parties_tenant_TenantId", "FK_Locations_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
             "FK_CountrySettingsCurrencies_CurrencyCode", "FK_UnitOfMeasureTaxCodes_UnitId", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
             "FK_ServiceTaxTreatments_Usage", "FK_ServiceTaxTreatments_DetractionCode", "FK_ServiceHistory_ServiceId", "CK_Services_FirstActivation",
+            "FK_PartyBusinessUnitSystems_InstanceCode", "CK_PartyBusinessUnits_Closure", "CK_PartyRelationships_Ends", "FK_PartyRelationships_ToPartyId",
             "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_TenantRegion_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
 
@@ -216,6 +218,37 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
     private static Task<List<string>> ServiceTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(
         "SELECT name AS [Value] FROM sys.tables WHERE SCHEMA_NAME(schema_id) = N'mdm' AND name IN (N'Services', N'ServiceUsages', N'ServiceTaxTreatments', N'ServiceHistory', "
         + "N'AdditionalDataProfiles', N'TaxAffectationTypes', N'DetractionCodes', N'DetractionRates')").ToListAsync();
+
+    [Theory]
+    [InlineData("UPDATE [mdm].[BusinessUnits] SET [Version] = 2, [Name] = N'Depósito' WHERE [Code] = 'DEPOT'", "UPDATE [mdm].[BusinessUnits] SET [Version] = 1")]
+    [InlineData(
+        "INSERT INTO [mdm].[BusinessUnits] ([Id], [Code], [Name], [IsActive], [Version], [CreatedBy], [CreatedAt], [AuditTimeSpan]) VALUES (NEWID(), 'NUEVA', N'Nueva', 1, 1, N'ana', SYSDATETIMEOFFSET(), N'')",
+        "DELETE FROM [mdm].[BusinessUnits] WHERE [Code] = 'NUEVA'")]
+    [InlineData("UPDATE [mdm].[RelationshipKinds] SET [Version] = 2 WHERE [Code] = 'AGENT_OF'", "UPDATE [mdm].[RelationshipKinds] SET [Version] = 1")]
+    [InlineData(
+        "ALTER TABLE [mdm].[PartyBusinessUnits] NOCHECK CONSTRAINT ALL; INSERT INTO [mdm].[PartyBusinessUnits] ([Id], [TenantId], [PartyId], [PartyRoleId], [BusinessUnitCode], [StatusId], [ValidFrom], [CreatedAt], [CreatedBy]) VALUES (NEWID(), NEWID(), NEWID(), NEWID(), 'DEPOT', 1, '2026-01-01', SYSDATETIMEOFFSET(), N'ana')",
+        "DELETE FROM [mdm].[PartyBusinessUnits]")]
+    [InlineData(
+        "ALTER TABLE [mdm].[PartyRelationships] NOCHECK CONSTRAINT ALL; INSERT INTO [mdm].[PartyRelationships] ([Id], [TenantId], [FromPartyId], [ToPartyId], [KindCode], [StatusId], [ValidFrom], [Version], [CreatedAt], [CreatedBy], [AuditTimeSpan]) VALUES (NEWID(), NEWID(), NEWID(), NEWID(), 'PARENT_OF', 1, '2026-01-01', 1, SYSDATETIMEOFFSET(), N'ana', N'')",
+        "DELETE FROM [mdm].[PartyRelationships]")]
+    public async Task UnidadesDeNegocioYRelaciones_no_revierte_si_perderia_algo_guardado(string save, string discard)
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmUnidadesYRelaciones" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("UnidadesDeNegocioYRelaciones");
+        await context.Database.ExecuteSqlRawAsync(save);
+        var revert = () => migrator.MigrateAsync("Servicios");
+
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+        (await context.BusinessUnits.CountAsync()).Should().BeGreaterThanOrEqualTo(3, "no se borró nada");
+
+        await context.Database.ExecuteSqlRawAsync(discard);
+        await revert.Should().NotThrowAsync();
+        await migrator.MigrateAsync("UnidadesDeNegocioYRelaciones");
+        (await context.BusinessUnits.Select(u => u.Code).ToListAsync()).Should().BeEquivalentTo("DEPOT", "EMPTY_CONTAINERS", "TRANSPORT");
+    }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(
         "SELECT name AS [Value] FROM sys.tables WHERE SCHEMA_NAME(schema_id) = N'mdm' AND name IN (N'Tenants', N'TenantBranches', N'BranchLifecycleEntries')").ToListAsync();

@@ -39,13 +39,25 @@ public sealed partial class Party
             role => CheckActive() ?? CheckTransition(role, PartyRoleStatus.Active, PartyErrors.RoleAlreadyActive),
             role => role with { Status = PartyRoleStatus.Active });
 
-    /// <summary>Termina el rol en esa fecha. Es terminal: para retomarlo se asigna otro.</summary>
-    public Result TerminateRole(Guid id, DateOnly validTo, PartyOperation operation) =>
-        ChangeRole(
-            id,
+    /// <summary>Termina el rol en esa fecha, y con él las unidades de negocio que habilitaba. Es terminal: para retomarlo se asigna otro.</summary>
+    public Result TerminateRole(Guid id, DateOnly validTo, PartyOperation operation)
+    {
+        var role = FindRole(id);
+        if (role is null)
+        {
+            return Result.Failure(PartyErrors.NotFound);
+        }
+
+        var ended = role.Validity with { To = validTo };
+        return Write(
             operation,
-            role => ValidityPeriod.Create(role.Validity with { To = validTo }).FirstErrorCode() ?? CheckWritable() ?? CheckTransition(role, PartyRoleStatus.Terminated, PartyErrors.RoleTerminated),
-            role => role with { Status = PartyRoleStatus.Terminated, Validity = role.Validity with { To = validTo } });
+            ValidityPeriod.Create(ended).FirstErrorCode() ?? CheckWritable() ?? CheckTransition(role, PartyRoleStatus.Terminated, PartyErrors.RoleTerminated),
+            () =>
+            {
+                Replace(_roles, role, role with { Status = PartyRoleStatus.Terminated, Validity = ended });
+                EndAssignmentsOf(id, validTo, operation);
+            });
+    }
 
     /// <summary>
     /// Clasifica la Party. Si ya hay una vigente en el esquema y se pide reemplazarla, termina el día anterior, o se corrige si

@@ -32,6 +32,11 @@ public static class PartyEndpoints
         parties.MapTransition("/{partyId:guid}", PartyTransition.Archive);
         parties.MapPartyPartEndpoints();
         parties.MapEstablishmentEndpoints();
+        parties.MapPartyBusinessUnitEndpoints();
+        app.MapBusinessUnitAssignmentSearch();
+        app.MapBusinessUnitEndpoints();
+        app.MapPartyRelationshipEndpoints();
+        app.MapRelationshipKindEndpoints();
         app.MapPartyCatalogEndpoints();
         app.MapTenantCompanyEndpoints();
         return app;
@@ -53,8 +58,9 @@ public static class PartyEndpoints
             return Problems.FromError(c.Http, PartyErrors.NotFound);
         }
 
-        // La dirección de una ubicación cambia sin que cambie la versión del socio: un 304 dejaría la anterior en la caché del cliente.
-        return party.Value.Establishments.Any(e => e.LocationId is not null)
+        // La dirección de una ubicación, y el nombre y el estado de una unidad de negocio y de sus sistemas, cambian sin que cambie la versión
+        // del socio: un 304 dejaría los anteriores en la caché del cliente.
+        return party.Value.BusinessUnits.Count > 0 || party.Value.Establishments.Any(e => e.LocationId is not null)
             ? ETags.OkWithVersion(c.Http, party.Value.Version, body)
             : ETags.OkOrNotModified(c.Http, party.Value.Version, body);
     }

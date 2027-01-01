@@ -34,6 +34,7 @@ public sealed class DuplicateKeyConflictException : Exception
     public const string CurrencyNumericCode = "UX_Currencies_NumericCode";
     public const string UnitOfMeasureCode = "AK_UnitsOfMeasure_Code";
     public const string ServiceCategoryCode = "AK_ServiceCategories_Code";
+    public const string BusinessUnitCode = "PK_BusinessUnits";
     public const string ServiceCode = "UX_Services_TenantId_Code";
 
     /// <summary>Dos cambios a la vez que añaden la misma moneda o la misma zona al país.</summary>

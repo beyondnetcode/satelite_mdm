@@ -52,7 +52,7 @@ const PARTY = {
   updatedAt: null,
   updatedBy: null,
   identifiers: [IDENTIFIER],
-  // `INTERNAL_COMPANY` abre «Unidades de negocio» en el simulador: aquí no debe aparecer.
+  // `INTERNAL_COMPANY` abre «Unidades de negocio».
   roles: [
     {
       roleId: '0196f000-0000-7000-8000-000000000004',
@@ -97,6 +97,20 @@ const ROLE_TYPE = {
 };
 
 const AUDIT = { createdAt: '2026-12-25T10:00:00Z', createdBy: 'mdm', updatedAt: null, updatedBy: null };
+const UNIT = { ...AUDIT, code: 'DEPOT', name: 'Depósito de la API', description: null, isActive: true, version: 1 };
+const ASSIGNMENT = {
+  ...AUDIT, id: '0196f000-0000-7000-8000-000000000017', partyId: PARTY_ID, partyVersion: 3, partyRoleId: PARTY.roles[0]?.roleId, businessUnitCode: UNIT.code, businessUnitName: UNIT.name, businessUnitIsActive: true,
+  validFrom: '2026-01-01', validTo: null, status: 'Active', displayStatus: 'Current', asOf: '2026-12-31', isCurrent: true, isEffective: true, effectiveness: 'full', observations: null, systems: [], endedAt: null, endedBy: null,
+};
+const KIND = {
+  ...AUDIT, code: 'PARENT_OF', name: 'Matriz de (API)', fromLabel: 'Matriz', toLabel: 'Filial', isActive: true,
+  fromRoleTypeCodes: [], toRoleTypeCodes: [], fromRoleRequired: false, toRoleRequired: false, version: 1,
+};
+const RELATIONSHIP = {
+  ...AUDIT, id: '0196f000-0000-7000-8000-000000000018', fromPartyId: PARTY_ID, toPartyId: '0196f000-0000-7000-8000-000000000019',
+  fromParty: { code: 'REAL_SAC', legalName: 'Real S.A.C.' }, toParty: { code: 'FILIAL', legalName: 'Filial real S.A.' },
+  kindCode: 'PARENT_OF', validFrom: '2026-01-01', validTo: '2026-02-01', isCurrent: false, status: 'Ended', version: 2,
+};
 const LICENSE = { redistribution: 'InternalOnly', attributionText: null };
 const LEVEL_NAMES = ['Departamento', 'Provincia', 'Distrito'] as const;
 const levelOf = (order: 1 | 2 | 3) => ({
@@ -159,6 +173,11 @@ const SERVED: Readonly<Record<string, unknown>> = {
   '/api/mdm/catalogs/external-systems': {
     items: [{ ...AUDIT, id: '0196f000-0000-7000-8000-000000000016', code: 'SAP', name: 'SAP de la API', description: null, origin: 'GROUP', acceptsReferences: true, instances: [], objectTypes: [{ code: 'PLANT', name: 'Centro', isActive: true, appliesTo: ['PARTY'] }], isActive: true, version: 1 }],
   },
+  '/api/mdm/catalogs/business-units': { items: [UNIT], catalogVersion: 1 },
+  '/api/mdm/catalogs/relationship-kinds': { items: [KIND] },
+  [`/api/mdm/parties/${PARTY_ID}/business-units`]: { items: [ASSIGNMENT] },
+  '/api/mdm/party-relationships': { items: [RELATIONSHIP], page: 1, pageSize: 100, totalCount: 1, totalPages: 1 },
+  '/api/mdm/business-unit-assignments': { items: [{ ...ASSIGNMENT, partyCode: 'REAL_SAC', partyLegalName: 'Real S.A.C.', partyStatus: 'Active' }], nextCursor: null, hasMore: false },
   '/api/mdm/catalogs/identifier-schemes': { items: [] },
   '/api/mdm/catalogs/party-classification-schemes': { items: [] },
   '/api/mdm/catalogs/establishment-kinds': { items: [{ code: 'OFFICE', name: 'Oficina', isSupported: true, isActive: true }] },
@@ -199,27 +218,51 @@ describe('socios de negocio con mdm-api', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('la lista muestra los socios de la API y no pide el filtro por unidad de negocio, que aún no admite', async () => {
-    renderMdm({ partyApi: true, path: '/mdm/business-partners?q=real&business-unit=DEPOSITO' });
+  it('la lista muestra los socios de la API y le pide el filtro por unidad de negocio', async () => {
+    renderMdm({ partyApi: true, path: '/mdm/business-partners?q=real&business-unit=DEPOT' });
     expect(await screen.findByText('Real S.A.C.')).toBeInTheDocument();
     const list = sent.find(({ path }) => path === '/api/mdm/parties');
     expect(list?.query.get('search')).toBe('real');
-    expect(list?.query.has('businessUnitCode')).toBe(false);
+    expect(list?.query.getAll('businessUnitCode')).toEqual(['DEPOT']);
     expect(unserved()).toEqual([]);
   });
 
   it('la ficha no pinta lo que la API aún no guarda, y un enlace a esas secciones cae en «Datos generales»', async () => {
-    renderMdm({ partyApi: true, path: party('relationships') });
-    await screen.findByRole('heading', { level: 1, name: 'REAL_SAC' });
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/\s*\(\d+\)$/, ''))).toEqual(['Datos generales', 'Identificadores', 'Roles', 'Establecimientos', 'Historial']);
+    renderMdm({ partyApi: true, path: party('contacts') });
+    await screen.findByRole('tab', { name: /Unidades de negocio/ });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/\s*\(\d+\)$/, ''))).toEqual(['Datos generales', 'Identificadores', 'Roles', 'Unidades de negocio', 'Establecimientos', 'Relaciones', 'Historial']);
     expect(screen.getByRole('tab', { name: /Datos generales/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByText('Ubicación de la organización')).not.toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });
 
-  it('el historial sale de la ficha, sin pedir relaciones ni referencias', async () => {
+  it('el historial cuenta las relaciones terminadas y no pide las referencias', async () => {
     renderMdm({ partyApi: true, path: party('history') });
-    expect(await screen.findByText('El historial completo no está disponible.')).toBeInTheDocument();
+    expect(await screen.findByText(/FILIAL · Filial real S\.A\./)).toBeInTheDocument();
+    expect(unserved()).toEqual([]);
+  });
+
+  it('las unidades de negocio salen de la API, sin los servicios que aún no asocia', async () => {
+    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: party('business-units') });
+    expect(await screen.findByText('Depósito de la API')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Asignar unidad de negocio/ })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Ver servicios/ })).not.toBeInTheDocument();
+    expect(unserved()).toEqual([]);
+  });
+
+  it('las relaciones salen de la API y se pueden iniciar', async () => {
+    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: party('relationships') });
+    expect(await screen.findByRole('link', { name: 'FILIAL · Filial real S.A.' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Nueva relación/ })).toBeEnabled();
+    expect(unserved()).toEqual([]);
+  });
+
+  it.each([
+    ['business-units', 'Depósito de la API'],
+    ['relationship-types', 'Matriz de (API)'],
+  ])('el catálogo %s sale de la API', async (path, name) => {
+    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: `/mdm/${path}` });
+    expect(await screen.findByText(name)).toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });
 
@@ -253,12 +296,33 @@ describe('socios de negocio con mdm-api', () => {
     expect(screen.queryByRole('button', { name: /Nuevo tipo/ })).not.toBeInTheDocument();
   });
 
-  it('los sistemas externos salen de la API y se mantienen, sin las unidades que los usan', async () => {
+  it('los sistemas externos salen de la API y se mantienen, con las unidades que los usan', async () => {
     const { user } = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: '/mdm/external-systems' });
     expect(await screen.findByText('SAP de la API')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /SAP de la API/ }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar', 'Desactivar']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar', 'Desactivar', 'Ver unidades que lo usan']);
+    await user.click(screen.getByRole('menuitem', { name: 'Ver unidades que lo usan' }));
+    expect(await screen.findByRole('link', { name: 'Real S.A.C.' })).toBeInTheDocument();
     expect(unserved()).toEqual([]);
+  });
+
+  it('G-741: a un tenant cliente no se le ofrecen las unidades de negocio ni los tipos de relación, y sí sus sistemas', async () => {
+    const entries = async (tenantType: 'EXTERNAL' | 'INTERNAL') => {
+      const view = renderMdm({ partyApi: true, tenantType, path: '/mdm/external-systems', role: 'RESPONSABLE_MDM' });
+      expect(await screen.findByText('SAP de la API')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Nuevo sistema/ })).toBeInTheDocument();
+      const names = screen.getAllByRole('link').map((link) => link.textContent);
+      view.unmount();
+      return ['Unidades de negocio', 'Tipos de relación', 'Sistemas'].filter((name) => names.includes(name));
+    };
+    expect(await entries('INTERNAL')).toEqual(['Unidades de negocio', 'Tipos de relación', 'Sistemas']);
+    expect(await entries('EXTERNAL')).toEqual(['Sistemas']);
+
+    const units = renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/business-units', role: 'RESPONSABLE_MDM' });
+    expect(await screen.findByText(/Las unidades de negocio las mantiene quien administra/)).toBeInTheDocument();
+    units.unmount();
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/relationship-types', role: 'RESPONSABLE_MDM' });
+    expect(await screen.findByText(/Esta pantalla es para quien administra los catálogos/)).toBeInTheDocument();
   });
 
   it('las demás áreas siguen en el simulador: no llaman a la API', async () => {

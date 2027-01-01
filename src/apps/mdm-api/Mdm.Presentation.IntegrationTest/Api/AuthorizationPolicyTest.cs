@@ -40,6 +40,11 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string RepublicationsUrl = "/api/v1/event-republications";
     private const string SystemsUrl = "/api/v1/catalogs/external-systems";
     private const string SystemUrl = SystemsUrl + "/ERP";
+    private const string BusinessUnitsUrl = "/api/v1/catalogs/business-units";
+    private const string AssignmentsUrl = PartyUrl + "/business-units";
+    private const string RelationshipsUrl = "/api/v1/party-relationships";
+    private const string KindsUrl = "/api/v1/catalogs/relationship-kinds";
+    private const string RulesUrl = KindsUrl + "/PARENT_OF/role-rules";
     private const string ImportsUrl = "/api/v1/geo/imports";
     private const string ImportUrl = ImportsUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c14";
 
@@ -65,6 +70,25 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", SystemUrl, TestJwtIssuer.CatalogAdminScope },
         { "POST", SystemUrl + "/deactivate", TestJwtIssuer.CatalogAdminScope },
         { "POST", SystemUrl + "/activate", TestJwtIssuer.CatalogAdminScope },
+        { "GET", BusinessUnitsUrl, TestJwtIssuer.ReadScope },
+        { "GET", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.ReadScope },
+        { "POST", BusinessUnitsUrl, TestJwtIssuer.CatalogAdminScope },
+        { "PUT", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.CatalogAdminScope },
+        { "POST", BusinessUnitsUrl + "/DEPOT/deactivate", TestJwtIssuer.CatalogAdminScope },
+        { "POST", BusinessUnitsUrl + "/DEPOT/activate", TestJwtIssuer.CatalogAdminScope },
+        { "GET", AssignmentsUrl, TestJwtIssuer.ReadScope },
+        { "GET", AssignmentsUrl + PartId, TestJwtIssuer.ReadScope },
+        { "POST", AssignmentsUrl, TestJwtIssuer.UpdateScope },
+        { "PUT", AssignmentsUrl + PartId, TestJwtIssuer.UpdateScope },
+        { "POST", AssignmentsUrl + PartId + "/end", TestJwtIssuer.UpdateScope },
+        { "GET", "/api/v1/business-unit-assignments?businessUnitCode=DEPOT", TestJwtIssuer.ReadScope },
+        { "GET", RelationshipsUrl + "?kindCode=PARENT_OF", TestJwtIssuer.ReadScope },
+        { "GET", RelationshipsUrl + PartId, TestJwtIssuer.ReadScope },
+        { "POST", RelationshipsUrl, TestJwtIssuer.UpdateScope },
+        { "POST", RelationshipsUrl + PartId + "/end", TestJwtIssuer.UpdateScope },
+        { "GET", KindsUrl, TestJwtIssuer.ReadScope },
+        { "PUT", RulesUrl, TestJwtIssuer.CatalogAdminScope },
+        { "GET", RulesUrl + "/impact", TestJwtIssuer.CatalogAdminScope },
         { "POST", "/api/v1/parties", TestJwtIssuer.CreateScope },
         { "POST", "/api/v1/locations", TestJwtIssuer.CreateScope },
         { "PUT", PartyUrl, TestJwtIssuer.UpdateScope },
@@ -191,9 +215,9 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     {
         // Lo de la plataforma solo lo cambia el tenant interno (D-069); lo demás, cualquiera.
         var platform = url is RegionUrl or RepublicationsUrl || url.StartsWith(CurrenciesUrl, StringComparison.Ordinal) || url.StartsWith(UnitsUrl, StringComparison.Ordinal)
-            || url.StartsWith(CategoriesUrl, StringComparison.Ordinal)
+            || url.StartsWith(CategoriesUrl, StringComparison.Ordinal) || url.StartsWith(BusinessUnitsUrl, StringComparison.Ordinal)
             || (url != ResolveUrl && url.StartsWith("/api/v1/geo/", StringComparison.Ordinal));
-        var tenant = method != "GET" && platform ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
+        var tenant = (method != "GET" && platform) || url.StartsWith(RulesUrl, StringComparison.Ordinal) ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
         using var response = await SendAsync(method, url, new Principal(required, tenant.ToString()));
 
         // Pasa la autorización: lo que responda después (200, 404, 428, 400) ya no es 401 ni 403.
@@ -214,6 +238,12 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("PUT", CategoriesUrl + "/CUSTOMS", TestJwtIssuer.ServiceCatalogAdminScope)]
     [InlineData("POST", CategoriesUrl + "/CUSTOMS/deactivate", TestJwtIssuer.ServiceCatalogAdminScope)]
     [InlineData("POST", CategoriesUrl + "/CUSTOMS/activate", TestJwtIssuer.ServiceCatalogAdminScope)]
+    [InlineData("POST", BusinessUnitsUrl, TestJwtIssuer.CatalogAdminScope)]
+    [InlineData("PUT", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.CatalogAdminScope)]
+    [InlineData("POST", BusinessUnitsUrl + "/DEPOT/deactivate", TestJwtIssuer.CatalogAdminScope)]
+    [InlineData("POST", BusinessUnitsUrl + "/DEPOT/activate", TestJwtIssuer.CatalogAdminScope)]
+    [InlineData("PUT", RulesUrl, TestJwtIssuer.CatalogAdminScope)]
+    [InlineData("GET", RulesUrl + "/impact", TestJwtIssuer.CatalogAdminScope)]
     [InlineData("POST", ImportsUrl, TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", ImportUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope)]
@@ -244,6 +274,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
             Update = "mdm_gestionar_organizaciones.manage",
             Lifecycle = "mdm_gestionar_organizaciones.manage",
             CatalogAdmin = "mdm_gestionar_catalogos_de_partes.manage",
+            PartyCatalogAdmin = "mdm_gestionar_catalogos_de_partes.manage",
             GeographyRead = "mdm_ver_geografia.view",
             GeographyMaintain = "mdm_gestionar_geografia.manage",
             GeographyApprove = "mdm_aprobar_geografia.approve",

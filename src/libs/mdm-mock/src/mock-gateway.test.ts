@@ -605,7 +605,9 @@ describe('relaciones (INV-PTY-12) y referencias externas (INV-PTY-13)', () => {
     const ended = await api.endRelationship(created.id, { validTo: null, reason: null }, 1);
     await expectProblem(api.endRelationship(created.id, { validTo: null, reason: null }, ended.version), 409, 'party_relationship.already_ended');
     const archived = await partyByCode(api, 'IMPORTADORA-ORIENTE');
-    await expectProblem(api.startRelationship({ ...request, toPartyId: archived.id }), 409, 'party_relationship.party_not_active');
+    // Los roles (422) se miran antes que el estado (409), como en `mdm-api`: AGENT_OF no exige rol en el destino.
+    const agent = await partyWithRole(api, 'AGROEXPORT-NORTE', 'SHIPPING_AGENT');
+    await expectProblem(api.startRelationship({ ...request, fromPartyId: agent.id, toPartyId: archived.id, kindCode: 'AGENT_OF' }), 409, 'party_relationship.party_not_active');
     await expectProblem(api.startRelationship({ ...request, toPartyId: '00000000-0000-4000-8000-000000000000' }), 422, 'party_relationship.party_not_found');
   });
 

@@ -309,6 +309,14 @@ function overlapsAnother(store: MdmMockStore, candidate: { readonly id: string |
 
 // --- Cierre (BU-05 y cascada de P-15) ---
 
+/** Un sistema ya quitado no sobrevive al «hasta» de su asignación (`INV-PTY-33`): si se quitó más tarde, se acorta. */
+function trimRemoved(record: PartyBusinessUnitRecord, validTo: string): void {
+  const firstDayWithout = addDays(validTo, 1);
+  for (const system of record.systems) {
+    if (system.removedOn !== null && system.removedOn > firstDayWithout) system.removedOn = later(system.addedOn, firstDayWithout);
+  }
+}
+
 /**
  * Termina la asignación con su «hasta» final y quita sus sistemas en uso con `removedOn = max(addedOn, validTo + 1)`; uno quitado
  * más tarde que el nuevo final se acorta igual (`INV-PTY-33`). `Ended` es terminal (`INV-PTY-32`).
@@ -317,11 +325,9 @@ function close(record: PartyBusinessUnitRecord, validTo: string, context: MockCo
   const firstDayWithout = addDays(validTo, 1);
   const now = context.clock.now();
   for (const system of record.systems) {
-    if (system.status === 'InUse' || (system.removedOn !== null && system.removedOn > firstDayWithout)) {
-      system.status = 'Removed';
-      system.removedOn = later(system.addedOn, firstDayWithout);
-    }
+    if (system.status === 'InUse') Object.assign(system, { status: 'Removed', removedOn: later(system.addedOn, firstDayWithout) });
   }
+  trimRemoved(record, validTo);
   Object.assign(record, { status: 'Ended', validTo, endedAt: now, endedBy: context.actor, updatedAt: now, updatedBy: context.actor });
 }
 
@@ -502,6 +508,7 @@ export function changeBusinessUnitAssignment(context: MockContext, part: PartyPa
       if (overlapsAnother(context.store, { id: record.id, partyId: party.id, businessUnitCode: record.businessUnitCode, validFrom: record.validFrom, validTo })) {
         conflict('party_business_unit.overlap');
       }
+      if (validTo !== null) trimRemoved(record, validTo);
       for (const { system, removedOn: day } of plan.removals) Object.assign(system, { status: 'Removed', removedOn: day });
       for (const item of plan.additions) record.systems.push(newSystem(context, item, item.addedOn ?? today));
       const now = context.clock.now();

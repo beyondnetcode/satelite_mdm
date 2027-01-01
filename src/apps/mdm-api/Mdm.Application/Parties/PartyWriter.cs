@@ -18,8 +18,8 @@ internal sealed record PartyWrite(Guid PartyId, long ExpectedVersion, string Aud
     /// <summary>Parte de la Party que nombra la ruta; nula si la escritura es de la propia Party o crea la parte.</summary>
     public Guid? PartId { get; init; }
 
-    /// <summary>Comprobaciones previas a la versión: que la parte exista (404) y las fechas que dependen de ella (400).</summary>
-    public Func<Party, DateOnly, string?> Locate { get; init; } = (_, _) => null;
+    /// <summary>Comprobaciones previas a la versión: que la parte exista (404) y las fechas que dependen de ella (400). Aún no hay hechos, solo catálogos.</summary>
+    public Func<Party, PartyOperation, string?> Locate { get; init; } = (_, _) => null;
 
     /// <summary>Identificador que se quiere añadir: hay que saber si otra Party ya lo tiene.</summary>
     public IdentifierKey? Identifier { get; init; }
@@ -32,6 +32,12 @@ internal sealed record PartyWrite(Guid PartyId, long ExpectedVersion, string Aud
 
     /// <summary>Ubicación que usaría la sede: hay que saber si existe y si admite usos nuevos.</summary>
     public Guid? LocationId { get; init; }
+
+    /// <summary>Unidad de negocio que se asigna: hay que saber si existe y si está activa.</summary>
+    public string? BusinessUnitCode { get; init; }
+
+    /// <summary>Sistemas que usaría la unidad: hay que saber qué dice de ellos el catálogo del tenant.</summary>
+    public IReadOnlyCollection<string> SystemCodes { get; init; } = [];
 }
 
 /// <summary>
@@ -61,29 +67,28 @@ internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore ad
         }
 
         var party = await parties.GetAsync(write.PartyId, ct).ConfigureAwait(false);
-        var error = party is null ? PartyErrors.NotFound : CheckBefore(party, write);
+        if (party is null)
+        {
+            return Fail(PartyErrors.NotFound);
+        }
+
+        var operation = await OperationAsync(actor.Value, new PartyFacts(), ct).ConfigureAwait(false);
+        var error = write.Locate(party, operation) ?? (party.Version == write.ExpectedVersion ? null : ApplicationErrors.VersionMismatch);
         if (error is not null)
         {
             return Fail(error);
         }
 
-        var facts = new PartyFacts
-        {
-            IdentifierTaken = write.Identifier is not null && await parties.IdentifierExistsAsync(write.Identifier, ct).ConfigureAwait(false),
-            InternalCompanies = await CompaniesAsync(write.CompanyPartyId is { } id ? [id] : [], ct).ConfigureAwait(false),
-            Address = write.Address is { } address ? await AddressFactsAsync(address, ct).ConfigureAwait(false) : new AddressFacts(),
-            Location = write.LocationId is { } locationId ? await parties.FindLocationAsync(locationId, Today, ct).ConfigureAwait(false) : null,
-        };
-        var outcome = change(party!, await OperationAsync(actor.Value, facts, ct).ConfigureAwait(false));
+        var outcome = change(party, operation with { Facts = await FactsAsync(write, ct).ConfigureAwait(false) });
         if (outcome.IsFailure)
         {
             return Fail(outcome.Error);
         }
 
-        await parties.UpdateAsync(party!, ct).ConfigureAwait(false);
+        await parties.UpdateAsync(party, ct).ConfigureAwait(false);
         var part = outcome.Value == write.PartyId ? (Guid?)null : outcome.Value;
         audit.Record(new AuditEntry(write.AuditAction, write.PartyId, part, actor.Value.GetValue(), write.Reason));
-        return await SaveAsync(new PartyWritten(outcome.Value, party!.Version), ct).ConfigureAwait(false);
+        return await SaveAsync(new PartyWritten(outcome.Value, party.Version), ct).ConfigureAwait(false);
     }
 
     /// <summary>Alta: no hay versión que comprobar porque crea el agregado.</summary>
@@ -116,8 +121,18 @@ internal sealed class PartyWriter(IPartyRepository parties, IAddressReadStore ad
 
     public DateOnly Today => clock.Today;
 
-    private string? CheckBefore(Party party, PartyWrite write) =>
-        write.Locate(party, Today) ?? (party.Version == write.ExpectedVersion ? null : ApplicationErrors.VersionMismatch);
+    /// <summary>Lo que solo la base sabe de lo que nombra la escritura.</summary>
+    private async Task<PartyFacts> FactsAsync(PartyWrite write, CancellationToken ct) => new()
+    {
+        IdentifierTaken = write.Identifier is not null && await parties.IdentifierExistsAsync(write.Identifier, ct).ConfigureAwait(false),
+        InternalCompanies = await CompaniesAsync(write.CompanyPartyId is { } id ? [id] : [], ct).ConfigureAwait(false),
+        Address = write.Address is { } address ? await AddressFactsAsync(address, ct).ConfigureAwait(false) : new AddressFacts(),
+        Location = write.LocationId is { } locationId ? await parties.FindLocationAsync(locationId, Today, ct).ConfigureAwait(false) : null,
+        BusinessUnitIsActive = write.BusinessUnitCode is { } unit ? await parties.IsBusinessUnitActiveAsync(unit, ct).ConfigureAwait(false) : null,
+        Systems = write.SystemCodes.Count == 0
+            ? new Dictionary<string, AssignableSystem>()
+            : await parties.FindSystemsAsync(write.SystemCodes, ct).ConfigureAwait(false),
+    };
 
     private Task<IReadOnlySet<Guid>> CompaniesAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) =>
         parties.CurrentCompaniesAsync(ids, Today, ct);

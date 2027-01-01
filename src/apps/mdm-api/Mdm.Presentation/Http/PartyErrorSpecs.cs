@@ -61,11 +61,11 @@ internal static class PartyErrorSpecs
         [PartyListErrors.LimitInvalid] = "limit",
         [PartyListErrors.IncludeInvalid] = "include",
         [PartyListErrors.RoleSyncNotSupported] = "updatedSince",
-        [PartyListErrors.BusinessUnitFilterNotSupported] = "businessUnitCode",
+        [PartyListErrors.BusinessUnitCodesTooMany] = "businessUnitCode",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static readonly string[] RequiredFilters =
-        ["search", "roleTypeCode", "status", "type", "countryCode", "schemeCode", "identifierValue", "updatedSince"];
+        ["search", "roleTypeCode", "businessUnitCode", "status", "type", "countryCode", "schemeCode", "identifierValue", "updatedSince"];
 
     /// <summary>El límite que se pasó, para que el cliente lo corrija sin leer el texto (ADR-0283).</summary>
     public static IEnumerable<KeyValuePair<string, object>> LimitsOf(string error) => error switch

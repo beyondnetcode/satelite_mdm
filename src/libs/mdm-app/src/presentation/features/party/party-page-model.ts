@@ -174,16 +174,15 @@ export function canSeeContacts(party: Party, can: (action: MdmAction) => boolean
  * «Referencias externas» ya no figura (G-1799, 2026-12-03): el mapeo de códigos con terceros pasa a XMS. Un enlace antiguo a
  * `?section=references` cae en «Datos generales». La API no cambia hasta el ADR (expand/contract).
  */
-export function shownSection(requested: Section, contactsVisible: boolean, unitsVisible: boolean, relationshipsVisible = true): Section {
-  if (requested === 'relationships' && !relationshipsVisible) return 'details';
+export function shownSection(requested: Section, contactsVisible: boolean, unitsVisible: boolean): Section {
   if (requested === 'references') return 'details';
   if (requested === 'contacts' && !contactsVisible) return 'details';
   return requested === 'business-units' && !unitsVisible ? 'details' : requested;
 }
 
-/** Estado de «Unidades de negocio»; `served: false`, sin pestaña: el servidor aún no las sirve (G-741). */
-export function businessUnitTabOf(party: Party, roleTypes: readonly PartyRoleType[], { served, today }: { readonly served: boolean; readonly today: string }): BusinessUnitTab {
-  return served ? businessUnitTab(party, enablingRoleTypeCodes(roleTypes), today) : { kind: 'hidden' };
+/** Estado de «Unidades de negocio» según los roles de la empresa. */
+export function businessUnitTabOf(party: Party, roleTypes: readonly PartyRoleType[], today: string): BusinessUnitTab {
+  return businessUnitTab(party, enablingRoleTypeCodes(roleTypes), today);
 }
 
 /** «Unidades de negocio» tras «Roles» (§9.1), con el contador de las vigentes; solo si la pestaña existe (DA-11). */
@@ -203,11 +202,6 @@ export function businessUnitNotice(tab: BusinessUnitTab, party: Party, roleNames
 /** La pestaña «Contactos» si se ve (sin contador: se cargan al abrirla, P-26). */
 export function contactTab(visible: boolean): ReadonlyArray<{ readonly id: Section; readonly label: string }> {
   return visible ? [{ id: 'contacts', label: S.contacts }] : [];
-}
-
-/** La pestaña «Relaciones» si el servidor las sirve (sin contador: se cargan al abrirla). */
-export function relationshipsTab(visible: boolean): ReadonlyArray<{ readonly id: Section; readonly label: string }> {
-  return visible ? [{ id: 'relationships', label: S.relationships }] : [];
 }
 
 export const SECTION_HEADINGS: Readonly<Record<Section, (code: string) => string>> = {

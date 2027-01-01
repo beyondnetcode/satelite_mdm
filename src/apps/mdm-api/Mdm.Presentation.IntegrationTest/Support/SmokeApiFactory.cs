@@ -4,14 +4,17 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Mdm.Application.BusinessUnits;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Names;
 using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Geography.Successions;
 using Mdm.Application.Parties.Abstractions;
+using Mdm.Application.PartyRelationships;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Services.Abstractions;
+using Mdm.Domain.PartyRelationships;
 
 namespace Mdm.Presentation.IntegrationTest.Support;
 
@@ -36,6 +39,16 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
             services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();
             services.AddScoped<IPartyReadStore, FakePartyReadStore>();
+            services.RemoveAll<IBusinessUnitReadStore>();
+            services.AddScoped<IBusinessUnitReadStore, FakePartyLinks>();
+            services.RemoveAll<IBusinessUnitAssignmentReadStore>();
+            services.AddScoped<IBusinessUnitAssignmentReadStore, FakePartyLinks>();
+            services.RemoveAll<IPartyRelationshipReadStore>();
+            services.AddScoped<IPartyRelationshipReadStore, FakePartyLinks>();
+            services.RemoveAll<IRelationshipKindRepository>();
+            services.AddScoped<IRelationshipKindRepository, FakePartyLinks>();
+            services.RemoveAll<IRelationshipKindImpactReadStore>();
+            services.AddScoped<IRelationshipKindImpactReadStore, FakePartyLinks>();
             services.RemoveAll<IReferenceReadStore>();
             services.AddScoped<IReferenceReadStore, FakeReferenceReadStore>();
             services.RemoveAll<IServiceReadStore>();

@@ -143,13 +143,14 @@ function decodeCursor(cursor: string, fingerprint: string): Key {
 
 /** C-25: solo lectura; `null` en un extremo es su regla actual. */
 export function getRelationshipKindImpact(context: MockContext, code: string, query: RelationshipKindImpactQuery): RelationshipKindImpact {
-  const kind = found(context.store.relationshipKinds.get(code));
-  if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > MAX_LIMIT) unprocessable('validation.limit_out_of_range');
+  // El orden de `mdm-api`: la forma de las listas y del cursor (400), el tipo (404) y el límite (422).
   const from = query.fromRoleTypeCodes === null ? null : checkList('fromRoleTypeCodes', query.fromRoleTypeCodes);
   const to = query.toRoleTypeCodes === null ? null : checkList('toRoleTypeCodes', query.toRoleTypeCodes);
   const fingerprint = JSON.stringify([code, from, to]);
-  const rows = affectedRows(context, code, [changeOf('from', kind.fromRoleTypeCodes, from), changeOf('to', kind.toRoleTypeCodes, to)]);
   const after = query.cursor === null ? null : decodeCursor(query.cursor, fingerprint);
+  const kind = found(context.store.relationshipKinds.get(code));
+  if (!Number.isInteger(query.limit) || query.limit < 1 || query.limit > MAX_LIMIT) unprocessable('validation.limit_out_of_range');
+  const rows = affectedRows(context, code, [changeOf('from', kind.fromRoleTypeCodes, from), changeOf('to', kind.toRoleTypeCodes, to)]);
   const rest = after === null ? rows : rows.filter((row) => compare(row.key, after) > 0);
   const page = rest.slice(0, query.limit);
   const last = page.at(-1);

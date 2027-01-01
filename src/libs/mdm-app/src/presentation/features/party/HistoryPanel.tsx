@@ -90,25 +90,7 @@ function Timeline({ party, events, ...rest }: Omit<Describe, 'party'> & { readon
   );
 }
 
-/**
- * Sección «Historial» (UX-MDM-001 §5.4 y §6.4; UI-MDM-001 §3.3): línea de tiempo de solo lectura DERIVADA de lo que el
- * contrato deja ver — alta y última actualización (P-03), identificadores vencidos, roles terminados, establecimientos
- * cerrados, relaciones terminadas (R-01) y referencias desvinculadas (X-01) — con un aviso de que el historial
- * completo no está disponible (SU-MDM-11, G-565). No se inventan eventos.
- */
-export function HistoryPanel(props: Props) {
-  // `mdm-api` aún no sirve relaciones ni referencias (G-741): la línea de tiempo sale solo de la ficha.
-  return useInPartyApiArea() ? (
-    <div className="flex flex-col gap-4">
-      <PartialNotice />
-      <HistoryBody {...props} kinds={NO_KINDS} relationships={[]} references={[]} />
-    </div>
-  ) : (
-    <FullHistory {...props} />
-  );
-}
-
-const NO_KINDS: RelationshipKinds = new Map();
+const NO_REFERENCES: readonly ExternalReference[] = [];
 
 function PartialNotice() {
   return (
@@ -118,11 +100,20 @@ function PartialNotice() {
   );
 }
 
-function FullHistory({ party, roleNames, today }: Props) {
+/**
+ * Sección «Historial» (UX-MDM-001 §5.4 y §6.4; UI-MDM-001 §3.3): línea de tiempo de solo lectura DERIVADA de lo que el
+ * contrato deja ver — alta y última actualización (P-03), identificadores vencidos, roles terminados, establecimientos
+ * cerrados, relaciones terminadas (R-01) y referencias desvinculadas (X-01) — con un aviso de que el historial
+ * completo no está disponible (SU-MDM-11, G-565). No se inventan eventos.
+ */
+export function HistoryPanel({ party, roleNames, today }: Props) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const relationships = useQuery(mdmQueries.relationships(gateway, role, party.id, false));
-  const references = useQuery(mdmQueries.partyReferences(gateway, role, party.id));
+  // `mdm-api` aún no sirve las referencias externas (G-741): ahí la línea de tiempo no las pide ni las cuenta.
+  const withReferences = !useInPartyApiArea();
+  const references = useQuery({ ...mdmQueries.partyReferences(gateway, role, party.id), enabled: withReferences });
+  const referenceItems = withReferences ? references.data?.items : NO_REFERENCES;
   const kinds = useRelationshipKinds();
   const relationshipItems = relationships.data?.items ?? [];
   const failed = relationships.isError ? relationships : references.isError ? references : null;
@@ -132,16 +123,16 @@ function FullHistory({ party, roleNames, today }: Props) {
       <PartialNotice />
       {failed !== null && (
         // Sin una de las fuentes, la línea de tiempo no se presenta como completa.
-        <LoadError subject={T.loadingSubject} error={failed.error} onRetry={() => void Promise.all([relationships.refetch(), references.refetch()])} />
+        <LoadError subject={T.loadingSubject} error={failed.error} onRetry={() => void Promise.all([relationships.refetch(), ...(withReferences ? [references.refetch()] : [])])} />
       )}
-      {failed === null && (relationships.isPending || references.isPending) && (
+      {failed === null && (relationships.isPending || referenceItems === undefined) && (
         <>
           <LoadingBar subject={T.loadingSubject} />
           <Skeleton className="h-14 w-full" />
         </>
       )}
-      {relationships.data !== undefined && references.data !== undefined && (
-        <HistoryBody party={party} roleNames={roleNames} kinds={kinds} today={today} relationships={relationshipItems} references={references.data.items} />
+      {relationships.data !== undefined && referenceItems !== undefined && (
+        <HistoryBody party={party} roleNames={roleNames} kinds={kinds} today={today} relationships={relationshipItems} references={referenceItems} />
       )}
     </div>
   );

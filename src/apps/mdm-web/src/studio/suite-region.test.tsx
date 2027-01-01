@@ -1,11 +1,16 @@
 import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { SUITE_REGION, fetchSuiteRegion } from './suite-region.ts';
 
 /* La región que el tenant eligió en el Studio de la suite (D-062 de SSM, D-070). */
 
 const CHILE = { countryCode: 'CL', timeZone: 'America/Santiago', formatLocale: 'es-CL', currencyCode: 'CLP' };
 const reply = (body: unknown, status = 200) => () => Promise.resolve(new Response(JSON.stringify(body), { status }));
+
+// La primera carga compila el módulo y todo lo que importa. Con la máquina cargada tarda más que el plazo de una prueba: se hace antes, con el suyo.
+beforeAll(async () => {
+  await import('./useTenantRegion.ts');
+}, 120_000);
 
 afterEach(() => {
   vi.unstubAllEnvs();

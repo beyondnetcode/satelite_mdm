@@ -54,6 +54,7 @@ internal sealed class PartyConfiguration :
         BelongsTo(builder.HasMany(x => x.Roles).WithOne(), "FK_PartyRoles_PartyId");
         BelongsTo(builder.HasMany(x => x.Classifications).WithOne(), "FK_PartyClassifications_PartyId");
         BelongsTo(builder.HasMany(x => x.Establishments).WithOne(), "FK_Establishments_PartyId");
+        BelongsTo(builder.HasMany(x => x.BusinessUnits).WithOne(), "FK_PartyBusinessUnits_PartyId");
     }
 
     public void Configure(EntityTypeBuilder<PartyIdentifierRecord> builder)
@@ -171,7 +172,7 @@ internal sealed class PartyConfiguration :
             .OnDelete(DeleteBehavior.NoAction)
             .HasConstraintName(name);
 
-    private static void ConfigurePart<TPart>(EntityTypeBuilder<TPart> builder, string table, string? validity)
+    internal static void ConfigurePart<TPart>(EntityTypeBuilder<TPart> builder, string table, string? validity)
         where TPart : PartyPartRecord
     {
         builder.ToTable(table, MdmDbContext.Schema, t =>
@@ -236,7 +237,7 @@ internal sealed class PartyCatalogConfiguration :
 
     public void Configure(EntityTypeBuilder<EstablishmentKindRecord> builder) => ConfigureCatalog(builder, "EstablishmentKinds");
 
-    private static void ConfigureCatalog<T>(EntityTypeBuilder<T> builder, string table)
+    internal static void ConfigureCatalog<T>(EntityTypeBuilder<T> builder, string table)
         where T : PartyCatalogRecord
     {
         builder.ToTable(table, MdmDbContext.Schema, t => t.HasCheckConstraint($"CK_{table}_Version", "[Version] >= 1"));

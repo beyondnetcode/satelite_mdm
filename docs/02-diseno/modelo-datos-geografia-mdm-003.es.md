@@ -26,7 +26,7 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 | Campo | Valor |
 | :--- | :--- |
 | Identificador | `MD-MDM-003` |
-| Versión | 0.7.0 |
+| Versión | 0.11.0 |
 | Estado | Borrador |
 | PRD | [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) |
 | Motor | SQL Server ([D-008](../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../GAPS.md)) |
@@ -671,6 +671,45 @@ Mensajes por publicar en Kafka ([contrato de eventos](./asyncapi-ubicaciones-mdm
 | `OccurredAt` · `PublishedAt` | `datetimeoffset(3)` | No · Sí | Sin `PublishedAt`, pendiente (`IX_OutboxMessages_Pending`). Lo publicado se borra a los siete días |
 | `Attempts` · `LastError` | `int` · `nvarchar(500)` | No · Sí | — |
 
+### 5.14 `mdm.BusinessUnits`, `PartyRelationships` y sus tablas (construidas)
+
+Unidades de negocio de las empresas del grupo y relaciones entre socios ([D-114](../../DECISIONS.md#decisiones-locales)). Son del maestro de partes ([DOM-MDM-002](./modelo-dominio-organizacion-erp-mdm-002.es.md)); contrato: [API-MDM-002](./openapi-party-mdm-002.yaml). Las crea la migración `UnidadesDeNegocioYRelaciones`. Donde aparece `TenantId`, las claves foráneas al socio, a la asignación y al sistema lo incluyen: ninguna fila puede nombrar las de otro tenant. Nada se borra al terminar; el borrado de los datos de un tenant es explícito, sin cascada.
+
+**Catálogos de la plataforma.** Los dos llevan `Version` y auditoría, y su clave es `Code` (`varchar(50)`).
+
+| Tabla | Clave | Guarda |
+| :--- | :--- | :--- |
+| `BusinessUnits` | `Code` | Nombre, descripción y estado. Carga inicial: `DEPOT`, `EMPTY_CONTAINERS` y `TRANSPORT` |
+| `RelationshipKinds` | `Code` | Nombre, la etiqueta de cada extremo, si cada extremo exige rol y estado. Carga inicial: `PARENT_OF`, `GROUP_MEMBER_OF` y `AGENT_OF` |
+| `RelationshipKindRoleTypes` | `KindCode`, `EndId`, `RoleTypeCode` | Un rol admitido en un extremo: 1 origen, 2 destino. Sin filas en un extremo, vale cualquier socio |
+
+**`PartyBusinessUnits`**: una unidad asignada a una empresa. Es parte del agregado `Party` y no tiene versión propia.
+
+| Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- |
+| `Id` · `TenantId` · `PartyId` | `uniqueidentifier` | No | PK, tenant y empresa |
+| `PartyRoleId` | `uniqueidentifier` | No | FK al rol que la habilita |
+| `BusinessUnitCode` | `varchar(50)` | No | FK a `BusinessUnits`. `UX_PartyBusinessUnits_PartyId_Unit_ValidFrom`: dos de la misma unidad no empiezan el mismo día |
+| `ValidFrom` · `ValidTo` | `date` | No · Sí | `CK_PartyBusinessUnits_Validity`: el fin no es anterior al inicio, salvo la que se termina antes de empezar, que acaba el día previo |
+| `StatusId` | `tinyint` | No | 1 activa, 2 terminada |
+| `EndedAt` · `EndedBy` | `datetimeoffset(3)` · `nvarchar(100)` | Sí | `CK_PartyBusinessUnits_Closure`: solo y siempre en una terminada, que además tiene fin |
+| `Observations` y auditoría | `nvarchar(500)` | Sí | — |
+
+**`PartyBusinessUnitSystems`**: un sistema que usa la asignación, con su instancia (`InstanceCode`, opcional) y las fechas `AddedOn` y `RemovedOn`. Quitarlo pone `RemovedOn`. `UX_PartyBusinessUnitSystems_InUse`: un sistema está en uso una sola vez por asignación.
+
+**`PartyRelationships`**: una relación entre dos socios del mismo tenant.
+
+| Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- |
+| `Id` · `TenantId` | `uniqueidentifier` | No | PK y tenant |
+| `FromPartyId` · `ToPartyId` | `uniqueidentifier` | No | FK a `Parties`. `CK_PartyRelationships_Ends`: son distintos |
+| `KindCode` | `varchar(50)` | No | FK a `RelationshipKinds` |
+| `ValidFrom` · `ValidTo` | `date` | No · Sí | El fin no es anterior al inicio, y una terminada lo tiene |
+| `StatusId` | `tinyint` | No | 1 activa, 2 terminada |
+| `Version` y auditoría | Como las demás | No | — |
+
+Que dos asignaciones o dos relaciones iguales no se solapen, que no haya ciclos y que cada extremo tenga el rol admitido lo garantiza el dominio, no la base.
+
 ## 6. Índices
 
 Las PK son `PK_<Tabla>`, agrupadas sobre el `Guid` como acepta MDM-001 D3 a esta escala, salvo `GeoPlaces`, `OfficialCodes`, `GeoPlaceNames` e `ImportDiffs`, que superan las 10 000 filas con UN/LOCODE: ahí la PK es **no agrupada** y el índice agrupado va sobre la ruta de lectura (concepto no portable, §7). **Construido hoy:** todas las PK son agrupadas, porque con Perú y Chile hay 2 522 lugares; se cambia al cargar UN/LOCODE. `IX_GeoPlaces_ParentId_Status` no se creó: `UX_GeoPlaces_ParentId_PathSegment` ya empieza por el padre. Todo choque con un `UX_` lo traduce la infraestructura (errores 2601 y 2627) al `code` del contrato.
@@ -784,6 +823,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.8.0 | 2026-12-26 | aarroyo, con Claude Code | El punto geocodificado guarda su fuente, y la fuente dice si se puede conservar, con la migración `Geocodificacion` ([D-078](../../DECISIONS.md#decisiones-locales)) |
 | 0.9.0 | 2026-12-26 | aarroyo, con Claude Code | Construidas las sucesiones (§5.6) y las zonas postales (§5.7), con la migración `SucesionesYZonasPostales` ([D-079](../../DECISIONS.md#decisiones-locales)) |
 | 0.10.0 | 2026-12-31 | aarroyo, con Claude Code | El código SUNAT de la unidad de medida pasa a `UnitOfMeasureTaxCodes`, uno por país (§5.11), con la migración `CodigoTributarioPorPais` ([D-097](../../DECISIONS.md#decisiones-locales)) |
+| 0.11.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las unidades de negocio y las relaciones entre socios (§5.14), con la migración `UnidadesDeNegocioYRelaciones` ([D-114](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 
