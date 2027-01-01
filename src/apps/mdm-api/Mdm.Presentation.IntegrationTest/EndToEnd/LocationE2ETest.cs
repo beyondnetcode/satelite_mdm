@@ -57,7 +57,9 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
         return (await JsonOf(response)).GetProperty("id").GetGuid();
     }
 
-    private object Warehouse(string suffix, Guid place, string line1 = "Av. Argentina 100") => new
+#pragma warning disable S107 // Su código, su lugar, su calle y, si no es el de todas, su punto.
+    private object Warehouse(string suffix, Guid place, string line1 = "Av. Argentina 100", decimal latitude = -12.0561234m) => new
+#pragma warning restore S107
     {
         code = Unique + suffix,
         name = $"Almacén {Unique} {suffix}",
@@ -65,7 +67,7 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
         countryCode = "PE",
         geoPlaceId = place,
         address = new { line1, reference = "Puerta 3" },
-        point = new { latitude = -12.0561234m, longitude = -77.1345678m, precision = "Exact", source = "Manual" },
+        point = new { latitude, longitude = -77.1345678m, precision = "Exact", source = "Manual" },
     };
 
     /// <summary>Un socio con una partida registral, que no lleva dígito verificador.</summary>
@@ -302,13 +304,15 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
         RequireApi();
         var place = await PlaceAsync("070101");
         var line = "Calle " + Unique;
-        var id = await CreateAsync(Locations, Warehouse("D", place, line));
+        // En un punto que no usa ninguna otra prueba.
+        var id = await CreateAsync(Locations, Warehouse("D", place, line, -13.0561234m));
 
         async Task<List<JsonElement>> FindAsync(string query) =>
             [.. (await GetAsync($"{Locations}/duplicate-candidates?countryCode=PE&{query}")).GetProperty("items").EnumerateArray()];
         static IEnumerable<string?> Reasons(JsonElement candidate) => candidate.GetProperty("matchedBy").EnumerateArray().Select(m => m.GetString());
 
-        var all = await FindAsync($"name=almacen%20{Unique}%20d&line1={Uri.EscapeDataString(line.ToLowerInvariant())}&geoPlaceId={place}&latitude=-12.0565&longitude=-77.1343");
+        var all = await FindAsync($"name=almacen%20{Unique}%20d&line1={Uri.EscapeDataString(line.ToLowerInvariant())}&geoPlaceId={place}&latitude=-13.0565&longitude=-77.1343");
+        all.Should().ContainSingle();
         all[0].GetProperty("location").GetProperty("id").GetGuid().Should().Be(id);
         Reasons(all[0]).Should().Equal("NAME", "ADDRESS", "POINT");
         (await FindAsync($"line1={Uri.EscapeDataString(line)}")).Should().BeEmpty("la misma calle en otro lugar es otro sitio");

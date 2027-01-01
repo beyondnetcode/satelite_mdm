@@ -2,6 +2,7 @@ using Doukast.Tenancy.Projection;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Mdm.Application.Locations.Abstractions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;
@@ -82,6 +83,48 @@ public sealed class UbicacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBa
         (await context.LocationIdentifiers.CountAsync()).Should().Be(0);
         // La base es de toda la colección: lo borrado aquí no se confirma.
         await transaction.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task Muchas_vecinas_en_el_mismo_punto_no_ocultan_la_que_mas_se_parece()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext(Tenant);
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var (south, west) = (-16.5m, -72.5m);
+        async Task<Guid> AtAsync(string code, string name, decimal north)
+        {
+            var id = (await AddAsync(context, code)).LocationId;
+            await context.Locations.Where(l => l.Id == id).ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.Name, name).SetProperty(l => l.AddressLine1, name)
+                .SetProperty(l => l.Latitude, south + north).SetProperty(l => l.Longitude, west).SetProperty(l => l.PointPrecisionId, (byte)2)
+                .SetProperty(l => l.PointSourceId, (byte)1).SetProperty(l => l.PointCapturedAt, Reset));
+            return id;
+        }
+
+        // Más vecinas que el límite, con códigos anteriores al de las tres que importan.
+        for (var i = 0; i < LocationLikeness.MaxCandidates + 2; i++)
+        {
+            await AtAsync($"A{i:00}", $"Vecina {i} {Unique}", 0.0005m);
+        }
+
+        var same = await AtAsync("X", "Almacén " + Unique, 0.0005m);
+        var nearest = await AtAsync("Y", "Otra " + Unique, 0);
+        var far = await AtAsync("Z", "Almacén " + Unique, 1);
+        context.ChangeTracker.Clear();
+        var store = new LocationReadStore(context);
+        var here = new LocationLikeness("PE") { Latitude = south, Longitude = west };
+
+        var byAll = await store.FindSimilarAsync(here with { Name = "almacen " + Unique, Line1 = "almacen " + Unique }, Today, CancellationToken.None);
+        byAll.Should().HaveCount(LocationLikeness.MaxCandidates);
+        byAll.Take(3).Select(c => c.Location.Id).Should().Equal(same, far, nearest);
+        string.Join(',', byAll[0].MatchedBy).Should().Be("NAME,ADDRESS,POINT");
+        string.Join(',', byAll[1].MatchedBy).Should().Be("NAME,ADDRESS");
+
+        var byPoint = await store.FindSimilarAsync(here, Today, CancellationToken.None);
+        byPoint.Should().HaveCount(LocationLikeness.MaxCandidates);
+        string[] expected = [Unique + "Y", .. Enumerable.Range(0, 9).Select(i => $"{Unique}A{i:00}")];
+        byPoint.Select(c => c.Location.Code).Should().Equal(expected);
     }
 
     [Fact]

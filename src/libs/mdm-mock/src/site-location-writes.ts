@@ -140,15 +140,30 @@ function reasonsOf(record: SiteLocationRecord, { name, line1, geoPlaceId, point 
   return DUPLICATE_REASONS.filter((reason) => matches[reason]);
 }
 
-/** LO-10: primero la que coincide en más cosas. */
+/** Distancia plana al cuadrado, que basta para ordenar; infinita si alguna no tiene punto. */
+function distanceOf(record: SiteLocationRecord, point: SimilarLocationQuery['point']): number {
+  if (point === null || record.point === null) return Number.POSITIVE_INFINITY;
+  const north = record.point.latitude - point.latitude;
+  const east = (record.point.longitude - point.longitude) * Math.cos((point.latitude * Math.PI) / 180);
+  return north * north + east * east;
+}
+
+/** LO-10, en el orden de `mdm-api`: más coincidencias, mismo nombre, misma dirección, más cerca y, si siguen iguales, por código. */
 export function findSimilar(context: MockContext, query: SimilarLocationQuery): { readonly items: readonly SimilarLocation[] } {
   requireCountry('countryCode', query.countryCode);
   if (query.name === null && query.line1 === null && query.point === null) invalid('name', 'validation.duplicate_filter_required');
   const items = [...context.store.siteLocations.values()]
     .filter((record) => record.countryCode === query.countryCode && record.id !== query.excludeId)
-    .map((record) => ({ record, matchedBy: reasonsOf(record, query) }))
+    .map((record) => ({ record, matchedBy: reasonsOf(record, query), distance: distanceOf(record, query.point) }))
     .filter(({ matchedBy }) => matchedBy.length > 0)
-    .toSorted((a, b) => b.matchedBy.length - a.matchedBy.length || a.record.code.localeCompare(b.record.code))
+    .toSorted(
+      (a, b) =>
+        b.matchedBy.length - a.matchedBy.length ||
+        Number(b.matchedBy.includes('NAME')) - Number(a.matchedBy.includes('NAME')) ||
+        Number(b.matchedBy.includes('ADDRESS')) - Number(a.matchedBy.includes('ADDRESS')) ||
+        (a.distance === b.distance ? 0 : a.distance - b.distance) ||
+        a.record.code.localeCompare(b.record.code),
+    )
     .slice(0, MAX_CANDIDATES);
   return { items: items.map(({ record, matchedBy }) => ({ location: view(context, record), matchedBy })) };
 }
