@@ -20,6 +20,9 @@ public sealed class LocationRecord : AuditedRecord, ITenantOwnedRecord
 
     public Guid? GeoPlaceId { get; set; }
 
+    /// <summary>Cuándo se le puso ese lugar. Nulo sin lugar o si es anterior a que se guardara (G-814).</summary>
+    public DateTimeOffset? PlacedAt { get; set; }
+
     public Guid? ParentLocationId { get; set; }
 
     public DateOnly ValidFrom { get; set; }

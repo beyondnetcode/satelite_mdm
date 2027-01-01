@@ -270,6 +270,12 @@ function dataOf(context: MockContext, input: Checked, current: SiteLocationRecor
   return { name, locationTypeCode, geoPlaceId, point, parentLocationId, validFrom, validTo, address };
 }
 
+/** Cuándo se le puso su lugar: ahora si cambia; si no, lo que ya se sabía (G-814). */
+function placedAt(context: MockContext, geoPlaceId: string | null, current: string | null): Pick<SiteLocationRecord, 'placedAt'> {
+  if (geoPlaceId === current) return {};
+  return { placedAt: geoPlaceId === null ? null : context.clock.now() };
+}
+
 function touch(context: MockContext, record: SiteLocationRecord): WriteResult {
   Object.assign(record, { version: record.version + 1, updatedAt: context.clock.now(), updatedBy: context.actor });
   return { version: record.version };
@@ -294,6 +300,7 @@ export function registerSiteLocation(context: MockContext, request: RegisterSite
     code,
     countryCode: input.countryCode,
     ...data,
+    ...placedAt(context, data.geoPlaceId, null),
     status: 'Active',
     version: 1,
     identifiers: [],
@@ -331,7 +338,7 @@ export function changeSiteLocation(context: MockContext, locationId: string, req
   const input = checkShape(context, request);
   const record = editable(context, locationId, ifMatch);
   const data = dataOf(context, input, record);
-  Object.assign(record, { ...data, point: keptPointOf(data, record) });
+  Object.assign(record, { ...data, ...placedAt(context, data.geoPlaceId, record.geoPlaceId), point: keptPointOf(data, record) });
   for (const { establishment } of usesOf(context, locationId)) if (data.address !== null) establishment.address = { ...data.address };
   return touch(context, record);
 }

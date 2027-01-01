@@ -2355,6 +2355,9 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<Guid?>("ParentLocationId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTimeOffset?>("PlacedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
                     b.Property<DateTimeOffset?>("PointCapturedAt")
                         .HasColumnType("datetimeoffset(3)");
 

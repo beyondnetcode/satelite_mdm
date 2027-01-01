@@ -105,8 +105,9 @@ internal sealed class SuccessionReadStore(MdmDbContext dbContext, BusinessClock 
     }
 
     /// <summary>
-    /// Las sedes y las ubicaciones que apuntan a un lugar que cede o deja de existir. No cuenta el que absorbe a otros, ni una ubicación creada
-    /// o una sede a la que se le puso el lugar después de que cambiara. Si no se sabe cuándo se le puso, cuenta (G-768). Si el lugar dejó de
+    /// Las sedes y las ubicaciones que apuntan a un lugar que cede o deja de existir. No cuenta el que absorbe a otros, ni una sede o una
+    /// ubicación a la que se le puso el lugar después de que cambiara (G-768, G-814). Si no se sabe cuándo se le puso, cuenta, salvo la ubicación
+    /// que se creó después. Si el lugar dejó de
     /// existir, cuentan todas: una dirección validada justo antes de aplicarse el cambio se guarda justo después, y nada más la señalaría. Una
     /// sede que usa una ubicación no sale: la dirección es la de la ubicación.
     /// </summary>
@@ -121,7 +122,7 @@ internal sealed class SuccessionReadStore(MdmDbContext dbContext, BusinessClock 
         var locations =
             from p in changing
             from l in dbContext.Locations
-            where l.GeoPlaceId == p.PlaceId && (p.Since == null || l.CreatedAt < p.Since)
+            where l.GeoPlaceId == p.PlaceId && (p.Since == null || (l.PlacedAt ?? l.CreatedAt) < p.Since)
             select new AffectedRow { SuccessionId = p.SuccessionId, OwnerId = l.Id, PartyId = null, Code = l.Code, PlaceId = p.PlaceId };
         return sites.Concat(locations);
     }

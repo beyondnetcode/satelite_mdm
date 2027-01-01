@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.24.1
+  version: 0.24.2
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01 a CO-03, CO-05, CO-08, PL-01 a PL-10,
     PL-12, CD-01, CD-02, SC-01, SL-01, TL-01 a TL-04, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.24.2 (cambia el servidor; D-125, G-814, 2027-01-01): SU-01, SU-03, SU-04 y SU-06 tampoco cuentan ni listan una ubicación a la que se le
+    puso el lugar después de aplicarse el cambio, aunque ya existiera. Si no se sabe cuándo se le puso, vale cuándo se creó. Ningún campo cambia.
 
     0.24.1 (cambia el servidor; D-122, 2027-01-01): si el lugar dejó de existir (continues false), SU-01, SU-03, SU-04 y SU-06 cuentan todas sus
     direcciones, también las guardadas después de aplicarse el cambio. Ningún campo cambia.
@@ -1081,8 +1084,8 @@ paths:
       operationId: listAffectedAddresses
       summary: SU-06 Direcciones afectadas (L)
       description: |
-        Las ubicaciones y las sedes con dirección propia del tenant que usan un lugar de la sucesión. No sale la ubicación creada después de
-        aplicarse el cambio, ni la sede a la que se le puso el lugar después; si no se sabe cuándo se le puso, sí sale.
+        Las ubicaciones y las sedes con dirección propia del tenant que usan un lugar de la sucesión. No salen las que se pusieron en el
+        lugar después de aplicarse el cambio. Si no se sabe cuándo se pusieron, sale la sede, y la ubicación si se creó antes del cambio.
         Si el lugar dejó de existir, salen todas.
       parameters:
         - name: reviewStatus

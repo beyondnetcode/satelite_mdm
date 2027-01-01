@@ -97,6 +97,7 @@ internal sealed class LocationConfiguration :
     {
         builder.HasIndex(x => new { x.TenantId, x.Code }).IsUnique().HasDatabaseName(UniqueCode);
         // Los candidatos a duplicado: por lugar y por cercanía.
+        builder.Property(x => x.PlacedAt).HasColumnType(AuditColumns.InstantType);
         builder.HasIndex(x => new { x.TenantId, x.GeoPlaceId }).HasDatabaseName("IX_Locations_TenantId_GeoPlaceId");
         builder.HasIndex(x => new { x.TenantId, x.Latitude, x.Longitude }).HasDatabaseName("IX_Locations_TenantId_Point");
         builder.HasOne<TenantProjection>().WithMany()

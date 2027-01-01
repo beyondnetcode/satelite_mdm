@@ -659,6 +659,8 @@ Son del tenant, no de Geografía ([ADR-MDM-003](../../reference/architecture/adr
 
 También gana `PlacedAt` (`datetimeoffset(3)`, nulo) con la migración `FechaDelLugarDeLaSede`: cuándo se le puso su `GeoPlaceId`. Nulo si no tiene lugar o si se guardó antes de existir la columna; en ese caso la sede cuenta como afectada por una sucesión ([D-122](../../DECISIONS.md#decisiones-locales)). Sin `CHECK`, para que la versión anterior de `mdm-api` pueda seguir escribiendo durante un despliegue gradual.
 
+**`Locations`** gana la misma columna con la migración `FechaDelLugarDeLaUbicacion` ([D-125](../../DECISIONS.md#decisiones-locales)). Si es nula, vale `CreatedAt`.
+
 ### 5.13 `mdm.OutboxMessages` (construida)
 
 Mensajes por publicar en Kafka (contratos de [lugares y ubicaciones](./asyncapi-ubicaciones-mdm-008.yaml) y de [servicios](./asyncapi-servicios-mdm-001.yaml)). Se escriben en la misma transacción que el lugar, la ubicación o el servicio.
@@ -886,6 +888,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.15.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las asociaciones de los servicios con empresas y unidades de negocio (§5.17), con la migración `AsociacionesDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.16.0 | 2026-12-31 | aarroyo, con Claude Code | El uso de un servicio gana un identificador para `mdm.service.state` y el outbox lleva también los servicios (§5.13, §5.17), con la migración `EventoDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.17.0 | 2027-01-01 | aarroyo, con Claude Code | La sede guarda desde cuándo está en su lugar (§5.12), con la migración `FechaDelLugarDeLaSede` ([D-122](../../DECISIONS.md#decisiones-locales)) |
+| 0.19.0 | 2027-01-01 | aarroyo, con Claude Code | La ubicación guarda desde cuándo está en su lugar (§5.12), con la migración `FechaDelLugarDeLaUbicacion` ([D-125](../../DECISIONS.md#decisiones-locales)) |
 | 0.18.0 | 2027-01-01 | aarroyo, con Claude Code | Un puerto admite los estados UNECE `RR`, `QQ` y `UR`, o ninguno (§5.1), con la migración `EstadosUneceQueFaltaban` ([D-123](../../DECISIONS.md#decisiones-locales)) |
 
 ---

@@ -182,6 +182,8 @@ La migración `FechaDelLugarDeLaSede` ([D-122](../../../DECISIONS.md#decisiones-
 
 **Vuelta atrás.** Basta con volver a la versión anterior de `mdm-api`; la columna no le estorba. Si además se revierte la migración (destino: `EventoDeServicios`), se pierden esas fechas y ningún otro dato: al volver a aplicarla, esas sedes salen otra vez como afectadas si su lugar cambió.
 
+La migración `FechaDelLugarDeLaUbicacion` ([D-125](../../../DECISIONS.md#decisiones-locales)) hace lo mismo con las ubicaciones, con el mismo orden y la misma vuelta atrás (destino: `EstadosUneceQueFaltaban`). Al perder la fecha, vuelve a contar cuándo se creó la ubicación.
+
 ### Proyección del tenant de SSM
 
 SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una copia de solo lectura en `mdm.tenant`, y su configuración regional en `mdm.TenantRegion` (una fila si el tenant la eligió), que alimenta el consumidor de `ssm.tenant.state` del paquete `Doukast.Tenancy.Projection`.
