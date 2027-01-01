@@ -1,13 +1,15 @@
-import { OFFICIAL_TAX_CODE_MAX, hasProblemCode, normalizeOfficialTaxCode, normalizeServiceCatalogCode, type CountryTaxCode, type MdmErrorCode } from '@mdm/contracts';
-import { Button, ErrorSummary, Icon, IconButton, TextField, useSnackbar } from '@suite/ui';
+import { MEASUREMENT_SYSTEMS, OFFICIAL_TAX_CODE_MAX, UNIT_DIMENSIONS, UNIT_FACTOR_MAX, UNIT_FACTOR_PATTERN, hasProblemCode, normalizeOfficialTaxCode, normalizeServiceCatalogCode, type CountryTaxCode, type MdmErrorCode } from '@mdm/contracts';
+import { Button, ErrorSummary, Icon, IconButton, SelectField, TextField, intlLocale, useSnackbar } from '@suite/ui';
 import { useId, useRef, useState } from 'react';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedServiceCatalogItem, type LoadedServiceCatalogItem, type ServiceCatalogCache } from '../../../application/service-catalog-queries.ts';
 import { useTenantCountry } from '../../../application/tenant-region.ts';
 import {
+  conversionOf,
   draftFromServiceCatalogItem,
   emptyServiceCatalogDraft,
   isServiceCatalogDraftDirty,
+  referenceUnitOf,
   serviceCatalogErrorKeys,
   validateServiceCatalogDraft,
   type ServiceCatalogDraft,
@@ -15,13 +17,14 @@ import {
   type ServiceCatalogItem,
   type ServiceCatalogKind,
 } from '../../../domain/service-catalog-form.ts';
+import { equivalenceOf, symbolOf } from '../../../domain/unit-measure.ts';
 import { CountrySelect } from '../../common/CountrySelect.tsx';
 import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
 import { useSubmitAction, type SubmitResult } from '../../common/dialogs/use-submit-action.ts';
 import { WriteNotice } from '../../common/dialogs/WriteNotice.tsx';
 import { logProblem, problemSentence } from '../../common/problem-text.ts';
 import { serverFieldIssue } from '../../common/server-fields.ts';
-import { SERVICE_CATALOG_COMMON_TEXTS as C, SERVICE_CATALOG_TEXTS, serviceCatalogIssueText } from './texts.ts';
+import { SERVICE_CATALOG_COMMON_TEXTS as C, SERVICE_CATALOG_STATE_TEXTS as STATE, SERVICE_CATALOG_TEXTS, serviceCatalogIssueText } from './texts.ts';
 
 type Errors = Partial<Readonly<Record<ServiceCatalogErrorKey, string>>>;
 
@@ -37,8 +40,9 @@ const OPERATIONS: Readonly<Record<ServiceCatalogKind, { readonly create: string;
   units: { create: 'SC-12', change: 'SC-13' },
 };
 
-function formatIssueOf(field: ServiceCatalogErrorKey): 'code_format' | 'unit_code_format' | 'tax_code_format' {
+function formatIssueOf(field: ServiceCatalogErrorKey): 'code_format' | 'unit_code_format' | 'tax_code_format' | 'factor_format' {
   if (field === 'code') return 'code_format';
+  if (field === 'factor') return 'factor_format';
   return field.startsWith('taxCodes') ? 'tax_code_format' : 'unit_code_format';
 }
 
@@ -46,7 +50,8 @@ function formatIssueOf(field: ServiceCatalogErrorKey): 'code_format' | 'unit_cod
 function rejectionErrors(kind: ServiceCatalogKind, draft: ServiceCatalogDraft, error: unknown): Errors | null {
   if (CODE_PROBLEMS[kind].some((code) => hasProblemCode(error, code))) return { code: problemSentence(error) };
   const invalid = serverFieldIssue(error);
-  const field = serviceCatalogErrorKeys(kind, draft).find((item) => item === invalid?.field);
+  const named = invalid?.field === 'conversion.factor' ? 'factor' : invalid?.field;
+  const field = serviceCatalogErrorKeys(kind, draft).find((item) => item === named);
   if (invalid === null || field === undefined) return null;
   switch (invalid.issue.kind) {
     case 'required':
@@ -132,6 +137,62 @@ function TaxCodesEditor({ rows, errors, id, readOnly, onChange, onCodeBlur, onAd
   );
 }
 
+interface MeasureFieldsProps {
+  readonly draft: ServiceCatalogDraft;
+  readonly errors: Errors;
+  readonly id: (field: ServiceCatalogErrorKey) => string;
+  readonly readOnly: boolean;
+  readonly onChange: (next: Partial<ServiceCatalogDraft>, field: ServiceCatalogErrorKey) => void;
+  readonly onFactorBlur: () => void;
+}
+
+/** Qué mide la unidad y a cuánto equivale (D-109). La unidad de referencia la fija la magnitud; lo que se cuenta no se convierte. */
+function MeasureFields({ draft, errors, id, readOnly, onChange, onFactorBlur }: MeasureFieldsProps) {
+  const reference = referenceUnitOf(draft.dimension);
+  const symbol = reference === null ? null : symbolOf(reference);
+  const conversion = errors.factor === undefined ? conversionOf(draft) : null;
+  const preview = conversion !== null && UNIT_FACTOR_PATTERN.test(conversion.factor) ? equivalenceOf({ conversion }, intlLocale()) : null;
+  return (
+    <>
+      <SelectField
+        fieldId={id('dimension')}
+        label={C.dimension}
+        help={C.dimensionHelp}
+        emptyText={C.dimensionNone}
+        disabled={readOnly}
+        value={draft.dimension}
+        options={UNIT_DIMENSIONS.map((id) => ({ id, name: C.dimensions[id] }))}
+        // Un factor de kilos no vale en metros: al cambiar la magnitud se vuelve a escribir.
+        onChange={(event) => onChange({ dimension: UNIT_DIMENSIONS.find((value) => value === event.target.value) ?? '', factor: '' }, 'factor')}
+      />
+      {symbol !== null && (
+        <TextField
+          fieldId={id('factor')}
+          label={C.factor(symbol)}
+          inputMode="decimal"
+          value={draft.factor}
+          maxLength={UNIT_FACTOR_MAX}
+          readOnly={readOnly}
+          help={preview === null ? C.factorHelp(symbol) : C.factorPreview(preview)}
+          error={errors.factor}
+          onChange={(event) => onChange({ factor: event.target.value }, 'factor')}
+          onBlur={onFactorBlur}
+        />
+      )}
+      <SelectField
+        fieldId={id('measurementSystem')}
+        label={C.system}
+        help={C.systemHelp}
+        emptyText={C.systemNone}
+        disabled={readOnly}
+        value={draft.measurementSystem}
+        options={MEASUREMENT_SYSTEMS.map((id) => ({ id, name: STATE.systems[id] }))}
+        onChange={(event) => onChange({ measurementSystem: MEASUREMENT_SYSTEMS.find((value) => value === event.target.value) ?? '' }, 'measurementSystem')}
+      />
+    </>
+  );
+}
+
 function EditServiceCatalogDialog<T extends ServiceCatalogItem>({ item, ...props }: Omit<Props<T>, 'item'> & { readonly item: T }) {
   const loaded = useLoadedServiceCatalogItem(item, props.cache);
   return <ServiceCatalogForm {...props} item={item} loaded={loaded} />;
@@ -139,7 +200,7 @@ function EditServiceCatalogDialog<T extends ServiceCatalogItem>({ item, ...props
 
 /**
  * D-SRV-04 «Nueva o editar categoría» y D-SRV-05 «Nueva o editar unidad» (UI-MDM-003 §6): código solo en el alta (se
- * normaliza al salir del campo y después es inmutable) y nombre; la unidad suma su código UN/ECE y el tributario de cada país. `412` con
+ * normaliza al salir del campo y después es inmutable) y nombre; la unidad suma su código UN/ECE, lo que mide, su equivalencia y el tributario de cada país. `412` con
  * «Recargar y revisar»; `409` y `422` del código en su campo; `403` sin cerrar.
  */
 function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, cache, onCreated, onClose, loaded }: FormProps<T>) {
@@ -308,6 +369,7 @@ function ServiceCatalogForm<T extends ServiceCatalogItem>({ item, takenCodes, ca
               blur('unEce20Code');
             }}
           />
+          <MeasureFields draft={draft} errors={errors} id={id} readOnly={submit.pending} onChange={change} onFactorBlur={() => blur('factor')} />
           <TaxCodesEditor
             rows={draft.taxCodes}
             errors={errors}

@@ -37,6 +37,7 @@ public sealed class TestJwtIssuer : IDisposable
     public const string RegionalReadScope = "mdm_regional.leer";
     public const string RegionalApproveScope = "mdm_regional.aprobar";
     public const string ServicesReadScope = "mdm_servicios.leer";
+    public const string ServiceCatalogAdminScope = "mdm_gestionar_servicios.manage";
     public const string CatalogAdminScope = "mdm_gestionar_catalogos_de_partes.manage";
     public const string TenantsReadScope = "mdm_ver_inquilinos.view";
 
@@ -44,7 +45,7 @@ public sealed class TestJwtIssuer : IDisposable
     public static readonly string[] AllScopes =
     [
         ReadScope, CreateScope, UpdateScope, LifecycleScope, GeographyReadScope, GeographyMaintainScope, GeographyApproveScope,
-        RegionalReadScope, RegionalApproveScope, ServicesReadScope, TenantsReadScope, CatalogAdminScope,
+        RegionalReadScope, RegionalApproveScope, ServicesReadScope, TenantsReadScope, CatalogAdminScope, ServiceCatalogAdminScope,
     ];
 
     private readonly RSA _rsa = RSA.Create(2048);

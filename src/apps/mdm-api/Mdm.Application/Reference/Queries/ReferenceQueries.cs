@@ -20,3 +20,6 @@ public sealed record GetCountrySettingsQuery(string CountryCode) : IQuery<Countr
 
 /// <summary>SC-02.</summary>
 public sealed record ListUnitsOfMeasureQuery(bool IncludeInactive = false) : IQuery<IReadOnlyList<UnitOfMeasureDto>>;
+
+/// <summary>SC-11.</summary>
+public sealed record GetUnitOfMeasureQuery(string Code) : IQuery<UnitOfMeasureDto>;

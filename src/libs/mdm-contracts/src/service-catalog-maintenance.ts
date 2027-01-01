@@ -1,5 +1,6 @@
 import { integer, object, type Parser } from './parse.ts';
 import { catalogCode } from './party.ts';
+import type { MeasurementSystem, UnitConversion, UnitDimension } from './regional.ts';
 import type { CountryTaxCode } from './services.ts';
 
 /**
@@ -41,6 +42,16 @@ export function normalizeUnitCode(value: string): string | null {
   return clean === '' ? null : clean;
 }
 
+/**
+ * Unidad en la que se expresa la equivalencia de cada magnitud, por su código UN/ECE Rec. 20 (D-109). La fija la magnitud: así dos unidades
+ * de la misma siempre se pueden convertir. Lo que se cuenta (un viaje, un contenedor) no se convierte.
+ */
+export const REFERENCE_UNITS: Readonly<Record<UnitDimension, string | null>> = { mass: 'KGM', volume: 'MTQ', length: 'MTR', time: 'SEC', count: null };
+
+/** Factor de la equivalencia: mayor que cero, con punto decimal, hasta 13 enteros y 15 decimales. */
+export const UNIT_FACTOR_PATTERN = /^(?=.*[1-9])\d{1,13}(\.\d{1,15})?$/;
+export const UNIT_FACTOR_MAX = 29;
+
 /** Cuerpo del alta (SC-07) y de la corrección (SC-08) de una categoría: el `PUT` repite el código de la ruta. */
 export interface ServiceCategoryInput {
   readonly code: string;
@@ -54,6 +65,10 @@ export interface UnitOfMeasureInput {
   readonly unEce20Code: string | null;
   /** Un código tributario por país; la lista reemplaza a la guardada. */
   readonly taxCodes: readonly CountryTaxCode[];
+  /** Lo que mide (0.19.0, D-109). El `PUT` reemplaza: `null` lo quita. */
+  readonly dimension: UnitDimension | null;
+  readonly measurementSystem: MeasurementSystem | null;
+  readonly conversion: UnitConversion | null;
 }
 
 /** `201` del alta: el elemento se identifica por su código normalizado. */

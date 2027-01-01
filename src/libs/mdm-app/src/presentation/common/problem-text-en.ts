@@ -797,6 +797,14 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'If the code is wrong, create another unit and deactivate this one.',
     reload: true,
   },
+  'unit_of_measure.not_convertible': {
+    message: 'A unit that is counted or has no quantity cannot have an equivalence.',
+    hint: 'Choose its quantity or remove the equivalence.',
+  },
+  'unit_of_measure.reference_mismatch': {
+    message: 'The equivalence is given in the unit of its quantity: kilograms, cubic meters, meters or seconds.',
+    hint: 'Enter the equivalence again.',
+  },
   'unit_of_measure.already_active': {
     message: 'This unit of measure was already active. Someone else changed it recently.',
     reload: true,

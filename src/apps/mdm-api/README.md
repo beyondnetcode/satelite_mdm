@@ -115,6 +115,7 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `GeoSuccessions:WorkerEnabled` | Aplicar en este proceso las sucesiones aprobadas cuya fecha llegó | `true` |
 | `Authorization:Scopes:GeographyMaintain` / `GeographyApprove` | Subir una importación / decidirla y aprobarla | Además, el tenant interno |
 | `Authorization:Scopes:CatalogAdmin` | Mantener los sistemas externos | `mdm_gestionar_catalogos_de_partes.manage`, el que UMS ya emite ([D-106](../../../DECISIONS.md#decisiones-locales)) |
+| `Authorization:Scopes:ServiceCatalogAdmin` | Mantener las unidades de medida. Además, el tenant interno | `mdm_gestionar_servicios.manage`, el que UMS ya emite ([D-109](../../../DECISIONS.md#decisiones-locales)) |
 | `Authorization:Scopes:EventsRepublish` | Volver a publicar los eventos | El mismo valor que `GeographyApprove` ([D-096](../../../DECISIONS.md#decisiones-locales)). Además, el tenant interno |
 | Paquete `Doukast.Tenancy.Projection` | Proyección del tenant de SSM | Se restaura de `../satelite_ssm/artifacts/nuget` (`dotnet pack` en ese satélite) hasta publicarse en un feed ([G-697](../../../GAPS.md)) |
 

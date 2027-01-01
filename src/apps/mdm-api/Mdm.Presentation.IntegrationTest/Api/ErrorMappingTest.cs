@@ -74,6 +74,10 @@ public sealed class ErrorMappingTest
     [InlineData("validation.currency_code_invalid", "code")]
     [InlineData("validation.currency_numeric_code_invalid", "numericCode")]
     [InlineData("validation.currency_minor_units_invalid", "minorUnits")]
+    [InlineData("validation.un_ece_20_code_invalid", "unEce20Code")]
+    [InlineData("validation.tax_codes_duplicate", "taxCodes")]
+    [InlineData("validation.unit_dimension_invalid", "dimension")]
+    [InlineData("validation.unit_factor_invalid", "conversion.factor")]
     [InlineData("validation.unknown_locale", "formatLocale")]
     [InlineData("validation.regla_futura", "request")]
     public void El_campo_de_validacion_sale_de_una_tabla(string error, string field)

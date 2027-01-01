@@ -1,10 +1,14 @@
 import {
   COUNTRY_CODE_PATTERN,
+  MEASUREMENT_SYSTEMS,
   OFFICIAL_TAX_CODE_PATTERN,
+  REFERENCE_UNITS,
   SERVICE_CATALOG_CODE_PATTERN,
   SERVICE_CATALOG_NAME_MAX,
   UNIT_CODE_MAX,
   UNIT_CODE_PATTERN,
+  UNIT_DIMENSIONS,
+  UNIT_FACTOR_PATTERN,
   normalizeOfficialTaxCode,
   normalizeServiceCatalogCode,
   normalizeUnitCode,
@@ -79,10 +83,15 @@ function taxCodes(values: readonly CountryTaxCode[]): readonly CountryTaxCode[] 
   return clean.toSorted((a, b) => a.countryCode.localeCompare(b.countryCode));
 }
 
+/** Código normalizado que cumple el patrón (`422`). */
+function wellFormedCode(rawCode: string, codes: CatalogCodes): string {
+  const code = normalizeServiceCatalogCode(rawCode);
+  return SERVICE_CATALOG_CODE_PATTERN.test(code) ? code : unprocessable(codes.invalid);
+}
+
 /** Código nuevo normalizado: cumple el patrón (`422`) y no existe, ni inactivo (`409`). */
 function newCode<T>(map: ReadonlyMap<string, T>, rawCode: string, codes: CatalogCodes): string {
-  const code = normalizeServiceCatalogCode(rawCode);
-  if (!SERVICE_CATALOG_CODE_PATTERN.test(code)) unprocessable(codes.invalid);
+  const code = wellFormedCode(rawCode, codes);
   if (map.has(code)) conflict(codes.notUnique);
   return code;
 }
@@ -160,23 +169,39 @@ export function getUnitOfMeasure(context: MockContext, code: string): UnitOfMeas
 }
 
 function shapeUnit(request: UnitOfMeasureInput) {
-  return { ...shapeBase(request), unEce20Code: unEceCode(request.unEce20Code), taxCodes: taxCodes(request.taxCodes) };
+  const input = { ...shapeBase(request), unEce20Code: unEceCode(request.unEce20Code), taxCodes: taxCodes(request.taxCodes) };
+  const { dimension, measurementSystem, conversion } = request;
+  if (dimension !== null && !UNIT_DIMENSIONS.includes(dimension)) invalid('dimension', 'validation.unit_dimension_invalid');
+  if (measurementSystem !== null && !MEASUREMENT_SYSTEMS.includes(measurementSystem)) invalid('measurementSystem', 'validation.measurement_system_invalid');
+  if (conversion !== null && !UNIT_FACTOR_PATTERN.test(conversion.factor)) invalid('conversion.factor', 'validation.unit_factor_invalid');
+  return { ...input, dimension, measurementSystem, conversion };
+}
+
+/** Solo se convierte a la unidad de referencia de su magnitud (`422`, D-109). */
+function convertible({ dimension, conversion }: Pick<UnitOfMeasureInput, 'dimension' | 'conversion'>): void {
+  if (conversion === null) return;
+  const reference = dimension === null ? null : REFERENCE_UNITS[dimension];
+  if (reference === null) unprocessable('unit_of_measure.not_convertible');
+  if (conversion.referenceUnEce20Code !== reference) unprocessable('unit_of_measure.reference_mismatch');
 }
 
 /** SC-12: alta en `Inactive` con versión 1. */
 export function createUnitOfMeasure(context: MockContext, request: UnitOfMeasureInput): ServiceCatalogCreatedResponse {
-  const input = shapeUnit(request);
-  const code = newCode(context.store.unitsOfMeasure, input.rawCode, UNIT_CODES);
-  context.store.unitsOfMeasure.set(code, { code, name: input.name, description: null, isActive: false, version: 1, unEce20Code: input.unEce20Code, taxCodes: input.taxCodes, dimension: null, measurementSystem: null, conversion: null });
+  const { rawCode, ...data } = shapeUnit(request);
+  wellFormedCode(rawCode, UNIT_CODES);
+  convertible(data);
+  const code = newCode(context.store.unitsOfMeasure, rawCode, UNIT_CODES);
+  context.store.unitsOfMeasure.set(code, { code, ...data, description: null, isActive: false, version: 1 });
   return { code, version: 1 };
 }
 
-/** SC-13: cambia el nombre y el código UN/ECE y los tributarios; el código no cambia. */
+/** SC-13: reemplaza todo menos el código. */
 export function changeUnitOfMeasure(context: MockContext, code: string, request: UnitOfMeasureInput, ifMatch: number): WriteResult {
-  const input = shapeUnit(request);
+  const { rawCode, ...data } = shapeUnit(request);
   const record = locate(context.store.unitsOfMeasure, code, ifMatch);
-  sameCode(input.rawCode, record, UNIT_CODES);
-  return replace(context.store.unitsOfMeasure, { ...record, name: input.name, unEce20Code: input.unEce20Code, taxCodes: input.taxCodes });
+  sameCode(rawCode, record, UNIT_CODES);
+  convertible(data);
+  return replace(context.store.unitsOfMeasure, { ...record, ...data });
 }
 
 /** SC-14. */

@@ -19,7 +19,7 @@ namespace Mdm.Domain.Test.Arquitectura;
 /// </summary>
 public sealed class ValidadoresTest
 {
-    private static readonly string[] Migrated = ["ExternalSystems", "Locations", "Parties", "Geography", "Regional"];
+    private static readonly string[] Migrated = ["ExternalSystems", "Locations", "Parties", "Geography", "Regional", "Units"];
 
     [Theory]
     [InlineData(typeof(Location))]

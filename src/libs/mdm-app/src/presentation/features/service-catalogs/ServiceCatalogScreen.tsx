@@ -25,6 +25,7 @@ import type { WindowSizeClass } from '@sil/ui-tokens';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { ServiceCatalogCache } from '../../../application/service-catalog-queries.ts';
+import { useIsClientTenant } from '../../../application/platform-data.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { toggleOf, type ServiceCatalogItem, type ServiceCatalogKind, type ServiceCatalogToggle } from '../../../domain/service-catalog-form.ts';
 import { equivalenceOf } from '../../../domain/unit-measure.ts';
@@ -276,6 +277,7 @@ export function ServiceCatalogScreen<T extends ServiceCatalogItem>({ catalog, ca
   const all = catalog.data?.items ?? [];
   const host = useDialogHost<OpenDialog<T>>(fallback, catalog.dataUpdatedAt);
   const canMaintain = session.can('serviceCatalog.maintain');
+  const ownedByPlatform = useIsClientTenant() && kind === 'units';
   const items = all.filter((item) => (showInactive || item.isActive) && matchesLocalSearch(text, item));
 
   const onCommand = canMaintain
@@ -327,7 +329,7 @@ export function ServiceCatalogScreen<T extends ServiceCatalogItem>({ catalog, ca
                     }
                   : // Sin el permiso de aprobación (API-MDM-004 SC-07 a SC-10) la acción se ve bloqueada con su motivo, como en
                     // el resto de la suite: sin ella, la pantalla parecía no permitir el mantenimiento sin decir por qué.
-                    { kind: 'blocked', label: texts.newItem, reason: texts.onlyCatalogAdmin }
+                    { kind: 'blocked', label: texts.newItem, reason: ownedByPlatform ? C.unitsOnlyPlatform : texts.onlyCatalogAdmin }
               }
             />
           }

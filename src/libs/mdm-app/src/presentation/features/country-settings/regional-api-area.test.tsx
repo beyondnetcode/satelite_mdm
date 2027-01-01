@@ -4,12 +4,17 @@ import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
 /**
- * «Configuración regional» y «Monedas» con `mdm-api` detrás (G-732, D-102): hablan solo con la API, y solo el tenant interno cambia lo
+ * «Configuración regional», «Monedas» y «Unidades de medida» con `mdm-api` detrás (G-732, D-102, D-109): hablan solo con la API, y solo el tenant interno cambia lo
  * que es común a todos (D-069). Las respuestas son las que dio la API de verdad en su prueba de extremo a extremo.
  */
 
 const SETTINGS = '/api/mdm/catalogs/regional-settings';
 const CURRENCIES = '/api/mdm/catalogs/currencies';
+const UNITS = '/api/mdm/catalogs/units-of-measure';
+const POUND = {
+  code: 'POUND', name: 'Libra', description: null, isActive: true, version: 3, unEce20Code: 'LBR', taxCodes: [{ countryCode: 'PE', code: 'LBR' }],
+  dimension: 'mass', measurementSystem: 'imperial', conversion: { referenceUnEce20Code: 'KGM', factor: '0.45359237' }, createdAt: null, createdBy: null, updatedAt: null, updatedBy: null,
+};
 const SPAIN = {
   countryCode: 'ES', currencyCodes: ['EUR', 'USD'], timeZones: ['Europe/Madrid'], formatLocale: 'es-ES', measurementSystem: 'metric', weekStart: 1, clockCycle: 'h23', version: 1,
   createdAt: '2026-12-31T13:37:36.357+00:00', createdBy: 'usuario-de-prueba', updatedAt: null, updatedBy: null,
@@ -18,6 +23,8 @@ const currency = (code: string, numericCode: string, name: string) => ({ code, n
 const SERVED: Readonly<Record<string, unknown>> = {
   [SETTINGS]: { items: [SPAIN] },
   [CURRENCIES]: { items: [currency('EUR', '978', 'Euro'), currency('USD', '840', 'Dólar estadounidense')] },
+  [UNITS]: { items: [POUND] },
+  [`${UNITS}/POUND`]: POUND,
 };
 
 interface Sent {
@@ -118,5 +125,31 @@ describe('lo regional de cada país con mdm-api', () => {
     renderMdm({ partyApi: true, path: '/mdm/currencies', role: OWNER });
     expect(await screen.findByText('Dólar estadounidense')).toBeInTheDocument();
     expect(sent.filter(({ path }) => path.startsWith('/api/mdm/')).map(({ path }) => path)).toEqual([CURRENCIES]);
+  });
+
+  it('«Unidades de medida» corrige la equivalencia en la API con la versión leída', async () => {
+    const { user } = renderMdm({ partyApi: true, tenantType: 'INTERNAL', path: '/mdm/units-of-measure', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'POUND' }));
+    const sheet = await screen.findByRole('dialog', { name: /Libra/ });
+    const factor = within(sheet).getByRole('textbox', { name: /^Equivale a, en kg/ });
+    expect(factor).toHaveValue('0.45359237');
+    await user.clear(factor);
+    await user.type(factor, '0.4536');
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent.some(({ method }) => method === 'PUT')).toBe(true));
+    const put = sent.find(({ method }) => method === 'PUT');
+    expect(put?.path).toBe(`${UNITS}/POUND`);
+    expect(put?.headers.get('If-Match')).toBe('"3"');
+    expect(put?.body).toEqual({
+      code: 'POUND', name: 'Libra', unEce20Code: 'LBR', taxCodes: [{ countryCode: 'PE', code: 'LBR' }],
+      dimension: 'mass', measurementSystem: 'imperial', conversion: { referenceUnEce20Code: 'KGM', factor: '0.4536' },
+    });
+  });
+
+  it('un tenant cliente ve las unidades, pero no las cambia, y se le dice por qué', async () => {
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/units-of-measure', role: OWNER });
+    expect(await screen.findByText('Libra')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Más acciones/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nueva unidad' })).toHaveAccessibleDescription(/las mismas para todas las empresas de la suite/);
   });
 });

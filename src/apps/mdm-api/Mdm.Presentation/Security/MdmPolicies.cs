@@ -46,6 +46,9 @@ public static class MdmPolicies
     /// <summary>Leer las unidades de medida (<c>service.read</c> de API-MDM-004).</summary>
     public const string ServicesRead = "mdm.servicios.leer";
 
+    /// <summary>Mantener las unidades de medida (<c>service.catalog_admin</c>, D-109). Son de la plataforma: también exige ser el tenant interno.</summary>
+    public const string ServiceCatalogAdmin = "mdm.servicios.administrar-catalogos";
+
     /// <summary>Leer los tenants de la suite (<c>tenant.read</c>, D-082). Cuáles ve cada uno lo decide su tipo, no el scope.</summary>
     public const string TenantsRead = "mdm.inquilinos.leer";
 
@@ -58,9 +61,9 @@ public static class MdmPolicies
     /// <summary>Todas las políticas que se registran.</summary>
     internal static readonly string[] All =
     [
-        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead, TenantsRead, EventsRepublish,
+        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead, ServiceCatalogAdmin, TenantsRead, EventsRepublish,
     ];
 
     /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>
-    internal static readonly string[] InternalOnly = [GeographyMaintain, GeographyApprove, RegionalApprove, EventsRepublish];
+    internal static readonly string[] InternalOnly = [GeographyMaintain, GeographyApprove, RegionalApprove, ServiceCatalogAdmin, EventsRepublish];
 }

@@ -377,6 +377,8 @@ export const UNPROCESSABLE_CODES = [
   'service_category.code_immutable',
   'unit_of_measure.code_invalid',
   'unit_of_measure.code_immutable',
+  'unit_of_measure.not_convertible',
+  'unit_of_measure.reference_mismatch',
   // Catálogos tributarios (API-MDM-004 0.10.0 §3.10).
   'tax_affectation_type.code_invalid',
   'tax_affectation_type.official_code_invalid',

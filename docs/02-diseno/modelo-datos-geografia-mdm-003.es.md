@@ -576,7 +576,7 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 | `UnEce20Code` | `varchar(3)` | Sí | UN/ECE Rec. 20; nulo si no hay |
 | `DimensionId` | `tinyint` | Sí | 1 `mass`, 2 `volume`, 3 `length`, 4 `time`, 5 `count` |
 | `MeasurementSystemId` | `tinyint` | Sí | 1 `metric`, 2 `imperial`; nulo si no es de ninguno |
-| `ReferenceUnEce20Code` · `Factor` | `varchar(3)` · `decimal(28,15)` | Sí | Van juntos o no van (`CK_UnitsOfMeasure_Conversion`). Decimal exacto; la API lo publica como texto |
+| `ReferenceUnEce20Code` · `Factor` | `varchar(3)` · `decimal(28,15)` | Sí | Van juntos o no van (`CK_UnitsOfMeasure_Conversion`). La referencia la fija la magnitud: `KGM`, `MTQ`, `MTR` o `SEC`; `count` no se convierte ([D-109](../../DECISIONS.md#decisiones-locales)). Decimal exacto, mayor que cero; la API lo publica como texto |
 | `IsActive` · `Version` | `bit` · `bigint` | No | — |
 | `CreatedAt` · `CreatedBy` · `UpdatedAt` · `UpdatedBy` | Como las demás | **Sí** | Nulos en la carga inicial: el contrato pide no inventar la auditoría |
 

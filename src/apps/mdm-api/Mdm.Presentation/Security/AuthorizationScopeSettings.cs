@@ -32,6 +32,9 @@ public sealed class AuthorizationScopeSettings
 
     public string ServicesRead { get; set; } = string.Empty;
 
+    /// <summary>Mantener las unidades de medida (D-109). Por omisión, el que UMS ya emite para «Servicios».</summary>
+    public string ServiceCatalogAdmin { get; set; } = string.Empty;
+
     /// <summary>Por omisión, el que UMS ya emite para «Inquilinos».</summary>
     public string TenantsRead { get; set; } = string.Empty;
 
@@ -56,6 +59,7 @@ public sealed class AuthorizationScopeSettings
         [MdmPolicies.RegionalRead] = RegionalRead,
         [MdmPolicies.RegionalApprove] = RegionalApprove,
         [MdmPolicies.ServicesRead] = ServicesRead,
+        [MdmPolicies.ServiceCatalogAdmin] = ServiceCatalogAdmin,
         [MdmPolicies.TenantsRead] = TenantsRead,
         [MdmPolicies.EventsRepublish] = EventsRepublish,
     };

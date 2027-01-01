@@ -8,6 +8,7 @@ using Mdm.Application.Common.Aop;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Units;
 
 internal sealed class ListCurrenciesQueryHandler(IReferenceReadStore store) : IQueryHandler<ListCurrenciesQuery, IReadOnlyList<CurrencyDto>>
 {
@@ -40,6 +41,16 @@ internal sealed class ListUnitsOfMeasureQueryHandler(IReferenceReadStore store) 
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<IReadOnlyList<UnitOfMeasureDto>>> Handle(ListUnitsOfMeasureQuery request, CancellationToken cancellationToken) =>
         Result<IReadOnlyList<UnitOfMeasureDto>>.Success(await store.ListUnitsOfMeasureAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
+}
+
+internal sealed class GetUnitOfMeasureQueryHandler(IReferenceReadStore store) : IQueryHandler<GetUnitOfMeasureQuery, UnitOfMeasureDto>
+{
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
+    public async Task<Result<UnitOfMeasureDto>> Handle(GetUnitOfMeasureQuery request, CancellationToken cancellationToken)
+    {
+        var unit = await store.GetUnitOfMeasureAsync(request.Code, cancellationToken).ConfigureAwait(false);
+        return unit is null ? Result<UnitOfMeasureDto>.Failure(UnitOfMeasureErrors.NotFound) : Result<UnitOfMeasureDto>.Success(unit);
+    }
 }
 
 internal sealed class GetCountryQueryHandler(IReferenceReadStore store, BusinessClock clock) : IQueryHandler<GetCountryQuery, CountryDto>
