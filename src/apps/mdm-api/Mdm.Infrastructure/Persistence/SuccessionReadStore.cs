@@ -106,24 +106,30 @@ internal sealed class SuccessionReadStore(MdmDbContext dbContext, BusinessClock 
 
     /// <summary>
     /// Las sedes y las ubicaciones que apuntan a un lugar que cede o deja de existir. No cuenta el que absorbe a otros, ni una ubicación creada
-    /// o una sede a la que se le puso el lugar después de que cambiara. Si no se sabe cuándo se le puso, cuenta (G-768). Una sede que usa una ubicación no sale: la dirección es la de la ubicación.
+    /// o una sede a la que se le puso el lugar después de que cambiara. Si no se sabe cuándo se le puso, cuenta (G-768). Si el lugar dejó de
+    /// existir, cuentan todas: una dirección validada justo antes de aplicarse el cambio se guarda justo después, y nada más la señalaría. Una
+    /// sede que usa una ubicación no sale: la dirección es la de la ubicación.
     /// </summary>
     private IQueryable<AffectedRow> Affected()
     {
-        var changing = dbContext.SuccessionParticipants.AsNoTracking()
-            .Where(p => p.RoleId == Predecessor && p.Succession.StatusId != Rejected && !(p.Succession.TypeId == Merge && p.ContinuesAfter == true));
+        var changing = Changing();
         var sites =
             from p in changing
             from e in dbContext.Establishments
-            where e.GeoPlaceId == p.GeoPlaceId && !e.IsClosed && (p.AppliedAt == null || e.PlacedAt == null || e.PlacedAt < p.AppliedAt)
-            select new AffectedRow { SuccessionId = p.SuccessionId, OwnerId = e.Id, PartyId = e.PartyId, Code = e.Code, PlaceId = p.GeoPlaceId };
+            where e.GeoPlaceId == p.PlaceId && !e.IsClosed && (p.Since == null || e.PlacedAt == null || e.PlacedAt < p.Since)
+            select new AffectedRow { SuccessionId = p.SuccessionId, OwnerId = e.Id, PartyId = e.PartyId, Code = e.Code, PlaceId = p.PlaceId };
         var locations =
             from p in changing
             from l in dbContext.Locations
-            where l.GeoPlaceId == p.GeoPlaceId && (p.AppliedAt == null || l.CreatedAt < p.AppliedAt)
-            select new AffectedRow { SuccessionId = p.SuccessionId, OwnerId = l.Id, PartyId = null, Code = l.Code, PlaceId = p.GeoPlaceId };
+            where l.GeoPlaceId == p.PlaceId && (p.Since == null || l.CreatedAt < p.Since)
+            select new AffectedRow { SuccessionId = p.SuccessionId, OwnerId = l.Id, PartyId = null, Code = l.Code, PlaceId = p.PlaceId };
         return sites.Concat(locations);
     }
+
+    /// <summary>Los lugares que ceden o dejan de existir. <c>Since</c>, desde cuándo una dirección nueva ya no cuenta; nulo, cuentan todas.</summary>
+    private IQueryable<ChangingPlace> Changing() => dbContext.SuccessionParticipants.AsNoTracking()
+        .Where(p => p.RoleId == Predecessor && p.Succession.StatusId != Rejected && !(p.Succession.TypeId == Merge && p.ContinuesAfter == true))
+        .Select(p => new ChangingPlace { SuccessionId = p.SuccessionId, PlaceId = p.GeoPlaceId, Since = p.ContinuesAfter == false ? null : p.AppliedAt });
 
     private IQueryable<ReviewedRow> Reviewed(Guid successionId, AddressReviewStatus? status)
     {
@@ -188,6 +194,15 @@ internal sealed class SuccessionReadStore(MdmDbContext dbContext, BusinessClock 
         FailedAt = row.FailedAt,
         FailureReason = row.FailureReason,
     };
+
+    private sealed class ChangingPlace
+    {
+        public required Guid SuccessionId { get; init; }
+
+        public required Guid PlaceId { get; init; }
+
+        public required DateTimeOffset? Since { get; init; }
+    }
 
     private sealed class AffectedRow
     {

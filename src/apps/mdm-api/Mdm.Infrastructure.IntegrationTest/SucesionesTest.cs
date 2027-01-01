@@ -110,6 +110,23 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
     }
 
+    [Fact]
+    public async Task Una_sede_guardada_justo_despues_de_que_su_lugar_dejara_de_existir_si_esta_afectada()
+    {
+        RequireSqlServer();
+        var (ending, absorbing) = (await PlaceAsync("240202"), await PlaceAsync("240203"));
+        var id = await ApproveAsync(await ProposeAsync(SuccessionType.Merge, Ends(ending), Continues(absorbing)));
+        await ApplyAllAsync();
+
+        // Se validó cuando el lugar aún estaba activo y se guarda cuando ya no lo está.
+        var late = await OpenSiteAsync("76800004", ending);
+
+        (await AffectedAsync(id)).Should().Equal(late);
+        await using var context = Fixture.CreateContext(Tenant);
+        (await context.Establishments.Where(e => e.Id == late).Select(e => e.PlacedAt).SingleAsync()).Should().NotBeNull();
+        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+    }
+
     private async Task<IEnumerable<Guid>> AffectedAsync(Guid succession)
     {
         await using var context = Fixture.CreateContext(Tenant);

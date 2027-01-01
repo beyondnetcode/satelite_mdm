@@ -166,9 +166,15 @@ Desde esta versión, los mensajes de un flujo que `mdm-api` no conoce quedan pen
 
 ### Estados UNECE que faltaban
 
-La migración `EstadosUneceQueFaltaban` ([D-123](../../../DECISIONS.md#decisiones-locales)) admite puertos con estado `RR`, `QQ` o `UR`, o sin estado. Cambia dos restricciones y ningún dato. La versión anterior de `mdm-api` funciona con ella puesta, pero no sabe leer esos puertos: **no importes UN/LOCODE hasta que no quede ninguna réplica vieja.** Los puertos que ya estaban cambian de estado con la importación siguiente. El mismo archivo no se admite dos veces ([G-815](../../../GAPS.md)).
+La migración `EstadosUneceQueFaltaban` ([D-123](../../../DECISIONS.md#decisiones-locales)) admite puertos con estado `RR`, `QQ` o `UR`, o sin estado. Cambia dos restricciones y ningún dato. La versión anterior de `mdm-api` funciona con ella puesta, pero no sabe leer esos puertos. La web anterior tampoco: rechaza la respuesta que traiga `RR`, `QQ` o `UR`. **Antes de importar UN/LOCODE,** en este orden:
 
-**Vuelta atrás.** Mientras no se haya cargado ningún puerto de esos, basta con volver a la versión anterior y, si se quiere, revertir la migración (destino: `FechaDelLugarDeLaSede`). Después ya no: la versión anterior falla al leerlos, y la migración se detiene con el error 51000 porque darles otro estado sería inventar lo que dice UNECE. Las salidas son corregir hacia delante, restaurar la copia anterior a la importación o que una persona les dé a mano, con TL-04, uno de los once estados anteriores. Antes de volver, rechaza también los lotes de UN/LOCODE que estén en revisión.
+1. Aplica la migración y despliega `mdm-api`, hasta que no quede ninguna réplica vieja.
+2. Despliega la web nueva.
+3. Pide recargar las pestañas de MDM que estén abiertas: siguen con la web anterior hasta que se recargan.
+
+Los puertos que ya estaban cambian de estado con la importación siguiente. El mismo archivo no se admite dos veces ([G-815](../../../GAPS.md)).
+
+**Vuelta atrás.** Mientras no se haya cargado ningún puerto de esos, basta con volver a la versión anterior de `mdm-api` y de la web y, si se quiere, revertir la migración (destino: `FechaDelLugarDeLaSede`). Después ya no: la versión anterior falla al leerlos, y la migración se detiene con el error 51000 porque darles otro estado sería inventar lo que dice UNECE. Las salidas son corregir hacia delante, restaurar la copia anterior a la importación o que una persona les dé a mano, con TL-04, uno de los once estados anteriores. Antes de volver, rechaza también los lotes de UN/LOCODE que estén en revisión.
 
 ### Fecha del lugar de una sede
 

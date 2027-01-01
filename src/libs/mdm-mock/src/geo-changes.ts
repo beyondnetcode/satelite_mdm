@@ -82,8 +82,9 @@ export interface PostalZoneRecord extends GeoAuditRecord {
 const isResult = (item: ParticipantRecord | ParticipantInput): boolean => item.role === 'Successor' || item.continues === true;
 
 /** Los predecesores, con el instante en que cambiaron; en una fusión, sin el que absorbe. */
+/** Cada lugar que cede o deja de existir y desde cuándo está cambiado. Nulo si aún no lo está, o si dejó de existir: entonces cuentan todas sus direcciones (G-768). */
 function affectedPlaces(record: SuccessionRecord): ReadonlyMap<string, string | null> {
-  return new Map(record.participants.filter((item) => item.role === 'Predecessor' && !(record.type === 'Merge' && item.continues === true)).map((item) => [item.placeId, item.appliedAt]));
+  return new Map(record.participants.filter((item) => item.role === 'Predecessor' && !(record.type === 'Merge' && item.continues === true)).map((item) => [item.placeId, item.continues === false ? null : item.appliedAt]));
 }
 
 type AddressOwner = Pick<AffectedAddress, 'reviewId' | 'ownerType' | 'partyId' | 'establishmentId' | 'locationId' | 'code'>;

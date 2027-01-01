@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -37,7 +38,7 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
 
     private async Task<(JsonElement Body, long Version)> WaitForAsync(string url, params string[] statuses)
     {
-        for (var i = 0; i < 100; i++)
+        for (var waited = Stopwatch.StartNew(); waited.Elapsed < BackgroundPatience;)
         {
             using var response = await SendAsync(Get(url));
             var body = await JsonOf(response);

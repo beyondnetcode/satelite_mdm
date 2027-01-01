@@ -80,6 +80,18 @@ describe('sucesiones', () => {
     await expect(ana.getSuccession(id)).resolves.toMatchObject({ affectedAddressCount: count + 1 });
   });
 
+  it('si el lugar dejó de existir, cuenta también la sede que se guardó después (G-768)', async () => {
+    const kit = setup();
+    const { ana, bruno, store, byCode } = kit;
+    const { id } = await ana.proposeSuccession(merge(kit));
+    await bruno.approveSuccession(id, { reason: null }, 1);
+    const before = (await ana.getSuccession(id)).affectedAddressCount;
+    const site = [...store.parties.values()].flatMap((party) => party.establishments).find((item) => item.address.geoPlaceId === byCode('150103').id && !item.isClosed);
+    if (site === undefined) throw new Error('La semilla debe traer una sede en Ate');
+    site.placedAt = '2027-06-01T00:00:00.000Z';
+    await expect(ana.getSuccession(id)).resolves.toMatchObject({ affectedAddressCount: before });
+  });
+
   it('quien propone no decide, y lo aprobado espera a su fecha', async () => {
     const kit = setup();
     const { ana, bruno, as, byCode } = kit;
