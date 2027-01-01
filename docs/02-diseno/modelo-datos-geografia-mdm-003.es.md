@@ -26,7 +26,7 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 | Campo | Valor |
 | :--- | :--- |
 | Identificador | `MD-MDM-003` |
-| Versión | 0.15.0 |
+| Versión | 0.16.0 |
 | Estado | Borrador |
 | PRD | [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) |
 | Motor | SQL Server ([D-008](../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../GAPS.md)) |
@@ -880,9 +880,9 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.11.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las unidades de negocio y las relaciones entre socios (§5.14), con la migración `UnidadesDeNegocioYRelaciones` ([D-114](../../DECISIONS.md#decisiones-locales)) |
 | 0.12.0 | 2026-12-31 | aarroyo, con Claude Code | Construidos los lugares de llenado de las sedes (§5.15), con la migración `LugaresDeLlenado` ([D-118](../../DECISIONS.md#decisiones-locales)) |
 | 0.13.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las referencias externas de socios y servicios (§5.16), con la migración `ReferenciasExternas` ([D-118](../../DECISIONS.md#decisiones-locales)) |
-| 0.16.0 | 2026-12-31 | aarroyo, con Claude Code | El uso de un servicio gana un identificador para `mdm.service.state` y el outbox lleva también los servicios (§5.13, §5.17), con la migración `EventoDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
-| 0.15.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las asociaciones de los servicios con empresas y unidades de negocio (§5.17), con la migración `AsociacionesDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.14.0 | 2026-12-31 | aarroyo, con Claude Code | Los catálogos tributarios ya se mantienen por la API (§5.11, [D-119](../../DECISIONS.md#decisiones-locales)). Sin migración |
+| 0.15.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las asociaciones de los servicios con empresas y unidades de negocio (§5.17), con la migración `AsociacionesDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
+| 0.16.0 | 2026-12-31 | aarroyo, con Claude Code | El uso de un servicio gana un identificador para `mdm.service.state` y el outbox lleva también los servicios (§5.13, §5.17), con la migración `EventoDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

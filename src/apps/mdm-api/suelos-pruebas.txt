@@ -46,14 +46,15 @@
 # 2027-01-01: Infrastructure.IntegrationTest sube a 139 por los flujos que el despachador no conoce (D-120), con el total medido con Docker.
 # 2027-01-01: Infrastructure.IntegrationTest sube a 140 por el orden de las ubicaciones parecidas (G-811), con el total medido con Docker.
 # 2027-01-01: suben Infrastructure.Test a 137 y Presentation.IntegrationTest a 792 por los flujos del outbox (G-810), con el total medido con Docker.
+# 2027-01-01: D-117, D-119 y D-120 juntas, más la prueba de que las reglas de D-119 y D-120 conviven; el total de las cinco medido con todo junto.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 617
-Mdm.Application.Test 451
+Mdm.Domain.Test 625
+Mdm.Application.Test 463
 Mdm.Infrastructure.Test 137
-Mdm.Infrastructure.IntegrationTest 144
-Mdm.Presentation.IntegrationTest 863
+Mdm.Infrastructure.IntegrationTest 154
+Mdm.Presentation.IntegrationTest 883

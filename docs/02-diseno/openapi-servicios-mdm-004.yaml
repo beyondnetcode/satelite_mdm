@@ -88,7 +88,8 @@ info:
     asociación viaja en mdm.service.state como usages[].assignments[] (también las terminadas, sin nombres; schemaVersion
     sigue en 2), documentado en webhooks y en asyncapi-servicios-mdm-001.yaml. isIntegratedLogisticsService no cambia: SIL
     admite servicios integrales de otras unidades de la misma empresa (decisión del propietario del 2026-11-06, D7.5) con el
-    dato que ya publica. S-25 a S-28 y assignments[] no están construidos en mdm-api (corregido en la 0.21.0; G-741).
+    dato que ya publica. S-25 a S-28 y assignments[] no se construyeron en mdm-api hasta las 0.21.1 y 0.21.2
+    (G-741).
 
     0.11.0 (INCOMPATIBLE; decisión del propietario del 2026-11-04, D-960, organizacion_arch#ADR-0267 D8 enmienda 1.2.0 en curso):
     el paquete de servicio se sustituye por un booleano. El servicio gana isIntegratedLogisticsService (boolean): opcional en

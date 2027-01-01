@@ -144,6 +144,35 @@ public sealed class UsageAssignmentE2ETest(MdmApiFixture fixture) : PartyLinksTe
             Add(seeded, 3, new { partyId = seeded.Company.Id, businessUnitCode = "RETIRED_UNIT" }), HttpStatusCode.Conflict, "service.usage_assignment.business_unit_inactive");
     }
 
+    /// <summary>D-119 con D-120: desactivar el código de un servicio impide elegirlo otra vez, no asociarlo ni terminar lo asociado.</summary>
+    [Fact]
+    public async Task Con_el_codigo_tributario_desactivado_se_asocia_y_se_termina_pero_no_se_elige_de_nuevo()
+    {
+        RequireApi();
+        const string Code = "EC-78";
+        const string Affectations = "/api/v1/catalogs/tax-affectation-types";
+        var seeded = await SeedAsync("D");
+        object Treatment(string from, string? to = null) => new { countryCode = "EC", taxAffectationTypeCode = Code, validFrom = from, validTo = to };
+        Call Treat(long version, object body) => new(HttpMethod.Post, seeded.Service + "/usages/SALE/tax-treatments") { Body = body, IfMatch = Quote(version) };
+        await CreatedAsync(new Call(HttpMethod.Post, Affectations) { Body = new { code = Code, countryCode = "EC", officialCode = "78", name = "Afecto", active = true }, Token = InternalToken });
+        await CreatedAsync(Treat(3, Treatment("2026-01-01", "2026-06-30")));
+        await WrittenAsync(new Call(HttpMethod.Post, $"{Affectations}/EC/{Code}/deactivate") { IfMatch = Quote(1), Token = InternalToken });
+
+        await RejectedAsync(Treat(4, Treatment("2026-07-01")), HttpStatusCode.Conflict, "service.tax_treatment.affectation_inactive");
+        var id = (await CreatedAsync(Add(seeded, 4))).GetProperty("id").GetGuid();
+        await RejectedAsync(Treat(5, Treatment("2026-07-01")), HttpStatusCode.Conflict, "service.tax_treatment.affectation_inactive");
+        (await WrittenAsync(End(seeded, id, (5, null)))).Should().Be(6);
+
+        // El evento del último cambio lleva lo de las dos: el tratamiento que se conserva y la asociación terminada.
+        using var scope = Fixture.Factory.Services.CreateScope();
+        var key = seeded.Service[(Services.Length + 1)..];
+        var payload = await scope.ServiceProvider.GetRequiredService<MdmDbContext>().OutboxMessages.IgnoreQueryFilters()
+            .Where(m => m.Key == key).OrderByDescending(m => m.Position).Select(m => m.Payload).FirstAsync(Ct);
+        var usage = JsonDocument.Parse(payload!).RootElement.GetProperty("usages")[0];
+        usage.GetProperty("taxTreatments").EnumerateArray().Select(t => Text(t, "taxAffectationTypeCode")).Should().BeEquivalentTo(Code, "PE-10");
+        usage.GetProperty("assignments").EnumerateArray().Select(a => Text(a, "status")).Should().Equal("Ended");
+    }
+
     [Fact]
     public async Task Las_lecturas_rechazan_lo_ilegible_y_otro_tenant_no_ve_nada()
     {
