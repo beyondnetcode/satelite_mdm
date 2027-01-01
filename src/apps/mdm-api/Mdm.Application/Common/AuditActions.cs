@@ -34,6 +34,10 @@ public static class AuditActions
     public const string ExternalSystemChanged = "external_system.changed";
     public const string ExternalSystemActivated = "external_system.activated";
     public const string ExternalSystemDeactivated = "external_system.deactivated";
+    public const string CurrencyRegistered = "currency.registered";
+    public const string CurrencyChanged = "currency.changed";
+    public const string CurrencyActivated = "currency.activated";
+    public const string CurrencyDeactivated = "currency.deactivated";
     public const string EstablishmentClosed = "establishment.closed";
     public const string GeoImportUploaded = "geo.import.uploaded";
     public const string GeoImportDecided = "geo.import.decided";

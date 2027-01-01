@@ -9,6 +9,7 @@ using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
+using Mdm.Domain.Regional;
 
 namespace Mdm.Presentation.Http;
 
@@ -23,7 +24,7 @@ internal static class EnglishProblemTexts
 
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
-            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems())
+            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
     public static bool Contains(string error) => Texts.ContainsKey(error);
@@ -194,6 +195,16 @@ internal static class EnglishProblemTexts
         (LocationErrors.AlreadyInactive, "The location is already deactivated", "The location is already in the deactivated state."),
         (LocationErrors.IdentifierDuplicate, "The identifier is already registered", "Another location of the tenant has it on those dates."),
         (LocationErrors.IdentifierAlreadyEnded, "The identifier has already ended", "The identifier already has an end date."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Currencies() =>
+    [
+        (CurrencyErrors.NotFound, NotFoundTitle, "No currency in the catalog has that code."),
+        (CurrencyErrors.CodeNotUnique, CodeInUse, "Another currency, even a deactivated one, uses that code."),
+        (CurrencyErrors.NumericCodeNotUnique, "The numeric code is already in use", "Another currency, even a deactivated one, uses that numeric code."),
+        (CurrencyErrors.InUse, "The currency is in use", "Remove it first from the regional settings of the countries that have it."),
+        (CurrencyErrors.AlreadyActive, "The currency is already active", "The currency is not deactivated."),
+        (CurrencyErrors.AlreadyInactive, "The currency is already deactivated", "The currency is already in the deactivated state."),
     ];
 
     private static (string Error, string Title, string Detail)[] ExternalSystems() =>

@@ -57,9 +57,38 @@ describe('Configuración regional por país y monedas (API-MDM-006)', () => {
     expect(await codeOf(gateway.saveCountrySettings('MX', MEXICO, null))).toBe('precondition.failed');
   });
 
+  it('una moneda se registra, se corrige, se desactiva y se reactiva', async () => {
+    const gateway = approver();
+    const pound = { numericCode: '826', name: ' Libra ', minorUnits: 2 };
+    expect(await gateway.registerCurrency({ code: 'GBP', ...pound })).toEqual({ code: 'GBP', version: 1 });
+    await gateway.changeCurrency('GBP', { ...pound, name: 'Libra esterlina' }, 1);
+    await gateway.deactivateCurrency('GBP', 2);
+    expect(await codeOf(gateway.saveCountrySettings('MX', { ...MEXICO, currencyCodes: ['GBP'] }, null))).toBe('validation.failed');
+    expect(await codeOf(gateway.deactivateCurrency('GBP', 3))).toBe('currency.already_inactive');
+    await gateway.activateCurrency('GBP', 3);
+    expect(await codeOf(gateway.activateCurrency('GBP', 4))).toBe('currency.already_active');
+    const { items } = await gateway.listCurrencies({ includeInactive: false });
+    expect(items.find((item) => item.code === 'GBP')).toEqual({ code: 'GBP', numericCode: '826', name: 'Libra esterlina', minorUnits: 2, isActive: true, version: 4 });
+  });
+
+  it('cada error de una moneda, en el orden de la API', async () => {
+    const gateway = approver();
+    const pound = { code: 'GBP', numericCode: '826', name: 'Libra', minorUnits: 2 };
+    for (const broken of [{ code: 'gbp' }, { numericCode: '82' }, { name: ' ' }, { name: 'x'.repeat(201) }, { minorUnits: 5 }]) {
+      expect(await codeOf(gateway.registerCurrency({ ...pound, ...broken }))).toBe('validation.failed');
+    }
+    expect(await codeOf(gateway.registerCurrency({ ...pound, code: 'PAB' }))).toBe('currency.code_not_unique');
+    expect(await codeOf(gateway.registerCurrency({ ...pound, numericCode: '604' }))).toBe('currency.numeric_code_not_unique');
+    expect(await codeOf(gateway.changeCurrency('GBP', pound, 1))).toBe('common.not_found');
+    expect(await codeOf(gateway.changeCurrency('JPY', { ...pound, numericCode: '604' }, 9))).toBe('precondition.failed');
+    expect(await codeOf(gateway.changeCurrency('JPY', { ...pound, numericCode: '604' }, 1))).toBe('currency.numeric_code_not_unique');
+    expect(await codeOf(gateway.deactivateCurrency('PEN', 1))).toBe('currency.in_use');
+  });
+
   it('tiene su propio permiso: ni quien consulta ni quien aprueba en Geografía la cambian', async () => {
     for (const role of ['CONSULTOR', 'RESPONSABLE_GEOGRAFIA'] as const) {
       expect(await codeOf(new MockMdmGateway({ latencyMs: 0, role }).saveCountrySettings('PE', MEXICO, 1))).toBe('auth.forbidden');
+      expect(await codeOf(new MockMdmGateway({ latencyMs: 0, role }).deactivateCurrency('JPY', 1))).toBe('auth.forbidden');
     }
   });
 });

@@ -84,6 +84,7 @@ public static class DependencyInjection
         services.AddScoped<IPostalZoneReadStore, PostalZoneReadStore>();
         services.AddScoped<IAddressReadStore, AddressReadStore>();
         services.AddScoped<ICountrySettingsRepository, CountrySettingsRepository>();
+        services.AddScoped<ICurrencyRepository, CurrencyRepository>();
         services.AddScoped<IPartyRepository, PartyRepository>();
         services.AddScoped<IPartyReadStore, PartyReadStore>();
         services.AddScoped<ITenantCompanyRepository, TenantCompanyRepository>();

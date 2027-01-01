@@ -29,6 +29,10 @@ public sealed class DuplicateKeyConflictException : Exception
     /// <summary>Un país tiene una sola configuración regional: dos primeras declaraciones a la vez chocan aquí.</summary>
     public const string CountrySettings = "PK_CountrySettings";
 
+    /// <summary>Clave alternativa: la referencian los países.</summary>
+    public const string CurrencyCode = "AK_Currencies_Code";
+    public const string CurrencyNumericCode = "UX_Currencies_NumericCode";
+
     /// <summary>Dos cambios a la vez que añaden la misma moneda o la misma zona al país.</summary>
     public const string CountrySettingsCurrency = "PK_CountrySettingsCurrencies";
     public const string CountrySettingsTimeZone = "PK_CountrySettingsTimeZones";

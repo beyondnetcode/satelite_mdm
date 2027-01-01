@@ -6,7 +6,7 @@ namespace Mdm.Domain.Regional;
 /// </summary>
 public interface ICountrySettingsRepository
 {
-    /// <summary>¿Están todas esas monedas en el catálogo, activas o no?</summary>
+    /// <summary>¿Están todas esas monedas en el catálogo y activas?</summary>
     Task<bool> CurrenciesExistAsync(IReadOnlyList<string> codes, CancellationToken cancellationToken = default);
 
     Task<CountrySettings?> GetAsync(CountryCode countryCode, CancellationToken cancellationToken = default);

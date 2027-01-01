@@ -44,6 +44,24 @@ export interface Currency {
   readonly version: number;
 }
 
+export const CURRENCY_NUMERIC_CODE_PATTERN = /^[0-9]{3}$/;
+export const CURRENCY_NAME_MAX = 200;
+/** Decimales que puede tener una moneda. */
+export const CURRENCY_MINOR_UNITS = [0, 1, 2, 3, 4] as const;
+
+/** RS-06: lo que se corrige de una moneda. El código no cambia. */
+export type CurrencyInput = Pick<Currency, 'numericCode' | 'name' | 'minorUnits'>;
+
+/** RS-05. */
+export interface RegisterCurrencyRequest extends CurrencyInput {
+  readonly code: string;
+}
+
+export interface RegisteredCurrency {
+  readonly code: string;
+  readonly version: number;
+}
+
 export interface CurrencyList {
   readonly items: readonly Currency[];
 }
@@ -88,12 +106,14 @@ const currencyCode = text({ pattern: CURRENCY_CODE_PATTERN });
 
 export const parseCurrency: Parser<Currency> = object<Currency>({
   code: currencyCode,
-  numericCode: text({ pattern: /^\d{3}$/ }),
-  name: text({ min: 1, max: 200 }),
+  numericCode: text({ pattern: CURRENCY_NUMERIC_CODE_PATTERN }),
+  name: text({ min: 1, max: CURRENCY_NAME_MAX }),
   minorUnits: integer(0, 4),
   isActive: boolean,
   version,
 });
+
+export const parseRegisteredCurrency: Parser<RegisteredCurrency> = object<RegisteredCurrency>({ code: currencyCode, version });
 
 export const parseCurrencyList: Parser<CurrencyList> = object<CurrencyList>({ items: array(parseCurrency) });
 

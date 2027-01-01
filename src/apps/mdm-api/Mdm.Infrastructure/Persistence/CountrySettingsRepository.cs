@@ -16,7 +16,7 @@ internal sealed class CountrySettingsRepository(MdmDbContext dbContext) : ICount
     {
         ArgumentNullException.ThrowIfNull(codes);
         var found = await dbContext.Currencies.AsNoTracking()
-            .CountAsync(c => codes.Contains(c.Code), cancellationToken)
+            .CountAsync(c => c.IsActive && codes.Contains(c.Code), cancellationToken)
             .ConfigureAwait(false);
         return found == codes.Count;
     }

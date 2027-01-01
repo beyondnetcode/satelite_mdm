@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — configuración regional por país y monedas (Regional)
-  version: 0.1.1
+  version: 0.2.0
   summary: Contrato API-MDM-006 de mdm-api para la moneda, la hora, el formato y las medidas que se proponen en cada país.
   description: |
     Documento máquina del contrato `API-MDM-006` (Borrador). Construido en mdm-api. El modelo de datos está en `MD-MDM-003` §5.10.
@@ -13,9 +13,10 @@ info:
     Tampoco es lo que eligió un tenant: eso lo guarda ssm-api (`GET /api/ssm/v1/me/region`, D-062 de satelite_ssm). Aquí van los valores
     que se le proponen.
 
-    Son datos de la plataforma, iguales para todos los tenants (D-069): los lee cualquier tenant con `regional.read`; RS-03 exige
-    `regional.approve` y además que el portador sea del tenant interno; un tenant cliente recibe 403.
+    Son datos de la plataforma, iguales para todos los tenants (D-069): los lee cualquier tenant con `regional.read`; RS-03 y RS-05 a RS-08
+    exigen `regional.approve` y además que el portador sea del tenant interno; un tenant cliente recibe 403.
 
+    0.2.0 (2026-12-31, D-108): RS-05 a RS-08 mantienen el catálogo de monedas. RS-03 solo admite monedas activas.
     0.1.1 (2026-12-31, D-101): declara la licencia, como los demás contratos. El servidor no cambia.
     0.1.0 (2026-12-23): RS-01 a RS-04. RS-03 sustituye a CO-07 y RS-04 a CU-01 de API-MDM-003, que dejan de existir desde su 0.15.0.
   license:
@@ -81,7 +82,8 @@ paths:
       summary: RS-03 Declara o cambia la configuración regional de un país (A)
       description: |
         If-None-Match * declara (201); If-Match cambia (204). Sin ninguna → 428 precondition.required; con las dos, o con un If-None-Match
-        distinto de *, 400. 412 precondition.failed si la versión no es la vigente o ya estaba declarada. 400 validation.failed con
+        distinto de *, 400. 412 precondition.failed si la versión no es la vigente o ya estaba declarada. Las monedas han de estar activas
+        en el catálogo (RS-04). 400 validation.failed con
         validation.unknown_currency, validation.unknown_time_zone o validation.unknown_locale en errors.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -136,6 +138,122 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+    post:
+      tags: [RegionalSettings]
+      operationId: registerCurrency
+      summary: RS-05 Registra una moneda (A)
+      description: |
+        Nace activa. MDM comprueba la forma y que no se repita; que ISO 4217 asigne esos códigos lo responde quien la registra. Los códigos
+        de una moneda desactivada no se reutilizan: 409 currency.code_not_unique o currency.numeric_code_not_unique. No hay lectura de una
+        sola moneda: Location la identifica y la lista (RS-04) da su versión.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterCurrencyInput' }
+      responses:
+        '201':
+          description: Registrada.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+            Location: { schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisteredCurrency' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /catalogs/currencies/{code}:
+    parameters:
+      - $ref: '#/components/parameters/CurrencyCodePath'
+      - $ref: '#/components/parameters/IfMatchRequired'
+    put:
+      tags: [RegionalSettings]
+      operationId: changeCurrency
+      summary: RS-06 Cambia el nombre, el código numérico y los decimales de una moneda (A)
+      description: |
+        Vale también con la moneda desactivada. El código no cambia. 404 common.not_found (errorCode currency.not_found) si no está en el
+        catálogo; 409 currency.numeric_code_not_unique si otra tiene ese número.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CurrencyInput' }
+      responses:
+        '204':
+          description: Cambiada.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /catalogs/currencies/{code}/deactivate:
+    parameters:
+      - $ref: '#/components/parameters/CurrencyCodePath'
+      - $ref: '#/components/parameters/IfMatchRequired'
+    post:
+      tags: [RegionalSettings]
+      operationId: deactivateCurrency
+      summary: RS-07 Desactiva una moneda (A)
+      description: |
+        Deja de ofrecerse; no se borra. 409 currency.in_use mientras un país la tenga en su configuración regional y currency.already_inactive
+        si ya lo estaba.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '204':
+          description: Hecho.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+
+  /catalogs/currencies/{code}/activate:
+    parameters:
+      - $ref: '#/components/parameters/CurrencyCodePath'
+      - $ref: '#/components/parameters/IfMatchRequired'
+    post:
+      tags: [RegionalSettings]
+      operationId: activateCurrency
+      summary: RS-08 Reactiva una moneda (A)
+      description: |
+        409 currency.already_active si no estaba desactivada.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReasonInput' }
+      responses:
+        '204':
+          description: Hecho.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '412': { $ref: '#/components/responses/Problem' }
+        '428': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
 
 components:
   securitySchemes:
@@ -157,6 +275,17 @@ components:
       in: path
       required: true
       schema: { $ref: '#/components/schemas/CountryCode' }
+    CurrencyCodePath:
+      name: code
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Z]{3}$' }
+    IfMatchRequired:
+      name: If-Match
+      in: header
+      required: true
+      description: Versión de la moneda, la de RS-04, entre comillas. Sin ella, 428 precondition.required.
+      schema: { type: string, pattern: '^"[1-9][0-9]*"$' }
     IfMatch:
       name: If-Match
       in: header
@@ -252,6 +381,32 @@ components:
         minorUnits: { type: integer, minimum: 0, maximum: 4, description: Decimales de la moneda. }
         isActive: { type: boolean }
         version: { $ref: '#/components/schemas/Version' }
+    CurrencyInput:
+      type: object
+      required: [numericCode, name, minorUnits]
+      properties:
+        numericCode: { type: string, pattern: '^[0-9]{3}$', description: ISO 4217 numérico; no se repite. }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        minorUnits: { type: integer, minimum: 0, maximum: 4, description: Decimales de la moneda. }
+      example: { numericCode: '978', name: Euro, minorUnits: 2 }
+    RegisterCurrencyInput:
+      allOf:
+        - $ref: '#/components/schemas/CurrencyInput'
+        - type: object
+          required: [code]
+          properties:
+            code: { type: string, pattern: '^[A-Z]{3}$', description: ISO 4217 alfabético; no cambia. }
+      example: { code: MXN, numericCode: '484', name: Peso mexicano, minorUnits: 2 }
+    RegisteredCurrency:
+      type: object
+      required: [code, version]
+      properties:
+        code: { type: string, pattern: '^[A-Z]{3}$' }
+        version: { $ref: '#/components/schemas/Version' }
+    ReasonInput:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 500 }
     CurrencyList:
       type: object
       required: [items]

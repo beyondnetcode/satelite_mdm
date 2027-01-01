@@ -604,6 +604,22 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(new Headers(calls[1]?.init.headers).get('If-Match')).toBe('"1"');
   });
 
+  it('RS-05 a RS-08: la moneda por su código, y con If-Match todo menos el alta', async () => {
+    const { calls, gateway } = harness(({ init }) => (init.method === 'POST' && init.body !== undefined ? json({ code: 'GBP', version: 1 }, { status: 201 }) : noContent('"4"')));
+    const input = { numericCode: '826', name: 'Libra', minorUnits: 2 };
+    expect(await gateway.registerCurrency({ code: 'GBP', ...input })).toEqual({ code: 'GBP', version: 1 });
+    expect(await gateway.changeCurrency('GBP', input, 3)).toEqual({ version: 4 });
+    await gateway.deactivateCurrency('GBP', 3);
+    await gateway.activateCurrency('GBP', 3);
+    expect(calls.map((call) => `${String(call.init.method)} ${call.url}`)).toEqual([
+      'POST /api/mdm/catalogs/currencies',
+      'PUT /api/mdm/catalogs/currencies/GBP',
+      'POST /api/mdm/catalogs/currencies/GBP/deactivate',
+      'POST /api/mdm/catalogs/currencies/GBP/activate',
+    ]);
+    expect(calls.map((call) => new Headers(call.init.headers).get('If-Match'))).toEqual([null, '"3"', '"3"', '"3"']);
+  });
+
   it('CO-04, SC-02 a SC-06 y SL-02 a SL-04: rutas por código codificado, If-Match en lo que cambia y sin nulos en el cuerpo', async () => {
     const { calls, gateway } = harness((call) => (call.init.method === 'POST' && !call.url.includes('activate') ? json({ id: '90000000-0000-4000-8000-000000000001', version: 1 }, { status: 201 }) : noContent('"4"')));
     const input = { name: 'Ubigeo INEI', authority: 'INEI', countryCode: null, appliesTo: ['AdministrativeDivision'] as const, valuePattern: '^[0-9]{6}$', maxLength: 6, prefixRule: 'ParentValue' as const, isCanonical: true, defaultSourceCode: 'INEI' };

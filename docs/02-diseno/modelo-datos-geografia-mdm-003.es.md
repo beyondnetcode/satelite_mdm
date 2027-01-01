@@ -548,7 +548,7 @@ Es otro contexto, con su propio esquema ([D-070](../../DECISIONS.md#decisiones-l
 | | `Code` · `NumericCode` | `char(3)` BIN2 | No | ISO 4217, cada uno único. `Code` es la clave alterna `AK_Currencies_Code`, a la que apunta la configuración regional |
 | | `Name` | `nvarchar(200)` CI_AS | No | — |
 | | `MinorUnits` | `tinyint` | No | Decimales, 0 a 4 (`CK_Currencies_MinorUnits`) |
-| | `IsActive` · `Version` | `bit` · `bigint` | No | Una moneda inactiva no se ofrece, pero un país puede conservarla |
+| | `IsActive` · `Version` | `bit` · `bigint` | No | Una moneda inactiva no se ofrece ni se le puede dar a un país, y la que usa un país no se desactiva ([D-108](../../DECISIONS.md#decisiones-locales)) |
 | `CountrySettings` | `CountryCode` | `char(2)` BIN2 | No | PK: como mucho una por país. ISO 3166-1 alfa-2 |
 | | `FormatLocale` | `varchar(35)` | No | Etiqueta BCP 47; la forma la comprueba el dominio |
 | | `MeasurementSystemId` | `tinyint` | No | 1 `metric`, 2 `imperial` (`CK_CountrySettings_MeasurementSystemId`) |

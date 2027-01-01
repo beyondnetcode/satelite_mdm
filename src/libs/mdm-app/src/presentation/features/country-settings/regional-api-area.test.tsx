@@ -33,7 +33,8 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   const url = new URL(input instanceof Request ? input.url : String(input), 'http://suite.localhost');
   const method = init?.method ?? 'GET';
   sent.push({ method, path: url.pathname, headers: new Headers(init?.headers), body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
-  if (method === 'PUT') return Promise.resolve(new Response(null, { status: 204, headers: { ETag: '"2"' } }));
+  if (method === 'POST' && !url.pathname.endsWith('activate')) return Promise.resolve(new Response(JSON.stringify({ code: 'GBP', version: 1 }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+  if (method !== 'GET') return Promise.resolve(new Response(null, { status: 204, headers: { ETag: '"2"' } }));
   const body = SERVED[url.pathname];
   return Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status: body === undefined ? 404 : 200, headers: { 'Content-Type': 'application/json' } }));
 }
@@ -84,6 +85,33 @@ describe('lo regional de cada país con mdm-api', () => {
     renderMdm({ partyApi: true, path: PATH, role: OWNER });
     expect(await screen.findByRole('cell', { name: 'España' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Agregar país' })).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('«Monedas» da de alta en la API y desactiva con la versión leída', async () => {
+    const { user } = renderMdm({ partyApi: true, tenantType: 'INTERNAL', path: '/mdm/currencies', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Nueva moneda' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Nueva moneda' });
+    await user.type(within(sheet).getByRole('textbox', { name: /^Código(?! num)/ }), 'gbp');
+    await user.type(within(sheet).getByRole('textbox', { name: /^Nombre/ }), 'Libra');
+    await user.type(within(sheet).getByRole('textbox', { name: /^Código numérico/ }), '826');
+    await user.selectOptions(within(sheet).getByRole('combobox', { name: /^Decimales/ }), '2');
+    await user.click(within(sheet).getByRole('button', { name: 'Crear' }));
+    expect(await screen.findByText('Moneda GBP creada.')).toBeInTheDocument();
+    expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ path: CURRENCIES, body: { code: 'GBP', numericCode: '826', name: 'Libra', minorUnits: 2 } });
+
+    await user.click(await screen.findByRole('button', { name: 'Más acciones de la moneda Euro' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Desactivar' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '¿Desactivar la moneda Euro?' })).getByRole('button', { name: 'Desactivar' }));
+    expect(await screen.findByText('Moneda Euro desactivada.')).toBeInTheDocument();
+    const off = sent.find(({ path }) => path === `${CURRENCIES}/EUR/deactivate`);
+    expect(off?.headers.get('If-Match')).toBe('"1"');
+  });
+
+  it('un tenant cliente ve las monedas, pero no las cambia', async () => {
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/currencies', role: OWNER });
+    expect(await screen.findByText('Dólar estadounidense')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Más acciones/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nueva moneda' })).toHaveAccessibleDescription(/las mismas para todas las empresas de la suite/);
   });
 
   it('«Monedas» lista las de la API', async () => {

@@ -166,6 +166,12 @@ export const CONFLICT_CODES = [
   'service.usage_assignment.business_unit_inactive',
   'service.usage_assignment.overlap',
   'service.usage_assignment.already_ended',
+  // Monedas (API-MDM-006, RS-05 a RS-08).
+  'currency.code_not_unique',
+  'currency.numeric_code_not_unique',
+  'currency.in_use',
+  'currency.already_active',
+  'currency.already_inactive',
   // Categorías de servicio y unidades de medida (SC-07 a SC-15, PROPUESTA del 2026-11-04): el patrón de los catálogos
   // administrables (alta en `Inactive`, código inmutable, activar y desactivar).
   'service_category.code_not_unique',
