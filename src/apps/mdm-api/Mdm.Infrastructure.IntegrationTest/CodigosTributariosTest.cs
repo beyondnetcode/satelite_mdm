@@ -153,12 +153,27 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
         await act.Should().ThrowAsync<ConcurrencyConflictException>();
     }
 
+    /// <summary>Como lo toma cada petición: el de los lugares lo suelta su repositorio al liberarse.</summary>
+    private static async Task<IAsyncDisposable> HoldAsync(MdmDbContext context, string name, CancellationToken ct)
+    {
+        if (name != SessionLock.PlaceTree)
+        {
+            return await new ServiceRepository(context).HoldTaxCatalogsAsync(ct);
+        }
+
+        var places = new GeoPlaceRepository(context);
+        await places.LockTreeAsync(ct);
+        return places;
+    }
+
     /// <summary>
     /// Un cliente que se va puede cancelar cuando el motor ya concedió el turno. Las conexiones siguen abiertas, como en el pool: si una se
-    /// quedara con él, ninguna escritura de servicios pasaría.
+    /// quedara con él, ninguna escritura de servicios, o de lugares (D-117), pasaría.
     /// </summary>
-    [Fact]
-    public async Task Cancelar_la_espera_no_deja_el_turno_tomado()
+    [Theory]
+    [InlineData(SessionLock.TaxCatalogs)]
+    [InlineData(SessionLock.PlaceTree)]
+    public async Task Cancelar_la_espera_no_deja_el_turno_tomado(string name)
     {
         RequireSqlServer();
         var contexts = new List<MdmDbContext>();
@@ -170,7 +185,7 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
                 contexts.Add(context);
                 await context.Database.OpenConnectionAsync(Ct);
                 using var leaving = new CancellationTokenSource();
-                var turn = new ServiceRepository(context).HoldTaxCatalogsAsync(leaving.Token);
+                var turn = HoldAsync(context, name, leaving.Token);
                 // Cada una cancela un poco más tarde, de antes a después de la respuesta: Task.Delay no baja del milisegundo.
                 var started = Stopwatch.GetTimestamp();
                 SpinWait.SpinUntil(() => Stopwatch.GetElapsedTime(started) >= TimeSpan.FromMicroseconds(i * 20));
@@ -186,7 +201,7 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
             }
 
             await using var admin = Fixture.CreateContext();
-            var free = await SessionLock.TryAcquireAsync(admin, SessionLock.TaxCatalogs, Ct);
+            var free = await SessionLock.TryAcquireAsync(admin, name, Ct);
             free.Should().NotBeNull("ninguna petición cancelada puede quedarse con el turno");
             await free!.DisposeAsync();
         }
