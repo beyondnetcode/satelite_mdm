@@ -181,3 +181,23 @@ internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<Unit
             .HasConstraintName("FK_UnitOfMeasureTaxCodes_UnitId");
     }
 }
+
+/// <summary>Esquema físico de <c>mdm.ServiceCategories</c> (SC-01 de API-MDM-004, D-110).</summary>
+internal sealed class ServiceCategoryConfiguration : IEntityTypeConfiguration<ServiceCategoryRecord>
+{
+    public void Configure(EntityTypeBuilder<ServiceCategoryRecord> builder)
+    {
+        builder.ToTable("ServiceCategories", MdmDbContext.Schema, table => table.HasCheckConstraint("CK_ServiceCategories_Version", "[Version] >= 1"));
+        builder.HasKey(x => x.Id).HasName("PK_ServiceCategories");
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        builder.Property(x => x.Code).HasMaxLength(50).UseCollation(MdmDbContext.Collation).IsRequired();
+        builder.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UX_ServiceCategories_Code");
+        builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
+        builder.Property(x => x.Description).HasMaxLength(500);
+        builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
+        builder.Property(x => x.CreatedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.CreatedBy).HasMaxLength(AuditColumns.ActorLength);
+        builder.Property(x => x.UpdatedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.UpdatedBy).HasMaxLength(AuditColumns.ActorLength);
+    }
+}

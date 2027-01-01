@@ -32,7 +32,7 @@ public sealed class AuthorizationScopeSettings
 
     public string ServicesRead { get; set; } = string.Empty;
 
-    /// <summary>Mantener las unidades de medida (D-109). Por omisión, el que UMS ya emite para «Servicios».</summary>
+    /// <summary>Mantener las unidades de medida (D-109) y las categorías de servicio (D-110). Por omisión, el que UMS ya emite para «Servicios».</summary>
     public string ServiceCatalogAdmin { get; set; } = string.Empty;
 
     /// <summary>Por omisión, el que UMS ya emite para «Inquilinos».</summary>

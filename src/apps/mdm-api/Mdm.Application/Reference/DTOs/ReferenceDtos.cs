@@ -67,3 +67,6 @@ public sealed record UnitOfMeasureDto(
     string? ReferenceUnEce20Code,
     decimal? Factor,
     AuditDto Audit);
+
+/// <summary>Una categoría de servicio (SC-01 y SC-06 de API-MDM-004).</summary>
+public sealed record ServiceCategoryDto(string Code, string Name, string? Description, bool IsActive, long Version, AuditDto Audit);

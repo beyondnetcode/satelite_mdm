@@ -4,7 +4,7 @@ import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
 /**
- * «Configuración regional», «Monedas» y «Unidades de medida» con `mdm-api` detrás (G-732, D-102, D-109): hablan solo con la API, y solo el tenant interno cambia lo
+ * «Configuración regional», «Monedas», «Unidades de medida» y «Categorías de servicio» con `mdm-api` detrás (G-732, D-102, D-109, D-110): hablan solo con la API, y solo el tenant interno cambia lo
  * que es común a todos (D-069). Las respuestas son las que dio la API de verdad en su prueba de extremo a extremo.
  */
 
@@ -14,6 +14,10 @@ const UNITS = '/api/mdm/catalogs/units-of-measure';
 const POUND = {
   code: 'POUND', name: 'Libra', description: null, isActive: true, version: 3, unEce20Code: 'LBR', taxCodes: [{ countryCode: 'PE', code: 'LBR' }],
   dimension: 'mass', measurementSystem: 'imperial', conversion: { referenceUnEce20Code: 'KGM', factor: '0.45359237' }, createdAt: null, createdBy: null, updatedAt: null, updatedBy: null,
+};
+const CATEGORIES = '/api/mdm/catalogs/service-categories';
+const CUSTOMS = {
+  code: 'CUSTOMS', name: 'Aduanas de la API', description: null, isActive: true, version: 2, createdAt: null, createdBy: null, updatedAt: null, updatedBy: null,
 };
 const SPAIN = {
   countryCode: 'ES', currencyCodes: ['EUR', 'USD'], timeZones: ['Europe/Madrid'], formatLocale: 'es-ES', measurementSystem: 'metric', weekStart: 1, clockCycle: 'h23', version: 1,
@@ -25,6 +29,8 @@ const SERVED: Readonly<Record<string, unknown>> = {
   [CURRENCIES]: { items: [currency('EUR', '978', 'Euro'), currency('USD', '840', 'Dólar estadounidense')] },
   [UNITS]: { items: [POUND] },
   [`${UNITS}/POUND`]: POUND,
+  [CATEGORIES]: { items: [CUSTOMS] },
+  [`${CATEGORIES}/CUSTOMS`]: CUSTOMS,
 };
 
 interface Sent {
@@ -151,5 +157,27 @@ describe('lo regional de cada país con mdm-api', () => {
     expect(await screen.findByText('Libra')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Más acciones/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nueva unidad' })).toHaveAccessibleDescription(/las mismas para todas las empresas de la suite/);
+  });
+
+  it('«Categorías de servicio» muestra las de la API, sin las de ejemplo, y corrige con la versión leída', async () => {
+    const { user } = renderMdm({ partyApi: true, tenantType: 'INTERNAL', path: '/mdm/service-categories', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'CUSTOMS' }));
+    expect(screen.queryByText('Transporte')).not.toBeInTheDocument();
+    const sheet = await screen.findByRole('dialog', { name: /Aduanas de la API/ });
+    const name = within(sheet).getByRole('textbox', { name: /^Nombre/ });
+    await user.clear(name);
+    await user.type(name, 'Aduanas');
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent.some(({ method }) => method === 'PUT')).toBe(true));
+    const put = sent.find(({ method }) => method === 'PUT');
+    expect(put).toMatchObject({ path: `${CATEGORIES}/CUSTOMS`, body: { code: 'CUSTOMS', name: 'Aduanas' } });
+    expect(put?.headers.get('If-Match')).toBe('"2"');
+  });
+
+  it('un tenant cliente ve las categorías, pero no las cambia, y se le dice por qué', async () => {
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/service-categories', role: OWNER });
+    expect(await screen.findByText('Aduanas de la API')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Más acciones/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nueva categoría' })).toHaveAccessibleDescription(/las mismas para todas las empresas de la suite/);
   });
 });

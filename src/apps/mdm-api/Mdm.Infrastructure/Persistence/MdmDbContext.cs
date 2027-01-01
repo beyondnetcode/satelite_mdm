@@ -98,6 +98,8 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<UnitOfMeasureRecord> UnitsOfMeasure => Set<UnitOfMeasureRecord>();
 
+    public DbSet<ServiceCategoryRecord> ServiceCategories => Set<ServiceCategoryRecord>();
+
     public DbSet<PartyRecord> Parties => Set<PartyRecord>();
 
     public DbSet<TenantCompanyRecord> TenantCompanies => Set<TenantCompanyRecord>();
@@ -184,6 +186,7 @@ public sealed class MdmDbContext : DbContext
         var units = new UnitOfMeasureConfiguration();
         modelBuilder.ApplyConfiguration<UnitOfMeasureRecord>(units);
         modelBuilder.ApplyConfiguration<UnitOfMeasureTaxCodeRecord>(units);
+        modelBuilder.ApplyConfiguration(new ServiceCategoryConfiguration());
         modelBuilder.ApplyTenantProjection(Schema);
         ConfigureGeography(modelBuilder);
         ConfigureExternalSystems(modelBuilder);

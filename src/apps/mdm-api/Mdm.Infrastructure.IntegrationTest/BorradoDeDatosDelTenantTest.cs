@@ -110,7 +110,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         return
         [
             await context.Currencies.CountAsync(), await context.Countries.CountAsync(),
-            await context.CountrySettings.CountAsync(), await context.UnitsOfMeasure.CountAsync(),
+            await context.CountrySettings.CountAsync(), await context.UnitsOfMeasure.CountAsync(), await context.ServiceCategories.CountAsync(),
         ];
     }
 

@@ -4,7 +4,7 @@ import type { MdmAction } from '../domain/permissions.ts';
 import type { MdmSession } from './session-context.ts';
 
 /*
- * DATOS DE LA PLATAFORMA (D-069). Los lugares, los puertos, la configuración regional de cada país y las unidades de medida son los mismos para todos los
+ * DATOS DE LA PLATAFORMA (D-069). Los lugares, los puertos, la configuración regional de cada país, las unidades de medida y las categorías de servicio son los mismos para todos los
  * tenants: `mdm-api` solo deja cambiarlos al tenant interno, tenga el permiso que tenga la persona. Aquí se deja de ofrecer lo que
  * respondería 403 (G-732, D-102). Ocultar no es control de acceso: decide el servidor.
  */

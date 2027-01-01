@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<ExternalSystemWriter>();
         services.AddScoped<CurrencyWriter>();
         services.AddScoped<UnitOfMeasureWriter>();
+        services.AddScoped<ServiceCategoryWriter>();
         services.AddScoped<GeoImportReviewer>();
         services.AddScoped<GeographyWriter>();
         services.AddScoped<PlaceNameWriter>();

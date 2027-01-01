@@ -83,6 +83,22 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
         return row is null ? null : ToUnit(row);
     }
 
+    public async Task<IReadOnlyList<ServiceCategoryDto>> ListServiceCategoriesAsync(bool includeInactive, CancellationToken ct)
+    {
+        var rows = await dbContext.ServiceCategories.AsNoTracking()
+            .Where(c => includeInactive || c.IsActive)
+            .OrderBy(c => c.Code)
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+        return [.. rows.Select(ToCategory)];
+    }
+
+    public async Task<ServiceCategoryDto?> GetServiceCategoryAsync(string code, CancellationToken ct)
+    {
+        var row = await dbContext.ServiceCategories.AsNoTracking().FirstOrDefaultAsync(c => c.Code == code, ct).ConfigureAwait(false);
+        return row is null ? null : ToCategory(row);
+    }
+
     private static CountrySummaryDto ToSummary(CountryRecord row, int levelCount) => new(
         row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, ReferenceNames.Of<PlaceStatus>(row.StatusId), row.Version)
     {
@@ -118,6 +134,9 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
         row.ReferenceUnEce20Code,
         row.Factor,
         new AuditDto(row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy));
+
+    private static ServiceCategoryDto ToCategory(ServiceCategoryRecord row) =>
+        new(row.Code, row.Name, row.Description, row.IsActive, row.Version, new AuditDto(row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy));
 
     private static AuditDto ToAudit(AuditedRecord row) => new(row.CreatedAt, row.CreatedBy, row.UpdatedAt, row.UpdatedBy);
 }

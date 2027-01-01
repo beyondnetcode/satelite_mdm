@@ -10,6 +10,7 @@ using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
+using Mdm.Domain.ServiceCategories;
 using Mdm.Domain.Units;
 
 namespace Mdm.Presentation.Http;
@@ -25,7 +26,7 @@ internal static class EnglishProblemTexts
 
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
-            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units())
+            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units()).Concat(ServiceCategories())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
     public static bool Contains(string error) => Texts.ContainsKey(error);
@@ -208,6 +209,16 @@ internal static class EnglishProblemTexts
         (UnitOfMeasureErrors.CodeNotUnique, CodeInUse, "Another unit, even a deactivated one, uses that code."),
         (UnitOfMeasureErrors.AlreadyActive, "The unit is already active", "The unit is not deactivated."),
         (UnitOfMeasureErrors.AlreadyInactive, "The unit is already deactivated", "The unit is already in the deactivated state."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] ServiceCategories() =>
+    [
+        (ServiceCategoryErrors.NotFound, NotFoundTitle, "No service category has that code."),
+        (ServiceCategoryErrors.CodeInvalid, "The category code is not valid", "It starts with a letter and has 2 to 50 letters, digits or underscores."),
+        (ServiceCategoryErrors.CodeImmutable, "The code cannot be changed", "The code in the body must be the one of the category."),
+        (ServiceCategoryErrors.CodeNotUnique, CodeInUse, "Another category, even a deactivated one, uses that code."),
+        (ServiceCategoryErrors.AlreadyActive, "The category is already active", "The category is not deactivated."),
+        (ServiceCategoryErrors.AlreadyInactive, "The category is already deactivated", "The category is already in the deactivated state."),
     ];
 
     private static (string Error, string Title, string Detail)[] Currencies() =>

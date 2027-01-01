@@ -54,6 +54,7 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(CountrySettingsTimeZoneRecord), "mdm_regional", "CountrySettingsTimeZones")]
     [InlineData(typeof(UnitOfMeasureRecord), "mdm", "UnitsOfMeasure")]
     [InlineData(typeof(UnitOfMeasureTaxCodeRecord), "mdm", "UnitOfMeasureTaxCodes")]
+    [InlineData(typeof(ServiceCategoryRecord), "mdm", "ServiceCategories")]
     [InlineData(typeof(GeoPlaceRecord), "mdm_geo", "GeoPlaces")]
     [InlineData(typeof(GeoPlaceNameRecord), "mdm_geo", "GeoPlaceNames")]
     [InlineData(typeof(OfficialCodeRecord), "mdm_geo", "OfficialCodes")]

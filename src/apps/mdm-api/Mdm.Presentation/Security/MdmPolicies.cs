@@ -46,7 +46,7 @@ public static class MdmPolicies
     /// <summary>Leer las unidades de medida (<c>service.read</c> de API-MDM-004).</summary>
     public const string ServicesRead = "mdm.servicios.leer";
 
-    /// <summary>Mantener las unidades de medida (<c>service.catalog_admin</c>, D-109). Son de la plataforma: también exige ser el tenant interno.</summary>
+    /// <summary>Mantener las unidades de medida y las categorías de servicio (<c>service.catalog_admin</c>, D-109 y D-110). Son de la plataforma: también exige ser el tenant interno.</summary>
     public const string ServiceCatalogAdmin = "mdm.servicios.administrar-catalogos";
 
     /// <summary>Leer los tenants de la suite (<c>tenant.read</c>, D-082). Cuáles ve cada uno lo decide su tipo, no el scope.</summary>

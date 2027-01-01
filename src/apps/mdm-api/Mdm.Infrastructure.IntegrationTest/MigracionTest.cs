@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(18);
+        applied.Should().HaveCount(19);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_SistemasExternos");
+        applied.Last().Should().EndWith("_CategoriasDeServicio");
         history.Should().Equal("mdm");
     }
 
@@ -55,7 +55,7 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         indexes.Should().Contain(
             "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code",
-            "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code",
+            "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code", "UX_ServiceCategories_Code",
             "UX_Parties_TenantId_Code", "UX_Locations_TenantId_Code", "UX_LocationIdentifiers_TenantId_Key", "UX_PartyIdentifiers_TenantId_Key",
             "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
             "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");

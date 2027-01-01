@@ -23,3 +23,9 @@ public sealed record ListUnitsOfMeasureQuery(bool IncludeInactive = false) : IQu
 
 /// <summary>SC-11.</summary>
 public sealed record GetUnitOfMeasureQuery(string Code) : IQuery<UnitOfMeasureDto>;
+
+/// <summary>SC-01.</summary>
+public sealed record ListServiceCategoriesQuery(bool IncludeInactive = false) : IQuery<IReadOnlyList<ServiceCategoryDto>>;
+
+/// <summary>SC-06.</summary>
+public sealed record GetServiceCategoryQuery(string Code) : IQuery<ServiceCategoryDto>;

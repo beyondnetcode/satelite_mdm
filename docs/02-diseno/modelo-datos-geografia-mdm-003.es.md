@@ -587,6 +587,15 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 | `UnitId` · `CountryCode` | `uniqueidentifier` · `char(2)` | No | PK; `UnitId` → `mdm.UnitsOfMeasure`. El país es su código ISO, sin clave foránea a Geografía |
 | `Code` | `varchar(10)` | No | En Perú, catálogo 03 de SUNAT |
 
+**`mdm.ServiceCategories`** guarda las categorías de servicio, también del contexto de servicios y de la plataforma ([D-110](../../DECISIONS.md#decisiones-locales)). `UX_ServiceCategories_Code` impide repetir el código.
+
+| Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- |
+| `Id` | `uniqueidentifier` | No | PK |
+| `Code` · `Name` · `Description` | `nvarchar(50)` · `nvarchar(200)` · `nvarchar(500)` | No · No · Sí | El código no cambia; la descripción se lee, no se edita |
+| `IsActive` · `Version` | `bit` · `bigint` | No | — |
+| `CreatedAt` · `CreatedBy` · `UpdatedAt` · `UpdatedBy` | Como las demás | **Sí** | Nulos en la carga inicial |
+
 ### 5.12 `mdm.Locations`, `LocationIdentifiers` y `LocationTypes` (construidas)
 
 Son del tenant, no de Geografía ([ADR-MDM-003](../../reference/architecture/adrs/MDM-003-la-ubicacion-es-un-maestro-del-tenant.es.md)). Se describen aquí porque su único vínculo de catálogo es el lugar. Contrato: [API-MDM-007](./openapi-ubicaciones-mdm-007.yaml).
