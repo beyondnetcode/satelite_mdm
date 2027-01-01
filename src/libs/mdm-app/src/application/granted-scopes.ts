@@ -6,7 +6,7 @@ import type { MdmAction } from '../domain/permissions.ts';
  * al perfil, como `<opción>.<acción>` de la spec de MDM en UMS (`satelite_ums/src/provisioning/mdm/mdm-suite.json`). Cada acción
  * de la web ligada a una de esas opciones solo se ofrece si el token la trae: UMS RESTRINGE lo que el rol permite, nunca lo amplía
  * (la matriz rol × acción de `domain/permissions.ts` sigue siendo el techo). Con sesión de UMS manda UMS: cada área tiene en la spec
- * su opción de ver y la de gestionar, y lo que no tenga opción NO se ofrece (fail-closed; G-699: antes lo decidía el rol y el
+ * su opción de ver y la de gestionar —Geografía y Servicios, además, la de aprobar, que solo recibe el responsable (D-116)—, y lo que no tenga opción NO se ofrece (fail-closed; G-699: antes lo decidía el rol y el
  * consultor veía todo el menú). La spec definitiva la publicará MDM (UMS-G-085). Ocultar no es
  * control de acceso: mdm-api exige el scope igualmente (ADR-0165 P-SEC-01).
  */
@@ -47,8 +47,9 @@ export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'branch.maintain': 'mdm_gestionar_inquilinos.manage',
   'geography.read': 'mdm_ver_geografia.view',
   'geography.maintain': 'mdm_gestionar_geografia.manage',
-  'geography.approve': 'mdm_gestionar_geografia.manage',
-  'port.approve': 'mdm_gestionar_geografia.manage',
+  // Aprobar no es mantener (G-758): mdm-api pide esta misma opción para decidir una importación y para aprobar una sucesión.
+  'geography.approve': 'mdm_aprobar_geografia.approve',
+  'port.approve': 'mdm_aprobar_geografia.approve',
   // Lo regional de cada país no es Geografía: tiene sus propias opciones (D-070).
   'regional.read': 'mdm_ver_configuracion_regional.view',
   'regional.approve': 'mdm_gestionar_configuracion_regional.manage',
@@ -62,7 +63,7 @@ export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'product.maintain': 'mdm_gestionar_productos.manage',
   'service.read': 'mdm_ver_servicios.view',
   'service.maintain': 'mdm_gestionar_servicios.manage',
-  'service.approve': 'mdm_gestionar_servicios.manage',
+  'service.approve': 'mdm_aprobar_servicios.approve',
   'serviceCatalog.maintain': 'mdm_gestionar_servicios.manage',
 };
 

@@ -22,6 +22,7 @@ internal sealed class TestAuthHandler(
     public const string SubjectHeader = "X-Test-Sub";
     public const string TenantHeader = "X-Test-Tenant";
     public const string ScopesHeader = "X-Test-Scopes";
+    public const string RoleHeader = "X-Test-Role";
 
     protected override Task<AuthenticateResult> HandleAuthenticateAsync()
     {
@@ -41,6 +42,11 @@ internal sealed class TestAuthHandler(
             ? s.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries)
             : TestJwtIssuer.AllScopes;
         claims.AddRange(scopes.Select(scope => new Claim("scope", scope)));
+
+        if (Request.Headers.TryGetValue(RoleHeader, out var role))
+        {
+            claims.Add(new Claim(ClaimTypes.Role, role.ToString()));
+        }
 
         var identity = new ClaimsIdentity(claims, SchemeName);
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName);

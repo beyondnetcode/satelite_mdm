@@ -15,6 +15,9 @@ public static class CurrentUserClaims
     /// <summary>Permisos del grafo de UMS, en minúsculas y con forma <c>recurso.acción</c>; un claim por scope.</summary>
     public const string Scope = "scope";
 
+    /// <summary>Código del rol en UMS. Solo para avisar de un despliegue a medias (D-116): nunca autoriza.</summary>
+    public const string Role = System.Security.Claims.ClaimTypes.Role;
+
     /// <summary>El <c>tenant_id</c> del principal, si es un GUID no vacío; si no, <c>null</c> (falla cerrado).</summary>
     public static Guid? TenantOf(System.Security.Claims.ClaimsPrincipal? user)
     {

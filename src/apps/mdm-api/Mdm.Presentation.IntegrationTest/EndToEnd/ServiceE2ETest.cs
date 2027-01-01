@@ -264,22 +264,23 @@ public sealed class ServiceE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fix
         }
     }
 
-    /// <summary>UMS todavía emite un solo permiso; cuando separe los dos, basta con configurarlo.</summary>
+    /// <summary>UMS emite una opción para mantener y otra para aprobar (D-116).</summary>
     [Fact]
-    public async Task Si_aprobar_tiene_su_propio_scope_quien_solo_mantiene_no_aprueba_ni_cambia_lo_publicado()
+    public async Task Quien_solo_mantiene_no_aprueba_ni_cambia_lo_publicado()
     {
         RequireApi();
         var id = await DraftAsync("SCP-" + Unique);
         await ActivateAsync(id);
-        await using var separated = Fixture.Factory.WithWebHostBuilder(b => b.UseSetting("Authorization:Scopes:ServicesApprove", "mdm_servicios.aprobar"));
-        UseApi(separated);
+        var maintainer = Fixture.Issue(new TokenSpec { Scopes = [.. TestJwtIssuer.AllScopes.Where(s => s != TestJwtIssuer.ServicesApproveScope)] });
 
-        await RejectedAsync(id, new Step(HttpMethod.Post, "/block"), (HttpStatusCode.Forbidden, "auth.forbidden"));
-        await RejectedAsync(id, new Step(HttpMethod.Post, "/usages", Usage("PURCHASE")), (HttpStatusCode.Forbidden, "auth.forbidden"));
-        await DoneAsync(id, new Step(HttpMethod.Put, string.Empty, Changes("Otro nombre")));
+        foreach (var step in new[] { new Step(HttpMethod.Post, "/block"), new Step(HttpMethod.Post, "/usages", Usage("PURCHASE")) })
+        {
+            using var rejected = await WriteAsync(id, step, maintainer);
+            await ShouldBeProblemAsync(rejected, HttpStatusCode.Forbidden, "auth.forbidden");
+        }
 
-        var approver = Fixture.Issue(new TokenSpec { Scopes = [.. TestJwtIssuer.AllScopes, "mdm_servicios.aprobar"] });
-        using var added = await WriteAsync(id, new Step(HttpMethod.Post, "/usages", Usage("PURCHASE")), approver);
+        await DoneAsync(id, new Step(HttpMethod.Put, string.Empty, Changes("Otro nombre")), maintainer);
+        using var added = await WriteAsync(id, new Step(HttpMethod.Post, "/usages", Usage("PURCHASE")));
         added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync(Ct));
     }
 

@@ -17,7 +17,7 @@ public static class AuthenticationExtensions
     /// <summary>
     /// Registra JwtBearer contra el JWKS configurado. Todo endpoint que no declare lo contrario exige usuario
     /// autenticado con un <c>tenant_id</c> válido (<c>FallbackPolicy</c>); los del maestro exigen además el
-    /// scope de su operación (<see cref="MdmPolicies"/>). El mapa de scopes es provisional (G-668).
+    /// scope de su operación (<see cref="MdmPolicies"/>). El mapa de scopes es el que emite UMS (D-116).
     /// El gestor del JWKS se registra con <c>TryAdd</c>: una prueba puede sustituirlo.
     /// </summary>
     public static IServiceCollection AddMdmAuthentication(this IServiceCollection services, IHostEnvironment environment)
@@ -42,6 +42,7 @@ public static class AuthenticationExtensions
             .BindConfiguration(AuthorizationScopeSettings.SectionName)
             .Validate(s => s.IsValid(), "Falta el scope de alguna operación en 'Authorization:Scopes:*'.")
             .ValidateOnStart();
+        services.AddSingleton<ApprovalScopeWatch>();
         services.AddSingleton<IAuthorizationHandler, TenantScopeAuthorizationHandler>();
         services.AddScoped<IAuthorizationHandler, InternalTenantAuthorizationHandler>();
         services.AddSingleton<IAuthorizationMiddlewareResultHandler, SecurityEventsAuthorizationResultHandler>();
