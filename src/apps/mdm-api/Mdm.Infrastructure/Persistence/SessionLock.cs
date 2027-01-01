@@ -68,11 +68,20 @@ internal sealed class SessionLock : IAsyncDisposable
         // Abierta a mano para que EF Core use la misma sesión en todo el trabajo; la cierra el DbContext al liberarse.
         await context.Database.OpenConnectionAsync(ct).ConfigureAwait(false);
         var taken = new SessionLock((SqlConnection)context.Database.GetDbConnection(), name, mode);
-        var result = await taken.ExecuteAsync(
-            "DECLARE @r int; EXEC @r = sp_getapplock @Resource = @name, @LockMode = @mode, @LockOwner = 'Session', @LockTimeout = @timeout; SELECT @r;",
-            ct,
-            timeout).ConfigureAwait(false);
-        return (taken, result is >= 0);
+        try
+        {
+            var result = await taken.ExecuteAsync(
+                "DECLARE @r int; EXEC @r = sp_getapplock @Resource = @name, @LockMode = @mode, @LockOwner = 'Session', @LockTimeout = @timeout; SELECT @r;",
+                ct,
+                timeout).ConfigureAwait(false);
+            return (taken, result is >= 0);
+        }
+        catch
+        {
+            // La cancelación puede llegar cuando el motor ya lo concedió: nadie más lo soltaría, y la conexión volvería al pool con él.
+            await taken.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     /// <summary>Se pregunta al motor: SqlClient puede reabrir la conexión sin avisar, y la sesión nueva no tiene el bloqueo.</summary>
@@ -89,7 +98,9 @@ internal sealed class SessionLock : IAsyncDisposable
         try
         {
             // Sin el token del trabajo: al apagar también hay que soltarlo.
-            await ExecuteAsync("DECLARE @r int; EXEC @r = sp_releaseapplock @Resource = @name, @LockOwner = 'Session'; SELECT @r;", CancellationToken.None).ConfigureAwait(false);
+            await ExecuteAsync(
+                "IF APPLOCK_MODE('public', @name, 'Session') <> 'NoLock' EXEC sp_releaseapplock @Resource = @name, @LockOwner = 'Session';",
+                CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is SqlException or InvalidOperationException)
         {

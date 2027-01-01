@@ -44,11 +44,15 @@ internal sealed class RegisterTaxCatalogEntryCommandValidator : AbstractValidato
 {
     public RegisterTaxCatalogEntryCommandValidator()
     {
-        RuleFor(c => c.Code).MustBeCode();
+        RuleFor(c => c.Code).MustHold(CheckCode);
         RuleFor(c => c.CountryCode).MustHold(CountryForm.Check);
         RuleFor(c => c.OfficialCode).MustHold(CheckOfficialCode);
         RuleFor(c => c.Name).MustHold(v => Name.Create(v).FirstErrorCode());
     }
+
+    /// <summary>El de estos catálogos es más corto que el general. El patrón es una regla, no una forma: 422.</summary>
+    private static string? CheckCode(string? value) =>
+        value?.Trim().Length > TextRule.CatalogCodeMaxLength ? DomainErrors.Validation.CodeTooLong : Code.Create(value).FirstErrorCode();
 
     private static string? CheckOfficialCode(string? value)
     {

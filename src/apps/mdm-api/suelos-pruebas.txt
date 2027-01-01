@@ -39,6 +39,7 @@
 # 2026-12-31: suben cuatro por los lugares y países a mano (D-117, G-767), con el total medido con Docker.
 # 2027-01-01: suben los dos con contenedor por los puertos bajo un país desactivado (D-117), con el total de las cinco medido con todo junto.
 # 2026-12-31: suben cuatro por el mantenimiento de los códigos tributarios (D-119), con el total medido con Docker.
+# 2027-01-01: suben los dos de integración por el turno que se suelta al cancelar (D-119) y el cupo global de peticiones, con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -49,4 +50,4 @@ Mdm.Domain.Test 598
 Mdm.Application.Test 437
 Mdm.Infrastructure.Test 132
 Mdm.Infrastructure.IntegrationTest 137
-Mdm.Presentation.IntegrationTest 819
+Mdm.Presentation.IntegrationTest 820

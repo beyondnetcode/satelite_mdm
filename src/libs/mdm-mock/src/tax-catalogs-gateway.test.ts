@@ -54,6 +54,25 @@ describe('MockMdmGateway — catálogos tributarios (SC-16 a SC-25)', () => {
     expect(await failure(api.createTaxAffectationType(extra))).toMatchObject({ status: 400, errors: { isActive: ['validation.field_not_allowed'] } });
   });
 
+  it('active va en el alta y en el PUT, en la misma versión; sin él, el estado no cambia y la primera activación se anota una vez', async () => {
+    const api = gateway();
+    await api.createTaxAffectationType({ ...AFFECTATION, active: true });
+    const born = await api.getTaxAffectationType(PE99);
+    expect(born).toMatchObject({ isActive: true, version: 1 });
+    expect(born.firstActivatedAt).not.toBeNull();
+    await api.changeTaxAffectationType(PE99, { code: 'PE-99', name: 'Otro', active: null }, 1);
+    expect(await api.getTaxAffectationType(PE99)).toMatchObject({ isActive: true, version: 2 });
+    await api.changeTaxAffectationType(PE99, { code: 'PE-99', name: 'Otro', active: false }, 2);
+    expect(await api.getTaxAffectationType(PE99)).toMatchObject({ isActive: false, version: 3, firstActivatedAt: born.firstActivatedAt });
+
+    await api.createDetractionCode({ ...DETRACTION, active: null });
+    expect(await api.getDetractionCode(PE999)).toMatchObject({ isActive: false, firstActivatedAt: null });
+    await api.changeDetractionCode(PE999, { code: 'PE-999', name: 'Otro', rates: [], active: true }, 1);
+    const changed = await api.getDetractionCode(PE999);
+    expect(changed).toMatchObject({ isActive: true, version: 2, rates: [] });
+    expect(changed.firstActivatedAt).not.toBeNull();
+  });
+
   it('SC-16 y SC-21: el código oficial no se repite en el país; sí entre catálogos y entre países', async () => {
     const api = gateway();
     expect(await failure(api.createTaxAffectationType({ ...AFFECTATION, officialCode: '10' }))).toMatchObject({ status: 409, code: 'tax_affectation_type.official_code_not_unique' });

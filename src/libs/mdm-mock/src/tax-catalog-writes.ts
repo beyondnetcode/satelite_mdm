@@ -121,32 +121,44 @@ function touch<T extends { readonly code: string; readonly version: number }>(co
   return { version };
 }
 
-function newRecord(context: MockContext, key: ShapedKey) {
+interface Activation {
+  readonly firstActivatedAt: string | null;
+  readonly firstActivatedBy: string | null;
+}
+
+/** El estado pedido. La primera activación se anota una vez, y no en uno que ya estaba activo. */
+function withStatus(context: MockContext, row: Activation & { readonly isActive: boolean }, active: boolean): Activation & { readonly isActive: boolean } {
+  const isFirst = active && !row.isActive && row.firstActivatedAt === null;
+  return {
+    isActive: active,
+    firstActivatedAt: isFirst ? context.clock.now() : row.firstActivatedAt,
+    firstActivatedBy: isFirst ? context.actor : row.firstActivatedBy,
+  };
+}
+
+function newRecord(context: MockContext, key: ShapedKey, active: boolean) {
   return {
     code: key.code,
     name: key.name,
     description: null,
-    isActive: false,
     version: 1,
     countryCode: key.countryCode,
     officialCode: key.officialCode,
     seeded: false,
-    firstActivatedAt: null,
-    firstActivatedBy: null,
+    ...withStatus(context, { isActive: false, firstActivatedAt: null, firstActivatedBy: null }, active),
     createdAt: context.clock.now(),
     createdBy: context.actor,
   };
 }
 
-function setActive<T extends { readonly code: string; readonly countryCode: string; readonly version: number; readonly isActive: boolean; readonly firstActivatedAt: string | null }>(
+function setActive<T extends { readonly code: string; readonly countryCode: string; readonly version: number; readonly isActive: boolean } & Activation>(
   context: MockContext,
   rows: Rows<T>,
   request: { readonly key: TaxCatalogKey; readonly ifMatch: number; readonly active: boolean },
 ): WriteResult {
   const row = locate(rows, request.key, request.ifMatch);
   if (row.isActive === request.active) conflict(code409(rows.prefix, request.active ? 'already_active' : 'already_inactive'));
-  const first = request.active && row.firstActivatedAt === null ? { firstActivatedAt: context.clock.now(), firstActivatedBy: context.actor } : {};
-  return touch(context, rows.map, row, { isActive: request.active, ...first });
+  return touch(context, rows.map, row, withStatus(context, row, request.active));
 }
 
 // --- Tipos de afectación (SC-16 a SC-20) ---
@@ -158,12 +170,12 @@ export function getTaxAffectationType(context: MockContext, key: TaxCatalogKey):
   return { ...locate(affectations(context), key, null) };
 }
 
-/** SC-16: alta en `Inactive` con versión 1. */
+/** SC-16: alta con versión 1, en `Inactive` si no pide otro estado. */
 export function createTaxAffectationType(context: MockContext, request: CreateTaxAffectationTypeInput): TaxCatalogCreatedResponse {
   const key = shapeCreate(request);
   checkKey('tax_affectation_type', key);
   requireFree(affectations(context), key);
-  context.store.taxAffectationTypes.set(key.code, newRecord(context, key));
+  context.store.taxAffectationTypes.set(key.code, newRecord(context, key, request.active ?? false));
   return { countryCode: key.countryCode, code: key.code, version: 1 };
 }
 
@@ -172,7 +184,7 @@ export function changeTaxAffectationType(context: MockContext, key: TaxCatalogKe
   const name = requireText('name', request.name, TAX_CATALOG_NAME_MAX, 'name');
   const row = locate(affectations(context), key, ifMatch);
   assertSameCode('tax_affectation_type', request.code, row.code);
-  return touch(context, context.store.taxAffectationTypes, row, { name });
+  return touch(context, context.store.taxAffectationTypes, row, { name, ...withStatus(context, row, request.active ?? row.isActive) });
 }
 
 /** SC-19 y SC-20. */
@@ -194,14 +206,14 @@ export function getDetractionCode(context: MockContext, key: TaxCatalogKey): Det
   return withTodayRate(context, locate(detractions(context), key, null));
 }
 
-/** SC-21: alta en `Inactive` con versión 1 y sus tramos. */
+/** SC-21: alta con versión 1 y sus tramos, en `Inactive` si no pide otro estado. */
 export function createDetractionCode(context: MockContext, request: CreateDetractionCodeInput): TaxCatalogCreatedResponse {
   const key = shapeCreate(request);
   const rates = shapeRates(request.rates, false);
   checkKey('detraction_code', key);
   checkRates(rates);
   requireFree(detractions(context), key);
-  context.store.detractionCodes.set(key.code, { ...newRecord(context, key), ratePercent: null, rates });
+  context.store.detractionCodes.set(key.code, { ...newRecord(context, key, request.active ?? false), ratePercent: null, rates });
   return { countryCode: key.countryCode, code: key.code, version: 1 };
 }
 
@@ -213,7 +225,7 @@ export function changeDetractionCode(context: MockContext, key: TaxCatalogKey, r
   const row = locate(detractions(context), key, ifMatch);
   assertSameCode('detraction_code', request.code, row.code);
   checkRates(rates);
-  return touch(context, context.store.detractionCodes, row, { name, rates });
+  return touch(context, context.store.detractionCodes, row, { name, rates, ...withStatus(context, row, request.active ?? row.isActive) });
 }
 
 /** SC-24 y SC-25. */

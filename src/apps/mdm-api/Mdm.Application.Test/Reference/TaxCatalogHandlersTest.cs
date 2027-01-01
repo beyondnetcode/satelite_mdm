@@ -169,6 +169,8 @@ public sealed class TaxCatalogHandlersTest : HandlerFixture
 
         Errors(register.Validate(new RegisterTaxCatalogEntryCommand(TaxCatalogKind.DetractionCode, "pe", " "))).Should().Equal(
             "validation.code_required", "validation.country_code_invalid", TaxCatalogErrors.Validation.OfficialCodeRequired, DomainErrors.Validation.NameRequired);
+        Errors(register.Validate(New() with { Code = " PE-" + new string('1', 47) + " " })).Should().BeEmpty();
+        Errors(register.Validate(New() with { Code = "PE-" + new string('1', 48) })).Should().Equal(DomainErrors.Validation.CodeTooLong);
         Errors(register.Validate(New() with { OfficialCode = "12345678901" })).Should().Equal(TaxCatalogErrors.Validation.OfficialCodeTooLong);
         Errors(new ChangeTaxCatalogEntryCommandValidator().Validate(new ChangeTaxCatalogEntryCommand(Key, 0, " ")))
             .Should().Equal(ApplicationErrors.Validation.ExpectedVersionInvalid, DomainErrors.Validation.NameRequired);

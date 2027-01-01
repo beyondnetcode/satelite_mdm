@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Common.Exceptions;
@@ -150,6 +151,52 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
         var act = () => new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
 
         await act.Should().ThrowAsync<ConcurrencyConflictException>();
+    }
+
+    /// <summary>
+    /// Un cliente que se va puede cancelar cuando el motor ya concedió el turno. Las conexiones siguen abiertas, como en el pool: si una se
+    /// quedara con él, ninguna escritura de servicios pasaría.
+    /// </summary>
+    [Fact]
+    public async Task Cancelar_la_espera_no_deja_el_turno_tomado()
+    {
+        RequireSqlServer();
+        var contexts = new List<MdmDbContext>();
+        try
+        {
+            for (var i = 0; i < 80; i++)
+            {
+                var context = Fixture.CreateContext();
+                contexts.Add(context);
+                await context.Database.OpenConnectionAsync(Ct);
+                using var leaving = new CancellationTokenSource();
+                var turn = new ServiceRepository(context).HoldTaxCatalogsAsync(leaving.Token);
+                // Cada una cancela un poco más tarde, de antes a después de la respuesta: Task.Delay no baja del milisegundo.
+                var started = Stopwatch.GetTimestamp();
+                SpinWait.SpinUntil(() => Stopwatch.GetElapsedTime(started) >= TimeSpan.FromMicroseconds(i * 20));
+                await leaving.CancelAsync();
+                try
+                {
+                    await (await turn).DisposeAsync();
+                }
+                catch (Exception ex) when (ex is OperationCanceledException or Microsoft.Data.SqlClient.SqlException)
+                {
+                    // Cancelada: es lo que se prueba.
+                }
+            }
+
+            await using var admin = Fixture.CreateContext();
+            var free = await SessionLock.TryAcquireAsync(admin, SessionLock.TaxCatalogs, Ct);
+            free.Should().NotBeNull("ninguna petición cancelada puede quedarse con el turno");
+            await free!.DisposeAsync();
+        }
+        finally
+        {
+            foreach (var context in contexts)
+            {
+                await context.DisposeAsync();
+            }
+        }
     }
 
     /// <summary>INV-SRV-05: desactivar un código y publicar un servicio que lo usa no se cruzan, sea cual sea el tenant del servicio.</summary>

@@ -111,13 +111,13 @@ export const SERVICE_CATEGORY = shape(['code', 'name']);
 /** Unidad de medida (SC-12 y SC-13): el `PUT` repite el código. */
 export const UNIT_OF_MEASURE = shape(['code', 'name', 'unEce20Code', 'taxCodes', 'dimension', 'measurementSystem', 'conversion'], { arrays: { taxCodes: shape(['countryCode', 'code']) } });
 /** SC-16 y SC-21 (0.10.0): país y código oficial solo en el alta. */
-export const CREATE_TAX_AFFECTATION_TYPE = shape(['code', 'countryCode', 'officialCode', 'name']);
+export const CREATE_TAX_AFFECTATION_TYPE = shape(['code', 'countryCode', 'officialCode', 'name', 'active']);
 /** SC-18: el `PUT` repite el código; país y código oficial quedan fijos y no viajan. */
-export const TAX_AFFECTATION_TYPE = shape(['code', 'name']);
+export const TAX_AFFECTATION_TYPE = shape(['code', 'name', 'active']);
 const DETRACTION_RATE = shape(['ratePercent', 'validFrom', 'validTo']);
-export const CREATE_DETRACTION_CODE = shape(['code', 'countryCode', 'officialCode', 'name', 'rates'], { arrays: { rates: DETRACTION_RATE } });
+export const CREATE_DETRACTION_CODE = shape(['code', 'countryCode', 'officialCode', 'name', 'active', 'rates'], { arrays: { rates: DETRACTION_RATE } });
 /** SC-23: los tramos reemplazan a los guardados. */
-export const DETRACTION_CODE = shape(['code', 'name', 'rates'], { arrays: { rates: DETRACTION_RATE } });
+export const DETRACTION_CODE = shape(['code', 'name', 'active', 'rates'], { arrays: { rates: DETRACTION_RATE } });
 /** OT-02 y OT-04 (API-MDM-005 §3.1): el `PUT` repite el código. */
 export const OPERATION_TYPE = shape(['code', 'name', 'regimeCode', 'customsCode', 'validFrom', 'validTo', 'active']);
 /** RG-02 (§3.2): el país solo en el alta. */
