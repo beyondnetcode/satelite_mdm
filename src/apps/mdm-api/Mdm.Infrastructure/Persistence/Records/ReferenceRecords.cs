@@ -155,3 +155,30 @@ public sealed class UnitOfMeasureTaxCodeRecord : IPlatformRecord
 
     public string Code { get; set; } = string.Empty;
 }
+
+/// <summary>
+/// Fila de <c>mdm.ServiceCategories</c>, igual para todos los tenants (D-110). La auditoría es nula en la carga inicial, como en las unidades:
+/// el contrato pide no inventarla.
+/// </summary>
+public sealed class ServiceCategoryRecord : IPlatformRecord
+{
+    public Guid Id { get; set; }
+
+    public string Code { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    public bool IsActive { get; set; }
+
+    public long Version { get; set; }
+
+    public DateTimeOffset? CreatedAt { get; set; }
+
+    public string? CreatedBy { get; set; }
+
+    public DateTimeOffset? UpdatedAt { get; set; }
+
+    public string? UpdatedBy { get; set; }
+}

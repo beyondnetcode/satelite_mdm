@@ -8,6 +8,7 @@ using Mdm.Application.Common.Aop;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.ServiceCategories;
 using Mdm.Domain.Units;
 
 internal sealed class ListCurrenciesQueryHandler(IReferenceReadStore store) : IQueryHandler<ListCurrenciesQuery, IReadOnlyList<CurrencyDto>>
@@ -50,6 +51,23 @@ internal sealed class GetUnitOfMeasureQueryHandler(IReferenceReadStore store) : 
     {
         var unit = await store.GetUnitOfMeasureAsync(request.Code, cancellationToken).ConfigureAwait(false);
         return unit is null ? Result<UnitOfMeasureDto>.Failure(UnitOfMeasureErrors.NotFound) : Result<UnitOfMeasureDto>.Success(unit);
+    }
+}
+
+internal sealed class ListServiceCategoriesQueryHandler(IReferenceReadStore store) : IQueryHandler<ListServiceCategoriesQuery, IReadOnlyList<ServiceCategoryDto>>
+{
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
+    public async Task<Result<IReadOnlyList<ServiceCategoryDto>>> Handle(ListServiceCategoriesQuery request, CancellationToken cancellationToken) =>
+        Result<IReadOnlyList<ServiceCategoryDto>>.Success(await store.ListServiceCategoriesAsync(request.IncludeInactive, cancellationToken).ConfigureAwait(false));
+}
+
+internal sealed class GetServiceCategoryQueryHandler(IReferenceReadStore store) : IQueryHandler<GetServiceCategoryQuery, ServiceCategoryDto>
+{
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
+    public async Task<Result<ServiceCategoryDto>> Handle(GetServiceCategoryQuery request, CancellationToken cancellationToken)
+    {
+        var category = await store.GetServiceCategoryAsync(request.Code, cancellationToken).ConfigureAwait(false);
+        return category is null ? Result<ServiceCategoryDto>.Failure(ServiceCategoryErrors.NotFound) : Result<ServiceCategoryDto>.Success(category);
     }
 }
 

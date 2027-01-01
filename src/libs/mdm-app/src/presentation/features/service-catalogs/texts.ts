@@ -16,6 +16,8 @@ export interface ServiceCatalogTexts {
    * `service.catalog_admin`, API-MDM-004 0.13.0, D-996).
    */
   readonly onlyCatalogAdmin: string;
+  /** Motivo para una empresa cliente: el catálogo es de la plataforma y solo lo cambia el tenant interno (D-069). */
+  readonly onlyPlatform: string;
   /** Sujeto de la barra de carga y del error de carga: «las categorías». */
   readonly loading: string;
   readonly count: (total: number) => string;
@@ -57,6 +59,7 @@ const CATEGORY = localized<ServiceCatalogTexts>({
     showInactiveHelp: 'Incluye las categorías desactivadas.',
     newItem: 'Nueva categoría',
     onlyCatalogAdmin: 'Solo quien administra los catálogos de servicio (analista, responsable de MDM o responsable de servicios) crea, edita, activa o desactiva categorías. Puedes consultarlas.',
+    onlyPlatform: 'Las categorías de servicio son las mismas para todas las empresas de la suite y las cambia quien la opera.',
     loading: 'las categorías',
     count: (total) => (total === 1 ? '1 categoría' : `${total} categorías`),
     caption: (total) => `Categorías de servicio, ${total} ${total === 1 ? 'resultado' : 'resultados'}`,
@@ -83,6 +86,7 @@ const CATEGORY = localized<ServiceCatalogTexts>({
     showInactiveHelp: 'Includes deactivated categories.',
     newItem: 'New category',
     onlyCatalogAdmin: 'Only those who manage the service catalogs (analyst, MDM owner or services owner) create, edit, activate or deactivate categories. You can view them.',
+    onlyPlatform: 'Service categories are the same for every company in the suite and are changed by whoever operates it.',
     loading: 'the categories',
     count: (total) => (total === 1 ? '1 category' : `${total} categories`),
     caption: (total) => `Service categories, ${total} ${total === 1 ? 'result' : 'results'}`,
@@ -112,6 +116,7 @@ const UNIT = localized<ServiceCatalogTexts>({
     showInactiveHelp: 'Incluye las unidades desactivadas.',
     newItem: 'Nueva unidad',
     onlyCatalogAdmin: 'Solo quien administra los catálogos de servicio (analista, responsable de MDM o responsable de servicios) crea, edita, activa o desactiva unidades de medida. Puedes consultarlas.',
+    onlyPlatform: 'Las unidades de medida son las mismas para todas las empresas de la suite y las cambia quien la opera.',
     loading: 'las unidades de medida',
     count: (total) => (total === 1 ? '1 unidad' : `${total} unidades`),
     caption: (total) => `Unidades de medida, ${total} ${total === 1 ? 'resultado' : 'resultados'}`,
@@ -139,6 +144,7 @@ const UNIT = localized<ServiceCatalogTexts>({
     showInactiveHelp: 'Includes deactivated units.',
     newItem: 'New unit',
     onlyCatalogAdmin: 'Only those who manage the service catalogs (analyst, MDM owner or services owner) create, edit, activate or deactivate units of measure. You can view them.',
+    onlyPlatform: 'Units of measure are the same for every company in the suite and are changed by whoever operates it.',
     loading: 'the units of measure',
     count: (total) => (total === 1 ? '1 unit' : `${total} units`),
     caption: (total) => `Units of measure, ${total} ${total === 1 ? 'result' : 'results'}`,
@@ -199,7 +205,6 @@ export const SERVICE_CATALOG_COMMON_TEXTS = localized({
     factor: (symbol: string) => `Equivale a, en ${symbol} (opcional)`,
     factorHelp: (symbol: string) => `Cuántos ${symbol} vale una unidad, con punto para los decimales. Déjalo vacío si no se convierte.`,
     factorPreview: (equivalence: string) => `Se mostrará como ${equivalence}.`,
-    unitsOnlyPlatform: 'Las unidades de medida son las mismas para todas las empresas de la suite y las cambia quien la opera.',
     removeTaxCode: (index: number) => `Quitar el código tributario ${index + 1}`,
     noCode: 'Sin código',
     saved: 'Cambios guardados.',
@@ -245,7 +250,6 @@ export const SERVICE_CATALOG_COMMON_TEXTS = localized({
     factor: (symbol: string) => `Equals, in ${symbol} (optional)`,
     factorHelp: (symbol: string) => `How many ${symbol} one unit is worth, with a point for decimals. Leave it empty if it is not converted.`,
     factorPreview: (equivalence: string) => `It will be shown as ${equivalence}.`,
-    unitsOnlyPlatform: 'Units of measure are the same for every company in the suite and are changed by whoever operates it.',
     removeTaxCode: (index: number) => `Remove tax code ${index + 1}`,
     noCode: 'No code',
     saved: 'Changes saved.',

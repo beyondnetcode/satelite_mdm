@@ -23,4 +23,9 @@ internal sealed class FakeReferenceReadStore : IReferenceReadStore
         Task.FromResult<IReadOnlyList<UnitOfMeasureDto>>([]);
 
     public Task<UnitOfMeasureDto?> GetUnitOfMeasureAsync(string code, CancellationToken ct) => Task.FromResult<UnitOfMeasureDto?>(null);
+
+    public Task<IReadOnlyList<ServiceCategoryDto>> ListServiceCategoriesAsync(bool includeInactive, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ServiceCategoryDto>>([]);
+
+    public Task<ServiceCategoryDto?> GetServiceCategoryAsync(string code, CancellationToken ct) => Task.FromResult<ServiceCategoryDto?>(null);
 }

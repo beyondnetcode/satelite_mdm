@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.19.0
+  version: 0.19.1
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.19.1 (sin cambio de forma; D-110, G-741, 2026-12-31): mdm-api sirve SC-01 y SC-06 a SC-10. Las categorías son dato de la plataforma,
+    iguales para todos los tenants, y solo el tenant interno escribe (D-069). Las ocho de partida no traen auditoría.
 
     0.19.0 (aditiva, PROPUESTA; D-109, G-729, 2026-12-31): los cuerpos de SC-12 y SC-13 ganan dimension, measurementSystem y conversion. La
     unidad de referencia la fija la magnitud (mass KGM, volume MTQ, length MTR, time SEC): otra es 422 unit_of_measure.reference_mismatch, y

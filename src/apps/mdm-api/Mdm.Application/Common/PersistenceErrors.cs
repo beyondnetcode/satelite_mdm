@@ -9,6 +9,7 @@ using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
+using Mdm.Domain.ServiceCategories;
 using Mdm.Domain.Units;
 
 /// <summary>
@@ -48,6 +49,7 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.CurrencyCode] = CurrencyErrors.CodeNotUnique,
         [DuplicateKeyConflictException.CurrencyNumericCode] = CurrencyErrors.NumericCodeNotUnique,
         [DuplicateKeyConflictException.UnitOfMeasureCode] = UnitOfMeasureErrors.CodeNotUnique,
+        [DuplicateKeyConflictException.ServiceCategoryCode] = ServiceCategoryErrors.CodeNotUnique,
         [DuplicateKeyConflictException.GeoImportFile] = GeoImportErrors.DuplicateFile,
         [DuplicateKeyConflictException.PlaceName] = PlaceNameErrors.Duplicate,
         [DuplicateKeyConflictException.PostalZoneCode] = PostalZoneErrors.CodeDuplicate,

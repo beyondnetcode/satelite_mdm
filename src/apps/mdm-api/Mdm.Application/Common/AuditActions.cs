@@ -42,6 +42,10 @@ public static class AuditActions
     public const string UnitOfMeasureChanged = "unit_of_measure.changed";
     public const string UnitOfMeasureActivated = "unit_of_measure.activated";
     public const string UnitOfMeasureDeactivated = "unit_of_measure.deactivated";
+    public const string ServiceCategoryRegistered = "service_category.registered";
+    public const string ServiceCategoryChanged = "service_category.changed";
+    public const string ServiceCategoryActivated = "service_category.activated";
+    public const string ServiceCategoryDeactivated = "service_category.deactivated";
     public const string EstablishmentClosed = "establishment.closed";
     public const string GeoImportUploaded = "geo.import.uploaded";
     public const string GeoImportDecided = "geo.import.decided";

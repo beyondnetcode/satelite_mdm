@@ -148,6 +148,30 @@ public sealed record UnitOfMeasureResponse(
     }
 }
 
+/// <summary>Una categoría de servicio (SC-01 y SC-06).</summary>
+public sealed record ServiceCategoryResponse(string Code, string Name, string? Description, bool IsActive, long Version)
+{
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    public string? CreatedBy { get; init; }
+
+    public DateTimeOffset? UpdatedAt { get; init; }
+
+    public string? UpdatedBy { get; init; }
+
+    public static ServiceCategoryResponse From(ServiceCategoryDto dto)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        return new ServiceCategoryResponse(dto.Code, dto.Name, dto.Description, dto.IsActive, dto.Version)
+        {
+            CreatedAt = dto.Audit.CreatedAt,
+            CreatedBy = dto.Audit.CreatedBy,
+            UpdatedAt = dto.Audit.UpdatedAt,
+            UpdatedBy = dto.Audit.UpdatedBy,
+        };
+    }
+}
+
 /// <summary>Resultado de declarar la configuración regional de un país.</summary>
 public sealed record DeclaredSettingsResponse(string CountryCode, long Version);
 

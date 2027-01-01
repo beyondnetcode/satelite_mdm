@@ -3,7 +3,7 @@ namespace Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 
 /// <summary>
-/// Puerto de LECTURA (CQRS) de los datos de referencia de la plataforma: monedas, configuración regional, países y unidades. Son los mismos para
+/// Puerto de LECTURA (CQRS) de los datos de referencia de la plataforma: monedas, configuración regional, países, unidades y categorías de servicio. Son los mismos para
 /// todos los tenants (D-069). Los catálogos son cortos: se leen enteros, por código.
 /// </summary>
 public interface IReferenceReadStore
@@ -22,4 +22,9 @@ public interface IReferenceReadStore
 
     /// <summary>Por su código exacto, activa o no; nula si no existe.</summary>
     Task<UnitOfMeasureDto?> GetUnitOfMeasureAsync(string code, CancellationToken ct);
+
+    Task<IReadOnlyList<ServiceCategoryDto>> ListServiceCategoriesAsync(bool includeInactive, CancellationToken ct);
+
+    /// <summary>Por su código exacto, activa o no; nula si no existe.</summary>
+    Task<ServiceCategoryDto?> GetServiceCategoryAsync(string code, CancellationToken ct);
 }
