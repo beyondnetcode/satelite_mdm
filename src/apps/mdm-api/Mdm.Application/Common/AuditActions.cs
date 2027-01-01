@@ -1,5 +1,7 @@
 namespace Mdm.Application.Common;
 
+using Mdm.Domain.TaxCatalogs;
+
 /// <summary>Nombres estables de las acciones que registra la pista de auditoría.</summary>
 public static class AuditActions
 {
@@ -67,6 +69,22 @@ public static class AuditActions
     public const string ServiceCategoryChanged = "service_category.changed";
     public const string ServiceCategoryActivated = "service_category.activated";
     public const string ServiceCategoryDeactivated = "service_category.deactivated";
+
+    /// <summary>Lo que pasa a un código tributario. La acción lleva delante su catálogo: <c>detraction_code.changed</c>.</summary>
+    public static class TaxCatalogSteps
+    {
+        public const string Registered = "registered";
+        public const string Changed = "changed";
+        public const string Activated = "activated";
+        public const string Deactivated = "deactivated";
+    }
+
+    public static string OfTaxCatalog(TaxCatalogKind kind, string step)
+    {
+        ArgumentNullException.ThrowIfNull(kind);
+        return $"{kind.Errors.Prefix}.{step}";
+    }
+
     public const string ServiceDrafted = "service.drafted";
     public const string ServiceChanged = "service.changed";
     public const string ServiceDiscarded = "service.discarded";

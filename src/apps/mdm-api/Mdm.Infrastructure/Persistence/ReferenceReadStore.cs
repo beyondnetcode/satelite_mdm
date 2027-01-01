@@ -107,6 +107,21 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
         return [.. rows.Select(ToAffectation)];
     }
 
+    public async Task<TaxAffectationTypeDto?> GetTaxAffectationTypeAsync(string countryCode, string code, CancellationToken ct)
+    {
+        var row = await dbContext.TaxAffectationTypes.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.CountryCode == countryCode && t.Code == code, ct).ConfigureAwait(false);
+        return row is null ? null : ToAffectation(row);
+    }
+
+    public async Task<DetractionCodeDto?> GetDetractionCodeAsync((string CountryCode, string Code) key, DateOnly today, CancellationToken ct)
+    {
+        var (countryCode, code) = key;
+        var row = await dbContext.DetractionCodes.AsNoTracking().Include(d => d.Rates)
+            .FirstOrDefaultAsync(d => d.CountryCode == countryCode && d.Code == code, ct).ConfigureAwait(false);
+        return row is null ? null : ToDetraction(row, today);
+    }
+
     public async Task<IReadOnlyList<DetractionCodeDto>> ListDetractionCodesAsync(CountryCatalogFilter filter, DateOnly today, CancellationToken ct)
     {
         var rows = await Listed(dbContext.DetractionCodes.Include(d => d.Rates), filter).ToListAsync(ct).ConfigureAwait(false);

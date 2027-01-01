@@ -20,14 +20,14 @@ import {
   type UnprocessableCode,
   type WriteResult,
 } from '@mdm/contracts';
-import { found, requireCountry, requireDate, requireText, type MockContext } from './context.ts';
+import { found, optionalDate, requireCountry, requireDate, requireText, type MockContext } from './context.ts';
 import { conflict, invalid, preconditionFailed, unprocessable } from './errors.ts';
 
 /*
  * Mantenimiento de los catálogos tributarios por país (SC-16 a SC-25, API-MDM-004 0.10.0 §3.10), con el patrón de
  * categorías y unidades (`service-catalog-writes.ts`). La clave es (país, código); el código lleva el país como prefijo, es inmutable y no se reutiliza en ningún
  * país; país y código oficial quedan fijos. Nace `Inactive`; desactivar no toca los tratamientos de los servicios.
- * Orden (§2.2): `400` → `404` → `412` → `422` → `409`. La tasa de detracción va por tramos sin solape.
+ * Orden (§2.2), el mismo de `mdm-api`: `400` → `404` → `412` → `422` → `409`. La tasa de detracción va por tramos sin solape.
  */
 
 type Prefix = 'tax_affectation_type' | 'detraction_code';
@@ -55,35 +55,54 @@ interface ShapedKey {
   readonly name: string;
 }
 
-/** Forma (`400`) y reglas sin estado (`422`) del alta; el repetido (`409`) va después. */
-function shapeCreate(prefix: Prefix, request: CreateTaxAffectationTypeInput): ShapedKey {
+/** Forma (`400`) del alta; las reglas (`422`) y el repetido (`409`) van después, en `checkKey` y `requireFree`. */
+function shapeCreate(request: CreateTaxAffectationTypeInput): ShapedKey {
   const rawCode = requireText('code', request.code, 50, 'code');
   const countryCode = requireCountry('countryCode', request.countryCode);
   const rawOfficial = requireText('officialCode', request.officialCode, 10, 'official_code');
   const name = requireText('name', request.name, TAX_CATALOG_NAME_MAX, 'name');
-  const code = normalizeTaxCatalogCode(rawCode);
-  const officialCode = normalizeOfficialTaxCode(rawOfficial);
-  if (!isTaxCatalogCodeOf(code, countryCode)) unprocessable(code422(prefix, 'code_invalid'));
-  if (!OFFICIAL_TAX_CODE_PATTERN.test(officialCode)) unprocessable(code422(prefix, 'official_code_invalid'));
-  return { code, countryCode, officialCode, name };
+  return { code: normalizeTaxCatalogCode(rawCode), countryCode, officialCode: normalizeOfficialTaxCode(rawOfficial), name };
 }
 
-/** Tramos: forma (`400`), y tasa de 0 a 100 con dos decimales y sin solape (`422`). */
+function checkKey(prefix: Prefix, key: ShapedKey): void {
+  if (!isTaxCatalogCodeOf(key.code, key.countryCode)) unprocessable(code422(prefix, 'code_invalid'));
+  if (!OFFICIAL_TAX_CODE_PATTERN.test(key.officialCode)) unprocessable(code422(prefix, 'official_code_invalid'));
+}
+
+/** Ni el código ni, dentro del país, el código oficial se repiten, aunque el otro esté desactivado. */
+function requireFree<T extends { readonly countryCode: string; readonly officialCode: string }>(rows: Rows<T>, key: ShapedKey): void {
+  if (rows.map.has(key.code)) conflict(code409(rows.prefix, 'code_not_unique'));
+  if ([...rows.map.values()].some((row) => row.countryCode === key.countryCode && row.officialCode === key.officialCode)) {
+    conflict(code409(rows.prefix, 'official_code_not_unique'));
+  }
+}
+
+/** Un cliente puede no enviar la tasa o el inicio, aunque el tipo los exija. */
+type SentRate = { readonly [K in keyof DetractionRateInput]?: DetractionRateInput[K] | null } | null;
+
+/** La forma de un tramo (`400`), con su posición. */
+function shapeRate(rate: SentRate, index: number): DetractionRate {
+  const ratePercent = rate?.ratePercent ?? invalid(`rates[${index}].ratePercent`, 'validation.required');
+  const from = rate?.validFrom ?? invalid(`rates[${index}].validFrom`, 'validation.required');
+  const validFrom = requireDate(`rates[${index}].validFrom`, from, from);
+  const validTo = optionalDate(`rates[${index}].validTo`, rate?.validTo ?? null);
+  if (validTo !== null && validTo < validFrom) invalid(`rates[${index}].validTo`, 'validation.valid_to_before_valid_from');
+  return { ratePercent, validFrom, validTo };
+}
+
+/** La forma de los tramos (`400`), por fecha de inicio; la tasa y el solape (`422`) los mira `checkRates`. */
 function shapeRates(rates: readonly DetractionRateInput[] | undefined, required: boolean): readonly DetractionRate[] {
   if (rates === undefined) return required ? invalid('rates', 'validation.required') : [];
   if (rates.length > DETRACTION_RATES_MAX) invalid('rates', 'validation.out_of_range');
-  const shaped = rates.map((rate, index) => {
-    const validFrom = requireDate(`rates[${index}].validFrom`, rate.validFrom, rate.validFrom);
-    const validTo = rate.validTo === null ? null : requireDate(`rates[${index}].validTo`, rate.validTo, rate.validTo);
-    if (validTo !== null && validTo < validFrom) invalid(`rates[${index}].validTo`, 'validation.valid_to_before_valid_from');
-    return { ratePercent: rate.ratePercent, validFrom, validTo };
-  });
-  if (shaped.some((rate) => !(rate.ratePercent >= 0 && rate.ratePercent <= 100) || Math.round(rate.ratePercent * 100) !== rate.ratePercent * 100)) {
+  return rates.map(shapeRate).toSorted((a, b) => a.validFrom.localeCompare(b.validFrom));
+}
+
+/** Tasa de 0 a 100 con dos decimales, y sin solape (`422`). */
+function checkRates(ordered: readonly DetractionRate[]): void {
+  if (ordered.some((rate) => !(rate.ratePercent >= 0 && rate.ratePercent <= 100) || Number(rate.ratePercent.toFixed(2)) !== rate.ratePercent)) {
     unprocessable('detraction_code.rate_invalid');
   }
-  const ordered = shaped.toSorted((a, b) => a.validFrom.localeCompare(b.validFrom));
   if (ordered.some((rate, index) => index > 0 && (ordered[index - 1]?.validTo ?? '9999-12-31') >= rate.validFrom)) unprocessable('detraction_code.rates_overlap');
-  return ordered;
 }
 
 /** El `code` del cuerpo del `PUT`, normalizado, debe ser el de la ruta. */
@@ -141,8 +160,9 @@ export function getTaxAffectationType(context: MockContext, key: TaxCatalogKey):
 
 /** SC-16: alta en `Inactive` con versión 1. */
 export function createTaxAffectationType(context: MockContext, request: CreateTaxAffectationTypeInput): TaxCatalogCreatedResponse {
-  const key = shapeCreate('tax_affectation_type', request);
-  if (context.store.taxAffectationTypes.has(key.code)) conflict('tax_affectation_type.code_not_unique');
+  const key = shapeCreate(request);
+  checkKey('tax_affectation_type', key);
+  requireFree(affectations(context), key);
   context.store.taxAffectationTypes.set(key.code, newRecord(context, key));
   return { countryCode: key.countryCode, code: key.code, version: 1 };
 }
@@ -176,9 +196,11 @@ export function getDetractionCode(context: MockContext, key: TaxCatalogKey): Det
 
 /** SC-21: alta en `Inactive` con versión 1 y sus tramos. */
 export function createDetractionCode(context: MockContext, request: CreateDetractionCodeInput): TaxCatalogCreatedResponse {
-  const key = shapeCreate('detraction_code', request);
+  const key = shapeCreate(request);
   const rates = shapeRates(request.rates, false);
-  if (context.store.detractionCodes.has(key.code)) conflict('detraction_code.code_not_unique');
+  checkKey('detraction_code', key);
+  checkRates(rates);
+  requireFree(detractions(context), key);
   context.store.detractionCodes.set(key.code, { ...newRecord(context, key), ratePercent: null, rates });
   return { countryCode: key.countryCode, code: key.code, version: 1 };
 }
@@ -190,6 +212,7 @@ export function changeDetractionCode(context: MockContext, key: TaxCatalogKey, r
   const rates = shapedRates(request);
   const row = locate(detractions(context), key, ifMatch);
   assertSameCode('detraction_code', request.code, row.code);
+  checkRates(rates);
   return touch(context, context.store.detractionCodes, row, { name, rates });
 }
 

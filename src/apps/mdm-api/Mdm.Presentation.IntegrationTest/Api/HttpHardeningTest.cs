@@ -28,7 +28,6 @@ public sealed class HttpHardeningTest : IClassFixture<HttpHardeningTest.LowLimit
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             ArgumentNullException.ThrowIfNull(builder);
-            builder.UseSetting("HttpHardening:PermitsPerMinute", "1000");
             builder.UseSetting("HttpHardening:CreatePermitsPerMinute", "2");
             base.ConfigureWebHost(builder);
         }

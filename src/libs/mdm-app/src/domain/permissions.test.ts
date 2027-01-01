@@ -37,7 +37,7 @@ describe('matriz rol × acción (SUPUESTO, G-622)', () => {
   it('el responsable de servicios tiene exactamente su plantilla de UMS: leer, mantener y aprobar servicios y sus catálogos', () => {
     const granted = MDM_ACTIONS.filter((action) => can('RESPONSABLE_SERVICIOS', action));
     // Más la configuración de MDM (Studio), que hoy ve todo rol (G-654) y desde G-163 de SSM tiene su lectura propia.
-    expect(granted).toEqual(['configuration.read', 'connection.read', 'service.read', 'service.maintain', 'service.approve', 'serviceCatalog.maintain']);
+    expect(granted).toEqual(['configuration.read', 'connection.read', 'service.read', 'service.maintain', 'service.approve', 'serviceCatalog.maintain', 'taxCatalog.maintain']);
   });
 
   it('el gestor de socios de negocio solo lee y mantiene Socios de negocio, sin suspender ni archivar (G-163 de SSM)', () => {

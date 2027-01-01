@@ -27,6 +27,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useIsClientTenant } from '../../../application/platform-data.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { taxCatalogQueries, useTaxCatalogCache, type TaxCatalogCache } from '../../../application/tax-catalog-queries.ts';
@@ -203,10 +204,11 @@ function Dialog({ kind, dialog, countryCode, takenCodes, cache, onCreated, onClo
 
 /** Sin `service.approve`: la pantalla explica por qué no se ofrece (el riel ya no la muestra). */
 function NoPermission({ kind }: { readonly kind: TaxCatalogKind }) {
+  const isClient = useIsClientTenant();
   return (
     <div className="flex max-w-210 flex-col gap-4 py-2">
       <PageHeader title={TAX_CATALOG_KIND_TEXTS[kind].title} help={MDM_PAGE_HELP[kind === 'detraction' ? 'detractionCodes' : 'taxAffectationTypes']} />
-      <p className="text-body-large">{T.noPermission}</p>
+      <p className="text-body-large">{isClient ? T.onlyPlatform : T.noPermission}</p>
       <Link to={SERVICES_PATH} className="w-fit text-label-large text-primary underline">
         Ir a «Servicios»
       </Link>
@@ -217,7 +219,7 @@ function NoPermission({ kind }: { readonly kind: TaxCatalogKind }) {
 /**
  * Mantenimiento de un catálogo tributario por país (UI-MDM-003 §7; API-MDM-004 0.10.0 §3.10), con el patrón de «Categorías de servicio».
  * No está entre los catálogos exentos de D-090: abre **vacía** y consulta al aplicar el país (ADR-0283). «Incluir inactivos»
- * filtra la lista ya leída. Solo para quien tiene `service.approve`, que da de alta, corrige, activa, desactiva y reactiva;
+ * filtra la lista ya leída. Solo para quien tiene `service.approve` en el tenant que opera la suite (D-119), que da de alta, corrige, activa, desactiva y reactiva;
  * el servidor decide igual.
  */
 function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
@@ -233,9 +235,9 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
   // Va primero en el chip, y con él abre el alta su formulario mientras no se haya elegido otro.
   const tenantCountry = useTenantCountry();
   const [text, setText] = useState('');
-  const countries = useQuery({ ...mdmQueries.countries(gateway, session.role), enabled: session.can('service.approve') });
+  const countries = useQuery({ ...mdmQueries.countries(gateway, session.role), enabled: session.can('taxCatalog.maintain') });
   const [showInactive, setShowInactive] = useState(false);
-  const allowed = session.can('service.approve');
+  const allowed = session.can('taxCatalog.maintain');
   const catalog = useQuery({ ...taxCatalogQueries.screen(gateway, kind, applied ?? ''), enabled: allowed && applied !== null });
   const heading = useRef<HTMLHeadingElement>(null);
   const fallback = useCallback<FocusTarget>(() => heading.current, []);

@@ -30,7 +30,7 @@ export function isDetraction(row: TaxCatalogRow): row is DetractionCode {
 }
 
 /**
- * Estado visible: activo (con «Sin verificar» si es de la carga inicial y nadie lo validó), sin activar nunca o
+ * Estado visible: activo (con «Sin verificar» mientras sea de la carga inicial: reactivarlo no lo contrasta con la fuente, G-682), sin activar nunca o
  * desactivado. A diferencia de categorías y unidades, la carga inicial tributaria nace **activa** (los servicios ya la usan): una
  * fila sembrada e inactiva fue desactivada, no está pendiente de una primera activación.
  */
@@ -41,7 +41,7 @@ function neverActivated(row: TaxCatalogRow): boolean {
 }
 
 export function taxCatalogState(row: TaxCatalogRow): TaxCatalogStateView {
-  if (row.isActive) return { kind: 'active', unverified: row.seeded && row.firstActivatedAt === null };
+  if (row.isActive) return { kind: 'active', unverified: row.seeded };
   return neverActivated(row) ? { kind: 'unactivated' } : { kind: 'inactive' };
 }
 

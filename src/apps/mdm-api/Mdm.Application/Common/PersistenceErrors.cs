@@ -13,6 +13,7 @@ using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
 using Mdm.Domain.ServiceCategories;
 using Mdm.Domain.Services;
+using Mdm.Domain.TaxCatalogs;
 using Mdm.Domain.Units;
 
 /// <summary>
@@ -54,6 +55,12 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.CurrencyNumericCode] = CurrencyErrors.NumericCodeNotUnique,
         [DuplicateKeyConflictException.UnitOfMeasureCode] = UnitOfMeasureErrors.CodeNotUnique,
         [DuplicateKeyConflictException.ServiceCategoryCode] = ServiceCategoryErrors.CodeNotUnique,
+        [DuplicateKeyConflictException.TaxAffectationTypeCode] = TaxCatalogKind.TaxAffectationType.Errors.CodeNotUnique,
+        [DuplicateKeyConflictException.TaxAffectationTypeOfficialCode] = TaxCatalogKind.TaxAffectationType.Errors.OfficialCodeNotUnique,
+        [DuplicateKeyConflictException.DetractionCode] = TaxCatalogKind.DetractionCode.Errors.CodeNotUnique,
+        [DuplicateKeyConflictException.DetractionOfficialCode] = TaxCatalogKind.DetractionCode.Errors.OfficialCodeNotUnique,
+        // Otra persona cambió antes los tramos.
+        [DuplicateKeyConflictException.DetractionRate] = ApplicationErrors.VersionMismatch,
         [DuplicateKeyConflictException.BusinessUnitCode] = BusinessUnitErrors.CodeDuplicate,
         [DuplicateKeyConflictException.ServiceCode] = ServiceErrors.CodeNotUnique,
         [DuplicateKeyConflictException.GeoImportFile] = GeoImportErrors.DuplicateFile,

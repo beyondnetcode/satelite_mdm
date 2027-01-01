@@ -177,14 +177,14 @@ function destinations(): readonly SystemEntry[] {
 /**
  * Destinos que, además de la lectura de su área, exigen un permiso propio; sin él no figuran. «Tipos de relación» (0.21.0),
  * «Tipos de contacto» (0.20.0) y «Unidades de negocio» (PROP-MDM-006) solo se mantienen (`party.catalog_admin`); los catálogos
- * tributarios, solo con `service.approve` (UI-MDM-003 §7).
+ * tributarios, solo con `service.approve` y fuera de un tenant cliente (UI-MDM-003 §7, D-119).
  */
 const REQUIRED_ACTION: ReadonlyMap<string, MdmAction> = new Map<string, MdmAction>([
   [RELATIONSHIP_KINDS_PATH, 'relationshipKind.maintain'],
   [CONTACT_TYPES_PATH, 'contactType.maintain'],
   [BUSINESS_UNITS_PATH, 'businessUnit.maintain'],
-  [TAX_AFFECTATION_TYPES_PATH, 'service.approve'],
-  [DETRACTION_CODES_PATH, 'service.approve'],
+  [TAX_AFFECTATION_TYPES_PATH, 'taxCatalog.maintain'],
+  [DETRACTION_CODES_PATH, 'taxCatalog.maintain'],
 ]);
 
 /**

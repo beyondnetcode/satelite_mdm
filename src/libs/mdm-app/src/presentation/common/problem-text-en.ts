@@ -817,6 +817,10 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'This code already identifies another tax affectation type, in this or another country. A code is never reused, even if it is inactive.',
     hint: 'Use a different code.',
   },
+  'tax_affectation_type.official_code_not_unique': {
+    message: 'This official code already belongs to another tax affectation type of the same country, even if it is inactive.',
+    hint: 'Use a different official code, or reactivate the one that has it.',
+  },
   'tax_affectation_type.code_invalid': {
     message: 'The code starts with the country and a hyphen, followed by unaccented letters, numbers or hyphens (for example, PE-10).',
     hint: 'Correct the code.',
@@ -841,6 +845,10 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   'detraction_code.code_not_unique': {
     message: 'This code already identifies another detraction code, in this or another country. A code is never reused, even if it is inactive.',
     hint: 'Use a different code.',
+  },
+  'detraction_code.official_code_not_unique': {
+    message: 'This official code already belongs to another detraction code of the same country, even if it is inactive.',
+    hint: 'Use a different official code, or reactivate the one that has it.',
   },
   'detraction_code.code_invalid': {
     message: 'The code starts with the country and a hyphen, followed by unaccented letters, numbers or hyphens (for example, PE-037).',

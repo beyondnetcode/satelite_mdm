@@ -19,6 +19,9 @@ internal sealed class SessionLock : IAsyncDisposable
     /// <summary>Quién cuelga de quién: registrar, mover, desactivar y reactivar un lugar, y aplicar una sucesión.</summary>
     public const string PlaceTree = "mdm_geo.place_tree";
 
+    /// <summary>Los códigos tributarios: lo comparten las escrituras de servicios, que los leen, y lo toma entero quien los mantiene (D-119).</summary>
+    public const string TaxCatalogs = "mdm.tax_catalogs";
+
     /// <summary>Las altas de relaciones de un tenant, de una en una (D-114).</summary>
     public static string RelationshipsOf(Guid tenantId) => $"mdm.party_relationships.{tenantId}";
 

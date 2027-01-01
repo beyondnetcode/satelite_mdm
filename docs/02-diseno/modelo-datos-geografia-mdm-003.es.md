@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.13.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.14.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Artefacto:** Modelo de Datos (lógico y físico)
@@ -26,7 +26,7 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 | Campo | Valor |
 | :--- | :--- |
 | Identificador | `MD-MDM-003` |
-| Versión | 0.13.0 |
+| Versión | 0.14.0 |
 | Estado | Borrador |
 | PRD | [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) |
 | Motor | SQL Server ([D-008](../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../GAPS.md)) |
@@ -620,12 +620,12 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 | `ServiceTaxTreatments` | `Id` | La afectación, la detracción y la vigencia de un uso en un país. Los códigos tienen que ser de ese país (FK con `CountryCode`). Que dos no se solapen lo garantiza el agregado |
 | `ServiceHistory` | `ServiceId`, `Version` | Un asiento por evento, que solo se añade. La versión es la del servicio, y por eso dos cambios simultáneos chocan aquí o en `Services` |
 
-**Catálogos de la plataforma que usa.** La carga inicial los inserta sin auditoría y aún no tienen escritura en la API.
+**Catálogos de la plataforma que usa.** La carga inicial los inserta sin auditoría. El tenant interno mantiene los tributarios por la API ([D-119](../../DECISIONS.md#decisiones-locales)); `AdditionalDataProfiles` aún no tiene escritura.
 
 | Tabla | Clave | Guarda |
 | :--- | :--- | :--- |
-| `TaxAffectationTypes` · `DetractionCodes` | `Code` | `CountryCode`, `OfficialCode` (único por país), nombre, estado, `Seeded` y la primera activación |
-| `DetractionRates` | `DetractionCode`, `ValidFrom` | `RatePercent` `decimal(5,2)`, de 0 a 100. Solo se cargan las tasas con fecha citada |
+| `TaxAffectationTypes` · `DetractionCodes` | `Code` | `CountryCode`, `OfficialCode` (único por país), nombre, estado, `Seeded`, la primera activación, `Version` y auditoría. Ni `Code` ni `OfficialCode` cambian ni se reutilizan. `Seeded` dice que vino de la carga inicial, sin contrastar; ninguna escritura lo cambia. Sin `Id`: la auditoría los nombra con uno derivado del catálogo y del código |
+| `DetractionRates` | `DetractionCode`, `ValidFrom` | `RatePercent` `decimal(5,2)`, de 0 a 100. Solo se cargan las tasas con fecha citada. Que dos tramos no se solapen lo garantiza el agregado, no la base. Editar reemplaza los tramos, sin guardar los anteriores ([G-806](../../GAPS.md)) |
 | `AdditionalDataProfiles` | `Code` | Nombre, descripción y estado |
 
 ### 5.12 `mdm.Locations`, `LocationIdentifiers` y `LocationTypes` (construidas)
@@ -861,6 +861,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.11.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las unidades de negocio y las relaciones entre socios (§5.14), con la migración `UnidadesDeNegocioYRelaciones` ([D-114](../../DECISIONS.md#decisiones-locales)) |
 | 0.12.0 | 2026-12-31 | aarroyo, con Claude Code | Construidos los lugares de llenado de las sedes (§5.15), con la migración `LugaresDeLlenado` ([D-118](../../DECISIONS.md#decisiones-locales)) |
 | 0.13.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las referencias externas de socios y servicios (§5.16), con la migración `ReferenciasExternas` ([D-118](../../DECISIONS.md#decisiones-locales)) |
+| 0.14.0 | 2026-12-31 | aarroyo, con Claude Code | Los catálogos tributarios ya se mantienen por la API (§5.11, [D-119](../../DECISIONS.md#decisiones-locales)). Sin migración |
 
 ---
 

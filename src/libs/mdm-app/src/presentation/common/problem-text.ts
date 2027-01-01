@@ -838,6 +838,10 @@ const ES_ENTRIES = {
     message: 'Este código ya identifica a otro tipo de afectación, en este u otro país. Un código no se reutiliza, aunque esté inactivo.',
     hint: 'Usa otro código.',
   },
+  'tax_affectation_type.official_code_not_unique': {
+    message: 'Este código oficial ya es de otro tipo de afectación del mismo país, aunque esté inactivo.',
+    hint: 'Usa otro código oficial, o reactiva el que ya lo tiene.',
+  },
   'tax_affectation_type.code_invalid': {
     message: 'El código empieza por el país y un guion, seguido de letras sin tilde, números o guiones (por ejemplo, PE-10).',
     hint: 'Corrige el código.',
@@ -862,6 +866,10 @@ const ES_ENTRIES = {
   'detraction_code.code_not_unique': {
     message: 'Este código ya identifica a otro código de detracción, en este u otro país. Un código no se reutiliza, aunque esté inactivo.',
     hint: 'Usa otro código.',
+  },
+  'detraction_code.official_code_not_unique': {
+    message: 'Este código oficial ya es de otro código de detracción del mismo país, aunque esté inactivo.',
+    hint: 'Usa otro código oficial, o reactiva el que ya lo tiene.',
   },
   'detraction_code.code_invalid': {
     message: 'El código empieza por el país y un guion, seguido de letras sin tilde, números o guiones (por ejemplo, PE-037).',

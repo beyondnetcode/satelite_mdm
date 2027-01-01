@@ -17,6 +17,9 @@ internal sealed class ServiceRepository(MdmDbContext dbContext) : IServiceReposi
         return record is null ? null : ServiceRecordMapper.ToService(record);
     }
 
+    public async Task<IAsyncDisposable> HoldTaxCatalogsAsync(CancellationToken cancellationToken = default) =>
+        await SessionLock.WaitSharedAsync(dbContext, SessionLock.TaxCatalogs, cancellationToken).ConfigureAwait(false);
+
     public async Task<ServiceCatalogs> GetCatalogsAsync(CancellationToken cancellationToken = default) => new()
     {
         Categories = await dbContext.ServiceCategories.AsNoTracking()

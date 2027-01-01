@@ -31,8 +31,14 @@ public interface IReferenceReadStore
     /// <summary>Tipos de afectación de un país o, sin país, de todos.</summary>
     Task<IReadOnlyList<TaxAffectationTypeDto>> ListTaxAffectationTypesAsync(CountryCatalogFilter filter, CancellationToken ct);
 
+    /// <summary>Por su país y su código exactos, activo o no; nulo si no existe.</summary>
+    Task<TaxAffectationTypeDto?> GetTaxAffectationTypeAsync(string countryCode, string code, CancellationToken ct);
+
     /// <summary>Códigos de detracción de un país o, sin país, de todos, con la tasa que rige el día <paramref name="today"/>.</summary>
     Task<IReadOnlyList<DetractionCodeDto>> ListDetractionCodesAsync(CountryCatalogFilter filter, DateOnly today, CancellationToken ct);
+
+    /// <summary>Por su país y su código exactos, activo o no, con la tasa que rige ese día; nulo si no existe.</summary>
+    Task<DetractionCodeDto?> GetDetractionCodeAsync((string CountryCode, string Code) key, DateOnly today, CancellationToken ct);
 
     Task<IReadOnlyList<AdditionalDataProfileDto>> ListAdditionalDataProfilesAsync(bool includeInactive, CancellationToken ct);
 }

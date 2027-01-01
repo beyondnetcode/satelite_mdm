@@ -15,6 +15,7 @@ using Mdm.Domain.PartyRelationships;
 using Mdm.Domain.Regional;
 using Mdm.Domain.ServiceCategories;
 using Mdm.Domain.Services;
+using Mdm.Domain.TaxCatalogs;
 using Mdm.Domain.Units;
 
 namespace Mdm.Presentation.Http;
@@ -30,7 +31,7 @@ internal static class EnglishProblemTexts
 
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
-            .Concat(PlaceWrites()).Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units()).Concat(ServiceCategories())
+            .Concat(PlaceWrites()).Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units()).Concat(ServiceCategories()).Concat(TaxCatalogs())
             .Concat(Services()).Concat(ServiceParts()).Concat(BusinessUnits()).Concat(Relationships())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
@@ -292,6 +293,26 @@ internal static class EnglishProblemTexts
         (ServiceCategoryErrors.CodeNotUnique, CodeInUse, "Another category, even a deactivated one, uses that code."),
         (ServiceCategoryErrors.AlreadyActive, "The category is already active", "The category is not deactivated."),
         (ServiceCategoryErrors.AlreadyInactive, "The category is already deactivated", "The category is already in the deactivated state."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] TaxCatalogs() =>
+    [
+        (TaxCatalogErrors.NotFound, NotFoundTitle, "That country does not have that code in the catalogue."),
+        .. TaxCatalog(TaxCatalogKind.TaxAffectationType.Errors, "tax affectation type"),
+        .. TaxCatalog(TaxCatalogKind.DetractionCode.Errors, "detraction code"),
+        (TaxCatalogErrors.RateInvalid, "The rate is not valid", "It goes from 0 to 100, with two decimals at most."),
+        (TaxCatalogErrors.RatesOverlap, "The rate periods overlap", "Two rate periods cannot be in force on the same day."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] TaxCatalog(TaxCatalogErrorSet errors, string noun) =>
+    [
+        (errors.CodeInvalid, "The code is not valid", "It starts with the country and a hyphen, such as PE-10, and only has letters, digits and hyphens."),
+        (errors.OfficialCodeInvalid, "The official code is not valid", "It has 1 to 10 letters or digits."),
+        (errors.CodeImmutable, "The code cannot be changed", $"The code in the body must be the one of the {noun}."),
+        (errors.CodeNotUnique, CodeInUse, $"Another {noun}, even a deactivated one, uses that code."),
+        (errors.OfficialCodeNotUnique, "The official code is already in use", $"Another {noun} of the country, even a deactivated one, has that official code."),
+        (errors.AlreadyActive, "It is already active", $"The {noun} is not deactivated."),
+        (errors.AlreadyInactive, "It is already deactivated", $"The {noun} is already in the deactivated state."),
     ];
 
     private static (string Error, string Title, string Detail)[] Services() =>

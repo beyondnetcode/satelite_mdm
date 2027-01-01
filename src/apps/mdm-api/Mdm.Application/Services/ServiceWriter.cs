@@ -30,7 +30,7 @@ internal sealed record ServiceWrite(Guid ServiceId, long ExpectedVersion, string
 /// <summary>
 /// Secuencia común de las escrituras del servicio, en el orden del contrato (§2.2): el servicio y su parte existen (404), el portador puede
 /// (403), la versión coincide (412), los catálogos (422) y el estado (409) lo permiten. Una que falla no guarda nada ni deja asiento, y una que
-/// no cambia nada, tampoco.
+/// no cambia nada, tampoco. Mientras se decide y se guarda, los códigos tributarios no cambian (D-119).
 /// </summary>
 #pragma warning disable S107 // Dependencias inyectadas: dónde se guarda, quién actúa, si puede aprobar y cuándo.
 internal sealed class ServiceWriter(
@@ -63,21 +63,26 @@ internal sealed class ServiceWriter(
             return Result<ServiceWritten>.Failure(error);
         }
 
-        var outcome = change(service!, await OperationAsync(requester, ct).ConfigureAwait(false));
-        if (outcome.IsFailure)
+        var held = await services.HoldTaxCatalogsAsync(ct).ConfigureAwait(false);
+        await using (held.ConfigureAwait(false))
         {
-            return Fail(outcome);
+            var outcome = change(service!, await OperationAsync(requester, ct).ConfigureAwait(false));
+            return outcome.IsFailure ? Fail(outcome) : await ApplyAsync(service!, (write, requester.Actor, outcome.Value), ct).ConfigureAwait(false);
         }
+    }
 
-        var written = new ServiceWritten(outcome.Value, service!.Version);
+    private async Task<Result<ServiceWritten>> ApplyAsync(Service service, (ServiceWrite Write, ActorId Actor, Guid Subject) done, CancellationToken ct)
+    {
+        var (write, actor, subject) = done;
+        var written = new ServiceWritten(subject, service.Version);
         if (service.Events.Count == 0)
         {
             return Result<ServiceWritten>.Success(written);
         }
 
         await services.UpdateAsync(service, ct).ConfigureAwait(false);
-        var part = outcome.Value == write.ServiceId ? (Guid?)null : outcome.Value;
-        audit.Record(new AuditEntry(write.AuditAction, write.ServiceId, part, actor.Value.GetValue(), write.Reason));
+        var part = subject == write.ServiceId ? (Guid?)null : subject;
+        audit.Record(new AuditEntry(write.AuditAction, write.ServiceId, part, actor.GetValue(), write.Reason));
         return await SaveAsync(written, ct).ConfigureAwait(false);
     }
 
@@ -92,17 +97,21 @@ internal sealed class ServiceWriter(
 
         var requester = new ServiceRequester(actor.Value, clock.Today, CanApprove: false);
         var data = read(requester.Today);
-        var operation = await OperationAsync(requester, ct).ConfigureAwait(false);
-        var drafted = Service.Draft(data, operation with { CodeTaken = await services.CodeExistsAsync(data.Code, ct).ConfigureAwait(false) });
-        if (drafted.IsFailure)
+        var held = await services.HoldTaxCatalogsAsync(ct).ConfigureAwait(false);
+        await using (held.ConfigureAwait(false))
         {
-            return Fail(drafted);
-        }
+            var operation = await OperationAsync(requester, ct).ConfigureAwait(false);
+            var drafted = Service.Draft(data, operation with { CodeTaken = await services.CodeExistsAsync(data.Code, ct).ConfigureAwait(false) });
+            if (drafted.IsFailure)
+            {
+                return Fail(drafted);
+            }
 
-        var service = drafted.Value;
-        await services.AddAsync(service, ct).ConfigureAwait(false);
-        audit.Record(new AuditEntry(AuditActions.ServiceDrafted, service.ServiceId, null, actor.Value.GetValue(), null));
-        return await SaveAsync(new ServiceWritten(service.ServiceId, service.Version), ct).ConfigureAwait(false);
+            var service = drafted.Value;
+            await services.AddAsync(service, ct).ConfigureAwait(false);
+            audit.Record(new AuditEntry(AuditActions.ServiceDrafted, service.ServiceId, null, actor.Value.GetValue(), null));
+            return await SaveAsync(new ServiceWritten(service.ServiceId, service.Version), ct).ConfigureAwait(false);
+        }
     }
 
     private static string? CheckBefore(Service service, ServiceWrite write, ServiceRequester requester) =>

@@ -32,6 +32,11 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string ServiceUrl = ServicesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c20";
     private const string CategoriesUrl = "/api/v1/catalogs/service-categories";
 
+    private const string AffectationsUrl = "/api/v1/catalogs/tax-affectation-types";
+    private const string AffectationUrl = AffectationsUrl + "/PE/PE-10";
+    private const string DetractionsUrl = "/api/v1/catalogs/detraction-codes";
+    private const string DetractionUrl = DetractionsUrl + "/PE/PE-037";
+
     private const string PlacesUrl = "/api/v1/geo/places";
     private const string PlaceUrl = PlacesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c13";
 
@@ -219,8 +224,18 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "DELETE", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServicesMaintainScope },
         { "POST", ServiceUrl + "/usages/SALE/tax-treatments" + PartId + "/end", TestJwtIssuer.ServicesMaintainScope },
         { "DELETE", ServiceUrl + "/usages/SALE/tax-treatments" + PartId, TestJwtIssuer.ServicesMaintainScope },
-        { "GET", "/api/v1/catalogs/tax-affectation-types", TestJwtIssuer.ServicesReadScope },
-        { "GET", "/api/v1/catalogs/detraction-codes", TestJwtIssuer.ServicesReadScope },
+        { "GET", AffectationsUrl, TestJwtIssuer.ServicesReadScope },
+        { "GET", AffectationUrl, TestJwtIssuer.ServicesReadScope },
+        { "POST", AffectationsUrl, TestJwtIssuer.ServicesApproveScope },
+        { "PUT", AffectationUrl, TestJwtIssuer.ServicesApproveScope },
+        { "POST", AffectationUrl + "/activate", TestJwtIssuer.ServicesApproveScope },
+        { "POST", AffectationUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope },
+        { "GET", DetractionsUrl, TestJwtIssuer.ServicesReadScope },
+        { "GET", DetractionUrl, TestJwtIssuer.ServicesReadScope },
+        { "POST", DetractionsUrl, TestJwtIssuer.ServicesApproveScope },
+        { "PUT", DetractionUrl, TestJwtIssuer.ServicesApproveScope },
+        { "POST", DetractionUrl + "/activate", TestJwtIssuer.ServicesApproveScope },
+        { "POST", DetractionUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope },
         { "GET", "/api/v1/catalogs/additional-data-profiles", TestJwtIssuer.ServicesReadScope },
         { "GET", "/api/v1/suite-tenants", TestJwtIssuer.TenantsReadScope },
         { "GET", "/api/v1/suite-tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c19", TestJwtIssuer.TenantsReadScope },
@@ -254,6 +269,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         // Lo de la plataforma solo lo cambia el tenant interno (D-069); lo demás, cualquiera.
         var platform = url is RegionUrl or RepublicationsUrl || url.StartsWith(CurrenciesUrl, StringComparison.Ordinal) || url.StartsWith(UnitsUrl, StringComparison.Ordinal)
             || url.StartsWith(CategoriesUrl, StringComparison.Ordinal) || url.StartsWith(BusinessUnitsUrl, StringComparison.Ordinal)
+            || url.StartsWith(AffectationsUrl, StringComparison.Ordinal) || url.StartsWith(DetractionsUrl, StringComparison.Ordinal)
             || (url != ResolveUrl && url.StartsWith("/api/v1/geo/", StringComparison.Ordinal));
         var tenant = (method != "GET" && platform) || url.StartsWith(RulesUrl, StringComparison.Ordinal) ? TestJwtIssuer.InternalTenant : TestJwtIssuer.TenantA;
         using var response = await SendAsync(method, url, new Principal(required, tenant.ToString()));
@@ -276,6 +292,14 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("PUT", CategoriesUrl + "/CUSTOMS", TestJwtIssuer.ServiceCatalogAdminScope)]
     [InlineData("POST", CategoriesUrl + "/CUSTOMS/deactivate", TestJwtIssuer.ServiceCatalogAdminScope)]
     [InlineData("POST", CategoriesUrl + "/CUSTOMS/activate", TestJwtIssuer.ServiceCatalogAdminScope)]
+    [InlineData("POST", AffectationsUrl, TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("PUT", AffectationUrl, TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("POST", AffectationUrl + "/activate", TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("POST", AffectationUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("POST", DetractionsUrl, TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("PUT", DetractionUrl, TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("POST", DetractionUrl + "/activate", TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("POST", DetractionUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope)]
     [InlineData("POST", BusinessUnitsUrl, TestJwtIssuer.CatalogAdminScope)]
     [InlineData("PUT", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.CatalogAdminScope)]
     [InlineData("POST", BusinessUnitsUrl + "/DEPOT/deactivate", TestJwtIssuer.CatalogAdminScope)]
@@ -330,6 +354,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
             ServicesMaintain = "mdm_gestionar_servicios.manage",
             ServicesApprove = "mdm_aprobar_servicios.approve",
             ServiceCatalogAdmin = "mdm_gestionar_servicios.manage",
+            TaxCatalogAdmin = "mdm_aprobar_servicios.approve",
             TenantsRead = "mdm_ver_inquilinos.view",
             EventsRepublish = "mdm_aprobar_geografia.approve",
         });

@@ -43,6 +43,7 @@ describe('estado visible y acción de estado', () => {
   it('activo con «Sin verificar» si es de la carga inicial; una fila sembrada e inactiva fue desactivada', () => {
     expect(taxCatalogState(PE10)).toEqual({ kind: 'active', unverified: true });
     expect(taxCatalogState({ ...PE10, seeded: false })).toEqual({ kind: 'active', unverified: false });
+    expect(taxCatalogState({ ...PE10, firstActivatedAt: '2026-12-31T15:00:00.000Z' })).toEqual({ kind: 'active', unverified: true });
     expect(taxCatalogState({ ...PE10, isActive: false })).toEqual({ kind: 'inactive' });
     expect(taxCatalogState({ ...PE10, isActive: false, seeded: false })).toEqual({ kind: 'unactivated' });
     expect(taxCatalogState({ ...PE10, isActive: false, seeded: false, firstActivatedAt: '2026-11-04T15:00:00.000+00:00' })).toEqual({ kind: 'inactive' });

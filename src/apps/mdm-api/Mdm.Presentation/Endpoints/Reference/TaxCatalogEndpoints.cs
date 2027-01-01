@@ -6,8 +6,8 @@ using Mdm.Presentation.Security;
 namespace Mdm.Presentation.Endpoints.Reference;
 
 /// <summary>
-/// Lectura de los códigos tributarios por país y de los perfiles de datos adicionales (SC-03 a SC-05 de API-MDM-004, D-111). Son de la plataforma;
-/// su mantenimiento (SC-16 a SC-25) todavía no se sirve.
+/// Listas de los códigos tributarios por país y de los perfiles de datos adicionales (SC-03 a SC-05 de API-MDM-004, D-111). Son de la plataforma.
+/// La ficha y el mantenimiento de los códigos están en <see cref="TaxCatalogMaintenanceEndpoints"/>; los perfiles no se mantienen.
 /// </summary>
 internal static class TaxCatalogEndpoints
 {

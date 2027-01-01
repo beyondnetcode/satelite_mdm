@@ -29,6 +29,7 @@ using Mdm.Domain.PartyRelationships;
 using Mdm.Domain.Regional;
 using Mdm.Domain.ServiceCategories;
 using Mdm.Domain.Services;
+using Mdm.Domain.TaxCatalogs;
 using Mdm.Application.Services.Abstractions;
 using Mdm.Domain.Units;
 using Mdm.Infrastructure.Geocoding;
@@ -99,6 +100,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
         services.AddScoped<IUnitOfMeasureRepository, UnitOfMeasureRepository>();
         services.AddScoped<IServiceCategoryRepository, ServiceCategoryRepository>();
+        services.AddScoped<ITaxCatalogRepository, TaxCatalogRepository>();
         services.AddScoped<IBusinessUnitRepository, BusinessUnitRepository>();
         services.AddScoped<IBusinessUnitReadStore, BusinessUnitReadStore>();
         services.AddScoped<IRelationshipKindRepository, RelationshipKindRepository>();

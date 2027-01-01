@@ -32,6 +32,12 @@ internal sealed class FakeReferenceReadStore : IReferenceReadStore
     public Task<IReadOnlyList<TaxAffectationTypeDto>> ListTaxAffectationTypesAsync(CountryCatalogFilter filter, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<TaxAffectationTypeDto>>([]);
 
+    public Task<TaxAffectationTypeDto?> GetTaxAffectationTypeAsync(string countryCode, string code, CancellationToken ct) =>
+        Task.FromResult<TaxAffectationTypeDto?>(null);
+
+    public Task<DetractionCodeDto?> GetDetractionCodeAsync((string CountryCode, string Code) key, DateOnly today, CancellationToken ct) =>
+        Task.FromResult<DetractionCodeDto?>(null);
+
     public Task<IReadOnlyList<DetractionCodeDto>> ListDetractionCodesAsync(CountryCatalogFilter filter, DateOnly today, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<DetractionCodeDto>>([]);
 
