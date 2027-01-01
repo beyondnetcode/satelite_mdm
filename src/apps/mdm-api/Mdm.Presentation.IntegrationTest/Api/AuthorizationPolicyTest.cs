@@ -286,6 +286,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("POST", ImportUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", PlaceUrl + "/deactivate", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlaceUrl + "/reactivate", TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", PlacesUrl, TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", PlaceUrl + "/codes", TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", PlaceUrl + "/move", TestJwtIssuer.GeographyApproveScope)]

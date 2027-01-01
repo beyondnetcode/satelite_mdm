@@ -32,6 +32,8 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
         // Sin base de datos no hay importaciones que trabajar.
         builder.UseSetting("GeoImports:WorkerEnabled", "false");
         builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
+        // Una clase de pruebas comparte sujeto y tenant: el cupo de producción la cortaría con 429.
+        builder.UseSetting("HttpHardening:PermitsPerMinute", "100000");
         builder.ConfigureTestServices(services =>
         {
             // Sin base de datos nadie eligió zona horaria: vale el día de la plataforma.

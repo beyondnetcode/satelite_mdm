@@ -10,7 +10,7 @@ import {
 } from '@mdm/contracts';
 import { optionalText, requireDate, requireText, type MockContext } from './context.ts';
 import { conflict, invalid, unprocessable } from './errors.ts';
-import { activePlaceParent, checkPlaceVersion, requireSource } from './geo-writes.ts';
+import { checkParentActive, checkPlaceVersion, findPlaceParent, requireSource } from './geo-writes.ts';
 import type { GeoPlaceRecord } from './geo-store.ts';
 
 /*
@@ -54,8 +54,7 @@ function isUnLocodeTaken(context: MockContext, unLocode: string): boolean {
 
 /** Padre de un lugar de comercio: una división o el país, del mismo país que el UN/LOCODE (§3.6). */
 function tradeParent(context: MockContext, parentId: string, unLocode: string): GeoPlaceRecord {
-  const parent = activePlaceParent(context, parentId);
-  if (parent.type !== 'Country' && parent.type !== 'AdministrativeDivision') unprocessable('geo.place.parent_level_invalid');
+  const parent = findPlaceParent(context, parentId);
   if (parent.countryCode !== unLocode.slice(0, 2)) unprocessable('geo.code.country_mismatch');
   return parent;
 }
@@ -74,6 +73,7 @@ export function registerTradeLocation(context: MockContext, request: RegisterTra
   if (!UN_LOCODE.test(unLocode)) unprocessable('geo.code.invalid_format');
   const parent = tradeParent(context, request.parentId, unLocode);
   checkFunctions(functions);
+  checkParentActive(parent);
   if (isUnLocodeTaken(context, unLocode)) conflict('geo.code.duplicate');
   const today = context.clock.today();
   const source = { code: sourceCode, version: sourceVersion };

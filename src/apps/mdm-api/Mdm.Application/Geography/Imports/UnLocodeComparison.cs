@@ -6,7 +6,7 @@ using Mdm.Domain.Geography.Imports;
 /// <summary>Un lugar de comercio que MDM ya tiene, con la versión que se comparó.</summary>
 public sealed record KnownPort(Guid PlaceId, long Version, PublishedPort Port, bool IsActive, bool IsManual);
 
-/// <summary>Contra qué se compara: los lugares de comercio y los países de MDM y, si el lote se acotó, el país.</summary>
+/// <summary>Contra qué se compara: los lugares de comercio y los países activos de MDM y, si el lote se acotó, el país.</summary>
 public sealed record ImportScope(IReadOnlyDictionary<string, KnownPort> Ports, IReadOnlySet<string> Countries, string? CountryCode);
 
 /// <summary>Una diferencia calculada. <c>Before</c> y <c>After</c> llevan solo lo que cambia, con los nombres del contrato.</summary>
@@ -95,7 +95,7 @@ public static class UnLocodeComparison
     private static IEnumerable<PlannedDiff> UnknownCountries(IEnumerable<UnLocodeLine> lines, ImportScope scope) => lines
         .Where(l => l.IsReadable && !scope.Countries.Contains(l.Code![..2]))
         .GroupBy(l => l.Code![..2], StringComparer.Ordinal)
-        .Select(g => new PlannedDiff(DiffKind.Error, g.First().Number, null) { Error = $"MDM no tiene el país {g.Key}: no se cargan sus {g.Count()} lugares." });
+        .Select(g => new PlannedDiff(DiffKind.Error, g.First().Number, null) { Error = $"MDM no tiene activo el país {g.Key}: no se cargan sus {g.Count()} lugares." });
 
     private static IEnumerable<PlannedDiff> Removals(IReadOnlyList<UnLocodeLine> lines, ImportScope scope)
     {

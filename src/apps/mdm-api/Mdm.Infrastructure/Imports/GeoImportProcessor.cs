@@ -134,7 +134,7 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
                 r.Place.StatusId == active,
                 r.Place.TradeOriginId == manual),
             StringComparer.Ordinal);
-        var countries = await context.Countries.AsNoTracking().Select(c => c.Alpha2).ToListAsync(ct).ConfigureAwait(false);
+        var countries = await context.Countries.AsNoTracking().Where(c => c.StatusId == active).Select(c => c.Alpha2).ToListAsync(ct).ConfigureAwait(false);
         return new ImportScope(ports, countries.ToHashSet(StringComparer.Ordinal), country);
     }
 

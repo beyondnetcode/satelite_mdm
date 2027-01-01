@@ -343,13 +343,17 @@ interface NewPlaceData {
   readonly pathSegment?: string;
 }
 
-export function activePlaceParent(context: MockContext, parentId: string): GeoPlaceRecord {
+/** El lugar del que colgará uno nuevo: el país o una división. Su estado se mira aparte, después de los valores (`422` antes que `409`). */
+export function findPlaceParent(context: MockContext, parentId: string): GeoPlaceRecord {
   const parent = context.store.geoPlaces.get(parentId);
   if (parent === undefined) unprocessable('geo.place.parent_not_found');
-  if (parent.status === 'Historical') conflict('geo.place.historical');
-  if (parent.status === 'Inactive') conflict('geo.place.parent_inactive');
   if (parent.type !== 'Country' && parent.type !== 'AdministrativeDivision') unprocessable('geo.place.parent_level_invalid');
   return parent;
+}
+
+export function checkParentActive(parent: GeoPlaceRecord): void {
+  if (parent.status === 'Historical') conflict('geo.place.historical');
+  if (parent.status === 'Inactive') conflict('geo.place.parent_inactive');
 }
 
 function prepareAdministrativeDivision(
@@ -369,6 +373,7 @@ function prepareAdministrativeDivision(
     valueInput: request.canonicalCode.value,
     sourceCode,
   });
+  checkParentActive(parent);
   if ([...context.store.geoPlaces.values()].some((item) => item.codes.some((entry) => entry.schemeCode === code.scheme.code && entry.value === code.value))) conflict('geo.code.duplicate');
   return { parent, level, levelLabel: levelDefinition.localLabel, code };
 }
@@ -380,6 +385,7 @@ function prepareAdministrativeDivision(
  */
 function prepareLocality(context: MockContext, request: RegisterPlaceRequest, parent: GeoPlaceRecord, officialName: string): NewPlaceData {
   if (request.canonicalCode !== null) unprocessable('geo.scheme.not_applicable');
+  checkParentActive(parent);
   const siblings = [...context.store.geoPlaces.values()].filter((item) => item.parentId === parent.id);
   const normalized = normalizePlaceName(officialName);
   if (siblings.some((item) => item.status !== 'Historical' && normalizePlaceName(item.officialName) === normalized)) conflict('geo.place.name_duplicate');
@@ -389,7 +395,7 @@ function prepareLocality(context: MockContext, request: RegisterPlaceRequest, pa
 
 function prepareNewPlace(context: MockContext, request: RegisterPlaceRequest, sourceCode: string, officialName: string): NewPlaceData {
   if (request.type === 'Locality' && request.canonicalCode !== null) unprocessable('geo.scheme.not_applicable');
-  const parent = activePlaceParent(context, request.parentId);
+  const parent = findPlaceParent(context, request.parentId);
   if (request.type === 'Locality') return prepareLocality(context, request, parent, officialName);
   return prepareAdministrativeDivision(context, request, sourceCode, parent);
 }

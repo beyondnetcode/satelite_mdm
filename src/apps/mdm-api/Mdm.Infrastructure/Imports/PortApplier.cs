@@ -21,12 +21,16 @@ internal sealed class PortApplier(MdmDbContext dbContext, ImportStamp stamp)
     private const string Undetermined = "und";
     private const string Changed = "El lugar cambió en MDM después de aprobar el lote.";
     private const string Taken = "Otro lugar ya tiene ese código.";
-    private const string NoCountry = "MDM ya no tiene el país de este lugar.";
+    private const string NoCountry = "MDM ya no tiene activo el país de este lugar.";
+    private const string InactiveParent = "El país o la división de este lugar está desactivado en MDM.";
+
+    private static readonly byte Active = (byte)PlaceStatus.Active.Id;
 
     private SourceLicenseRecord _source = null!;
     private CodeSchemeRecord _scheme = null!;
     private Dictionary<Guid, GeoPlaceRecord> _targets = [];
     private Dictionary<string, Guid> _countries = [];
+    private HashSet<Guid> _activeParents = [];
     private HashSet<string> _taken = [];
 
     public async Task ApplyAsync(IReadOnlyList<ImportDiffRecord> diffs, CancellationToken ct)
@@ -57,7 +61,11 @@ internal sealed class PortApplier(MdmDbContext dbContext, ImportStamp stamp)
             .Include(p => p.Functions)
             .AsSplitQuery()
             .ToDictionaryAsync(p => p.Id, ct).ConfigureAwait(false);
-        _countries = await dbContext.Countries.AsNoTracking().ToDictionaryAsync(c => c.Alpha2, c => c.Id, ct).ConfigureAwait(false);
+        // Nada queda activo bajo un lugar desactivado: pudo desactivarse después de comparar el lote.
+        var parents = _targets.Values.Select(p => p.ParentId).Distinct().ToArray();
+        _activeParents = (await dbContext.GeoPlaces.AsNoTracking().Where(p => parents.Contains(p.Id) && p.StatusId == Active).Select(p => p.Id)
+            .ToListAsync(ct).ConfigureAwait(false)).ToHashSet();
+        _countries = await dbContext.Countries.AsNoTracking().Where(c => c.StatusId == Active).ToDictionaryAsync(c => c.Alpha2, c => c.Id, ct).ConfigureAwait(false);
         var added = diffs.Where(d => d.KindId == DiffKind.Added.Id).Select(d => d.CodeValue!).ToArray();
         var taken = await dbContext.OfficialCodes.AsNoTracking()
             .Where(c => c.SchemeId == _scheme.Id && added.Contains(c.Value)).Select(c => c.Value).ToListAsync(ct).ConfigureAwait(false);
@@ -118,6 +126,10 @@ internal sealed class PortApplier(MdmDbContext dbContext, ImportStamp stamp)
         {
             place.StatusId = (byte)PlaceStatus.Inactive.Id;
         }
+        else if (place.StatusId != Active && !_activeParents.Contains(place.ParentId ?? Guid.Empty))
+        {
+            return InactiveParent;
+        }
         else
         {
             Fill(place, PortOf(diff));
@@ -129,7 +141,7 @@ internal sealed class PortApplier(MdmDbContext dbContext, ImportStamp stamp)
 
     private void Fill(GeoPlaceRecord place, PublishedPort port)
     {
-        place.StatusId = (byte)PlaceStatus.Active.Id;
+        place.StatusId = Active;
         place.TradeOriginId = (byte)TradeOrigin.Unece.Id;
         place.UneceStatusId = (byte)GeographyLiterals.Find<UneceStatus>(port.Status)!.Id;
         place.UneceStatusDate = port.StatusDate;
