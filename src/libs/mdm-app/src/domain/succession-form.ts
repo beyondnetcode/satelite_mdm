@@ -1,4 +1,4 @@
-import { SUCCESSION_MAX_RANGE_DAYS, type ParticipantInput, type ProposeSuccessionRequest, type SuccessionStatus, type SuccessionType } from '@mdm/contracts';
+import { SUCCESSION_MAX_RANGE_DAYS, type ParticipantInput, type ProposeSuccessionRequest, type Succession, type SuccessionStatus, type SuccessionType } from '@mdm/contracts';
 
 /*
  * Reglas del formulario de una sucesión (SU-02, API-MDM-003 0.20.0; D-079): puras, sin React. Devuelven el tipo del problema y la pantalla
@@ -156,4 +156,12 @@ export function rangeIssue({ status, from, to }: SuccessionFilter): RangeIssue |
 /** Los últimos 31 días hasta hoy. */
 export function defaultRange(today: string): Pick<SuccessionFilter, 'from' | 'to'> {
   return { from: new Date(Date.parse(today) - SUCCESSION_MAX_RANGE_DAYS * 86_400_000).toISOString().slice(0, 10), to: today };
+}
+
+/**
+ * Aprobada, con la fecha ya cumplida y sin fallos: está por aplicarse. `today` es el día de Lima, con el que `mdm-api` las aplica (D-099):
+ * con el de UTC, una de mañana parecería en curso desde las 19:00.
+ */
+export function isSuccessionApplying(item: Succession | undefined, today: string): boolean {
+  return item?.status === 'Approved' && item.effectiveOn <= today && item.participants.every((participant) => participant.failedAt === null);
 }
