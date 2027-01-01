@@ -1,6 +1,6 @@
 import { DEFAULT_BRAND_KIT, EMPTY_BRANDING_RECORD, brandingKey, type BrandKit } from '@suite/studio';
 import { act, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SUITE_BRAND, brandCacheKey, fetchSuiteBrand, readCachedBrand } from './suite-brand.ts';
 
 /* La marca del tenant desde el servidor de la suite (D-065; D-059 de SSM), detrás del gateway. */
@@ -9,6 +9,11 @@ const ACME = { code: 'ACME', name: 'Acme' };
 const kit = (productName: string): BrandKit => ({ ...DEFAULT_BRAND_KIT, identity: { ...DEFAULT_BRAND_KIT.identity, productName } });
 const reply = (productName: string, revision: number) =>
   new Response(JSON.stringify({ revision, publishedAt: '2026-12-22T15:00:00Z', kit: kit(productName) }), { status: 200, headers: { ETag: `"r${String(revision)}"` } });
+
+// La primera carga compila el módulo y todo lo que importa. Con la máquina cargada tarda más que el plazo de una prueba: se hace antes, con el suyo.
+beforeAll(async () => {
+  await import('./useTenantBranding.ts');
+}, 120_000);
 
 beforeEach(() => globalThis.localStorage.clear());
 afterEach(() => {
