@@ -141,6 +141,43 @@ public sealed class UnLocodeImportTest
     }
 
     [Fact]
+    public void Los_estados_que_MDM_no_guarda_dan_un_aviso_por_estado()
+    {
+        var rejected = string.Concat("ABCDEFGHJKL".Select(c => $",PE,AA{c},Uno,Uno,,RR,1,,,,\n"));
+        var csv = rejected + ",PE,CLL,Callao,Callao,,QQ,1,,,,\n,PE,CCC,Tres,Tres,,UR,1,,,,\n,PE,DDD,Cuatro,Cuatro,,,1,,,,\n,XZ,EEE,Cinco,Cinco,,RR,1,,,,\n";
+
+        var diffs = Compare(csv, []);
+
+        diffs.Should().HaveCount(5).And.OnlyContain(d => d.Kind == DiffKind.Error && d.Code == null);
+        diffs.Select(d => d.LineNumber).Should().Equal(1, 12, 13, 14, 15);
+        diffs[0].Error.Should().Contain("«RR» (solicitud rechazada)").And.Contain("Sin cargar: 11 (PEAAA,").And.Contain("PEAAK…").And.NotContain("PEAAL");
+        diffs[1].Error.Should().Contain("«QQ»").And.Contain("1 (PECLL)");
+        diffs[2].Error.Should().Contain("«UR»");
+        diffs[3].Error.Should().Contain("sin estado UNECE");
+        diffs[4].Error.Should().Contain("el país XZ");
+    }
+
+    [Theory]
+    [InlineData("AI", true, "«AI», y sigue como válido")]
+    [InlineData("RQ", true, "«RQ», y sigue sin ser válido")]
+    [InlineData("AI", false, "«AI», y sigue sin ser válido")]
+    public void Un_puerto_que_MDM_ya_tiene_sale_con_su_codigo_y_el_estado_que_conserva(string status, bool isActive, string kept)
+    {
+        const string Csv = ",PE,CLL,Callao,Callao,,RR,1,,,,\n,PE,PAI,Paita,Paita,,RR,1,,,,\n,PE,ILO,Ilo,Ilo,,RR,1,,,,\n";
+
+        var diffs = Compare(Csv, [Known(Callao with { Status = status }, isActive), Known(Callao with { Code = "PEILO" })]);
+
+        diffs.Should().HaveCount(3).And.OnlyContain(d => d.Kind == DiffKind.Error && !d.RequiresDecision);
+        diffs.Select(d => (d.Code, d.LineNumber)).Should().Equal(("PECLL", 1), ("PEILO", 3), (null, 2));
+        diffs[0].Error.Should().Contain("«RR»").And.Contain(kept);
+        diffs[2].Error.Should().Contain("1 (PEPAI)");
+    }
+
+    [Fact]
+    public void Un_lugar_mal_escrito_sigue_siendo_un_error_de_su_linea_aunque_su_estado_no_se_guarde() =>
+        Read(",PE,AAA,Uno,Uno,,RR,9,,,,\n,PE,PAI,Paita,Paita,,AI,1,,,,\n").Lines[0].Error.Should().Contain("función");
+
+    [Fact]
     public void Un_pais_que_MDM_no_tiene_da_un_solo_aviso_y_el_alcance_deja_fuera_a_los_demas()
     {
         const string Csv = ",XZ,AAA,Uno,Uno,,AI,1,,,,\n,XZ,BBB,Dos,Dos,,AI,1,,,,\n,PE,PAI,Paita,Paita,,AI,1,,,,\n,CL,VAP,Valparaiso,Valparaiso,,AI,1,,,,\n";

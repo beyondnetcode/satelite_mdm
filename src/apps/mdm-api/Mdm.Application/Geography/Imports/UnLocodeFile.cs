@@ -24,7 +24,14 @@ public sealed record PublishedPort(string Code, string Name, string Functions, s
 }
 
 /// <summary>Una línea del archivo: el lugar que trae o por qué no se puede cargar.</summary>
-public sealed record UnLocodeLine(int Number, string? Code, PublishedPort? Port, string? Error);
+public sealed record UnLocodeLine(int Number, string? Code, PublishedPort? Port, string? Error)
+{
+    /// <summary>El estado, vacío si no trae, de un lugar bien escrito que MDM aún no puede guardar (G-760).</summary>
+    public string? HeldStatus { get; init; }
+
+    /// <summary>¿Está bien escrita, se pueda guardar o no?</summary>
+    public bool IsReadable => Port is not null || HeldStatus is not null;
+}
 
 /// <summary>El archivo leído, o por qué no se puede leer ninguno de sus lugares.</summary>
 public sealed record UnLocodeContent(IReadOnlyList<UnLocodeLine> Lines, string? Failure = null);
@@ -76,14 +83,14 @@ public static partial class UnLocodeFile
             {
                 if (ToLine(offset + number, fields) is { } line)
                 {
-                    lines.Add(line.Code is null || seen.Add(line.Code) ? line : line with { Port = null, Error = "El código está repetido en el archivo." });
+                    lines.Add(line.Code is null || seen.Add(line.Code) ? line : line with { Port = null, HeldStatus = null, Error = "El código está repetido en el archivo." });
                 }
             }
 
             offset += part.Count(c => c == '\n') + (part.EndsWith('\n') ? 0 : 1);
         }
 
-        if (lines.Exists(l => l.Port is not null))
+        if (lines.Exists(l => l.IsReadable))
         {
             return new UnLocodeContent(lines);
         }
@@ -174,6 +181,11 @@ public static partial class UnLocodeFile
         }
 
         var error = CheckRow(fields);
+        if (error is null && HeldUneceStatus.Describe(fields[6]) is not null)
+        {
+            return new UnLocodeLine(number, code, null, null) { HeldStatus = fields[6] };
+        }
+
         return new UnLocodeLine(number, code, error is null ? ToPort(code, fields) : null, error);
     }
 
@@ -182,7 +194,7 @@ public static partial class UnLocodeFile
         (bool Invalid, string Error)[] rules =
         [
             (f[3].Length is 0 or > MaxNameLength, "El nombre falta o pasa de 200 caracteres."),
-            (GeographyLiterals.Find<UneceStatus>(f[6]) is null, $"MDM no conoce el estado UNECE «{Shorten(f[6])}»."),
+            (GeographyLiterals.Find<UneceStatus>(f[6]) is null && HeldUneceStatus.Describe(f[6]) is null, $"MDM no conoce el estado UNECE «{Shorten(f[6])}»."),
             (f[7].Any(c => c != '-' && TradeFunction.Find(c) is null), $"MDM no conoce alguna función de «{Shorten(f[7])}»."),
         ];
         return Array.Find(rules, r => r.Invalid).Error;
@@ -234,6 +246,23 @@ public static partial class UnLocodeFile
         Math.Round(int.Parse(degrees, CultureInfo.InvariantCulture) + (int.Parse(minutes, CultureInfo.InvariantCulture) / 60m), 6);
 
     private static string Shorten(string value) => value.Length <= 20 ? value : value[..20] + "…";
+}
+
+/// <summary>
+/// Estados que UNECE publica y la base todavía no admite: guardarlos pide una migración (G-760). Los significados son los de
+/// <c>status-indicators.csv</c> del conjunto <c>datahub.io/core/un-locode</c>; la Recomendación 16 vigente no los define.
+/// </summary>
+public static class HeldUneceStatus
+{
+    /// <summary>Cómo se nombra en un aviso, o nulo si no es uno de ellos.</summary>
+    public static string? Describe(string status) => status switch
+    {
+        "" => "sin estado UNECE",
+        "RR" => "con el estado UNECE «RR» (solicitud rechazada)",
+        "QQ" => "con el estado UNECE «QQ» (entrada original sin verificar desde su fecha de alta)",
+        "UR" => "con el estado UNECE «UR» (incluida a pedido de un usuario, sin aprobación oficial)",
+        _ => null,
+    };
 }
 
 /// <summary>CSV de RFC 4180: comas, comillas dobles y saltos de línea dentro de las comillas.</summary>

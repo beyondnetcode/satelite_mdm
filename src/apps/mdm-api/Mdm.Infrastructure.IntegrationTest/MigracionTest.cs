@@ -183,6 +183,40 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         (await context.Database.SqlQueryRaw<string>(OldCodes).ToListAsync()).Should().BeEquivalentTo(before);
     }
 
+    [Fact]
+    public async Task Servicios_no_revierte_con_servicios_guardados_y_sin_ellos_va_y_vuelve()
+    {
+        RequireSqlServer();
+        var ct = TestContext.Current.CancellationToken;
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmServicios" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("Servicios", ct);
+        await context.Database.ExecuteSqlRawAsync(
+            """
+            ALTER TABLE [mdm].[Services] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[Services] ([Id], [TenantId], [Code], [Name], [CategoryCode], [UnitOfMeasureCode], [IsIntegratedLogisticsService], [StatusId], [Version], [CreatedBy], [CreatedAt], [AuditTimeSpan])
+            VALUES (NEWID(), NEWID(), N'DIST', N'Distribución', N'TRANSPORT', N'DAY', 0, 1, 1, N'prueba', SYSDATETIMEOFFSET(), N'0');
+            """,
+            ct);
+        var revert = () => migrator.MigrateAsync("CategoriasDeServicio", ct);
+
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+        (await context.Database.SqlQueryRaw<string>("SELECT [Code] AS [Value] FROM [mdm].[Services]").ToListAsync(ct)).Should().Equal("DIST");
+        (await ServiceTablesAsync(context)).Should().HaveCount(8, "no se borró nada");
+
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [mdm].[Services]", ct);
+        await revert.Should().NotThrowAsync();
+        (await ServiceTablesAsync(context)).Should().BeEmpty();
+
+        await migrator.MigrateAsync("Servicios", ct);
+        (await ServiceTablesAsync(context)).Should().HaveCount(8, "vuelve a crearlas");
+    }
+
+    private static Task<List<string>> ServiceTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(
+        "SELECT name AS [Value] FROM sys.tables WHERE SCHEMA_NAME(schema_id) = N'mdm' AND name IN (N'Services', N'ServiceUsages', N'ServiceTaxTreatments', N'ServiceHistory', "
+        + "N'AdditionalDataProfiles', N'TaxAffectationTypes', N'DetractionCodes', N'DetractionRates')").ToListAsync();
+
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(
         "SELECT name AS [Value] FROM sys.tables WHERE SCHEMA_NAME(schema_id) = N'mdm' AND name IN (N'Tenants', N'TenantBranches', N'BranchLifecycleEntries')").ToListAsync();
 

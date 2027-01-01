@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 {
-    /// <summary>Los servicios de cada tenant con su historial, y los catálogos tributarios y de perfiles de la plataforma, con los del prototipo (G-741, D-111).</summary>
+    /// <summary>Los servicios de cada tenant con su historial, y los catálogos tributarios y de perfiles de la plataforma, con los del prototipo (G-741, D-111). Revertir se detiene si hay servicios guardados (G-786).</summary>
     public partial class Servicios : Migration
     {
         /// <inheritdoc />
@@ -378,6 +378,14 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Revertir borraría los servicios de los tenants con su historial: con alguno guardado, se detiene antes de borrar nada.
+            migrationBuilder.Sql("""
+                EXEC(N'IF EXISTS (SELECT 1 FROM [mdm].[Services])
+                BEGIN;
+                    THROW 51000, ''Hay servicios guardados en mdm.Services: consérvalos aparte o bórralos antes de revertir Servicios.'', 1;
+                END;');
+                """);
+
             migrationBuilder.DropTable(
                 name: "DetractionRates",
                 schema: "mdm");

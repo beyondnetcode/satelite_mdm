@@ -59,7 +59,17 @@ function isLive(service: ServiceRecord): boolean {
   return service.status === 'Active' || service.status === 'Blocked';
 }
 
-/** S-13: añade el uso que falta; en un servicio activo, con su tratamiento de `PE` vigente en el mismo cuerpo. */
+/** El día en que un servicio publicado necesita tributación: hoy, o su inicio si aún no empezó (G-785). */
+function taxDay(service: ServiceRecord, today: string): string {
+  return service.validFrom !== null && service.validFrom > today ? service.validFrom : today;
+}
+
+/** Nunca un uso abierto sin tributación en un servicio publicado (§3.4): `409` con el uso que la necesita. */
+function requireTaxed(context: ServiceContext, service: ServiceRecord, usage: ServiceUsageRecord): void {
+  if (isLive(service) && !hasTreatmentOn(usage, taxDay(service, context.clock.today()))) requirementsUnmet(['usage_tax_treatment_missing'], [usage.kind]);
+}
+
+/** S-13: añade el uso que falta; en un servicio publicado, con su tratamiento, del país que sea, en el mismo cuerpo. */
 export function addUsage(context: ServiceContext, serviceId: string, request: UsageInput, ifMatch: number): UsageCreatedResponse {
   let periods: ReadonlyArray<{ readonly validFrom: string; readonly validTo: string | null }> = [];
   const result = writeService(context, serviceId, ifMatch, {
@@ -82,8 +92,7 @@ export function addUsage(context: ServiceContext, serviceId: string, request: Us
         admitTreatment(context, treatment, period, usage.taxTreatments);
         usage.taxTreatments.push(newTreatment(context, treatment, period));
       });
-      // Nunca un uso abierto sin tributación en un servicio publicado (§3.4).
-      if (isLive(service) && !hasTreatmentOn(usage, context.clock.today())) requirementsUnmet(['usage_tax_treatment_missing'], [request.kind]);
+      requireTaxed(context, service, usage);
       service.usages.push(usage);
       return {
         value: undefined,
@@ -127,7 +136,7 @@ export function removeUsage(context: ServiceContext, serviceId: string, kind: Us
   });
 }
 
-/** S-16 y S-17: bloquea o desbloquea un uso sin tocar el otro (ADR-0267 D2). */
+/** S-16 y S-17: bloquea o desbloquea un uso sin tocar el otro (ADR-0267 D2). Abrirlo en un servicio publicado pide su tributación. */
 export function setUsageBlocked(context: ServiceContext, { serviceId, kind, blocked }: UsageTarget & { readonly blocked: boolean }, request: ReasonRequest, ifMatch: number): WriteResult {
   let reason: string | null = null;
   return writeService(context, serviceId, ifMatch, {
@@ -140,6 +149,10 @@ export function setUsageBlocked(context: ServiceContext, { serviceId, kind, bloc
       const usage = findUsage(service, kind);
       if (blocked && usage.status === 'Blocked') conflict('service.usage.already_blocked');
       if (!blocked && usage.status === 'Open') conflict('service.usage.not_blocked');
+      if (!blocked) {
+        requireTaxed(context, service, usage);
+        usage.everActivated ||= isLive(service);
+      }
       usage.status = blocked ? 'Blocked' : 'Open';
       return { value: undefined, events: [event(blocked ? 'ServiceUsageBlocked' : 'ServiceUsageUnblocked', { usageKind: kind, reason })] };
     },
@@ -191,9 +204,10 @@ export function endTaxTreatment(context: ServiceContext, { serviceId, kind, taxT
       requireOrdered(treatment.validFrom, validTo);
       if (treatment.validTo !== null && treatment.validTo < today) conflict('service.tax_treatment.already_ended');
       if (treatment.validTo !== null && validTo > treatment.validTo) invalid('validTo', 'validation.valid_to_after_current_valid_to');
-      const endsToday = !isWithin(treatment.validFrom, validTo, today);
-      const others = usage.taxTreatments.some((item) => item !== treatment && isWithin(item.validFrom, item.validTo, today));
-      if (isLive(service) && usage.status === 'Open' && endsToday && !others) conflict('service.tax_treatment.last_current');
+      const day = taxDay(service, today);
+      const endsBefore = !isWithin(treatment.validFrom, validTo, day);
+      const others = usage.taxTreatments.some((item) => item !== treatment && isWithin(item.validFrom, item.validTo, day));
+      if (isLive(service) && usage.status === 'Open' && endsBefore && !others) conflict('service.tax_treatment.last_current');
       treatment.validTo = validTo;
       return { value: undefined, events: [event('ServiceTaxTreatmentEnded', { usageKind: kind, taxTreatmentId, reason })] };
     },

@@ -137,6 +137,53 @@ public sealed class ServiceUsageTest
     }
 
     [Fact]
+    public void Un_uso_publicado_no_se_desbloquea_sin_tributacion_y_con_ella_si()
+    {
+        var service = Active();
+        service.BlockUsage(UsageKind.SALE, null, By("bruno")).IsSuccess.Should().BeTrue();
+        service.EndTreatment(First(service), new TreatmentEnd(Today.AddDays(-1), null), By("bruno")).IsSuccess.Should().BeTrue("el uso está bloqueado");
+        var version = service.Version;
+
+        var untaxed = service.UnblockUsage(UsageKind.SALE, null, By("bruno"));
+
+        untaxed.Error.Should().Be(ServiceErrors.RequirementsUnmet);
+        untaxed.Details.ToDictionary(d => d.Key, d => d.Value).Should().BeEquivalentTo(new Dictionary<string, object>
+        {
+            ["unmetRequirements"] = new[] { ActivationRequirements.TreatmentMissing },
+            ["usageKinds"] = new[] { "SALE" },
+        });
+        (service.Version, service.FindUsage(UsageKind.SALE)!.Status).Should().Be((version, UsageStatus.Blocked));
+        service.AddTreatment(UsageKind.SALE, From(Today), By("bruno")).IsSuccess.Should().BeTrue();
+        service.UnblockUsage(UsageKind.SALE, null, By("bruno")).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Un_uso_de_un_borrador_se_desbloquea_sin_tributacion()
+    {
+        var service = Draft().Value;
+        service.BlockUsage(UsageKind.SALE, null, By()).IsSuccess.Should().BeTrue();
+        service.RemoveTreatment(First(service), By()).IsSuccess.Should().BeTrue();
+
+        service.UnblockUsage(UsageKind.SALE, null, By()).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void En_un_servicio_que_aun_no_empieza_cuenta_el_dia_de_su_inicio()
+    {
+        var start = Today.AddDays(30);
+        var service = Draft(Data() with { ValidFrom = start }, Usage(UsageKind.SALE, From(Start))).Value;
+        service.RequestActivation(null, By()).IsSuccess.Should().BeTrue();
+        service.ApproveActivation(null, By("bruno")).IsSuccess.Should().BeTrue();
+        string? End(DateOnly to) => ErrorOf(service.EndTreatment(First(service), new TreatmentEnd(to, null), By("bruno")));
+        string? Add(DateOnly from, DateOnly? to = null) => ErrorOf(service.AddUsage(Usage(UsageKind.PURCHASE, From(from, to)), By("bruno")));
+
+        End(Today).Should().Be(ServiceErrors.TreatmentLastCurrent, "hoy rige, pero el servicio empezaría sin él");
+        Add(Start, start.AddDays(-1)).Should().Be(ServiceErrors.RequirementsUnmet);
+        Add(start).Should().BeNull("hoy no rige, pero el servicio empieza con él");
+        End(start).Should().BeNull();
+    }
+
+    [Fact]
     public void Vencer_hoy_el_ultimo_vale_porque_hoy_todavia_rige_y_ya_no_se_alarga()
     {
         var service = Active();

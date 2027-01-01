@@ -158,6 +158,28 @@ public sealed class ServiceE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fix
     }
 
     [Fact]
+    public async Task Un_uso_publicado_sin_tributacion_no_se_desbloquea_hasta_que_la_tiene()
+    {
+        RequireApi();
+        var id = await DraftAsync("SIN-" + Unique);
+        await ActivateAsync(id);
+        var treatment = (await ReadAsync(id)).GetProperty("usages")[0].GetProperty("taxTreatments")[0].GetProperty("id").GetGuid();
+        await DoneAsync(id, new Step(HttpMethod.Post, "/usages/SALE/block"));
+        await DoneAsync(id, new Step(HttpMethod.Post, $"/usages/SALE/tax-treatments/{treatment}/end", new { validTo = "2026-01-31" }));
+
+        var unmet = await RejectedAsync(id, new Step(HttpMethod.Post, "/usages/SALE/unblock"), (HttpStatusCode.Conflict, "service.activation.requirements_unmet"));
+
+        unmet.GetProperty("unmetRequirements").EnumerateArray().Select(r => r.GetString()).Should().Equal("usage_tax_treatment_missing");
+        unmet.GetProperty("usageKinds").EnumerateArray().Select(k => k.GetString()).Should().Equal("SALE");
+        using (var added = await WriteAsync(id, new Step(HttpMethod.Post, "/usages/SALE/tax-treatments", Treatment(from: "2026-02-01"))))
+        {
+            added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync(Ct));
+        }
+
+        await DoneAsync(id, new Step(HttpMethod.Post, "/usages/SALE/unblock"));
+    }
+
+    [Fact]
     public async Task Cada_error_llega_con_su_estado_y_lo_que_falta_para_activar_con_su_lista()
     {
         RequireApi();

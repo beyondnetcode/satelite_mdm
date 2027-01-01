@@ -115,6 +115,7 @@ function DiffCard({ diff, canDecide, selected, busy, onSelect, onDecide }: DiffC
       {diff.kind === 'Removed' && <p className="text-body-medium">{R.removedNote}</p>}
       {diff.kind === 'Added' && <p className="text-body-medium text-on-surface-variant">{R.addedNote}</p>}
       {diff.kind !== 'Removed' && <DiffChanges diff={diff} />}
+      {diff.applyError !== null && <p className="text-body-medium">{diff.applyError}</p>}
       {canDecide && diff.requiresDecision && (
         <div className="flex flex-wrap gap-2">
           <Button variant="outlined" aria-label={`${R.accept} ${code}`} disabled={busy || diff.decision === 'Accept'} onClick={() => onDecide('Accept')}>{R.accept}</Button>

@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.19.2
+  version: 0.20.0
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.20.0 (aditiva, PROPUESTA; D-115, G-785, 2026-12-31): S-17 en un servicio publicado exige que el uso tenga tratamiento, como S-13; si
+    no, 409 service.activation.requirements_unmet con unmetRequirements [usage_tax_treatment_missing] y el uso en usageKinds. S-13, S-17 y
+    S-19 miran el tratamiento en el mismo día: hoy, o validFrom si el servicio aún no empezó. Antes S-13 y S-19 miraban siempre hoy.
 
     0.19.2 (corrección; D-111, G-741, 2026-12-31): mdm-api sirve S-01 a S-21 y la lectura de SC-03 a SC-05. En los códigos tributarios,
     createdAt y createdBy pueden ser null: los de la carga inicial no traen auditoría, como ya ocurría con las categorías. Siguen sin servidor
@@ -543,8 +547,9 @@ paths:
       operationId: addServiceUsage
       summary: S-13 Añade el uso que falta
       description: |
-        Nace Open. En un servicio activo exige service.approve y al menos un tratamiento vigente, de cualquier país, en el
-        mismo cuerpo (409 service.activation.requirements_unmet). Evento ServiceUsageEnabled.
+        Nace Open. En un servicio publicado (Active o Blocked) exige service.approve y al menos un tratamiento, de cualquier
+        país, en el mismo cuerpo (409 service.activation.requirements_unmet), vigente hoy o, si el servicio aún no empezó, en
+        su validFrom (0.20.0). Evento ServiceUsageEnabled.
       x-permission: service.maintain | service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -646,7 +651,10 @@ paths:
       tags: [ServiceUsages]
       operationId: unblockServiceUsage
       summary: S-17 Desbloquea un uso
-      description: Evento ServiceUsageUnblocked.
+      description: |
+        En un servicio publicado (Active o Blocked) exige un tratamiento del uso, de cualquier país, vigente hoy o, si el
+        servicio aún no empezó, en su validFrom: si no, 409 service.activation.requirements_unmet con usage_tax_treatment_missing
+        (0.20.0). Evento ServiceUsageUnblocked.
       x-permission: service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -658,7 +666,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '409': { $ref: '#/components/responses/ActivationConflict' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -702,8 +710,9 @@ paths:
       operationId: endServiceTaxTreatment
       summary: S-19 Vence un tratamiento tributario
       description: |
-        validTo por defecto hoy. En un servicio activo, vencer el último vigente de un uso Open es
-        409 service.tax_treatment.last_current. Evento ServiceTaxTreatmentEnded (propuesta).
+        validTo por defecto hoy. En un servicio publicado (Active o Blocked), un uso Open conserva un tratamiento vigente hoy
+        o, si el servicio aún no empezó, en su validFrom (0.20.0): vencer el último es 409
+        service.tax_treatment.last_current. Evento ServiceTaxTreatmentEnded (propuesta).
       x-permission: service.maintain | service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
