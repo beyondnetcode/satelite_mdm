@@ -351,6 +351,8 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
         inei.GetProperty("isCanonical").GetBoolean().Should().BeTrue();
         inei.GetProperty("codeCount").GetInt32().Should().BePositive();
         chile.Should().NotContain(s => s.GetProperty("countryCode").GetString() == "PE");
+        (await GetAsync("/api/v1/geo/sources")).GetProperty("items").EnumerateArray().Select(s => s.GetProperty("code").GetString())
+            .Should().Contain(["INEI", "ISO", "ORG", "UNECE"]);
         await RejectedAsync(new Call(HttpMethod.Get, "/api/v1/geo/code-schemes?appliesTo=Planet"), HttpStatusCode.BadRequest, "validation.failed");
     }
 }

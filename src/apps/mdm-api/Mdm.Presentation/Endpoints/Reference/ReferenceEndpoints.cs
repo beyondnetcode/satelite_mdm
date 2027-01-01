@@ -1,6 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using Mdm.Application.Common;
+using Mdm.Application.Geography.Places;
 using Mdm.Application.Reference.Commands;
 using Mdm.Application.Reference.Queries;
 using Mdm.Domain.Kernel;
@@ -16,7 +17,7 @@ public readonly record struct CountryCall(string CountryCode, HttpContext Http, 
 }
 
 /// <summary>
-/// Datos de referencia multipaís bajo <c>/api/v1</c> (D-068): CO-01 y CO-03 de API-MDM-003 (países, como lugares), RS-01 a
+/// Datos de referencia multipaís bajo <c>/api/v1</c> (D-068): CO-01 a CO-03 de API-MDM-003 (países, como lugares), RS-01 a
 /// RS-04 de API-MDM-006 (configuración regional y monedas, D-070; las monedas se escriben en <see cref="CurrencyEndpoints"/>) y SC-02 de API-MDM-004 (las demás de unidades, en <see cref="UnitOfMeasureEndpoints"/>; las de categorías, en <see cref="ServiceCategoryEndpoints"/>; las de códigos tributarios y perfiles, en <see cref="TaxCatalogEndpoints"/>). Son de la plataforma (D-069): los lee cualquier tenant con su scope y solo los cambia el tenant interno.
 /// </summary>
 public static class ReferenceEndpoints
@@ -32,6 +33,7 @@ public static class ReferenceEndpoints
         const string Country = "/{countryCode:regex(^[A-Z]{{2}}$)}";
         var countries = api.MapGroup("/geo/countries").WithTags("Countries");
         countries.MapGet("/", ListCountriesAsync).RequireAuthorization(MdmPolicies.GeographyRead);
+        countries.MapPost("/", RegisterCountryAsync).RequireAuthorization(MdmPolicies.GeographyApprove);
         countries.MapGet(Country, GetCountryAsync).RequireAuthorization(MdmPolicies.GeographyRead);
 
         var catalogs = api.MapGroup("/catalogs");
@@ -56,6 +58,13 @@ public static class ReferenceEndpoints
         var query = new ListCountriesQuery(string.IsNullOrWhiteSpace(status) ? null : status, search);
         var countries = await c.Sender.Send(query, c.Ct).ConfigureAwait(false);
         return ToList(countries, c.Http, CountrySummaryResponse.From);
+    }
+
+    // CO-02
+    private static async Task<IResult> RegisterCountryAsync([AsParameters] RootCall c, [FromBody] RegisterCountryCommand? body)
+    {
+        var registered = await c.Sender.Send(body ?? new RegisterCountryCommand(null, null, null), c.Ct).ConfigureAwait(false);
+        return registered.ToCreated(c.Http, w => new CreatedResource($"/api/v1/geo/countries/{body!.Alpha2}", w.Version, new CreatedResponse(w.Id, w.Version)));
     }
 
     // CO-03

@@ -84,6 +84,8 @@ public sealed partial class SuccessionProcessor(IServiceScopeFactory scopes, Tim
     /// <summary>El lugar, su evento y su avance, en un solo guardado; devuelve por qué no se puede, si no se puede.</summary>
     private static async Task<string?> TryApplyAsync(MdmDbContext context, (Guid Succession, Guid Participant) target, CancellationToken ct)
     {
+        // Nadie registra, mueve ni desactiva un lugar entre la comprobación y el guardado.
+        await using var turn = await SessionLock.WaitAsync(context, SessionLock.PlaceTree, ct).ConfigureAwait(false);
         var repository = new SuccessionRepository(context);
         var succession = (await repository.GetAsync(target.Succession, ct).ConfigureAwait(false))!;
         var participant = succession.State.Participants.Single(p => p.Id == target.Participant);

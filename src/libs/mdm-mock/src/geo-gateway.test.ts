@@ -201,6 +201,31 @@ describe('MockMdmGateway — geografía', () => {
     expect(page.items).toEqual([expect.objectContaining({ type: 'Locality', canonicalCode: null, path: 'PE/15/1501/150106/PUNCHAUCA' })]);
   });
 
+  it('bajo un padre desactivado, primero se dice lo que el valor no admite y después su estado (D-117)', async () => {
+    const mock = new MockMdmGateway({ store: new MdmMockStore(), clock: fixedClock('2026-10-26'), role: 'RESPONSABLE_MDM' });
+    const common = { languageCode: 'es', validFrom: null, sourceCode: 'ORG', sourceVersion: null, officialName: 'Lugar de prueba' };
+    const parent = await mock.registerPlace({ ...common, type: 'AdministrativeDivision', parentId: PROVINCE_ID, canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '150198' } });
+    await mock.deactivatePlace(parent.id, { reason: null }, 1);
+    const inside = { ...common, type: 'AdministrativeDivision' as const, parentId: parent.id, canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '15019801' } };
+    await expect(mock.registerPlace(inside)).rejects.toMatchObject({ problem: { status: 422, code: 'geo.place.parent_level_invalid' } });
+    await expect(mock.registerPlace({ ...common, type: 'Locality', parentId: parent.id, canonicalCode: null })).rejects.toMatchObject({ problem: { status: 409, code: 'geo.place.parent_inactive' } });
+    const port = { parentId: parent.id, officialName: 'Puerto', nameWithoutDiacritics: null, geoReference: null, functions: ['SEAPORT' as const], uneceStatus: 'RQ' as const, uneceStatusDate: '2026-10-01', iataCode: null, sourceCode: 'UNECE', sourceVersion: null, reason: 'Prueba' };
+    await expect(mock.registerTradeLocation({ ...port, unLocode: 'CLZZZ' })).rejects.toMatchObject({ problem: { status: 422, code: 'geo.code.country_mismatch' } });
+    await expect(mock.registerTradeLocation({ ...port, unLocode: 'PEZZZ' })).rejects.toMatchObject({ problem: { status: 409, code: 'geo.place.parent_inactive' } });
+  });
+
+  it('un lugar no se reactiva mientras lo que lo contiene sigue desactivado (D-117)', async () => {
+    const mock = new MockMdmGateway({ store: new MdmMockStore(), clock: fixedClock('2026-10-26'), role: 'ANALISTA_DATOS_MAESTROS' });
+    const common = { languageCode: 'es', validFrom: null, sourceCode: 'ORG', sourceVersion: null };
+    const district = await mock.registerPlace({ ...common, type: 'AdministrativeDivision', parentId: PROVINCE_ID, canonicalCode: { schemeCode: 'UBIGEO-INEI', value: '150198' }, officialName: 'Distrito' });
+    const inside = await mock.registerPlace({ ...common, type: 'Locality', parentId: district.id, canonicalCode: null, officialName: 'Anexo' });
+    await mock.deactivatePlace(inside.id, { reason: null }, 1);
+    await mock.deactivatePlace(district.id, { reason: null }, 1);
+    await expect(mock.reactivatePlace(inside.id, { reason: null }, 2)).rejects.toMatchObject({ problem: { status: 409, code: 'geo.place.parent_inactive' } });
+    await mock.reactivatePlace(district.id, { reason: null }, 2);
+    expect((await mock.reactivatePlace(inside.id, { reason: null }, 2)).version).toBe(3);
+  });
+
   it('aplica If-Match, incrementa versión y conserva auditoría en escrituras del lugar', async () => {
     let today = '2026-10-25';
     const mock = new MockMdmGateway({

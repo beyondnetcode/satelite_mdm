@@ -3,6 +3,7 @@ using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Geography.Queries;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
+using Mdm.Domain.Geography.Places;
 using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
@@ -78,12 +79,27 @@ internal static class GeographyErrorSpecs
         [SuccessionErrors.SameActor] = Conflict(SuccessionErrors.SameActor, "Debe decidir otra persona", "Quien propuso la sucesión no puede aprobarla ni rechazarla."),
         [SuccessionErrors.ParticipantNotFailed] = Conflict(SuccessionErrors.ParticipantNotFailed, "Ese lugar no está en fallo", "Solo se reintenta uno que dejó de intentarse."),
         [SuccessionErrors.NotApproved] = Conflict(SuccessionErrors.NotApproved, "La sucesión no está aprobada", "Se decide sobre sus direcciones cuando se aprueba."),
-        [SuccessionErrors.ParentNotFound] = Unprocessable(SuccessionErrors.ParentNotFound, "El padre nuevo no existe", "Ningún lugar tiene ese newParentId."),
+        [SuccessionErrors.ParentNotFound] = Unprocessable(SuccessionErrors.ParentNotFound, "El padre no existe", "Ningún lugar tiene ese identificador."),
         [SuccessionErrors.ParentLevelInvalid] = Unprocessable(
-            SuccessionErrors.ParentLevelInvalid, "Ese lugar no puede ser el padre", "Debe ser otro, del mismo país y del nivel inmediatamente superior."),
-        [SuccessionErrors.ParentInactive] = Conflict(SuccessionErrors.ParentInactive, "El padre nuevo no está activo", "Elige uno activo."),
+            SuccessionErrors.ParentLevelInvalid,
+            "Ese lugar no puede ser el padre",
+            "El de una división es otro, del mismo país y del nivel inmediatamente superior; el de un puerto o una localidad, el país o una división."),
+        [SuccessionErrors.ParentInactive] = Conflict(SuccessionErrors.ParentInactive, "El padre no está activo", "Elige uno activo, o reactívalo antes."),
+        [PlaceErrors.AlreadyActive] = Conflict(PlaceErrors.AlreadyActive, "El lugar ya está activo", "No está desactivado."),
+        [PlaceErrors.AlreadyInactive] = Conflict(PlaceErrors.AlreadyInactive, "El lugar ya está desactivado", "Reactívalo si vuelve a hacer falta."),
+        [PlaceErrors.CountryMismatch] = Unprocessable(
+            PlaceErrors.CountryMismatch, "El código es de otro país", "Las dos primeras letras deben ser las del país del lugar que lo contiene."),
+        [PlaceErrors.Cycle] = Unprocessable(PlaceErrors.Cycle, "El lugar no puede colgar de sí mismo", "El padre elegido es el propio lugar o está dentro de él."),
+        [PlaceErrors.NameDuplicate] = Conflict(PlaceErrors.NameDuplicate, "Ya hay un lugar con ese nombre", "El mismo padre tiene otro lugar que se llama igual."),
+        [PlaceErrors.SchemeNotApplicable] = Unprocessable(
+            PlaceErrors.SchemeNotApplicable, "Ese esquema no da códigos a este lugar", "Es de otro país o de otro tipo de lugar. Una localidad se registra sin código."),
+        [PlaceErrors.CodeCurrentExists] = Conflict(PlaceErrors.CodeCurrentExists, "El lugar ya tiene un código en ese esquema", "Solo puede tener uno vigente."),
+        [PlaceErrors.LadderMissing] = Conflict(
+            DomainErrors.Geography.SchemaNotDeclared, "El país no tiene niveles declarados", "Sin ellos no se pueden registrar sus divisiones; sí localidades y puertos."),
+        [PlaceErrors.FunctionDeprecated] = Unprocessable(
+            PlaceErrors.FunctionDeprecated, "Esa función ya no se asigna", "BORDER_CROSSING solo se conserva en lo que ya la tenía de UNECE."),
         [SuccessionErrors.HasChildren] = Conflict(SuccessionErrors.HasChildren, "El lugar tiene otros dentro", "Resuelve antes los lugares que dependen de él."),
-        [SuccessionErrors.SchemeUnknown] = Unprocessable(SuccessionErrors.SchemeUnknown, "El lugar no tiene código en ese esquema", "Solo se cambia un código que ya tiene."),
+        [SuccessionErrors.SchemeUnknown] = Unprocessable(SuccessionErrors.SchemeUnknown, "El esquema no vale para este lugar", "No existe, está desactivado o el lugar no tiene un código en él que cambiar."),
         [SuccessionErrors.CodeInvalidFormat] = Unprocessable(SuccessionErrors.CodeInvalidFormat, "El código no tiene la forma de su esquema", "Revisa su longitud y sus caracteres."),
         [SuccessionErrors.CodeHierarchyMismatch] = Unprocessable(
             SuccessionErrors.CodeHierarchyMismatch, "El código no empieza por el de su padre", "En este esquema el código de un lugar empieza por el del que lo contiene."),
@@ -138,6 +154,22 @@ internal static class GeographyErrorSpecs
         [PlaceNameErrors.LanguageInvalid] = "languageCode",
         [PlaceNameErrors.KindInvalid] = "kind",
         [PlaceNameErrors.ValidToInvalid] = "validTo",
+        [PlaceErrors.OfficialNameInvalid] = "officialName",
+        [PlaceErrors.PlainNameInvalid] = "nameWithoutDiacritics",
+        [PlaceErrors.ParentRequired] = "parentId",
+        [PlaceErrors.PlaceTypeInvalid] = "type",
+        [PlaceErrors.CanonicalCodeRequired] = "canonicalCode",
+        [PlaceErrors.NewParentRequired] = "newParentId",
+        [PlaceErrors.SchemeCodeRequired] = "schemeCode",
+        [PlaceErrors.CodeValueRequired] = "value",
+        [PlaceErrors.Alpha2Invalid] = "alpha2",
+        [PlaceErrors.Alpha3Invalid] = "alpha3",
+        [PlaceErrors.NumericInvalid] = "numeric",
+        [PlaceErrors.EnglishNameInvalid] = "englishName",
+        [PlaceErrors.FunctionsInvalid] = "functions",
+        [PlaceErrors.StatusDateRequired] = "uneceStatusDate",
+        [PlaceErrors.IataInvalid] = "iataCode",
+        [PlaceErrors.PointInvalid] = "geoReference",
         [SuccessionErrors.TypeInvalid] = "type",
         [SuccessionErrors.LegalActInvalid] = "legalAct",
         [SuccessionErrors.EffectiveOnRequired] = "effectiveOn",

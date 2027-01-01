@@ -1,4 +1,4 @@
-import { EMPTY_PLACE_QUERY, hasProblemCode } from '@mdm/contracts';
+import { EMPTY_PLACE_QUERY, hasProblemCode, type CountrySummary } from '@mdm/contracts';
 import { ErrorSummary, TextField, useSnackbar } from '@suite/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -7,6 +7,7 @@ import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { portKeys } from '../../../application/port-queries.ts';
+import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useTenantCountry, useToday } from '../../../application/tenant-region.ts';
 import {
@@ -66,6 +67,69 @@ function useDivisionResults(countryCode: string | null, text: string, picked: Di
   return { results, retry: () => void search.refetch() };
 }
 
+/** El país elegido si MDM no tiene sus divisiones: el puerto cuelga de él. Nulo si las tiene o si aún no se sabe. */
+function useCountryWithoutDivisions(countryCode: string | null): CountrySummary | null {
+  const gateway = useMdmGateway();
+  const { role } = useMdmSession();
+  const countries = useQuery(mdmQueries.countries(gateway, role));
+  return countries.data?.items.find((country) => country.alpha2 === countryCode && country.levelCount === 0) ?? null;
+}
+
+interface PortParent {
+  /** País del que cuelga el puerto si MDM no tiene sus divisiones. */
+  readonly wholeCountry: CountrySummary | null;
+  readonly division: Division | null;
+  readonly parentId: string | null;
+  readonly text: string;
+  readonly search: ReturnType<typeof useDivisionResults>;
+  readonly change: (text: string, division: Division | null) => void;
+}
+
+/** El lugar que contendrá el puerto: una división del país elegido, o el país mismo. */
+function usePortParent(countryCode: string | null): PortParent {
+  const [text, setText] = useState('');
+  const [division, setDivision] = useState<Division | null>(null);
+  const wholeCountry = useCountryWithoutDivisions(countryCode);
+  const search = useDivisionResults(countryCode, text, division);
+  const change = (next: string, picked: Division | null): void => {
+    setText(next);
+    setDivision(picked);
+  };
+  return { wholeCountry, division, parentId: wholeCountry?.placeId ?? division?.id ?? null, text, search, change };
+}
+
+interface ParentFieldProps {
+  readonly parent: PortParent;
+  readonly fieldId: string;
+  readonly error: string | undefined;
+  readonly readOnly: boolean;
+  readonly onEdit: () => void;
+}
+
+function ParentField({ parent, fieldId, error, readOnly, onEdit }: ParentFieldProps) {
+  if (parent.wholeCountry !== null) return <p className="text-body-medium text-on-surface-variant">{F.hangsFromCountry(parent.wholeCountry.officialName)}</p>;
+  return (
+    <AsyncCombobox
+      label={F.division}
+      fieldId={fieldId}
+      required
+      help={F.divisionHelp}
+      error={error}
+      text={parent.text}
+      onTextChange={(next) => {
+        parent.change(next, null);
+        onEdit();
+      }}
+      results={parent.search.results}
+      onSelect={(option) => parent.change(option.label, { id: option.id, label: option.label })}
+      onRetry={parent.search.retry}
+      emptyText={F.divisionNone}
+      countText={F.divisionMatches}
+      readOnly={readOnly}
+    />
+  );
+}
+
 /** Rechazos del servidor que pertenecen a un campo del alta (RC-07): se muestran en él sin cerrar ni perder lo escrito. */
 function newPortRejection(error: unknown, country: string): FieldErrors | null {
   if (hasProblemCode(error, 'geo.code.invalid_format')) return { locationPart: F.issues.locationPart.format };
@@ -79,7 +143,7 @@ function newPortRejection(error: unknown, country: string): FieldErrors | null {
 
 /**
  * D-CEX-10 en alta (US-CEX-022; TL-02 con `geo.approve` y motivo): el UN/LOCODE empieza por el país elegido, la división
- * es del mismo país y «Frontera (heredada)» no se ofrece. Al guardar se abre la ficha nueva, de origen «Manual».
+ * es del mismo país (o el país mismo, si MDM no tiene sus divisiones) y «Frontera (heredada)» no se ofrece. Al guardar se abre la ficha nueva, de origen «Manual».
  */
 export function NewPortSheet({ onClose }: { readonly onClose: () => void }) {
   const gateway = useMdmGateway();
@@ -93,29 +157,28 @@ export function NewPortSheet({ onClose }: { readonly onClose: () => void }) {
   const [countryCode, setCountryCode] = useState<string | null>(useTenantCountry());
   const [locationPart, setLocationPart] = useState('');
   const [officialName, setOfficialName] = useState('');
-  const [divisionText, setDivisionText] = useState('');
-  const [division, setDivision] = useState<Division | null>(null);
+  const parent = usePortParent(countryCode);
+  const { parentId } = parent;
   const today = useToday();
   const [attributes, setAttributes] = useState<PortAttributesDraft>(() => ({ functions: [], uneceStatus: null, uneceStatusDate: today, iataCode: '', reason: '' }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const saved = useRef(false);
-  const divisions = useDivisionResults(countryCode, divisionText, division);
   const clear = (field: PortField): void => setErrors((previous) => ({ ...previous, [field]: undefined }));
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
     setDuplicate(null);
-    const found = messagesOf(validateNewPort({ ...attributes, countryCode, locationPart, officialName, parentId: division?.id ?? null }), F.newReasonRequired);
+    const found = messagesOf(validateNewPort({ ...attributes, countryCode, locationPart, officialName, parentId }), F.newReasonRequired);
     setErrors(found);
-    if (countryCode === null || division === null || Object.keys(found).length > 0) return { kind: 'invalid' };
+    if (countryCode === null || parentId === null || Object.keys(found).length > 0) return { kind: 'invalid' };
     const unLocode = unLocodeOf(countryCode, locationPart);
     const outcome = await attemptWrite(() =>
       gateway.registerTradeLocation({
         unLocode,
         officialName: officialName.trim(),
         nameWithoutDiacritics: null,
-        parentId: division.id,
+        parentId,
         functions: attributes.functions,
         uneceStatus: attributes.uneceStatus ?? 'RQ',
         uneceStatusDate: attributes.uneceStatusDate,
@@ -150,7 +213,7 @@ export function NewPortSheet({ onClose }: { readonly onClose: () => void }) {
     return { kind: 'failed', error: outcome.error };
   });
 
-  const dirty = locationPart !== '' || officialName !== '' || division !== null || attributes.functions.length > 0 || attributes.uneceStatus !== null || attributes.reason !== '' || attributes.iataCode !== '';
+  const dirty = locationPart !== '' || officialName !== '' || parent.division !== null || attributes.functions.length > 0 || attributes.uneceStatus !== null || attributes.reason !== '' || attributes.iataCode !== '';
   const summary = summaryOf(errors, ids);
 
   return (
@@ -178,8 +241,7 @@ export function NewPortSheet({ onClose }: { readonly onClose: () => void }) {
         error={errors.countryCode}
         onChange={(alpha2) => {
           setCountryCode(alpha2 === '' ? null : alpha2);
-          setDivision(null);
-          setDivisionText('');
+          parent.change('', null);
           clear('countryCode');
         }}
       />
@@ -224,27 +286,12 @@ export function NewPortSheet({ onClose }: { readonly onClose: () => void }) {
           clear('officialName');
         }}
       />
-      <AsyncCombobox
-        label={F.division}
+      <ParentField
+        parent={parent}
         fieldId={ids.parentId}
-        required
-        help={F.divisionHelp}
         error={errors.parentId}
-        text={divisionText}
-        onTextChange={(next) => {
-          setDivisionText(next);
-          if (division !== null) setDivision(null);
-          clear('parentId');
-        }}
-        results={divisions.results}
-        onSelect={(option) => {
-          setDivisionText(option.label);
-          setDivision({ id: option.id, label: option.label });
-        }}
-        onRetry={divisions.retry}
-        emptyText={F.divisionNone}
-        countText={F.divisionMatches}
         readOnly={submit.pending || countryCode === null}
+        onEdit={() => clear('parentId')}
       />
       <AttributeFields
         ids={ids}

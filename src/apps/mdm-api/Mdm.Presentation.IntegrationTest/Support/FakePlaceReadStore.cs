@@ -15,4 +15,6 @@ internal sealed class FakePlaceReadStore : IPlaceReadStore
     public Task<IReadOnlyList<PlaceCodeMatchDto>> FindByCodeAsync(CodeLookup lookup, CancellationToken ct) => Task.FromResult<IReadOnlyList<PlaceCodeMatchDto>>([]);
 
     public Task<IReadOnlyList<CodeSchemeDto>> ListCodeSchemesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<CodeSchemeDto>>([]);
+
+    public Task<IReadOnlyList<SourceDto>> ListSourcesAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<SourceDto>>([]);
 }

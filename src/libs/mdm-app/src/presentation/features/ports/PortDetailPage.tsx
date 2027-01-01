@@ -106,8 +106,6 @@ function PortActions({ place, onEdit }: { readonly place: Place; readonly onEdit
       {D.viewInGeography}
     </Link>
   );
-  // `mdm-api` sirve los puertos en lectura (D-077): no se corrigen a mano, pero su lugar sí se abre en Geografía (D-079).
-  if (useInPartyApiArea()) return inGeography;
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
@@ -156,6 +154,7 @@ function PortData({ place }: { readonly place: Place }) {
         <h2 id="port-origin-heading" className="text-title-large">{D.originSection}</h2>
         <p className="text-body-large">{originText(place, actorName)}</p>
       </section>
+      {/* Un recinto propio es una ubicación del tenant (ADR-MDM-003 D5): `mdm-api` no los tiene como lugares. */}
       {!inApi && (
         <section aria-labelledby="port-sites-heading" className={SECTION}>
           <h2 id="port-sites-heading" className="text-title-large">{D.sitesSection}</h2>

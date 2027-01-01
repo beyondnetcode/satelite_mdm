@@ -81,7 +81,7 @@ function schemaActionLabel(declared: boolean, loaded: boolean): string | null {
   return loaded ? C.action : null;
 }
 
-/** `mdm-api` sirve el país solo en lectura (CO-02, CO-04 y CO-06 no): ahí la ficha no ofrece cambiarlo. */
+/** `mdm-api` activa y desactiva el país, pero aún no cambia su nombre (CO-04) ni declara su escalera (CO-06): ahí no se ofrecen. */
 function CountryHeader({ country, onEdit }: { readonly country: Country; readonly onEdit: (next: CountryEditing) => void }) {
   const session = useMdmSession();
   const inApi = useInPartyApiArea();
@@ -93,7 +93,7 @@ function CountryHeader({ country, onEdit }: { readonly country: Country; readonl
       </div>
       <div className="flex flex-col items-end gap-2">
         <StatusTag {...countryStatus(country.status)} size="regular" />
-        <CountryActions country={country} canApprove={!inApi && session.can('geography.approve')} canMaintain={!inApi && session.can('geography.maintain')} onEdit={onEdit} />
+        <CountryActions country={country} canApprove={!inApi && session.can('geography.approve')} canMaintain={session.can('geography.maintain')} onEdit={onEdit} />
       </div>
     </header>
   );
@@ -157,7 +157,7 @@ export function CountryDetailPage() {
         {schema.isError ? <LoadError subject={F.schemaSubject} error={schema.error} onRetry={() => void schema.refetch()} /> :
           schema.isFetching ? <Skeleton className="h-28 w-full" /> :
             schema.data !== undefined ? <SchemaDetails schema={schema.data} /> :
-            <p className="text-body-medium text-on-surface-variant">{F.noSchema}</p>}
+            <p className="text-body-medium text-on-surface-variant">{inApi ? F.noSchemaYet : F.noSchema}</p>}
       </section>
       <CountryCodeSchemes countryCode={item.alpha2} />
       <CountryAddressFormat countryCode={item.alpha2} />

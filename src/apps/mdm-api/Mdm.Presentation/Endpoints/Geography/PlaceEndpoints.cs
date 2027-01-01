@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Mdm.Application.Common;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Geography.Names;
+using Mdm.Application.Geography.Places;
 using Mdm.Application.Geography.Queries;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
@@ -20,10 +21,22 @@ public readonly record struct PlaceCall(Guid PlaceId, HttpContext Http, ISender 
     public CancellationToken Ct => Http.RequestAborted;
 }
 
+/// <summary>Cuerpo de PL-12.</summary>
+public sealed record MovePlaceBody(Guid? NewParentId, string? Reason);
+
+/// <summary>Cuerpo de CD-02.</summary>
+public sealed record PlaceCodeBody(string? SchemeCode, string? Value, string? SourceCode)
+{
+    public DateOnly? ValidFrom { get; init; }
+
+    public string? SourceVersion { get; init; }
+}
+
 /// <summary>
-/// Lugares de API-MDM-003: en lectura (D-075), CO-05, CO-08, PL-01, PL-02, PL-04, PL-06, CD-01 y SC-01; en escritura (D-079), solo sus nombres,
-/// PL-05, PL-07 y PL-08, que piden mantener y ser el tenant interno. Son de la plataforma (D-069): los lee
-/// cualquier tenant con el scope de Geografía.
+/// Lugares de API-MDM-003: en lectura (D-075), CO-05, CO-08, PL-01, PL-02, PL-04, PL-06, CD-01 y SC-01; en escritura, sus nombres (PL-05, PL-07 y
+/// PL-08, D-079), registrarlos (PL-03), desactivarlos o reactivarlos (PL-09 y PL-10) y añadirles un código (CD-02), que piden mantener, y moverlos
+/// (PL-12), que pide aprobar (D-117). Escribir pide además ser el tenant interno. Son de la plataforma (D-069):
+/// los lee cualquier tenant con el scope de Geografía.
 /// </summary>
 public static class PlaceEndpoints
 {
@@ -43,6 +56,7 @@ public static class PlaceEndpoints
             .WithTags("Countries").RequireAuthorization(MdmPolicies.GeographyRead);
 
         geo.MapGet("/code-schemes", ListCodeSchemesAsync).WithTags("CodeSchemes").RequireAuthorization(MdmPolicies.GeographyRead);
+        geo.MapGet("/sources", ListSourcesAsync).WithTags("Catalogs").RequireAuthorization(MdmPolicies.GeographyRead);
 
         var places = geo.MapGroup("/places").WithTags("Places").RequireAuthorization(MdmPolicies.GeographyRead);
         places.MapGet("/", SearchAsync);
@@ -52,12 +66,21 @@ public static class PlaceEndpoints
         places.MapGet("/{placeId:guid}/codes", ListCodesAsync);
 
         // Fuera del grupo: escribir pide mantener, no además leer.
-        var names = app.MapGroup("/api/v1/geo/places").WithTags("Places").RequireAuthorization(MdmPolicies.GeographyMaintain);
-        names.MapPut("/{placeId:guid}/official-name", ([AsParameters] PlaceCall c, [FromBody] OfficialNameBody? body) =>
+        var writes = app.MapGroup("/api/v1/geo/places").WithTags("Places").RequireAuthorization(MdmPolicies.GeographyMaintain);
+        writes.MapPut("/{placeId:guid}/official-name", ([AsParameters] PlaceCall c, [FromBody] OfficialNameBody? body) =>
             GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new CorrectOfficialNameCommand(c.PlaceId, v, body?.LanguageCode, body?.OfficialName) { Reason = body?.Reason }));
-        names.MapPost("/{placeId:guid}/names", AddNameAsync);
-        names.MapPost("/{placeId:guid}/names/{nameId:guid}/expire", ([AsParameters] PlaceCall c, Guid nameId, [FromBody] EndValidityRequest? body) =>
+        writes.MapPost("/{placeId:guid}/names", AddNameAsync);
+        writes.MapPost("/{placeId:guid}/names/{nameId:guid}/expire", ([AsParameters] PlaceCall c, Guid nameId, [FromBody] EndValidityRequest? body) =>
             GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new ExpirePlaceNameCommand(c.PlaceId, v, nameId) { ValidTo = body?.ValidTo, Reason = body?.Reason }));
+        writes.MapPost("/{placeId:guid}/deactivate", ([AsParameters] PlaceCall c, [FromBody] ActionRequest? body) =>
+            GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new DeactivatePlaceCommand(c.PlaceId, v, body?.Reason)));
+        writes.MapPost("/{placeId:guid}/reactivate", ([AsParameters] PlaceCall c, [FromBody] ActionRequest? body) =>
+            GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new ReactivatePlaceCommand(c.PlaceId, v, body?.Reason)));
+        writes.MapPost("/", RegisterAsync);
+        writes.MapPost("/{placeId:guid}/codes", AddCodeAsync);
+        app.MapPost("/api/v1/geo/places/{placeId:guid}/move", ([AsParameters] PlaceCall c, [FromBody] MovePlaceBody? body) =>
+            GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new MovePlaceCommand(c.PlaceId, v, body?.NewParentId, body?.Reason)))
+            .WithTags("Places").RequireAuthorization(MdmPolicies.GeographyApprove);
         return app;
     }
 
@@ -152,6 +175,31 @@ public static class PlaceEndpoints
     // PL-06
     private static Task<IResult> ListNamesAsync([AsParameters] PlaceCall c) => ListPartsAsync(c, p => p.Names, PlaceNameResponse.From);
 
+    // PL-03
+    private static async Task<IResult> RegisterAsync([AsParameters] RootCall c, [FromBody] RegisterPlaceCommand? body)
+    {
+        var registered = await c.Sender.Send(body ?? new RegisterPlaceCommand(null, null, null), c.Ct).ConfigureAwait(false);
+        return GeographyWrites.Created(c.Http, registered, "/api/v1/geo/places");
+    }
+
+    // CD-02
+    private static async Task<IResult> AddCodeAsync([AsParameters] PlaceCall c, [FromBody] PlaceCodeBody? body)
+    {
+        var precondition = ETags.ReadIfMatch(c.Http);
+        if (precondition.Failure is not null)
+        {
+            return precondition.Failure;
+        }
+
+        var command = new AddPlaceCodeCommand(c.PlaceId, precondition.Version, new CodeRefDto(body?.SchemeCode ?? string.Empty, body?.Value ?? string.Empty))
+        {
+            ValidFrom = body?.ValidFrom,
+            SourceCode = body?.SourceCode,
+            SourceVersion = body?.SourceVersion,
+        };
+        return GeographyWrites.Created(c.Http, await c.Sender.Send(command, c.Ct).ConfigureAwait(false), $"/api/v1/geo/places/{c.PlaceId}/codes");
+    }
+
     // PL-07: el ETag es la versión del lugar.
     private static async Task<IResult> AddNameAsync([AsParameters] PlaceCall c, [FromBody] PlaceNameInput? body)
     {
@@ -189,6 +237,12 @@ public static class PlaceEndpoints
         var schemes = await c.Sender.Send(
             new ListCodeSchemesQuery(QueryValues.Text(query["countryCode"]), QueryValues.Text(query["appliesTo"]), inactive ?? false), c.Ct).ConfigureAwait(false);
         return schemes.IsFailure ? schemes.ToProblem(c.Http) : ETags.OkOrNotModifiedByContent(c.Http, new ListResponse<CodeSchemeDto>(schemes.Value));
+    }
+
+    private static async Task<IResult> ListSourcesAsync([AsParameters] RootCall c)
+    {
+        var sources = await c.Sender.Send(new ListSourcesQuery(), c.Ct).ConfigureAwait(false);
+        return sources.IsFailure ? sources.ToProblem(c.Http) : ETags.OkOrNotModifiedByContent(c.Http, new ListResponse<SourceDto>(sources.Value));
     }
 
     private static object Shape(PlaceDto place, string view) => view switch

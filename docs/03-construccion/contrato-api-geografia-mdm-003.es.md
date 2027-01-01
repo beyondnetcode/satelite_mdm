@@ -13,7 +13,7 @@
 > **Decisiones que lo enmarcan:** [D-047](../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
 > **Modelo de datos:** [MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)
 > **Documento máquina:** [OpenAPI 3.1](../02-diseno/openapi-geografia-mdm-003.yaml), fuente del mock del frontend
-> **Versión vigente del contrato:** 0.21.2, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
+> **Versión vigente del contrato:** 0.23.0, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
 > **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3), salvo las lecturas que el propietario ordenó ([D-075](../../DECISIONS.md#decisiones-locales)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
@@ -38,6 +38,9 @@
 | Direcciones afectadas (SU-04, SU-06) | Lista guardada al aprobar, comparando el ubigeo de texto | Se calculan al leer, con el lugar de cada sede y de cada ubicación; cada tenant ve las suyas |
 | Decidir una dirección (SU-07) | Permiso de aprobar Geografía y versión de la sucesión | Permiso de mantener socios y versión de la dirección en la lista |
 | SU-03 y PZ-03 | Pueden responder `304` | Responden siempre `200` |
+| Puertos a mano (TL-02, TL-04) | Permiso M, sin motivo | Permiso A, con motivo obligatorio ([D-117](../../DECISIONS.md#decisiones-locales)) |
+| Lugares propios (TL-05, TL-06) | `mdm-api` los sirve | Solo el simulador: un recinto propio es una ubicación del tenant ([ADR-MDM-003](../../reference/architecture/adrs/MDM-003-la-ubicacion-es-un-maestro-del-tenant.es.md) D5) |
+| Desactivar un lugar (PL-09) | `409` si tiene hijos activos | Además, `409` `geo.succession.pending_review` si una sucesión sin aplicar cuenta con él |
 
 **Qué vincula.** La norma es [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) (`Aceptado`), con sus decisiones D1 a D8. [ADR-MDM-002](../../reference/architecture/adrs/MDM-002-modelo-geografico-de-la-suite.es.md) está en `Borrador`: sus D1 a D12 se citan como **trazabilidad de diseño**, no como norma (SD-03). Lo que este contrato añade a ambos está marcado como **propuesta** y tiene su gap en §11.
 

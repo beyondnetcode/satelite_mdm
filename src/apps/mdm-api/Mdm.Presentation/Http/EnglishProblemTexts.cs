@@ -5,6 +5,7 @@ using Mdm.Domain.BusinessUnits;
 using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
+using Mdm.Domain.Geography.Places;
 using Mdm.Domain.Geography.PostalZones;
 using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
@@ -29,7 +30,7 @@ internal static class EnglishProblemTexts
 
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
-            .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units()).Concat(ServiceCategories())
+            .Concat(PlaceWrites()).Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units()).Concat(ServiceCategories())
             .Concat(Services()).Concat(ServiceParts()).Concat(BusinessUnits()).Concat(Relationships())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
@@ -216,6 +217,19 @@ internal static class EnglishProblemTexts
         (GeoImportErrors.SameActor, "Another person must decide", "Whoever uploaded the file cannot approve or reject it."),
     ];
 
+    private static (string Error, string Title, string Detail)[] PlaceWrites() =>
+    [
+        (PlaceErrors.AlreadyActive, "The place is already active", "It is not deactivated."),
+        (PlaceErrors.AlreadyInactive, "The place is already deactivated", "Reactivate it if it is needed again."),
+        (PlaceErrors.CountryMismatch, "The code belongs to another country", "Its first two letters must be those of the country of the place that contains it."),
+        (PlaceErrors.Cycle, "A place cannot belong to itself", "The chosen parent is the place itself or is inside it."),
+        (PlaceErrors.NameDuplicate, "There is already a place with that name", "The same parent has another place with the same name."),
+        (PlaceErrors.SchemeNotApplicable, "That scheme does not give codes to this place", "It belongs to another country or to another type of place. A locality is registered without a code."),
+        (PlaceErrors.CodeCurrentExists, "The place already has a code in that scheme", "It can only have one in force."),
+        (PlaceErrors.LadderMissing, "The country has no declared levels", "Without them its divisions cannot be registered; localities and ports can."),
+        (PlaceErrors.FunctionDeprecated, "That function is no longer assigned", "BORDER_CROSSING is only kept where UNECE had already set it."),
+    ];
+
     private static (string Error, string Title, string Detail)[] Successions() =>
     [
         (SuccessionErrors.NotFound, NotFoundTitle, "No succession has that identifier."),
@@ -228,11 +242,11 @@ internal static class EnglishProblemTexts
         (SuccessionErrors.SameActor, "Another person must decide", "Whoever proposed the succession cannot approve or reject it."),
         (SuccessionErrors.ParticipantNotFailed, "That place has not failed", "Only one that is no longer being attempted can be retried."),
         (SuccessionErrors.NotApproved, "The succession is not approved", "Its addresses are decided once it is approved."),
-        (SuccessionErrors.ParentNotFound, "The new parent does not exist", "No place has that newParentId."),
-        (SuccessionErrors.ParentLevelInvalid, "That place cannot be the parent", "It must be another place, of the same country and of the level immediately above."),
-        (SuccessionErrors.ParentInactive, "The new parent is not active", "Choose an active one."),
+        (SuccessionErrors.ParentNotFound, "The parent does not exist", "No place has that identifier."),
+        (SuccessionErrors.ParentLevelInvalid, "That place cannot be the parent", "For a division it is another place, of the same country and of the level immediately above; for a port or a locality, the country or a division."),
+        (SuccessionErrors.ParentInactive, "The parent is not active", "Choose an active one, or reactivate it first."),
         (SuccessionErrors.HasChildren, "The place contains others", "First resolve the places that depend on it."),
-        (SuccessionErrors.SchemeUnknown, "The place has no code in that scheme", "Only a code it already has can be changed."),
+        (SuccessionErrors.SchemeUnknown, "The scheme is not valid for this place", "It does not exist, it is deactivated, or the place has no code in it to change."),
         (SuccessionErrors.CodeInvalidFormat, "The code does not have its scheme's format", "Review its length and its characters."),
         (SuccessionErrors.CodeHierarchyMismatch, "The code does not start with its parent's", "In this scheme the code of a place starts with that of the place that contains it."),
         (SuccessionErrors.CodeDuplicate, "Another place has or had that code", "A code belongs to a single place forever."),

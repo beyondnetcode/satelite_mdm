@@ -4,8 +4,8 @@ import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
 /**
- * Puertos con `mdm-api` detrás (D-077): la búsqueda, la ficha y las importaciones hablan solo con la API, y no se ofrece lo que esta aún
- * no sirve. Las respuestas son las que dio la API de verdad en su prueba de extremo a extremo.
+ * Puertos con `mdm-api` detrás (D-077, D-117): la búsqueda, la ficha, el alta a mano y las importaciones hablan solo con la API, y no se
+ * ofrece lo que esta aún no sirve. Las respuestas son las que dio la API de verdad en su prueba de extremo a extremo.
  */
 
 const OWNER = 'RESPONSABLE_MDM';
@@ -43,7 +43,9 @@ const DIFF = {
 const cursorPage = (items: readonly unknown[]) => ({ items, nextCursor: null, hasMore: false });
 
 const SERVED: Readonly<Record<string, unknown>> = {
-  '/api/mdm/geo/countries': { items: [] },
+  '/api/mdm/geo/countries': {
+    items: [{ placeId: COUNTRY_ID, alpha2: 'EC', alpha3: 'ECU', numeric: '218', officialName: 'Ecuador', englishName: null, status: 'Active', levelCount: 0, version: 1 }],
+  },
   '/api/mdm/geo/trade-locations': cursorPage([{ ...PORT, matchedName: null, redactedSchemes: [], tradeLocation: TRADE }]),
   '/api/mdm/geo/places/resolve': { place: PATH, resolution: { matchedCode: CODE, placeStatus: 'Active', successors: [] } },
   [`/api/mdm/geo/places/${PORT_ID}`]: {
@@ -59,6 +61,7 @@ interface Sent {
   readonly method: string;
   readonly path: string;
   readonly ifMatch: string | null;
+  readonly body?: unknown;
 }
 
 const sent: Sent[] = [];
@@ -66,8 +69,11 @@ const sent: Sent[] = [];
 function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : String(input), 'http://suite.localhost');
   const method = init?.method ?? 'GET';
-  sent.push({ method, path: url.pathname, ifMatch: new Headers(init?.headers).get('If-Match') });
+  const sentBody = typeof init?.body === 'string' ? { body: JSON.parse(init.body) as unknown } : {};
+  sent.push({ method, path: url.pathname, ifMatch: new Headers(init?.headers).get('If-Match'), ...sentBody });
   const headers = { 'Content-Type': 'application/json' };
+  if (method === 'POST' && url.pathname === '/api/mdm/geo/trade-locations') return Promise.resolve(new Response(JSON.stringify({ id: PORT_ID, version: 1 }), { status: 201, headers }));
+  if (method === 'PUT' || /\/(de|re)activate$/.test(url.pathname)) return Promise.resolve(new Response(null, { status: 204, headers: { ETag: '"2"' } }));
   if (method === 'POST') return Promise.resolve(new Response(JSON.stringify({ id: IMPORT_ID, status: 'Approved', version: 4 }), { status: 202, headers }));
   const body = SERVED[url.pathname];
   return Promise.resolve(body === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(body), { status: 200, headers }));
@@ -90,19 +96,55 @@ describe('puertos con mdm-api', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('la búsqueda muestra los puertos de la API y ofrece importar, pero no el alta a mano', async () => {
+  it('la búsqueda muestra los puertos de la API y ofrece importar y el alta a mano', async () => {
     renderMdm({ partyApi: true, path: '/mdm/ports?country=EC', role: OWNER });
     expect((await screen.findAllByText('Guayaquil')).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Importar UN/LOCODE' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Nuevo puerto' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nuevo puerto' })).toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });
 
-  it('la ficha se lee entera y no ofrece corregir ni desactivar, y su lugar se abre en Geografía', async () => {
+  it('un puerto nuevo cuelga del país si MDM no tiene sus divisiones, y se envía a la API (TL-02)', async () => {
+    const { user } = renderMdm({ partyApi: true, path: '/mdm/ports?country=EC', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Nuevo puerto' }));
+    const sheet = await screen.findByRole('dialog');
+    await user.click(within(sheet).getByRole('combobox', { name: /País/ }));
+    await user.click(await within(sheet).findByRole('option', { name: 'Ecuador' }));
+    expect(await within(sheet).findByText(/el puerto colgará del país/)).toBeInTheDocument();
+    await user.type(within(sheet).getByRole('textbox', { name: /UN\/LOCODE/ }), 'GYE');
+    await user.type(within(sheet).getByRole('textbox', { name: /Nombre oficial/ }), 'Guayaquil');
+    await user.click(within(sheet).getByRole('checkbox', { name: 'Puerto' }));
+    await user.selectOptions(within(sheet).getByRole('combobox', { name: /Estado UNECE/ }), 'AI');
+    await user.type(within(sheet).getByRole('textbox', { name: /Motivo/ }), 'UNECE aún no lo publica');
+    await user.click(within(sheet).getByRole('button', { name: 'Dar de alta' }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toMatchObject({
+      path: '/api/mdm/geo/trade-locations', ifMatch: null, body: { unLocode: 'ECGYE', parentId: COUNTRY_ID, functions: ['SEAPORT'], uneceStatus: 'AI', sourceCode: 'UNECE', reason: 'UNECE aún no lo publica' },
+    }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Guayaquil' })).toBeInTheDocument();
+  });
+
+  it('un puerto se corrige y se desactiva con la versión que se leyó (TL-04, PL-09)', async () => {
+    const { user } = renderMdm({ partyApi: true, path: '/mdm/ports/ECGYE', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText(/no se cambian a mano/)).toBeInTheDocument();
+    await user.selectOptions(within(sheet).getByRole('combobox', { name: /Estado UNECE/ }), 'RQ');
+    await user.type(within(sheet).getByRole('textbox', { name: /Motivo/ }), 'UNECE lo revisa');
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'PUT')).toMatchObject({
+      path: `/api/mdm/geo/trade-locations/${PORT_ID}/trade-attributes`, ifMatch: '"1"', body: { functions: ['SEAPORT', 'AIRPORT'], uneceStatus: 'RQ', iataCode: null, reason: 'UNECE lo revisa' },
+    }));
+    await user.click(await screen.findByRole('button', { name: 'Desactivar' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desactivar' }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ path: `/api/mdm/geo/places/${PORT_ID}/deactivate`, ifMatch: '"1"' }));
+    expect(unserved()).toEqual([]);
+  });
+
+  it('la ficha se lee entera, sin los lugares propios, y su lugar se abre en Geografía', async () => {
     renderMdm({ partyApi: true, path: '/mdm/ports/ECGYE', role: OWNER });
     expect(await screen.findByRole('heading', { level: 1, name: 'Guayaquil' })).toBeInTheDocument();
     expect(screen.getByText('Importado de UNECE 2026-1', { exact: false })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Editar|Corregir|Desactivar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Lugares propios' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver en Geografía' })).toHaveAttribute('href', `/mdm/geography/places/${PORT_ID}`);
     expect(unserved()).toEqual([]);
   });
@@ -110,7 +152,7 @@ describe('puertos con mdm-api', () => {
   it('G-732: a un tenant cliente no se le ofrece importar ni aprobar, aunque su rol pueda', async () => {
     const list = renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/ports?country=EC', role: OWNER });
     expect((await screen.findAllByText('Guayaquil')).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: 'Importar UN/LOCODE' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Importar UN\/LOCODE|Nuevo puerto/ })).not.toBeInTheDocument();
     list.unmount();
     renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: `/mdm/ports/imports/${IMPORT_ID}`, role: OWNER });
     expect(await screen.findByText('Esta importación la aprueba el responsable de MDM.')).toBeInTheDocument();
@@ -133,7 +175,7 @@ describe('puertos con mdm-api', () => {
     await user.click(await screen.findByRole('button', { name: 'Aprobar importación' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: /^Aprobar/ }));
-    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toEqual({ method: 'POST', path: `/api/mdm/geo/imports/${IMPORT_ID}/approve`, ifMatch: '"3"' }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ method: 'POST', path: `/api/mdm/geo/imports/${IMPORT_ID}/approve`, ifMatch: '"3"' }));
     expect(unserved()).toEqual([]);
   });
 });

@@ -290,7 +290,7 @@ La **terminal pública** que usan varios tenants sigue en Geografía. Solo pasa 
 | Ubicación compartida | ● | Hacerla obligatoria en el establecimiento ([G-750](../../GAPS.md)) | Construida en la etapa 3; en el lugar de llenado, también en el servidor ([D-118](../../DECISIONS.md#decisiones-locales)) | **Alta** |
 | Coordenadas de la ubicación | ● | Confirmarlas en un mapa | Captura manual construida en la etapa 3 | Alta |
 | Identificadores externos | ● | Agregar los de un ERP desde la pantalla ([G-751](../../GAPS.md)) | Construidos en la etapa 3 | Alta |
-| Puertos UN/LOCODE | ● | Cargar el archivo de UNECE; alta a mano y lugares propios en el servidor ([G-757](../../GAPS.md), [G-759](../../GAPS.md)) | Construidos en la etapa 4 | Alta |
+| Puertos UN/LOCODE | ● | Cargar el archivo de UNECE ([G-757](../../GAPS.md)). El alta y la corrección a mano están desde el 2026-12-31 ([D-117](../../DECISIONS.md#decisiones-locales)) | Construidos en la etapa 4 | Alta |
 | Importar con revisión | ● | Lectores de otras fuentes, cuando se usen | Construida en la etapa 4 para UN/LOCODE | Media |
 | Eventos a la suite | ● | Los de socios ([G-312](../../GAPS-backlog.md)) | Construidos en la etapa 4 para lugares y ubicaciones | Alta |
 | Zonas de negocio | ○ | `GeographicArea` por miembros | Construir cuando un sistema la pida | Media |
@@ -312,7 +312,7 @@ La **terminal pública** que usan varios tenants sigue en Geografía. Solo pasa 
 | **4** ✅ | Puertos UN/LOCODE, importación con revisión y eventos (**hecha el 2026-12-25**; el archivo de UNECE aún no se ha cargado) | Alto | Alta | 1 y outbox | Otro sistema mantiene su copia solo con eventos |
 | **5** ✅ | Geocodificación por `IGeocoder` (**hecha el 2026-12-26**, con Amazon Location; sin consultas reales hasta tener la clave) | Medio | Media | 3 y ADR del proveedor | El punto propuesto guarda fuente y licencia que permite conservarlo |
 | **6** | `GeographicArea` por miembros (**en espera**: ningún sistema de la suite la pide todavía) | Medio | Media | 3 y un consumidor real | Una zona de reparto se define sin polígonos |
-| **7** ✅ | Sucesiones, zonas postales y edición de nombres (**hecha el 2026-12-26**; registrar un lugar nuevo aún no, [G-767](../../GAPS.md)) | Medio | Alta | 1 y 2 | Una fusión de distritos lista las direcciones afectadas y no cambia ninguna |
+| **7** ✅ | Sucesiones, zonas postales y edición de nombres (**hecha el 2026-12-26**; registrar un lugar nuevo, el 2026-12-31, [D-117](../../DECISIONS.md#decisiones-locales)) | Medio | Alta | 1 y 2 | Una fusión de distritos lista las direcciones afectadas y no cambia ninguna |
 
 **Por dónde empezar:** etapas 1 y 2 seguidas. La tabla de establecimientos está vacía, así que quitar las columnas peruanas hoy no toca datos. Tras la primera importación desde un ERP sería una migración.
 

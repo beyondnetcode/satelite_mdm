@@ -1,9 +1,10 @@
-import { type RegisterCountryRequest } from '@mdm/contracts';
+import { hasProblemCode, type RegisterCountryRequest } from '@mdm/contracts';
 import { ErrorSummary, LoadError, TextField, useSnackbar } from '@suite/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { FormSheet } from '../../common/dialogs/FormSheet.tsx';
@@ -28,6 +29,7 @@ interface SaveCountryArgs {
   readonly snackbar: ReturnType<typeof useSnackbar>;
   readonly navigate: ReturnType<typeof useNavigate>;
   readonly onClose: () => void;
+  readonly setErrors: (errors: Errors) => void;
 }
 
 type Field = keyof Draft;
@@ -80,11 +82,17 @@ async function saveCountry({
   snackbar,
   navigate,
   onClose,
+  setErrors,
 }: SaveCountryArgs): Promise<SubmitResult> {
   const outcome = await attemptWrite(() => gateway.registerCountry(request));
   if (outcome.kind !== 'saved') {
     const error = outcome.kind === 'rejected' ? outcome.error : new Error('El servidor rechazó el alta del país por un conflicto.');
     logProblem('CO-02', error);
+    // El servidor solo admite códigos asignados en ISO 3166-1.
+    if (hasProblemCode(error, 'geo.code.invalid_format')) {
+      setErrors({ alpha2: T.alpha2Invalid });
+      return { kind: 'invalid' };
+    }
     return { kind: 'failed', error };
   }
   await queryClient.invalidateQueries({ queryKey: ['mdm', session.role, 'geo', 'countries'] });
@@ -103,6 +111,7 @@ export function NewCountrySheet({ onClose }: { readonly onClose: () => void }) {
   const snackbar = useSnackbar();
   const navigate = useNavigate();
   const formId = useId();
+  const inApi = useInPartyApiArea();
   const [draft, setDraft] = useState<Draft>({
     alpha2: '',
     alpha3: '',
@@ -127,6 +136,7 @@ export function NewCountrySheet({ onClose }: { readonly onClose: () => void }) {
       snackbar,
       navigate,
       onClose,
+      setErrors,
     });
   });
   const idOf = (field: Field) => `${formId}-${field}`;
@@ -161,7 +171,7 @@ export function NewCountrySheet({ onClose }: { readonly onClose: () => void }) {
             <p role="alert" className="text-body-small text-error">{T.noIsoSource}</p>
           ) : null}
           <p className="text-body-small text-on-surface-variant">
-            La escalera territorial es opcional. Puedes declararla después desde la ficha del país.
+            {inApi ? T.noLadderYet : T.ladderLater}
           </p>
         </>
       }

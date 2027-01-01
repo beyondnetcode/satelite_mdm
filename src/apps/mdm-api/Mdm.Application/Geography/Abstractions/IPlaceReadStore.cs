@@ -18,6 +18,9 @@ public interface IPlaceReadStore
     /// <summary>Todos los esquemas de código, los de todos los países primero.</summary>
     Task<IReadOnlyList<CodeSchemeDto>> ListCodeSchemesAsync(CancellationToken ct);
 
+    /// <summary>Todas las fuentes, por código.</summary>
+    Task<IReadOnlyList<SourceDto>> ListSourcesAsync(CancellationToken ct);
+
     /// <summary>Quién tiene o tuvo ese código; incluye los vencidos y excluye los que aún no empezaban ese día.</summary>
     Task<IReadOnlyList<PlaceCodeMatchDto>> FindByCodeAsync(CodeLookup lookup, CancellationToken ct);
 }

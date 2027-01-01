@@ -36,6 +36,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string PlaceUrl = PlacesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c13";
 
     private const string TradeUrl = "/api/v1/geo/trade-locations";
+    private const string TradeAttributesUrl = TradeUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c13/trade-attributes";
     private const string NameSuffix = "/names/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c15/expire";
     private const string SuccessionsUrl = "/api/v1/geo/successions";
     private const string SuccessionUrl = SuccessionsUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c16";
@@ -133,6 +134,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "GET", "/api/v1/geo/countries/PE", TestJwtIssuer.GeographyReadScope },
         { "GET", "/api/v1/geo/countries/PE/territorial-schema", TestJwtIssuer.GeographyReadScope },
         { "GET", "/api/v1/geo/countries/PE/address-format", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/geo/sources", TestJwtIssuer.GeographyReadScope },
         { "GET", PlacesUrl + "?countryCode=PE", TestJwtIssuer.GeographyReadScope },
         { "GET", PlacesUrl + "/resolve?value=15", TestJwtIssuer.GeographyReadScope },
         { "GET", PlaceUrl, TestJwtIssuer.GeographyReadScope },
@@ -151,6 +153,14 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope },
         { "POST", PlaceUrl + "/names", TestJwtIssuer.GeographyMaintainScope },
         { "POST", PlaceUrl + NameSuffix, TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + "/deactivate", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + "/reactivate", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlacesUrl, TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + "/codes", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + "/move", TestJwtIssuer.GeographyApproveScope },
+        { "POST", "/api/v1/geo/countries", TestJwtIssuer.GeographyApproveScope },
+        { "POST", TradeUrl, TestJwtIssuer.GeographyApproveScope },
+        { "PUT", TradeAttributesUrl, TestJwtIssuer.GeographyApproveScope },
         { "GET", SuccessionsUrl + "?status=Proposed", TestJwtIssuer.GeographyReadScope },
         { "GET", SuccessionUrl, TestJwtIssuer.GeographyReadScope },
         { "GET", SuccessionUrl + "/affected-addresses", TestJwtIssuer.GeographyReadScope },
@@ -275,6 +285,14 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("POST", ImportsUrl, TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", ImportUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlaceUrl + "/deactivate", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlaceUrl + "/reactivate", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlacesUrl, TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlaceUrl + "/codes", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlaceUrl + "/move", TestJwtIssuer.GeographyApproveScope)]
+    [InlineData("POST", "/api/v1/geo/countries", TestJwtIssuer.GeographyApproveScope)]
+    [InlineData("POST", TradeUrl, TestJwtIssuer.GeographyApproveScope)]
+    [InlineData("PUT", TradeAttributesUrl, TestJwtIssuer.GeographyApproveScope)]
     [InlineData("POST", SuccessionsUrl, TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", SuccessionUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("POST", ZonesUrl, TestJwtIssuer.GeographyMaintainScope)]

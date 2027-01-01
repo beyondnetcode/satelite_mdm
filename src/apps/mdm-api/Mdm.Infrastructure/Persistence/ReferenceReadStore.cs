@@ -43,7 +43,8 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, ct)
             .ConfigureAwait(false);
-        return [.. rows.Select(c => ToSummary(c, levels.GetValueOrDefault(c.Id)))];
+        var versions = await dbContext.GeoPlaces.AsNoTracking().Where(p => p.ParentId == null).ToDictionaryAsync(p => p.Id, p => p.Version, ct).ConfigureAwait(false);
+        return [.. rows.Select(c => ToSummary(c, levels.GetValueOrDefault(c.Id), versions[c.Id]))];
     }
 
     public async Task<CountryDto?> GetCountryAsync(string alpha2, DateOnly today, CancellationToken ct)
@@ -60,7 +61,7 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
             .FirstOrDefaultAsync(s => s.CountryId == country.Id, ct)
             .ConfigureAwait(false);
         var place = await new PlaceReadStore(dbContext).GetAsync(new PlaceLookup(country.Id, today, Full: true), ct).ConfigureAwait(false);
-        return new CountryDto(ToSummary(country, schema?.Levels.Count ?? 0), country.ValidFrom, country.ValidTo, ToAudit(country))
+        return new CountryDto(ToSummary(country, schema?.Levels.Count ?? 0, place?.Node.Version ?? country.Version), country.ValidFrom, country.ValidTo, ToAudit(country))
         {
             Codes = place?.Codes ?? [],
             Schema = schema is null ? null : new CountrySchemaDto(schema.UsesPostalCode, schema.Version),
@@ -154,8 +155,9 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
             Rates = [.. row.Rates.OrderBy(r => r.ValidFrom).Select(r => new DetractionRateDto(r.RatePercent, r.ValidFrom, r.ValidTo))],
         };
 
-    private static CountrySummaryDto ToSummary(CountryRecord row, int levelCount) => new(
-        row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, ReferenceNames.Of<PlaceStatus>(row.StatusId), row.Version)
+    /// <summary>La versión es la de su lugar: con ella se desactiva o se le añade un código, y la ficha enseña también sus códigos.</summary>
+    private static CountrySummaryDto ToSummary(CountryRecord row, int levelCount, long version) => new(
+        row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, ReferenceNames.Of<PlaceStatus>(row.StatusId), version)
     {
         LevelCount = levelCount,
     };

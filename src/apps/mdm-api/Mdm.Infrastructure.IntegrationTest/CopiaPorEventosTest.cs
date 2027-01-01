@@ -6,6 +6,7 @@ using Doukast.Tenancy.Projection;
 using FluentAssertions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Geography.Places;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;
@@ -180,6 +181,77 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         var broken = await UploadAsync(services, "esto no es una lista de puertos", "2026-2");
         await processor.ProcessNextAsync(CancellationToken.None);
         (await ReadAsync(broken)).Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Failed.Id && b.FailureReason != null && b.Version == 3);
+    }
+
+    /// <summary>D-117: un país desactivado entre la comparación y la aprobación no recibe puertos activos; después, ni siquiera se proponen.</summary>
+    [Fact]
+    public async Task Un_lote_no_deja_puertos_activos_bajo_un_pais_desactivado()
+    {
+        RequireSqlServer();
+        const string first = ",CN,SHA,Shanghai,Shanghai,SH,AI,1-------,0401,,,\n";
+        const string second = ",CN,NGB,Ningbo,Ningbo,ZJ,AI,1-------,0401,,,\n";
+        await using var services = Services();
+        await ImportAsync(services, Header + first, "2026-1");
+        await using var context = Fixture.CreateContext();
+        var ports = context.GeoPlaces.AsNoTracking().Where(p => p.PathSegment == "CNSHA" || p.PathSegment == "CNNGB");
+        await context.GeoPlaces.Where(p => p.PathSegment == "CNSHA").ExecuteUpdateAsync(s => s.SetProperty(p => p.StatusId, (byte)PlaceStatus.Inactive.Id));
+
+        var id = await UploadAsync(services, Header + first + second, "2026-2");
+        await services.GetRequiredService<GeoImportProcessor>().ProcessNextAsync(CancellationToken.None);
+        await ApproveAsync(id, isStale: false);
+        await SetCountryAsync(PlaceStatus.Inactive);
+        try
+        {
+            await services.GetRequiredService<GeoImportProcessor>().ProcessNextAsync(CancellationToken.None);
+            var diffs = await context.ImportDiffs.AsNoTracking().Where(d => d.ImportId == id).ToListAsync();
+            diffs.Should().HaveCount(2).And.OnlyContain(d => d.ApplyStatusId == DiffApplyStatus.Failed.Id && d.ApplyError!.Contains("MDM"));
+            (await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == id)).Should()
+                .Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.AppliedWithErrors.Id && b.AppliedCount == 0 && b.FailedCount == 2);
+            (await ports.ToListAsync()).Should().ContainSingle().Which.StatusId.Should().Be((byte)PlaceStatus.Inactive.Id);
+
+            // Otro contenido: el mismo archivo no se sube dos veces.
+            var later = await UploadAsync(services, Header + first + second + ",CN,TAO,Qingdao,Qingdao,SD,AI,1-------,0401,,,\n", "2026-3");
+            await services.GetRequiredService<GeoImportProcessor>().ProcessNextAsync(CancellationToken.None);
+            (await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == later)).Should()
+                .Match<ImportBatchRecord>(b => b.AddedCount == 0 && b.ChangedCount == 0 && b.ErrorCount == 1);
+        }
+        finally
+        {
+            await SetCountryAsync(PlaceStatus.Active);
+        }
+
+        async Task SetCountryAsync(PlaceStatus status)
+        {
+            await context.GeoPlaces.Where(p => p.Path == "CN").ExecuteUpdateAsync(s => s.SetProperty(p => p.StatusId, (byte)status.Id));
+            await context.Countries.Where(c => c.Alpha2 == "CN").ExecuteUpdateAsync(s => s.SetProperty(c => c.StatusId, (byte)status.Id));
+        }
+    }
+
+    /// <summary>D-117: cuando UNECE publica un puerto que se registró a mano, es el mismo lugar y su nombre se corrige; no aparece otro.</summary>
+    [Fact]
+    public async Task Un_puerto_registrado_a_mano_pasa_a_ser_de_UNECE_cuando_lo_publica()
+    {
+        RequireSqlServer();
+        Guid id;
+        await using (var context = Fixture.CreateContext())
+        {
+            await using var repository = new GeoPlaceRepository(context);
+            var country = await context.OfficialCodes.Where(c => c.Value == "BR" && c.Scheme.Code == "ISO-3166-1-A2").Select(c => c.GeoPlaceId).SingleAsync();
+            var source = new SourceCitation("UNECE", null);
+            var port = new NewPort("BRVIX", "Vitória", new TradeData([TradeFunction.Seaport], UneceStatus.Rq) { StatusDate = Today }) { PlainName = "Vitoria", Source = source };
+            var place = GeoPlace.RegisterPort(port, await repository.GetParentAsync(country, CancellationToken.None)).Value;
+            id = place.State.Id;
+            await repository.AddAsync(place, "ana", CancellationToken.None);
+            await context.SaveChangesAsync();
+        }
+
+        await using var services = Services();
+        (await ImportAsync(services, Header + ",BR,VIX,Porto de Vitória,Porto de Vitoria,ES,AI,1-------,0401,,,\n", "2026-9")).StatusId.Should().Be((byte)ImportStatus.Applied.Id);
+
+        await using var after = Fixture.CreateContext();
+        var row = await after.GeoPlaces.AsNoTracking().Include(p => p.Names).SingleAsync(p => p.Id == id);
+        row.Should().Match<GeoPlaceRecord>(p => p.TradeOriginId == TradeOrigin.Unece.Id && p.Path == "BR/BRVIX" && p.Version == 2 && p.OfficialName == "Porto de Vitória");
+        row.Names.Should().ContainSingle(n => n.KindId == PlaceNameKind.Official.Id && n.ValidTo == null, "el nombre anterior vence");
     }
 
     [Fact]

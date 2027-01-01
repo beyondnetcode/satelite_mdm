@@ -6,6 +6,7 @@ using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
 using Mdm.Domain.Geography.PostalZones;
+using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
@@ -57,6 +58,8 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.ServiceCode] = ServiceErrors.CodeNotUnique,
         [DuplicateKeyConflictException.GeoImportFile] = GeoImportErrors.DuplicateFile,
         [DuplicateKeyConflictException.PlaceName] = PlaceNameErrors.Duplicate,
+        [DuplicateKeyConflictException.PlaceCode] = SuccessionErrors.CodeDuplicate,
+        [DuplicateKeyConflictException.PlacePath] = SuccessionErrors.CodeDuplicate,
         [DuplicateKeyConflictException.PostalZoneCode] = PostalZoneErrors.CodeDuplicate,
         // Otra persona del tenant decidió primero sobre esa dirección.
         [DuplicateKeyConflictException.AddressReview] = ApplicationErrors.VersionMismatch,

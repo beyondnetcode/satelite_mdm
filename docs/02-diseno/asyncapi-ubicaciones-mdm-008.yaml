@@ -3,7 +3,7 @@
 asyncapi: 3.0.0
 info:
   title: Estado de lugares y ubicaciones de MDM
-  version: 1.2.0
+  version: 1.2.1
   description: |
     Con estos dos topics otro sistema mantiene su copia de los lugares (países, divisiones, puertos) y de las ubicaciones de cada
     tenant sin llamar a la API de MDM. Reglas para quien consume:
@@ -18,6 +18,7 @@ info:
     - Se añaden campos sin romper: quien consume ignora los que no conoce.
     - `redistribution` InternalOnly prohíbe pasar ese lugar fuera de la suite (D-048).
 
+    1.2.1 (2026-12-31): los códigos de una localidad llegan vacíos, porque no tiene ninguno (D-117). La forma no cambia.
     1.2.0 (2026-12-26): un lugar añade `successorIds` (D-079). Es compatible.
     1.1.0 (2026-12-26): el punto de una ubicación añade `source` y `sourceCode` (ADR-MDM-004). Es compatible.
 defaultContentType: application/json
@@ -113,7 +114,7 @@ components:
               validTo: { type: [string, 'null'], format: date }
         codes:
           type: array
-          description: Todos sus códigos, también los vencidos, cada uno con su esquema (ISO-3166-1-A2, UBIGEO-INEI, UN-LOCODE…).
+          description: Todos sus códigos, también los vencidos, cada uno con su esquema (ISO-3166-1-A2, UBIGEO-INEI, UN-LOCODE…). Vacío en una localidad, que no tiene código (1.2.1, D-117).
           items:
             type: object
             required: [schemeCode, value]

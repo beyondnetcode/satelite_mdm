@@ -92,10 +92,10 @@ public sealed class ReferenceDataE2ETest(MdmApiFixture fixture) : EndToEndTestBa
         RequireApi();
 
         using var response = await SendAsync(new Call(HttpMethod.Get, CountriesUrl + "/BR"));
-        using var again = await SendAsync(new Call(HttpMethod.Get, CountriesUrl + "/BR") { IfNoneMatch = Quote(2) });
+        using var again = await SendAsync(new Call(HttpMethod.Get, CountriesUrl + "/BR") { IfNoneMatch = Quote(1) });
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        VersionOf(response).Should().Be(2, "la carga de lugares cambió la ficha");
+        VersionOf(response).Should().Be(1, "la versión de un país es la de su lugar (D-117)");
         var country = await JsonOf(response);
         country.TryGetProperty("validFrom", out _).Should().BeFalse();
         country.TryGetProperty("region", out _).Should().BeFalse("la configuración regional no es de Geografía (D-070)");

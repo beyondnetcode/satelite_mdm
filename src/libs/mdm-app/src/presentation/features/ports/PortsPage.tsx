@@ -29,7 +29,6 @@ import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { portQueries } from '../../../application/port-queries.ts';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useTenantCountry } from '../../../application/tenant-region.ts';
 import { mdmQueries } from '../../../application/queries.ts';
@@ -191,17 +190,16 @@ function ImportsLink({ showPending }: { readonly showPending: boolean }) {
 
 type Dialog = 'none' | 'new' | 'upload';
 
-/** Acciones de la cabecera. `mdm-api` aún no da de alta puertos a mano: con ella detrás, solo llegan por importación (D-077). */
+/** Acciones de la cabecera. Un puerto llega por importación; a mano, solo el que UNECE aún no publica (D-117). */
 function PortActions({ onOpen }: { readonly onOpen: (dialog: Dialog) => void }) {
   const session = useMdmSession();
-  const inApi = useInPartyApiArea();
   const canApprove = session.can('port.approve');
   const canMaintain = session.can('geography.maintain');
   return (
     <div className="flex flex-wrap items-center gap-2">
       {(canMaintain || canApprove) && <ImportsLink showPending={canApprove} />}
       {canMaintain && <Button variant="outlined" onClick={() => onOpen('upload')}>{T.importUnLocode}</Button>}
-      {canApprove && !inApi && <Button variant="tonal" onClick={() => onOpen('new')}>{T.newPort}</Button>}
+      {canApprove && <Button variant="tonal" onClick={() => onOpen('new')}>{T.newPort}</Button>}
     </div>
   );
 }

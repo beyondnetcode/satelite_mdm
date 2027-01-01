@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedPlace } from '../../../application/place-writes.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useToday } from '../../../application/tenant-region.ts';
 import { REASON_MAX } from '../../../domain/place-edit-form.ts';
 import { ConfirmDialog } from '../../common/dialogs/ConfirmDialog.tsx';
@@ -107,6 +108,8 @@ export function TogglePlaceDialog({ place, action, cache, onClose }: ToggleProps
   const [reason, setReason] = useState('');
   const saved = useRef(false);
   const deactivating = action === 'deactivate';
+  // La lista «Sedes que usan este lugar» no está en la ficha con `mdm-api`.
+  const listsSites = !useInPartyApiArea();
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
@@ -139,7 +142,7 @@ export function TogglePlaceDialog({ place, action, cache, onClose }: ToggleProps
       notice={<WriteNotice state={submit.state} onReload={() => void reload()} onDiscard={onClose} reloading={loaded.reloading} conflictText={T.toggleConflict} context={{ notFoundSubject: T.notFound }} />}
     >
       <p>{deactivating ? T.deactivateBody : T.reactivateBody}</p>
-      {deactivating && <p>{T.deactivateWithUsers}</p>}
+      {deactivating && listsSites && <p>{T.deactivateWithUsers}</p>}
       <TextAreaField label={T.reasonLabel} value={reason} max={REASON_MAX} currentValue={reason} readOnly={submit.pending} onChange={(event) => setReason(event.target.value)} />
     </ConfirmDialog>
   );

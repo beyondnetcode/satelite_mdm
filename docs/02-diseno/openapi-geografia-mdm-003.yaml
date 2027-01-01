@@ -1,13 +1,38 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.21.3
+  version: 0.23.0
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
-    Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01, CO-03, CO-05, CO-08, PL-01, PL-02,
-    PL-04 a PL-08, CD-01, SC-01, TL-01, TL-03, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
+    Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01 a CO-03, CO-05, CO-08, PL-01 a PL-10,
+    PL-12, CD-01, CD-02, SC-01, SL-01, TL-01 a TL-04, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.23.0 (cambia el servidor; D-117, G-767, 2026-12-31): mdm-api registra lugares (PL-03) y países (CO-02), mueve (PL-12), agrega códigos
+    (CD-02) y lista las fuentes (SL-01). Ningún campo cambia. Lo que conviene saber:
+    1. Una división entra en el nivel siguiente al de su padre, con el esquema de ese nivel y un código tan largo como los que ya hay en él
+       (422 geo.place.parent_level_invalid, 422 geo.code.hierarchy_mismatch). Sin escalera declarada, 409 geo.country.schema_not_declared.
+    2. Una localidad cuyo segmento de ruta se confundiría con un UN/LOCODE lleva un sufijo numérico.
+    3. CO-02 solo admite un alfa-2 asignado en ISO 3166-1 (422 geo.code.invalid_format). El país nace sin escalera: admite localidades y puertos.
+    4. PL-12 responde 409 geo.place.has_children si el lugar contiene algo, 409 geo.succession.pending_review si una sucesión sin aplicar
+       cuenta con él o con el padre nuevo, y 422 geo.place.parent_level_invalid si el padre es el que ya tiene, de otro nivel o de otro país.
+       No guarda el padre anterior: corrige una carga, no es un cambio por ley.
+    5. CD-02 admite un código vigente por esquema (409 geo.code.current_exists).
+    6. Sin validFrom, la fecha de inicio queda desconocida, no es la de hoy. Todos estos cambios publican mdm.place.state.
+    Siguen sin servirse CO-04, CO-06, CD-03, PL-11 y PL-13 (G-795).
+
+    0.22.0 (cambia el servidor; D-117, G-759, 2026-12-31): mdm-api registra y corrige puertos a mano (TL-02, TL-04) y desactiva o reactiva
+    cualquier lugar (PL-09, PL-10). PL-09 y PL-10 declaran su 400. Lo que conviene saber:
+    1. El padre de TL-02 es una división del país del código, o el país mismo si MDM no tiene sus divisiones. El nombre se guarda sin idioma
+       (und), como el de UNECE, para que una importación posterior lo sustituya.
+    2. TL-02 y TL-04 publican mdm.place.state, igual que una importación. Repetir en TL-04 lo que ya está guardado responde 204 sin nueva
+       versión ni evento.
+    3. PL-09 responde 409 geo.place.has_children si el lugar contiene algo activo, puertos incluidos, y 409 geo.succession.pending_review si
+       una sucesión sin aplicar cuenta con él. Las ubicaciones y las sedes que lo usan lo conservan; solo deja de poder elegirse.
+    4. PL-10 responde 409 geo.place.parent_inactive si el lugar que lo contiene no está activo.
+    5. La versión de un país es la de su lugar: CO-01, CO-03 y PL-04 devuelven la misma.
+    TL-05 y TL-06 no se construyen en mdm-api: un recinto propio es una ubicación del tenant (ADR-MDM-003 D5, API-MDM-007).
 
     0.21.3 (cambia el servidor; D-115, G-760, 2026-12-31): en una importación, los lugares con estado RR, QQ o UR, o sin estado, salen en una sola
     diferencia Error por estado, sin codeValue y con los primeros códigos en applyError; antes, una por línea. Los que MDM ya tiene salen aparte, uno a uno, con
@@ -47,7 +72,7 @@ info:
     7. SU-03 y PZ-03 responden siempre 200, sin If-None-Match.
     8. asOf devuelve ya el nombre oficial y el estado de ese día; el padre sigue siendo el de hoy (G-747).
     9. Al corregir un nombre oficial (PL-05) o cambiarlo una sucesión, el anterior vence el día antes de que empiece el nuevo.
-    Límite: una creación o una división necesita que los lugares nuevos ya existan, y mdm-api aún no sirve PL-03 (G-767).
+    Límite: una creación o una división necesita que los lugares nuevos ya existan, y mdm-api aún no servía PL-03 (G-767; lo sirve desde 0.23.0).
 
     0.19.0 (D-077, 2026-12-25): mdm-api sirve los puertos en lectura (TL-01, TL-03, TL-07) y la importación con revisión (IM-01 a IM-07).
     Límites del servidor: solo lee UNLOCODE_CSV de UNECE; solo carga puertos de países que ya están en MDM, y los de otro país salen como
@@ -627,6 +652,7 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -647,6 +673,7 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -689,6 +716,7 @@ paths:
       tags: [Places]
       operationId: movePlace
       summary: PL-12 Reubica el padre para corregir un error de carga; solo hojas (A)
+      description: Solo una división sin nada dentro, hacia un padre activo del mismo país y del nivel superior al suyo. Evento GeoPlaceEvent (Moved).
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -760,6 +788,7 @@ paths:
       tags: [Codes]
       operationId: addPlaceCode
       summary: CD-02 Añade un código oficial (M)
+      description: De un esquema que se aplique al tipo de lugar y a su país, y en el que no tenga un código vigente.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -1171,7 +1200,7 @@ paths:
       tags: [TradeLocations]
       operationId: registerTradeLocation
       summary: TL-02 Alta puntual de un lugar UN/LOCODE (A, con motivo)
-      description: Nace con origin Manual. BORDER_CROSSING es 422 geo.trade_location.function_deprecated. Sin evento (ADR-0291 D1).
+      description: Nace con origin Manual. BORDER_CROSSING es 422 geo.trade_location.function_deprecated. Publica mdm.place.state (D-117).
       requestBody:
         required: true
         content:
@@ -1246,6 +1275,7 @@ paths:
       tags: [TradeLocations]
       operationId: listSites
       summary: TL-06 Lugares propios contenidos (L)
+      description: Solo lo sirve el simulador; en mdm-api un recinto propio es una ubicación del tenant (ADR-MDM-003 D5, D-117).
       responses:
         '200':
           description: Lugares ORG-SITE del lugar UN/LOCODE.
@@ -1260,7 +1290,7 @@ paths:
       tags: [TradeLocations]
       operationId: registerSite
       summary: TL-05 Alta de un lugar propio ORG-SITE (M)
-      description: Crea otro agregado; lee el padre sin escribirlo, por eso no exige If-Match.
+      description: Crea otro agregado; lee el padre sin escribirlo, por eso no exige If-Match. Solo lo sirve el simulador (ADR-MDM-003 D5, D-117).
       requestBody:
         required: true
         content:
