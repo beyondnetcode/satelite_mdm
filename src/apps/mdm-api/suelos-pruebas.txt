@@ -43,6 +43,7 @@
 # 2027-01-01: D-117 y D-119 juntas, más la cancelación de la espera en el turno de los lugares; el total de las cinco medido con todo junto.
 # 2026-12-31: suben los cinco por las empresas y unidades de cada servicio (D-120), con el total medido con Docker.
 # 2027-01-01: suben cuatro por el evento de los servicios (D-120), con el total medido con Docker.
+# 2027-01-01: Infrastructure.IntegrationTest sube a 139 por los flujos que el despachador no conoce (D-120), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y

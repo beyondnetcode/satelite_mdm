@@ -57,4 +57,7 @@ public static class OutboxStreams
     public const string Place = "place";
     public const string Location = "location";
     public const string Service = "service";
+
+    /// <summary>Los que esta versión sabe publicar: los mismos que resuelve <see cref="KafkaOptions.TopicOf"/>.</summary>
+    public static readonly string[] Known = [Place, Location, Service];
 }

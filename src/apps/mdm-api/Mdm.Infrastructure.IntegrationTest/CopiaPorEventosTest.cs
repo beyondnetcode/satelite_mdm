@@ -323,6 +323,50 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         log.Errors.Should().HaveCount(2, "ya no queda nada esperando");
     }
 
+    [Fact]
+    public async Task Un_flujo_desconocido_queda_pendiente_sin_frenar_a_los_demas_y_se_avisa_una_vez()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        var (clock, log) = (new ManualClock(DateTimeOffset.UtcNow), new EventLog());
+        var options = Options.Create(new KafkaOptions { BootstrapServers = "sin-uso:9092", BatchSize = 1, StalledAfter = TimeSpan.FromDays(1) });
+        using var dispatcher = new OutboxDispatcher(
+            services.GetRequiredService<IServiceScopeFactory>(), new AcceptingPublisher(), new OutboxDispatcherSettings(options, clock, log));
+        await DrainAsync(dispatcher);
+
+        // Dos mensajes de una versión más nueva, delante del conocido: más que un barrido entero.
+        var eventIds = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        await using var context = Fixture.CreateContext();
+        foreach (var id in eventIds)
+        {
+            context.OutboxMessages.Add(new OutboxMessageRecord { EventId = id, Stream = "futuro", Type = "mdm.futuro.state", Key = id.ToString(), OccurredAt = clock.Now });
+            await context.SaveChangesAsync();
+        }
+
+        try
+        {
+            var location = (await RegisterLocationAsync(null)).ToString();
+            (await dispatcher.DispatchOnceAsync(CancellationToken.None)).Should().Be(1);
+            (await dispatcher.DispatchOnceAsync(CancellationToken.None)).Should().Be(0);
+
+            (await context.OutboxMessages.IgnoreQueryFilters().AsNoTracking().Where(m => m.Key == location).ToListAsync()).Should().OnlyContain(m => m.PublishedAt != null);
+            (await context.OutboxMessages.IgnoreQueryFilters().AsNoTracking().Where(m => eventIds.Contains(m.EventId)).ToListAsync())
+                .Should().HaveCount(2).And.OnlyContain(m => m.PublishedAt == null && m.Attempts == 0 && m.LastError == null);
+
+            await dispatcher.WarnIfUnknownAsync(CancellationToken.None);
+            clock.Now += TimeSpan.FromDays(2);
+            await dispatcher.WarnIfUnknownAsync(CancellationToken.None);
+            log.Names.Should().Equal("outbox.unknown_stream");
+
+            await dispatcher.WarnIfStalledAsync(CancellationToken.None);
+            log.Names.Should().ContainSingle("lo que esta versión no publica no cuenta como atasco");
+        }
+        finally
+        {
+            await context.OutboxMessages.IgnoreQueryFilters().Where(m => eventIds.Contains(m.EventId)).ExecuteDeleteAsync();
+        }
+    }
+
     private ServiceProvider Services() => new ServiceCollection()
         .AddDbContext<MdmDbContext>(o => o.UseSqlServer(Fixture.ConnectionString))
         .AddLogging()
@@ -467,6 +511,37 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         public DateTimeOffset Now { get; set; } = now;
 
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>Guarda el nombre de cada aviso o error que se registra.</summary>
+    private sealed class EventLog : ILoggerFactory, ILogger
+    {
+        public List<string?> Names { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void AddProvider(ILoggerProvider provider)
+        {
+            // Sin proveedores: solo se guarda.
+        }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                Names.Add(eventId.Name);
+            }
+        }
+
+        public void Dispose()
+        {
+            // Nada que liberar.
+        }
     }
 
     /// <summary>Guarda los errores que se registran.</summary>

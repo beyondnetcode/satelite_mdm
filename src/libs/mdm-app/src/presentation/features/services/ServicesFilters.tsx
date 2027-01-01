@@ -36,7 +36,7 @@ export interface OptionLists {
 export interface OptionScope {
   readonly partyApplied: boolean;
   readonly canApprove: boolean;
-  /** ¿Se sabe a qué empresas y unidades se ofrece cada servicio? `mdm-api` aún no lo guarda (G-741). */
+  /** ¿Puede ver con qué empresas y unidades se usa cada servicio? Pide ver también las organizaciones. */
   readonly slices: boolean;
   readonly withSites: boolean;
 }

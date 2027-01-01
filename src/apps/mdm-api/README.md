@@ -144,6 +144,26 @@ Mientras tanto, la API admite el permiso anterior con `Authorization__Scopes__Ge
 
 **Vuelta atrás.** Devuelve `mdm-api` y la web a la versión anterior, juntas y con la configuración de permisos que tenían. Las opciones nuevas de UMS se dejan puestas: «Gestionar» no cambia, así que la versión anterior sigue aprobando con él, y las de aprobar no las mira. Mientras dure, quien gestiona vuelve a poder aprobar.
 
+### Orden de despliegue del evento de servicios
+
+La versión anterior a `mdm.service.state` ([D-120](../../../DECISIONS.md#decisiones-locales)) no conoce ese topic. Si le toca vaciar el outbox y encuentra un mensaje de servicios, ese barrido falla entero: tampoco salen lugares ni ubicaciones.
+
+**Al desplegar.**
+
+1. Crea el topic `mdm.service.state`, compactado.
+2. Aplica las migraciones y despliega `mdm-api`. Si es gradual, los eventos pueden retrasarse mientras una réplica vieja tenga el turno; nada se pierde de la cola.
+3. **Cuando no quede ninguna réplica vieja,** pide una vez `POST /api/v1/event-republications` con `Services`. Antes no sirve: una réplica vieja cambia servicios sin emitir evento, y la copia de los demás sistemas quedaría atrasada.
+
+**Vuelta atrás.** En este orden:
+
+1. Para todas las réplicas de la versión nueva.
+2. Revierte la migración `EventoDeServicios` (destino: `AsociacionesDeServicios`). Quita de la cola los mensajes de servicios y los identificadores de los usos.
+3. Arranca la versión anterior.
+
+Al volver a desplegar la nueva, repite el paso 3 del despliegue.
+
+Desde esta versión, los mensajes de un flujo que `mdm-api` no conoce quedan pendientes sin frenar a los demás. Lo avisa una vez por flujo y arranque con el evento `outbox.unknown_stream` (5001), y `/health/outbox` no los cuenta.
+
 ### Proyección del tenant de SSM
 
 SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una copia de solo lectura en `mdm.tenant`, y su configuración regional en `mdm.TenantRegion` (una fila si el tenant la eligió), que alimenta el consumidor de `ssm.tenant.state` del paquete `Doukast.Tenancy.Projection`.
@@ -173,7 +193,7 @@ Resumen de los socios de negocio; las demás rutas están en los OpenAPI de [`do
 | Método | Ruta | Respuesta |
 | :--- | :--- | :--- |
 | `GET` | `/health` | `200` con `{"estado":"ok"}`. Anónimo; sonda de vida que no consulta dependencias |
-| `GET` | `/health/outbox` | `200` con `estado` `ok` o `disabled` (sin Kafka); `503` con `stalled` si el primer mensaje espera más de `StalledAfter`. Anónimo. No la uses como sonda de vida: reiniciar no arregla un Kafka caído |
+| `GET` | `/health/outbox` | `200` con `estado` `ok` o `disabled` (sin Kafka); `503` con `stalled` si el primer mensaje de un flujo conocido espera más de `StalledAfter`. Anónimo. No la uses como sonda de vida: reiniciar no arregla un Kafka caído |
 | `POST` | `/api/v1/event-republications` | Vuelve a publicar los lugares (`Places`), o las ubicaciones (`Locations`) o los servicios (`Services`) de todos o de un `tenantId`. Solo el tenant interno |
 | `GET` · `POST` | `/api/v1/parties` | Lista de socios por cursor (exige un filtro) · alta |
 | `GET` · `PUT` · `DELETE` | `/api/v1/parties/{id}` | Ficha con todas sus partes · cambio de nombre · archivado |
