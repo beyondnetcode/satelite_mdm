@@ -141,6 +141,27 @@ public sealed class UnLocodeImportTest
     }
 
     [Fact]
+    public void Los_estados_que_MDM_no_guarda_dan_un_aviso_por_estado_y_no_tocan_lo_que_ya_hay()
+    {
+        var rejected = string.Concat("ABCDEFGHJKL".Select(c => $",PE,AA{c},Uno,Uno,,RR,1,,,,\n"));
+        var csv = rejected + ",PE,CLL,Callao,Callao,,QQ,1,,,,\n,PE,CCC,Tres,Tres,,UR,1,,,,\n,PE,DDD,Cuatro,Cuatro,,,1,,,,\n,XZ,EEE,Cinco,Cinco,,RR,1,,,,\n";
+
+        var diffs = Compare(csv, [Known(Callao)]);
+
+        diffs.Should().HaveCount(5).And.OnlyContain(d => d.Kind == DiffKind.Error && d.Code == null);
+        diffs.Select(d => d.LineNumber).Should().Equal(1, 12, 13, 14, 15);
+        diffs[0].Error.Should().Contain("«RR» (solicitud rechazada)").And.Contain("Sin cargar: 11 (PEAAA,").And.Contain("PEAAK…").And.NotContain("PEAAL");
+        diffs[1].Error.Should().Contain("«QQ»").And.Contain("1 (PECLL)");
+        diffs[2].Error.Should().Contain("«UR»");
+        diffs[3].Error.Should().Contain("sin estado UNECE");
+        diffs[4].Error.Should().Contain("el país XZ");
+    }
+
+    [Fact]
+    public void Un_lugar_mal_escrito_sigue_siendo_un_error_de_su_linea_aunque_su_estado_no_se_guarde() =>
+        Read(",PE,AAA,Uno,Uno,,RR,9,,,,\n,PE,PAI,Paita,Paita,,AI,1,,,,\n").Lines[0].Error.Should().Contain("función");
+
+    [Fact]
     public void Un_pais_que_MDM_no_tiene_da_un_solo_aviso_y_el_alcance_deja_fuera_a_los_demas()
     {
         const string Csv = ",XZ,AAA,Uno,Uno,,AI,1,,,,\n,XZ,BBB,Dos,Dos,,AI,1,,,,\n,PE,PAI,Paita,Paita,,AI,1,,,,\n,CL,VAP,Valparaiso,Valparaiso,,AI,1,,,,\n";

@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.21.2
+  version: 0.21.3
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01, CO-03, CO-05, CO-08, PL-01, PL-02,
     PL-04 a PL-08, CD-01, SC-01, TL-01, TL-03, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.21.3 (cambia el servidor; D-115, G-760, 2026-12-31): en una importación, los lugares con estado RR, QQ o UR, o sin estado, salen en una sola
+    diferencia Error por estado, sin codeValue y con los primeros códigos en applyError; antes, una por línea. Siguen sin cargarse: UneceStatus
+    no los admite porque la base tampoco, y añadirlos pide una migración. Ningún campo cambia.
 
     0.21.2 (corrige el servidor; D-104, G-747, 2026-12-31): con asOf en el pasado, parentId, path, ancestors y childCount son los de ese día, y los
     filtros parentId y pathPrefix también se miran a esa fecha. sort=path sigue ordenando por la ruta de hoy. Una sucesión aplicada antes de
@@ -2249,7 +2253,7 @@ components:
       enum: [SEAPORT, RAIL, ROAD, AIRPORT, POSTAL, MULTIMODAL, FIXED_TRANSPORT, INLAND_WATERWAY, SPECIAL_ECONOMIC_ZONE, NOT_OFFICIAL, BORDER_CROSSING]
     UneceStatus:
       type: string
-      description: Estado UNECE. Utilizables en documentos (supuesto, G-628) AM, RL, AA, AC, AF, AI, AS, AQ; nunca RQ, RN, XX.
+      description: Estado UNECE. Utilizables en documentos (supuesto, G-628) AM, RL, AA, AC, AF, AI, AS, AQ; nunca RQ, RN, XX. Faltan RR, QQ y UR, que UNECE también publica (G-760).
       enum: [AM, RL, RQ, XX, AA, AC, AF, AI, AS, AQ, RN]
     SiteKind:
       type: string
@@ -3532,7 +3536,7 @@ components:
             - type: 'null'
         decidedBy: { type: [string, 'null'], maxLength: 200 }
         applyStatus: { $ref: '#/components/schemas/DiffApplyStatus' }
-        applyError: { type: [string, 'null'], maxLength: 500 }
+        applyError: { type: [string, 'null'], maxLength: 500, description: 'Por qué no se cargó; en una diferencia Error viene ya antes de aprobar.' }
     ImportDiffValues:
       type: object
       description: 'Valores de un lugar UN/LOCODE que compara la importación (UNLOCODE_CSV). Un campo que desaparece llega como null.'

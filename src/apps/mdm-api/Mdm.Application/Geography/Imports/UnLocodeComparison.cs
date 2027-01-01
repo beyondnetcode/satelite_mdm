@@ -31,6 +31,7 @@ public sealed record PlannedDiff(DiffKind Kind, int LineNumber, string? Code)
 /// </summary>
 public static class UnLocodeComparison
 {
+    private const int MaxNamedCodes = 10;
     private const string OfficialName = "officialName";
     private const string Status = "status";
     private const string Origin = "origin";
@@ -42,12 +43,12 @@ public static class UnLocodeComparison
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(scope);
         var lines = content.Lines.Where(l => scope.CountryCode is null || l.Code is null || l.Code.StartsWith(scope.CountryCode, StringComparison.Ordinal)).ToList();
-        return LineDiffs(lines, scope).Concat(UnknownCountries(lines, scope)).Concat(Removals(lines, scope));
+        return LineDiffs(lines, scope).Concat(HeldStatuses(lines, scope)).Concat(UnknownCountries(lines, scope)).Concat(Removals(lines, scope));
     }
 
     private static IEnumerable<PlannedDiff> LineDiffs(IEnumerable<UnLocodeLine> lines, ImportScope scope)
     {
-        foreach (var line in lines.Where(l => l.Port is null || scope.Countries.Contains(l.Port.CountryCode)))
+        foreach (var line in lines.Where(l => l.HeldStatus is null && (l.Port is null || scope.Countries.Contains(l.Port.CountryCode))))
         {
             if (line.Port is null)
             {
@@ -64,10 +65,24 @@ public static class UnLocodeComparison
         }
     }
 
+    /// <summary>Un aviso por estado y no uno por lugar: lo que falta es que MDM pueda guardarlo. Nombra los primeros para poder buscarlos.</summary>
+    private static IEnumerable<PlannedDiff> HeldStatuses(IEnumerable<UnLocodeLine> lines, ImportScope scope) => lines
+        .Where(l => l.HeldStatus is not null && scope.Countries.Contains(l.Code![..2]))
+        .GroupBy(l => l.HeldStatus!, StringComparer.Ordinal)
+        .OrderBy(g => g.First().Number)
+        .Select(g => new PlannedDiff(DiffKind.Error, g.First().Number, null)
+        {
+            Error = $"MDM aún no guarda lugares {HeldUneceStatus.Describe(g.Key)}. Sin cargar: {g.Count()} ({NamesOf([.. g.Select(l => l.Code!)])}). "
+                + "Los que MDM ya tenía se quedan como están.",
+        });
+
+    private static string NamesOf(IReadOnlyList<string> codes) =>
+        string.Join(", ", codes.Take(MaxNamedCodes)) + (codes.Count > MaxNamedCodes ? "…" : string.Empty);
+
     /// <summary>Un aviso por país y no uno por lugar: lo que falta es el país.</summary>
     private static IEnumerable<PlannedDiff> UnknownCountries(IEnumerable<UnLocodeLine> lines, ImportScope scope) => lines
-        .Where(l => l.Port is not null && !scope.Countries.Contains(l.Port.CountryCode))
-        .GroupBy(l => l.Port!.CountryCode, StringComparer.Ordinal)
+        .Where(l => l.IsReadable && !scope.Countries.Contains(l.Code![..2]))
+        .GroupBy(l => l.Code![..2], StringComparer.Ordinal)
         .Select(g => new PlannedDiff(DiffKind.Error, g.First().Number, null) { Error = $"MDM no tiene el país {g.Key}: no se cargan sus {g.Count()} lugares." });
 
     private static IEnumerable<PlannedDiff> Removals(IReadOnlyList<UnLocodeLine> lines, ImportScope scope)
