@@ -179,6 +179,38 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
     }
 
     [Fact]
+    public async Task Un_archivo_ya_aplicado_se_vuelve_a_subir_cuando_MDM_ya_tiene_el_pais_que_le_faltaba()
+    {
+        RequireApi();
+        const string Csv = ",SR,PBM,Paramaribo,Paramaribo,PM,AI,1-------,0401,,,\n";
+        async Task ShouldBeDuplicateAsync()
+        {
+            using var repeated = await UploadAsync(Encoding.UTF8.GetBytes(Csv), Metadata);
+            await ShouldBeProblemAsync(repeated, HttpStatusCode.Conflict, "geo.import.duplicate_file");
+        }
+
+        async Task ApplyAsync(string url, string count)
+        {
+            var (batch, version) = await WaitForAsync(url, "ReadyForReview");
+            batch.GetProperty("counts").GetProperty(count).GetInt32().Should().Be(1);
+            await ShouldBeDuplicateAsync();
+            (await ReviewAsync(url + "/approve", version)).Dispose();
+            await WaitForAsync(url, "Applied");
+            await ShouldBeDuplicateAsync();
+        }
+
+        await ApplyAsync(await ImportAsync(Csv), "errors");
+        var suriname = new { alpha2 = "SR", alpha3 = "SUR", numeric = "740", officialName = "Surinam", englishName = "Suriname", sourceCode = "ISO" };
+        using var country = await SendAsync(new Call(HttpMethod.Post, "/api/v1/geo/countries") { Token = TokenOf("ana"), Body = suriname });
+        country.StatusCode.Should().Be(HttpStatusCode.Created, await country.Content.ReadAsStringAsync(Ct));
+
+        await ApplyAsync(await ImportAsync(Csv), "added");
+
+        using var port = await SendAsync(Get(InternalUrl + "SRPBM"));
+        port.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Una_subida_que_no_se_puede_leer_se_rechaza_con_su_motivo()
     {
         RequireApi();

@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.18.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.20.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Artefacto:** Modelo de Datos (lógico y físico)
@@ -791,7 +791,7 @@ Las PK son `PK_<Tabla>`, agrupadas sobre el `Guid` como acepta MDM-001 D3 a esta
 | `UX_CodeCorrespondences_Ends_Open` | `FromSchemeId`, `FromValue`, `ToSchemeId`, `ToValue` | `WHERE ValidTo IS NULL` | `geo.correspondence.duplicate` |
 | `UX_SuccessionParticipants_Succession_Place_Role` | `SuccessionId`, `GeoPlaceId`, `Role` | — | `geo.succession.participants_invalid` |
 | `UX_PostalZones_Country_Code_Open` | `CountryPlaceId`, `Code` | `WHERE ValidTo IS NULL` | `geo.postal_zone.code_duplicate` |
-| `UX_ImportBatches_Source_FileSha256_NotRejected` | `SourceLicenseId`, `FileSha256` | `WHERE Status <> 9` | `geo.import.duplicate_file` (un lote rechazado puede volver a subirse) |
+| `UX_ImportBatches_Source_Sha256_Open` | `SourceLicenseId`, `FileSha256` | `WHERE StatusId` no es 4, 7, 8 ni 9 | `geo.import.duplicate_file`: dos lotes sin terminar no llevan el mismo archivo. Si uno ya se aplicó, decide la subida ([D-126](../../DECISIONS.md#decisiones-locales)) |
 | `AK_SourceLicenses_Code` | `Code` | — | `geo.source.code_duplicate` |
 
 Los únicos filtrados usan «abierto» (`ValidTo IS NULL`) y no «vigente hoy»: SQL Server no admite en el filtro funciones no deterministas como la fecha actual. Vencer con fecha futura cierra el código para la unicidad desde ese momento; la aplicación comprueba que la vigencia del nuevo no se solape.
@@ -888,8 +888,9 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.15.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las asociaciones de los servicios con empresas y unidades de negocio (§5.17), con la migración `AsociacionesDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.16.0 | 2026-12-31 | aarroyo, con Claude Code | El uso de un servicio gana un identificador para `mdm.service.state` y el outbox lleva también los servicios (§5.13, §5.17), con la migración `EventoDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.17.0 | 2027-01-01 | aarroyo, con Claude Code | La sede guarda desde cuándo está en su lugar (§5.12), con la migración `FechaDelLugarDeLaSede` ([D-122](../../DECISIONS.md#decisiones-locales)) |
-| 0.19.0 | 2027-01-01 | aarroyo, con Claude Code | La ubicación guarda desde cuándo está en su lugar (§5.12), con la migración `FechaDelLugarDeLaUbicacion` ([D-125](../../DECISIONS.md#decisiones-locales)) |
 | 0.18.0 | 2027-01-01 | aarroyo, con Claude Code | Un puerto admite los estados UNECE `RR`, `QQ` y `UR`, o ninguno (§5.1), con la migración `EstadosUneceQueFaltaban` ([D-123](../../DECISIONS.md#decisiones-locales)) |
+| 0.19.0 | 2027-01-01 | aarroyo, con Claude Code | La ubicación guarda desde cuándo está en su lugar (§5.12), con la migración `FechaDelLugarDeLaUbicacion` ([D-125](../../DECISIONS.md#decisiones-locales)) |
+| 0.20.0 | 2027-01-01 | aarroyo, con Claude Code | El índice del archivo de un lote solo vale mientras no termina (§6), con la migración `ArchivosQueSeVuelvenASubir` ([D-126](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

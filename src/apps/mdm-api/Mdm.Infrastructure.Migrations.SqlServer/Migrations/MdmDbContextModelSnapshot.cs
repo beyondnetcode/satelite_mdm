@@ -2115,7 +2115,7 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasIndex("SourceLicenseId", "FileSha256")
                         .IsUnique()
                         .HasDatabaseName("UX_ImportBatches_Source_Sha256_Open")
-                        .HasFilter("[StatusId] <> 4 AND [StatusId] <> 9");
+                        .HasFilter("[StatusId] <> 4 AND [StatusId] <> 7 AND [StatusId] <> 8 AND [StatusId] <> 9");
 
                     b.HasIndex("StatusId", "UploadedAt")
                         .HasDatabaseName("IX_ImportBatches_StatusId_UploadedAt");

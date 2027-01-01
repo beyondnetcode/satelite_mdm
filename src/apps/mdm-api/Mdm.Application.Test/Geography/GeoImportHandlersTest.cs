@@ -40,6 +40,7 @@ public sealed class GeoImportHandlersTest
         _user.SetupGet(u => u.ActorId).Returns("bruno");
         _requestAudit = new RequestAudit(_user.Object, trail.Object);
         _imports.Setup(i => i.SourceExistsAsync("UNECE", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        _imports.Setup(i => i.ListEarlierAsync("UNECE", It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
         _imports.Setup(i => i.AddAsync(It.IsAny<GeoImport>(), It.IsAny<CancellationToken>())).Callback((GeoImport n, CancellationToken _) => _added = n);
         _imports.Setup(i => i.GetAsync(Id, It.IsAny<CancellationToken>())).ReturnsAsync(() => _batch);
     }
@@ -89,9 +90,77 @@ public sealed class GeoImportHandlersTest
     {
         (await UploadAsync(Metadata, [])).Error.Should().Be(GeoImportValidation.FileRequired);
         (await UploadAsync(Metadata, Encoding.UTF8.GetBytes("hola"))).Error.Should().Be(GeoImportErrors.FileUnsupported);
-        _imports.Setup(i => i.FileExistsAsync("UNECE", It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        Earlier([Same()]);
         (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile);
         _added.Should().BeNull();
+    }
+
+    private static EarlierImport Same(int day = 1, string? country = null) => new(Guid.NewGuid(), IsSameFile: true, IsFinished: true)
+    {
+        DataCutoffDate = Metadata.DataCutoffDate!.Value,
+        UploadedAt = new DateTimeOffset(2026, 7, day, 0, 0, 0, TimeSpan.Zero),
+        CountryCode = country,
+    };
+
+    /// <summary>Los lotes anteriores. Los de la lista son los que dejaron fuera la única línea del archivo.</summary>
+    private void Earlier(EarlierImport[] imports, params EarlierImport[] unloaded)
+    {
+        _imports.Setup(i => i.ListEarlierAsync("UNECE", It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync(imports);
+        _imports.Setup(i => i.ListUnloadedLinesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(unloaded.ToDictionary(i => i.Id, IReadOnlySet<int> (_) => new HashSet<int> { 1 }));
+        _imports.Setup(i => i.ListActiveCountriesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<string> { "PE", "CL" });
+    }
+
+    [Fact]
+    public async Task Un_archivo_ya_aplicado_se_admite_otra_vez_si_ahora_se_puede_cargar_lo_que_quedo_fuera()
+    {
+        var first = Same();
+        Earlier([first], first);
+
+        (await UploadAsync(Metadata)).IsSuccess.Should().BeTrue();
+        (await UploadAsync(Metadata with { CountryCode = "PE" })).IsSuccess.Should().BeTrue();
+        (await UploadAsync(Metadata with { CountryCode = "CL" })).Error.Should().Be(GeoImportErrors.DuplicateFile, "esa línea no es del país que se pide");
+    }
+
+    [Fact]
+    public async Task Una_carga_acotada_a_otro_pais_no_cuenta_como_la_ultima_de_este()
+    {
+        var first = Same();
+        Earlier([first, Same(day: 2, country: "CL")], first);
+
+        (await UploadAsync(Metadata)).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Lo_que_sigue_sin_poder_cargarse_no_permite_repetir_el_archivo()
+    {
+        var first = Same();
+        Earlier([first], first);
+
+        _imports.Setup(i => i.ListActiveCountriesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<string> { "CL" });
+        (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "MDM sigue sin tener el país");
+
+        Earlier([first], first);
+        (await UploadAsync(Metadata, Encoding.UTF8.GetBytes(",PE,CLL,Callao,Callao,CAL,ZZ,1--4----,0401,,,\n,PE,PAI,Paita,Paita,PIU,AI,1-------,0401,,,\n")))
+            .Error.Should().Be(GeoImportErrors.DuplicateFile, "la línea sigue sin poder leerse");
+        _added.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Un_archivo_con_un_lote_sin_terminar_ya_recuperado_o_con_una_edicion_posterior_no_se_repite()
+    {
+        var first = Same();
+
+        Earlier([first, Same(day: 2) with { IsFinished = false }], first);
+        (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "el otro lote sigue en curso");
+        Earlier([first, Same(day: 2)], first);
+        (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "la segunda carga ya lo recuperó");
+        Earlier([first, new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: true) { DataCutoffDate = first.DataCutoffDate.AddMonths(6) }], first);
+        (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "hay una edición posterior");
+        _added.Should().BeNull();
+
+        Earlier([first, new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: true) { DataCutoffDate = first.DataCutoffDate }], first);
+        (await UploadAsync(Metadata)).IsSuccess.Should().BeTrue("otra parte de la misma edición no es posterior");
     }
 
     [Fact]

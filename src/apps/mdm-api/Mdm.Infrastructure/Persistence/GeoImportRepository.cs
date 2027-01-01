@@ -13,12 +13,35 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
 {
     private static readonly byte Failed = (byte)ImportStatus.Failed.Id;
     private static readonly byte Rejected = (byte)ImportStatus.Rejected.Id;
+    private static readonly byte Applied = (byte)ImportStatus.Applied.Id;
+    private static readonly byte AppliedWithErrors = (byte)ImportStatus.AppliedWithErrors.Id;
 
     public Task<bool> SourceExistsAsync(string sourceCode, CancellationToken ct) =>
         dbContext.SourceLicenses.AsNoTracking().AnyAsync(s => s.Code == sourceCode, ct);
 
-    public Task<bool> FileExistsAsync(string sourceCode, byte[] sha256, CancellationToken ct) => dbContext.ImportBatches.AsNoTracking()
-        .AnyAsync(b => b.Source.Code == sourceCode && b.FileSha256 == sha256 && b.StatusId != Failed && b.StatusId != Rejected, ct);
+    public async Task<IReadOnlyList<EarlierImport>> ListEarlierAsync(string sourceCode, byte[] sha256, CancellationToken ct) => await dbContext.ImportBatches.AsNoTracking()
+        .Where(b => b.Source.Code == sourceCode && b.StatusId != Failed && b.StatusId != Rejected)
+        .Select(b => new EarlierImport(b.Id, b.FileSha256 == sha256, b.StatusId == Applied || b.StatusId == AppliedWithErrors)
+        {
+            DataCutoffDate = b.DataCutoffDate,
+            CountryCode = b.CountryCode,
+            UploadedAt = b.UploadedAt,
+        })
+        .ToListAsync(ct).ConfigureAwait(false);
+
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<int>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct)
+    {
+        var error = (byte)DiffKind.Error.Id;
+        var rows = await dbContext.ImportDiffs.AsNoTracking().Where(d => importIds.Contains(d.ImportId) && d.KindId == error)
+            .Select(d => new { d.ImportId, d.LineNumber }).ToListAsync(ct).ConfigureAwait(false);
+        return rows.GroupBy(d => d.ImportId).ToDictionary(g => g.Key, IReadOnlySet<int> (g) => g.Select(d => d.LineNumber).ToHashSet());
+    }
+
+    public async Task<IReadOnlySet<string>> ListActiveCountriesAsync(CancellationToken ct)
+    {
+        var active = (byte)PlaceStatus.Active.Id;
+        return await dbContext.Countries.AsNoTracking().Where(c => c.StatusId == active).Select(c => c.Alpha2).ToHashSetAsync(StringComparer.Ordinal, ct).ConfigureAwait(false);
+    }
 
     public async Task AddAsync(GeoImport import, CancellationToken ct)
     {
