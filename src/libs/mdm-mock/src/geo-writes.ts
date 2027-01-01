@@ -474,6 +474,8 @@ export function reactivatePlace(context: MockContext, placeId: string, request: 
   const place = checkPlaceVersion(context, placeId, ifMatch);
   checkReason(request.reason);
   if (place.status === 'Active') conflict('geo.place.already_active');
+  const parent = place.parentId === null ? undefined : context.store.geoPlaces.get(place.parentId);
+  if (parent !== undefined && parent.status !== 'Active') conflict('geo.place.parent_inactive');
   const today = context.clock.today();
   const current = place.statusHistory.at(-1);
   if (current?.validTo === null) current.validTo = addDays(today, -1);

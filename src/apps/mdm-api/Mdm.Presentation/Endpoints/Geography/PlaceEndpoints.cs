@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Mdm.Application.Common;
 using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Geography.Names;
+using Mdm.Application.Geography.Places;
 using Mdm.Application.Geography.Queries;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
@@ -21,9 +22,9 @@ public readonly record struct PlaceCall(Guid PlaceId, HttpContext Http, ISender 
 }
 
 /// <summary>
-/// Lugares de API-MDM-003: en lectura (D-075), CO-05, CO-08, PL-01, PL-02, PL-04, PL-06, CD-01 y SC-01; en escritura (D-079), solo sus nombres,
-/// PL-05, PL-07 y PL-08, que piden mantener y ser el tenant interno. Son de la plataforma (D-069): los lee
-/// cualquier tenant con el scope de Geografía.
+/// Lugares de API-MDM-003: en lectura (D-075), CO-05, CO-08, PL-01, PL-02, PL-04, PL-06, CD-01 y SC-01; en escritura, sus nombres (PL-05, PL-07 y
+/// PL-08, D-079) y desactivarlos o reactivarlos (PL-09 y PL-10, D-117), que piden mantener y ser el tenant interno. Son de la plataforma (D-069):
+/// los lee cualquier tenant con el scope de Geografía.
 /// </summary>
 public static class PlaceEndpoints
 {
@@ -52,12 +53,16 @@ public static class PlaceEndpoints
         places.MapGet("/{placeId:guid}/codes", ListCodesAsync);
 
         // Fuera del grupo: escribir pide mantener, no además leer.
-        var names = app.MapGroup("/api/v1/geo/places").WithTags("Places").RequireAuthorization(MdmPolicies.GeographyMaintain);
-        names.MapPut("/{placeId:guid}/official-name", ([AsParameters] PlaceCall c, [FromBody] OfficialNameBody? body) =>
+        var writes = app.MapGroup("/api/v1/geo/places").WithTags("Places").RequireAuthorization(MdmPolicies.GeographyMaintain);
+        writes.MapPut("/{placeId:guid}/official-name", ([AsParameters] PlaceCall c, [FromBody] OfficialNameBody? body) =>
             GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new CorrectOfficialNameCommand(c.PlaceId, v, body?.LanguageCode, body?.OfficialName) { Reason = body?.Reason }));
-        names.MapPost("/{placeId:guid}/names", AddNameAsync);
-        names.MapPost("/{placeId:guid}/names/{nameId:guid}/expire", ([AsParameters] PlaceCall c, Guid nameId, [FromBody] EndValidityRequest? body) =>
+        writes.MapPost("/{placeId:guid}/names", AddNameAsync);
+        writes.MapPost("/{placeId:guid}/names/{nameId:guid}/expire", ([AsParameters] PlaceCall c, Guid nameId, [FromBody] EndValidityRequest? body) =>
             GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new ExpirePlaceNameCommand(c.PlaceId, v, nameId) { ValidTo = body?.ValidTo, Reason = body?.Reason }));
+        writes.MapPost("/{placeId:guid}/deactivate", ([AsParameters] PlaceCall c, [FromBody] ActionRequest? body) =>
+            GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new DeactivatePlaceCommand(c.PlaceId, v, body?.Reason)));
+        writes.MapPost("/{placeId:guid}/reactivate", ([AsParameters] PlaceCall c, [FromBody] ActionRequest? body) =>
+            GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new ReactivatePlaceCommand(c.PlaceId, v, body?.Reason)));
         return app;
     }
 

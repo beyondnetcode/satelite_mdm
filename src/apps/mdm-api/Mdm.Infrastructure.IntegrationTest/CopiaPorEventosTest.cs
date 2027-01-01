@@ -6,6 +6,7 @@ using Doukast.Tenancy.Projection;
 using FluentAssertions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Geography.Places;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;
@@ -180,6 +181,33 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         var broken = await UploadAsync(services, "esto no es una lista de puertos", "2026-2");
         await processor.ProcessNextAsync(CancellationToken.None);
         (await ReadAsync(broken)).Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Failed.Id && b.FailureReason != null && b.Version == 3);
+    }
+
+    /// <summary>D-117: cuando UNECE publica un puerto que se registró a mano, es el mismo lugar y su nombre se corrige; no aparece otro.</summary>
+    [Fact]
+    public async Task Un_puerto_registrado_a_mano_pasa_a_ser_de_UNECE_cuando_lo_publica()
+    {
+        RequireSqlServer();
+        Guid id;
+        await using (var context = Fixture.CreateContext())
+        {
+            await using var repository = new GeoPlaceRepository(context);
+            var country = await context.OfficialCodes.Where(c => c.Value == "BR" && c.Scheme.Code == "ISO-3166-1-A2").Select(c => c.GeoPlaceId).SingleAsync();
+            var source = new SourceCitation("UNECE", null);
+            var port = new NewPort("BRVIX", "Vitória", new TradeData([TradeFunction.Seaport], UneceStatus.Rq) { StatusDate = Today }) { PlainName = "Vitoria", Source = source };
+            var place = GeoPlace.RegisterPort(port, await repository.GetParentAsync(country, CancellationToken.None)).Value;
+            id = place.State.Id;
+            await repository.AddAsync(place, "ana", CancellationToken.None);
+            await context.SaveChangesAsync();
+        }
+
+        await using var services = Services();
+        (await ImportAsync(services, Header + ",BR,VIX,Porto de Vitória,Porto de Vitoria,ES,AI,1-------,0401,,,\n", "2026-9")).StatusId.Should().Be((byte)ImportStatus.Applied.Id);
+
+        await using var after = Fixture.CreateContext();
+        var row = await after.GeoPlaces.AsNoTracking().Include(p => p.Names).SingleAsync(p => p.Id == id);
+        row.Should().Match<GeoPlaceRecord>(p => p.TradeOriginId == TradeOrigin.Unece.Id && p.Path == "BR/BRVIX" && p.Version == 2 && p.OfficialName == "Porto de Vitória");
+        row.Names.Should().ContainSingle(n => n.KindId == PlaceNameKind.Official.Id && n.ValidTo == null, "el nombre anterior vence");
     }
 
     [Fact]

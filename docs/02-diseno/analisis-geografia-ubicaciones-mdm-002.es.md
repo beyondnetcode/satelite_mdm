@@ -290,7 +290,7 @@ La **terminal pública** que usan varios tenants sigue en Geografía. Solo pasa 
 | Ubicación compartida | ● | Hacerla obligatoria en el establecimiento ([G-750](../../GAPS.md)) | Construida en la etapa 3; en el lugar de llenado, también en el servidor ([D-118](../../DECISIONS.md#decisiones-locales)) | **Alta** |
 | Coordenadas de la ubicación | ● | Confirmarlas en un mapa | Captura manual construida en la etapa 3 | Alta |
 | Identificadores externos | ● | Agregar los de un ERP desde la pantalla ([G-751](../../GAPS.md)) | Construidos en la etapa 3 | Alta |
-| Puertos UN/LOCODE | ● | Cargar el archivo de UNECE; alta a mano y lugares propios en el servidor ([G-757](../../GAPS.md), [G-759](../../GAPS.md)) | Construidos en la etapa 4 | Alta |
+| Puertos UN/LOCODE | ● | Cargar el archivo de UNECE ([G-757](../../GAPS.md)). El alta y la corrección a mano están desde el 2026-12-31 ([D-117](../../DECISIONS.md#decisiones-locales)) | Construidos en la etapa 4 | Alta |
 | Importar con revisión | ● | Lectores de otras fuentes, cuando se usen | Construida en la etapa 4 para UN/LOCODE | Media |
 | Eventos a la suite | ● | Los de socios ([G-312](../../GAPS-backlog.md)) | Construidos en la etapa 4 para lugares y ubicaciones | Alta |
 | Zonas de negocio | ○ | `GeographicArea` por miembros | Construir cuando un sistema la pida | Media |

@@ -31,7 +31,7 @@ public sealed class TransicionesTest
     [Fact]
     public void Toda_raiz_con_estado_declara_una_fila_por_cada_uno()
     {
-        Roots.Select(r => r.Name).Should().BeEquivalentTo("Party", "Location", "Succession", "GeoImport", "ExternalSystem", "Currency", "UnitOfMeasure", "ServiceCategory", "Service",
+        Roots.Select(r => r.Name).Should().BeEquivalentTo("Party", "Location", "GeoPlace", "Succession", "GeoImport", "ExternalSystem", "Currency", "UnitOfMeasure", "ServiceCategory", "Service",
             "BusinessUnit", "PartyRelationship", "ExternalReference");
         foreach (var root in Roots)
         {

@@ -23,6 +23,12 @@ public sealed class DuplicateKeyConflictException : Exception
     /// <summary>El mismo nombre vigente, de la misma clase y en el mismo idioma, dos veces en un lugar.</summary>
     public const string PlaceName = "UX_GeoPlaceNames_Place_Lang_Kind_Name_Open";
 
+    /// <summary>Un código es de un solo lugar para siempre. Registrar un lugar espera su turno, pero una importación no.</summary>
+    public const string PlaceCode = "UX_OfficialCodes_SchemeId_Value";
+
+    /// <summary>La ruta termina en el código, así que el mismo código bajo el mismo padre puede chocar antes aquí.</summary>
+    public const string PlacePath = "UX_GeoPlaces_Path";
+
     /// <summary>Dos decisiones a la vez sobre la misma dirección.</summary>
     public const string AddressReview = "PK_SuccessionAddressReviews";
 

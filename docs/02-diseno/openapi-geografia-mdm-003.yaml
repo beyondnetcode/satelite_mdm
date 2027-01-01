@@ -1,13 +1,25 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.21.3
+  version: 0.22.0
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01, CO-03, CO-05, CO-08, PL-01, PL-02,
-    PL-04 a PL-08, CD-01, SC-01, TL-01, TL-03, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
+    PL-04 a PL-10, CD-01, SC-01, TL-01 a TL-04, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.22.0 (cambia el servidor; D-117, G-759, 2026-12-31): mdm-api registra y corrige puertos a mano (TL-02, TL-04) y desactiva o reactiva
+    cualquier lugar (PL-09, PL-10). PL-09 y PL-10 declaran su 400. Lo que conviene saber:
+    1. El padre de TL-02 es una división del país del código, o el país mismo si MDM no tiene sus divisiones. El nombre se guarda sin idioma
+       (und), como el de UNECE, para que una importación posterior lo sustituya.
+    2. TL-02 y TL-04 publican mdm.place.state, igual que una importación. Repetir en TL-04 lo que ya está guardado responde 204 sin nueva
+       versión ni evento.
+    3. PL-09 responde 409 geo.place.has_children si el lugar contiene algo activo, puertos incluidos, y 409 geo.succession.pending_review si
+       una sucesión sin aplicar cuenta con él. Las ubicaciones y las sedes que lo usan lo conservan; solo deja de poder elegirse.
+    4. PL-10 responde 409 geo.place.parent_inactive si el lugar que lo contiene no está activo.
+    5. La versión de un país es la de su lugar: CO-01, CO-03 y PL-04 devuelven la misma.
+    TL-05 y TL-06 no se construyen en mdm-api: un recinto propio es una ubicación del tenant (ADR-MDM-003 D5, API-MDM-007).
 
     0.21.3 (cambia el servidor; D-115, G-760, 2026-12-31): en una importación, los lugares con estado RR, QQ o UR, o sin estado, salen en una sola
     diferencia Error por estado, sin codeValue y con los primeros códigos en applyError; antes, una por línea. Los que MDM ya tiene salen aparte, uno a uno, con
@@ -627,6 +639,7 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -647,6 +660,7 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
       responses:
         '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1171,7 +1185,7 @@ paths:
       tags: [TradeLocations]
       operationId: registerTradeLocation
       summary: TL-02 Alta puntual de un lugar UN/LOCODE (A, con motivo)
-      description: Nace con origin Manual. BORDER_CROSSING es 422 geo.trade_location.function_deprecated. Sin evento (ADR-0291 D1).
+      description: Nace con origin Manual. BORDER_CROSSING es 422 geo.trade_location.function_deprecated. Publica mdm.place.state (D-117).
       requestBody:
         required: true
         content:
@@ -1246,6 +1260,7 @@ paths:
       tags: [TradeLocations]
       operationId: listSites
       summary: TL-06 Lugares propios contenidos (L)
+      description: Solo lo sirve el simulador; en mdm-api un recinto propio es una ubicación del tenant (ADR-MDM-003 D5, D-117).
       responses:
         '200':
           description: Lugares ORG-SITE del lugar UN/LOCODE.
@@ -1260,7 +1275,7 @@ paths:
       tags: [TradeLocations]
       operationId: registerSite
       summary: TL-05 Alta de un lugar propio ORG-SITE (M)
-      description: Crea otro agregado; lee el padre sin escribirlo, por eso no exige If-Match.
+      description: Crea otro agregado; lee el padre sin escribirlo, por eso no exige If-Match. Solo lo sirve el simulador (ADR-MDM-003 D5, D-117).
       requestBody:
         required: true
         content:

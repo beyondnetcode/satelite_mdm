@@ -1,6 +1,8 @@
 using MediatR;
+using Microsoft.AspNetCore.Mvc;
 using Mdm.Application.Common;
 using Mdm.Application.Geography.DTOs;
+using Mdm.Application.Geography.Places;
 using Mdm.Application.Geography.Queries;
 using Mdm.Application.Parties.Queries;
 using Mdm.Domain.Kernel;
@@ -17,19 +19,42 @@ public readonly record struct TradeLocationCodeCall(string UnLocode, HttpContext
     public CancellationToken Ct => Http.RequestAborted;
 }
 
+/// <summary>Cuerpo de TL-04.</summary>
+public sealed record TradeAttributesBody(IReadOnlyList<string>? Functions, string? UneceStatus, string? IataCode, string? Reason)
+{
+    public DateOnly? UneceStatusDate { get; init; }
+}
+
 /// <summary>
-/// Puertos y demás lugares UN/LOCODE (API-MDM-003 §3.6), en lectura: TL-01, TL-03 y TL-07. Llegan por importación (<see cref="GeoImportEndpoints"/>).
+/// Puertos y demás lugares UN/LOCODE (API-MDM-003 §3.6). Llegan por importación (<see cref="GeoImportEndpoints"/>); TL-02 registra a mano uno que
+/// UNECE aún no publica y TL-04 corrige sus atributos (D-117), con el permiso de aprobar y desde el tenant interno (D-069). Los lugares propios
+/// (TL-05 y TL-06) no se sirven: un recinto propio es una ubicación del tenant (ADR-MDM-003 D5).
 /// </summary>
 public static class TradeLocationEndpoints
 {
+    private const string Root = "/api/v1/geo/trade-locations";
+
     private static readonly string[] SearchFilters = ["countryCode", "unLocode", "name"];
 
     public static IEndpointRouteBuilder MapTradeLocationEndpoints(this IEndpointRouteBuilder app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        var trade = app.MapGroup("/api/v1/geo/trade-locations").WithTags("TradeLocations").RequireAuthorization(MdmPolicies.GeographyRead);
+        var trade = app.MapGroup(Root).WithTags("TradeLocations").RequireAuthorization(MdmPolicies.GeographyRead);
         trade.MapGet("/", SearchAsync);
         trade.MapGet("/{placeId:guid}", GetAsync);
+
+        // Fuera del grupo: escribir pide aprobar, no además leer.
+        app.MapPost(Root, RegisterAsync).WithTags("TradeLocations").RequireAuthorization(MdmPolicies.GeographyApprove);
+        app.MapPut(Root + "/{placeId:guid}/trade-attributes", ([AsParameters] PlaceCall c, [FromBody] TradeAttributesBody? body) =>
+            GeographyWrites.ChangeAsync(c.Http, c.Sender, v => new ChangePortCommand(c.PlaceId, v)
+            {
+                Functions = body?.Functions,
+                UneceStatus = body?.UneceStatus,
+                UneceStatusDate = body?.UneceStatusDate,
+                IataCode = body?.IataCode,
+                Reason = body?.Reason,
+            })).WithTags("TradeLocations").RequireAuthorization(MdmPolicies.GeographyApprove);
+
         app.MapGet("/api/v1/internal/trade-locations/{unLocode}", GetByCodeAsync).WithTags("TradeLocations").RequireAuthorization(MdmPolicies.GeographyRead);
         return app;
     }
@@ -53,6 +78,13 @@ public static class TradeLocationEndpoints
 
         return TypedResults.Ok(new CursorResponse<PlaceSummaryResponse>(
             [.. page.Value.Items.Select(p => PlaceSummaryResponse.From(p, withAncestors: false))], page.Value.NextCursor, page.Value.NextCursor is not null));
+    }
+
+    // TL-02
+    private static async Task<IResult> RegisterAsync([AsParameters] RootCall c, [FromBody] RegisterPortCommand? body)
+    {
+        var registered = await c.Sender.Send(body ?? new RegisterPortCommand(null, null, null), c.Ct).ConfigureAwait(false);
+        return GeographyWrites.Created(c.Http, registered, Root);
     }
 
     // TL-03

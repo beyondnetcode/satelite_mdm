@@ -11,6 +11,7 @@ using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Names;
 using Mdm.Application.Geography.PostalZones;
+using Mdm.Application.Geography.Places;
 using Mdm.Application.Geography.Successions;
 using Mdm.Application.ExternalSystems.Abstractions;
 using Mdm.Application.Locations.Abstractions;
@@ -88,6 +89,7 @@ public static class DependencyInjection
         services.AddScoped<IGeoImportReadStore, GeoImportReadStore>();
         services.AddScoped<ISourceCatalog, SourceCatalog>();
         services.AddScoped<IPlaceNameRepository, PlaceNameRepository>();
+        services.AddScoped<IGeoPlaceRepository, GeoPlaceRepository>();
         services.AddScoped<ISuccessionRepository, SuccessionRepository>();
         services.AddScoped<ISuccessionReadStore, SuccessionReadStore>();
         services.AddScoped<IPostalZoneRepository, PostalZoneRepository>();

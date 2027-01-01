@@ -8,6 +8,7 @@ using Mdm.Application.BusinessUnits;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Names;
+using Mdm.Application.Geography.Places;
 using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Geography.Successions;
 using Mdm.Application.Parties.Abstractions;
@@ -76,6 +77,8 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
             services.AddScoped<IPostalZoneRepository, FakeGeoChanges>();
             services.RemoveAll<IPlaceNameRepository>();
             services.AddScoped<IPlaceNameRepository, FakeGeoChanges>();
+            services.RemoveAll<IGeoPlaceRepository>();
+            services.AddScoped<IGeoPlaceRepository, FakeGeoChanges>();
             services.AddScoped<IAddressReadStore, FakeAddressReadStore>();
             services.AddAuthentication(options =>
                 {

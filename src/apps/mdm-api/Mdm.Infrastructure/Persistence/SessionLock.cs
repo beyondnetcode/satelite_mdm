@@ -16,6 +16,9 @@ internal sealed class SessionLock : IAsyncDisposable
     public const string Imports = "mdm_geo.imports";
     public const string Successions = "mdm_geo.successions";
 
+    /// <summary>Quién cuelga de quién: registrar, mover, desactivar y reactivar un lugar, y aplicar una sucesión.</summary>
+    public const string PlaceTree = "mdm_geo.place_tree";
+
     /// <summary>Las altas de relaciones de un tenant, de una en una (D-114).</summary>
     public static string RelationshipsOf(Guid tenantId) => $"mdm.party_relationships.{tenantId}";
 

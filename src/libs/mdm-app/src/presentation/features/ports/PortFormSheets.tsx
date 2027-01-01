@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedPlace } from '../../../application/place-writes.ts';
 import { type PortCache } from '../../../application/port-queries.ts';
@@ -30,6 +31,7 @@ export function EditPortSheet({ place, cache, onClose }: EditProps) {
   const gateway = useMdmGateway();
   const snackbar = useSnackbar();
   const countryName = useCountryName();
+  const inApi = useInPartyApiArea();
   const formId = useId();
   const ids = useFieldIds();
   const loaded = useLoadedPlace(place.version, cache);
@@ -120,7 +122,7 @@ export function EditPortSheet({ place, cache, onClose }: EditProps) {
       </dl>
       {trade?.origin === 'Unece' && <p className="text-body-small text-on-surface-variant">{F.importedNote}</p>}
       <p className="text-body-small text-on-surface-variant">
-        {F.nameNote}{' '}
+        {inApi ? F.nameFromUnece : F.nameNote}{' '}
         <Link to={placePath(place.id)} className="text-primary underline underline-offset-4">
           {place.officialName}
         </Link>
