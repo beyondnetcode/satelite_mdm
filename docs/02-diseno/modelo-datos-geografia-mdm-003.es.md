@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.16.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.18.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Artefacto:** Modelo de Datos (lógico y físico)
@@ -26,7 +26,7 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 | Campo | Valor |
 | :--- | :--- |
 | Identificador | `MD-MDM-003` |
-| Versión | 0.16.0 |
+| Versión | 0.18.0 |
 | Estado | Borrador |
 | PRD | [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) |
 | Motor | SQL Server ([D-008](../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../GAPS.md)) |
@@ -319,7 +319,7 @@ Todas las tablas en `mdm_geo`. **Columnas transversales** (se omiten en cada tab
 
 ### 5.1 `GeoPlaces`
 
-Construida, con estas diferencias ([D-077](../../DECISIONS.md#decisiones-locales)): faltan `Point` y `SiteKind`; `PointPrecision` y `UneceStatus` se llaman `PointPrecisionId` y `UneceStatusId` (`tinyint`), y se añade `TradeOriginId` (1 `Unece`, 2 `Manual`). `CK_GeoPlaces_Point` exige punto completo o ninguno; `CK_GeoPlaces_Trade`, estado UNECE y origen solo en `TradeLocation`.
+Construida, con estas diferencias ([D-077](../../DECISIONS.md#decisiones-locales)): faltan `Point` y `SiteKind`; `PointPrecision` y `UneceStatus` se llaman `PointPrecisionId` y `UneceStatusId` (`tinyint`), y se añade `TradeOriginId` (1 `Unece`, 2 `Manual`). `CK_GeoPlaces_Point` exige punto completo o ninguno; `CK_GeoPlaces_Trade`, origen siempre y estado UNECE si lo hay, solo en `TradeLocation`. Un puerto puede no tener estado, porque UNECE publica algunos sin él; los catorce estados son los de `CK_GeoPlaces_UneceStatusId` ([D-123](../../DECISIONS.md#decisiones-locales)).
 
 | Columna | Tipo | Nulo | Regla |
 | :--- | :--- | :--- | :--- |
@@ -886,6 +886,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.15.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las asociaciones de los servicios con empresas y unidades de negocio (§5.17), con la migración `AsociacionesDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.16.0 | 2026-12-31 | aarroyo, con Claude Code | El uso de un servicio gana un identificador para `mdm.service.state` y el outbox lleva también los servicios (§5.13, §5.17), con la migración `EventoDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.17.0 | 2027-01-01 | aarroyo, con Claude Code | La sede guarda desde cuándo está en su lugar (§5.12), con la migración `FechaDelLugarDeLaSede` ([D-122](../../DECISIONS.md#decisiones-locales)) |
+| 0.18.0 | 2027-01-01 | aarroyo, con Claude Code | Un puerto admite los estados UNECE `RR`, `QQ` y `UR`, o ninguno (§5.1), con la migración `EstadosUneceQueFaltaban` ([D-123](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

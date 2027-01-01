@@ -1885,13 +1885,13 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                             t.HasCheckConstraint("CK_GeoPlaces_StatusId", "[StatusId] IN (1, 2, 3)");
 
-                            t.HasCheckConstraint("CK_GeoPlaces_Trade", "([TypeId] = 4 AND [UneceStatusId] IS NOT NULL AND [TradeOriginId] IS NOT NULL) OR ([TypeId] <> 4 AND [UneceStatusId] IS NULL AND [UneceStatusDate] IS NULL AND [IataCode] IS NULL AND [TradeOriginId] IS NULL)");
+                            t.HasCheckConstraint("CK_GeoPlaces_Trade", "([TypeId] = 4 AND [TradeOriginId] IS NOT NULL) OR ([TypeId] <> 4 AND [UneceStatusId] IS NULL AND [UneceStatusDate] IS NULL AND [IataCode] IS NULL AND [TradeOriginId] IS NULL)");
 
                             t.HasCheckConstraint("CK_GeoPlaces_TradeOriginId", "[TradeOriginId] IN (1, 2)");
 
                             t.HasCheckConstraint("CK_GeoPlaces_TypeId", "[TypeId] IN (1, 2, 3, 4)");
 
-                            t.HasCheckConstraint("CK_GeoPlaces_UneceStatusId", "[UneceStatusId] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)");
+                            t.HasCheckConstraint("CK_GeoPlaces_UneceStatusId", "[UneceStatusId] IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)");
 
                             t.HasCheckConstraint("CK_GeoPlaces_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
 

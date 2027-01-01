@@ -60,7 +60,7 @@ export const TRADE_FUNCTIONS = [
 ] as const;
 export type TradeFunction = (typeof TRADE_FUNCTIONS)[number];
 
-export const UNECE_STATUSES = ['AM', 'RL', 'RQ', 'XX', 'AA', 'AC', 'AF', 'AI', 'AS', 'AQ', 'RN'] as const;
+export const UNECE_STATUSES = ['AM', 'RL', 'RQ', 'XX', 'AA', 'AC', 'AF', 'AI', 'AS', 'AQ', 'RN', 'RR', 'QQ', 'UR'] as const;
 export type UneceStatus = (typeof UNECE_STATUSES)[number];
 
 /**

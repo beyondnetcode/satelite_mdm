@@ -159,8 +159,21 @@ describe('puertos con mdm-api', () => {
     expect(screen.queryByRole('button', { name: 'Aprobar importación' })).not.toBeInTheDocument();
   });
 
+  it('un cambio de estado UNECE se lee con su significado, y sin estado lo dice (G-760)', async () => {
+    const rejected = { ...DIFF, kind: 'Changed', before: { uneceStatus: 'AI' }, after: { uneceStatus: 'RR' } };
+    const blank = { ...rejected, id: 'aaaaaaaa-18ef-4f39-9a79-5a020868401c', before: { uneceStatus: 'UR' }, after: { uneceStatus: null } };
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      return url.includes(`/imports/${IMPORT_ID}/diffs`) ? Promise.resolve(new Response(JSON.stringify(cursorPage([rejected, blank])), { status: 200, headers: { 'Content-Type': 'application/json' } })) : answer(input, init);
+    }));
+    renderMdm({ partyApi: true, path: `/mdm/ports/imports/${IMPORT_ID}`, role: OWNER });
+    expect(await screen.findByRole('cell', { name: 'RR · Solicitud rechazada' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'UR · A pedido de un usuario, sin aprobar' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Sin estado' })).toBeInTheDocument();
+  });
+
   it('un aviso de la importación dice por qué no se carga, aunque no sea de un solo lugar (G-760)', async () => {
-    const applyError = 'MDM aún no guarda lugares con el estado UNECE «RR» (solicitud rechazada). Sin cargar: 2 (PEAAA, PEBBB).';
+    const applyError = 'MDM no tiene activo el país XZ: no se cargan sus 2 lugares.';
     const notice = { ...DIFF, kind: 'Error', schemeCode: null, codeValue: null, after: null, applyStatus: 'Skipped', applyError };
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);

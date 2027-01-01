@@ -1,4 +1,4 @@
-import { TRADE_FUNCTIONS, TRADE_LOCATION_ORIGINS, type DiffDecision, type DiffValue, type ImportBatch, type ImportDiff } from '@mdm/contracts';
+import { TRADE_FUNCTIONS, TRADE_LOCATION_ORIGINS, UNECE_STATUSES, type DiffDecision, type DiffValue, type ImportBatch, type ImportDiff } from '@mdm/contracts';
 import { EmptyState, Button, Checkbox, LoadError, Skeleton, formatCivilDate, joinClasses, useSnackbar, TABLE_STYLES } from '@suite/ui';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -9,7 +9,7 @@ import { useMdmSession } from '../../../application/session-context.ts';
 import { fieldChanges, pendingOf, type DiffFilter } from '../../../domain/import-review.ts';
 import { logProblem } from '../../common/problem-text.ts';
 import { StatusTag } from '../../common/StatusTag.tsx';
-import { FUNCTION_NAME, ORIGIN_NAME, PORT_TEXTS, REVIEW_TEXTS as R } from './texts.ts';
+import { FUNCTION_NAME, ORIGIN_NAME, PORT_TEXTS, REVIEW_TEXTS as R, UNECE_STATUS_NAME } from './texts.ts';
 import type { Notice } from './PortImportDecisionDialogs.tsx';
 
 /* Diferencias de un lote de importación de puertos (P-CEX-08): tarjetas, decisión una a una o en bloque y «Cargar más» (G-1867). */
@@ -38,12 +38,15 @@ function scalarText(field: string, value: string | number | boolean): string {
   const text = String(value);
   if (field === 'status') return statusWord(text) ?? text;
   if (field === 'uneceStatusDate' && typeof value === 'string') return formatCivilDate(value);
+  const unece = field === 'uneceStatus' ? UNECE_STATUSES.find((item) => item === text) : undefined;
+  if (unece !== undefined) return `${unece} · ${UNECE_STATUS_NAME[unece]}`;
   const origin = field === 'origin' ? TRADE_LOCATION_ORIGINS.find((item) => item === text) : undefined;
   return origin === undefined ? text : ORIGIN_NAME[origin];
 }
 
 /** Un valor de `before`/`after` como se lee: funciones y orígenes con su nombre, estados en español, nada vacío. */
 function valueText(field: string, value: DiffValue | undefined): string {
+  if (value === null && field === 'uneceStatus') return PORT_TEXTS.uneceStatusNone;
   if (value === undefined || value === null) return '—';
   return isTextList(value) ? functionsText(value) : scalarText(field, value);
 }

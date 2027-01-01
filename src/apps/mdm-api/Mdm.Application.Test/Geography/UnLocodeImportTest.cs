@@ -140,42 +140,27 @@ public sealed class UnLocodeImportTest
             .Which.Should().Match<PlannedDiff>(d => d.Code == "PECLL" && d.RequiresDecision && d.LineNumber == 0);
     }
 
-    [Fact]
-    public void Los_estados_que_MDM_no_guarda_dan_un_aviso_por_estado()
-    {
-        var rejected = string.Concat("ABCDEFGHJKL".Select(c => $",PE,AA{c},Uno,Uno,,RR,1,,,,\n"));
-        var csv = rejected + ",PE,CLL,Callao,Callao,,QQ,1,,,,\n,PE,CCC,Tres,Tres,,UR,1,,,,\n,PE,DDD,Cuatro,Cuatro,,,1,,,,\n,XZ,EEE,Cinco,Cinco,,RR,1,,,,\n";
-
-        var diffs = Compare(csv, []);
-
-        diffs.Should().HaveCount(5).And.OnlyContain(d => d.Kind == DiffKind.Error && d.Code == null);
-        diffs.Select(d => d.LineNumber).Should().Equal(1, 12, 13, 14, 15);
-        diffs[0].Error.Should().Contain("«RR» (solicitud rechazada)").And.Contain("Sin cargar: 11 (PEAAA,").And.Contain("PEAAK…").And.NotContain("PEAAL");
-        diffs[1].Error.Should().Contain("«QQ»").And.Contain("1 (PECLL)");
-        diffs[2].Error.Should().Contain("«UR»");
-        diffs[3].Error.Should().Contain("sin estado UNECE");
-        diffs[4].Error.Should().Contain("el país XZ");
-    }
-
     [Theory]
-    [InlineData("AI", true, "«AI», y sigue como válido")]
-    [InlineData("RQ", true, "«RQ», y sigue sin ser válido")]
-    [InlineData("AI", false, "«AI», y sigue sin ser válido")]
-    public void Un_puerto_que_MDM_ya_tiene_sale_con_su_codigo_y_el_estado_que_conserva(string status, bool isActive, string kept)
+    [InlineData("RR")]
+    [InlineData("QQ")]
+    [InlineData("UR")]
+    [InlineData(null)]
+    public void Un_lugar_rechazado_sin_verificar_sin_aprobar_o_sin_estado_se_carga_como_lo_publica_UNECE(string? status)
     {
-        const string Csv = ",PE,CLL,Callao,Callao,,RR,1,,,,\n,PE,PAI,Paita,Paita,,RR,1,,,,\n,PE,ILO,Ilo,Ilo,,RR,1,,,,\n";
+        var csv = $",PE,CLL,Callao,Callao,CAL,{status},1--4----,0401,,1203S 07709W,\n,PE,PAI,Paita,Paita,,{status},1,,,,\n";
 
-        var diffs = Compare(Csv, [Known(Callao with { Status = status }, isActive), Known(Callao with { Code = "PEILO" })]);
+        var diffs = Compare(csv, [Known(Callao)]);
 
-        diffs.Should().HaveCount(3).And.OnlyContain(d => d.Kind == DiffKind.Error && !d.RequiresDecision);
-        diffs.Select(d => (d.Code, d.LineNumber)).Should().Equal(("PECLL", 1), ("PEILO", 3), (null, 2));
-        diffs[0].Error.Should().Contain("«RR»").And.Contain(kept);
-        diffs[2].Error.Should().Contain("1 (PEPAI)");
+        diffs.Should().HaveCount(2).And.OnlyContain(d => d.Error == null && !d.RequiresDecision && d.Port!.Status == status);
+        diffs[0].Should().Match<PlannedDiff>(d => d.Kind == DiffKind.Changed && d.Code == "PECLL" && d.Before!.Count == 1 && (string?)d.Before["uneceStatus"] == "AI");
+        diffs[0].After!.Should().Equal(new Dictionary<string, object?> { ["uneceStatus"] = status });
+        diffs[1].Should().Match<PlannedDiff>(d => d.Kind == DiffKind.Added && d.Code == "PEPAI" && (string?)d.After!["uneceStatus"] == status);
+        Compare(csv, [Known(Callao with { Status = status })]).Should().ContainSingle(because: "lo que no cambia no es una diferencia").Which.Code.Should().Be("PEPAI");
     }
 
     [Fact]
-    public void Un_lugar_mal_escrito_sigue_siendo_un_error_de_su_linea_aunque_su_estado_no_se_guarde() =>
-        Read(",PE,AAA,Uno,Uno,,RR,9,,,,\n,PE,PAI,Paita,Paita,,AI,1,,,,\n").Lines[0].Error.Should().Contain("función");
+    public void Un_lugar_sin_estado_que_unece_va_a_retirar_se_carga_como_por_retirar() =>
+        Read("X,PE,AAA,Uno,Uno,,,1,,,,\n").Lines[0].Port!.Status.Should().Be("XX");
 
     [Fact]
     public void Un_pais_que_MDM_no_tiene_da_un_solo_aviso_y_el_alcance_deja_fuera_a_los_demas()

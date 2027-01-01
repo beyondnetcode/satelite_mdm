@@ -3,7 +3,7 @@
 asyncapi: 3.0.0
 info:
   title: Estado de lugares y ubicaciones de MDM
-  version: 1.2.1
+  version: 1.3.0
   description: |
     Con estos dos topics otro sistema mantiene su copia de los lugares (países, divisiones, puertos) y de las ubicaciones de cada
     tenant sin llamar a la API de MDM. Reglas para quien consume:
@@ -18,6 +18,8 @@ info:
     - Se añaden campos sin romper: quien consume ignora los que no conoce.
     - `redistribution` InternalOnly prohíbe pasar ese lugar fuera de la suite (D-048).
 
+    1.3.0 (2027-01-01): `uneceStatus` de un puerto puede llegar nulo, si UNECE lo publica sin estado, o con RR, QQ o UR (D-123). Quien
+      consume debe admitir el nulo antes de que se importe un archivo que los traiga; `usableInTradeDocuments` llega en falso.
     1.2.1 (2026-12-31): los códigos de una localidad llegan vacíos, porque no tiene ninguno (D-117). La forma no cambia.
     1.2.0 (2026-12-26): un lugar añade `successorIds` (D-079). Es compatible.
     1.1.0 (2026-12-26): el punto de una ubicación añade `source` y `sourceCode` (ADR-MDM-004). Es compatible.
@@ -131,7 +133,7 @@ components:
               properties:
                 unLocode: { type: string, pattern: '^[A-Z]{2}[A-Z2-9]{3}$' }
                 functions: { type: array, items: { type: string }, examples: [[SEAPORT, AIRPORT]] }
-                uneceStatus: { type: string }
+                uneceStatus: { type: [string, 'null'], description: 'Nulo si UNECE publica el lugar sin estado.' }
                 iataCode: { type: [string, 'null'], pattern: '^[A-Z]{3}$' }
                 usableInTradeDocuments: { type: boolean }
             - type: 'null'

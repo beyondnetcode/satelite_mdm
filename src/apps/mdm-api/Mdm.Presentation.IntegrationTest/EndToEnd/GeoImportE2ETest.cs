@@ -98,6 +98,31 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
     }
 
     [Fact]
+    public async Task Un_puerto_que_UNECE_publica_sin_estado_se_carga_y_para_corregirlo_hay_que_darle_uno()
+    {
+        RequireApi();
+        var url = await ImportAsync(",CO,BUN,Buenaventura,Buenaventura,VAC,,1-------,0401,,,\n,CO,TLU,Tolu,Tolu,SUC,RR,1-------,0401,,,\n");
+        var (_, version) = await WaitForAsync(url, "ReadyForReview");
+        using var diffs = await SendAsync(Get(url + "/diffs"));
+        (await JsonOf(diffs)).GetProperty("items").EnumerateArray().Select(d => d.GetProperty("after").GetProperty("uneceStatus").GetString()).Should().Equal(null, "RR");
+        (await ReviewAsync(url + "/approve", version)).Dispose();
+        await WaitForAsync(url, "Applied");
+
+        using var listed = await SendAsync(Get(TradeUrl + "?countryCode=CO&uneceStatus=RR"));
+        (await JsonOf(listed)).GetProperty("items").EnumerateArray().Should().ContainSingle().Which.GetProperty("tradeLocation").GetProperty("unLocode").GetString().Should().Be("COTLU");
+        using var port = await SendAsync(Get(InternalUrl + "COBUN"));
+        var place = await JsonOf(port);
+        place.GetProperty("tradeLocation").GetProperty("uneceStatus").ValueKind.Should().Be(JsonValueKind.Null);
+        place.GetProperty("tradeLocation").GetProperty("usableInTradeDocuments").GetBoolean().Should().BeFalse();
+
+        var attributes = $"{TradeUrl}/{place.GetProperty("id").GetGuid()}/trade-attributes";
+        using var noStatus = await SendAsync(new Call(HttpMethod.Put, attributes) { Token = TokenOf("ana"), IfMatch = Quote(VersionOf(port)), Body = new { functions = new[] { "SEAPORT" }, reason = "Corrección" } });
+        await ShouldBeProblemAsync(noStatus, HttpStatusCode.BadRequest, "validation.failed");
+        using var changed = await SendAsync(new Call(HttpMethod.Put, attributes) { Token = TokenOf("ana"), IfMatch = Quote(VersionOf(port)), Body = new { functions = new[] { "SEAPORT" }, uneceStatus = "QQ", reason = "Corrección" } });
+        changed.StatusCode.Should().Be(HttpStatusCode.NoContent, await changed.Content.ReadAsStringAsync(Ct));
+    }
+
+    [Fact]
     public async Task Una_diferencia_que_pide_decision_bloquea_la_aprobacion_hasta_decidirla()
     {
         RequireApi();

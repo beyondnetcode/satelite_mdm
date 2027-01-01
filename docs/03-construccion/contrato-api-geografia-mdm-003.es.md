@@ -13,7 +13,7 @@
 > **Decisiones que lo enmarcan:** [D-047](../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
 > **Modelo de datos:** [MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)
 > **Documento máquina:** [OpenAPI 3.1](../02-diseno/openapi-geografia-mdm-003.yaml), fuente del mock del frontend
-> **Versión vigente del contrato:** 0.23.1, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
+> **Versión vigente del contrato:** 0.24.0, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
 > **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3), salvo las lecturas que el propietario ordenó ([D-075](../../DECISIONS.md#decisiones-locales)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
@@ -206,7 +206,7 @@ Ninguna correspondencia se deduce del código (RN-GEO-04): el ejemplo de RF-GEO-
 
 Un lugar de comercio es un `GeoPlace` de tipo `TradeLocation` (MDM-002 D7): se lee también por PL-04 y se mantienen sus nombres y códigos por §3.2 y §3.3. Su padre es una división administrativa o el país del **mismo país** que su UN/LOCODE (`422` `geo.code.country_mismatch`). Un lugar propio tiene como padre un lugar con UN/LOCODE (`422` `geo.place.parent_level_invalid`) y un código `ORG-SITE` que empieza por ese UN/LOCODE (`PECLL-DT01`): nunca un código de cinco caracteres inventado (RN-GEO-09).
 
-**`usableInTradeDocuments`** se deriva: `true` si el lugar está `Active`, su estado UNECE es `AM`, `RL`, `AA`, `AC`, `AF`, `AI`, `AS` o `AQ`, y tiene alguna función distinta de `BORDER_CROSSING` (legado `B`) y de `NOT_OFFICIAL` (`0`). `RQ`, `RN` y `XX` nunca son utilizables (RN-GEO-08). Los lugares propios heredan el valor de su padre. El conjunto de estados es **supuesto** hasta confirmarlo con operaciones y aduanas ([G-628](../../GAPS.md)).
+**`usableInTradeDocuments`** se deriva: `true` si el lugar está `Active`, su estado UNECE es `AM`, `RL`, `AA`, `AC`, `AF`, `AI`, `AS` o `AQ`, y tiene alguna función distinta de `BORDER_CROSSING` (legado `B`) y de `NOT_OFFICIAL` (`0`). `RQ`, `RN`, `XX`, `RR`, `QQ` y `UR` nunca son utilizables, ni un lugar que UNECE publica sin estado (RN-GEO-08). Los lugares propios heredan el valor de su padre. El conjunto de estados es **supuesto** hasta confirmarlo con operaciones y aduanas ([G-628](../../GAPS.md)).
 
 ### 3.7 Zonas postales
 
@@ -236,7 +236,7 @@ Un país cuya política dice `usesPostalCode: false` no admite zonas (`422` `geo
 
 - Una diferencia es `Added`, `Changed`, `Removed`, `SuccessionProposed` o `Error`. **Exigen decisión** (`requiresDecision: true`) las `Removed` (nada se borra: se propone desactivar), las `SuccessionProposed` y las `Changed` que tocan un código canónico o un nombre oficial. Aprobar con alguna sin decidir responde `409` `geo.import.not_reviewed`.
 - En `UNLOCODE_CSV`, un lugar con `X` en la columna «Change» se carga con `uneceStatus: XX`, sea cual sea su estado: UNECE lo retirará en una edición próxima y no sirve en documentos (RN-GEO-08).
-- En `UNLOCODE_CSV`, los lugares con estado `RR` (solicitud rechazada), `QQ` (sin verificar desde su alta) o `UR` (a pedido de un usuario, sin aprobación oficial), o sin estado, no se cargan: salen en un aviso `Error` por estado. Los que MDM ya tiene salen uno a uno con su código: conservan el estado anterior, y el aviso dice si siguen como válidos para documentos ([G-760](../../GAPS.md)). Los significados son los de [`datahub.io/core/un-locode`](https://datahub.io/core/un-locode); la Recomendación 16 vigente no los define.
+- En `UNLOCODE_CSV`, los lugares con estado `RR` (solicitud rechazada), `QQ` (sin verificar desde su alta) o `UR` (a pedido de un usuario, sin aprobación oficial), o sin estado, se cargan tal como los publica UNECE; sin estado, `uneceStatus` es nulo. No sirven en documentos ([D-123](../../DECISIONS.md#decisiones-locales)). Los significados son los de [`datahub.io/core/un-locode`](https://datahub.io/core/un-locode); la Recomendación 16 vigente no los define.
 - Una `SuccessionProposed` aceptada **no** aplica la sucesión: crea una sucesión `Proposed` (SU-02) que sigue su propia revisión.
 - Si el canónico cambió desde que se calcularon las diferencias (otro lote aplicado, una edición manual de un lugar afectado), aprobar responde `409` `geo.import.stale` y hay que recalcular subiendo de nuevo el archivo.
 - El mismo archivo (huella SHA-256) de la misma fuente no se sube dos veces (`409` `geo.import.duplicate_file`).

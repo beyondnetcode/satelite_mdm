@@ -51,7 +51,7 @@ internal sealed class GeoPlaceConfiguration :
             table.HasCheckConstraint("CK_GeoPlaces_Version", "[Version] >= 1");
             table.HasCheckConstraint(
                 "CK_GeoPlaces_Trade",
-                "([TypeId] = 4 AND [UneceStatusId] IS NOT NULL AND [TradeOriginId] IS NOT NULL) "
+                "([TypeId] = 4 AND [TradeOriginId] IS NOT NULL) "
                 + "OR ([TypeId] <> 4 AND [UneceStatusId] IS NULL AND [UneceStatusDate] IS NULL AND [IataCode] IS NULL AND [TradeOriginId] IS NULL)");
             table.HasCheckConstraint("CK_GeoPlaces_UneceStatusId", $"[UneceStatusId] IN ({ReferenceColumns.IdsOf<UneceStatus>()})");
             table.HasCheckConstraint("CK_GeoPlaces_TradeOriginId", $"[TradeOriginId] IN ({ReferenceColumns.IdsOf<TradeOrigin>()})");

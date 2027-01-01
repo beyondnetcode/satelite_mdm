@@ -1,13 +1,18 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.23.1
+  version: 0.24.0
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01 a CO-03, CO-05, CO-08, PL-01 a PL-10,
     PL-12, CD-01, CD-02, SC-01, SL-01, TL-01 a TL-04, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.24.0 (cambia el servidor; D-123, G-760, 2027-01-01): UneceStatus añade RR, QQ y UR, y una importación carga los lugares que UNECE publica con
+    esos estados o sin estado, con uneceStatus null. Ninguno sirve en documentos. Ya no hay diferencias Error por estado (0.21.3): un puerto que
+    MDM ya tiene y pasa a uno de ellos sale como Changed. A mano (TL-02, TL-04) se admiten los tres, y el estado sigue siendo obligatorio: para
+    corregir un puerto sin estado hay que darle uno. Quien lee debe admitir los tres valores nuevos y el nulo, que el contrato ya preveía.
 
     0.23.1 (cambia el servidor; D-122, G-768, 2027-01-01): SU-01, SU-03, SU-04 y SU-06 ya no cuentan ni listan una sede a la que se le puso
     el lugar después de aplicarse el cambio. Si no se sabe cuándo se le puso, porque es anterior a esta versión, sigue saliendo. Ningún campo cambia.
@@ -2290,8 +2295,8 @@ components:
       enum: [SEAPORT, RAIL, ROAD, AIRPORT, POSTAL, MULTIMODAL, FIXED_TRANSPORT, INLAND_WATERWAY, SPECIAL_ECONOMIC_ZONE, NOT_OFFICIAL, BORDER_CROSSING]
     UneceStatus:
       type: string
-      description: Estado UNECE. Utilizables en documentos (supuesto, G-628) AM, RL, AA, AC, AF, AI, AS, AQ; nunca RQ, RN, XX. Faltan RR, QQ y UR, que UNECE también publica (G-760).
-      enum: [AM, RL, RQ, XX, AA, AC, AF, AI, AS, AQ, RN]
+      description: Estado UNECE. Utilizables en documentos (supuesto, G-628) AM, RL, AA, AC, AF, AI, AS, AQ; nunca RQ (en estudio), RN (de una fuente nacional), XX (se retirará), RR (rechazada), QQ (sin verificar desde su alta) ni UR (a pedido de un usuario, sin aprobación oficial).
+      enum: [AM, RL, RQ, XX, AA, AC, AF, AI, AS, AQ, RN, RR, QQ, UR]
     SiteKind:
       type: string
       enum: [Terminal, TemporaryWarehouse, ContainerYard, Plant, Other]
@@ -2646,6 +2651,7 @@ components:
           uniqueItems: true
           items: { $ref: '#/components/schemas/TradeFunction' }
         uneceStatus:
+          description: Nulo si UNECE publica el lugar sin estado, o en un lugar propio ORG-SITE. Sin estado no sirve en documentos.
           oneOf:
             - $ref: '#/components/schemas/UneceStatus'
             - type: 'null'

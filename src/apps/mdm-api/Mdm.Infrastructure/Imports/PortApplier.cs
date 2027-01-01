@@ -143,7 +143,7 @@ internal sealed class PortApplier(MdmDbContext dbContext, ImportStamp stamp)
     {
         place.StatusId = Active;
         place.TradeOriginId = (byte)TradeOrigin.Unece.Id;
-        place.UneceStatusId = (byte)GeographyLiterals.Find<UneceStatus>(port.Status)!.Id;
+        place.UneceStatusId = port.Status is null ? null : (byte)GeographyLiterals.Find<UneceStatus>(port.Status)!.Id;
         place.UneceStatusDate = port.StatusDate;
         place.IataCode = port.Iata;
         place.OfficialName = port.Name;

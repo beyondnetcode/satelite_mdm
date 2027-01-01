@@ -56,8 +56,8 @@ public sealed record PlaceSummaryDto(PlaceNodeDto Node, string? MatchedName)
     public TradeLocationDto? TradeLocation { get; init; }
 }
 
-/// <summary>Lo que UN/LOCODE dice de un lugar de comercio. <c>UsableInTradeDocuments</c> se deriva (RN-GEO-08).</summary>
-public sealed record TradeLocationDto(string UnLocode, IReadOnlyList<string> Functions, string UneceStatus, DateOnly? UneceStatusDate, string? IataCode)
+/// <summary>Lo que UN/LOCODE dice de un lugar de comercio. <c>UsableInTradeDocuments</c> se deriva (RN-GEO-08). <c>UneceStatus</c> es nulo si UNECE lo publica sin estado.</summary>
+public sealed record TradeLocationDto(string UnLocode, IReadOnlyList<string> Functions, string? UneceStatus, DateOnly? UneceStatusDate, string? IataCode)
 {
     public bool UsableInTradeDocuments { get; init; }
 
