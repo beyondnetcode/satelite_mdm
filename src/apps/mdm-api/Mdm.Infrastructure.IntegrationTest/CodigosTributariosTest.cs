@@ -153,22 +153,49 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
         await act.Should().ThrowAsync<ConcurrencyConflictException>();
     }
 
-    /// <summary>Como lo toma cada petición: el de los lugares lo suelta su repositorio al liberarse.</summary>
-    private static async Task<IAsyncDisposable> HoldAsync(MdmDbContext context, string name, CancellationToken ct)
+    /// <summary>Como lo pide cada petición que lo toma entero.</summary>
+    private static async Task WaitTurnAsync(MdmDbContext context, string name, CancellationToken ct)
     {
-        if (name != SessionLock.PlaceTree)
+        if (name == SessionLock.PlaceTree)
         {
-            return await new ServiceRepository(context).HoldTaxCatalogsAsync(ct);
+            await new GeoPlaceRepository(context).LockTreeAsync(ct);
+            return;
         }
 
-        var places = new GeoPlaceRepository(context);
-        await places.LockTreeAsync(ct);
-        return places;
+        await new TaxCatalogRepository(context).LockAsync(ct);
+    }
+
+    private static async Task ShareAsync(MdmDbContext context, string name)
+    {
+        await context.Database.OpenConnectionAsync(Ct);
+        await context.Database.ExecuteSqlRawAsync("EXEC sp_getapplock @Resource = {0}, @LockMode = 'Shared', @LockOwner = 'Session'", [name], Ct);
+    }
+
+    /// <summary>Hasta que el motor tiene a esa sesión en espera; si no llega a verse, falla diciéndolo.</summary>
+    private async Task UntilWaitingAsync(int session, Task turn)
+    {
+        await using var observer = Fixture.CreateContext();
+        var started = Stopwatch.GetTimestamp();
+        while (!turn.IsCompleted && Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(10))
+        {
+            var waiting = await observer.Database.SqlQueryRaw<int>(
+                "SELECT COUNT(*) AS [Value] FROM sys.dm_tran_locks WHERE resource_type = 'APPLICATION' AND request_status IN ('WAIT', 'CONVERT') AND request_session_id = {0}",
+                session).SingleAsync(Ct);
+            if (waiting > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(20, Ct);
+        }
+
+        throw new InvalidOperationException($"La sesión {session} no llegó a esperar el turno; su petición quedó en {turn.Status}.");
     }
 
     /// <summary>
-    /// Un cliente que se va puede cancelar cuando el motor ya concedió el turno. Las conexiones siguen abiertas, como en el pool: si una se
-    /// quedara con él, ninguna escritura de servicios, o de lugares (D-117), pasaría.
+    /// La cancelación puede llegar cuando el motor ya concedió el turno. Ese instante no se puede provocar; lo que deja, sí: una sesión con el
+    /// bloqueo tomado (aquí, compartido de antes) cuya petición se cancela. Su conexión sigue abierta, como en el pool: si no lo soltara,
+    /// ninguna escritura de servicios, o de lugares (D-117), pasaría.
     /// </summary>
     [Theory]
     [InlineData(SessionLock.TaxCatalogs)]
@@ -176,42 +203,25 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
     public async Task Cancelar_la_espera_no_deja_el_turno_tomado(string name)
     {
         RequireSqlServer();
-        var contexts = new List<MdmDbContext>();
-        try
-        {
-            for (var i = 0; i < 80; i++)
-            {
-                var context = Fixture.CreateContext();
-                contexts.Add(context);
-                await context.Database.OpenConnectionAsync(Ct);
-                using var leaving = new CancellationTokenSource();
-                var turn = HoldAsync(context, name, leaving.Token);
-                // Cada una cancela un poco más tarde, de antes a después de la respuesta: Task.Delay no baja del milisegundo.
-                var started = Stopwatch.GetTimestamp();
-                SpinWait.SpinUntil(() => Stopwatch.GetElapsedTime(started) >= TimeSpan.FromMicroseconds(i * 20));
-                await leaving.CancelAsync();
-                try
-                {
-                    await (await turn).DisposeAsync();
-                }
-                catch (Exception ex) when (ex is OperationCanceledException or Microsoft.Data.SqlClient.SqlException)
-                {
-                    // Cancelada: es lo que se prueba.
-                }
-            }
+        await using var leaver = Fixture.CreateContext();
+        await using var other = Fixture.CreateContext();
+        await using var next = Fixture.CreateContext();
+        await ShareAsync(leaver, name);
+        await ShareAsync(other, name);
+        var session = await leaver.Database.SqlQueryRaw<int>("SELECT CAST(@@SPID AS int) AS [Value]").SingleAsync(Ct);
+        using var leaving = new CancellationTokenSource();
 
-            await using var admin = Fixture.CreateContext();
-            var free = await SessionLock.TryAcquireAsync(admin, name, Ct);
-            free.Should().NotBeNull("ninguna petición cancelada puede quedarse con el turno");
-            await free!.DisposeAsync();
-        }
-        finally
-        {
-            foreach (var context in contexts)
-            {
-                await context.DisposeAsync();
-            }
-        }
+        var turn = WaitTurnAsync(leaver, name, leaving.Token);
+        await UntilWaitingAsync(session, turn);
+        await leaving.CancelAsync();
+        var cancelled = await Record.ExceptionAsync(() => turn);
+        await other.Database.ExecuteSqlRawAsync("EXEC sp_releaseapplock @Resource = {0}, @LockOwner = 'Session'", [name], Ct);
+
+        (cancelled is OperationCanceledException or Microsoft.Data.SqlClient.SqlException).Should().BeTrue("la espera se canceló, y dio {0}", cancelled);
+        leaver.Database.GetDbConnection().State.Should().Be(System.Data.ConnectionState.Open);
+        var free = await SessionLock.TryAcquireAsync(next, name, Ct);
+        free.Should().NotBeNull("ninguna petición cancelada puede quedarse con el turno");
+        await free!.DisposeAsync();
     }
 
     /// <summary>INV-SRV-05: desactivar un código y publicar un servicio que lo usa no se cruzan, sea cual sea el tenant del servicio.</summary>
