@@ -70,3 +70,47 @@ public sealed record UnitOfMeasureDto(
 
 /// <summary>Una categoría de servicio (SC-01 y SC-06 de API-MDM-004).</summary>
 public sealed record ServiceCategoryDto(string Code, string Name, string? Description, bool IsActive, long Version, AuditDto Audit);
+
+/// <summary>
+/// Lo común de un código tributario (SC-03 y SC-04 de API-MDM-004). <c>Seeded</c>: viene de la carga inicial y el responsable aún no lo contrastó con
+/// la fuente oficial (G-682); por eso tampoco dice cuándo se activó.
+/// </summary>
+public abstract record TaxCatalogDto(string Code, string Name, string CountryCode, string OfficialCode, bool IsActive, long Version)
+{
+    public string? Description { get; init; }
+
+    public bool Seeded { get; init; }
+
+    public DateTimeOffset? FirstActivatedAt { get; init; }
+
+    public string? FirstActivatedBy { get; init; }
+
+    public DateTimeOffset? CreatedAt { get; init; }
+
+    public string? CreatedBy { get; init; }
+
+    public DateTimeOffset? UpdatedAt { get; init; }
+
+    public string? UpdatedBy { get; init; }
+}
+
+/// <summary>Un tipo de afectación tributaria (SC-03).</summary>
+public sealed record TaxAffectationTypeDto(string Code, string Name, string CountryCode, string OfficialCode, bool IsActive, long Version)
+    : TaxCatalogDto(Code, Name, CountryCode, OfficialCode, IsActive, Version);
+
+/// <summary>Un código de detracción (SC-04).</summary>
+public sealed record DetractionCodeDto(string Code, string Name, string CountryCode, string OfficialCode, bool IsActive, long Version)
+    : TaxCatalogDto(Code, Name, CountryCode, OfficialCode, IsActive, Version)
+{
+    /// <summary>La que rige hoy; nula si ningún tramo lo cubre.</summary>
+    public decimal? RatePercent { get; init; }
+
+    /// <summary>Los tramos, por fecha de inicio.</summary>
+    public IReadOnlyList<DetractionRateDto> Rates { get; init; } = [];
+}
+
+/// <summary>Un tramo de la tasa de detracción.</summary>
+public sealed record DetractionRateDto(decimal RatePercent, DateOnly ValidFrom, DateOnly? ValidTo);
+
+/// <summary>Un perfil de datos adicionales (SC-05): qué datos operativos pide el servicio al liquidarse.</summary>
+public sealed record AdditionalDataProfileDto(string Code, string Name, string? Description, bool IsActive, long Version);

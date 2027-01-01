@@ -17,6 +17,8 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string RegionUrl = "/api/v1/catalogs/regional-settings/PE";
     private const string CurrenciesUrl = "/api/v1/catalogs/currencies";
     private const string UnitsUrl = "/api/v1/catalogs/units-of-measure";
+    private const string ServicesUrl = "/api/v1/services";
+    private const string ServiceUrl = ServicesUrl + "/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c20";
     private const string CategoriesUrl = "/api/v1/catalogs/service-categories";
 
     private const string PlacesUrl = "/api/v1/geo/places";
@@ -128,6 +130,30 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", CategoriesUrl + "/CUSTOMS", TestJwtIssuer.ServiceCatalogAdminScope },
         { "POST", CategoriesUrl + "/CUSTOMS/deactivate", TestJwtIssuer.ServiceCatalogAdminScope },
         { "POST", CategoriesUrl + "/CUSTOMS/activate", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "GET", ServicesUrl, TestJwtIssuer.ServicesReadScope },
+        { "GET", ServiceUrl, TestJwtIssuer.ServicesReadScope },
+        { "GET", ServiceUrl + "/history", TestJwtIssuer.ServicesReadScope },
+        { "POST", ServicesUrl, TestJwtIssuer.ServiceCatalogAdminScope },
+        { "PUT", ServiceUrl, TestJwtIssuer.ServiceCatalogAdminScope },
+        { "DELETE", ServiceUrl, TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/activation-request", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/activation-request/approve", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/activation-request/reject", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/block", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/unblock", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/discontinue", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/usages", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/usages/SALE/block", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/usages/SALE/unblock", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/usages/SALE/tax-treatments", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "DELETE", ServiceUrl + "/activation-request", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "PUT", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "DELETE", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServiceUrl + "/usages/SALE/tax-treatments" + PartId + "/end", TestJwtIssuer.ServiceCatalogAdminScope },
+        { "DELETE", ServiceUrl + "/usages/SALE/tax-treatments" + PartId, TestJwtIssuer.ServiceCatalogAdminScope },
+        { "GET", "/api/v1/catalogs/tax-affectation-types", TestJwtIssuer.ServicesReadScope },
+        { "GET", "/api/v1/catalogs/detraction-codes", TestJwtIssuer.ServicesReadScope },
+        { "GET", "/api/v1/catalogs/additional-data-profiles", TestJwtIssuer.ServicesReadScope },
         { "GET", "/api/v1/suite-tenants", TestJwtIssuer.TenantsReadScope },
         { "GET", "/api/v1/suite-tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c19", TestJwtIssuer.TenantsReadScope },
     };

@@ -10,6 +10,8 @@ namespace Mdm.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqlServerUnitOfWork(MdmDbContext dbContext) : IUnitOfWork
 {
+    private const string ServiceHistoryKey = "PK_ServiceHistory";
+
     public async Task SaveChangesAsync(CancellationToken ct)
     {
         try
@@ -22,6 +24,12 @@ public sealed class SqlServerUnitOfWork(MdmDbContext dbContext) : IUnitOfWork
         }
         catch (DbUpdateException ex) when (SqlServerErrors.TryGetUniqueViolation(ex, out var constraint))
         {
+            // Dos escrituras desde la misma versión numeran igual su historial: si este se inserta antes de comprobar la versión, el choque es el mismo.
+            if (constraint == ServiceHistoryKey)
+            {
+                throw new ConcurrencyConflictException("Otra escritura ya ocupó esa versión del historial.", ex);
+            }
+
             throw new DuplicateKeyConflictException(constraint, ex);
         }
     }

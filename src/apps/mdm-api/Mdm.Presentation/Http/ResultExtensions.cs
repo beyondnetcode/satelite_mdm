@@ -49,6 +49,6 @@ public static class ResultExtensions
             throw new InvalidOperationException("Un resultado exitoso no tiene Problem Details.");
         }
 
-        return Problems.FromError(http, result.Error);
+        return Problems.FromError(http, result.Error, result.Details.Count > 0 ? result.Details : null);
     }
 }

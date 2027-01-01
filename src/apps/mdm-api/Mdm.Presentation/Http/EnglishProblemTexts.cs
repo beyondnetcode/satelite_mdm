@@ -11,6 +11,7 @@ using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
 using Mdm.Domain.ServiceCategories;
+using Mdm.Domain.Services;
 using Mdm.Domain.Units;
 
 namespace Mdm.Presentation.Http;
@@ -27,6 +28,7 @@ internal static class EnglishProblemTexts
     private static readonly FrozenDictionary<string, ProblemText> Texts =
         Common().Concat(Parties()).Concat(PartyRules()).Concat(Addresses()).Concat(Places()).Concat(Imports())
             .Concat(Successions()).Concat(Locations()).Concat(ExternalSystems()).Concat(Currencies()).Concat(Units()).Concat(ServiceCategories())
+            .Concat(Services()).Concat(ServiceParts())
             .ToFrozenDictionary(t => t.Error, t => new ProblemText(t.Title, t.Detail), StringComparer.Ordinal);
 
     public static bool Contains(string error) => Texts.ContainsKey(error);
@@ -219,6 +221,51 @@ internal static class EnglishProblemTexts
         (ServiceCategoryErrors.CodeNotUnique, CodeInUse, "Another category, even a deactivated one, uses that code."),
         (ServiceCategoryErrors.AlreadyActive, "The category is already active", "The category is not deactivated."),
         (ServiceCategoryErrors.AlreadyInactive, "The category is already deactivated", "The category is already in the deactivated state."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] Services() =>
+    [
+        (ServiceErrors.NotFound, NotFoundTitle, "The service, or the usage or tax treatment of it you indicated, does not exist."),
+        (ServiceErrors.ApproverRequired, "You do not have permission", "The service has already been activated once: this change is made by someone who can approve."),
+        (ServiceErrors.SelfApproval, "Another person decides the activation", "Whoever registered the service or requested its activation can neither approve nor reject it."),
+        (ServiceErrors.CodeInvalid, "The service code is not valid", "It has 2 to 20 letters, digits or hyphens and does not start with a hyphen."),
+        (ServiceErrors.CategoryUnknown, "The category does not exist", "No service category has that code."),
+        (ServiceErrors.UnitUnknown, "The unit of measure does not exist", "No unit of measure has that code."),
+        (ServiceErrors.ProfileUnknown, "The additional data profile does not exist", "No profile has that code."),
+        (ServiceErrors.CodeNotUnique, CodeInUse, "Another service, even a discarded one, uses that code; codes are not reused."),
+        (ServiceErrors.CategoryInactive, "The category is deactivated", "Choose an active category."),
+        (ServiceErrors.UnitInactive, "The unit of measure is deactivated", "Choose an active unit."),
+        (ServiceErrors.ProfileInactive, "The profile is deactivated", "Choose an active profile or none."),
+        (ServiceErrors.UnitLocked, "The unit of measure can no longer change", "The service has already been activated once. Register another one with the new unit."),
+        (ServiceErrors.ValidFromLocked, "The start of the validity can no longer change", "The service has already been activated once."),
+        (ServiceErrors.NotDraft, "The service is not a draft", "The operation only applies to a draft."),
+        (ServiceErrors.NotActive, "The service is not active", "The operation requires an active service."),
+        (ServiceErrors.NotBlocked, "The service is not blocked", "Only a blocked service can be unblocked."),
+        (ServiceErrors.Discontinued, "The service is discontinued", "A discontinued service is read-only."),
+        (ServiceErrors.Discarded, "The service is discarded", "A discarded service is read-only."),
+        (ServiceErrors.ActivationPending, "The service has a pending activation request", "Withdraw the request to edit the draft."),
+        (ServiceErrors.ActivationNotRequested, "There is no activation request", "Request the activation of the draft first."),
+        (ServiceErrors.RequirementsUnmet, "The service does not meet the activation requirements", "Check the requirements in unmetRequirements."),
+    ];
+
+    private static (string Error, string Title, string Detail)[] ServiceParts() =>
+    [
+        (ServiceErrors.SupplierRoleOnlyPurchase, "The supplier role only applies to purchases", "Remove requiredSupplierRoleTypeCode from the sale usage."),
+        (ServiceErrors.SupplierRoleUnknown, "The role type does not exist", "That role type is not in the partner catalogue."),
+        (ServiceErrors.CountryUnsupported, "The country has no tax catalogue", "There are no tax affectation types for that country yet."),
+        (ServiceErrors.AffectationUnknown, "The tax affectation type does not exist", "No tax affectation type of that country has that code."),
+        (ServiceErrors.DetractionUnknown, "The detraction code does not exist", "No detraction code of that country matches."),
+        (ServiceErrors.UsageDuplicate, "The service already has that usage", "A service has at most one sale usage and one purchase usage."),
+        (ServiceErrors.UsageLastOne, "It is the only usage of the service", "A service always keeps at least one usage."),
+        (ServiceErrors.UsageWasActivated, "The usage has already been active", "It cannot be removed: block it."),
+        (ServiceErrors.UsageAlreadyBlocked, "The usage is already blocked", "The usage is already in the blocked state."),
+        (ServiceErrors.UsageNotBlocked, "The usage is not blocked", "The usage is already open."),
+        (ServiceErrors.SupplierRoleInactive, "The role type is inactive", "Choose an active role type."),
+        (ServiceErrors.AffectationInactive, "The tax affectation type is deactivated", "Choose an active one."),
+        (ServiceErrors.DetractionInactive, "The detraction code is deactivated", "Choose an active one or none."),
+        (ServiceErrors.TreatmentOverlap, "There is already a tax treatment on those dates", "End the one of that country first or choose other dates."),
+        (ServiceErrors.TreatmentAlreadyEnded, "The tax treatment has already ended", "Its validity is over."),
+        (ServiceErrors.TreatmentLastCurrent, "It is the only current tax treatment of the usage", "Add the one that replaces it first, or block the usage."),
     ];
 
     private static (string Error, string Title, string Detail)[] Currencies() =>

@@ -17,7 +17,7 @@ public readonly record struct CountryCall(string CountryCode, HttpContext Http, 
 
 /// <summary>
 /// Datos de referencia multipaís bajo <c>/api/v1</c> (D-068): CO-01 y CO-03 de API-MDM-003 (países, como lugares), RS-01 a
-/// RS-04 de API-MDM-006 (configuración regional y monedas, D-070; las monedas se escriben en <see cref="CurrencyEndpoints"/>) y SC-02 de API-MDM-004 (las demás de unidades, en <see cref="UnitOfMeasureEndpoints"/>; las de categorías, en <see cref="ServiceCategoryEndpoints"/>). Son de la plataforma (D-069): los lee cualquier tenant con su scope y solo los cambia el tenant interno.
+/// RS-04 de API-MDM-006 (configuración regional y monedas, D-070; las monedas se escriben en <see cref="CurrencyEndpoints"/>) y SC-02 de API-MDM-004 (las demás de unidades, en <see cref="UnitOfMeasureEndpoints"/>; las de categorías, en <see cref="ServiceCategoryEndpoints"/>; las de códigos tributarios y perfiles, en <see cref="TaxCatalogEndpoints"/>). Son de la plataforma (D-069): los lee cualquier tenant con su scope y solo los cambia el tenant interno.
 /// </summary>
 public static class ReferenceEndpoints
 {
@@ -44,6 +44,7 @@ public static class ReferenceEndpoints
         app.MapCurrencyWrites();
         app.MapUnitOfMeasure();
         app.MapServiceCategory();
+        app.MapTaxCatalogs();
         return app;
     }
 

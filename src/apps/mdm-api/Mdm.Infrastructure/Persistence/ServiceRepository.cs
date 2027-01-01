@@ -1,0 +1,94 @@
+using Mdm.Application.Common.Exceptions;
+using Mdm.Domain.Services;
+using Mdm.Infrastructure.Persistence.Records;
+using Microsoft.EntityFrameworkCore;
+
+namespace Mdm.Infrastructure.Persistence;
+
+/// <summary>
+/// Repositorio del agregado Service. Lee rastreado, escribe por diferencias, añade al historial lo que pasó y confirma con la unidad de trabajo del
+/// alcance. El tenant lo aplica el filtro global: el servicio de otro no existe aquí.
+/// </summary>
+internal sealed class ServiceRepository(MdmDbContext dbContext) : IServiceRepository
+{
+    public async Task<Service?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var record = await FindAsync(id, cancellationToken).ConfigureAwait(false);
+        return record is null ? null : ServiceRecordMapper.ToService(record);
+    }
+
+    public async Task<ServiceCatalogs> GetCatalogsAsync(CancellationToken cancellationToken = default) => new()
+    {
+        Categories = await dbContext.ServiceCategories.AsNoTracking()
+            .ToDictionaryAsync(c => c.Code, c => c.IsActive, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false),
+        Units = await dbContext.UnitsOfMeasure.AsNoTracking()
+            .ToDictionaryAsync(u => u.Code, u => u.IsActive, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false),
+        Profiles = await dbContext.AdditionalDataProfiles.AsNoTracking()
+            .ToDictionaryAsync(p => p.Code, p => p.IsActive, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false),
+        RoleTypes = await dbContext.PartyRoleTypes.AsNoTracking()
+            .ToDictionaryAsync(r => r.Code, r => r.IsActive, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false),
+        Affectations = await CodesAsync(dbContext.TaxAffectationTypes, cancellationToken).ConfigureAwait(false),
+        Detractions = await CodesAsync(dbContext.DetractionCodes, cancellationToken).ConfigureAwait(false),
+    };
+
+    public Task<bool> CodeExistsAsync(ServiceCode code, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(code);
+        var value = code.GetValue();
+        return dbContext.Services.AsNoTracking().AnyAsync(s => s.Code == value, cancellationToken);
+    }
+
+    public Task AddAsync(Service service, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        cancellationToken.ThrowIfCancellationRequested();
+        // El tenant forma parte de las claves foráneas de sus partes: se fija antes de que EF empiece a rastrear la fila.
+        var record = new ServiceRecord { Id = service.ServiceId, TenantId = dbContext.CurrentTenantId };
+        ServiceRecordMapper.Apply(service, record);
+        dbContext.Services.Add(record);
+        Append(service, record);
+        return Task.CompletedTask;
+    }
+
+    public async Task UpdateAsync(Service service, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        var record = await FindAsync(service.ServiceId, cancellationToken).ConfigureAwait(false)
+            ?? throw new ConcurrencyConflictException("El servicio ya no existe en el maestro.");
+        DeleteRemovedParts(service, record);
+        ServiceRecordMapper.Apply(service, record);
+        dbContext.Entry(record).Property(s => s.Version).OriginalValue = service.PersistedVersion;
+        Append(service, record);
+    }
+
+    /// <summary>Lo que el agregado ya no tiene. Las claves foráneas no borran en cascada: cada fila se borra aquí, los tratamientos antes que su uso.</summary>
+    private void DeleteRemovedParts(Service service, ServiceRecord record)
+    {
+        var kept = service.Usages.ToDictionary(u => (byte)u.Kind.Id);
+        var usages = record.Usages.Where(u => !kept.ContainsKey(u.KindId)).ToList();
+        var treatments = record.Usages.SelectMany(u => u.TaxTreatments)
+            .Where(t => kept.GetValueOrDefault(t.KindId)?.FindTreatment(t.Id) is null).ToList();
+        dbContext.ServiceTaxTreatments.RemoveRange(treatments);
+        dbContext.ServiceUsages.RemoveRange(usages);
+    }
+
+    private void Append(Service service, ServiceRecord record) =>
+        dbContext.ServiceHistory.AddRange(service.Events.Select(e => ServiceRecordMapper.ToHistory(e, record)));
+
+    private static async Task<Dictionary<string, TaxCode>> CodesAsync<T>(IQueryable<T> catalog, CancellationToken ct)
+        where T : TaxCatalogRecord =>
+        await catalog.AsNoTracking()
+            .ToDictionaryAsync(c => c.Code, c => new TaxCode(c.CountryCode, c.IsActive), StringComparer.Ordinal, ct)
+            .ConfigureAwait(false);
+
+    private async Task<ServiceRecord?> FindAsync(Guid id, CancellationToken ct) =>
+        dbContext.Services.Local.FirstOrDefault(s => s.Id == id)
+        ?? await ServiceQueries.WithParts(dbContext.Services).FirstOrDefaultAsync(s => s.Id == id, ct).ConfigureAwait(false);
+}
+
+internal static class ServiceQueries
+{
+    /// <summary>El servicio con sus usos y tratamientos, una consulta por colección para no multiplicar filas.</summary>
+    public static IQueryable<ServiceRecord> WithParts(IQueryable<ServiceRecord> services) =>
+        services.Include(s => s.Usages).ThenInclude(u => u.TaxTreatments).AsSplitQuery();
+}

@@ -28,4 +28,13 @@ internal sealed class FakeReferenceReadStore : IReferenceReadStore
         Task.FromResult<IReadOnlyList<ServiceCategoryDto>>([]);
 
     public Task<ServiceCategoryDto?> GetServiceCategoryAsync(string code, CancellationToken ct) => Task.FromResult<ServiceCategoryDto?>(null);
+
+    public Task<IReadOnlyList<TaxAffectationTypeDto>> ListTaxAffectationTypesAsync(CountryCatalogFilter filter, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<TaxAffectationTypeDto>>([]);
+
+    public Task<IReadOnlyList<DetractionCodeDto>> ListDetractionCodesAsync(CountryCatalogFilter filter, DateOnly today, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<DetractionCodeDto>>([]);
+
+    public Task<IReadOnlyList<AdditionalDataProfileDto>> ListAdditionalDataProfilesAsync(bool includeInactive, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<AdditionalDataProfileDto>>([]);
 }

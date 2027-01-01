@@ -6,7 +6,9 @@ using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Parties;
+using Mdm.Domain.Services;
 using Mdm.Domain.Test.Parties;
+using Mdm.Domain.Test.Services;
 
 namespace Mdm.Domain.Test.Arquitectura;
 
@@ -29,13 +31,14 @@ public sealed class TransicionesTest
     [Fact]
     public void Toda_raiz_con_estado_declara_una_fila_por_cada_uno()
     {
-        Roots.Select(r => r.Name).Should().BeEquivalentTo("Party", "Location", "Succession", "GeoImport", "ExternalSystem", "Currency", "UnitOfMeasure", "ServiceCategory");
+        Roots.Select(r => r.Name).Should().BeEquivalentTo("Party", "Location", "Succession", "GeoImport", "ExternalSystem", "Currency", "UnitOfMeasure", "ServiceCategory", "Service");
         foreach (var root in Roots)
         {
             TableOf(root).Keys.Should().Contain(ValuesOf(StatusOf(root)!), root.Name);
         }
 
         TableOf(typeof(Party)).Keys.Should().Contain(ValuesOf(typeof(PartyRoleStatus)));
+        TableOf(typeof(Service)).Keys.Should().Contain(ValuesOf(typeof(UsageStatus)));
     }
 
     [Fact]
@@ -78,6 +81,25 @@ public sealed class TransicionesTest
         ErrorOf(At().ActivateRole(role.Id, PartyMother.Operation())).Should().Be(activate);
         ErrorOf(At().SuspendRole(role.Id, PartyMother.Operation())).Should().Be(suspend);
         ErrorOf(At().TerminateRole(role.Id, PartyMother.Today, PartyMother.Operation())).Should().Be(terminate);
+    }
+
+    [Theory]
+    [InlineData("Draft", null, ServiceErrors.NotActive, ServiceErrors.NotBlocked, ServiceErrors.NotActive)]
+    [InlineData("Active", ServiceErrors.NotDraft, null, ServiceErrors.NotBlocked, null)]
+    [InlineData("Blocked", ServiceErrors.NotDraft, ServiceErrors.NotActive, null, null)]
+    [InlineData("Discontinued", ServiceErrors.Discontinued, ServiceErrors.Discontinued, ServiceErrors.Discontinued, ServiceErrors.Discontinued)]
+    [InlineData("Discarded", ServiceErrors.Discarded, ServiceErrors.Discarded, ServiceErrors.Discarded, ServiceErrors.Discarded)]
+#pragma warning disable S107 // El estado y lo que responde a cada verbo.
+    public void Un_servicio_solo_cambia_como_dice_su_tabla(string from, string? discard, string? block, string? unblock, string? discontinue)
+#pragma warning restore S107
+    {
+        Service At() => ServiceMother.In(Named<ServiceStatus>(from));
+        var operation = ServiceMother.By("bruno");
+
+        ErrorOf(At().Discard(null, operation)).Should().Be(discard);
+        ErrorOf(At().Block(null, operation)).Should().Be(block);
+        ErrorOf(At().Unblock(null, operation)).Should().Be(unblock);
+        ErrorOf(At().Discontinue("Ya no se presta", operation)).Should().Be(discontinue);
     }
 
     [Theory]

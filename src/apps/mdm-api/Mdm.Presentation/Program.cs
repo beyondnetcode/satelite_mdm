@@ -6,6 +6,7 @@ using Mdm.Presentation.Endpoints.ExternalSystems;
 using Mdm.Presentation.Endpoints.Locations;
 using Mdm.Presentation.Endpoints.Parties;
 using Mdm.Presentation.Endpoints.Reference;
+using Mdm.Presentation.Endpoints.Services;
 using Mdm.Presentation.Endpoints.StateEvents;
 using Mdm.Presentation.Endpoints.SuiteTenants;
 using Mdm.Presentation.Http;
@@ -37,6 +38,7 @@ app.MapPostalZoneEndpoints();
 app.MapPartyEndpoints();
 app.MapLocationEndpoints();
 app.MapExternalSystemEndpoints();
+app.MapServiceEndpoints();
 app.MapSuiteTenantEndpoints();
 app.MapEventRepublicationEndpoints();
 

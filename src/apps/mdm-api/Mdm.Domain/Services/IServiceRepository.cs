@@ -1,0 +1,18 @@
+namespace Mdm.Domain.Services;
+
+/// <summary>Puerto de persistencia del servicio. Solo ve los del tenant de la petición (ADR-0010).</summary>
+public interface IServiceRepository
+{
+    Task<Service?> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<ServiceCatalogs> GetCatalogsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>¿Algún servicio del tenant, en cualquier estado, usa ese código?</summary>
+    Task<bool> CodeExistsAsync(ServiceCode code, CancellationToken cancellationToken = default);
+
+    /// <summary>Guarda el servicio y los eventos de su alta.</summary>
+    Task AddAsync(Service service, CancellationToken cancellationToken = default);
+
+    /// <summary>Guarda con concurrencia optimista sobre <see cref="Service.PersistedVersion"/>, y añade al historial lo que pasó.</summary>
+    Task UpdateAsync(Service service, CancellationToken cancellationToken = default);
+}

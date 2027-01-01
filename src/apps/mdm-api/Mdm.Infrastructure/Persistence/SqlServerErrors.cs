@@ -26,6 +26,7 @@ internal static partial class SqlServerErrors
         DuplicateKeyConflictException.CurrencyNumericCode,
         DuplicateKeyConflictException.UnitOfMeasureCode,
         DuplicateKeyConflictException.ServiceCategoryCode,
+        DuplicateKeyConflictException.ServiceCode,
         DuplicateKeyConflictException.PartyCode,
         DuplicateKeyConflictException.PartyIdentifier,
         DuplicateKeyConflictException.LocationCode,

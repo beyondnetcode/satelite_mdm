@@ -358,7 +358,7 @@ export function unblockService(context: ServiceContext, serviceId: string, reque
   });
 }
 
-/** S-12: descontinúa un `Active` o `Blocked` (terminal); `validTo` a hoy si estaba abierto o era posterior. */
+/** S-12: descontinúa un `Active` o `Blocked` (terminal); `validTo` a hoy, o a `validFrom` si aún no empezó, salvo que acabara antes. */
 export function discontinueService(context: ServiceContext, serviceId: string, request: RequiredReasonRequest, ifMatch: number): WriteResult {
   let reason = '';
   return writeService(context, serviceId, ifMatch, {
@@ -370,7 +370,8 @@ export function discontinueService(context: ServiceContext, serviceId: string, r
       if (service.status !== 'Active' && service.status !== 'Blocked') conflict('service.not_active');
       const today = context.clock.today();
       service.status = 'Discontinued';
-      if (service.validTo === null || service.validTo > today) service.validTo = today;
+      const last = service.validFrom !== null && service.validFrom > today ? service.validFrom : today;
+      if (service.validTo === null || service.validTo > last) service.validTo = last;
       return { value: undefined, events: [event('ServiceDiscontinued', { reason })] };
     },
   });
