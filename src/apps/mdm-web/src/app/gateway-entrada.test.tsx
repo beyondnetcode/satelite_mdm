@@ -1,5 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * MDM detrás del gateway de la suite (PI-SSM-SSO-001 H4, PT 1.9b): con `VITE_MDM_SESSION=gateway` no hay acceso de prueba; sin
@@ -27,6 +27,11 @@ const OPEN_SESSION = {
   startedAt: new Date(Date.now() - 60_000).toISOString(),
   expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
 };
+
+// La primera carga compila el módulo y todo lo que importa. Con la máquina cargada tarda más que el plazo de una prueba: se hace antes, con el suyo.
+beforeAll(async () => {
+  await import('./App.tsx');
+}, 120_000);
 
 afterEach(() => {
   vi.unstubAllEnvs();
