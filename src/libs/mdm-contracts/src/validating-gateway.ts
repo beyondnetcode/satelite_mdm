@@ -232,7 +232,7 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     endRelationship: (relationshipId, request, ifMatch) => checked('R-04', written, base.endRelationship(relationshipId, request, ifMatch)),
     listExternalReferences: (query, options) => checked('X-01', parseExternalReferencePage, base.listExternalReferences(query, options)),
     linkExternalReference: (request) => checked('X-02', created, base.linkExternalReference(request)),
-    unlinkExternalReference: (externalReferenceId, ifMatch) => checked('X-04', written, base.unlinkExternalReference(externalReferenceId, ifMatch)),
+    unlinkExternalReference: (externalReferenceId, request, ifMatch) => checked('X-04', written, base.unlinkExternalReference(externalReferenceId, request, ifMatch)),
     listIdentifierSchemes: (filter, options) => checked('C-01', catalogOf(parseIdentifierScheme), base.listIdentifierSchemes(filter, options)),
     listRoleTypes: (filter, options) => checked('C-02', catalogOf(parsePartyRoleType), base.listRoleTypes(filter, options)),
     getRoleType: (code, options) => checked('C-32', parsePartyRoleType, base.getRoleType(code, options)),

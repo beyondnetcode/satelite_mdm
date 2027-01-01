@@ -1,8 +1,16 @@
-import { isTerminalPartyStatus, type CreatedResponse, type EndValidityRequest, type LinkExternalReferenceRequest, type StartRelationshipRequest, type WriteResult } from '@mdm/contracts';
+import {
+  isTerminalPartyStatus,
+  type CreatedResponse,
+  type EndValidityRequest,
+  type LinkExternalReferenceRequest,
+  type ReasonRequest,
+  type StartRelationshipRequest,
+  type WriteResult,
+} from '@mdm/contracts';
 import { overlaps } from './clock.ts';
 import { checkReason, found, optionalDate, requireDate, requireOrderedValidity, requireText, type MockContext } from './context.ts';
 import { checkExternalReferenceKey } from './external-system-writes.ts';
-import { conflict, preconditionFailed, roleRuleBroken, unprocessable } from './errors.ts';
+import { conflict, invalid, preconditionFailed, roleRuleBroken, unprocessable } from './errors.ts';
 import { isRoleCurrent } from './views.ts';
 import type { ExternalReferenceRecord, PartyRecord, RelationshipRecord } from './store.ts';
 
@@ -110,6 +118,17 @@ export function endRelationship(context: MockContext, relationshipId: string, re
   return touch(relationship, context);
 }
 
+/** Lo que se vincula por X-02; un servicio, por S-23. */
+const PARTY_OBJECTS: ReadonlySet<unknown> = new Set(['PARTY', 'ESTABLISHMENT', 'PARTY_ROLE']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMPTY_ID = '00000000-0000-0000-0000-000000000000';
+
+/** `400` del objeto, después de la clave y con los códigos de `ExternalReference.CheckForm`. El cuerpo llega de fuera: el tipo no lo garantiza. */
+function checkTargetShape({ mdmObjectType, mdmObjectId }: { readonly mdmObjectType: unknown; readonly mdmObjectId: unknown }): void {
+  if (!PARTY_OBJECTS.has(mdmObjectType)) invalid('mdmObjectType', 'validation.mdm_object_type_invalid');
+  if (typeof mdmObjectId !== 'string' || !UUID.test(mdmObjectId) || mdmObjectId === EMPTY_ID) invalid('mdmObjectId', 'validation.id_required');
+}
+
 /** El dueño del objeto que se vincula: la Party, o la del establecimiento o el rol (D-074). */
 function targetOf(context: MockContext, request: LinkExternalReferenceRequest): { readonly party: PartyRecord; readonly closed: boolean } {
   for (const party of context.store.parties.values()) {
@@ -143,6 +162,7 @@ export function linkExternalReference(context: MockContext, request: LinkExterna
   const rawInstance = request.systemInstance === null || request.systemInstance.trim() === '' ? null : requireText('systemInstance', request.systemInstance, 50, 'system_instance');
   const externalObjectType = requireText('externalObjectType', request.externalObjectType, 50, 'external_object_type');
   const externalKey = requireText('externalKey', request.externalKey, 100, 'external_key');
+  checkTargetShape(request);
   // 0.6.0 (G-564): sistema, instancia y tipo contra el catálogo, antes de buscar el objeto (§3.7, orden de X-02).
   const systemInstance = checkExternalReferenceKey(context, { systemCode, systemInstance: rawInstance }, { code: externalObjectType, target: request.mdmObjectType });
   const target = targetOf(context, request);
@@ -170,7 +190,8 @@ export function linkExternalReference(context: MockContext, request: LinkExterna
 }
 
 /** X-04: desvincula (terminal, borrado lógico). */
-export function unlinkExternalReference(context: MockContext, externalReferenceId: string, ifMatch: number): WriteResult {
+export function unlinkExternalReference(context: MockContext, externalReferenceId: string, request: ReasonRequest, ifMatch: number): WriteResult {
+  checkReason(request.reason);
   const reference = found(context.store.externalReferences.get(externalReferenceId));
   if (reference.version !== ifMatch) preconditionFailed();
   if (reference.syncStatus === 'Unlinked') conflict('external_reference.already_unlinked');

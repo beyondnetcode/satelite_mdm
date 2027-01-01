@@ -696,12 +696,27 @@ describe('relaciones (INV-PTY-12) y referencias externas (INV-PTY-13)', () => {
     });
   });
 
+  it('X-02 y X-04 rechazan la forma antes de mirar nada más, como mdm-api', async () => {
+    const api = gateway();
+    // La clave está ocupada y el sistema existe: aun así, primero la forma del objeto.
+    const link = { systemCode: 'ERP', systemInstance: 'PROD', externalObjectType: 'COMPANY', externalKey: '1000', mdmObjectType: 'PARTY' as const, mdmObjectId: ORG_PARTY_ID };
+    // Aserción justificada: un cliente puede enviar lo que el tipo no admite.
+    const service = { ...link, mdmObjectType: 'SERVICE' } as unknown as typeof link;
+    await expect(api.linkExternalReference(service)).rejects.toMatchObject({ problem: { status: 400, errors: { mdmObjectType: ['validation.mdm_object_type_invalid'] } } });
+    for (const mdmObjectId of ['', 'x', '00000000-0000-0000-0000-000000000000']) {
+      await expect(api.linkExternalReference({ ...link, mdmObjectId })).rejects.toMatchObject({ problem: { status: 400, errors: { mdmObjectId: ['validation.id_required'] } } });
+    }
+    await expect(api.unlinkExternalReference('00000000-0000-4000-8000-000000000000', { reason: 'x'.repeat(501) }, 1)).rejects.toMatchObject({
+      problem: { status: 400, errors: { reason: ['validation.reason_too_long'] } },
+    });
+  });
+
   it('la clave externa apunta a un solo objeto, aunque esté desvinculada', async () => {
     const api = gateway();
     const existing = (await api.listExternalReferences({ partyId: ORG_PARTY_ID, mdmObject: null, externalKey: null, syncStatus: null, page: 1, pageSize: 20 })).items[0];
     if (existing === undefined) throw new Error('ORG tiene su clave del ERP');
-    const unlinked = await api.unlinkExternalReference(existing.id, existing.version);
-    await expectProblem(api.unlinkExternalReference(existing.id, unlinked.version), 409, 'external_reference.already_unlinked');
+    const unlinked = await api.unlinkExternalReference(existing.id, { reason: null }, existing.version);
+    await expectProblem(api.unlinkExternalReference(existing.id, { reason: null }, unlinked.version), 409, 'external_reference.already_unlinked');
     const acme = await partyByCode(api, 'ACME');
     const request = { systemCode: 'ERP', systemInstance: 'PROD', externalObjectType: 'COMPANY', externalKey: '1000', mdmObjectType: 'PARTY' as const, mdmObjectId: acme.id };
     await expectProblem(api.linkExternalReference(request), 409, 'external_reference.key_duplicate');

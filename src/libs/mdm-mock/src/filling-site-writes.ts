@@ -161,6 +161,9 @@ function isRadius(radius: unknown): boolean {
   return radius === null || (isNumber(radius) && Number.isInteger(radius) && radius >= GEOFENCE_RADIUS_MIN && radius <= GEOFENCE_RADIUS_MAX);
 }
 
+/** Los que caben en una petición (contrato). */
+const MAX_DANGEROUS_GOODS_CODES = 100;
+
 /**
  * Forma de los IMO admitidos (`400`): ausente es la lista vacía; cada elemento, un texto. Recortados, sin repetir y por
  * código (§5.10). Que existan y estén activos lo decide `checkDangerousGoods` (`422`).
@@ -169,7 +172,7 @@ function dangerousGoodsCodesOf(codes: FillingSiteInput['acceptedDangerousGoodsCo
   if (codes === undefined) return [];
   // Aserción justificada: el cuerpo llega de fuera; el tipo no garantiza que sea una lista de textos.
   const raw = codes as unknown;
-  if (!Array.isArray(raw) || raw.some((code) => typeof code !== 'string' || code.trim() === '')) return invalid('acceptedDangerousGoodsCodes', 'validation.accepted_dangerous_goods_codes_invalid');
+  if (!Array.isArray(raw) || raw.length > MAX_DANGEROUS_GOODS_CODES || raw.some((code) => typeof code !== 'string' || code.trim() === '')) return invalid('acceptedDangerousGoodsCodes', 'validation.accepted_dangerous_goods_codes_invalid');
   return [...new Set(raw.map((code: string) => code.trim()))].toSorted((a, b) => a.localeCompare(b));
 }
 
@@ -190,9 +193,10 @@ function checkSiteShape(input: FillingSiteInput, today: string): CheckedSite {
     maxSimultaneousContainers: optionalCapacity(input.maxSimultaneousContainers),
     acceptsReefer: input.acceptsReefer,
     acceptsDangerousGoods: input.acceptsDangerousGoods,
-    acceptedDangerousGoodsCodes: dangerousGoodsCodesOf(input.acceptedDangerousGoodsCodes),
     scheduleNotes: optionalText('scheduleNotes', input.scheduleNotes, FILLING_SITE_SCHEDULE_NOTES_MAX, 'schedule_notes'),
     observations: optionalText('observations', input.observations, FILLING_SITE_OBSERVATIONS_MAX, 'observations'),
+    // El último, como en `mdm-api`: los demás campos dicen antes su error.
+    acceptedDangerousGoodsCodes: dangerousGoodsCodesOf(input.acceptedDangerousGoodsCodes),
   };
 }
 
