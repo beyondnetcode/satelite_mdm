@@ -25,6 +25,15 @@ public sealed record GeoPoint(decimal Latitude, decimal Longitude)
 
     public required DateTimeOffset CapturedAt { get; init; }
 
+    /// <summary>
+    /// ¿Es el mismo punto geocodificado que <paramref name="saved"/>, devuelto sin volver a tomarlo? La base guarda milisegundos: quien
+    /// repite la hora que envió, con más decimales, repite el punto.
+    /// </summary>
+    internal bool Repeats(GeoPoint? saved) =>
+        saved is not null && Source == GeoPointSource.Geocoded
+        && (Latitude, Longitude, SourceCode) == (saved.Latitude, saved.Longitude, saved.SourceCode)
+        && CapturedAt < saved.CapturedAt.AddMilliseconds(1);
+
     public static bool IsLatitude(decimal value) => Math.Abs(value) <= MaxLatitude;
 
     public static bool IsLongitude(decimal value) => Math.Abs(value) <= MaxLongitude;
@@ -96,6 +105,16 @@ public sealed record LocationData(string Name, string TypeCode, string CountryCo
         PostalCode = Lines.PostalCode,
         Reference = Lines.Reference,
     };
+
+    /// <summary>Lo que influye en un punto geocodificado: ni la segunda línea ni la referencia salen hacia el proveedor (ADR-MDM-004 D6).</summary>
+    private PostalAddress? GeocodedAddress => Address is { } address ? address with { Line2 = null, Reference = null } : null;
+
+    /// <summary>
+    /// Sin el punto geocodificado de <paramref name="saved"/> si la dirección ya no es la suya (G-766). Uno nuevo se respeta, y también el
+    /// que no salió de la dirección. Sin dirección no hay con qué compararlo.
+    /// </summary>
+    internal LocationData WithoutOutdatedPoint(LocationData saved) =>
+        GeocodedAddress is { } address && address != saved.GeocodedAddress && Point?.Repeats(saved.Point) == true ? this with { Point = null } : this;
 
     /// <summary>Hace falta al menos uno de los tres: territorio, dirección o punto.</summary>
     internal bool HasPosition => GeoPlaceId is not null || Lines is not null || Point is not null;

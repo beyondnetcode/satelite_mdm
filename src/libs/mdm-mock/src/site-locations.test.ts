@@ -78,6 +78,19 @@ describe('Ubicaciones del simulador, con las reglas de mdm-api (API-MDM-007)', (
     await expectCode(register({ code: 'B', point: { ...point, sourceCode: 'OTRA' } }), 'location.point_source_not_storable');
   });
 
+  it('al cambiar la dirección quita el punto geocodificado para la anterior (G-766)', async () => {
+    const { gateway, register, siteOf } = setup();
+    const lines = { line1: 'Av. Argentina 100', line2: null, localityText: null, administrativeAreaText: null, postalCode: null, reference: null };
+    const { geoPlaceId } = await gateway.getSiteLocation(siteOf('ALM-LURIN').id);
+    const body = { ...INPUT, geoPlaceId, address: lines, point: { latitude: -12.05, longitude: -77.04, elevationMeters: null, precision: 'Address', source: 'Geocoded', sourceCode: 'SIMULADOR', capturedAt: '2026-01-01T00:00:00Z' } } as const;
+    const { id } = await register(body);
+
+    await gateway.changeSiteLocation(id, { ...body, address: { ...lines, reference: 'Puerta 3' } }, 1);
+    await expect(gateway.getSiteLocation(id)).resolves.toMatchObject({ point: { source: 'Geocoded' } });
+    await gateway.changeSiteLocation(id, { ...body, address: { ...lines, line1: 'Av. Argentina 200' } }, 2);
+    await expect(gateway.getSiteLocation(id)).resolves.toMatchObject({ point: null });
+  });
+
   it('un identificador vigente no vale para dos ubicaciones; terminado, sí', async () => {
     const { gateway, siteOf, register } = setup();
     const { id } = await register();

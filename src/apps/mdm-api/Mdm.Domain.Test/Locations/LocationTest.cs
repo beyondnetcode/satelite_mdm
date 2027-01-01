@@ -24,6 +24,12 @@ public sealed class LocationTest
         CapturedAt = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero),
     };
 
+    private static readonly GeoPoint Geocoded = Gate with { Source = GeoPointSource.Geocoded, SourceCode = "GEO" };
+
+    private static LocationOperation Storable => Operation() with { Catalogs = Catalogs with { StorableSources = new HashSet<string> { "GEO" } } };
+
+    private static Location Geolocated(GeoPoint point) => Location.Register(Code.Create("X"), Warehouse with { Point = point }, Storable).Value;
+
     private static LocationData Warehouse => new("Almacén Callao", "WAREHOUSE", "PE")
     {
         GeoPlaceId = Place,
@@ -62,6 +68,56 @@ public sealed class LocationTest
         var location = Location.Register(Code.Create("X"), Warehouse with { Point = geocoded }, storable).Value;
         location.Change(Warehouse with { Name = "Otro", Point = geocoded }, Operation()).IsSuccess.Should().BeTrue("el punto ya guardado no se vuelve a mirar");
         location.Data.Point!.SourceCode.Should().Be("GEO");
+    }
+
+    [Theory]
+    [InlineData("Av. Argentina 200", null)]
+    [InlineData("Av. Argentina 100", "07001")]
+    public void El_punto_geocodificado_se_quita_si_cambia_la_direccion_que_lo_situo(string line1, string? postalCode)
+    {
+        var location = Geolocated(Geocoded);
+        var lines = new AddressLines(line1) { PostalCode = postalCode };
+
+        // La hora repetida con más decimales de los que guarda la base sigue siendo la misma.
+        var repeated = Geocoded with { CapturedAt = Geocoded.CapturedAt.AddTicks(4_000) };
+        location.Change(Warehouse with { Lines = lines, Point = repeated }, Storable).IsSuccess.Should().BeTrue();
+
+        location.Data.Point.Should().BeNull();
+    }
+
+    [Fact]
+    public void La_segunda_linea_y_la_referencia_no_quitan_el_punto_geocodificado()
+    {
+        var location = Geolocated(Geocoded);
+        var lines = new AddressLines("Av. Argentina 100") { Line2 = "Oficina 3", Reference = "Puerta 3" };
+
+        location.Change(Warehouse with { Lines = lines, Point = Geocoded }, Storable).IsSuccess.Should().BeTrue();
+
+        location.Data.Point.Should().Be(Geocoded);
+    }
+
+    [Fact]
+    public void Al_cambiar_el_lugar_tambien_se_quita_el_punto_geocodificado()
+    {
+        var location = Geolocated(Geocoded);
+
+        location.Change(Warehouse with { GeoPlaceId = Guid.NewGuid(), Point = Geocoded }, Storable).IsSuccess.Should().BeTrue();
+
+        location.Data.Point.Should().BeNull();
+    }
+
+    [Fact]
+    public void Al_cambiar_la_direccion_se_respeta_un_punto_nuevo_y_el_que_no_salio_de_ella()
+    {
+        var moved = Warehouse with { Lines = new AddressLines("Av. Argentina 200") };
+        var again = Geocoded with { CapturedAt = Geocoded.CapturedAt.AddDays(1) };
+
+        foreach (var (saved, sent) in new[] { (Geocoded, again), (Geocoded, Geocoded with { Latitude = -12.06m }), (Gate, Gate) })
+        {
+            var location = Geolocated(saved);
+            location.Change(moved with { Point = sent }, Storable).IsSuccess.Should().BeTrue();
+            location.Data.Point.Should().Be(sent);
+        }
     }
 
     [Fact]

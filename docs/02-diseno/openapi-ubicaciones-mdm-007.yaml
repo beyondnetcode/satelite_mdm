@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.4.0
+  version: 0.5.0
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,8 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.5.0 (2026-12-31, D-112): LO-04 quita el punto Geocoded guardado si cambia la dirección y se devuelve el mismo punto. Hasta ahora
+    lo conservaba. La forma no cambia ni hay códigos nuevos.
     0.4.0 (2026-12-31, D-106): LO-07 comprueba que el sistema de un código ERP está en el catálogo del tenant (API-MDM-002, C-09), activo y que
     admite referencias: 422 external_reference.{system_unknown, system_inactive, system_not_referenceable}. Los códigos ya guardados no
     se vuelven a mirar: se leen igual, aunque su sistema no esté en el catálogo.
@@ -221,7 +223,13 @@ paths:
       tags: [Locations]
       operationId: changeLocation
       summary: LO-04 Corrige una ubicación (E)
-      description: Reemplaza los datos. La corrección les llega a todos los que la usan. El país no cambia y una dirección se corrige pero no se quita.
+      description: |
+        Reemplaza los datos. La corrección les llega a todos los que la usan. El país no cambia y una dirección se corrige pero no se quita.
+
+        Si cambia lo que sitúa la dirección (el lugar, la primera línea, los textos de localidad y región o el código postal), el punto
+        Geocoded que ya estaba guardado no vale para ella: aunque se envíe igual, se quita, y la ficha queda con point nulo. Es el mismo
+        si trae sus coordenadas, su sourceCode y un capturedAt que no es posterior. Para guardar uno de la dirección nueva, se pide con
+        LO-12 y se envía sin capturedAt, aunque caiga en las mismas coordenadas. Un punto de otra fuente no se toca.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -544,7 +552,7 @@ components:
         precision: { type: string, enum: [Exact, Address, Locality, Area], description: 'Con cuánto detalle señala el sitio.' }
         source: { type: string, enum: [Manual, Device, Imported, Geocoded] }
         sourceCode: { type: [string, 'null'], maxLength: 20, description: 'Obligatorio con Geocoded y solo con Geocoded: el que dio LO-12. Su licencia debe permitir conservar el punto.' }
-        capturedAt: { type: [string, 'null'], format: date-time, description: 'Omitido, el momento de la escritura.' }
+        capturedAt: { type: [string, 'null'], format: date-time, description: 'Omitido, el momento de la escritura. El de un punto que no se volvió a tomar se devuelve como se leyó: omitirlo dice que el punto es nuevo (LO-04).' }
     GeoPoint:
       type: object
       description: El punto guardado. Con source Geocoded trae siempre sourceCode y license.

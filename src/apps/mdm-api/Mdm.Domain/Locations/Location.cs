@@ -82,13 +82,17 @@ public sealed class Location : AggregateRoot<Location, LocationProps>
         return error is null ? Result<Location>.Success(location) : Result<Location>.Failure(error);
     }
 
-    /// <summary>Corrige los datos. Vale también con la ubicación inactiva: sus usos anteriores la siguen leyendo.</summary>
+    /// <summary>
+    /// Corrige los datos. Vale también con la ubicación inactiva: sus usos anteriores la siguen leyendo. Si cambia la dirección, el punto
+    /// que se geocodificó para la anterior se quita.
+    /// </summary>
     public Result Change(LocationData data, LocationOperation operation)
     {
         ArgumentNullException.ThrowIfNull(data);
         ArgumentNullException.ThrowIfNull(operation);
-        var details = LocationDetails.Create(data);
-        return Write(operation, details.FirstErrorCode() ?? CheckData(data, this, operation), () => SetProps(Props with { Details = details }));
+        var kept = data.WithoutOutdatedPoint(Data);
+        var details = LocationDetails.Create(kept);
+        return Write(operation, details.FirstErrorCode() ?? CheckData(kept, this, operation), () => SetProps(Props with { Details = details }));
     }
 
     public Result Activate(LocationOperation operation) => Switch(LocationStatus.Active, LocationErrors.AlreadyActive, operation);

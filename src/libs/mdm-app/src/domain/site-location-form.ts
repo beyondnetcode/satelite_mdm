@@ -245,11 +245,26 @@ export function acceptedPointOf(draft: LocationDraft): AcceptedPoint | null {
   return point !== null && accepted?.latitude === point.latitude && accepted.longitude === point.longitude ? accepted : null;
 }
 
-/** Uno que no se tocó conserva de dónde salió y cuándo; al moverlo, es de quien lo escribió o del geocodificador que lo propuso. */
+/** El punto aceptado es de otra dirección: al guardar se quita (G-766). Sin dirección no hay con qué compararlo. */
+export function isPointOutdated(draft: LocationDraft): boolean {
+  const accepted = acceptedPointOf(draft);
+  return accepted !== null && proposalRequestOf(draft) !== null && accepted.addressKey !== addressKeyOf(draft);
+}
+
+/** ¿Se volvió a aceptar para una dirección distinta de la guardada? Aunque caiga en el mismo sitio, es un punto nuevo. */
+function isProposedAgain(draft: LocationDraft, current: SiteLocation): boolean {
+  const accepted = acceptedPointOf(draft);
+  return accepted !== null && accepted.addressKey !== addressKeyOf(draftFromLocation(current, []));
+}
+
+/**
+ * Uno que no se tocó conserva de dónde salió y cuándo; al moverlo, es de quien lo escribió o del geocodificador que lo propuso. El de
+ * otra dirección no se envía.
+ */
 function pointOf(draft: LocationDraft, current: SiteLocation | null): GeoPointInput | null {
   const point = coordinatesOf(draft);
-  if (point === null) return null;
-  const saved = current?.point ?? null;
+  if (point === null || isPointOutdated(draft)) return null;
+  const saved = current === null || isProposedAgain(draft, current) ? null : current.point;
   if (saved !== null && saved.latitude === point.latitude && saved.longitude === point.longitude) {
     const { latitude, longitude, elevationMeters, source, sourceCode, capturedAt } = saved;
     return { latitude, longitude, elevationMeters, precision: draft.precision, source, sourceCode, capturedAt };

@@ -649,7 +649,7 @@ Son del tenant, no de Geografía ([ADR-MDM-003](../../reference/architecture/adr
 | `ValidFrom` · `ValidTo` | `date` | No · Sí | `CK_Locations_Validity` |
 | `StatusId` · `Version` | `tinyint` · `bigint` | No | 1 activa, 2 desactivada |
 
-`CK_Locations_Position` exige al menos uno de lugar, dirección o punto.
+`CK_Locations_Position` exige al menos uno de lugar, dirección o punto. Al cambiar la dirección, `mdm-api` vacía las columnas de un punto geocodificado para la anterior ([D-112](../../DECISIONS.md#decisiones-locales)).
 
 **`LocationIdentifiers`**: `Scheme`, `Value`, `ExternalSystemId` (solo y siempre con `ERP`), `ValidFrom` y `ValidTo`. El sistema es una fila de `mdm.ExternalSystems` del mismo tenant ([D-106](../../DECISIONS.md#decisiones-locales)); no hay clave foránea, porque se guardaron códigos antes de que existiera ese catálogo. `UX_LocationIdentifiers_TenantId_Key` cubre los que no tienen fin; el solape entre vigencias con fin lo comprueba la aplicación.
 

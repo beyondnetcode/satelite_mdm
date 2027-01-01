@@ -326,7 +326,7 @@ export const POINT_PROPOSAL_TEXTS = localized({
     pickShort: 'Usar',
     chosen: 'Punto propuesto. Se guarda al guardar el sitio.',
     credit: (authority: string) => `Propuesto por ${authority}`,
-    outdated: 'La dirección cambió después de elegir este punto. Vuelve a proponerlo o comprueba que siga siendo el mismo sitio.',
+    outdated: 'La dirección cambió después de elegir este punto. Al guardar se quitará: vuelve a proponerlo o escribe otro a mano.',
     failed: 'No se pudo proponer el punto',
   },
   en: {
@@ -341,7 +341,7 @@ export const POINT_PROPOSAL_TEXTS = localized({
     pickShort: 'Use',
     chosen: 'Point suggested. It is saved when you save the site.',
     credit: (authority: string) => `Suggested by ${authority}`,
-    outdated: 'The address changed after you chose this point. Suggest it again or check that it is still the same place.',
+    outdated: 'The address changed after you chose this point. It will be removed when you save: suggest it again or enter another by hand.',
     failed: 'The point couldn’t be suggested',
   },
 });
