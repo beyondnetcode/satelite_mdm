@@ -150,3 +150,17 @@ public sealed record CodeSchemeDto(string Code, string Name, string Authority, s
 
     public long Version { get; init; }
 }
+
+/// <summary>Una fuente de datos y lo que su licencia deja hacer con ellos (SL-01).</summary>
+public sealed record SourceDto(string Code, string Authority, string LicenseName, string Redistribution)
+{
+    public string? LicenseUrl { get; init; }
+
+    public string? AttributionText { get; init; }
+
+    public DateOnly? ConfirmedOn { get; init; }
+
+    public string? EvidenceRef { get; init; }
+
+    public long Version { get; init; }
+}

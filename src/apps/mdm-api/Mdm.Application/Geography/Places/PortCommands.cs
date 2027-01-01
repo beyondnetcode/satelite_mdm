@@ -109,7 +109,7 @@ internal static class PortForm
             () => PlaceForm.CheckSource(port.SourceCode, port.SourceVersion),
             () => PlaceForm.CheckRequiredReason(port.Reason),
         ];
-        return rules.Select(rule => rule()).FirstOrDefault(error => error is not null);
+        return PlaceForm.First(rules);
     }
 
     public static string? CheckTrade(IReadOnlyList<string>? functions, string? status, string? iataCode)
@@ -134,13 +134,13 @@ internal static class PortForm
         TradeOf(port.Functions!, port.UneceStatus!, port.IataCode) with { StatusDate = port.UneceStatusDate })
     {
         PlainName = GeographyWriter.Clean(port.NameWithoutDiacritics),
-        Source = new SourceCitation(port.SourceCode!, GeographyWriter.Clean(port.SourceVersion)),
+        Source = PlaceForm.ReadSource(port.SourceCode, port.SourceVersion),
         Point = port.GeoReference is { } point
             ? new PlacePoint(
                 decimal.Round(point.Latitude!.Value, PlacePoint.Decimals),
                 decimal.Round(point.Longitude!.Value, PlacePoint.Decimals),
                 GeographyLiterals.Find<GeoPrecision>(point.Precision)!,
-                new SourceCitation(point.SourceCode!, GeographyWriter.Clean(point.SourceVersion)))
+                PlaceForm.ReadSource(point.SourceCode, point.SourceVersion))
             : null,
     };
 

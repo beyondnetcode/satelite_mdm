@@ -13,7 +13,24 @@ public static class PlaceErrors
     /// <summary>La frontera ya no se asigna a mano: UNECE la retiró.</summary>
     public const string FunctionDeprecated = "geo.trade_location.function_deprecated";
 
+    public const string Cycle = "geo.place.cycle";
+    public const string NameDuplicate = "geo.place.name_duplicate";
+    public const string SchemeNotApplicable = "geo.scheme.not_applicable";
+    public const string CodeCurrentExists = "geo.code.current_exists";
+
+    /// <summary>Registrar una división pide la escalera del país. Sale con el mismo <c>code</c> que CO-05, pero como conflicto: el país sí existe.</summary>
+    public const string LadderMissing = "geo.country.schema_not_declared.on_register";
+
     // De forma (400).
+    public const string PlaceTypeInvalid = "validation.place_type_invalid";
+    public const string CanonicalCodeRequired = "validation.canonical_code_required";
+    public const string NewParentRequired = "validation.new_parent_id_required";
+    public const string SchemeCodeRequired = "validation.scheme_code_required";
+    public const string CodeValueRequired = "validation.code_value_required";
+    public const string Alpha2Invalid = "validation.alpha2_invalid";
+    public const string Alpha3Invalid = "validation.alpha3_invalid";
+    public const string NumericInvalid = "validation.numeric_code_invalid";
+    public const string EnglishNameInvalid = "validation.english_name_invalid";
     public const string OfficialNameInvalid = "validation.official_name_invalid";
     public const string PlainNameInvalid = "validation.name_without_diacritics_invalid";
     public const string ParentRequired = "validation.parent_id_required";
@@ -96,6 +113,9 @@ public sealed record GeoPlaceState(Guid Id, PlaceType Type, PlaceStatus Status, 
     public required string Path { get; init; }
 
     public required string OfficialName { get; init; }
+
+    /// <summary>Solo al registrar un país: su lista lo muestra aunque sea igual al oficial.</summary>
+    public string? EnglishName { get; init; }
 
     public DateOnly? ValidFrom { get; init; }
 

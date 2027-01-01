@@ -5,11 +5,13 @@ using Moq;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Geography;
+using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Application.Geography.Places;
 using Mdm.Application.Geography.Queries;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
+using Mdm.Domain.Geography.Names;
 using Mdm.Domain.Geography.Places;
 using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
@@ -30,6 +32,14 @@ public sealed class GeoPlaceHandlersTest
         SourceCode = "UNECE",
         Reason = " Aún no publicado ",
     };
+
+    private static readonly RegisterPlaceCommand District = new("AdministrativeDivision", Country, " Alto Purús ")
+    {
+        CanonicalCode = new CodeRefDto(" ubigeo-inei ", " 26 "),
+        SourceCode = "INEI",
+    };
+
+    private static readonly RegisterCountryCommand Uruguay = new("UY", "URY", "858") { OfficialName = "Uruguay", SourceCode = "ISO" };
 
     private readonly Mock<IGeoPlaceRepository> _places = new();
     private readonly Mock<ISourceCatalog> _sources = new();
@@ -54,6 +64,10 @@ public sealed class GeoPlaceHandlersTest
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private Task<Result<GeographyWritten>> RegisterAsync(RegisterPortCommand command) => new RegisterPortCommandHandler(_writer).Handle(command, Ct);
+
+    private Task<Result<GeographyWritten>> RegisterAsync(RegisterPlaceCommand command) => new RegisterPlaceCommandHandler(_writer).Handle(command, Ct);
+
+    private Task<Result<GeographyWritten>> RegisterAsync(RegisterCountryCommand command) => new RegisterCountryCommandHandler(_writer).Handle(command, Ct);
 
     /// <summary>Un puerto guardado, en la versión 3.</summary>
     private Guid Stored(PlaceStatus status)
@@ -156,5 +170,109 @@ public sealed class GeoPlaceHandlersTest
         _places.Setup(p => p.GetParentAsync(Country, It.IsAny<CancellationToken>())).ReturnsAsync(Peru with { Status = PlaceStatus.Inactive });
         (await deactivate.Handle(new DeactivatePlaceCommand(active, 3, null), Ct)).Error.Should().Be(SuccessionErrors.HasChildren);
         (await reactivate.Handle(new ReactivatePlaceCommand(inactive, 3, null), Ct)).Error.Should().Be(SuccessionErrors.ParentInactive);
+    }
+
+    private void KnowsUbigeo()
+    {
+        var scheme = new PlaceScheme("UBIGEO-INEI", "^[0-9]{2}$", CodePrefixRule.ParentValue) { AppliesTo = [PlaceType.AdministrativeDivision] };
+        _places.Setup(p => p.GetNextLevelAsync(Peru, It.IsAny<CancellationToken>())).ReturnsAsync(new LevelFacts(true) { SchemeCode = "UBIGEO-INEI" });
+        _places.Setup(p => p.GetCodeFactsAsync(It.IsAny<SuccessionCode>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(new NewCodeFacts(scheme));
+        _places.Setup(p => p.GetSiblingsAsync(Country, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(new SiblingFacts(false, []));
+    }
+
+    [Fact]
+    public async Task Registrar_una_division_y_una_localidad_normaliza_lo_que_llega_y_deja_su_asiento()
+    {
+        KnowsUbigeo();
+
+        (await RegisterAsync(District)).IsSuccess.Should().BeTrue();
+        (await RegisterAsync(District with { Type = "Locality", CanonicalCode = null, LanguageCode = "qu" })).IsSuccess.Should().BeTrue();
+
+        _saved.Select(p => p.State.Path).Should().Equal("PE/26", "PE/ALTO-PURUS");
+        _saved.Select(p => p.State.Names[0].LanguageCode).Should().Equal("es", "qu");
+        _audit.Should().HaveCount(2).And.OnlyContain(a => a.Action == AuditActions.GeoPlaceRegistered && a.ActorId == "bruno");
+        (await RegisterAsync(District with { Type = "Locality" })).Error.Should().Be(PlaceErrors.SchemeNotApplicable);
+        (await RegisterAsync(District with { ParentId = Guid.NewGuid() })).Error.Should().Be(SuccessionErrors.ParentNotFound);
+    }
+
+    public static TheoryData<string, RegisterPlaceCommand> Lugares_mal_escritos() => new()
+    {
+        { PlaceErrors.PlaceTypeInvalid, District with { Type = "TradeLocation" } },
+        { PlaceErrors.ParentRequired, District with { ParentId = null } },
+        { PlaceErrors.CanonicalCodeRequired, District with { CanonicalCode = null } },
+        { PlaceErrors.CanonicalCodeRequired, District with { CanonicalCode = new CodeRefDto("UBIGEO-INEI", " ") } },
+        { PlaceErrors.OfficialNameInvalid, District with { OfficialName = " " } },
+        { PlaceNameErrors.LanguageInvalid, District with { LanguageCode = "español" } },
+        { GeoImportValidation.SourceCodeInvalid, District with { SourceCode = null } },
+        { GeoImportErrors.SourceUnknown, District with { SourceCode = "OTRA" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(Lugares_mal_escritos))]
+    public async Task Un_lugar_mal_escrito_no_se_guarda(string error, RegisterPlaceCommand command)
+    {
+        (await RegisterAsync(command)).Error.Should().Be(error);
+        _saved.Should().BeEmpty();
+    }
+
+    public static TheoryData<string, RegisterCountryCommand> Paises_mal_escritos() => new()
+    {
+        { PlaceErrors.Alpha2Invalid, Uruguay with { Alpha2 = "uy" } },
+        { PlaceErrors.Alpha3Invalid, Uruguay with { Alpha3 = "UR" } },
+        { PlaceErrors.NumericInvalid, Uruguay with { Numeric = "85A" } },
+        { PlaceErrors.OfficialNameInvalid, Uruguay with { OfficialName = null } },
+        { PlaceErrors.EnglishNameInvalid, Uruguay with { EnglishName = new string('a', 201) } },
+        { GeoImportValidation.SourceCodeInvalid, Uruguay with { SourceCode = " " } },
+        { SuccessionErrors.CodeInvalidFormat, Uruguay with { Alpha2 = "ZZ" } },
+    };
+
+    [Theory]
+    [MemberData(nameof(Paises_mal_escritos))]
+    public async Task Un_pais_mal_escrito_o_que_ISO_no_conoce_no_se_guarda(string error, RegisterCountryCommand command)
+    {
+        (await RegisterAsync(command)).Error.Should().Be(error);
+        _saved.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Un_pais_se_registra_si_ninguno_de_sus_tres_codigos_esta_tomado()
+    {
+        _places.Setup(p => p.IsCodeTakenAsync(CountryCodes.Numeric, "858", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        (await RegisterAsync(Uruguay)).Error.Should().Be(SuccessionErrors.CodeDuplicate);
+
+        (await RegisterAsync(Uruguay with { Numeric = "859", EnglishName = " " })).Value.Version.Should().Be(1);
+        _saved.Should().ContainSingle(p => p.State.Path == "UY" && p.State.EnglishName == null);
+        _audit.Should().ContainSingle(a => a.Action == AuditActions.GeoCountryRegistered);
+    }
+
+    [Fact]
+    public async Task Mover_pide_padre_y_motivo_y_un_puerto_no_se_mueve()
+    {
+        var handler = new MovePlaceCommandHandler(_writer);
+        var port = Stored(PlaceStatus.Active);
+        _places.Setup(p => p.GetMoveFactsAsync(port, Country, It.IsAny<CancellationToken>())).ReturnsAsync(new MoveFacts(false, false));
+
+        (await handler.Handle(new MovePlaceCommand(port, 3, null, "x"), Ct)).Error.Should().Be(PlaceErrors.NewParentRequired);
+        (await handler.Handle(new MovePlaceCommand(port, 3, Country, null), Ct)).Error.Should().Be(GeoImportValidation.ReasonRequired);
+        (await handler.Handle(new MovePlaceCommand(port, 3, Country, "x"), Ct)).Error.Should().Be(SuccessionErrors.ParentLevelInvalid);
+    }
+
+    [Fact]
+    public async Task Anadir_un_codigo_devuelve_el_suyo_y_exige_esquema_valor_y_fuente()
+    {
+        var handler = new AddPlaceCodeCommandHandler(_writer);
+        var command = new AddPlaceCodeCommand(Stored(PlaceStatus.Active), 3, new CodeRefDto("otro", "pe-1")) { SourceCode = "ORG" };
+        var scheme = new PlaceScheme("OTRO", "^PE-[0-9]$", CodePrefixRule.CountryAlpha2) { AppliesTo = [PlaceType.TradeLocation] };
+        _places.Setup(p => p.GetCodeFactsAsync(new SuccessionCode("OTRO", "PE-1"), Country, It.IsAny<CancellationToken>())).ReturnsAsync(new NewCodeFacts(scheme));
+
+        (await handler.Handle(command with { Code = new CodeRefDto("", "x") }, Ct)).Error.Should().Be(PlaceErrors.SchemeCodeRequired);
+        (await handler.Handle(command with { Code = new CodeRefDto("x", " ") }, Ct)).Error.Should().Be(PlaceErrors.CodeValueRequired);
+        (await handler.Handle(command with { SourceCode = null }, Ct)).Error.Should().Be(GeoImportValidation.SourceCodeInvalid);
+        (await handler.Handle(command with { SourceCode = "OTRA" }, Ct)).Error.Should().Be(GeoImportErrors.SourceUnknown);
+
+        var written = (await handler.Handle(command, Ct)).Value;
+        written.Version.Should().Be(4);
+        _saved.Should().ContainSingle().Which.State.Codes.Should().Contain(c => c.Id == written.Id && c.Value == "PE-1");
+        _audit.Should().ContainSingle(a => a.Action == AuditActions.GeoPlaceCodeAdded);
     }
 }

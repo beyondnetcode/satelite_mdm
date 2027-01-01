@@ -377,6 +377,7 @@ export const GEOGRAPHY_FICHA_TEXTS = localized({
     addressLevel: 'Nivel de las direcciones',
     noLevels: 'Este país no tiene niveles territoriales: las sedes anotan ciudad y región como texto.',
     noSchema: 'Este país aún no tiene niveles territoriales declarados. Un responsable de Geografía puede definirlos con «Definir escalera territorial».',
+    noSchemaYet: 'Este país aún no tiene niveles territoriales declarados, y todavía no se pueden declarar aquí.',
     type: 'Tipo',
     country: 'País',
     level: 'Nivel territorial',
@@ -436,6 +437,7 @@ export const GEOGRAPHY_FICHA_TEXTS = localized({
     addressLevel: 'Address level',
     noLevels: 'This country has no territorial levels: sites record city and region as text.',
     noSchema: 'This country has no declared territorial levels yet. A Geography owner can define them with “Define territorial hierarchy”.',
+    noSchemaYet: 'This country has no declared territorial levels yet, and they can’t be declared here yet.',
     type: 'Type',
     country: 'Country',
     level: 'Territorial level',
@@ -719,6 +721,8 @@ export const NEW_COUNTRY_TEXTS = localized({
     numericInvalid: 'Usa los tres dígitos ISO 3166-1, por ejemplo 604.',
     nameLength: 'El nombre oficial admite de 1 a 200 caracteres.',
     registered: (name: string): string => `País «${name}» registrado.`,
+    ladderLater: 'La escalera territorial es opcional. Puedes declararla después desde la ficha del país.',
+    noLadderYet: 'El país nace sin escalera territorial y aún no se puede declarar aquí: por ahora admite localidades y puertos.',
   },
   en: {
     title: 'New country',
@@ -737,6 +741,8 @@ export const NEW_COUNTRY_TEXTS = localized({
     numericInvalid: 'Use the three ISO 3166-1 digits, for example 604.',
     nameLength: 'The official name allows 1 to 200 characters.',
     registered: (name: string): string => `Country “${name}” registered.`,
+    ladderLater: 'The territorial hierarchy is optional. You can declare it later from the country page.',
+    noLadderYet: 'The country starts without a territorial hierarchy, and it can’t be declared here yet: for now it accepts localities and ports.',
   },
 });
 

@@ -62,6 +62,12 @@ internal sealed class PlaceReadStore(MdmDbContext dbContext) : IPlaceReadStore
         return [.. rows.Select(r => PlaceMapper.ToScheme(r.Scheme, r.Country) with { DefaultSourceCode = r.Source, CodeCount = r.Count })];
     }
 
+    public async Task<IReadOnlyList<SourceDto>> ListSourcesAsync(CancellationToken ct)
+    {
+        var rows = await dbContext.SourceLicenses.AsNoTracking().OrderBy(s => s.Code).ToListAsync(ct).ConfigureAwait(false);
+        return [.. rows.Select(PlaceMapper.ToSource)];
+    }
+
     public async Task<PlaceRows> ListAsync(PlaceFilter filter, PlaceWindow window, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(filter);
@@ -471,6 +477,16 @@ internal static class PlaceMapper
             ReferenceNames.Of<GeoPrecision>(row.PointPrecisionId!.Value),
             new SourceRefDto(source.Code, row.PointSourceVersion),
             ToLicense(source));
+
+    public static SourceDto ToSource(SourceLicenseRecord row) =>
+        new(row.Code, row.Authority, row.LicenseName, ReferenceNames.Of<Redistribution>(row.RedistributionId))
+        {
+            LicenseUrl = row.LicenseUrl,
+            AttributionText = row.AttributionText,
+            ConfirmedOn = row.ConfirmedOn,
+            EvidenceRef = row.EvidenceRef,
+            Version = row.Version,
+        };
 
     public static LicenseDto ToLicense(SourceLicenseRecord row) => new(ReferenceNames.Of<Redistribution>(row.RedistributionId), row.AttributionText);
 }

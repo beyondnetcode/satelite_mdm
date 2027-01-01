@@ -35,8 +35,12 @@ internal static class OutboxCapture
         return now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond));
     }
 
-    /// <summary>Todo lugar tiene nombre y código, y uno histórico, sucesores: si faltan, se cargó a medias y su estado saldría incompleto.</summary>
-    private static GeoPlaceRecord Complete(GeoPlaceRecord place, EntityState state) => place.Names.Count > 0 && place.Codes.Count > 0
+    /// <summary>
+    /// Todo lugar tiene nombre y código, y uno histórico, sucesores: si faltan, se cargó a medias y su estado saldría incompleto. Una localidad no
+    /// tiene código.
+    /// </summary>
+    private static GeoPlaceRecord Complete(GeoPlaceRecord place, EntityState state) => place.Names.Count > 0
+        && (place.Codes.Count > 0 || place.TypeId == PlaceType.Locality.Id)
         && (place.StatusId != PlaceStatus.Historical.Id || place.Successors.Count > 0)
         ? place
         : throw new InvalidOperationException($"El lugar {place.Id} ({state}) se guarda sin cargar sus nombres, sus códigos o sus sucesores: su evento saldría incompleto.");

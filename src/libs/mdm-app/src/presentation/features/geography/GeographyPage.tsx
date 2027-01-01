@@ -1,6 +1,5 @@
 import { ListPage, ListSearchBar, LoadError, LoadingBar, useDocumentTitle, useWindowSizeClass } from '@suite/ui';
 import { PageHeader } from '@suite/header';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useCallback, useRef, useState } from 'react';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useTenantCountry } from '../../../application/tenant-region.ts';
@@ -22,7 +21,6 @@ export function GeographyPage() {
   useDocumentTitle(T.title, MDM_TITLE_SUFFIX);
   const session = useMdmSession();
   const size = useWindowSizeClass();
-  const inApi = useInPartyApiArea();
   const [showNewPlace, setShowNewPlace] = useState(false);
   const [showNewCountry, setShowNewCountry] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -47,9 +45,8 @@ export function GeographyPage() {
           titleRef={heading}
           actions={
             <GeographyActions
-              // `mdm-api` aún no registra países ni lugares a mano (G-767).
-              canApprove={!inApi && session.can('geography.approve')}
-              canMaintain={!inApi && session.can('geography.maintain')}
+              canApprove={session.can('geography.approve')}
+              canMaintain={session.can('geography.maintain')}
               onNewCountry={() => setShowNewCountry(true)}
               onNewPlace={() => setShowNewPlace(true)}
             />

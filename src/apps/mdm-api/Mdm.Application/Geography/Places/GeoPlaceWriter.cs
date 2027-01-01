@@ -1,11 +1,13 @@
 namespace Mdm.Application.Geography.Places;
 
 using Mdm.Application.Common;
+using Mdm.Application.Geography.DTOs;
 using Mdm.Application.Geography.Imports.Queries;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Names;
 using Mdm.Domain.Geography.Places;
+using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel;
 
 /// <summary>Los lugares, para registrarlos y cambiarlos.</summary>
@@ -25,6 +27,16 @@ public interface IGeoPlaceRepository
 
     /// <summary>¿Es o fue de algún lugar?</summary>
     Task<bool> IsCodeTakenAsync(string schemeCode, string value, CancellationToken ct);
+
+    /// <summary>El nivel siguiente al de ese lugar en la escalera de su país.</summary>
+    Task<LevelFacts> GetNextLevelAsync(PlaceParent parent, CancellationToken ct);
+
+    /// <summary>El esquema del código, si está activo, y el código que tiene en él <paramref name="parentId"/>.</summary>
+    Task<NewCodeFacts> GetCodeFactsAsync(SuccessionCode code, Guid? parentId, CancellationToken ct);
+
+    Task<SiblingFacts> GetSiblingsAsync(Guid parentId, string officialName, CancellationToken ct);
+
+    Task<MoveFacts> GetMoveFactsAsync(Guid id, Guid newParentId, CancellationToken ct);
 
     /// <summary>Guarda con la unidad de trabajo del alcance; firma <paramref name="actor"/>.</summary>
     Task AddAsync(GeoPlace place, string actor, CancellationToken ct);
@@ -102,7 +114,8 @@ internal sealed class GeoPlaceWriter(IGeoPlaceRepository places, ISourceCatalog 
         return await writer.CommitAsync(written, (entry.Action, who, entry.Reason), ct).ConfigureAwait(false);
     }
 
-    private async Task<string?> CheckSourcesAsync(IEnumerable<SourceCitation> cited, CancellationToken ct)
+    /// <summary>El error de la primera fuente que no existe.</summary>
+    public async Task<string?> CheckSourcesAsync(IEnumerable<SourceCitation> cited, CancellationToken ct)
     {
         foreach (var code in cited.Select(s => s.Code).Distinct(StringComparer.Ordinal))
         {
@@ -127,4 +140,23 @@ internal static class PlaceForm
 
     public static string? CheckRequiredReason(string? reason) =>
         GeographyWriter.Clean(reason) is null ? GeoImportValidation.ReasonRequired : GeographyWriter.CheckReason(reason);
+
+    public static bool IsComplete(CodeRefDto? code) => code is not null && CheckCode(code) is null;
+
+    public static string? CheckCode(CodeRefDto code)
+    {
+        if (string.IsNullOrWhiteSpace(code.SchemeCode))
+        {
+            return PlaceErrors.SchemeCodeRequired;
+        }
+
+        return string.IsNullOrWhiteSpace(code.Value) ? PlaceErrors.CodeValueRequired : null;
+    }
+
+    /// <summary>Solo con lo que se dio por bueno.</summary>
+    public static SuccessionCode ReadCode(CodeRefDto code) => new(code.SchemeCode.Trim().ToUpperInvariant(), GeographyText.NormalizeCode(code.Value));
+
+    public static SourceCitation ReadSource(string? code, string? version) => new(code!, GeographyWriter.Clean(version));
+
+    public static string? First(IEnumerable<Func<string?>> rules) => rules.Select(rule => rule()).FirstOrDefault(error => error is not null);
 }

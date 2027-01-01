@@ -95,6 +95,10 @@ public static class AuditActions
     public const string GeoPlaceNameExpired = "geo.place.name_expired";
     public const string GeoPlaceDeactivated = "geo.place.deactivated";
     public const string GeoPlaceReactivated = "geo.place.reactivated";
+    public const string GeoPlaceRegistered = "geo.place.registered";
+    public const string GeoPlaceMoved = "geo.place.moved";
+    public const string GeoPlaceCodeAdded = "geo.place.code_added";
+    public const string GeoCountryRegistered = "geo.country.registered";
     public const string GeoPortRegistered = "geo.trade_location.registered";
     public const string GeoPortChanged = "geo.trade_location.changed";
     public const string GeoSuccessionProposed = "geo.succession.proposed";

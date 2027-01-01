@@ -1,11 +1,14 @@
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
+using Mdm.Infrastructure.Persistence;
 using Mdm.Presentation.IntegrationTest.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Mdm.Presentation.IntegrationTest.EndToEnd;
 
-/// <summary>D-117 por HTTP real y contra SQL Server: puertos a mano (TL-02, TL-04) y lugares que se desactivan y reactivan (PL-09, PL-10).</summary>
+/// <summary>D-117 por HTTP real y contra SQL Server: puertos (TL-02, TL-04), lugares (PL-03, PL-09, PL-10, PL-12, CD-02) y países (CO-02) a mano.</summary>
 [Collection(MdmApiCollection.Name)]
 public sealed class ManualPlacesE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixture)
 {
@@ -144,5 +147,144 @@ public sealed class ManualPlacesE2ETest(MdmApiFixture fixture) : EndToEndTestBas
         (await JsonOf(after)).GetProperty("status").GetString().Should().Be("Inactive");
         VersionOf(after).Should().Be(version);
         await ChangeAsync(place + "/reactivate", version);
+    }
+
+    private static Dictionary<string, object?> NewPlace(string type, Guid parent, string name) => new()
+    {
+        ["type"] = type, ["parentId"] = parent, ["officialName"] = name, ["sourceCode"] = "ORG", ["canonicalCode"] = null,
+    };
+
+    private static Dictionary<string, object?> District(string code, Guid parent)
+    {
+        var body = NewPlace("AdministrativeDivision", parent, "Alto Purús");
+        body["canonicalCode"] = new { schemeCode = "UBIGEO-INEI", value = code };
+        return body;
+    }
+
+    private async Task<(Guid Id, string Url)> CreateAsync(string url, object body)
+    {
+        using var created = await PostAsync(url, body);
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        return ((await JsonOf(created)).GetProperty("id").GetGuid(), created.Headers.Location!.ToString());
+    }
+
+    [Fact]
+    public async Task Un_distrito_nuevo_se_registra_y_sirve_para_proponer_una_creacion()
+    {
+        RequireApi();
+        var (province, origin) = (await PlaceAsync("2502"), await PlaceAsync("250202"));
+        var (id, url) = await CreateAsync(Places, District("250205", province));
+        var district = await GetAsync(url);
+        district.GetProperty("path").GetString().Should().Be("PE/25/2502/250205");
+        district.GetProperty("levelLabel").GetString().Should().Be("Distrito");
+        (await GetAsync($"{Places}?parentId={province}&pageSize=50")).GetProperty("items").EnumerateArray().Select(p => p.GetProperty("id").GetGuid()).Should().Contain(id);
+        using var repeated = await PostAsync(Places, District("250205", province));
+        await ShouldBeProblemAsync(repeated, HttpStatusCode.Conflict, "geo.code.duplicate");
+
+        var (_, proposal) = await CreateAsync("/api/v1/geo/successions", new
+        {
+            type = "Creation", legalAct = "Ley 32001", effectiveOn = "2026-01-01",
+            participants = new object[] { new { placeId = origin, role = "Predecessor", continues = true }, new { placeId = id, role = "Successor" } },
+        });
+
+        using var busy = await PostAsync($"{Places}/{id}/deactivate", null, 1);
+        await ShouldBeProblemAsync(busy, HttpStatusCode.Conflict, "geo.succession.pending_review");
+        using var rejected = await SendAsync(new Call(HttpMethod.Post, proposal + "/reject")
+        {
+            Token = Fixture.Issue(new TokenSpec { Subject = "bruno", TenantClaim = TestJwtIssuer.InternalTenant.ToString() }), IfMatch = Quote(1), Body = new { reason = "Prueba" },
+        });
+        rejected.StatusCode.Should().Be(HttpStatusCode.NoContent, await rejected.Content.ReadAsStringAsync(Ct));
+        await ChangeAsync($"{Places}/{id}/deactivate", 1);
+    }
+
+    [Fact]
+    public async Task Un_lugar_mal_escrito_dice_que_campo_o_que_regla_falla()
+    {
+        RequireApi();
+        var province = await PlaceAsync("2502");
+        var brazil = (await GetAsync("/api/v1/geo/countries/BR")).GetProperty("placeId").GetGuid();
+        object Code(string scheme, string value) => new { schemeCode = scheme, value };
+        (string Field, object? Value, HttpStatusCode Status, string Code)[] cases =
+        [
+            ("type", "TradeLocation", HttpStatusCode.BadRequest, "validation.failed"),
+            ("canonicalCode", null, HttpStatusCode.BadRequest, "validation.failed"),
+            ("languageCode", "español", HttpStatusCode.BadRequest, "validation.failed"),
+            ("parentId", brazil, HttpStatusCode.Conflict, "geo.country.schema_not_declared"),
+            ("parentId", await PlaceAsync("250201"), HttpStatusCode.UnprocessableEntity, "geo.place.parent_level_invalid"),
+            ("canonicalCode", Code("UBIGEO-INEI", "2502A9"), HttpStatusCode.UnprocessableEntity, "geo.code.invalid_format"),
+            ("canonicalCode", Code("UBIGEO-INEI", "250399"), HttpStatusCode.UnprocessableEntity, "geo.code.hierarchy_mismatch"),
+            ("canonicalCode", Code("UBIGEO-INEI", "250201"), HttpStatusCode.Conflict, "geo.code.duplicate"),
+            ("type", "Locality", HttpStatusCode.UnprocessableEntity, "geo.scheme.not_applicable"),
+        ];
+        foreach (var (field, value, status, code) in cases)
+        {
+            var body = District("250299", province);
+            body[field] = value;
+            using var response = await PostAsync(Places, body);
+            await ShouldBeProblemAsync(response, status, code);
+        }
+    }
+
+    [Fact]
+    public async Task Un_pais_nuevo_admite_localidades_y_puertos_pero_no_divisiones()
+    {
+        RequireApi();
+        const string Countries = "/api/v1/geo/countries";
+        var uruguay = new { alpha2 = "UY", alpha3 = "URY", numeric = "858", officialName = "Uruguay", englishName = "Uruguay", sourceCode = "ISO" };
+        var (id, url) = await CreateAsync(Countries, uruguay);
+        url.Should().EndWith("/UY");
+        var country = await GetAsync(url);
+        country.GetProperty("placeId").GetGuid().Should().Be(id);
+        country.GetProperty("codes").GetArrayLength().Should().Be(3);
+        using var repeated = await PostAsync(Countries, uruguay);
+        await ShouldBeProblemAsync(repeated, HttpStatusCode.Conflict, "geo.code.duplicate");
+        using var invented = await PostAsync(Countries, new { alpha2 = "ZZ", alpha3 = "ZZZ", numeric = "999", officialName = "Nada", sourceCode = "ISO" });
+        await ShouldBeProblemAsync(invented, HttpStatusCode.UnprocessableEntity, "geo.code.invalid_format");
+
+        var (locality, page) = await CreateAsync(Places, NewPlace("Locality", id, "Punta del Este"));
+        var read = await GetAsync(page + "?view=full");
+        read.GetProperty("path").GetString().Should().Be("UY/PUNTA-DEL-ESTE");
+        read.GetProperty("canonicalCode").ValueKind.Should().Be(JsonValueKind.Null);
+        read.GetProperty("codes").GetArrayLength().Should().Be(0);
+        using var same = await PostAsync(Places, NewPlace("Locality", id, "punta  del esté"));
+        await ShouldBeProblemAsync(same, HttpStatusCode.Conflict, "geo.place.name_duplicate");
+        using var nested = await PostAsync(Places, NewPlace("Locality", locality, "Barrio"));
+        await ShouldBeProblemAsync(nested, HttpStatusCode.UnprocessableEntity, "geo.place.parent_level_invalid");
+        await CreateAsync(Trade, Port("UYMVD", id));
+        using var full = await PostAsync($"{Places}/{id}/deactivate", null, 1);
+        await ShouldBeProblemAsync(full, HttpStatusCode.Conflict, "geo.place.has_children");
+    }
+
+    [Fact]
+    public async Task Un_distrito_mal_colgado_se_mueve_a_su_provincia_y_recibe_otro_codigo()
+    {
+        RequireApi();
+        var (province, other) = (await PlaceAsync("2504"), await PlaceAsync("2503"));
+        var (id, url) = await CreateAsync(Places, District("250402", province));
+        using (var scope = Fixture.Factory.Services.CreateScope())
+        {
+            // Como si se hubiera cargado bajo otra provincia, y con un esquema que el catálogo aún no trae.
+            var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
+            await context.GeoPlaces.Where(p => p.Id == id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ParentId, other).SetProperty(p => p.Path, "PE/25/2503/250402"), Ct);
+            await context.Database.ExecuteSqlRawAsync(
+                "INSERT INTO [mdm_geo].[CodeSchemes] ([Id],[Code],[Name],[Authority],[AppliesToCountry],[AppliesToAdministrativeDivision],[AppliesToLocality],[AppliesToTradeLocation],[ValuePattern],[MaxLength],[PrefixRuleId],[IsCanonical],[DefaultSourceLicenseId],[IsActive],[Version],[CreatedBy],[CreatedAt],[AuditTimeSpan]) "
+                + "SELECT NEWID(),'PRUEBA-DIV','Prueba','Prueba',0,1,0,0,'^[A-Z]{{2}}-[0-9]{{1,3}}$',6,1,0,[Id],1,1,'prueba',SYSDATETIMEOFFSET(),'0' FROM [mdm_geo].[SourceLicenses] WHERE [Code] = 'ORG'", Ct);
+        }
+
+        using var inside = await PostAsync(url + "/move", new { newParentId = id, reason = "x" }, 1);
+        await ShouldBeProblemAsync(inside, HttpStatusCode.UnprocessableEntity, "geo.place.cycle");
+        using var silent = await PostAsync(url + "/move", new { newParentId = province }, 1);
+        await ShouldBeProblemAsync(silent, HttpStatusCode.BadRequest, "validation.failed");
+        await ChangeAsync(url + "/move", 1, new { newParentId = province, reason = "Se cargó bajo otra provincia" });
+        (await GetAsync(url)).GetProperty("path").GetString().Should().Be("PE/25/2504/250402");
+
+        using var unknown = await PostAsync(url + "/codes", new { schemeCode = "NO-HAY", value = "1", sourceCode = "ORG" }, 2);
+        await ShouldBeProblemAsync(unknown, HttpStatusCode.UnprocessableEntity, "geo.scheme.unknown");
+        using var current = await PostAsync(url + "/codes", new { schemeCode = "UBIGEO-INEI", value = "250403", sourceCode = "ORG" }, 2);
+        await ShouldBeProblemAsync(current, HttpStatusCode.Conflict, "geo.code.current_exists");
+        using var added = await PostAsync(url + "/codes", new { schemeCode = "PRUEBA-DIV", value = "pe-7", sourceCode = "ORG", validFrom = "2026-01-01" }, 2);
+        added.StatusCode.Should().Be(HttpStatusCode.Created, await added.Content.ReadAsStringAsync(Ct));
+        (await GetAsync(url + "/codes")).GetProperty("items").EnumerateArray().Select(c => c.GetProperty("value").GetString()).Should().BeEquivalentTo("250402", "PE-7");
+        await ChangeAsync($"{Places}/{id}/deactivate", 3);
     }
 }

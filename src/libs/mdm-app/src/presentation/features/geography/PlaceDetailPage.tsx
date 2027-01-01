@@ -146,15 +146,21 @@ type Editing =
   | { readonly kind: 'toggle'; readonly action: 'deactivate' | 'reactivate' }
   | { readonly kind: 'expire'; readonly code: OfficialCode };
 
+/** `mdm-api` no corrige el nombre oficial de un país ni el de un puerto: llegan de su fuente (D-079). */
+function isNameable(place: Place, inApi: boolean): boolean {
+  return place.status !== 'Historical' && (!inApi || place.type === 'AdministrativeDivision' || place.type === 'Locality');
+}
+
 /** Acciones de mantenimiento del lugar: solo las que el rol puede hacer (el servidor decide; ocultar no es control). */
 function PlaceActions({ place, canMaintain, canApprove, onEdit }: { readonly place: Place; readonly canMaintain: boolean; readonly canApprove: boolean; readonly onEdit: (next: Editing) => void }) {
+  const inApi = useInPartyApiArea();
   if (!canMaintain) return <p className="max-w-prose text-right text-body-small text-on-surface-variant">{E.forbiddenHint}</p>;
   const editable = place.status !== 'Historical';
   const movable = canMovePlace(place);
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex flex-wrap justify-end gap-2">
-        {editable && <Button variant="outlined" onClick={() => onEdit({ kind: 'name' })}>{E.correctName}</Button>}
+        {isNameable(place, inApi) && <Button variant="outlined" onClick={() => onEdit({ kind: 'name' })}>{E.correctName}</Button>}
         {editable && <Button variant="outlined" onClick={() => onEdit({ kind: 'add-code' })}>{E.addCode}</Button>}
         {movable && canApprove && place.childCount === 0 && <Button variant="outlined" onClick={() => onEdit({ kind: 'move' })}>{M.action}</Button>}
         {place.status === 'Active' && <Button variant="text" onClick={() => onEdit({ kind: 'toggle', action: 'deactivate' })}>{E.deactivate}</Button>}
@@ -164,15 +170,6 @@ function PlaceActions({ place, canMaintain, canApprove, onEdit }: { readonly pla
       {movable && !canApprove && <p className="max-w-prose text-right text-body-small text-on-surface-variant">{M.forbiddenHint}</p>}
     </div>
   );
-}
-
-/** De la cabecera, `mdm-api` solo sirve corregir el nombre oficial (PL-05), y no el de un país ni el de un puerto, que llegan de su fuente (D-079). */
-function isNameable(place: Place): boolean {
-  return place.status !== 'Historical' && (place.type === 'AdministrativeDivision' || place.type === 'Locality');
-}
-
-function ServedPlaceActions({ place, onEdit }: { readonly place: Place; readonly onEdit: (next: Editing) => void }) {
-  return isNameable(place) ? <Button variant="outlined" onClick={() => onEdit({ kind: 'name' })}>{E.correctName}</Button> : null;
 }
 
 function EditDialog({ editing, place, cache, onClose }: { readonly editing: Editing; readonly place: Place; readonly cache: PlaceCache; readonly onClose: () => void }) {
@@ -253,7 +250,7 @@ export function PlaceDetailPage() {
         </div>
         <div className="flex flex-col items-end gap-2">
           <StatusTag {...status} size="regular" />
-          {inApi && canMaintain ? <ServedPlaceActions place={place} onEdit={setEditing} /> : <PlaceActions place={place} canMaintain={canMaintain} canApprove={session.can('geography.approve')} onEdit={setEditing} />}
+          <PlaceActions place={place} canMaintain={canMaintain} canApprove={session.can('geography.approve')} onEdit={setEditing} />
         </div>
       </header>
 
@@ -264,6 +261,7 @@ export function PlaceDetailPage() {
 
       <section aria-labelledby="place-codes-heading" className="flex flex-col gap-3 rounded-md border border-outline-variant p-4">
         <h2 id="place-codes-heading" className="text-title-large">{F.officialCodes}</h2>
+        {/* `mdm-api` aún no vence códigos (CD-03) ni guarda el punto (PL-13). */}
         <OfficialCodes place={place} canMaintain={canMaintain && !inApi} canApprove={session.can('geography.approve')} onExpire={(code) => setEditing({ kind: 'expire', code })} />
       </section>
 

@@ -67,6 +67,14 @@ public sealed class FakeGeoChanges : ISuccessionReadStore, ISuccessionRepository
 
     public Task<bool> IsCodeTakenAsync(string schemeCode, string value, CancellationToken ct) => Task.FromResult(false);
 
+    public Task<LevelFacts> GetNextLevelAsync(PlaceParent parent, CancellationToken ct) => Task.FromResult(new LevelFacts(false));
+
+    public Task<NewCodeFacts> GetCodeFactsAsync(SuccessionCode code, Guid? parentId, CancellationToken ct) => Task.FromResult(new NewCodeFacts(Scheme: null));
+
+    public Task<SiblingFacts> GetSiblingsAsync(Guid parentId, string officialName, CancellationToken ct) => Task.FromResult(new SiblingFacts(false, []));
+
+    public Task<MoveFacts> GetMoveFactsAsync(Guid id, Guid newParentId, CancellationToken ct) => Task.FromResult(new MoveFacts(false, false));
+
     public Task AddAsync(GeoPlace place, string actor, CancellationToken ct) => Task.CompletedTask;
 
     public Task UpdateAsync(GeoPlace place, string actor, CancellationToken ct) => Task.CompletedTask;

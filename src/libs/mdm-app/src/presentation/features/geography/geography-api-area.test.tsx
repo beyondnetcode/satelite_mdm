@@ -5,7 +5,7 @@ import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
 /**
  * Geografía con `mdm-api` detrás (D-079): lugares, sucesiones y zonas postales hablan solo con la API, y no se ofrece lo que esta aún no
- * sirve (altas, códigos, mover, punto y sedes por lugar). La API omite los campos nulos, y aquí también faltan.
+ * sirve (vencer códigos, el punto, el nombre y la escalera de un país, y las sedes por lugar). La API omite los campos nulos, y aquí también faltan.
  */
 
 const OWNER = 'RESPONSABLE_MDM';
@@ -25,9 +25,19 @@ const summary = { id: SUCCESSION, type: 'Merge', status: 'Approved', legalAct: '
 const page = (items: readonly unknown[]) => ({ items, hasMore: false });
 const affected = { currentPlaceId: ENDING, candidatePlaceIds: [KEPT], reviewStatus: 'Pending', version: 1 };
 
+const found = (id: string, officialName: string, value: string, level: number) => ({ ...ref(id, officialName, value), level, countryCode: 'PE', parentId: COUNTRY, path: `PE/${value}`, displayPath: `${officialName} › Perú`, redactedSchemes: [], version: 1 });
+
 const SERVED: Readonly<Record<string, unknown>> = {
   '/api/mdm/geo/countries': { items: [{ alpha2: 'PE', alpha3: 'PER', numeric: '604', placeId: COUNTRY, officialName: 'Perú', status: 'Active' }] },
-  '/api/mdm/geo/code-schemes': { items: [] },
+  '/api/mdm/geo/countries/PE': {
+    alpha2: 'PE', alpha3: 'PER', numeric: '604', placeId: COUNTRY, officialName: 'Perú', status: 'Active', levelCount: 0, version: 4, codes: [], territorialSchema: { declared: false, levelCount: 0 },
+    createdAt: AT, createdBy: 'carga', updatedAt: null, updatedBy: null,
+  },
+  '/api/mdm/geo/code-schemes': {
+    items: [{ code: 'INEI-ALTERNO', name: 'Código alterno', authority: 'INEI', appliesTo: ['AdministrativeDivision'], valuePattern: '^[0-9]{4}$', maxLength: 4, prefixRule: 'None', isCanonical: false, defaultSourceCode: 'INEI', isActive: true, codeCount: 0, version: 1 }],
+  },
+  '/api/mdm/geo/sources': { items: ['INEI', 'ISO'].map((code) => ({ code, authority: code, licenseName: 'Sin confirmar', redistribution: 'InternalOnly', version: 1 })) },
+  '/api/mdm/geo/places': { ...page([found(KEPT, 'Provincia correcta', '1502', 2)]), page: 1, pageSize: 20, totalCount: 1, totalPages: 1 },
   '/api/mdm/geo/successions': page([{ ...summary, status: 'Proposed' }]),
   [`/api/mdm/geo/successions/${SUCCESSION}`]: {
     ...summary,
@@ -52,7 +62,9 @@ const SERVED: Readonly<Record<string, unknown>> = {
   ]),
 };
 /** Lo que la pantalla pide y la prueba no describe porque no la cambia: el nombre del socio y la escalera del país. */
-const OPTIONAL = [`/api/mdm/parties/${PARTY}`, '/api/mdm/geo/countries/PE/territorial-schema'];
+const OPTIONAL = [`/api/mdm/parties/${PARTY}`, '/api/mdm/geo/countries/PE/territorial-schema', '/api/mdm/geo/countries/PE/address-format'];
+/** Las altas responden el identificador de lo creado; los demás cambios, solo la versión. */
+const CREATES = ['/api/mdm/geo/places', '/api/mdm/geo/countries', `/api/mdm/geo/places/${ENDING}/codes`];
 
 interface Sent {
   readonly method: string;
@@ -67,6 +79,7 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   const url = new URL(input instanceof Request ? input.url : String(input), 'http://suite.localhost');
   const method = init?.method ?? 'GET';
   sent.push({ method, path: url.pathname, ifMatch: new Headers(init?.headers).get('If-Match'), body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
+  if (method === 'POST' && CREATES.includes(url.pathname)) return Promise.resolve(new Response(JSON.stringify({ id: ENDING, version: 8 }), { status: 201, headers: { 'Content-Type': 'application/json', ETag: '"8"' } }));
   if (method !== 'GET') return Promise.resolve(new Response(null, { status: 204, headers: { ETag: '"2"' } }));
   const body = SERVED[url.pathname];
   return Promise.resolve(body === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -74,6 +87,12 @@ function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response>
 
 const unserved = (): string[] => sent.filter(({ method, path }) => method === 'GET' && path.startsWith('/api/mdm/') && SERVED[path] === undefined && !OPTIONAL.includes(path)).map(({ path }) => path);
 const written = () => sent.find(({ method }) => method !== 'GET');
+
+/** Elige una opción de un campo de selección, cuando ya se cargó. */
+async function pick(user: ReturnType<typeof renderMdm>['user'], field: string, option: string | RegExp): Promise<void> {
+  const select = await screen.findByRole('combobox', { name: field });
+  await user.selectOptions(select, await within(select).findByRole('option', { name: option }));
+}
 
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 
@@ -90,19 +109,91 @@ describe('Geografía con mdm-api', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('la portada enlaza a sucesiones y zonas postales y no ofrece altas', async () => {
+  it('la portada enlaza a sucesiones y zonas postales y ofrece las altas', async () => {
     renderMdm({ partyApi: true, path: '/mdm/geography', role: OWNER });
     expect(await screen.findByRole('link', { name: 'Zonas postales' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Nuevo (lugar|país)/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nuevo país' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nuevo lugar' })).toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });
 
-  it('la ficha del lugar solo ofrece cambiar sus nombres', async () => {
+  it('la ficha del lugar ofrece lo que la API sirve, y no vencer códigos ni fijar el punto', async () => {
     renderMdm({ partyApi: true, path: `/mdm/geography/places/${ENDING}`, role: OWNER });
-    expect(await screen.findByRole('button', { name: 'Corregir nombre' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Agregar nombre' })).toBeInTheDocument();
+    for (const name of ['Corregir nombre', 'Agregar código', 'Mover de lugar superior', 'Desactivar lugar', 'Agregar nombre']) {
+      expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+    }
     expect(screen.getByRole('link', { name: 'Fusión' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Agregar código|Mover|Desactivar|punto/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Vencer|punto/ })).not.toBeInTheDocument();
+    expect(unserved()).toEqual([]);
+  });
+
+  it('a un tenant cliente no se le ofrece registrar ni cambiar lugares, aunque su rol pueda', async () => {
+    const list = renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: '/mdm/geography', role: OWNER });
+    await screen.findByRole('link', { name: 'Zonas postales' });
+    expect(screen.queryByRole('button', { name: /Nuevo (lugar|país)/ })).not.toBeInTheDocument();
+    list.unmount();
+    renderMdm({ partyApi: true, tenantType: 'EXTERNAL', path: `/mdm/geography/places/${ENDING}`, role: OWNER });
+    await screen.findByRole('link', { name: 'Fusión' });
+    expect(screen.queryByRole('button', { name: /Corregir|Agregar|Mover|Desactivar/ })).not.toBeInTheDocument();
+  });
+
+  it('registrar una localidad la cuelga del lugar elegido, sin código', async () => {
+    const { user } = renderMdm({ partyApi: true, path: '/mdm/geography', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Nuevo lugar' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Buscar país o división' }), 'Provincia{Enter}');
+    await pick(user, 'Lugar superior (obligatorio)', /Provincia correcta/);
+    await pick(user, 'Tipo de ubicación (obligatorio)', 'Localidad');
+    await user.type(screen.getByRole('textbox', { name: 'Nombre oficial (obligatorio)' }), 'Centro poblado nuevo');
+    await user.click(screen.getByRole('button', { name: 'Registrar lugar' }));
+    await waitFor(() => expect(written()).toMatchObject({ method: 'POST', path: '/api/mdm/geo/places', body: { type: 'Locality', parentId: KEPT, officialName: 'Centro poblado nuevo', sourceCode: 'ORG' } }));
+    expect(written()?.body).not.toHaveProperty('canonicalCode.value');
+  });
+
+  it('registrar un país avisa que nace sin escalera y manda sus tres códigos', async () => {
+    const { user } = renderMdm({ partyApi: true, path: '/mdm/geography', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Nuevo país' }));
+    expect(screen.getByText(/nace sin escalera territorial/)).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Nombre oficial (obligatorio)' }), 'Uruguay');
+    await user.type(screen.getByRole('textbox', { name: 'ISO alfa-2 (obligatorio)' }), 'UY');
+    await user.type(screen.getByRole('textbox', { name: 'ISO alfa-3 (obligatorio)' }), 'URY');
+    await user.type(screen.getByRole('textbox', { name: 'ISO numérico (obligatorio)' }), '858');
+    await user.click(screen.getByRole('button', { name: 'Registrar país' }));
+    await waitFor(() => expect(written()).toMatchObject({ method: 'POST', path: '/api/mdm/geo/countries', body: { alpha2: 'UY', alpha3: 'URY', numeric: '858', officialName: 'Uruguay', sourceCode: 'ISO' } }));
+  });
+
+  it('mover, agregar código y desactivar mandan la versión del lugar', async () => {
+    const { user } = renderMdm({ partyApi: true, path: `/mdm/geography/places/${ENDING}`, role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Mover de lugar superior' }));
+    const move = await screen.findByRole('dialog');
+    await user.type(within(move).getByRole('combobox', { name: /Nuevo lugar superior/ }), 'Provincia');
+    await user.click(await screen.findByRole('option', { name: /Provincia correcta/ }));
+    await user.type(within(move).getByRole('textbox', { name: /Motivo/ }), 'Cargado en otra provincia');
+    await user.click(within(move).getByRole('button', { name: 'Mover' }));
+    await waitFor(() => expect(written()).toEqual({ method: 'POST', path: `/api/mdm/geo/places/${ENDING}/move`, ifMatch: '"7"', body: { newParentId: KEPT, reason: 'Cargado en otra provincia' } }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    sent.length = 0;
+    await user.click(screen.getByRole('button', { name: 'Agregar código' }));
+    await pick(user, 'Sistema de códigos (obligatorio)', 'Código alterno');
+    await user.type(screen.getByRole('textbox', { name: 'Código (obligatorio)' }), '1234');
+    await user.click(screen.getByRole('button', { name: 'Agregar' }));
+    await waitFor(() => expect(written()).toMatchObject({ path: `/api/mdm/geo/places/${ENDING}/codes`, ifMatch: '"7"', body: { schemeCode: 'INEI-ALTERNO', value: '1234', sourceCode: 'INEI' } }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    sent.length = 0;
+    await user.click(screen.getByRole('button', { name: 'Desactivar lugar' }));
+    const confirm = await screen.findByRole('dialog');
+    expect(within(confirm).queryByText(/Sedes que usan este lugar/)).not.toBeInTheDocument();
+    await user.click(within(confirm).getByRole('button', { name: 'Desactivar lugar' }));
+    await waitFor(() => expect(written()).toMatchObject({ path: `/api/mdm/geo/places/${ENDING}/deactivate`, ifMatch: '"7"' }));
+  });
+
+  it('el país se desactiva, pero no cambia de nombre ni declara su escalera', async () => {
+    const { user } = renderMdm({ partyApi: true, path: '/mdm/geography/countries/PE', role: OWNER });
+    await user.click(await screen.findByRole('button', { name: 'Desactivar país' }));
+    expect(screen.queryByRole('button', { name: /Cambiar nombre|escalera/ })).not.toBeInTheDocument();
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desactivar país' }));
+    await waitFor(() => expect(written()).toMatchObject({ path: `/api/mdm/geo/places/${COUNTRY}/deactivate`, ifMatch: '"4"' }));
     expect(unserved()).toEqual([]);
   });
 

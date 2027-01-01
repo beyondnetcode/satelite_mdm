@@ -134,6 +134,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "GET", "/api/v1/geo/countries/PE", TestJwtIssuer.GeographyReadScope },
         { "GET", "/api/v1/geo/countries/PE/territorial-schema", TestJwtIssuer.GeographyReadScope },
         { "GET", "/api/v1/geo/countries/PE/address-format", TestJwtIssuer.GeographyReadScope },
+        { "GET", "/api/v1/geo/sources", TestJwtIssuer.GeographyReadScope },
         { "GET", PlacesUrl + "?countryCode=PE", TestJwtIssuer.GeographyReadScope },
         { "GET", PlacesUrl + "/resolve?value=15", TestJwtIssuer.GeographyReadScope },
         { "GET", PlaceUrl, TestJwtIssuer.GeographyReadScope },
@@ -154,6 +155,10 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "POST", PlaceUrl + NameSuffix, TestJwtIssuer.GeographyMaintainScope },
         { "POST", PlaceUrl + "/deactivate", TestJwtIssuer.GeographyMaintainScope },
         { "POST", PlaceUrl + "/reactivate", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlacesUrl, TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + "/codes", TestJwtIssuer.GeographyMaintainScope },
+        { "POST", PlaceUrl + "/move", TestJwtIssuer.GeographyApproveScope },
+        { "POST", "/api/v1/geo/countries", TestJwtIssuer.GeographyApproveScope },
         { "POST", TradeUrl, TestJwtIssuer.GeographyApproveScope },
         { "PUT", TradeAttributesUrl, TestJwtIssuer.GeographyApproveScope },
         { "GET", SuccessionsUrl + "?status=Proposed", TestJwtIssuer.GeographyReadScope },
@@ -281,6 +286,10 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("POST", ImportUrl + "/approve", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("PUT", PlaceUrl + "/official-name", TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("POST", PlaceUrl + "/deactivate", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlacesUrl, TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlaceUrl + "/codes", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("POST", PlaceUrl + "/move", TestJwtIssuer.GeographyApproveScope)]
+    [InlineData("POST", "/api/v1/geo/countries", TestJwtIssuer.GeographyApproveScope)]
     [InlineData("POST", TradeUrl, TestJwtIssuer.GeographyApproveScope)]
     [InlineData("PUT", TradeAttributesUrl, TestJwtIssuer.GeographyApproveScope)]
     [InlineData("POST", SuccessionsUrl, TestJwtIssuer.GeographyMaintainScope)]
