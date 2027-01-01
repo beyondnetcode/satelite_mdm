@@ -106,6 +106,8 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<ServiceTaxTreatmentRecord> ServiceTaxTreatments => Set<ServiceTaxTreatmentRecord>();
 
+    public DbSet<ServiceUsageAssignmentRecord> ServiceUsageAssignments => Set<ServiceUsageAssignmentRecord>();
+
     public DbSet<ServiceHistoryRecord> ServiceHistory => Set<ServiceHistoryRecord>();
 
     public DbSet<TaxAffectationTypeRecord> TaxAffectationTypes => Set<TaxAffectationTypeRecord>();
@@ -349,10 +351,12 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<ServiceRecord>(services);
         modelBuilder.ApplyConfiguration<ServiceUsageRecord>(services);
         modelBuilder.ApplyConfiguration<ServiceTaxTreatmentRecord>(services);
+        modelBuilder.ApplyConfiguration<ServiceUsageAssignmentRecord>(services);
         modelBuilder.ApplyConfiguration<ServiceHistoryRecord>(services);
         modelBuilder.Entity<ServiceRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ServiceUsageRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ServiceTaxTreatmentRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ServiceUsageAssignmentRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ServiceHistoryRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
 
         // Después de todo lo que puede vincular: socios, sedes, roles y servicios (D-118).

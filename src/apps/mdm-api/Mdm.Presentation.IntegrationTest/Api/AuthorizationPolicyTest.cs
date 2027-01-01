@@ -219,6 +219,10 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "POST", ServiceUrl + "/usages/SALE/block", TestJwtIssuer.ServicesApproveScope },
         { "POST", ServiceUrl + "/usages/SALE/unblock", TestJwtIssuer.ServicesApproveScope },
         { "POST", ServiceUrl + "/usages/SALE/tax-treatments", TestJwtIssuer.ServicesMaintainScope },
+        { "GET", ServiceUrl + "/usages/SALE/assignments", TestJwtIssuer.ServicesReadScope },
+        { "POST", ServiceUrl + "/usages/SALE/assignments", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/usages/SALE/assignments" + PartId + "/end", TestJwtIssuer.ServicesApproveScope },
+        { "GET", "/api/v1/service-usage-assignments?businessUnitCode=DEPOT", TestJwtIssuer.ServicesReadScope },
         { "DELETE", ServiceUrl + "/activation-request", TestJwtIssuer.ServicesMaintainScope },
         { "PUT", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServicesMaintainScope },
         { "DELETE", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServicesMaintainScope },
@@ -409,7 +413,8 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private static HttpRequestMessage RequestFor(string method, string url, Principal principal)
     {
         var request = new HttpRequestMessage(new HttpMethod(method), new Uri(url, UriKind.Relative));
-        request.Headers.Add(TestAuthHandler.SubjectHeader, "usuario-de-prueba");
+        // Uno por petición: el cupo por minuto es de cada usuario, y aquí hay más casos que cupo.
+        request.Headers.Add(TestAuthHandler.SubjectHeader, $"usuario-de-prueba-{Guid.NewGuid():N}");
         request.Headers.Add(TestAuthHandler.ScopesHeader, principal.Scopes);
         if (principal.Tenant is not null)
         {

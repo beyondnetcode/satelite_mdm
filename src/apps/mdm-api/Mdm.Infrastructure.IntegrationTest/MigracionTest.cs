@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(23);
+        applied.Should().HaveCount(24);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_ReferenciasExternas");
+        applied.Last().Should().EndWith("_AsociacionesDeServicios");
         history.Should().Equal("mdm");
     }
 
@@ -302,6 +302,29 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         await revert.Should().NotThrowAsync();
         await migrator.MigrateAsync("ReferenciasExternas");
         (await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [mdm].[ExternalReferences]").ToListAsync()).Should().Equal(0);
+    }
+
+    [Fact]
+    public async Task AsociacionesDeServicios_no_revierte_mientras_haya_alguna()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmAsociacionesDeServicios" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("AsociacionesDeServicios");
+        await context.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE [mdm].[ServiceUsageAssignments] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[ServiceUsageAssignments] ([Id], [TenantId], [ServiceId], [KindId], [PartyId], [BusinessUnitCode], [StatusId], [ValidFrom], [CreatedAt], [CreatedBy])
+            VALUES (NEWID(), NEWID(), NEWID(), 1, NEWID(), 'DEPOT', 1, '2026-01-01', SYSDATETIMEOFFSET(), N'ana')
+            """);
+        var revert = () => migrator.MigrateAsync("ReferenciasExternas");
+
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [mdm].[ServiceUsageAssignments]");
+        await revert.Should().NotThrowAsync();
+        await migrator.MigrateAsync("AsociacionesDeServicios");
+        (await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [mdm].[ServiceUsageAssignments]").ToListAsync()).Should().Equal(0);
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(

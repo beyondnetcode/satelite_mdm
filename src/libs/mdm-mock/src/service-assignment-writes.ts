@@ -1,7 +1,6 @@
 import {
   ASSIGNMENT_STATUS_FILTERS,
   deriveDisplayStatus,
-  isWithinValidity,
   matchesBusinessUnitStatusFilter,
   type AddServiceUsageAssignmentRequest,
   type AssignmentStatusFilter,
@@ -17,6 +16,7 @@ import {
   type UsageKind,
   type WriteResult,
 } from '@mdm/contracts';
+import { hasEffectiveBusinessUnit } from './business-unit-writes.ts';
 import { addDays, overlaps } from './clock.ts';
 import { optionalDate, requireDate, type MockContext } from './context.ts';
 import { cursorPage } from './cursor-page.ts';
@@ -50,18 +50,12 @@ function asOfOf(value: string | null, today: string): string {
   return value === null ? today : requireDate('asOf', value, today);
 }
 
-/** ¿Tiene la empresa la unidad asignada y vigente en la fecha (BU-01, D1.2)? Una anulada (hasta < desde) no cuenta. */
+/** ¿Opera la empresa la unidad en la fecha (D1.2)? La misma regla que `isEffective` en BU-01: su rol la cubre y, si es hoy, ella y su rol están activos. */
 function isUnitAssignedOn(context: MockContext, partyId: string, businessUnitCode: string, date: string): boolean {
-  return [...context.store.businessUnitAssignments.values()].some(
-    (record) =>
-      record.partyId === partyId &&
-      record.businessUnitCode === businessUnitCode &&
-      (record.validTo === null || record.validTo >= record.validFrom) &&
-      isWithinValidity(record, date),
-  );
+  const party = context.store.parties.get(partyId);
+  return party !== undefined && hasEffectiveBusinessUnit(context.store, party, { codes: [businessUnitCode], day: date, today: context.clock.today() });
 }
 
-/** La lectura: estado derivado, vigencia y efectividad contra `asOf`; el código de la Party, del maestro. */
 /** Una asociación con su servicio y su uso, leída en una fecha. */
 interface AssignmentRead {
   readonly service: ServiceRecord;
@@ -80,6 +74,7 @@ function establishmentsOf(context: MockContext, record: ServiceUsageAssignmentRe
   });
 }
 
+/** La lectura: estado derivado, vigencia y efectividad contra `asOf`; el código de la Party, del maestro. */
 export function toAssignment(context: MockContext, { service, usage, record, asOf }: AssignmentRead): ServiceUsageAssignment {
   const displayStatus = deriveDisplayStatus(record, asOf);
   const isCurrent = displayStatus === 'Current';

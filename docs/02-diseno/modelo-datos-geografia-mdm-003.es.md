@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.14.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.15.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Artefacto:** Modelo de Datos (lógico y físico)
@@ -745,6 +745,23 @@ El código con que otro sistema conoce un objeto de MDM ([D-118](../../DECISIONS
 - **Clave única por tenant:** sistema, tipo de objeto, clave externa e instancia, con comparación binaria (`UX_ExternalReferences_TenantId_Key`). No filtra por estado: el código de una referencia desvinculada sigue ocupado.
 - **`Version` y auditoría:** como las demás raíces de agregado.
 
+### 5.17 `mdm.ServiceUsageAssignments` (construida)
+
+Con qué empresa del grupo y cuál de sus unidades de negocio se usa la venta o la compra de un servicio ([D-120](../../DECISIONS.md#decisiones-locales)). Es parte del agregado `Service` y no tiene versión propia: escribirla sube la del servicio. Contrato: [API-MDM-004](./openapi-servicios-mdm-004.yaml), S-25 a S-28. La crea la migración `AsociacionesDeServicios`.
+
+| Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- |
+| `Id` · `TenantId` | `uniqueidentifier` | No | PK y tenant |
+| `ServiceId` · `KindId` | `uniqueidentifier` · `tinyint` | No | FK al uso, con `TenantId` |
+| `PartyId` | `uniqueidentifier` | No | FK a `Parties`, con `TenantId` |
+| `BusinessUnitCode` | `varchar(50)` | No | FK a `BusinessUnits` |
+| `StatusId` | `tinyint` | No | 1 activa, 2 terminada |
+| `ValidFrom` · `ValidTo` | `date` | No · Sí | El fin no es anterior al inicio, salvo el día previo en una anulada (`CK_ServiceUsageAssignments_Validity`) |
+| `EndedAt` · `EndedBy` · `EndReason` | `datetimeoffset(3)` · `nvarchar(100)` · `nvarchar(500)` | Sí | Solo en una terminada, que siempre dice cuándo y quién (`CK_ServiceUsageAssignments_Closure`) |
+| `CreatedAt` · `CreatedBy` | Como las demás | No | — |
+
+Que dos asociaciones de la misma empresa y unidad no se pisen en un uso, y que la empresa tenga asignada la unidad al empezar, lo garantiza el dominio, no la base.
+
 ## 6. Índices
 
 Las PK son `PK_<Tabla>`, agrupadas sobre el `Guid` como acepta MDM-001 D3 a esta escala, salvo `GeoPlaces`, `OfficialCodes`, `GeoPlaceNames` e `ImportDiffs`, que superan las 10 000 filas con UN/LOCODE: ahí la PK es **no agrupada** y el índice agrupado va sobre la ruta de lectura (concepto no portable, §7). **Construido hoy:** todas las PK son agrupadas, porque con Perú y Chile hay 2 522 lugares; se cambia al cargar UN/LOCODE. `IX_GeoPlaces_ParentId_Status` no se creó: `UX_GeoPlaces_ParentId_PathSegment` ya empieza por el padre. Todo choque con un `UX_` lo traduce la infraestructura (errores 2601 y 2627) al `code` del contrato.
@@ -861,6 +878,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.11.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las unidades de negocio y las relaciones entre socios (§5.14), con la migración `UnidadesDeNegocioYRelaciones` ([D-114](../../DECISIONS.md#decisiones-locales)) |
 | 0.12.0 | 2026-12-31 | aarroyo, con Claude Code | Construidos los lugares de llenado de las sedes (§5.15), con la migración `LugaresDeLlenado` ([D-118](../../DECISIONS.md#decisiones-locales)) |
 | 0.13.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las referencias externas de socios y servicios (§5.16), con la migración `ReferenciasExternas` ([D-118](../../DECISIONS.md#decisiones-locales)) |
+| 0.15.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las asociaciones de los servicios con empresas y unidades de negocio (§5.17), con la migración `AsociacionesDeServicios` ([D-120](../../DECISIONS.md#decisiones-locales)) |
 | 0.14.0 | 2026-12-31 | aarroyo, con Claude Code | Los catálogos tributarios ya se mantienen por la API (§5.11, [D-119](../../DECISIONS.md#decisiones-locales)). Sin migración |
 
 ---

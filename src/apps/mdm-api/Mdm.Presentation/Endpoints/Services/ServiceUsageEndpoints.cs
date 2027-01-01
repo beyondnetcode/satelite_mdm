@@ -16,7 +16,7 @@ internal static class ServiceUsageEndpoints
     private const string Usages = "/{serviceId:guid}/usages";
 
     // Una clase que no existe no es una ruta: 404.
-    private const string Usage = Usages + "/{usageKind:regex(^(SALE|PURCHASE)$)}";
+    internal const string Usage = Usages + "/{usageKind:regex(^(SALE|PURCHASE)$)}";
 
     private const string Treatments = Usage + "/tax-treatments";
 

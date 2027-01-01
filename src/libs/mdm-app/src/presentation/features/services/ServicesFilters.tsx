@@ -38,10 +38,11 @@ export interface OptionScope {
   readonly canApprove: boolean;
   /** ¿Se sabe a qué empresas y unidades se ofrece cada servicio? `mdm-api` aún no lo guarda (G-741). */
   readonly slices: boolean;
+  readonly withSites: boolean;
 }
 
 /** Campos de «Opciones de búsqueda»: unidad y sede solo con la empresa aplicada; la bandeja, solo para quien aprueba. */
-export function optionFields(lists: OptionLists, { partyApplied, canApprove, slices }: OptionScope): readonly FilterOptionField[] {
+export function optionFields(lists: OptionLists, { partyApplied, canApprove, slices, withSites }: OptionScope): readonly FilterOptionField[] {
   const fields: FilterOptionField[] = [
     { kind: 'select', id: 'usage', label: T.usageChip, options: usageOptions(), emptyText: T.anyUsage },
     { kind: 'select', id: 'status', label: T.statusChip, options: statusOptions(), emptyText: T.anyStatus },
@@ -51,10 +52,8 @@ export function optionFields(lists: OptionLists, { partyApplied, canApprove, sli
   ];
   if (slices) fields.push({ kind: 'select', id: 'company', label: T.companyChip, options: lists.companies, emptyText: T.anyCompany });
   if (slices && partyApplied) {
-    fields.push(
-      { kind: 'select', id: 'unit', label: T.unitChip, options: lists.units, emptyText: T.anyUnit, help: T.placeFieldHelp },
-      { kind: 'select', id: 'site', label: T.siteChip, options: lists.sites, emptyText: T.anySite, help: T.placeFieldHelp },
-    );
+    fields.push({ kind: 'select', id: 'unit', label: T.unitChip, options: lists.units, emptyText: T.anyUnit, help: T.placeFieldHelp });
+    if (withSites) fields.push({ kind: 'select', id: 'site', label: T.siteChip, options: lists.sites, emptyText: T.anySite, help: T.placeFieldHelp });
   }
   if (canApprove) fields.push({ kind: 'check', id: 'pending', label: T.pendingChip });
   if (slices) fields.push({ kind: 'check', id: 'sheet', label: T.sheetField, description: T.sheetFieldHelp });
@@ -111,10 +110,11 @@ export interface FilterLineProps {
   readonly siteOptions: readonly ChoiceOption[];
   readonly canApprove: boolean;
   readonly slices: boolean;
+  readonly withSites: boolean;
 }
 
 /** Empresa interna, unidad y sede: a quién se ofrece el servicio. */
-function PlaceChips({ search, update, companyOptions, unitOptions, siteOptions }: Pick<FilterLineProps, 'search' | 'update' | 'companyOptions' | 'unitOptions' | 'siteOptions'>) {
+function PlaceChips({ search, update, companyOptions, unitOptions, siteOptions, withSites }: Pick<FilterLineProps, 'search' | 'update' | 'companyOptions' | 'unitOptions' | 'siteOptions' | 'withSites'>) {
   return (
     <>
       <ChoiceChip
@@ -131,7 +131,9 @@ function PlaceChips({ search, update, companyOptions, unitOptions, siteOptions }
         anyText={T.anyUnit}
         onChange={(businessUnitCode) => update({ businessUnitCode })}
       />
-      <ChoiceChip label={T.siteChip} options={siteOptions} value={search.establishmentId} anyText={T.anySite} onChange={(establishmentId) => update({ establishmentId })} />
+      {withSites && (
+        <ChoiceChip label={T.siteChip} options={siteOptions} value={search.establishmentId} anyText={T.anySite} onChange={(establishmentId) => update({ establishmentId })} />
+      )}
     </>
   );
 }
@@ -139,10 +141,10 @@ function PlaceChips({ search, update, companyOptions, unitOptions, siteOptions }
 /**
  * Línea de chips: Sábana, Uso, Estado, Categoría, Unidad de medida (opcional), Servicio integral,
  * empresa interna, unidad y sede, «Pendientes de aprobación» (solo quien aprueba) y «Limpiar»; el recuento va en la barra de
- * resultados (UI-SUITE-001 §4.2). Sin `slices`, no hay sábana ni empresa, unidad y sede.
+ * resultados (UI-SUITE-001 §4.2). Sin `slices`, no hay sábana ni empresa, unidad y sede; sin `withSites`, no hay sede.
  * La sábana muestra todos los servicios; los demás chips la acotan. La empresa interna es el único eje de organización.
  */
-export function FilterLine({ search, update, clear, categoryOptions, measureOptions, companyOptions, unitOptions, siteOptions, canApprove, slices }: FilterLineProps) {
+export function FilterLine({ search, update, clear, categoryOptions, measureOptions, companyOptions, unitOptions, siteOptions, canApprove, slices, withSites }: FilterLineProps) {
   return (
     <>
       {slices && <ToggleChip label={T.sheet} selected={search.sheet} onChange={(sheet) => update({ sheet })} />}
@@ -176,7 +178,7 @@ export function FilterLine({ search, update, clear, categoryOptions, measureOpti
         onChange={(value) => update({ integrated: integratedOf(value) })}
       />
       {canApprove && <ToggleChip label={T.pendingChip} selected={search.pendingOnly} onChange={(pendingOnly) => update({ pendingOnly })} />}
-      {slices && <PlaceChips search={search} update={update} companyOptions={companyOptions} unitOptions={unitOptions} siteOptions={siteOptions} />}
+      {slices && <PlaceChips search={search} update={update} companyOptions={companyOptions} unitOptions={unitOptions} siteOptions={siteOptions} withSites={withSites} />}
       {hasServiceFilters(search) && (
         <Button onClick={clear} className="h-8">
           {T.clear}

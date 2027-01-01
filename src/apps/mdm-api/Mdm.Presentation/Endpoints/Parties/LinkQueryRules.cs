@@ -9,7 +9,7 @@ using Mdm.Presentation.Http;
 
 namespace Mdm.Presentation.Endpoints.Parties;
 
-/// <summary>Los parámetros de consulta con forma propia de BU-01, BU-06, R-01, C-25, F-12, F-14 y X-01. Un valor ilegible es un 400 con el nombre del suyo.</summary>
+/// <summary>Los parámetros de consulta con forma propia de BU-01, BU-06, R-01, C-25, F-12, F-14 y X-01, y de S-25 y S-28. Un valor ilegible es un 400 con el nombre del suyo.</summary>
 internal static class LinkQueryRules
 {
     private static readonly (string Name, Func<string?, bool> IsReadable, string Error)[] Rules =

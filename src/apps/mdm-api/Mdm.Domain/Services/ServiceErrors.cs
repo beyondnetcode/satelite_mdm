@@ -3,7 +3,7 @@ namespace Mdm.Domain.Services;
 /// <summary>Códigos de error del servicio (API-MDM-004). Son contrato: se publican tal cual en <c>code</c>. Se añaden; no se renombran.</summary>
 public static class ServiceErrors
 {
-    /// <summary>El servicio, o el uso o el tratamiento que nombra la ruta, no existe en el tenant.</summary>
+    /// <summary>El servicio, o el uso, el tratamiento o la asociación que nombra la ruta, no existe en el tenant.</summary>
     public const string NotFound = "service.not_found";
 
     /// <summary>Tras la primera activación, lo que cambia el servicio lo hace quien aprueba (403).</summary>
@@ -22,6 +22,10 @@ public static class ServiceErrors
     public const string CountryUnsupported = "service.tax_treatment.country_unsupported";
     public const string AffectationUnknown = "service.tax_treatment.affectation_unknown";
     public const string DetractionUnknown = "service.tax_treatment.detraction_unknown";
+
+    public const string AssignmentPartyUnknown = "service.usage_assignment.party_unknown";
+    public const string AssignmentUnitUnknown = "service.usage_assignment.business_unit_unknown";
+    public const string AssignmentUnitNotAssigned = "service.usage_assignment.business_unit_not_assigned";
 
     // 409
     public const string CodeNotUnique = "service.code_not_unique";
@@ -50,6 +54,10 @@ public static class ServiceErrors
     public const string TreatmentAlreadyEnded = "service.tax_treatment.already_ended";
     public const string TreatmentLastCurrent = "service.tax_treatment.last_current";
 
+    public const string AssignmentUnitInactive = "service.usage_assignment.business_unit_inactive";
+    public const string AssignmentOverlap = "service.usage_assignment.overlap";
+    public const string AssignmentAlreadyEnded = "service.usage_assignment.already_ended";
+
     /// <summary>Forma de la entrada (400).</summary>
     public static class Validation
     {
@@ -69,6 +77,7 @@ public static class ServiceErrors
         public const string AffectationRequired = "validation.tax_affectation_required";
         public const string AffectationTooLong = "validation.tax_affectation_too_long";
         public const string DetractionTooLong = "validation.detraction_code_too_long";
+        public const string PartyIdRequired = "validation.party_id_required";
         public const string CommentTooLong = "validation.comment_too_long";
     }
 }

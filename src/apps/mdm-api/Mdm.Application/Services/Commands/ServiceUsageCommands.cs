@@ -168,7 +168,7 @@ internal sealed class EndTaxTreatmentCommandHandler(ServiceWriter writer) : ICom
             new ServiceWrite(request.ServiceId, request.ExpectedVersion, AuditActions.ServiceTaxTreatmentEnded)
             {
                 Reason = reason,
-                TreatmentId = target.TreatmentId,
+                PartId = target.TreatmentId,
                 Before = (service, requester) => service.CheckTreatment(target)
                     ?? Service.CheckEndDate(
                         service.FindUsage(target.Kind)!.FindTreatment(target.TreatmentId)!, request.ValidTo ?? requester.Today, requester.Today)
@@ -186,7 +186,7 @@ internal sealed class RemoveTaxTreatmentCommandHandler(ServiceWriter writer) : I
         writer.WriteAsync(
             new ServiceWrite(request.ServiceId, request.ExpectedVersion, AuditActions.ServiceTaxTreatmentRemoved)
             {
-                TreatmentId = request.Target.TreatmentId,
+                PartId = request.Target.TreatmentId,
                 Before = (service, _) => service.CheckTreatment(request.Target),
             },
             (service, operation) => service.RemoveTreatment(request.Target, operation),

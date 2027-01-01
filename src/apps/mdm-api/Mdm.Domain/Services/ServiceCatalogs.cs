@@ -31,6 +31,9 @@ public sealed record ServiceOperation(ActorId Actor, DateOnly Today, ServiceCata
     /// <summary>¿El portador puede aprobar? Tras la primera activación, cambiar el servicio es cosa de quien aprueba.</summary>
     public bool CanApprove { get; init; }
 
+    /// <summary>La empresa y la unidad de la asociación que se añade, el día en que empieza.</summary>
+    public CompanyUnitFacts CompanyUnit { get; init; } = CompanyUnitFacts.Unknown;
+
     /// <summary>¿Otro servicio del tenant, en cualquier estado, usa ya el código del alta?</summary>
     public bool CodeTaken { get; init; }
 }

@@ -17,8 +17,11 @@ internal sealed record ServiceWrite(Guid ServiceId, long ExpectedVersion, string
 {
     public string? Reason { get; init; }
 
-    /// <summary>Tratamiento que nombra la ruta, si es uno.</summary>
-    public Guid? TreatmentId { get; init; }
+    /// <summary>Tratamiento o asociación que nombra la ruta, si es uno.</summary>
+    public Guid? PartId { get; init; }
+
+    /// <summary>La empresa y la unidad que se asocian y el día en que empieza, si se asocia; sin día, hoy.</summary>
+    public (CompanyUnit Target, DateOnly? On)? CompanyUnit { get; init; }
 
     /// <summary>
     /// Comprobaciones previas a la versión, en el orden del contrato: que la parte exista (404), las fechas que dependen de ella (400) y los
@@ -43,7 +46,7 @@ internal sealed class ServiceWriter(
             (service, operation) =>
             {
                 var outcome = change(service, operation);
-                return outcome.IsFailure ? Result<Guid>.Failure(outcome) : Result<Guid>.Success(write.TreatmentId ?? write.ServiceId);
+                return outcome.IsFailure ? Result<Guid>.Failure(outcome) : Result<Guid>.Success(write.PartId ?? write.ServiceId);
             },
             ct);
 
@@ -66,7 +69,7 @@ internal sealed class ServiceWriter(
         var held = await services.HoldTaxCatalogsAsync(ct).ConfigureAwait(false);
         await using (held.ConfigureAwait(false))
         {
-            var outcome = change(service!, await OperationAsync(requester, ct).ConfigureAwait(false));
+            var outcome = change(service!, await OperationAsync(requester, write.CompanyUnit, ct).ConfigureAwait(false));
             return outcome.IsFailure ? Fail(outcome) : await ApplyAsync(service!, (write, requester.Actor, outcome.Value), ct).ConfigureAwait(false);
         }
     }
@@ -119,6 +122,14 @@ internal sealed class ServiceWriter(
 
     private async Task<ServiceOperation> OperationAsync(ServiceRequester requester, CancellationToken ct) =>
         new(requester.Actor, requester.Today, await services.GetCatalogsAsync(ct).ConfigureAwait(false)) { Now = clock.UtcNow, CanApprove = requester.CanApprove };
+
+    private async Task<ServiceOperation> OperationAsync(ServiceRequester requester, (CompanyUnit Target, DateOnly? On)? companyUnit, CancellationToken ct)
+    {
+        var operation = await OperationAsync(requester, ct).ConfigureAwait(false);
+        return companyUnit is var (target, on)
+            ? operation with { CompanyUnit = await services.GetCompanyUnitAsync(target, (on ?? requester.Today, requester.Today), ct).ConfigureAwait(false) }
+            : operation;
+    }
 
     private async Task<Result<ServiceWritten>> SaveAsync(ServiceWritten written, CancellationToken ct)
     {

@@ -61,6 +61,8 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
             services.AddScoped<IReferenceReadStore, FakeReferenceReadStore>();
             services.RemoveAll<IServiceReadStore>();
             services.AddScoped<IServiceReadStore, FakeServiceReadStore>();
+            services.RemoveAll<IUsageAssignmentReadStore>();
+            services.AddScoped<IUsageAssignmentReadStore, FakeServiceReadStore>();
             services.RemoveAll<IPlaceReadStore>();
             services.AddScoped<IPlaceReadStore, FakePlaceReadStore>();
             services.RemoveAll<ITradeLocationReadStore>();

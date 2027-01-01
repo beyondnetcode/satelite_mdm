@@ -3740,6 +3740,83 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageAssignmentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BusinessUnitCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EndReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("EndedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<byte>("KindId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ServiceUsageAssignments");
+
+                    b.HasIndex("BusinessUnitCode")
+                        .HasDatabaseName("IX_ServiceUsageAssignments_BusinessUnitCode");
+
+                    b.HasIndex("TenantId", "BusinessUnitCode")
+                        .HasDatabaseName("IX_ServiceUsageAssignments_TenantId_BusinessUnitCode");
+
+                    b.HasIndex("TenantId", "PartyId")
+                        .HasDatabaseName("IX_ServiceUsageAssignments_TenantId_PartyId");
+
+                    b.HasIndex("TenantId", "ServiceId", "KindId")
+                        .HasDatabaseName("IX_ServiceUsageAssignments_TenantId_ServiceId_KindId");
+
+                    b.ToTable("ServiceUsageAssignments", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceUsageAssignments_Closure", "([StatusId] = 1 AND [EndedAt] IS NULL AND [EndedBy] IS NULL AND [EndReason] IS NULL) OR ([StatusId] = 2 AND [EndedAt] IS NOT NULL AND [EndedBy] IS NOT NULL AND [ValidTo] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ServiceUsageAssignments_StatusId", "[StatusId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ServiceUsageAssignments_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom] OR ([StatusId] = 2 AND [ValidTo] = DATEADD(day, -1, [ValidFrom]))");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", b =>
                 {
                     b.Property<Guid>("ServiceId")
@@ -5126,6 +5203,34 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_ServiceTaxTreatments_Usage");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageAssignmentRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.BusinessUnitRecord", null)
+                        .WithMany()
+                        .HasForeignKey("BusinessUnitCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ServiceUsageAssignments_BusinessUnitCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", "Party")
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ServiceUsageAssignments_PartyId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", null)
+                        .WithMany("Assignments")
+                        .HasForeignKey("TenantId", "ServiceId", "KindId")
+                        .HasPrincipalKey("TenantId", "ServiceId", "KindId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ServiceUsageAssignments_Usage");
+
+                    b.Navigation("Party");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRoleTypeRecord", null)
@@ -5334,6 +5439,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", b =>
                 {
+                    b.Navigation("Assignments");
+
                     b.Navigation("TaxTreatments");
                 });
 

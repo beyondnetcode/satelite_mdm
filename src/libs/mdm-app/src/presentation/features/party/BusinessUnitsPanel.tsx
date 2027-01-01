@@ -165,7 +165,7 @@ function RowMenu({ unit, onEdit, onEnd }: { readonly unit: PartyBusinessUnit } &
 
 /** Unidades con sus servicios abiertos (S-28 se consulta al abrir, ADR-0283). */
 interface ServicesDisclosure {
-  /** `false` con `mdm-api`, que aún no guarda a qué unidades se ofrece cada servicio (G-741): no se ofrece verlos. */
+  /** `false` con `mdm-api` para quien no puede ver servicios: la consulta (S-28) pide ese permiso (D-120). */
   readonly withServices: boolean;
   readonly partyId: string;
   readonly expanded: ReadonlySet<string>;
@@ -325,8 +325,9 @@ function ReassignNotice({ units, onReassign }: { readonly units: readonly PartyB
  */
 export function BusinessUnitsPanel({ partyId, code, notice, assign, canAssign, reassignable, onReassign, onEdit, onEnd }: Props) {
   const gateway = useMdmGateway();
-  const { role } = useMdmSession();
-  const withServices = !useInPartyApiArea();
+  const { role, can } = useMdmSession();
+  const inApi = useInPartyApiArea();
+  const withServices = !inApi || can('service.read');
   const details = useRowDetails<PartyBusinessUnit>();
   // El código abre la hoja de la unidad: la de edición si su menú ofrece «Editar» (asignación no terminada y permiso);
   // si no, la de detalles. Al cerrar, el foco vuelve al código.

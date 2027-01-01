@@ -103,6 +103,8 @@ public static class AuditActions
     public const string ServiceTaxTreatmentAdded = "service.tax_treatment_added";
     public const string ServiceTaxTreatmentEnded = "service.tax_treatment_ended";
     public const string ServiceTaxTreatmentRemoved = "service.tax_treatment_removed";
+    public const string ServiceUsageAssigned = "service.usage_assigned";
+    public const string ServiceUsageAssignmentEnded = "service.usage_assignment_ended";
     public const string EstablishmentClosed = "establishment.closed";
     public const string GeoImportUploaded = "geo.import.uploaded";
     public const string GeoImportDecided = "geo.import.decided";

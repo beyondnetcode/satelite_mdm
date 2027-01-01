@@ -68,6 +68,7 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(ServiceRecord), "mdm", "Services")]
     [InlineData(typeof(ServiceUsageRecord), "mdm", "ServiceUsages")]
     [InlineData(typeof(ServiceTaxTreatmentRecord), "mdm", "ServiceTaxTreatments")]
+    [InlineData(typeof(ServiceUsageAssignmentRecord), "mdm", "ServiceUsageAssignments")]
     [InlineData(typeof(ServiceHistoryRecord), "mdm", "ServiceHistory")]
     [InlineData(typeof(TaxAffectationTypeRecord), "mdm", "TaxAffectationTypes")]
     [InlineData(typeof(DetractionCodeRecord), "mdm", "DetractionCodes")]
@@ -166,7 +167,7 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(98);
+        foreignKeys.Should().HaveCount(101);
         // La región del tenant es parte de su proyección: EF la borra con él (Doukast.Tenancy.Projection).
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction || fk.GetConstraintName() == "FK_TenantRegion_tenant_TenantId");
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
@@ -175,6 +176,7 @@ public sealed class MdmModelTest : IDisposable
             "FK_Services_tenant_TenantId", "FK_Services_CategoryCode", "FK_Services_UnitOfMeasureCode", "FK_Services_AdditionalDataProfileCode",
             "FK_ServiceUsages_ServiceId", "FK_ServiceUsages_RequiredSupplierRoleTypeCode", "FK_ServiceHistory_ServiceId",
             "FK_ServiceTaxTreatments_Usage", "FK_ServiceTaxTreatments_TaxAffectationTypeCode", "FK_ServiceTaxTreatments_DetractionCode",
+            "FK_ServiceUsageAssignments_BusinessUnitCode", "FK_ServiceUsageAssignments_PartyId", "FK_ServiceUsageAssignments_Usage",
             "FK_DetractionRates_DetractionCode",
             "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
             "FK_ExternalSystems_tenant_TenantId", "FK_ExternalSystemInstances_ExternalSystemId", "FK_ExternalSystemObjectTypes_ExternalSystemId",
@@ -228,7 +230,7 @@ public sealed class MdmModelTest : IDisposable
     {
         var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
 
-        owned.Should().HaveCount(23);
+        owned.Should().HaveCount(24);
         owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
     }
 

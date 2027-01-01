@@ -13,6 +13,9 @@ public interface IServiceRepository
 
     Task<ServiceCatalogs> GetCatalogsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Qué hay de esa empresa y esa unidad el día <c>On</c>; el estado de la empresa y de su rol solo se sabe si es hoy.</summary>
+    Task<CompanyUnitFacts> GetCompanyUnitAsync(CompanyUnit target, (DateOnly On, DateOnly Today) when, CancellationToken cancellationToken = default);
+
     /// <summary>¿Algún servicio del tenant, en cualquier estado, usa ese código?</summary>
     Task<bool> CodeExistsAsync(ServiceCode code, CancellationToken cancellationToken = default);
 

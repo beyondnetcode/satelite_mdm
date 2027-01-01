@@ -1,13 +1,18 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.21.0
+  version: 0.21.1
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.21.1 (corrección; D-120, G-741, 2026-12-31): mdm-api sirve S-25 a S-28; la 0.12.0 ya lo decía y no era cierto. isEffective se
+    precisa con la regla de BU-01: el rol de la empresa cubre asOf y, si asOf es hoy, la empresa y su rol están activos. S-26 aplica la
+    misma regla en validFrom, así que una empresa suspendida hoy responde 422 business_unit_not_assigned. Con esto,
+    mdm-api sirve todas las operaciones de servicios. Ningún campo cambia.
 
     0.21.0 (aditiva, PROPUESTA; D-119, G-741, 2026-12-31): mdm-api sirve SC-16 a SC-25. Los dos catálogos tributarios son dato de la
     plataforma, iguales para todos los tenants, y solo el tenant interno escribe (D-069): a los demás, 403. Códigos nuevos en SC-16 y SC-21:
@@ -807,7 +812,7 @@ paths:
         2026-11-06). Orden: 428 → 400 (forma; validTo anterior a validFrom, validation.valid_to_before_valid_from) → 404 (servicio o
         uso) → 412 → 422 (party_unknown, business_unit_unknown, business_unit_not_assigned) → 409 (servicio terminal, solicitud de
         activación pendiente, unidad desactivada en el catálogo, solape). La unidad debe estar asignada a la empresa y vigente en
-        validFrom (asignación BU-03 de API-MDM-002, con su rol INTERNAL_COMPANY habilitante); se lee en la misma transacción, sin
+        validFrom (asignación BU-03 de API-MDM-002, con su rol INTERNAL_COMPANY habilitante; si es hoy, con la empresa y el rol activos); se lee en la misma transacción, sin
         reacción entre contextos (ADR-0098). Evento ServiceUsageAssigned; ServiceEvent sale con la asociación en usages[].assignments[].
       x-permission: service.approve
       parameters:
@@ -2883,8 +2888,8 @@ components:
         isEffective:
           type: boolean
           description: |
-            isCurrent y, además, la asignación de la unidad a la empresa (BU-01 de API-MDM-002) cubre asOf (D1.2): cuenta mientras las
-            dos estén vigentes. Se calcula al leer; lo que vence por fecha no escribe nada ni emite evento.
+            isCurrent y, además, la asignación de la unidad a la empresa (BU-01 de API-MDM-002) es efectiva en asOf (D1.2): la cubre, la
+            cubre el rol de la empresa y, si asOf es hoy, la empresa y su rol están activos. Se calcula al leer; lo que vence por fecha no escribe nada ni emite evento.
         endedAt: { type: [string, 'null'], format: date-time }
         endedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
         endReason: { type: [string, 'null'], maxLength: 500 }

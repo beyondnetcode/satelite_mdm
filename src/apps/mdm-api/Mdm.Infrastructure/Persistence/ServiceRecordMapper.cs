@@ -1,6 +1,7 @@
 using BeyondNetCode.Shell.Ddd;
 using Mdm.Application.Services.DTOs;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Parties;
 using Mdm.Domain.Services;
 using Mdm.Infrastructure.Persistence.Records;
 
@@ -163,6 +164,35 @@ internal static class ServiceRecordMapper
             (current.CountryCode, current.TaxAffectationTypeCode, current.DetractionCode, _) = treatment.Data;
             (current.ValidFrom, current.ValidTo) = treatment.Data.Validity;
         }
+
+        // Una asociación no se quita: se termina.
+        foreach (var assignment in usage.Assignments)
+        {
+            Apply(assignment, row);
+        }
+    }
+
+    private static void Apply(UsageAssignment assignment, ServiceUsageRecord owner)
+    {
+        var row = owner.Assignments.Find(a => a.Id == assignment.Id);
+        if (row is null)
+        {
+            row = new ServiceUsageAssignmentRecord
+            {
+                Id = assignment.Id,
+                TenantId = owner.TenantId,
+                ServiceId = owner.ServiceId,
+                KindId = owner.KindId,
+                CreatedAt = assignment.CreatedAt,
+                CreatedBy = assignment.CreatedBy,
+            };
+            owner.Assignments.Add(row);
+        }
+
+        (row.PartyId, row.BusinessUnitCode) = assignment.Target;
+        (row.ValidFrom, row.ValidTo) = assignment.Validity;
+        row.StatusId = (byte)assignment.Status.Id;
+        (row.EndedAt, row.EndedBy, row.EndReason) = (assignment.Closure?.At, assignment.Closure?.By, assignment.Closure?.Reason);
     }
 
     private static ServiceUsage ToUsage(ServiceUsageRecord row) => new(
@@ -173,6 +203,15 @@ internal static class ServiceRecordMapper
             .. InOrder(row).Select(t => new TaxTreatment(
                 t.Id, new TreatmentData(t.CountryCode, t.TaxAffectationTypeCode, t.DetractionCode, new Validity(t.ValidFrom, t.ValidTo)))),
         ],
+        Assignments = [.. row.Assignments.OrderBy(a => a.CreatedAt).ThenBy(a => a.Id).Select(ToAssignment)],
+    };
+
+    public static UsageAssignment ToAssignment(ServiceUsageAssignmentRecord row) => new(
+        row.Id, new CompanyUnit(row.PartyId, row.BusinessUnitCode), Of<AssignmentStatus>(row.StatusId), new Validity(row.ValidFrom, row.ValidTo))
+    {
+        Closure = row.EndedAt is { } at ? new UsageAssignmentClosure(at, row.EndedBy!, row.EndReason) : null,
+        CreatedAt = row.CreatedAt,
+        CreatedBy = row.CreatedBy,
     };
 
     private static List<TaxTreatmentDto> ToTreatments(ServiceUsageRecord row, DateOnly day) =>
@@ -187,7 +226,7 @@ internal static class ServiceRecordMapper
     private static bool IsCurrent(ServiceRecord row, DateOnly day) =>
         row.StatusId == ServiceStatus.Active.Id && row.ValidFrom is { } from && new Validity(from, row.ValidTo).Includes(day);
 
-    private static T Of<T>(byte id)
+    public static T Of<T>(byte id)
         where T : DomainEnumeration =>
         DomainEnumeration.FromValue<T>(id) ?? throw new InvalidOperationException($"Identificador {id} desconocido en {typeof(T).Name}.");
 }

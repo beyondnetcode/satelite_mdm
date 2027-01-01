@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SERVICES_TEXTS as T } from './texts.ts';
+import { DETAIL_TEXTS as DETAIL, SERVICES_TEXTS as T } from './texts.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
 /** «Servicios» con `mdm-api` detrás (D-111, G-741): lee y escribe solo en ella y no pinta lo que aún no guarda. */
@@ -50,6 +50,21 @@ const SYSTEM = {
   instances: [], objectTypes: [{ code: 'SALES_SERVICE', name: 'Servicio de venta', isActive: true, appliesTo: ['SERVICE'] }],
 };
 
+const PARTY_ID = '0196f000-0000-7000-8000-000000000001';
+const ASSIGNMENT = {
+  id: '0196f000-0000-7000-8000-000000000025', serviceId: SERVICE_ID, serviceVersion: 3, usageKind: 'SALE', partyId: PARTY_ID, partyCode: 'REAL_SAC', businessUnitCode: 'DEPOT', status: 'Active',
+  displayStatus: 'Current', validFrom: '2026-01-01', validTo: null, asOf: '2026-12-31', isCurrent: true, isEffective: true, endedAt: null, endedBy: null, endReason: null,
+  createdAt: '2026-12-31T10:00:00Z', createdBy: 'ana',
+};
+const UNIT = {
+  id: '0196f000-0000-7000-8000-000000000026', partyId: PARTY_ID, partyVersion: 2, partyRoleId: '0196f000-0000-7000-8000-000000000027', businessUnitCode: 'DEPOT', businessUnitName: 'Depósito de la API',
+  businessUnitIsActive: true, status: 'Active', displayStatus: 'Current', validFrom: '2026-01-01', validTo: null, asOf: '2026-12-31', isCurrent: true, isEffective: true, effectiveness: 'full',
+  observations: null, systems: [], endedAt: null, endedBy: null, createdAt: '2026-12-31T10:00:00Z', createdBy: 'ana', updatedAt: null, updatedBy: null,
+};
+const COMPANY = {
+  id: PARTY_ID, code: 'REAL_SAC', type: 'ORGANIZATION', legalName: 'Real S.A.C.', tradeName: null, status: 'Active', primaryIdentifier: null, roleTypeCodes: ['INTERNAL_COMPANY'], version: 2, updatedAt: null,
+};
+
 const SERVED: Readonly<Record<string, unknown>> = {
   '/api/mdm/geo/countries': { items: [{ alpha2: 'PE', alpha3: 'PER', numeric: '604', placeId: '33333333-3333-4333-8333-333333333333', officialName: 'Perú', status: 'Active' }] },
   '/api/mdm/services': { items: [SUMMARY], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 },
@@ -65,6 +80,12 @@ const SERVED: Readonly<Record<string, unknown>> = {
   '/api/mdm/catalogs/detraction-codes': { items: [] },
   '/api/mdm/catalogs/additional-data-profiles': { items: [] },
   '/api/mdm/catalogs/party-role-types': { items: [] },
+  '/api/mdm/parties': { items: [COMPANY], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 },
+  [`/api/mdm/parties/${PARTY_ID}/business-units`]: { items: [UNIT] },
+  '/api/mdm/catalogs/business-units': { items: [{ ...ENTRY, createdAt: '2026-12-31T10:00:00Z', createdBy: 'ana', code: 'DEPOT', name: 'Depósito de la API' }], catalogVersion: 1 },
+  '/api/mdm/business-unit-assignments': { items: [{ ...UNIT, partyCode: 'REAL_SAC', partyLegalName: 'Real S.A.C.', partyStatus: 'Active' }], nextCursor: null, hasMore: false },
+  [`${PATH}/usages/SALE/assignments`]: { items: [ASSIGNMENT] },
+  '/api/mdm/service-usage-assignments': { items: [{ ...ASSIGNMENT, serviceCode: 'DIST-API', serviceStatus: 'Draft' }], nextCursor: null, hasMore: false },
 };
 
 interface Sent {
@@ -72,6 +93,7 @@ interface Sent {
   readonly path: string;
   readonly query: URLSearchParams;
   readonly ifMatch: string | null;
+  readonly body: unknown;
 }
 
 const sent: Sent[] = [];
@@ -79,7 +101,7 @@ const sent: Sent[] = [];
 function answer(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : String(input), 'http://suite.localhost');
   const method = init?.method ?? 'GET';
-  sent.push({ method, path: url.pathname, query: url.searchParams, ifMatch: new Headers(init?.headers).get('If-Match') });
+  sent.push({ method, path: url.pathname, query: url.searchParams, ifMatch: new Headers(init?.headers).get('If-Match'), body: typeof init?.body === 'string' ? JSON.parse(init.body) : null });
   if (method !== 'GET') return Promise.resolve(new Response(null, { status: 204, headers: { ETag: '"4"' } }));
   const body = SERVED[url.pathname];
   return Promise.resolve(body === undefined ? new Response(null, { status: 404 }) : new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
@@ -99,21 +121,55 @@ describe('«Servicios» con mdm-api', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('la lista sale de la API, sin sábana ni empresa, y un enlace que las trae las ignora', async () => {
-    open('/mdm/services?q=dist&sheet=1&company=0196f000-0000-7000-8000-000000000001');
-    expect(await screen.findByText('Distribución de la API')).toBeInTheDocument();
-    expect(sent.find(({ path }) => path === '/api/mdm/services')?.query.get('search')).toBe('dist');
-    for (const label of PLACE_FILTERS()) expect(screen.queryByRole('button', { name: new RegExp(label) }), label).not.toBeInTheDocument();
+  it('por empresa y unidad, los servicios salen de la API; la sede no se ofrece y un enlace que la trae la ignora', async () => {
+    open(`/mdm/services?company=${PARTY_ID}&business-unit=DEPOT&establishment=0196f000-0000-7000-8000-000000000099`);
+    expect(await screen.findByRole('link', { name: /DIST-API/ })).toBeInTheDocument();
+    const query = sent.find(({ path }) => path === '/api/mdm/service-usage-assignments')?.query;
+    expect([query?.get('partyId'), query?.get('businessUnitCode'), query?.get('establishmentId') ?? null]).toEqual([PARTY_ID, 'DEPOT', null]);
+    for (const label of [T.sheet, T.companyChip, T.unitChip]) expect(screen.getByRole('button', { name: new RegExp(label) }), label).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: new RegExp(T.siteChip) })).not.toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });
 
-  it('la ficha no tiene la pestaña que la API aún no guarda, y su dirección no existe', async () => {
+  it('quien no ve organizaciones no elige empresa ni sábana, y un enlace que las trae las ignora', async () => {
+    renderMdm({ partyApi: true, role: 'RESPONSABLE_SERVICIOS', path: `/mdm/services?q=dist&sheet=yes&company=${PARTY_ID}` });
+    expect(await screen.findByText('Distribución de la API')).toBeInTheDocument();
+    for (const label of PLACE_FILTERS()) expect(screen.queryByRole('button', { name: new RegExp(label) }), label).not.toBeInTheDocument();
+    expect(sent.some(({ path }) => path === '/api/mdm/parties' || path === '/api/mdm/service-usage-assignments')).toBe(false);
+  });
+
+  it('asociar elige la unidad y la empresa en la API y escribe con la versión del servicio', async () => {
+    const { user } = open(`/mdm/services/${SERVICE_ID}/business-units`);
+    expect(await screen.findByText('REAL_SAC')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Asociar/ }));
+    const sheet = await screen.findByRole('dialog');
+    await user.selectOptions(await within(sheet).findByRole('combobox', { name: /Unidad de negocio/ }), 'DEPOT');
+    const company = within(sheet).getByRole('combobox', { name: /Empresa/ });
+    await within(company).findByRole('option', { name: /Real S\.A\.C\./ });
+    await user.selectOptions(company, UNIT.id);
+    await user.click(within(sheet).getByRole('button', { name: /^Asociar/ }));
+    await waitFor(() =>
+      expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ path: `${PATH}/usages/SALE/assignments`, ifMatch: '"3"', body: { partyId: PARTY_ID, businessUnitCode: 'DEPOT', validTo: null } }),
+    );
+    expect(unserved()).toEqual([]);
+  });
+
+  it('terminar una asociación escribe en la API con la versión del servicio', async () => {
+    const { user } = open(`/mdm/services/${SERVICE_ID}/business-units`);
+    await user.click(await screen.findByRole('button', { name: /REAL_SAC/, expanded: false }));
+    await user.click(await screen.findByRole('menuitem', { name: /Terminar/ }));
+    await user.click(await screen.findByRole('button', { name: /^Terminar/ }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ path: `${PATH}/usages/SALE/assignments/${ASSIGNMENT.id}/end`, ifMatch: '"3"' }));
+    expect(unserved()).toEqual([]);
+  });
+
+  it('la ficha tiene todas sus pestañas, y una dirección desconocida no existe', async () => {
     const { unmount } = open(`/mdm/services/${SERVICE_ID}/usages`);
     await screen.findByRole('heading', { level: 1, name: 'DIST-API' });
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/\s*\(?\d+\)?$/, ''))).toEqual(['Datos', 'Usos y tributación', 'Referencias externas', 'Historial']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/\s*\(?\d+\)?$/, ''))).toEqual(['Datos', 'Usos y tributación', DETAIL.tabAssignments, 'Referencias externas', 'Historial']);
     expect(await screen.findByText(/Gravado de la API/)).toBeInTheDocument();
     unmount();
-    open(`/mdm/services/${SERVICE_ID}/business-units`);
+    open(`/mdm/services/${SERVICE_ID}/otra`);
     await waitFor(() => expect(screen.queryByRole('tab')).not.toBeInTheDocument());
     expect(screen.queryByRole('heading', { level: 1, name: 'DIST-API' })).not.toBeInTheDocument();
     expect(unserved()).toEqual([]);

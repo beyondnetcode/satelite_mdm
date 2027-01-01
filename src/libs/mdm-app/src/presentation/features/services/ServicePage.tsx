@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { serviceQueries, useServiceCache, useServiceGateway } from '../../../application/service-queries.ts';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
 import { useToday } from '../../../application/tenant-region.ts';
 import {
@@ -45,15 +44,8 @@ function tabLabel(tab: ServiceTab): string {
   return labels[tab];
 }
 
-/** Lo que `mdm-api` aún no guarda (S-25 a S-28, G-741): en su área, esta pestaña no existe. */
-const NOT_SERVED_TABS: ReadonlySet<ServiceTab> = new Set<ServiceTab>(['business-units']);
-
-function useServiceTabs(): readonly ServiceTab[] {
-  return useInPartyApiArea() ? SERVICE_TABS.filter((tab) => !NOT_SERVED_TABS.has(tab)) : SERVICE_TABS;
-}
-
-function tabOf(tabs: readonly ServiceTab[], value: string | undefined): ServiceTab {
-  return tabs.find((tab) => tab === value) ?? 'details';
+function tabOf(value: string | undefined): ServiceTab {
+  return SERVICE_TABS.find((tab) => tab === value) ?? 'details';
 }
 
 /** Botón del menú «Acciones»: el foco vuelve a él al cerrar un diálogo abierto desde el menú. */
@@ -165,7 +157,6 @@ function ServiceNotices({ service, viewer, open }: NoticeProps) {
 
 function ServiceDetail({ service, tab }: { readonly service: Service; readonly tab: ServiceTab }) {
   const session = useMdmSession();
-  const tabs = useServiceTabs();
   const navigate = useNavigate();
   const catalogs = useServiceCatalogs();
   const cache = useServiceCache(service.id);
@@ -191,8 +182,8 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
           label={T.sections}
           baseId={baseId}
           value={tab}
-          onChange={(id) => void navigate(servicePath(service.id, tabOf(tabs, id)), { replace: true })}
-          items={tabs.map((id) => ({ id, label: tabLabel(id), ...(id === 'usages' ? { count: service.usages.length } : {}) }))}
+          onChange={(id) => void navigate(servicePath(service.id, tabOf(id)), { replace: true })}
+          items={SERVICE_TABS.map((id) => ({ id, label: tabLabel(id), ...(id === 'usages' ? { count: service.usages.length } : {}) }))}
         />
         <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, tab)} className="flex flex-col gap-4">
           <h2 ref={heading} tabIndex={-1} className="sr-only">
@@ -240,12 +231,11 @@ function ServiceDetail({ service, tab }: { readonly service: Service; readonly t
  */
 export function ServicePage() {
   const { serviceId = '', tab } = useParams();
-  const tabs = useServiceTabs();
   const { gateway, role } = useServiceGateway();
   const service = useQuery(serviceQueries.detail(gateway, role, serviceId));
   useDocumentTitle(service.data === undefined ? T.documentTitle : service.data.code, MDM_TITLE_SUFFIX);
 
-  if (tab !== undefined && !tabs.some((item) => item === tab)) return <NotFound message={T.unknownTab} />;
+  if (tab !== undefined && !SERVICE_TABS.some((item) => item === tab)) return <NotFound message={T.unknownTab} />;
   if (service.isError && hasProblemCode(service.error, 'common.not_found')) return <NotFound message={T.notFound} />;
   return (
     <div className="flex flex-col gap-6 py-2">
@@ -258,7 +248,7 @@ export function ServicePage() {
         </>
       )}
       {service.isError && <LoadError subject={T.loadingSubject} error={service.error} onRetry={() => void service.refetch()} />}
-      {service.data !== undefined && <ServiceDetail key={service.data.id} service={service.data} tab={tabOf(tabs, tab)} />}
+      {service.data !== undefined && <ServiceDetail key={service.data.id} service={service.data} tab={tabOf(tab)} />}
     </div>
   );
 }
