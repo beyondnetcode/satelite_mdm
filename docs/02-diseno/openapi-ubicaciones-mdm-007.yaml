@@ -230,6 +230,7 @@ paths:
         Geocoded que ya estaba guardado no vale para ella: aunque se envíe igual, se quita, y la ficha queda con point nulo. Es el mismo
         si trae sus coordenadas, su sourceCode y un capturedAt que no es posterior. Para guardar uno de la dirección nueva, se pide con
         LO-12 y se envía sin capturedAt, aunque caiga en las mismas coordenadas. Un punto de otra fuente no se toca.
+        Un sitio sin dirección conserva su punto aunque cambie de lugar: no hay dirección con la que compararlo.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:

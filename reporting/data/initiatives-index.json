@@ -126,7 +126,7 @@
       "tipo": "iniciativa",
       "titulo": "MDM — Geografía de la suite: países, divisiones administrativas, ubigeo y lugares de comercio exterior",
       "producto": "ORG MDM",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "descripcion": "Catálogo geográfico único de la suite: países ISO 3166-1, escalera de niveles por país con ubigeo e ISO 3166-2, lugares de comercio exterior UN/LOCODE, códigos postales y coordenadas y geocodificación por etapas, con varios códigos por lugar, sucesión con vigencia y licencia por fuente. Deriva de PRD-MDM-001; base: el análisis de fuentes de geografía.",
       "estado": "propuesta",
       "salud": "na",
