@@ -190,7 +190,7 @@ export function endTaxTreatment(context: ServiceContext, { serviceId, kind, taxT
       const treatment = findTreatment(usage, taxTreatmentId);
       requireOrdered(treatment.validFrom, validTo);
       if (treatment.validTo !== null && treatment.validTo < today) conflict('service.tax_treatment.already_ended');
-      if (treatment.validTo !== null && validTo > treatment.validTo) invalid('validTo', 'validation.valid_to_after_current');
+      if (treatment.validTo !== null && validTo > treatment.validTo) invalid('validTo', 'validation.valid_to_after_current_valid_to');
       const endsToday = !isWithin(treatment.validFrom, validTo, today);
       const others = usage.taxTreatments.some((item) => item !== treatment && isWithin(item.validFrom, item.validTo, today));
       if (isLive(service) && usage.status === 'Open' && endsToday && !others) conflict('service.tax_treatment.last_current');

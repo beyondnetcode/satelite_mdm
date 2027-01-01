@@ -150,7 +150,7 @@ export function MdmRoutes() {
         <Route key={area} path={`${area}/*`} element={<LegacyAddressRedirect area={area} />} />
       ))}
       <Route element={<AreaGuard />}>
-        {/* Socios de negocio, sus catálogos, sitios, puertos, Geografía, lo regional de cada país, las unidades de medida y las categorías de servicio: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079, D-102, D-109, D-110). */}
+        {/* Socios de negocio, sus catálogos, sitios, puertos, Geografía, lo regional de cada país, los servicios, sus unidades de medida y sus categorías: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079, D-102, D-109 a D-111). */}
         <Route element={<PartyArea />}>
           <Route path="business-partners" element={<OrganizationsPage />} />
           <Route path="business-partners/new" element={<NewOrganizationPage />} />
@@ -175,7 +175,10 @@ export function MdmRoutes() {
           <Route path="geography/postal-zones" element={<PostalZonesPage />} />
           <Route path="regional-settings" element={<CountrySettingsPage />} />
           <Route path="currencies" element={<CurrenciesPage />} />
-          {/* «Servicios» sigue en el simulador, con sus propias categorías y unidades de ejemplo (D-109, D-110, G-741). */}
+          <Route path="services" element={<ServicesPage />} />
+          <Route path="services/new" element={<NewServicePage />} />
+          <Route path="services/:serviceId" element={<ServicePage />} />
+          <Route path="services/:serviceId/:tab" element={<ServicePage />} />
           <Route path="service-categories" element={<ServiceCategoriesPage />} />
           <Route path="units-of-measure" element={<UnitsOfMeasurePage />} />
         </Route>
@@ -185,10 +188,6 @@ export function MdmRoutes() {
         <Route path="relationship-types" element={<RelationshipKindsPage />} />
         <Route path="contact-types" element={<ContactTypesPage />} />
         <Route path="business-units" element={<BusinessUnitsPage />} />
-        <Route path="services" element={<ServicesPage />} />
-        <Route path="services/new" element={<NewServicePage />} />
-        <Route path="services/:serviceId" element={<ServicePage />} />
-        <Route path="services/:serviceId/:tab" element={<ServicePage />} />
         <Route path="tax-affectation-types" element={<TaxAffectationTypesPage />} />
         <Route path="detraction-codes" element={<DetractionCodesPage />} />
         {/* Una sola ruta con la pestaña opcional: cambiar de pestaña no vuelve a montar la pantalla ni pierde el foco. */}

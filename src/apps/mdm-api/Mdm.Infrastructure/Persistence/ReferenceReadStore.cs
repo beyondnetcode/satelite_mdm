@@ -3,6 +3,7 @@ using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 using Mdm.Domain.Geography;
+using Mdm.Domain.Kernel;
 using Mdm.Domain.Regional;
 using Mdm.Infrastructure.Persistence.Records;
 
@@ -98,6 +99,60 @@ internal sealed class ReferenceReadStore(MdmDbContext dbContext) : IReferenceRea
         var row = await dbContext.ServiceCategories.AsNoTracking().FirstOrDefaultAsync(c => c.Code == code, ct).ConfigureAwait(false);
         return row is null ? null : ToCategory(row);
     }
+
+    public async Task<IReadOnlyList<TaxAffectationTypeDto>> ListTaxAffectationTypesAsync(CountryCatalogFilter filter, CancellationToken ct)
+    {
+        var rows = await Listed(dbContext.TaxAffectationTypes, filter).ToListAsync(ct).ConfigureAwait(false);
+        return [.. rows.Select(ToAffectation)];
+    }
+
+    public async Task<IReadOnlyList<DetractionCodeDto>> ListDetractionCodesAsync(CountryCatalogFilter filter, DateOnly today, CancellationToken ct)
+    {
+        var rows = await Listed(dbContext.DetractionCodes.Include(d => d.Rates), filter).ToListAsync(ct).ConfigureAwait(false);
+        return [.. rows.Select(d => ToDetraction(d, today))];
+    }
+
+    public async Task<IReadOnlyList<AdditionalDataProfileDto>> ListAdditionalDataProfilesAsync(bool includeInactive, CancellationToken ct) =>
+        await dbContext.AdditionalDataProfiles.AsNoTracking()
+            .Where(p => includeInactive || p.IsActive)
+            .OrderBy(p => p.Code)
+            .Select(p => new AdditionalDataProfileDto(p.Code, p.Name, p.Description, p.IsActive, p.Version))
+            .ToListAsync(ct)
+            .ConfigureAwait(false);
+
+    private static IQueryable<T> Listed<T>(IQueryable<T> catalog, CountryCatalogFilter filter)
+        where T : TaxCatalogRecord =>
+        catalog.AsNoTracking()
+            .Where(c => (filter.IncludeInactive || c.IsActive) && (filter.CountryCode == null || c.CountryCode == filter.CountryCode))
+            .OrderBy(c => c.Code);
+
+    private static TaxAffectationTypeDto ToAffectation(TaxAffectationTypeRecord row) =>
+        new(row.Code, row.Name, row.CountryCode, row.OfficialCode, row.IsActive, row.Version)
+        {
+            Description = row.Description,
+            Seeded = row.Seeded,
+            FirstActivatedAt = row.FirstActivatedAt,
+            FirstActivatedBy = row.FirstActivatedBy,
+            CreatedAt = row.CreatedAt,
+            CreatedBy = row.CreatedBy,
+            UpdatedAt = row.UpdatedAt,
+            UpdatedBy = row.UpdatedBy,
+        };
+
+    private static DetractionCodeDto ToDetraction(DetractionCodeRecord row, DateOnly today) =>
+        new(row.Code, row.Name, row.CountryCode, row.OfficialCode, row.IsActive, row.Version)
+        {
+            Description = row.Description,
+            Seeded = row.Seeded,
+            FirstActivatedAt = row.FirstActivatedAt,
+            FirstActivatedBy = row.FirstActivatedBy,
+            CreatedAt = row.CreatedAt,
+            CreatedBy = row.CreatedBy,
+            UpdatedAt = row.UpdatedAt,
+            UpdatedBy = row.UpdatedBy,
+            RatePercent = row.Rates.Find(r => new Validity(r.ValidFrom, r.ValidTo).Includes(today))?.RatePercent,
+            Rates = [.. row.Rates.OrderBy(r => r.ValidFrom).Select(r => new DetractionRateDto(r.RatePercent, r.ValidFrom, r.ValidTo))],
+        };
 
     private static CountrySummaryDto ToSummary(CountryRecord row, int levelCount) => new(
         row.Id, row.Alpha2, row.Alpha3, row.NumericCode, row.OfficialName, row.EnglishName, ReferenceNames.Of<PlaceStatus>(row.StatusId), row.Version)

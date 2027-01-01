@@ -3,6 +3,7 @@ import type { ListSearchMatches, SearchSuggestion } from '@suite/ui';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { serviceQueries, useServiceGateway } from '../../../application/service-queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
@@ -40,10 +41,13 @@ function resultsView(data: ServicePage | undefined, error: unknown, isError: boo
   return data.totalCount === 0 ? { kind: 'empty', page: data } : { kind: 'results', page: data };
 }
 
+/** Sin empresa, unidad, sede ni sábana: `mdm-api` aún no guarda a quién se ofrece cada servicio (S-25 a S-28, G-741). */
+const NO_SLICE: Partial<ServiceSearch> = { partyId: null, businessUnitCode: null, establishmentId: null, sheet: false };
+
 /** La búsqueda vive en la dirección: «Atrás» y el enlace compartido llevan a la misma lista. */
-function useServiceSearch() {
+function useServiceSearch(slices: boolean) {
   const [params, setParams] = useSearchParams();
-  const search = useMemo(() => parseServiceSearch(params), [params]);
+  const search = useMemo(() => ({ ...parseServiceSearch(params), ...(slices ? {} : NO_SLICE) }), [params, slices]);
   const update = useCallback((change: Partial<ServiceSearch>) => setParams(toServiceSearchParams({ ...search, page: 1, ...change })), [search, setParams]);
   const clear = useCallback(() => setParams(toServiceSearchParams({ ...EMPTY_SERVICE_SEARCH, pageSize: search.pageSize })), [search.pageSize, setParams]);
   return { search, update, clear };
@@ -209,12 +213,13 @@ export function useServiceScreen() {
   const { gateway, role } = useServiceGateway();
   const session = useMdmSession();
   const navigate = useNavigate();
-  const { search, update, clear } = useServiceSearch();
+  const slices = !useInPartyApiArea();
+  const { search, update, clear } = useServiceSearch(slices);
   const catalogs = useServiceCatalogs();
   const [typed, setTyped] = useState('');
   const canApprove = session.can('service.approve');
   const flags = screenFlags(search);
-  const companies = useQuery(mdmQueries.parties(gateway, role, INTERNAL_COMPANIES));
+  const companies = useQuery({ ...mdmQueries.parties(gateway, role, INTERNAL_COMPANIES), enabled: slices });
   const places = usePartyPlaces(gateway, role, search.partyId);
   const results = useQuery({ ...serviceQueries.list(gateway, role, toServiceQuery(search, canApprove)), enabled: catalogEnabled(flags.idle, search, flags.sheetOn) });
   const slice = useQuery({
@@ -235,6 +240,7 @@ export function useServiceScreen() {
     typed,
     setTyped,
     canApprove,
+    slices,
     flags,
     companies: companies.data?.items,
     places,

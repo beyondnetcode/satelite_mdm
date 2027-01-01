@@ -55,6 +55,14 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(UnitOfMeasureRecord), "mdm", "UnitsOfMeasure")]
     [InlineData(typeof(UnitOfMeasureTaxCodeRecord), "mdm", "UnitOfMeasureTaxCodes")]
     [InlineData(typeof(ServiceCategoryRecord), "mdm", "ServiceCategories")]
+    [InlineData(typeof(ServiceRecord), "mdm", "Services")]
+    [InlineData(typeof(ServiceUsageRecord), "mdm", "ServiceUsages")]
+    [InlineData(typeof(ServiceTaxTreatmentRecord), "mdm", "ServiceTaxTreatments")]
+    [InlineData(typeof(ServiceHistoryRecord), "mdm", "ServiceHistory")]
+    [InlineData(typeof(TaxAffectationTypeRecord), "mdm", "TaxAffectationTypes")]
+    [InlineData(typeof(DetractionCodeRecord), "mdm", "DetractionCodes")]
+    [InlineData(typeof(DetractionRateRecord), "mdm", "DetractionRates")]
+    [InlineData(typeof(AdditionalDataProfileRecord), "mdm", "AdditionalDataProfiles")]
     [InlineData(typeof(GeoPlaceRecord), "mdm_geo", "GeoPlaces")]
     [InlineData(typeof(GeoPlaceNameRecord), "mdm_geo", "GeoPlaceNames")]
     [InlineData(typeof(OfficialCodeRecord), "mdm_geo", "OfficialCodes")]
@@ -103,6 +111,7 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(LocationRecord))]
     [InlineData(typeof(ExternalSystemRecord))]
     [InlineData(typeof(TenantCompanyRecord))]
+    [InlineData(typeof(ServiceRecord))]
     public void Version_es_bigint_y_el_unico_token_de_concurrencia(Type record)
     {
         var entity = Model.FindEntityType(record)!;
@@ -144,12 +153,16 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(64);
+        foreignKeys.Should().HaveCount(75);
         // La región del tenant es parte de su proyección: EF la borra con él (Doukast.Tenancy.Projection).
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction || fk.GetConstraintName() == "FK_TenantRegion_tenant_TenantId");
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
             "FK_TenantCompanies_tenant_TenantId", "FK_TenantCompanies_PartyId", "FK_TenantRegion_tenant_TenantId",
             "FK_UnitOfMeasureTaxCodes_UnitId",
+            "FK_Services_tenant_TenantId", "FK_Services_CategoryCode", "FK_Services_UnitOfMeasureCode", "FK_Services_AdditionalDataProfileCode",
+            "FK_ServiceUsages_ServiceId", "FK_ServiceUsages_RequiredSupplierRoleTypeCode", "FK_ServiceHistory_ServiceId",
+            "FK_ServiceTaxTreatments_Usage", "FK_ServiceTaxTreatments_TaxAffectationTypeCode", "FK_ServiceTaxTreatments_DetractionCode",
+            "FK_DetractionRates_DetractionCode",
             "FK_Locations_tenant_TenantId", "FK_Locations_TypeCode", "FK_Locations_GeoPlaceId", "FK_Locations_ParentLocationId", "FK_Locations_PointSourceCode",
             "FK_ExternalSystems_tenant_TenantId", "FK_ExternalSystemInstances_ExternalSystemId", "FK_ExternalSystemObjectTypes_ExternalSystemId",
             "FK_LocationIdentifiers_LocationId", "FK_Establishments_LocationId",
@@ -175,12 +188,13 @@ public sealed class MdmModelTest : IDisposable
 
     /// <summary>D-074: cada tenant registra a sus socios; el RUC de uno no lo ve ni lo bloquea otro.</summary>
     [Fact]
-    public void El_identificador_y_el_codigo_de_un_socio_son_unicos_por_tenant()
+    public void El_identificador_y_el_codigo_de_un_socio_y_el_de_un_servicio_son_unicos_por_tenant()
     {
         foreach (var (index, columns) in new[]
         {
             (Index(Entity<PartyIdentifierRecord>(), "UX_PartyIdentifiers_TenantId_Key"), new[] { "TenantId", "CountryCode", "SchemeCode", "Value" }),
             (Index(Entity<PartyRecord>(), "UX_Parties_TenantId_Code"), ["TenantId", "Code"]),
+            (Index(Entity<ServiceRecord>(), "UX_Services_TenantId_Code"), ["TenantId", "Code"]),
         })
         {
             index.IsUnique.Should().BeTrue();
@@ -190,11 +204,11 @@ public sealed class MdmModelTest : IDisposable
     }
 
     [Fact]
-    public void Toda_tabla_de_un_socio_o_de_una_ubicacion_lleva_el_filtro_por_tenant()
+    public void Toda_tabla_con_datos_de_un_tenant_lleva_el_filtro_por_tenant()
     {
         var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
 
-        owned.Should().HaveCount(13);
+        owned.Should().HaveCount(17);
         owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
     }
 

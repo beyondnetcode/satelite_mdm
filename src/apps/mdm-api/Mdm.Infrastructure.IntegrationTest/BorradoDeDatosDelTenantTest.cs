@@ -111,6 +111,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         [
             await context.Currencies.CountAsync(), await context.Countries.CountAsync(),
             await context.CountrySettings.CountAsync(), await context.UnitsOfMeasure.CountAsync(), await context.ServiceCategories.CountAsync(),
+            await context.TaxAffectationTypes.CountAsync(), await context.DetractionCodes.CountAsync(), await context.AdditionalDataProfiles.CountAsync(),
         ];
     }
 
@@ -142,6 +143,41 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         var projection = await ProjectionAsync(_tenant);
         projection.DataResetAt.Should().Be(Reset);
         projection.IsOperative.Should().BeTrue("empezar de cero no elimina al tenant");
+    }
+
+    /// <summary>D-111: con sus usos, sus tratamientos y su historial. El código queda libre y lo cargado después se conserva.</summary>
+    [Fact]
+    public async Task Borra_los_servicios_de_ese_tenant_con_todo_lo_suyo_y_conserva_los_posteriores()
+    {
+        RequireSqlServer();
+        await ConsumeAsync(new State(_tenant, 1));
+        await ConsumeAsync(new State(_other, 1));
+        await SeedServiceAsync(_tenant, "ANTES", Before);
+        await SeedServiceAsync(_tenant, "DESPUES", After);
+        await SeedServiceAsync(_other, "ANTES", Before);
+
+        (await ConsumeAsync(new State(_tenant, 2, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
+
+        (await ServicesAsync(_tenant)).Should().Equal("DESPUES:1:1:3");
+        (await ServicesAsync(_other)).Should().Equal("ANTES:1:1:3");
+        await SeedServiceAsync(_tenant, "ANTES", After);
+    }
+
+    private async Task SeedServiceAsync(Guid tenant, string code, DateTimeOffset createdAt)
+    {
+        await using var context = Fixture.CreateContext(tenant);
+        var service = await ServiciosTest.DraftAsync(context, code);
+        await new ServiceRepository(context).AddAsync(service, Ct);
+        await context.SaveChangesAsync(Ct);
+        await context.Services.Where(s => s.Code == code).ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, createdAt), Ct);
+    }
+
+    /// <summary>Código y cuántos usos, tratamientos y asientos tiene cada servicio.</summary>
+    private async Task<List<string>> ServicesAsync(Guid tenant)
+    {
+        await using var context = Fixture.CreateContext(tenant);
+        var counts = (await context.ServiceUsages.CountAsync(Ct), await context.ServiceTaxTreatments.CountAsync(Ct), await context.ServiceHistory.CountAsync(Ct));
+        return [.. (await context.Services.Select(s => s.Code).ToListAsync(Ct)).Select(c => $"{c}:{counts.Item1}:{counts.Item2}:{counts.Item3}")];
     }
 
     [Fact]

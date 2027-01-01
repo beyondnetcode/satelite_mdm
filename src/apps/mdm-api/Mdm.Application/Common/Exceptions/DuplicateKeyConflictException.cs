@@ -29,11 +29,12 @@ public sealed class DuplicateKeyConflictException : Exception
     /// <summary>Un país tiene una sola configuración regional: dos primeras declaraciones a la vez chocan aquí.</summary>
     public const string CountrySettings = "PK_CountrySettings";
 
-    /// <summary>Clave alternativa: la referencian los países.</summary>
+    /// <summary>Claves alternativas: la de las monedas la referencian los países; la de las unidades y la de las categorías, los servicios.</summary>
     public const string CurrencyCode = "AK_Currencies_Code";
     public const string CurrencyNumericCode = "UX_Currencies_NumericCode";
-    public const string UnitOfMeasureCode = "UX_UnitsOfMeasure_Code";
-    public const string ServiceCategoryCode = "UX_ServiceCategories_Code";
+    public const string UnitOfMeasureCode = "AK_UnitsOfMeasure_Code";
+    public const string ServiceCategoryCode = "AK_ServiceCategories_Code";
+    public const string ServiceCode = "UX_Services_TenantId_Code";
 
     /// <summary>Dos cambios a la vez que añaden la misma moneda o la misma zona al país.</summary>
     public const string CountrySettingsCurrency = "PK_CountrySettingsCurrencies";

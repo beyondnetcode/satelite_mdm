@@ -32,6 +32,12 @@ public sealed class AuthorizationScopeSettings
 
     public string ServicesRead { get; set; } = string.Empty;
 
+    /// <summary>Mantener los servicios (D-111). Por omisión, el que UMS ya emite para «Servicios».</summary>
+    public string ServicesMaintain { get; set; } = string.Empty;
+
+    /// <summary>Aprobar los servicios (D-111). Por omisión, el mismo que mantener: UMS todavía no los distingue, y aun así aprueba otra persona.</summary>
+    public string ServicesApprove { get; set; } = string.Empty;
+
     /// <summary>Mantener las unidades de medida (D-109) y las categorías de servicio (D-110). Por omisión, el que UMS ya emite para «Servicios».</summary>
     public string ServiceCatalogAdmin { get; set; } = string.Empty;
 
@@ -59,6 +65,8 @@ public sealed class AuthorizationScopeSettings
         [MdmPolicies.RegionalRead] = RegionalRead,
         [MdmPolicies.RegionalApprove] = RegionalApprove,
         [MdmPolicies.ServicesRead] = ServicesRead,
+        [MdmPolicies.ServicesMaintain] = ServicesMaintain,
+        [MdmPolicies.ServicesApprove] = ServicesApprove,
         [MdmPolicies.ServiceCatalogAdmin] = ServiceCatalogAdmin,
         [MdmPolicies.TenantsRead] = TenantsRead,
         [MdmPolicies.EventsRepublish] = EventsRepublish,

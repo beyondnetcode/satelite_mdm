@@ -21,6 +21,8 @@ using Mdm.Domain.Locations;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
 using Mdm.Domain.ServiceCategories;
+using Mdm.Domain.Services;
+using Mdm.Application.Services.Abstractions;
 using Mdm.Domain.Units;
 using Mdm.Infrastructure.Geocoding;
 using Mdm.Infrastructure.Imports;
@@ -89,15 +91,7 @@ public static class DependencyInjection
         services.AddScoped<ICurrencyRepository, CurrencyRepository>();
         services.AddScoped<IUnitOfMeasureRepository, UnitOfMeasureRepository>();
         services.AddScoped<IServiceCategoryRepository, ServiceCategoryRepository>();
-        services.AddScoped<IPartyRepository, PartyRepository>();
-        services.AddScoped<IPartyReadStore, PartyReadStore>();
-        services.AddScoped<ITenantCompanyRepository, TenantCompanyRepository>();
-        services.AddScoped<ITenantCompanyReadStore, TenantCompanyReadStore>();
-        services.AddScoped<Mdm.Application.SuiteTenants.ISuiteTenantReadStore, SuiteTenantReadStore>();
-        services.AddScoped<IExternalSystemRepository, ExternalSystemRepository>();
-        services.AddScoped<IExternalSystemReadStore, ExternalSystemReadStore>();
-        services.AddScoped<ILocationRepository, LocationRepository>();
-        services.AddScoped<ILocationReadStore, LocationReadStore>();
+        services.AddTenantStores();
         services.AddScoped<ITenantTimeZoneReader, TenantTimeZoneReader>();
         services.TryAddSingleton(TimeProvider.System);
 
@@ -151,5 +145,21 @@ public static class DependencyInjection
             services.AddSingleton<OutboxDispatcherSettings>();
             services.AddHostedService<OutboxDispatcher>();
         }
+    }
+
+    /// <summary>Repositorios y lecturas de lo que es de cada tenant.</summary>
+    private static void AddTenantStores(this IServiceCollection services)
+    {
+        services.AddScoped<IServiceRepository, ServiceRepository>();
+        services.AddScoped<IServiceReadStore, ServiceReadStore>();
+        services.AddScoped<IPartyRepository, PartyRepository>();
+        services.AddScoped<IPartyReadStore, PartyReadStore>();
+        services.AddScoped<ITenantCompanyRepository, TenantCompanyRepository>();
+        services.AddScoped<ITenantCompanyReadStore, TenantCompanyReadStore>();
+        services.AddScoped<Mdm.Application.SuiteTenants.ISuiteTenantReadStore, SuiteTenantReadStore>();
+        services.AddScoped<IExternalSystemRepository, ExternalSystemRepository>();
+        services.AddScoped<IExternalSystemReadStore, ExternalSystemReadStore>();
+        services.AddScoped<ILocationRepository, LocationRepository>();
+        services.AddScoped<ILocationReadStore, LocationReadStore>();
     }
 }

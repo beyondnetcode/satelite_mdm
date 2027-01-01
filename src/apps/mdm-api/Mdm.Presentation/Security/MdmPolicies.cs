@@ -43,8 +43,16 @@ public static class MdmPolicies
     /// </summary>
     public const string RegionalApprove = "mdm.regional.aprobar";
 
-    /// <summary>Leer las unidades de medida (<c>service.read</c> de API-MDM-004).</summary>
+    /// <summary>Leer los servicios y sus catálogos (<c>service.read</c> de API-MDM-004).</summary>
     public const string ServicesRead = "mdm.servicios.leer";
+
+    /// <summary>Dar de alta y editar servicios, y pedir o retirar su activación (<c>service.maintain</c>, D-111).</summary>
+    public const string ServicesMaintain = "mdm.servicios.mantener";
+
+    /// <summary>
+    /// Aprobar o rechazar la activación, bloquear y descontinuar servicios, y cambiarlos tras la primera activación (<c>service.approve</c>, D-111).
+    /// </summary>
+    public const string ServicesApprove = "mdm.servicios.aprobar";
 
     /// <summary>Mantener las unidades de medida y las categorías de servicio (<c>service.catalog_admin</c>, D-109 y D-110). Son de la plataforma: también exige ser el tenant interno.</summary>
     public const string ServiceCatalogAdmin = "mdm.servicios.administrar-catalogos";
@@ -61,7 +69,8 @@ public static class MdmPolicies
     /// <summary>Todas las políticas que se registran.</summary>
     internal static readonly string[] All =
     [
-        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead, ServiceCatalogAdmin, TenantsRead, EventsRepublish,
+        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove, ServicesRead,
+        ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TenantsRead, EventsRepublish,
     ];
 
     /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>

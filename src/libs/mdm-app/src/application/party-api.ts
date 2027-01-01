@@ -5,8 +5,8 @@ import type { MdmAction } from '../domain/permissions.ts';
 import type { MdmSession } from './session-context.ts';
 
 /*
- * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077), Geografía (D-079), la configuración regional con sus monedas (D-102), los sistemas externos (D-106), las unidades de medida (D-109) y las categorías de servicio (D-110); el resto de MDM sigue en el simulador.
- * El corte es por ÁREA, no por operación: las pantallas de socios, sus dos catálogos, «Sitios», «Puertos», «Inquilinos» (D-082) «Geografía» (con sus sucesiones y zonas postales), «Configuración regional», «Monedas», «Sistemas externos», «Unidades de medida» y «Categorías de servicio» hablan solo
+ * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077), Geografía (D-079), la configuración regional con sus monedas (D-102), los sistemas externos (D-106), las unidades de medida (D-109), las categorías de servicio (D-110) y los servicios (D-111); el resto de MDM sigue en el simulador.
+ * El corte es por ÁREA, no por operación: las pantallas de socios, sus dos catálogos, «Sitios», «Puertos», «Inquilinos» (D-082) «Geografía» (con sus sucesiones y zonas postales), «Configuración regional», «Monedas», «Sistemas externos», «Unidades de medida», «Categorías de servicio» y «Servicios» hablan solo
  * con la API, con su propia caché, y las demás solo con el simulador. Así ninguna pantalla junta datos reales y de ejemplo.
  */
 
@@ -29,7 +29,7 @@ export const InPartyApiAreaContext = createContext(false);
 
 /**
  * ¿Esta pantalla lee de `mdm-api`? Entonces no pinta lo que la API aún no guarda (G-741): contactos, relaciones, unidades de
- * negocio, lugares de llenado, referencias externas y ubicación propia. Las sedes sí eligen su lugar en Geografía de la misma API.
+ * negocio, lugares de llenado, referencias externas, ubicación propia y a qué empresas y unidades se ofrece cada servicio. Las sedes sí eligen su lugar en Geografía de la misma API.
  */
 export function useInPartyApiArea(): boolean {
   return use(InPartyApiAreaContext);

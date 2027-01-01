@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.19.1
+  version: 0.19.2
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.19.2 (corrección; D-111, G-741, 2026-12-31): mdm-api sirve S-01 a S-21 y la lectura de SC-03 a SC-05. En los códigos tributarios,
+    createdAt y createdBy pueden ser null: los de la carga inicial no traen auditoría, como ya ocurría con las categorías. Siguen sin servidor
+    S-22 a S-28 (referencias externas y asociaciones) y SC-16 a SC-25 (mantenimiento tributario).
 
     0.19.1 (sin cambio de forma; D-110, G-741, 2026-12-31): mdm-api sirve SC-01 y SC-06 a SC-10. Las categorías son dato de la plataforma,
     iguales para todos los tenants, y solo el tenant interno escribe (D-069). Las ocho de partida no traen auditoría.
@@ -514,7 +518,7 @@ paths:
       tags: [ServiceLifecycle]
       operationId: discontinueService
       summary: S-12 Descontinúa un servicio (terminal, motivo obligatorio)
-      description: Desde Active o Blocked. Fija validTo a hoy si estaba abierto o era posterior. Evento ServiceDiscontinued.
+      description: Desde Active o Blocked. Fija validTo a hoy si estaba abierto o era posterior; si el servicio aún no empezó, a su validFrom, nunca antes (0.19.2). Evento ServiceDiscontinued.
       x-permission: service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -2551,7 +2555,7 @@ components:
     TaxCatalogRecord:
       description: 0.10.0. Ficha común de un registro tributario, como la del paquete (§3.9).
       allOf:
-        - $ref: '#/components/schemas/Audit'
+        - $ref: '#/components/schemas/CatalogAudit'
         - type: object
           required: [seeded, firstActivatedAt, firstActivatedBy]
           properties:

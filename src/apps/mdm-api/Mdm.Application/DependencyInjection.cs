@@ -14,6 +14,7 @@ using Mdm.Application.ExternalSystems;
 using Mdm.Application.Locations;
 using Mdm.Application.Parties;
 using Mdm.Application.Reference;
+using Mdm.Application.Services;
 
 /// <summary>Registro de la capa Application en el contenedor nativo (ADR-0041).</summary>
 public static class DependencyInjection
@@ -43,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<CurrencyWriter>();
         services.AddScoped<UnitOfMeasureWriter>();
         services.AddScoped<ServiceCategoryWriter>();
+        services.AddScoped<ServiceWriter>();
         services.AddScoped<GeoImportReviewer>();
         services.AddScoped<GeographyWriter>();
         services.AddScoped<PlaceNameWriter>();

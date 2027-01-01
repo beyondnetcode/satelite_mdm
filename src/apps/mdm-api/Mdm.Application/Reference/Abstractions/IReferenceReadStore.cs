@@ -3,7 +3,7 @@ namespace Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Reference.DTOs;
 
 /// <summary>
-/// Puerto de LECTURA (CQRS) de los datos de referencia de la plataforma: monedas, configuración regional, países, unidades y categorías de servicio. Son los mismos para
+/// Puerto de LECTURA (CQRS) de los datos de referencia de la plataforma: monedas, configuración regional, países, unidades, categorías de servicio, códigos tributarios y perfiles de datos adicionales. Son los mismos para
 /// todos los tenants (D-069). Los catálogos son cortos: se leen enteros, por código.
 /// </summary>
 public interface IReferenceReadStore
@@ -27,4 +27,15 @@ public interface IReferenceReadStore
 
     /// <summary>Por su código exacto, activa o no; nula si no existe.</summary>
     Task<ServiceCategoryDto?> GetServiceCategoryAsync(string code, CancellationToken ct);
+
+    /// <summary>Tipos de afectación de un país o, sin país, de todos.</summary>
+    Task<IReadOnlyList<TaxAffectationTypeDto>> ListTaxAffectationTypesAsync(CountryCatalogFilter filter, CancellationToken ct);
+
+    /// <summary>Códigos de detracción de un país o, sin país, de todos, con la tasa que rige el día <paramref name="today"/>.</summary>
+    Task<IReadOnlyList<DetractionCodeDto>> ListDetractionCodesAsync(CountryCatalogFilter filter, DateOnly today, CancellationToken ct);
+
+    Task<IReadOnlyList<AdditionalDataProfileDto>> ListAdditionalDataProfilesAsync(bool includeInactive, CancellationToken ct);
 }
+
+/// <summary>Qué códigos tributarios se listan; sin país, los de todos.</summary>
+public sealed record CountryCatalogFilter(string? CountryCode, bool IncludeInactive);

@@ -87,6 +87,54 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.ToTable("tenant", "mdm");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AdditionalDataProfileRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Code")
+                        .HasName("PK_AdditionalDataProfiles");
+
+                    b.ToTable("AdditionalDataProfiles", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_AdditionalDataProfiles_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.AddressFormatFieldRecord", b =>
                 {
                     b.Property<Guid>("CountryId")
@@ -731,6 +779,115 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                             t.HasCheckConstraint("CK_Currencies_MinorUnits", "[MinorUnits] <= 4");
 
                             t.HasCheckConstraint("CK_Currencies_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.DetractionCodeRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("FirstActivatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("FirstActivatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("OfficialCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<bool>("Seeded")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Code")
+                        .HasName("PK_DetractionCodes");
+
+                    b.HasAlternateKey("CountryCode", "Code")
+                        .HasName("AK_DetractionCodes_CountryCode_Code");
+
+                    b.HasIndex("CountryCode", "OfficialCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_DetractionCodes_CountryCode_OfficialCode");
+
+                    b.ToTable("DetractionCodes", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_DetractionCodes_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.DetractionRateRecord", b =>
+                {
+                    b.Property<string>("DetractionCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("RatePercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("DetractionCode", "ValidFrom")
+                        .HasName("PK_DetractionRates");
+
+                    b.ToTable("DetractionRates", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_DetractionRates_RatePercent", "[RatePercent] >= 0 AND [RatePercent] <= 100");
+
+                            t.HasCheckConstraint("CK_DetractionRates_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
                         });
                 });
 
@@ -2607,13 +2764,303 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("PK_ServiceCategories");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ServiceCategories_Code");
+                    b.HasAlternateKey("Code")
+                        .HasName("AK_ServiceCategories_Code");
 
                     b.ToTable("ServiceCategories", "mdm", t =>
                         {
                             t.HasCheckConstraint("CK_ServiceCategories_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceHistoryRecord", b =>
+                {
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid?>("TaxTreatmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte?>("UsageKindId")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("ServiceId", "Version")
+                        .HasName("PK_ServiceHistory");
+
+                    b.HasIndex("TenantId", "ServiceId")
+                        .HasDatabaseName("IX_ServiceHistory_TenantId_ServiceId");
+
+                    b.ToTable("ServiceHistory", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceHistory_UsageKindId", "[UsageKindId] IS NULL OR [UsageKindId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ServiceHistory_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ActivatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("ActivationPendingAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("ActivationPendingBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ActivationPendingComment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ActivationRequestedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AdditionalDataProfileCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("CategoryCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("FirstActivatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("InvoiceDescription")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<bool>("IsIntegratedLogisticsService")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UnitOfMeasureCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly?>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Services");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("AK_Services_TenantId_Id");
+
+                    b.HasIndex("AdditionalDataProfileCode")
+                        .HasDatabaseName("IX_Services_AdditionalDataProfileCode");
+
+                    b.HasIndex("CategoryCode")
+                        .HasDatabaseName("IX_Services_CategoryCode");
+
+                    b.HasIndex("UnitOfMeasureCode")
+                        .HasDatabaseName("IX_Services_UnitOfMeasureCode");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Services_TenantId_Code");
+
+                    b.HasIndex("TenantId", "Name")
+                        .HasDatabaseName("IX_Services_TenantId_Name");
+
+                    b.ToTable("Services", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_Services_ActivationPending", "([ActivationPendingBy] IS NULL AND [ActivationPendingAt] IS NULL AND [ActivationPendingComment] IS NULL) OR ([ActivationPendingBy] IS NOT NULL AND [ActivationPendingAt] IS NOT NULL AND [StatusId] = 1)");
+
+                            t.HasCheckConstraint("CK_Services_FirstActivation", "([FirstActivatedAt] IS NULL AND [ActivatedBy] IS NULL AND [ActivationRequestedBy] IS NULL AND [StatusId] IN (1, 5)) OR ([FirstActivatedAt] IS NOT NULL AND [ActivatedBy] IS NOT NULL AND [ActivationRequestedBy] IS NOT NULL AND [ValidFrom] IS NOT NULL AND [ActivatedBy] <> [ActivationRequestedBy] AND [StatusId] NOT IN (1, 5))");
+
+                            t.HasCheckConstraint("CK_Services_StatusId", "[StatusId] IN (1, 2, 3, 4, 5)");
+
+                            t.HasCheckConstraint("CK_Services_Validity", "[ValidTo] IS NULL OR [ValidFrom] IS NULL OR [ValidTo] >= [ValidFrom]");
+
+                            t.HasCheckConstraint("CK_Services_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceTaxTreatmentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("DetractionCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("KindId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TaxAffectationTypeCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ServiceTaxTreatments");
+
+                    b.HasIndex("CountryCode", "DetractionCode")
+                        .HasDatabaseName("IX_ServiceTaxTreatments_DetractionCode");
+
+                    b.HasIndex("CountryCode", "TaxAffectationTypeCode")
+                        .HasDatabaseName("IX_ServiceTaxTreatments_TaxAffectationTypeCode");
+
+                    b.HasIndex("TenantId", "ServiceId", "KindId")
+                        .HasDatabaseName("IX_ServiceTaxTreatments_TenantId_ServiceId_KindId");
+
+                    b.ToTable("ServiceTaxTreatments", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceTaxTreatments_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", b =>
+                {
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("KindId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("EverActivated")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("RequiredSupplierRoleTypeCode")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("ServiceId", "KindId")
+                        .HasName("PK_ServiceUsages");
+
+                    b.HasAlternateKey("TenantId", "ServiceId", "KindId")
+                        .HasName("AK_ServiceUsages_TenantId_ServiceId_KindId");
+
+                    b.HasIndex("RequiredSupplierRoleTypeCode")
+                        .HasDatabaseName("IX_ServiceUsages_RequiredSupplierRoleTypeCode");
+
+                    b.ToTable("ServiceUsages", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceUsages_KindId", "[KindId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ServiceUsages_StatusId", "[StatusId] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_ServiceUsages_SupplierRole", "[RequiredSupplierRoleTypeCode] IS NULL OR [KindId] = 2");
                         });
                 });
 
@@ -2906,6 +3353,86 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TaxAffectationTypeRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .IsUnicode(false)
+                        .HasColumnType("char(2)")
+                        .IsFixedLength()
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("FirstActivatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("FirstActivatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("OfficialCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<bool>("Seeded")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Code")
+                        .HasName("PK_TaxAffectationTypes");
+
+                    b.HasAlternateKey("CountryCode", "Code")
+                        .HasName("AK_TaxAffectationTypes_CountryCode_Code");
+
+                    b.HasIndex("CountryCode", "OfficialCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TaxAffectationTypes_CountryCode_OfficialCode");
+
+                    b.ToTable("TaxAffectationTypes", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_TaxAffectationTypes_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.TenantCompanyRecord", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -3044,9 +3571,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("PK_UnitsOfMeasure");
 
-                    b.HasIndex("Code")
-                        .IsUnique()
-                        .HasDatabaseName("UX_UnitsOfMeasure_Code");
+                    b.HasAlternateKey("Code")
+                        .HasName("AK_UnitsOfMeasure_Code");
 
                     b.ToTable("UnitsOfMeasure", "mdm", t =>
                         {
@@ -3244,6 +3770,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_CountryTerritorialSchemas_CountryId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.DetractionRateRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.DetractionCodeRecord", null)
+                        .WithMany("Rates")
+                        .HasForeignKey("DetractionCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_DetractionRates_DetractionCode");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.EstablishmentPurposeRecord", b =>
@@ -3613,6 +4149,93 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("Source");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceHistoryRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ServiceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ServiceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ServiceHistory_ServiceId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.AdditionalDataProfileRecord", null)
+                        .WithMany()
+                        .HasForeignKey("AdditionalDataProfileCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Services_AdditionalDataProfileCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ServiceCategoryRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryCode")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Services_CategoryCode");
+
+                    b.HasOne("Doukast.Tenancy.Projection.TenantProjection", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .HasPrincipalKey("SsmTenantParentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Services_tenant_TenantId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.UnitOfMeasureRecord", null)
+                        .WithMany()
+                        .HasForeignKey("UnitOfMeasureCode")
+                        .HasPrincipalKey("Code")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Services_UnitOfMeasureCode");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceTaxTreatmentRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.DetractionCodeRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CountryCode", "DetractionCode")
+                        .HasPrincipalKey("CountryCode", "Code")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ServiceTaxTreatments_DetractionCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.TaxAffectationTypeRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CountryCode", "TaxAffectationTypeCode")
+                        .HasPrincipalKey("CountryCode", "Code")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ServiceTaxTreatments_TaxAffectationTypeCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", null)
+                        .WithMany("TaxTreatments")
+                        .HasForeignKey("TenantId", "ServiceId", "KindId")
+                        .HasPrincipalKey("TenantId", "ServiceId", "KindId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ServiceTaxTreatments_Usage");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRoleTypeRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RequiredSupplierRoleTypeCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ServiceUsages_RequiredSupplierRoleTypeCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ServiceRecord", null)
+                        .WithMany("Usages")
+                        .HasForeignKey("TenantId", "ServiceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ServiceUsages_ServiceId");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionAddressReviewRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", null)
@@ -3724,6 +4347,11 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("Levels");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.DetractionCodeRecord", b =>
+                {
+                    b.Navigation("Rates");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", b =>
                 {
                     b.Navigation("Purposes");
@@ -3771,6 +4399,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.PostalZoneRecord", b =>
                 {
                     b.Navigation("Places");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceRecord", b =>
+                {
+                    b.Navigation("Usages");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ServiceUsageRecord", b =>
+                {
+                    b.Navigation("TaxTreatments");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.SuccessionRecord", b =>

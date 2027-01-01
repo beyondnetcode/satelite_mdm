@@ -7,10 +7,10 @@ namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
 /// Borra físicamente lo que MDM guarda de un tenant cuando SSM lo pide: sus
-/// socios de negocio, cuál de ellos es su empresa, sus ubicaciones, su catálogo de sistemas externos y lo que decidió sobre sus direcciones en una sucesión.
+/// socios de negocio, cuál de ellos es su empresa, sus ubicaciones, su catálogo de sistemas externos, sus servicios y lo que decidió sobre sus direcciones en una sucesión.
 /// Es la única ruta de borrado físico del maestro, y corre en la transacción con que el consumidor guarda la proyección.
 ///
-/// <para><b>Qué se borra.</b> Si el tenant se eliminó, todo. Si empieza de cero, los socios, las ubicaciones y los sistemas externos creados hasta el instante
+/// <para><b>Qué se borra.</b> Si el tenant se eliminó, todo. Si empieza de cero, los socios, las ubicaciones, los sistemas externos y los servicios creados hasta el instante
 /// que da SSM, cada uno con todo lo suyo; los creados después se conservan, porque el mensaje puede llegar
 /// cuando el tenant ya volvió a cargar datos.</para>
 ///
@@ -19,7 +19,7 @@ namespace Mdm.Infrastructure.Persistence;
 ///
 /// <para><b>Qué se conserva siempre.</b> Los asientos de <c>AuditEntries</c>: la pista de auditoría es de solo inserción
 /// (ADR-0016) y no tiene claves foráneas, así que sobrevive a lo que describe. También la fila de la proyección, que es del
-/// consumidor, y los datos de la plataforma (monedas, países, configuración regional, unidades y catálogos de Party y de ubicaciones), que no son de ningún tenant.</para>
+/// consumidor, y los datos de la plataforma (monedas, países, configuración regional, unidades y catálogos de Party, de ubicaciones y de servicios), que no son de ningún tenant.</para>
 ///
 /// <para><b>Sin filtro global.</b> El consumidor no tiene tenant de petición y el filtro no dejaría ver ninguna fila: cada
 /// sentencia lo ignora de forma explícita y acota por el tenant recibido.</para>
@@ -34,6 +34,7 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
         await ErasePartiesAsync(erasure, ct).ConfigureAwait(false);
         await EraseLocationsAsync(erasure, ct).ConfigureAwait(false);
         await EraseExternalSystemsAsync(erasure, ct).ConfigureAwait(false);
+        await EraseServicesAsync(erasure, ct).ConfigureAwait(false);
 
         // Lo que decidió sobre direcciones que ya no existen (D-079).
         await dbContext.SuccessionAddressReviews.IgnoreQueryFilters(IgnoredFilters)
@@ -137,6 +138,20 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
             .Where(i => erased.Any(s => s.Id == i.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ExternalSystemObjectTypes.IgnoreQueryFilters(IgnoredFilters)
             .Where(t => erased.Any(s => s.Id == t.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await erased.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Los servicios (D-111), con la misma regla, cada uno con sus usos, sus tratamientos y su historial, que es parte de él.</summary>
+    private async Task EraseServicesAsync(TenantErasure erasure, CancellationToken ct)
+    {
+        var own = dbContext.Services.IgnoreQueryFilters(IgnoredFilters).Where(s => s.TenantId == erasure.TenantId);
+        var erased = erasure.CreatedUntil is { } until ? own.Where(s => s.CreatedAt <= until) : own;
+        await dbContext.ServiceHistory.IgnoreQueryFilters(IgnoredFilters)
+            .Where(h => erased.Any(s => s.Id == h.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.ServiceTaxTreatments.IgnoreQueryFilters(IgnoredFilters)
+            .Where(t => erased.Any(s => s.Id == t.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.ServiceUsages.IgnoreQueryFilters(IgnoredFilters)
+            .Where(u => erased.Any(s => s.Id == u.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await erased.ExecuteDeleteAsync(ct).ConfigureAwait(false);
     }
 

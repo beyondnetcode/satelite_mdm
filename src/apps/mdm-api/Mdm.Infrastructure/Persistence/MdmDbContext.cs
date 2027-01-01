@@ -24,7 +24,7 @@ namespace Mdm.Infrastructure.Persistence;
 /// La empresa y la región de un tenant referencian <c>tenant.SsmTenantParentId</c>.</para>
 ///
 /// <para><b>Datos de la plataforma (D-069).</b> Las filas <see cref="IPlatformRecord"/> (monedas, países, lugares,
-/// configuración regional y unidades) son iguales para todos los tenants y no llevan filtro. Las protege la autorización: leerlas pide
+/// configuración regional, unidades y catálogos de los servicios) son iguales para todos los tenants y no llevan filtro. Las protege la autorización: leerlas pide
 /// su scope y cambiarlas, además, ser el tenant interno. El proceso que aplica una importación aprobada no tiene petición: declara
 /// que escribe datos de la plataforma con <see cref="EnablePlatformWrites"/>, y sigue sin poder tocar los de un tenant.</para>
 ///
@@ -99,6 +99,20 @@ public sealed class MdmDbContext : DbContext
     public DbSet<UnitOfMeasureRecord> UnitsOfMeasure => Set<UnitOfMeasureRecord>();
 
     public DbSet<ServiceCategoryRecord> ServiceCategories => Set<ServiceCategoryRecord>();
+
+    public DbSet<ServiceRecord> Services => Set<ServiceRecord>();
+
+    public DbSet<ServiceUsageRecord> ServiceUsages => Set<ServiceUsageRecord>();
+
+    public DbSet<ServiceTaxTreatmentRecord> ServiceTaxTreatments => Set<ServiceTaxTreatmentRecord>();
+
+    public DbSet<ServiceHistoryRecord> ServiceHistory => Set<ServiceHistoryRecord>();
+
+    public DbSet<TaxAffectationTypeRecord> TaxAffectationTypes => Set<TaxAffectationTypeRecord>();
+
+    public DbSet<DetractionCodeRecord> DetractionCodes => Set<DetractionCodeRecord>();
+
+    public DbSet<AdditionalDataProfileRecord> AdditionalDataProfiles => Set<AdditionalDataProfileRecord>();
 
     public DbSet<PartyRecord> Parties => Set<PartyRecord>();
 
@@ -192,6 +206,7 @@ public sealed class MdmDbContext : DbContext
         ConfigureExternalSystems(modelBuilder);
         ConfigureLocations(modelBuilder);
         ConfigureParties(modelBuilder);
+        ConfigureServices(modelBuilder);
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
 
         // ADR-0010 capa 1: el mismo filtro en toda tabla con datos de un tenant, por su propia columna.
@@ -285,9 +300,29 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<EstablishmentPurposeRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
+    /// <summary>Los servicios (D-111), después de Party: un uso de compra puede exigir un tipo de rol al proveedor. Sus catálogos son de la plataforma.</summary>
+    private void ConfigureServices(ModelBuilder modelBuilder)
+    {
+        var catalogs = new ServiceTaxCatalogConfiguration();
+        modelBuilder.ApplyConfiguration<TaxAffectationTypeRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<DetractionCodeRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<DetractionRateRecord>(catalogs);
+        modelBuilder.ApplyConfiguration<AdditionalDataProfileRecord>(catalogs);
+
+        var services = new ServiceConfiguration();
+        modelBuilder.ApplyConfiguration<ServiceRecord>(services);
+        modelBuilder.ApplyConfiguration<ServiceUsageRecord>(services);
+        modelBuilder.ApplyConfiguration<ServiceTaxTreatmentRecord>(services);
+        modelBuilder.ApplyConfiguration<ServiceHistoryRecord>(services);
+        modelBuilder.Entity<ServiceRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ServiceUsageRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ServiceTaxTreatmentRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ServiceHistoryRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+    }
+
     /// <summary>
     /// Sella el tenant en lo nuevo, impide escribir en filas de otro tenant y rechaza modificar o borrar asientos
-    /// de auditoría. Sin tenant no se guarda nada
+    /// de auditoría o del historial de un servicio. Sin tenant no se guarda nada
     /// (falla cerrado).
     /// </summary>
     private void GuardTenantAndAppendOnly()
@@ -300,9 +335,9 @@ public sealed class MdmDbContext : DbContext
                 continue;
             }
 
-            if (entry.Entity is AuditEntryRecord && entry.State != EntityState.Added)
+            if (entry.Entity is AuditEntryRecord or ServiceHistoryRecord && entry.State != EntityState.Added)
             {
-                throw new InvalidOperationException("La pista de auditoría es de solo inserción: no se modifica ni se borra.");
+                throw new InvalidOperationException("La pista de auditoría y el historial son de solo inserción: no se modifican ni se borran.");
             }
 
             if (tenant == Guid.Empty)

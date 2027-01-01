@@ -85,21 +85,42 @@ public static class DomainErrorStatusMapper
         [ApplicationErrors.Validation.ExpectedVersionInvalid] = "If-Match",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
+    // Una tabla por agregado; si un código está en dos, gana la primera.
+    private static readonly FrozenDictionary<string, ProblemSpec>[] SpecTables =
+    [
+        Specs,
+        PartyErrorSpecs.All,
+        GeographyErrorSpecs.All,
+        LocationErrorSpecs.All,
+        ExternalSystemErrorSpecs.All,
+        CurrencyErrorSpecs.All,
+        UnitOfMeasureErrorSpecs.All,
+        ServiceCategoryErrorSpecs.All,
+        ServiceErrorSpecs.All,
+    ];
+
+    private static readonly FrozenDictionary<string, string>[] FieldTables =
+    [
+        ValidationFields,
+        PartyErrorSpecs.Fields,
+        GeographyErrorSpecs.Fields,
+        LocationErrorSpecs.Fields,
+        ExternalSystemErrorSpecs.Fields,
+        CurrencyErrorSpecs.Fields,
+        UnitOfMeasureErrorSpecs.Fields,
+        ServiceErrorSpecs.Fields,
+    ];
+
     /// <summary>Todos los códigos con fila propia en alguna tabla.</summary>
-    internal static IEnumerable<string> Errors =>
-        Specs.Keys.Concat(PartyErrorSpecs.All.Keys).Concat(GeographyErrorSpecs.All.Keys).Concat(LocationErrorSpecs.All.Keys)
-            .Concat(ExternalSystemErrorSpecs.All.Keys).Concat(CurrencyErrorSpecs.All.Keys).Concat(UnitOfMeasureErrorSpecs.All.Keys)
-            .Concat(ServiceCategoryErrorSpecs.All.Keys);
+    internal static IEnumerable<string> Errors => SpecTables.SelectMany(t => t.Keys);
 
     /// <summary>Resuelve el código; <c>false</c> si es desconocido (el llamador responde 500 y lo registra).</summary>
     public static bool TryMap(string error, out ProblemSpec spec)
     {
         ArgumentNullException.ThrowIfNull(error);
-        if (Specs.TryGetValue(error, out spec) || PartyErrorSpecs.All.TryGetValue(error, out spec)
-            || GeographyErrorSpecs.All.TryGetValue(error, out spec) || LocationErrorSpecs.All.TryGetValue(error, out spec)
-            || ExternalSystemErrorSpecs.All.TryGetValue(error, out spec) || CurrencyErrorSpecs.All.TryGetValue(error, out spec)
-            || UnitOfMeasureErrorSpecs.All.TryGetValue(error, out spec) || ServiceCategoryErrorSpecs.All.TryGetValue(error, out spec))
+        if (Array.Find(SpecTables, t => t.ContainsKey(error)) is { } table)
         {
+            spec = table[error];
             return true;
         }
 
@@ -117,11 +138,7 @@ public static class DomainErrorStatusMapper
     public static string FieldOf(string validationCode)
     {
         ArgumentNullException.ThrowIfNull(validationCode);
-        return ValidationFields.GetValueOrDefault(validationCode) ?? PartyErrorSpecs.Fields.GetValueOrDefault(validationCode)
-            ?? GeographyErrorSpecs.Fields.GetValueOrDefault(validationCode) ?? LocationErrorSpecs.Fields.GetValueOrDefault(validationCode)
-            ?? ExternalSystemErrorSpecs.Fields.GetValueOrDefault(validationCode)
-            ?? CurrencyErrorSpecs.Fields.GetValueOrDefault(validationCode)
-            ?? UnitOfMeasureErrorSpecs.Fields.GetValueOrDefault(validationCode, UnknownField);
+        return Array.Find(FieldTables, t => t.ContainsKey(validationCode))?[validationCode] ?? UnknownField;
     }
 
     private static ProblemSpec NotFound(string detail) => new(

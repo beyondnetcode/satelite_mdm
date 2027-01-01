@@ -154,7 +154,8 @@ internal sealed class UnitOfMeasureConfiguration : IEntityTypeConfiguration<Unit
         builder.HasKey(x => x.Id).HasName("PK_UnitsOfMeasure");
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Code).HasMaxLength(50).UseCollation(MdmDbContext.Collation).IsRequired();
-        builder.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UX_UnitsOfMeasure_Code");
+        // La referencian los servicios (D-111).
+        builder.HasAlternateKey(x => x.Code).HasName("AK_UnitsOfMeasure_Code");
         builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.UnEce20Code).HasMaxLength(3).IsUnicode(false);
@@ -191,7 +192,8 @@ internal sealed class ServiceCategoryConfiguration : IEntityTypeConfiguration<Se
         builder.HasKey(x => x.Id).HasName("PK_ServiceCategories");
         builder.Property(x => x.Id).ValueGeneratedNever();
         builder.Property(x => x.Code).HasMaxLength(50).UseCollation(MdmDbContext.Collation).IsRequired();
-        builder.HasIndex(x => x.Code).IsUnique().HasDatabaseName("UX_ServiceCategories_Code");
+        // La referencian los servicios (D-111).
+        builder.HasAlternateKey(x => x.Code).HasName("AK_ServiceCategories_Code");
         builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();

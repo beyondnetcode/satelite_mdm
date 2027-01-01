@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(19);
+        applied.Should().HaveCount(20);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_CategoriasDeServicio");
+        applied.Last().Should().EndWith("_Servicios");
         history.Should().Equal("mdm");
     }
 
@@ -55,13 +55,15 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         indexes.Should().Contain(
             "IX_AuditEntries_TenantId_OrganizationId_OccurredAt", "IX_tenant_Code",
-            "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "UX_UnitsOfMeasure_Code", "UX_ServiceCategories_Code",
+            "IX_AuditEntries_CountryCode_OccurredAt", "UX_Countries_Alpha2", "UX_Currencies_NumericCode", "AK_UnitsOfMeasure_Code", "AK_ServiceCategories_Code",
+            "UX_Services_TenantId_Code", "UX_DetractionCodes_CountryCode_OfficialCode", "UX_TaxAffectationTypes_CountryCode_OfficialCode",
             "UX_Parties_TenantId_Code", "UX_Locations_TenantId_Code", "UX_LocationIdentifiers_TenantId_Key", "UX_PartyIdentifiers_TenantId_Key",
             "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
             "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId");
         constraints.Should().Contain(
             "FK_Parties_tenant_TenantId", "FK_Locations_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
             "FK_CountrySettingsCurrencies_CurrencyCode", "FK_UnitOfMeasureTaxCodes_UnitId", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
+            "FK_ServiceTaxTreatments_Usage", "FK_ServiceTaxTreatments_DetractionCode", "FK_ServiceHistory_ServiceId", "CK_Services_FirstActivation",
             "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_TenantRegion_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
 

@@ -343,6 +343,16 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       expect(await failure(api.unblockService(service.id, { reason: null }, service.version))).toMatchObject({ code: 'service.discontinued' });
     });
 
+    it('descontinuar uno que aún no empieza lo cierra el día en que empezaba', async () => {
+      const store = new MdmMockStore();
+      const api = gateway({ store });
+      const { id } = await api.createService(creation());
+      await api.requestServiceActivation(id, { comment: null }, (await api.getService(id)).version);
+      await gateway({ store, actor: 'otra-persona' }).approveServiceActivation(id, { comment: null }, (await api.getService(id)).version);
+      await api.discontinueService(id, { reason: 'Ya no se presta' }, (await api.getService(id)).version);
+      expect(await api.getService(id)).toMatchObject({ status: 'Discontinued', validFrom: '2026-11-01', validTo: '2026-11-01' });
+    });
+
     it('descarta solo borradores sin solicitud', async () => {
       const api = gateway();
       const draft = await api.getService(SERVICE_IDS.stowageDraft);

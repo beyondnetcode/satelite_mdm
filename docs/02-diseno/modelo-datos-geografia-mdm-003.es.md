@@ -572,7 +572,7 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 | Columna | Tipo | Nulo | Regla |
 | :--- | :--- | :--- | :--- |
 | `Id` | `uniqueidentifier` | No | PK |
-| `Code` · `Name` · `Description` | `nvarchar(50)` · `nvarchar(200)` · `nvarchar(500)` | No · No · Sí | `UX_UnitsOfMeasure_Code` |
+| `Code` · `Name` · `Description` | `nvarchar(50)` · `nvarchar(200)` · `nvarchar(500)` | No · No · Sí | `AK_UnitsOfMeasure_Code` |
 | `UnEce20Code` | `varchar(3)` | Sí | UN/ECE Rec. 20; nulo si no hay |
 | `DimensionId` | `tinyint` | Sí | 1 `mass`, 2 `volume`, 3 `length`, 4 `time`, 5 `count` |
 | `MeasurementSystemId` | `tinyint` | Sí | 1 `metric`, 2 `imperial`; nulo si no es de ninguno |
@@ -587,7 +587,7 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 | `UnitId` · `CountryCode` | `uniqueidentifier` · `char(2)` | No | PK; `UnitId` → `mdm.UnitsOfMeasure`. El país es su código ISO, sin clave foránea a Geografía |
 | `Code` | `varchar(10)` | No | En Perú, catálogo 03 de SUNAT |
 
-**`mdm.ServiceCategories`** guarda las categorías de servicio, también del contexto de servicios y de la plataforma ([D-110](../../DECISIONS.md#decisiones-locales)). `UX_ServiceCategories_Code` impide repetir el código.
+**`mdm.ServiceCategories`** guarda las categorías de servicio, también del contexto de servicios y de la plataforma ([D-110](../../DECISIONS.md#decisiones-locales)). `AK_ServiceCategories_Code` impide repetir el código, y es la clave que nombran los servicios.
 
 | Columna | Tipo | Nulo | Regla |
 | :--- | :--- | :--- | :--- |
@@ -595,6 +595,38 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 | `Code` · `Name` · `Description` | `nvarchar(50)` · `nvarchar(200)` · `nvarchar(500)` | No · No · Sí | El código no cambia; la descripción se lee, no se edita |
 | `IsActive` · `Version` | `bit` · `bigint` | No | — |
 | `CreatedAt` · `CreatedBy` · `UpdatedAt` · `UpdatedBy` | Como las demás | **Sí** | Nulos en la carga inicial |
+
+**`mdm.Services`** guarda los servicios de cada tenant ([D-111](../../DECISIONS.md#decisiones-locales)). Contrato: [API-MDM-004](./openapi-servicios-mdm-004.yaml).
+
+| Columna | Tipo | Nulo | Regla |
+| :--- | :--- | :--- | :--- |
+| `Id` · `TenantId` | `uniqueidentifier` | No | PK y tenant; toda lectura filtra por tenant. `AK_Services_TenantId_Id` es la clave que nombran sus partes |
+| `Code` · `Name` | `varchar(20)` · `nvarchar(200)` | No | `UX_Services_TenantId_Code`, también con los terminales |
+| `InvoiceDescription` | `nvarchar(250)` | Sí | La que va en el comprobante |
+| `CategoryCode` · `UnitOfMeasureCode` | `nvarchar(50)` | No | FK al código de su catálogo |
+| `AdditionalDataProfileCode` | `varchar(50)` | Sí | FK a `AdditionalDataProfiles` |
+| `IsIntegratedLogisticsService` | `bit` | No | — |
+| `ValidFrom` · `ValidTo` | `date` | Sí | `CK_Services_Validity`: el fin no es anterior al inicio |
+| `StatusId` | `tinyint` | No | 1 a 5: `Draft`, `Active`, `Blocked`, `Discontinued` y `Discarded` |
+| `ActivationPendingBy` · `ActivationPendingAt` · `ActivationPendingComment` | `nvarchar(100)` · `datetimeoffset(3)` · `nvarchar(500)` | Sí | La solicitud de activación; solo en un borrador |
+| `FirstActivatedAt` · `ActivatedBy` · `ActivationRequestedBy` | `datetimeoffset(3)` · `nvarchar(100)` · `nvarchar(100)` | Sí | La primera activación. `CK_Services_FirstActivation` exige que quien aprueba sea distinto de quien pide |
+| `Version` y auditoría | Como las demás | No | — |
+
+**Partes del servicio.** Todas llevan `TenantId` en su clave foránea, así que ninguna puede colgar del servicio de otro tenant. Se borran de forma explícita, sin cascada.
+
+| Tabla | Clave | Guarda |
+| :--- | :--- | :--- |
+| `ServiceUsages` | `ServiceId`, `KindId` | Un uso de venta (1) y otro de compra (2), como mucho. `StatusId`: 1 abierto, 2 bloqueado. El rol exigido al proveedor solo cabe en la compra. `EverActivated` impide retirar un uso ya publicado |
+| `ServiceTaxTreatments` | `Id` | La afectación, la detracción y la vigencia de un uso en un país. Los códigos tienen que ser de ese país (FK con `CountryCode`). Que dos no se solapen lo garantiza el agregado |
+| `ServiceHistory` | `ServiceId`, `Version` | Un asiento por evento, que solo se añade. La versión es la del servicio, y por eso dos cambios simultáneos chocan aquí o en `Services` |
+
+**Catálogos de la plataforma que usa.** La carga inicial los inserta sin auditoría y aún no tienen escritura en la API.
+
+| Tabla | Clave | Guarda |
+| :--- | :--- | :--- |
+| `TaxAffectationTypes` · `DetractionCodes` | `Code` | `CountryCode`, `OfficialCode` (único por país), nombre, estado, `Seeded` y la primera activación |
+| `DetractionRates` | `DetractionCode`, `ValidFrom` | `RatePercent` `decimal(5,2)`, de 0 a 100. Solo se cargan las tasas con fecha citada |
+| `AdditionalDataProfiles` | `Code` | Nombre, descripción y estado |
 
 ### 5.12 `mdm.Locations`, `LocationIdentifiers` y `LocationTypes` (construidas)
 

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Mdm.Domain.Parties;
+using Mdm.Domain.Services;
 using Mdm.Presentation.Security;
 
 namespace Mdm.Presentation.Http;
@@ -13,7 +14,7 @@ public static class Problems
     /// </summary>
     /// <param name="http">Petición.</param>
     /// <param name="error">Código de error del resultado.</param>
-    /// <param name="limits">Extensiones propias del endpoint; si faltan, las del listado de Party.</param>
+    /// <param name="limits">Extensiones propias del fallo o del endpoint; si faltan, las del listado de Party.</param>
     public static IResult FromError(HttpContext http, string error, IReadOnlyList<KeyValuePair<string, object>>? limits = null)
     {
         ArgumentNullException.ThrowIfNull(http);
@@ -27,7 +28,7 @@ public static class Problems
             return TypedResults.Problem(Unexpected(http));
         }
 
-        if (error is PartyErrors.CodeNotUnique or PartyErrors.IdentifierDuplicate)
+        if (error is PartyErrors.CodeNotUnique or PartyErrors.IdentifierDuplicate or ServiceErrors.CodeNotUnique)
         {
             // Un 409 de unicidad revela que el código o el identificador ya existen: se registra (MDM-SEC-09).
             SecurityEvents.UniquenessConflict(http, error);
