@@ -62,9 +62,10 @@ public sealed partial class OutboxDispatcher(IServiceScopeFactory scopes, IOutbo
         return outcome.Confirmed;
     }
 
-    /// <summary>Deja en el outbox el estado vigente de todos los lugares y ubicaciones; devuelve cuántos.</summary>
+    /// <summary>Deja en el outbox el estado vigente de todos los lugares, ubicaciones y servicios; devuelve cuántos.</summary>
     public async Task<int> RepublishAllAsync(CancellationToken ct) =>
-        await _republisher.PlacesAsync(ct).ConfigureAwait(false) + await _republisher.LocationsAsync(null, ct).ConfigureAwait(false);
+        await _republisher.PlacesAsync(ct).ConfigureAwait(false) + await _republisher.LocationsAsync(null, ct).ConfigureAwait(false)
+        + await _republisher.ServicesAsync(null, ct).ConfigureAwait(false);
 
     /// <summary>Deja un error en el registro si el outbox no se vacía, como mucho uno por cada <see cref="KafkaOptions.StalledAfter"/>.</summary>
     public async Task WarnIfStalledAsync(CancellationToken ct)

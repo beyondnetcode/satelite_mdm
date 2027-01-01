@@ -12,6 +12,7 @@ using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Services;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
+using Mdm.Infrastructure.Messaging;
 using Mdm.Infrastructure.Persistence;
 using Mdm.Infrastructure.Persistence.Records;
 
@@ -296,9 +297,18 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         await using var adversary = Fixture.CreateContext(_other);
         (await adversary.ServiceUsageAssignments.CountAsync(Ct)).Should().Be(1);
 
+        // El borrado deja un solo mensaje sin cuerpo; el que sigue llega con su versión nueva y sin la empresa borrada.
+        (await ServiceMessagesAsync(context, erased)).Should().ContainSingle().Which.Should().Match<OutboxMessageRecord>(
+            m => m.Type == StateEvents.ServiceRemovedType && m.Payload == null && m.TenantId == _tenant);
+        var last = (await ServiceMessagesAsync(context, kept))[^1];
+        last.Payload.Should().Contain($"\"sequence\":{version + 1}").And.Contain(later.ToString()).And.NotContain(old.ToString());
+
         (await ConsumeAsync(new State(_tenant, 3, Reset, TenantStatuses.Deleted))).Outcome.Should().Be(ProjectionOutcome.Updated);
         (await context.ServiceUsageAssignments.CountAsync(Ct)).Should().Be(0);
     }
+
+    private static Task<List<OutboxMessageRecord>> ServiceMessagesAsync(MdmDbContext context, Guid service) =>
+        context.OutboxMessages.IgnoreQueryFilters().AsNoTracking().Where(m => m.Key == service.ToString()).OrderBy(m => m.Position).ToListAsync(Ct);
 
     private async Task SeedServiceAsync(Guid tenant, string code, DateTimeOffset createdAt)
     {

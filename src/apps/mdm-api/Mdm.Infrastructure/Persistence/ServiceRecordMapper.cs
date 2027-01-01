@@ -144,7 +144,7 @@ internal static class ServiceRecordMapper
         var row = owner.Usages.Find(u => u.KindId == usage.Kind.Id);
         if (row is null)
         {
-            row = new ServiceUsageRecord { ServiceId = owner.Id, TenantId = owner.TenantId, KindId = (byte)usage.Kind.Id };
+            row = new ServiceUsageRecord { Id = Guid.NewGuid(), ServiceId = owner.Id, TenantId = owner.TenantId, KindId = (byte)usage.Kind.Id };
             owner.Usages.Add(row);
         }
 

@@ -76,6 +76,9 @@ internal sealed class ServiceConfiguration :
         // INV-SRV-02: uno por clase.
         builder.HasKey(x => new { x.ServiceId, x.KindId }).HasName("PK_ServiceUsages");
         builder.HasAlternateKey(x => new { x.TenantId, x.ServiceId, x.KindId }).HasName("AK_ServiceUsages_TenantId_ServiceId_KindId");
+        // Lo asigna la aplicación; el de la base es para los usos anteriores a la columna y para una réplica que aún no la conoce.
+        builder.Property(x => x.Id).HasDefaultValueSql("NEWID()").ValueGeneratedNever();
+        builder.HasIndex(x => x.Id).IsUnique().HasDatabaseName("UX_ServiceUsages_Id");
         IsOptionalCode(builder.Property(x => x.RequiredSupplierRoleTypeCode));
         builder.HasOne<PartyRoleTypeRecord>().WithMany()
             .HasForeignKey(x => x.RequiredSupplierRoleTypeCode).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_ServiceUsages_RequiredSupplierRoleTypeCode");

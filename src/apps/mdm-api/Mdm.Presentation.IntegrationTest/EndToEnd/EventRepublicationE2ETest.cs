@@ -51,6 +51,21 @@ public sealed class EventRepublicationE2ETest(MdmApiFixture fixture) : EndToEndT
         return (await JsonOf(response)).GetProperty("id").GetGuid();
     }
 
+    private async Task<(Guid Id, long Version)> ServiceOfAsync(Guid tenant)
+    {
+        using var response = await SendAsync(new Call(HttpMethod.Post, "/api/v1/services")
+        {
+            Token = TokenOf(tenant),
+            Body = new
+            {
+                code = NewCode("V"), name = "Distribución", categoryCode = "TRANSPORT", unitOfMeasureCode = "DAY", usages = new[] { new { kind = "SALE" } },
+            },
+        });
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync(Ct));
+        var created = await JsonOf(response);
+        return (created.GetProperty("id").GetGuid(), created.GetProperty("version").GetInt64());
+    }
+
     [Fact]
     public async Task Se_republican_las_ubicaciones_de_un_tenant_sin_tocar_las_de_otro_y_queda_constancia()
     {
@@ -78,6 +93,25 @@ public sealed class EventRepublicationE2ETest(MdmApiFixture fixture) : EndToEndT
         using var all = await SendAsync(Republish(new { dataset = "Locations" }));
         all.StatusCode.Should().Be(HttpStatusCode.OK);
         (await WrittenAfterAsync(before)).Select(m => m.Key).Should().Contain([ofA.ToString(), ofB.ToString()]);
+    }
+
+    [Fact]
+    public async Task Se_republican_los_servicios_de_un_tenant_con_su_misma_version()
+    {
+        RequireApi();
+        var (ofA, ofB) = (await ServiceOfAsync(TestJwtIssuer.TenantA), await ServiceOfAsync(TestJwtIssuer.TenantB));
+        await using var factory = WithKafka(TimeSpan.FromDays(1));
+        UseApi(factory);
+        var before = await LastPositionAsync();
+
+        using var response = await SendAsync(Republish(new { dataset = "Services", tenantId = TestJwtIssuer.TenantA }));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync(Ct));
+        var done = await JsonOf(response);
+        var written = await WrittenAfterAsync(before);
+        written.Should().HaveCount(done.GetProperty("count").GetInt32()).And.OnlyContain(m => m.Stream == OutboxStreams.Service && m.TenantId == TestJwtIssuer.TenantA);
+        written.Select(m => m.Key).Should().NotContain(ofB.Id.ToString());
+        written.Single(m => m.Key == ofA.Id.ToString()).Payload.Should().Contain($"\"sequence\":{ofA.Version},").And.Contain("\"kind\":\"SALE\"", "llega con sus partes");
     }
 
     [Fact]

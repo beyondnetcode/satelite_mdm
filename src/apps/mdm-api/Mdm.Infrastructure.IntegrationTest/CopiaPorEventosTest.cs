@@ -10,6 +10,7 @@ using Mdm.Domain.Geography.Places;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;
+using Mdm.Domain.Services;
 using Mdm.Infrastructure.Imports;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Messaging;
@@ -26,7 +27,7 @@ using Testcontainers.Kafka;
 namespace Mdm.Infrastructure.IntegrationTest;
 
 /// <summary>
-/// La prueba de la etapa 4 de AA-MDM-002: otro sistema mantiene su copia de puertos y ubicaciones solo con eventos. SQL Server y Kafka
+/// La prueba de la etapa 4 de AA-MDM-002: otro sistema mantiene su copia de puertos, ubicaciones y servicios solo con eventos. SQL Server y Kafka
 /// son reales; la copia (<see cref="OtherSystem"/>) no ve la base, solo los topics.
 /// </summary>
 [Collection(OwnMsSqlCollection.Name)]
@@ -34,6 +35,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
 {
     private const string PlaceTopic = "prueba.mdm.place.state";
     private const string LocationTopic = "prueba.mdm.location.state";
+    private const string ServiceTopic = "prueba.mdm.service.state";
     private const string Header = "Change,Country,Location,Name,NameWoDiacritics,Subdivision,Status,Function,Date,IATA,Coordinates,Remarks\n";
     private const string Callao = ",PE,CLL,Callao,Callao,CAL,AI,1--45---,0401,,1203S 07709W,\n";
     private const string Paita = ",PE,PAI,Paita,Paita,PIU,AI,1-------,0401,,0505S 08107W,\n";
@@ -57,7 +59,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
 
         using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = _kafka.GetBootstrapAddress() }).Build();
         var compacted = new Dictionary<string, string> { ["cleanup.policy"] = "compact" };
-        await admin.CreateTopicsAsync(new[] { PlaceTopic, LocationTopic }
+        await admin.CreateTopicsAsync(new[] { PlaceTopic, LocationTopic, ServiceTopic }
             .Select(t => new TopicSpecification { Name = t, NumPartitions = 1, ReplicationFactor = 1, Configs = compacted }));
     }
 
@@ -75,7 +77,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         RequireSqlServer();
         await RequireKafkaAsync();
         await using var services = Services();
-        using var other = new OtherSystem(_kafka!.GetBootstrapAddress(), [PlaceTopic, LocationTopic]);
+        using var other = new OtherSystem(_kafka!.GetBootstrapAddress(), [PlaceTopic, LocationTopic, ServiceTopic]);
 
         // Lo que ya había antes de publicar: la copia empieza con todos los lugares.
         using var publisher = new KafkaOutboxPublisher(KafkaSettings());
@@ -116,10 +118,26 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         await DrainAsync(dispatcher);
         other.CatchUp();
         other.Locations[location].GetProperty("name").GetString().Should().Be("Patio corregido");
+
+        // Un servicio, también cuando solo cambia con qué empresa se usa.
+        var company = (await UnidadesYRelacionesTest.SeedAsync(Fixture, Tenant, "K" + Unique)).Company;
+        var service = await AsociacionesDeServiciosTest.ServiceAsync(Fixture, Tenant, "K" + Unique);
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        other.CompaniesOf(service).Should().BeEmpty();
+        (await AsociacionesDeServiciosTest.AssignAsync(Fixture, Tenant, (service, UsageKind.SALE), AsociacionesDeServiciosTest.Depot(company))).IsSuccess.Should().BeTrue();
+        await DrainAsync(dispatcher);
+        other.CatchUp();
+        other.CompaniesOf(service).Should().Equal(company);
+
         await EraseTenantAsync();
         await DrainAsync(dispatcher);
         other.CatchUp();
         other.Locations.Should().NotContainKey(location);
+        other.Services.Should().NotContainKey(service);
+        var kept = await AsociacionesDeServiciosTest.ServiceAsync(Fixture, Tenant, "K2" + Unique);
+        await DrainAsync(dispatcher);
+        other.CatchUp();
 
         // Repetir todo no cambia nada: la copia descarta lo que ya tiene y es igual a la base.
         var before = other.Applied;
@@ -127,6 +145,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         await DrainAsync(dispatcher);
         other.CatchUp();
         other.Applied.Should().Be(before);
+        other.Services.Should().ContainKey(kept);
         other.Places.Should().HaveCount(await CountPlacesAsync());
         await ShouldMatchAsync(other);
     }
@@ -316,6 +335,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         BootstrapServers = _kafka?.GetBootstrapAddress(),
         PlaceStateTopic = PlaceTopic,
         LocationStateTopic = LocationTopic,
+        ServiceStateTopic = ServiceTopic,
     });
 
     private OutboxDispatcher Dispatcher(ServiceProvider services, IOutboxPublisher publisher) => new(
@@ -502,11 +522,16 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
 
         public Dictionary<Guid, JsonElement> Locations { get; } = [];
 
+        public Dictionary<Guid, JsonElement> Services { get; } = [];
+
         /// <summary>Cuántos mensajes cambiaron algo.</summary>
         public int Applied { get; private set; }
 
         public JsonElement PortByCode(string code) =>
             Places.Values.Single(p => p.TryGetProperty("tradeLocation", out var t) && t.ValueKind == JsonValueKind.Object && t.GetProperty("unLocode").GetString() == code);
+
+        public IEnumerable<Guid> CompaniesOf(Guid service) => Services[service].GetProperty("usages").EnumerateArray()
+            .SelectMany(u => u.GetProperty("assignments").EnumerateArray()).Select(a => a.GetProperty("partyMdmReferenceId").GetGuid());
 
         /// <summary>Lee hasta el final de cada topic, desde donde se quedó.</summary>
         public void CatchUp()
@@ -527,12 +552,19 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
             while (next < end)
             {
                 var record = _consumer.Consume(TimeSpan.FromSeconds(20)) ?? throw new TimeoutException($"{partition}: faltan mensajes desde {next} hasta {end}.");
-                Apply(record.Topic == PlaceTopic ? Places : Locations, record);
+                Apply(CopyOf(record.Topic), record);
                 next = record.Offset + 1;
             }
 
             _next[partition] = next;
         }
+
+        private Dictionary<Guid, JsonElement> CopyOf(string topic) => topic switch
+        {
+            PlaceTopic => Places,
+            LocationTopic => Locations,
+            _ => Services,
+        };
 
         private void Apply(Dictionary<Guid, JsonElement> copy, ConsumeResult<string, byte[]?> record)
         {

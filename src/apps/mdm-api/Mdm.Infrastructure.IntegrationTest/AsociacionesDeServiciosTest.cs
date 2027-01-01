@@ -1,3 +1,4 @@
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,7 @@ using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Parties;
 using Mdm.Domain.Services;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
+using Mdm.Infrastructure.Messaging;
 using Mdm.Infrastructure.Persistence;
 
 namespace Mdm.Infrastructure.IntegrationTest;
@@ -90,6 +92,35 @@ public sealed class AsociacionesDeServiciosTest(MsSqlContainerFixture fixture) :
         (ended.Status, ended.DisplayStatus, ended.ValidTo, ended.IsCurrent, ended.EndedBy, ended.EndReason).Should().Be(("Ended", "Ended", Today, false, "bruno", "Se vendió"));
         (await new ServiceReadStore(context).ListHistoryAsync(service, (long.MaxValue, 2), Ct))!.Select(h => h.EventType)
             .Should().Equal(ServiceEventTypes.AssignmentEnded, ServiceEventTypes.AssignmentAdded);
+    }
+
+    [Fact]
+    public async Task Cada_cambio_deja_el_estado_completo_del_servicio_en_el_outbox()
+    {
+        RequireSqlServer();
+        var company = (await UnidadesYRelacionesTest.SeedAsync(Fixture, _tenant, "E" + Unique)).Company;
+        var service = await ServiceAsync(Fixture, _tenant, "E" + Unique);
+        var id = (await AssignAsync(Fixture, _tenant, (service, UsageKind.SALE), Depot(company))).Value;
+        await using var context = Fixture.CreateContext(_tenant);
+
+        var messages = await context.OutboxMessages.IgnoreQueryFilters().AsNoTracking().Where(m => m.Key == service.ToString()).OrderBy(m => m.Position).ToListAsync(Ct);
+        messages.Should().OnlyContain(m => m.Type == StateEvents.ServiceStateType && m.Stream == OutboxStreams.Service && m.TenantId == _tenant);
+        var states = messages.ConvertAll(m => JsonDocument.Parse(m.Payload!).RootElement);
+        states.Select(s => s.GetProperty("usages").GetArrayLength()).Should().Equal(2, 2);
+        var (first, last) = (states[0], states[^1]);
+        (last.GetProperty("sequence").GetInt64() > first.GetProperty("sequence").GetInt64()).Should().BeTrue();
+        var usages = last.GetProperty("usages").EnumerateArray().ToList();
+        usages.ConvertAll(u => u.GetProperty("mdmReferenceId").GetGuid())
+            .Should().Equal(first.GetProperty("usages").EnumerateArray().Select(u => u.GetProperty("mdmReferenceId").GetGuid()), "el uso conserva su identificador");
+        var assignment = usages.Single(u => u.GetProperty("kind").GetString() == "SALE").GetProperty("assignments").EnumerateArray().Single();
+        (assignment.GetProperty("mdmReferenceId").GetGuid(), assignment.GetProperty("partyMdmReferenceId").GetGuid(), assignment.GetProperty("partyCode").GetString())
+            .Should().Be((id, company, "E" + Unique));
+
+        // Guardado sin sus partes, su estado saldría incompleto: se para.
+        var row = await context.Services.SingleAsync(s => s.Id == service, Ct);
+        row.Version++;
+        var partial = () => context.SaveChangesAsync(Ct);
+        await partial.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

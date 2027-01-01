@@ -3828,6 +3828,10 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<bool>("EverActivated")
                         .HasColumnType("bit");
 
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier")
+                        .HasDefaultValueSql("NEWID()");
+
                     b.Property<string>("RequiredSupplierRoleTypeCode")
                         .HasMaxLength(50)
                         .IsUnicode(false)
@@ -3845,6 +3849,10 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                     b.HasAlternateKey("TenantId", "ServiceId", "KindId")
                         .HasName("AK_ServiceUsages_TenantId_ServiceId_KindId");
+
+                    b.HasIndex("Id")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ServiceUsages_Id");
 
                     b.HasIndex("RequiredSupplierRoleTypeCode")
                         .HasDatabaseName("IX_ServiceUsages_RequiredSupplierRoleTypeCode");

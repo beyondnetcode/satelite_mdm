@@ -57,6 +57,9 @@ public sealed class ServiceUsageRecord : ITenantOwnedRecord
 
     public byte KindId { get; set; }
 
+    /// <summary>Cómo lo nombra el evento del servicio (<c>mdm.service.state</c>); dentro de MDM basta su clase.</summary>
+    public Guid Id { get; set; }
+
     public Guid TenantId { get; set; }
 
     public byte StatusId { get; set; }

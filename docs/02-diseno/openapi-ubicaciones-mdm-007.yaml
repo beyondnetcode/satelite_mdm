@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.6.0
+  version: 0.7.0
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,7 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.7.0 (2026-12-31, D-120, aditiva): EV-01 admite dataset Services, los servicios (mdm.service.state), de todos o de un tenant.
     0.6.0 (2026-12-31, D-118, aditiva): LO-09 incluye los lugares de llenado, con kind FILLING_SITE. Su isActive es cierto solo en estado Active. Un
     consumidor que valide kind como lista cerrada debe admitir el valor nuevo.
     0.5.0 (2026-12-31, D-112): LO-04 quita el punto Geocoded guardado si cambia la dirección y se devuelve el mismo punto. Hasta ahora
@@ -804,14 +805,14 @@ components:
         - validation.duplicate_filter_required
     RepublicationDataset:
       type: string
-      enum: [Places, Locations]
-      description: Places, todos los lugares (mdm.place.state); Locations, las ubicaciones (mdm.location.state).
+      enum: [Places, Locations, Services]
+      description: Places, todos los lugares (mdm.place.state); Locations, las ubicaciones (mdm.location.state); Services, los servicios (mdm.service.state).
     RepublicationRequest:
       type: object
       required: [dataset]
       properties:
         dataset: { $ref: '#/components/schemas/RepublicationDataset' }
-        tenantId: { type: [string, 'null'], format: uuid, description: 'Solo con Locations: las de ese tenant. Omitido, las de todos.' }
+        tenantId: { type: [string, 'null'], format: uuid, description: 'Con Locations o Services: los de ese tenant. Omitido, los de todos. Con Places no se admite.' }
     Republication:
       type: object
       required: [id, dataset, tenantId, count]

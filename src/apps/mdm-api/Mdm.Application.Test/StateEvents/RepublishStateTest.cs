@@ -44,6 +44,15 @@ public sealed class RepublishStateTest : HandlerFixture
     }
 
     [Fact]
+    public async Task Los_servicios_tambien_se_republican_por_tenant()
+    {
+        (await HandleAsync(RepublishDatasets.Services, Tenant)).Value.Dataset.Should().Be(RepublishDatasets.Services);
+
+        Appended.Should().ContainSingle().Which.Should().Match<AuditEntry>(a => a.Action == AuditActions.ServicesRepublishRequested && a.BranchId == Tenant);
+        _republisher.Verify(r => r.TryRepublishAsync(RepublishDatasets.Services, Tenant, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task Los_lugares_son_de_la_plataforma_y_no_llevan_tenant()
     {
         (await HandleAsync(RepublishDatasets.Places)).IsSuccess.Should().BeTrue();
@@ -84,6 +93,8 @@ public sealed class RepublishStateTest : HandlerFixture
     [InlineData(RepublishDatasets.Places, false, null)]
     [InlineData(RepublishDatasets.Locations, true, null)]
     [InlineData(RepublishDatasets.Locations, false, null)]
+    [InlineData(RepublishDatasets.Services, true, null)]
+    [InlineData(RepublishDatasets.Services, false, null)]
     public void Conjunto_y_tenant(string? dataset, bool withTenant, string? error) =>
         new RepublishStateCommandValidator().Validate(new RepublishStateCommand(dataset, withTenant ? Tenant : null))
             .Errors.Select(e => e.ErrorMessage).FirstOrDefault().Should().Be(error);

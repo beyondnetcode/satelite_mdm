@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Mdm.Infrastructure.Messaging;
 
-/// <summary>Deja en el outbox el estado vigente de lugares y ubicaciones; lo publica el <see cref="OutboxDispatcher"/>.</summary>
+/// <summary>Deja en el outbox el estado vigente de lugares, ubicaciones y servicios; lo publica el <see cref="OutboxDispatcher"/>.</summary>
 public sealed class StateRepublisher(IServiceScopeFactory scopes, IOptions<KafkaOptions> options) : IStateRepublisher
 {
     private const int Chunk = 500;
@@ -29,6 +29,7 @@ public sealed class StateRepublisher(IServiceScopeFactory scopes, IOptions<Kafka
         {
             RepublishDatasets.Places => await PlacesAsync(ct).ConfigureAwait(false),
             RepublishDatasets.Locations => await LocationsAsync(tenantId, ct).ConfigureAwait(false),
+            RepublishDatasets.Services => await ServicesAsync(tenantId, ct).ConfigureAwait(false),
             _ => throw new ArgumentOutOfRangeException(nameof(dataset), dataset, "Conjunto desconocido."),
         };
     }
@@ -48,6 +49,16 @@ public sealed class StateRepublisher(IServiceScopeFactory scopes, IOptions<Kafka
             return (tenantId is { } id ? all.Where(l => l.TenantId == id) : all).OrderBy(l => l.Id);
         },
         l => (l.Id, StateEvents.Of(l, OutboxCapture.Now())),
+        ct);
+
+    /// <summary>Los de un tenant o, sin él, los de todos.</summary>
+    public Task<int> ServicesAsync(Guid? tenantId, CancellationToken ct) => RepublishAsync<ServiceRecord>(
+        (db, last) =>
+        {
+            var all = ServiceQueries.WithParts(db.Services.IgnoreQueryFilters(IgnoredFilters)).Where(s => s.Id.CompareTo(last) > 0);
+            return (tenantId is { } id ? all.Where(s => s.TenantId == id) : all).OrderBy(s => s.Id);
+        },
+        s => (s.Id, StateEvents.Of(s, OutboxCapture.Now())),
         ct);
 
     /// <summary>

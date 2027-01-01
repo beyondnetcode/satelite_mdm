@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(24);
+        applied.Should().HaveCount(25);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_AsociacionesDeServicios");
+        applied.Last().Should().EndWith("_EventoDeServicios");
         history.Should().Equal("mdm");
     }
 
@@ -325,6 +325,33 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         await revert.Should().NotThrowAsync();
         await migrator.MigrateAsync("AsociacionesDeServicios");
         (await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [mdm].[ServiceUsageAssignments]").ToListAsync()).Should().Equal(0);
+    }
+
+    [Fact]
+    public async Task EventoDeServicios_da_identificador_a_los_usos_que_ya_habia_y_al_revertir_vacia_su_cola()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmEventoDeServicios" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("AsociacionesDeServicios");
+        await context.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE [mdm].[ServiceUsages] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[ServiceUsages] ([ServiceId], [KindId], [TenantId], [StatusId], [EverActivated])
+            VALUES (NEWID(), 1, NEWID(), 1, 0), (NEWID(), 1, NEWID(), 1, 0), (NEWID(), 2, NEWID(), 1, 0)
+            """);
+
+        await migrator.MigrateAsync("EventoDeServicios");
+
+        var ids = await context.Database.SqlQueryRaw<Guid>("SELECT [Id] AS [Value] FROM [mdm].[ServiceUsages]").ToListAsync();
+        ids.Should().HaveCount(3).And.OnlyHaveUniqueItems().And.NotContain(Guid.Empty);
+
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO [mdm].[OutboxMessages] ([EventId], [Stream], [Type], [Key], [OccurredAt], [Attempts])
+            VALUES (NEWID(), 'service', 'mdm.service.removed', 'x', SYSDATETIMEOFFSET(), 0), (NEWID(), 'location', 'mdm.location.removed', 'y', SYSDATETIMEOFFSET(), 0)
+            """);
+        await migrator.MigrateAsync("AsociacionesDeServicios");
+        (await context.Database.SqlQueryRaw<string>("SELECT [Stream] AS [Value] FROM [mdm].[OutboxMessages]").ToListAsync()).Should().Equal("location");
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(

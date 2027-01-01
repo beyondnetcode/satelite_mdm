@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Locations;
+using Mdm.Domain.Services;
+using PartyAssignmentStatus = Mdm.Domain.Parties.AssignmentStatus;
 using Mdm.Infrastructure.Persistence;
 using Mdm.Infrastructure.Persistence.Records;
 
@@ -99,6 +101,57 @@ public sealed record LocationAddressState(string Line1)
 
 public sealed record LocationIdentifierState(string SchemeCode, string Value, Guid? ExternalSystemId, DateOnly ValidFrom, DateOnly? ValidTo);
 
+/// <summary>
+/// Estado completo de un servicio en <c>mdm.service.state</c>, con los nombres de <c>ServiceEvent</c> (API-MDM-004). <see cref="Sequence"/> es la
+/// versión del servicio. No dice quién lo cambió, y su tenant va en la cabecera. La clave desaparece si se borran los datos del tenant.
+/// </summary>
+public sealed record ServiceState(Guid MdmReferenceId, long Sequence, string Code, string Name, string Status)
+{
+    public int SchemaVersion { get; } = 2;
+
+    public string? InvoiceDescription { get; init; }
+
+    public required string CategoryCode { get; init; }
+
+    public required string UnitOfMeasureCode { get; init; }
+
+    public string? AdditionalDataProfileCode { get; init; }
+
+    public bool IsIntegratedLogisticsService { get; init; }
+
+    public DateOnly? ValidFrom { get; init; }
+
+    public DateOnly? ValidTo { get; init; }
+
+    public DateTimeOffset? FirstActivatedAt { get; init; }
+
+    public IReadOnlyList<ServiceUsageState> Usages { get; init; } = [];
+
+    public DateTimeOffset OccurredAt { get; init; }
+}
+
+public sealed record ServiceUsageState(Guid MdmReferenceId, string Kind, string Status, string? RequiredSupplierRoleTypeCode)
+{
+    public IReadOnlyList<ServiceTaxTreatmentState> TaxTreatments { get; init; } = [];
+
+    /// <summary>Todas, también las terminadas: una baja se lee de su estado, no de su ausencia.</summary>
+    public IReadOnlyList<ServiceUsageAssignmentState> Assignments { get; init; } = [];
+}
+
+public sealed record ServiceTaxTreatmentState(Guid MdmReferenceId, string CountryCode, string TaxAffectationTypeCode, string? DetractionCode)
+{
+    public DateOnly ValidFrom { get; init; }
+
+    public DateOnly? ValidTo { get; init; }
+}
+
+public sealed record ServiceUsageAssignmentState(Guid MdmReferenceId, Guid PartyMdmReferenceId, string PartyCode, string BusinessUnitCode, string Status)
+{
+    public DateOnly ValidFrom { get; init; }
+
+    public DateOnly? ValidTo { get; init; }
+}
+
 /// <summary>De fila a mensaje del outbox.</summary>
 public static class StateEvents
 {
@@ -107,6 +160,11 @@ public static class StateEvents
 
     /// <summary>La ubicación se borró: el mensaje no lleva cuerpo.</summary>
     public const string LocationRemovedType = "mdm.location.removed";
+
+    public const string ServiceStateType = "mdm.service.state";
+
+    /// <summary>El servicio se borró: el mensaje no lleva cuerpo.</summary>
+    public const string ServiceRemovedType = "mdm.service.removed";
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -133,8 +191,27 @@ public static class StateEvents
             now);
     }
 
+    /// <summary>El servicio debe venir con sus usos, sus tratamientos y sus asociaciones, cada una con su empresa.</summary>
+    public static OutboxMessageRecord Of(ServiceRecord row, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return Message(
+            new OutboxMessageRecord
+            {
+                Stream = OutboxStreams.Service,
+                Type = ServiceStateType,
+                Key = row.Id.ToString(),
+                TenantId = row.TenantId,
+                Payload = JsonSerializer.Serialize(StateOf(row), Json),
+            },
+            now);
+    }
+
     public static OutboxMessageRecord LocationRemoved(Guid tenantId, Guid locationId, DateTimeOffset now) => Message(
         new OutboxMessageRecord { Stream = OutboxStreams.Location, Type = LocationRemovedType, Key = locationId.ToString(), TenantId = tenantId }, now);
+
+    public static OutboxMessageRecord ServiceRemoved(Guid tenantId, Guid serviceId, DateTimeOffset now) => Message(
+        new OutboxMessageRecord { Stream = OutboxStreams.Service, Type = ServiceRemovedType, Key = serviceId.ToString(), TenantId = tenantId }, now);
 
     private static OutboxMessageRecord Message(OutboxMessageRecord message, DateTimeOffset now)
     {
@@ -194,6 +271,34 @@ public static class StateEvents
             .Select(i => new LocationIdentifierState(i.Scheme, i.Value, i.ExternalSystemId, i.ValidFrom, i.ValidTo))],
         UpdatedAt = row.UpdatedAt ?? row.CreatedAt,
     };
+
+    private static ServiceState StateOf(ServiceRecord row) => new(row.Id, row.Version, row.Code, row.Name, ReferenceNames.Of<ServiceStatus>(row.StatusId))
+    {
+        InvoiceDescription = row.InvoiceDescription,
+        CategoryCode = row.CategoryCode,
+        UnitOfMeasureCode = row.UnitOfMeasureCode,
+        AdditionalDataProfileCode = row.AdditionalDataProfileCode,
+        IsIntegratedLogisticsService = row.IsIntegratedLogisticsService,
+        ValidFrom = row.ValidFrom,
+        ValidTo = row.ValidTo,
+        FirstActivatedAt = row.FirstActivatedAt,
+        Usages = [.. row.Usages.OrderBy(u => u.KindId).Select(StateOf)],
+        OccurredAt = row.UpdatedAt ?? row.CreatedAt,
+    };
+
+    private static ServiceUsageState StateOf(ServiceUsageRecord row) =>
+        new(row.Id, ReferenceNames.Of<UsageKind>(row.KindId), ReferenceNames.Of<UsageStatus>(row.StatusId), row.RequiredSupplierRoleTypeCode)
+        {
+            TaxTreatments = [.. row.TaxTreatments.OrderBy(t => t.CountryCode, StringComparer.Ordinal).ThenBy(t => t.ValidFrom).ThenBy(t => t.Id)
+                .Select(t => new ServiceTaxTreatmentState(t.Id, t.CountryCode, t.TaxAffectationTypeCode, t.DetractionCode) { ValidFrom = t.ValidFrom, ValidTo = t.ValidTo })],
+            Assignments = [.. row.Assignments.OrderBy(a => a.Party.Code, StringComparer.Ordinal).ThenBy(a => a.BusinessUnitCode, StringComparer.Ordinal)
+                .ThenBy(a => a.ValidFrom).ThenBy(a => a.Id)
+                .Select(a => new ServiceUsageAssignmentState(a.Id, a.PartyId, a.Party.Code, a.BusinessUnitCode, ReferenceNames.Of<PartyAssignmentStatus>(a.StatusId))
+                {
+                    ValidFrom = a.ValidFrom,
+                    ValidTo = a.ValidTo,
+                })],
+        };
 
     private static PointState? PointOf(decimal? latitude, decimal? longitude, byte? precision) =>
         latitude is { } lat && longitude is { } lon && precision is { } id ? new PointState(lat, lon, ReferenceNames.Of<GeoPrecision>(id)) : null;
