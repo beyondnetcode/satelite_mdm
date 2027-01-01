@@ -1,4 +1,4 @@
-import { MdmProblemError, type IdentifierFilter, type MdmGateway, type MdmProblem } from '@mdm/contracts';
+import { MdmProblemError, type IdentifierFilter, type MdmGateway, type MdmProblem, type RegisterPartyRequest } from '@mdm/contracts';
 import { MdmMockStore } from '@mdm/mock';
 import { WIDTHS } from '@suite/ui/testing';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -7,6 +7,7 @@ import { chooseOption } from '../../../testing/choose-option.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
+import { partyIdOf } from '../../../testing/party-fixtures.ts';
 
 const NEW_PATH = '/mdm/business-partners/new';
 /** RUC válido por módulo 11 que la semilla no usa. */
@@ -90,6 +91,81 @@ describe('P-MDM-03 Nuevo socio de negocio (US-MDM-003)', () => {
     expect(screen.getByText('Socio de negocio NUEVA_EMPRESA registrado.')).toBeInTheDocument();
     expect(screen.getByText('Roles: Cliente')).toBeInTheDocument();
     expect(screen.getByText(`PE-RUC ${FREE_RUC}`)).toBeInTheDocument();
+  });
+
+  describe('empresa del grupo para la que vale el rol (D-074, G-736)', () => {
+    const COMPANY = 'Para qué empresa del grupo';
+    const row = (index: number) => within(screen.getByRole('group', { name: `Rol ${String(index)}` }));
+    const chooseType = (user: ReturnType<typeof renderMdm>['user'], index: number, type: string) => user.selectOptions(row(index).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }), type);
+    const recorded = (requests: RegisterPartyRequest[], answer?: () => Promise<never>) => (base: MdmGateway) =>
+      overrideGateway(base, {
+        registerParty: (request) => {
+          requests.push(request);
+          return answer?.() ?? base.registerParty(request);
+        },
+      });
+
+    it('el mismo rol para dos empresas se registra; sin elegir, el cuerpo no la lleva', async () => {
+      const store = new MdmMockStore();
+      const requests: RegisterPartyRequest[] = [];
+      const { user } = await openForm({ store, decorateGateway: recorded(requests) });
+      await fillRequired(user, { code: 'por empresa', legalName: 'POR EMPRESA S.A.C.', ruc: FREE_RUC });
+      await user.click(screen.getByRole('button', { name: 'Agregar un rol' }));
+      await chooseType(user, 1, 'Cliente');
+      expect(await row(1).findByRole('combobox', { name: COMPANY })).toHaveDisplayValue('Todas las empresas');
+      await user.click(screen.getByRole('button', { name: 'Agregar otro rol' }));
+      await chooseType(user, 2, 'Cliente');
+      await user.selectOptions(row(2).getByRole('combobox', { name: COMPANY }), partyIdOf(store, 'ORG-TRANSPORTES'));
+
+      // Uno de todo el tenant choca con el de una empresa (INV-PTY-05).
+      await user.click(screen.getByRole('button', { name: 'Registrar' }));
+      expect(await screen.findByRole('link', { name: /Se cruza con el rol Cliente/ })).toBeInTheDocument();
+      expect(requests).toEqual([]);
+      await user.selectOptions(row(1).getByRole('combobox', { name: COMPANY }), partyIdOf(store, 'ORG'));
+      await user.click(screen.getByRole('button', { name: 'Agregar otro rol' }));
+      await chooseType(user, 3, 'Proveedor');
+      await user.click(screen.getByRole('button', { name: 'Registrar' }));
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'POR_EMPRESA' })).toBeInTheDocument();
+      const created = [...store.parties.values()].find((party) => party.code === 'POR_EMPRESA');
+      expect(created?.roles.map((role) => role.companyPartyId)).toEqual([partyIdOf(store, 'ORG'), partyIdOf(store, 'ORG-TRANSPORTES'), null]);
+      expect(requests[0]?.roles[2]).not.toHaveProperty('companyPartyId');
+    });
+
+    it('«Empresa del grupo» no lleva empresa: se oculta y se olvida la elegida', async () => {
+      const store = new MdmMockStore();
+      const { user } = await openForm({ store });
+      await user.click(screen.getByRole('button', { name: 'Agregar un rol' }));
+      await chooseType(user, 1, 'Cliente');
+      await user.selectOptions(await row(1).findByRole('combobox', { name: COMPANY }), partyIdOf(store, 'ORG'));
+      await chooseType(user, 1, 'Empresa del grupo');
+      expect(row(1).queryByRole('combobox', { name: COMPANY })).not.toBeInTheDocument();
+      await chooseType(user, 1, 'Cliente');
+      expect(row(1).getByRole('combobox', { name: COMPANY })).toHaveValue('');
+    });
+
+    it('si el servidor rechaza la empresa, el error va en su campo', async () => {
+      const store = new MdmMockStore();
+      const rejected = { title: 'Prueba', status: 422, code: 'party.role.company_invalid', detail: null, instance: 'x', errors: {} } as const;
+      const { user } = await openForm({ store, decorateGateway: recorded([], () => Promise.reject(new MdmProblemError(rejected, 'x'))) });
+      await fillRequired(user, { code: 'rechazada', legalName: 'RECHAZADA S.A.C.', ruc: FREE_RUC });
+      await user.click(screen.getByRole('button', { name: 'Agregar un rol' }));
+      await chooseType(user, 1, 'Cliente');
+      await user.selectOptions(await row(1).findByRole('combobox', { name: COMPANY }), partyIdOf(store, 'ORG'));
+      await user.click(screen.getByRole('button', { name: 'Registrar' }));
+      await waitFor(() => expect(row(1).getByRole('combobox', { name: COMPANY })).toBeInvalid());
+    });
+
+    it('con una sola empresa del grupo no se pregunta', async () => {
+      const decorateGateway = (base: MdmGateway): MdmGateway =>
+        overrideGateway(base, { listParties: (...args) => base.listParties(...args).then((page) => ({ ...page, items: page.items.slice(0, 1) })) });
+      const { user } = await openForm({ decorateGateway });
+      await user.click(screen.getByRole('button', { name: 'Agregar un rol' }));
+      await chooseType(user, 1, 'Cliente');
+      // Da tiempo a que lleguen las empresas.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(row(1).queryByRole('combobox', { name: COMPANY })).not.toBeInTheDocument();
+    });
   });
 
   it('mientras registra: «Registrar» sigue legible con indicador, es aria-disabled (no disabled) y no reenvía', async () => {

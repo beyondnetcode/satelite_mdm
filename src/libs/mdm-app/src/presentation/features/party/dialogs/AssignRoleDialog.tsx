@@ -2,14 +2,15 @@ import { hasProblemCode, type IdentifierScheme, type PartyIdentifier, type Party
 import { DateField, ErrorSummary, InlineNotice, LoadError, LoadingBar, SelectField, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
-import { useBusinessPartnerSupport } from '../../../../application/business-partner-support.ts';
 import { useMdmGateway } from '../../../../application/gateway-context.ts';
 import { attemptWrite, useLoadedVersion } from '../../../../application/party-writes.ts';
 import { assignableRoleTypes, mdmQueries } from '../../../../application/queries.ts';
-import { useMdmSession } from '../../../../application/session-context.ts';
+import { useRoleCompanies } from '../../../../application/role-companies.ts';
 import { useToday } from '../../../../application/tenant-region.ts';
 import {
   ROLE_DRAFT_FIELDS,
+  admitsCompany,
+  chooseRoleType,
   emptyRoleDraft,
   findLoadedOverlap,
   toRoleInput,
@@ -88,21 +89,6 @@ interface FormProps extends PartyDialogProps {
   readonly roleTypes: readonly PartyRoleType[];
 }
 
-const INTERNAL_COMPANY = 'INTERNAL_COMPANY';
-
-/**
- * Empresas del grupo entre las que se elige la del rol (D-074). Vacía si no hay nada que elegir: el tenant tiene una sola empresa o
- * el servidor aún no admite el rol por empresa.
- */
-function useRoleCompanies(partyId: string): ReadonlyArray<{ readonly id: string; readonly name: string }> {
-  const gateway = useMdmGateway();
-  const { role } = useMdmSession();
-  const supported = useBusinessPartnerSupport();
-  const companies = useQuery({ ...mdmQueries.ownCompanies(gateway, role), enabled: supported }).data?.items ?? [];
-  if (companies.length < 2) return [];
-  return companies.filter((company) => company.id !== partyId).map((company) => ({ id: company.id, name: `${company.legalName} (${company.code})` }));
-}
-
 /**
  * D-MDM-04 «Asignar rol» (US-MDM-007; UX-MDM-001 §4.3 y §5.6; UI-MDM-001 §3.5): tipo del catálogo (C-02, solo los
  * activos de organización, D-046), «Desde» (por defecto hoy) y «Hasta» opcional. Avisa en vivo del solape con los roles cargados del
@@ -132,7 +118,7 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
   const missingFiscal = chosen?.requiresFiscalIdentifier === true && hasFiscal === false;
   const clash = findLoadedOverlap(draft, party.roles, today);
   const companies = useRoleCompanies(party.id);
-  const offersCompany = companies.length > 0 && draft.roleTypeCode !== INTERNAL_COMPANY;
+  const offersCompany = companies.length > 0 && admitsCompany(draft.roleTypeCode);
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
@@ -201,9 +187,7 @@ function AssignRoleForm({ party, cache, onClose, roleTypes }: FormProps) {
         options={options}
         value={draft.roleTypeCode}
         error={errors.roleTypeCode}
-        onChange={(event) =>
-          change({ roleTypeCode: event.target.value, ...(event.target.value === INTERNAL_COMPANY ? { companyPartyId: '' } : {}) }, 'roleTypeCode')
-        }
+        onChange={(event) => change(chooseRoleType(event.target.value), 'roleTypeCode')}
       />
       {offersCompany && (
         <SelectField

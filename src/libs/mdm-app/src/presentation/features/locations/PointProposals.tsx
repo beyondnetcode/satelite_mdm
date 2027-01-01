@@ -1,8 +1,9 @@
 import type { PointLicense, PointProposal, PointProposals } from '@mdm/contracts';
 import { Button, InlineNotice } from '@suite/ui';
 import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { acceptProposal, acceptedPointOf, addressKeyOf, isPointOutdated, proposalRequestOf, type LocationDraft } from '../../../domain/site-location-form.ts';
+import { KEPT_AS_MANUAL, acceptProposal, acceptedPointOf, addressKeyOf, isPointOutdated, proposalRequestOf, type LocationDraft } from '../../../domain/site-location-form.ts';
 import { logProblem, problemSentence } from '../../common/problem-text.ts';
 import { LicenseLink } from '../geo-catalogs/CatalogTags.tsx';
 import { POINT_PROPOSAL_TEXTS as T, PRECISION_NAMES } from './texts.ts';
@@ -44,13 +45,32 @@ function ProposalList({ found, onUse }: { readonly found: PointProposals; readon
   );
 }
 
-/** El punto aceptado: de quién es y, si la dirección cambió después, que al guardar se quita. */
-function AcceptedNotice({ draft, saved }: { readonly draft: LocationDraft; readonly saved: boolean }) {
+interface AcceptedProps {
+  readonly draft: LocationDraft;
+  readonly saved: boolean;
+  readonly busy: boolean;
+  readonly onKeep: () => void;
+}
+
+/** El punto aceptado: de quién es y, si la dirección cambió después, que al guardar se quita salvo que se conserve como manual. */
+function AcceptedNotice({ draft, saved, busy, onKeep }: AcceptedProps) {
   const accepted = acceptedPointOf(draft);
   if (accepted === null) return null;
   return (
     <div className="flex flex-col gap-2">
-      {isPointOutdated(draft) ? <InlineNotice severity="warning" title={T.outdated} /> : !saved && <InlineNotice severity="info" title={T.chosen} />}
+      {isPointOutdated(draft) ? (
+        <InlineNotice
+          severity="warning"
+          title={T.outdated}
+          actions={
+            <Button variant="text-inherit" disabled={busy} onClick={onKeep}>
+              {T.keepManual}
+            </Button>
+          }
+        />
+      ) : (
+        !saved && <InlineNotice severity="info" title={T.chosen} />
+      )}
       <PointCredit license={accepted.license} />
     </div>
   );
@@ -62,14 +82,18 @@ interface Props {
   readonly initial: LocationDraft;
   readonly busy: boolean;
   readonly onAccept: (patch: ReturnType<typeof acceptProposal>) => void;
+  /** El punto de la dirección anterior pasa a ser de la persona (G-793). */
+  readonly onKeepManual: (patch: typeof KEPT_AS_MANUAL) => void;
   /** Falta la dirección. */
   readonly onMissingAddress: () => void;
 }
 
 /** Pide puntos para la dirección escrita (LO-12) y deja que la persona elija. Se pregunta solo al pulsar: cada consulta se paga. */
-export function PointProposalPanel({ draft, initial, busy, onAccept, onMissingAddress }: Props) {
+export function PointProposalPanel({ draft, initial, busy, onAccept, onKeepManual, onMissingAddress }: Props) {
   const gateway = useMdmGateway();
   const key = addressKeyOf(draft);
+  const place = `${draft.latitude} ${draft.longitude}`;
+  const [keptPlace, setKeptPlace] = useState<string | null>(null);
   const search = useMutation({
     mutationFn: ({ request }: { readonly request: NonNullable<ReturnType<typeof proposalRequestOf>>; readonly key: string }) => gateway.proposeSiteLocationPoints(request),
     onError: (error) => logProblem('LO-12', error),
@@ -104,7 +128,16 @@ export function PointProposalPanel({ draft, initial, busy, onAccept, onMissingAd
             }}
           />
         )}
-        <AcceptedNotice draft={draft} saved={draft.accepted === initial.accepted} />
+        <AcceptedNotice
+          draft={draft}
+          saved={draft.accepted === initial.accepted}
+          busy={busy}
+          onKeep={() => {
+            setKeptPlace(place);
+            onKeepManual(KEPT_AS_MANUAL);
+          }}
+        />
+        {draft.accepted === null && keptPlace === place && <InlineNotice severity="info" title={T.kept} />}
       </div>
     </div>
   );

@@ -251,10 +251,24 @@ export function isPointOutdated(draft: LocationDraft): boolean {
   return accepted !== null && proposalRequestOf(draft) !== null && accepted.addressKey !== addressKeyOf(draft);
 }
 
+/** Lo que cambia al escribir una coordenada. Si la dirección ya es otra, el punto es de quien lo escribe, aunque repita el propuesto (G-793). */
+export function typeCoordinate(draft: LocationDraft, field: 'latitude' | 'longitude', value: string): Partial<LocationDraft> {
+  const { accepted } = draft;
+  return { [field]: value, ...(accepted === null || accepted.addressKey === addressKeyOf(draft) ? {} : KEPT_AS_MANUAL) };
+}
+
+/** El punto sigue donde está, pero ya no es el que se propuso: lo sostiene la persona (G-793). */
+export const KEPT_AS_MANUAL: Pick<LocationDraft, 'accepted'> = { accepted: null };
+
 /** ¿Se volvió a aceptar para una dirección distinta de la guardada? Aunque caiga en el mismo sitio, es un punto nuevo. */
 function isProposedAgain(draft: LocationDraft, current: SiteLocation): boolean {
   const accepted = acceptedPointOf(draft);
   return accepted !== null && accepted.addressKey !== addressKeyOf(draftFromLocation(current, []));
+}
+
+/** El guardado se geocodificó y la persona lo hizo suyo. */
+function isKeptAsManual(draft: LocationDraft, current: SiteLocation): boolean {
+  return draft.accepted === null && acceptedOf(current, '') !== null;
 }
 
 /**
@@ -264,7 +278,7 @@ function isProposedAgain(draft: LocationDraft, current: SiteLocation): boolean {
 function pointOf(draft: LocationDraft, current: SiteLocation | null): GeoPointInput | null {
   const point = coordinatesOf(draft);
   if (point === null || isPointOutdated(draft)) return null;
-  const saved = current === null || isProposedAgain(draft, current) ? null : current.point;
+  const saved = current === null || isProposedAgain(draft, current) || isKeptAsManual(draft, current) ? null : current.point;
   if (saved !== null && saved.latitude === point.latitude && saved.longitude === point.longitude) {
     const { latitude, longitude, elevationMeters, source, sourceCode, capturedAt } = saved;
     return { latitude, longitude, elevationMeters, precision: draft.precision, source, sourceCode, capturedAt };

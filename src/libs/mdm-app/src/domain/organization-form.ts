@@ -1,6 +1,7 @@
 import { normalizeIdentifierValue, type IdentifierScheme, type RegisterPartyRequest, type RoleInput } from '@mdm/contracts';
 import type { IdentifierChoice } from './identifier-form.ts';
 import { checkDate, checkIdentifierValue, checkText, isCivilDate, validitiesOverlap, type FieldIssue } from './field-rules.ts';
+import { sharesScope } from './role-state.ts';
 import { EMPTY_LOCATION_DRAFT, toLocationInput, validateLocationDraft, type LocationDraft } from './location-form.ts';
 
 /**
@@ -12,6 +13,8 @@ export interface RoleDraft {
   /** Clave estable de la fila (no se reutiliza al quitar filas): da nombre a sus campos. */
   readonly key: number;
   readonly roleTypeCode: string;
+  /** Empresa del grupo para la que vale (D-074); `''` es todo el tenant. */
+  readonly companyPartyId: string;
   readonly validFrom: string;
   readonly validTo: string;
 }
@@ -29,7 +32,9 @@ export interface OrganizationDraft {
   readonly location: LocationDraft;
 }
 
-export type RoleField = 'roleTypeCode' | 'validFrom' | 'validTo';
+/** En el orden de la fila. */
+export const ROLE_FIELDS = ['roleTypeCode', 'companyPartyId', 'validFrom', 'validTo'] as const;
+export type RoleField = (typeof ROLE_FIELDS)[number];
 export type IdentifierField = 'countryCode' | 'schemeCode' | 'value' | 'validFrom';
 /** Campos del formulario; los de cada rol inicial llevan la clave de su fila. */
 export type OrganizationField = 'code' | 'legalName' | 'tradeName' | IdentifierField | LocationFormField | `role-${number}-${RoleField}`;
@@ -86,14 +91,15 @@ function validityOf(role: RoleDraft, today: string): { readonly validFrom: strin
   return { validFrom, validTo: role.validTo === '' ? null : role.validTo };
 }
 
-/** Primer rol anterior del mismo tipo cuya vigencia se cruza con la de `index` (`INV-PTY-05`). */
+/** Primer rol anterior del mismo tipo y ámbito cuya vigencia se cruza con la de `index` (`INV-PTY-05`). */
 function overlapOf(roles: readonly RoleDraft[], index: number, today: string): FieldIssue | null {
   const role = roles[index];
   const validity = role === undefined ? null : validityOf(role, today);
   if (role === undefined || validity === null || role.roleTypeCode === '') return null;
   for (const other of roles.slice(0, index)) {
     const otherValidity = validityOf(other, today);
-    if (other.roleTypeCode === role.roleTypeCode && otherValidity !== null && validitiesOverlap(otherValidity, validity)) {
+    const rivals = other.roleTypeCode === role.roleTypeCode && sharesScope(other.companyPartyId, role.companyPartyId);
+    if (rivals && otherValidity !== null && validitiesOverlap(otherValidity, validity)) {
       return {
         kind: 'overlap',
         roleTypeCode: other.roleTypeCode,
@@ -159,6 +165,8 @@ function toRoleInput(role: RoleDraft): RoleInput {
     roleTypeCode: role.roleTypeCode,
     validFrom: optional(role.validFrom),
     validTo: optional(role.validTo),
+    // Solo viaja si se eligió: un servidor anterior a 0.33.0 no la admite.
+    ...(role.companyPartyId === '' ? {} : { companyPartyId: role.companyPartyId }),
   };
 }
 

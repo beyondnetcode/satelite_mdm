@@ -102,9 +102,9 @@ describe('borrador del alta (P-MDM-03)', () => {
         code: '',
         value: '20100412448',
         roles: [
-          { key: 1, roleTypeCode: 'CUSTOMER', validFrom: '2026-01-01', validTo: '' },
-          { key: 2, roleTypeCode: 'CUSTOMER', validFrom: '2026-06-01', validTo: '2026-05-01' },
-          { key: 3, roleTypeCode: 'CUSTOMER', validFrom: '2026-07-01', validTo: '' },
+          { key: 1, roleTypeCode: 'CUSTOMER', companyPartyId: '', validFrom: '2026-01-01', validTo: '' },
+          { key: 2, roleTypeCode: 'CUSTOMER', companyPartyId: '', validFrom: '2026-06-01', validTo: '2026-05-01' },
+          { key: 3, roleTypeCode: 'CUSTOMER', companyPartyId: '', validFrom: '2026-07-01', validTo: '' },
         ],
       }),
       [RUC],

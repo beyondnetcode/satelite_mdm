@@ -1,6 +1,6 @@
 import type { ExternalSystem, PointProposal, SiteLocation } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
-import { acceptProposal, acceptedPointOf, addressKeyOf, codingSystems, draftFromLocation, emptyLocationDraft, isPointOutdated, lacksExternalSystem, proposalRequestOf, toIdentifierRequest, toLocationInput, validateLocationDraft } from './site-location-form.ts';
+import { KEPT_AS_MANUAL, acceptProposal, acceptedPointOf, addressKeyOf, codingSystems, draftFromLocation, emptyLocationDraft, isPointOutdated, lacksExternalSystem, proposalRequestOf, toIdentifierRequest, toLocationInput, typeCoordinate, validateLocationDraft } from './site-location-form.ts';
 
 const LICENSE = { sourceCode: 'GEO', authority: 'Proveedor', name: 'Condiciones', url: null, attributionText: null };
 const PROPOSAL: PointProposal = { latitude: -12.0561234, longitude: -77.1345679, precision: 'Address', label: 'Av. Argentina 100', confidence: 1, isEstimated: false };
@@ -41,6 +41,28 @@ describe('Punto propuesto en el formulario de un sitio (LO-12)', () => {
     expect(toLocationInput(moved, site).point).toBeNull();
     const again = { ...moved, ...acceptProposal({ ...PROPOSAL, latitude: point.latitude, longitude: point.longitude }, LICENSE, addressKeyOf(moved)) };
     expect(toLocationInput(again, site).point).toMatchObject({ source: 'Geocoded', sourceCode: 'GEO', capturedAt: null });
+  });
+
+  it('con la dirección cambiada, se conserva como manual o al escribir las mismas coordenadas (G-793)', () => {
+    const point = { latitude: -12.05, longitude: -77.13, elevationMeters: null, precision: 'Exact', source: 'Geocoded', sourceCode: 'GEO', license: LICENSE, capturedAt: '2026-06-01T00:00:00Z' } as const;
+    const site = savedWith(point);
+    const draft = draftFromLocation(site, []);
+    const manual = { latitude: -12.05, longitude: -77.13, elevationMeters: null, precision: 'Exact', source: 'Manual', sourceCode: null, capturedAt: null };
+
+    const corrected = { ...draft, line1: 'Av. Argentina 101' };
+    const kept = { ...corrected, ...KEPT_AS_MANUAL };
+    expect(isPointOutdated(kept)).toBe(false);
+    expect(toLocationInput(kept, site).point).toEqual(manual);
+    // Ya es de la persona: otra corrección no lo quita.
+    expect(toLocationInput({ ...kept, line1: 'Av. Argentina 102' }, site).point).toEqual(manual);
+
+    const cleared = { ...corrected, ...typeCoordinate(corrected, 'latitude', '') };
+    const typed = { ...cleared, ...typeCoordinate(cleared, 'latitude', '-12.05') };
+    expect(toLocationInput(typed, site).point).toEqual(manual);
+
+    // Con su dirección, escribir lo mismo no cambia de quién es.
+    const emptied = { ...draft, ...typeCoordinate(draft, 'latitude', '') };
+    expect(toLocationInput({ ...emptied, ...typeCoordinate(emptied, 'latitude', '-12.05') }, site).point).toMatchObject({ source: 'Geocoded', capturedAt: point.capturedAt });
   });
 });
 

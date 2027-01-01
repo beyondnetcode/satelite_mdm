@@ -82,9 +82,19 @@ function validityOf(draft: RoleDraft, today: string): { readonly validFrom: stri
   return { validFrom, validTo: draft.validTo === '' ? null : draft.validTo };
 }
 
-/** Dos roles del mismo tipo chocan si son para la misma empresa o si uno es para todo el tenant (`INV-PTY-05`, D-074). */
-function sharesScope(role: Pick<PartyRole, 'companyPartyId'>, companyPartyId: string): boolean {
-  return role.companyPartyId === null || companyPartyId === '' || role.companyPartyId === companyPartyId;
+/** Dos roles del mismo tipo chocan si son para la misma empresa o si uno es para todo el tenant, `''` (`INV-PTY-05`, D-074). */
+export function sharesScope(one: string, other: string): boolean {
+  return one === '' || other === '' || one === other;
+}
+
+/** Una empresa del grupo lo es para todo el tenant: su rol no lleva empresa (`INV-PTY-34`). */
+export function admitsCompany(roleTypeCode: string): boolean {
+  return roleTypeCode !== 'INTERNAL_COMPANY';
+}
+
+/** Lo que cambia al elegir el tipo: si no admite empresa, se quita la elegida. */
+export function chooseRoleType(roleTypeCode: string): { readonly roleTypeCode: string; readonly companyPartyId?: string } {
+  return { roleTypeCode, ...(admitsCompany(roleTypeCode) ? {} : { companyPartyId: '' }) };
 }
 
 /**
@@ -94,7 +104,7 @@ function sharesScope(role: Pick<PartyRole, 'companyPartyId'>, companyPartyId: st
 export function findLoadedOverlap(draft: RoleDraft, roles: readonly PartyRole[], today: string): PartyRole | null {
   const validity = validityOf(draft, today);
   if (validity === null || draft.roleTypeCode === '') return null;
-  return roles.find((role) => role.roleTypeCode === draft.roleTypeCode && role.status !== 'Terminated' && sharesScope(role, draft.companyPartyId) && validitiesOverlap(role, validity)) ?? null;
+  return roles.find((role) => role.roleTypeCode === draft.roleTypeCode && role.status !== 'Terminated' && sharesScope(role.companyPartyId ?? '', draft.companyPartyId) && validitiesOverlap(role, validity)) ?? null;
 }
 
 /** Problemas locales: tipo obligatorio, fechas válidas, «hasta» ≥ «desde» y solape con los roles cargados. */

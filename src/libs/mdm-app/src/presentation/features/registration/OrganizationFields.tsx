@@ -2,11 +2,13 @@ import type { IdentifierScheme, PartySummary } from '@mdm/contracts';
 import { Button, DateField, Icon, IconButton, InlineNotice, SelectField, TextField, buttonStyles, type SelectOption } from '@suite/ui';
 import { Link } from 'react-router';
 import { CODE_MAX, NAME_MAX, roleField, suggestCode, type OrganizationDraft, type OrganizationField, type RoleDraft } from '../../../domain/organization-form.ts';
+import { admitsCompany, chooseRoleType } from '../../../domain/role-state.ts';
 import { schemeFormatText, type RoleNames } from '../../common/field-messages.ts';
 import { useCountryName } from '../../../application/countries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { countryOptions, duplicateText, schemeOptions } from '../../common/identifier-display.ts';
 import { IDENTIFIER_SCHEMES_PATH, organizationPath } from '../../mdm-roots.ts';
+import { DIALOG_TEXTS } from '../party/texts.ts';
 import type { OrganizationErrors } from './organization-errors.ts';
 import { REGISTRATION_TEXTS as T } from './texts.ts';
 
@@ -182,6 +184,8 @@ export function IdentifierFields({
 
 interface RolesProps extends FieldsProps {
   readonly roleOptions: readonly SelectOption[];
+  /** Empresas del grupo para las que puede valer un rol (D-074); vacía si no hay entre qué elegir. */
+  readonly companies: readonly SelectOption[];
   readonly roleNames: RoleNames;
   readonly onAdd: () => void;
   readonly onRemove: (key: number) => void;
@@ -190,8 +194,8 @@ interface RolesProps extends FieldsProps {
   readonly addId: string;
 }
 
-/** Grupo «Roles iniciales (opcional)»: filas con tipo (C-02, `ORGANIZATION`), desde y hasta. */
-export function RolesFields({ draft, errors, idOf, roleOptions, roleNames, onAdd, onRemove, onRoleChange, addId }: RolesProps) {
+/** Grupo «Roles iniciales (opcional)»: filas con tipo (C-02, `ORGANIZATION`), empresa, desde y hasta. */
+export function RolesFields({ draft, errors, idOf, roleOptions, companies, roleNames, onAdd, onRemove, onRoleChange, addId }: RolesProps) {
   return (
     <fieldset className="flex flex-col gap-4">
       <legend className={LEGEND}>{T.rolesGroup}</legend>
@@ -208,8 +212,20 @@ export function RolesFields({ draft, errors, idOf, roleOptions, roleNames, onAdd
                 options={roleOptions}
                 value={role.roleTypeCode}
                 error={errors[roleField(role.key, 'roleTypeCode')]}
-                onChange={(event) => onRoleChange(role.key, { roleTypeCode: event.target.value }, roleField(role.key, 'roleTypeCode'))}
+                onChange={(event) => onRoleChange(role.key, chooseRoleType(event.target.value), roleField(role.key, 'roleTypeCode'))}
               />
+              {companies.length > 0 && admitsCompany(role.roleTypeCode) && (
+                <SelectField
+                  fieldId={idOf(roleField(role.key, 'companyPartyId'))}
+                  label={DIALOG_TEXTS.roleCompany}
+                  help={DIALOG_TEXTS.roleCompanyHelp}
+                  emptyText={DIALOG_TEXTS.roleAllCompanies}
+                  options={companies}
+                  value={role.companyPartyId}
+                  error={errors[roleField(role.key, 'companyPartyId')]}
+                  onChange={(event) => onRoleChange(role.key, { companyPartyId: event.target.value }, roleField(role.key, 'companyPartyId'))}
+                />
+              )}
               <DateField
                 fieldId={idOf(roleField(role.key, 'validFrom'))}
                 label={T.roleFrom}

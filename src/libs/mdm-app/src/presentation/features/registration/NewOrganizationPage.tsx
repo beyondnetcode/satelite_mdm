@@ -9,9 +9,11 @@ import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { attemptWrite, findIdentifierOwner } from '../../../application/party-writes.ts';
 import { useLadder } from '../../../application/place-ladder.ts';
 import { assignableRoleTypes, mdmQueries } from '../../../application/queries.ts';
+import { useRoleCompanies } from '../../../application/role-companies.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useTenantCountry, useToday } from '../../../application/tenant-region.ts';
 import {
+  ROLE_FIELDS,
   emptyDraft,
   isDraftTouched,
   prefilledIdentifier,
@@ -56,7 +58,7 @@ interface FormProps {
 /** Orden de los campos en pantalla: el del resumen de errores. */
 function fieldOrder(draft: OrganizationDraft): OrganizationField[] {
   const fixed: OrganizationField[] = ['code', 'legalName', 'tradeName', 'countryCode', 'schemeCode', 'value', 'validFrom', 'locationCountryCode', 'locationPlaceId'];
-  return [...fixed, ...draft.roles.flatMap((role) => [roleField(role.key, 'roleTypeCode'), roleField(role.key, 'validFrom'), roleField(role.key, 'validTo')])];
+  return [...fixed, ...draft.roles.flatMap((role) => ROLE_FIELDS.map((field) => roleField(role.key, field)))];
 }
 
 function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
@@ -83,6 +85,7 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
   const nextKey = useRef(1);
   const saved = useRef(false);
   const roleNames: RoleNames = Object.fromEntries(roleTypes.map((type) => [type.code, type.name]));
+  const companies = useRoleCompanies(null);
   const countryNameOf = useCountryName();
   const idOf = (field: OrganizationField) => `${formId}-${field}`;
   // D-1057: el lugar de la ubicación es obligatorio si el país declara una escalera con nivel de dirección (G-781).
@@ -142,6 +145,8 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
       },
       field,
     );
+    // Otro tipo, empresa o fecha puede resolver el solape señalado en «Hasta», y otro tipo puede no llevar empresa: se comprueba al enviar.
+    setErrors((previous) => ({ ...previous, [roleField(key, 'companyPartyId')]: undefined, [roleField(key, 'validTo')]: undefined }));
   }
 
   function addRole(): void {
@@ -149,7 +154,7 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
     nextKey.current += 1;
     setDraft((previous) => ({
       ...previous,
-      roles: [...previous.roles, { key, roleTypeCode: '', validFrom: today, validTo: '' }],
+      roles: [...previous.roles, { key, roleTypeCode: '', companyPartyId: '', validFrom: today, validTo: '' }],
     }));
     // Tras pintar la fila, el foco va a su primer campo.
     requestAnimationFrame(() => document.getElementById(idOf(roleField(key, 'roleTypeCode')))?.focus());
@@ -237,6 +242,7 @@ function OrganizationForm({ schemes, roleTypes, ready }: FormProps) {
               id: type.code,
               name: type.name,
             }))}
+            companies={companies}
             roleNames={roleNames}
             onAdd={addRole}
             onRemove={removeRole}
