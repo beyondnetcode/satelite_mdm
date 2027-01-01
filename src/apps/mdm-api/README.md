@@ -7,7 +7,7 @@ Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, co
 ## Estado
 
 - **Base común:** concurrencia optimista con `ETag` e `If-Match`, errores como Problem Details con `code`, autenticación por portador RS256 contra el JWKS de UMS y persistencia en SQL Server con EF Core (esquema `mdm`).
-- **Socios de negocio (2026-12-25):** 28 operaciones de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml) bajo `/api/v1/parties` y `/api/v1/catalogs`: alta, identificadores, roles por empresa del grupo, clasificación, sedes con propósito y catálogos en lectura. Migración `SociosDeNegocio`, probada con SQL Server en contenedor. Lo que falta está en [G-741](../../../GAPS.md) y [G-742](../../../GAPS.md).
+- **Socios de negocio (2026-12-25):** 28 operaciones de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml) bajo `/api/v1/parties` y `/api/v1/catalogs`: alta, identificadores, roles por empresa del grupo, clasificación, sedes con propósito y catálogos en lectura. Migración `SociosDeNegocio`, probada con SQL Server en contenedor. Lo que falta está en [G-741](../../../GAPS.md).
 - **Empresa del tenant (2026-12-29):** P-32 a P-34 de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml) en `/api/v1/tenant-company`: consultar, declarar o cambiar, y quitar el socio de negocio que es la propia empresa del tenant. Es opcional y de uno a uno; exige una organización del mismo tenant con el rol `INTERNAL_COMPANY` vigente ([D-080](../../../DECISIONS.md#decisiones-locales)). Migración `EmpresaDelTenant`. Se elige en la ficha del propio tenant, en «Inquilinos». Pendientes en [G-769](../../../GAPS.md).
 - **Tenants de la suite (2026-12-29):** P-35 y P-36 de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml) en `/api/v1/suite-tenants`, en solo lectura sobre `mdm.tenant`, la copia que llega de SSM. Un tenant interno los ve todos; los demás, solo el suyo. Piden el permiso `mdm_ver_inquilinos.view` de UMS ([D-082](../../../DECISIONS.md#decisiones-locales)).
 - **Lugares de Geografía (2026-12-25):** seis lecturas de [API-MDM-003](../../../docs/02-diseno/openapi-geografia-mdm-003.yaml) bajo `/api/v1/geo`: niveles de un país (CO-05), búsqueda (PL-01), lugar por código (PL-02), ficha (PL-04), nombres (PL-06) y códigos (CD-01). La migración `LugaresDeGeografia` carga nueve países y las divisiones completas del Perú y de Chile desde `Mdm.Infrastructure.Migrations.SqlServer/Data/`. Para añadir un país basta su archivo y su escalera en `GeographySeed.cs`, en una migración nueva. Límites en [G-746](../../../GAPS.md) y [G-747](../../../GAPS.md).
@@ -114,12 +114,28 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `Messaging:Kafka:StalledAfter` | Cuánto puede esperar un mensaje antes de dar por atascado el outbox | Defecto `00:05:00` |
 | `GeoImports:WorkerEnabled` | Procesar las importaciones en segundo plano en este proceso | `true` |
 | `GeoSuccessions:WorkerEnabled` | Aplicar en este proceso las sucesiones aprobadas cuya fecha llegó | `true` |
-| `Authorization:Scopes:GeographyMaintain` / `GeographyApprove` | Subir una importación / decidirla y aprobarla | Además, el tenant interno |
+| `Authorization:Scopes:Read` / `Create`, `Update`, `Lifecycle` | Leer los socios de negocio / darlos de alta, cambiarlos, suspenderlos y archivarlos | `mdm_ver_organizaciones.view` / `mdm_gestionar_organizaciones.manage` los tres: «Organizaciones» es como UMS llama a los socios de negocio ([D-116](../../../DECISIONS.md#decisiones-locales)) |
+| `Authorization:Scopes:GeographyRead`, `RegionalRead`, `ServicesRead`, `TenantsRead` / `RegionalApprove` | Leer cada área / cambiar la configuración regional y las monedas | `mdm_ver_geografia.view`, `mdm_ver_configuracion_regional.view`, `mdm_ver_servicios.view`, `mdm_ver_inquilinos.view` / `mdm_gestionar_configuracion_regional.manage`. Cambiar lo regional pide además el tenant interno |
+| `Authorization:Scopes:GeographyMaintain` / `GeographyApprove` | Subir una importación y proponer cambios / decidirlos y aprobarlos | `mdm_gestionar_geografia.manage` / `mdm_aprobar_geografia.approve` ([D-116](../../../DECISIONS.md#decisiones-locales)). Además, el tenant interno |
 | `Authorization:Scopes:CatalogAdmin` | Mantener los sistemas externos | `mdm_gestionar_catalogos_de_partes.manage`, el que UMS ya emite ([D-106](../../../DECISIONS.md#decisiones-locales)) |
 | `Authorization:Scopes:ServiceCatalogAdmin` | Mantener las unidades de medida y las categorías de servicio. Además, el tenant interno | `mdm_gestionar_servicios.manage`, el que UMS ya emite ([D-109](../../../DECISIONS.md#decisiones-locales), [D-110](../../../DECISIONS.md#decisiones-locales)) |
-| `Authorization:Scopes:ServicesMaintain` / `ServicesApprove` | Mantener los servicios del tenant / aprobar su activación y cambiarlos después | `mdm_gestionar_servicios.manage` los dos, porque UMS aún no los distingue ([D-111](../../../DECISIONS.md#decisiones-locales)) |
+| `Authorization:Scopes:ServicesMaintain` / `ServicesApprove` | Mantener los servicios del tenant / aprobar su activación y cambiarlos después | `mdm_gestionar_servicios.manage` / `mdm_aprobar_servicios.approve` ([D-116](../../../DECISIONS.md#decisiones-locales)) |
 | `Authorization:Scopes:EventsRepublish` | Volver a publicar los eventos | El mismo valor que `GeographyApprove` ([D-096](../../../DECISIONS.md#decisiones-locales)). Además, el tenant interno |
 | Paquete `Doukast.Tenancy.Projection` | Proyección del tenant de SSM | Se restaura de `../satelite_ssm/artifacts/nuget` (`dotnet pack` en ese satélite) hasta publicarse en un feed ([G-697](../../../GAPS.md)) |
+
+### Orden de despliegue de los permisos
+
+Los valores por omisión son las opciones que declara la spec de MDM en UMS (`satelite_ums/src/provisioning/mdm/mdm-suite.json`). Las de aprobar son nuevas ([D-116](../../../DECISIONS.md#decisiones-locales)), así que el orden importa:
+
+1. **Primero UMS.** Carga la spec con una versión nueva de las plantillas: `node src/provisioning/suite/cargar-padron.mjs --nueva-version MDM` en el entorno de prueba. La API y la web anteriores siguen funcionando: aprueban con «Gestionar».
+2. **Comprueba que cada inquilino tiene las opciones nuevas.** Cada uno tiene su propia copia del sistema MDM en UMS, y ese cargador solo recorre los del padrón, en un UMS local. A los demás, como un cliente creado desde SSM, hay que cargárselas uno por uno: el comando está en `satelite_ums/src/provisioning/suite/README.es.md` y no se ha probado con un inquilino creado desde SSM (UMS-G-166). Dentro de un inquilino, publicar la versión nueva actualiza los perfiles enlazados a una anterior; cada persona la recibe al renovar su sesión.
+3. **Después `mdm-api` y la web, juntas.**
+
+Si `mdm-api` y la web llegan antes que las opciones de un inquilino, todo sigue igual salvo aprobar: nadie puede hacerlo en Geografía ni en Servicios, y la web esconde los botones. `mdm-api` lo avisa en su registro con el evento `authz.approval_scope_missing` (4031), una vez por área, cuando entra un `RESPONSABLE_MDM` que mantiene el área y no la aprueba.
+
+Mientras tanto, la API admite el permiso anterior con `Authorization__Scopes__GeographyApprove=mdm_gestionar_geografia.manage` y `Authorization__Scopes__ServicesApprove=mdm_gestionar_servicios.manage`. Eso no devuelve los botones de la web, que lee sus opciones del código: para conservarlos, no despliegues la web nueva antes que UMS.
+
+**Vuelta atrás.** Devuelve `mdm-api` y la web a la versión anterior, juntas y con la configuración de permisos que tenían. Las opciones nuevas de UMS se dejan puestas: «Gestionar» no cambia, así que la versión anterior sigue aprobando con él, y las de aprobar no las mira. Mientras dure, quien gestiona vuelve a poder aprobar.
 
 ### Proyección del tenant de SSM
 

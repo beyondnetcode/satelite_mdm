@@ -130,7 +130,7 @@ public sealed class JwtNegativeTest : IClassFixture<JwtApiFactory>
     [Fact]
     public async Task Crear_sin_el_scope_de_alta_responde_403()
     {
-        var token = _factory.Issue(new TokenSpec { Scopes = [TestJwtIssuer.ReadScope, TestJwtIssuer.UpdateScope, TestJwtIssuer.LifecycleScope] });
+        var token = _factory.Issue(new TokenSpec { Scopes = [.. TestJwtIssuer.AllScopes.Where(s => s != TestJwtIssuer.CreateScope)] });
 
         var response = await SendAsync(HttpMethod.Post, "/api/v1/parties", token);
 

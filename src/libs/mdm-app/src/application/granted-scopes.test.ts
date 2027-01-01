@@ -53,9 +53,22 @@ describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => 
   it('lo regional de cada país no viaja con Geografía: ni la una abre la otra (D-070)', () => {
     const analyst = (scopes: readonly string[]) => gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), scopes);
     const geography = analyst(['mdm_ver_geografia.view', 'mdm_gestionar_geografia.manage']);
-    expect([geography('geography.approve'), geography('regional.read'), geography('regional.approve')]).toEqual([true, false, false]);
+    expect([geography('geography.maintain'), geography('regional.read'), geography('regional.approve')]).toEqual([true, false, false]);
     const regional = analyst(['mdm_ver_configuracion_regional.view', 'mdm_gestionar_configuracion_regional.manage']);
     expect([regional('regional.read'), regional('regional.approve'), regional('geography.read')]).toEqual([true, true, false]);
+  });
+
+  it('gestionar no deja aprobar: Geografía y Servicios tienen su propia opción para aprobar (G-758, D-116)', () => {
+    const owner = (scopes: readonly string[]) => gateByScopes((action) => can('RESPONSABLE_MDM', action), scopes);
+    const approvals = (gated: ReturnType<typeof owner>) => [gated('geography.approve'), gated('port.approve'), gated('service.approve')];
+    const manage = ['mdm_gestionar_geografia.manage', 'mdm_gestionar_servicios.manage'];
+    expect([owner(manage)('geography.maintain'), owner(manage)('service.maintain')]).toEqual([true, true]);
+    expect(approvals(owner(manage))).toEqual([false, false, false]);
+    expect(approvals(owner([...manage, 'mdm_aprobar_geografia.approve']))).toEqual([true, true, false]);
+    expect(approvals(owner([...manage, 'mdm_aprobar_servicios.approve']))).toEqual([false, false, true]);
+    // La opción no amplía el rol: el analista no aprueba puertos ni servicios aunque UMS se la diera.
+    const analyst = gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), ['mdm_aprobar_geografia.approve', 'mdm_aprobar_servicios.approve']);
+    expect([analyst('port.approve'), analyst('service.approve')]).toEqual([false, false]);
   });
 
   it('el analista con todas las opciones de UMS recupera cada área que su rol permite (G-699)', () => {

@@ -27,25 +27,29 @@ public sealed class TestJwtIssuer : IDisposable
     /// <summary>Tenant interno de la suite (<c>INTERNAL</c>): el único que cambia los datos de la plataforma (D-069).</summary>
     public static readonly Guid InternalTenant = Guid.Parse("cccccccc-3333-4333-8333-00000000000c");
 
-    public const string ReadScope = "mdm_organizacion.leer";
-    public const string CreateScope = "mdm_organizacion.crear";
-    public const string UpdateScope = "mdm_organizacion.modificar";
-    public const string LifecycleScope = "mdm_organizacion.ciclo_vida";
-    public const string GeographyReadScope = "mdm_geografia.leer";
-    public const string GeographyMaintainScope = "mdm_geografia.mantener";
-    public const string GeographyApproveScope = "mdm_geografia.aprobar";
-    public const string RegionalReadScope = "mdm_regional.leer";
-    public const string RegionalApproveScope = "mdm_regional.aprobar";
-    public const string ServicesReadScope = "mdm_servicios.leer";
+    public const string ReadScope = "mdm_ver_organizaciones.view";
+    public const string ManageScope = "mdm_gestionar_organizaciones.manage";
+    public const string CreateScope = ManageScope;
+    public const string UpdateScope = ManageScope;
+    public const string LifecycleScope = ManageScope;
+    public const string GeographyReadScope = "mdm_ver_geografia.view";
+    public const string GeographyMaintainScope = "mdm_gestionar_geografia.manage";
+    public const string GeographyApproveScope = "mdm_aprobar_geografia.approve";
+    public const string RegionalReadScope = "mdm_ver_configuracion_regional.view";
+    public const string RegionalApproveScope = "mdm_gestionar_configuracion_regional.manage";
+    public const string ServicesReadScope = "mdm_ver_servicios.view";
     public const string ServiceCatalogAdminScope = "mdm_gestionar_servicios.manage";
+    public const string ServicesMaintainScope = ServiceCatalogAdminScope;
+    public const string ServicesApproveScope = "mdm_aprobar_servicios.approve";
     public const string CatalogAdminScope = "mdm_gestionar_catalogos_de_partes.manage";
     public const string TenantsReadScope = "mdm_ver_inquilinos.view";
 
     /// <summary>Los scopes de <c>appsettings.json</c>: con todos, el portador puede todo dentro de su tenant.</summary>
     public static readonly string[] AllScopes =
     [
-        ReadScope, CreateScope, UpdateScope, LifecycleScope, GeographyReadScope, GeographyMaintainScope, GeographyApproveScope,
+        ReadScope, ManageScope, GeographyReadScope, GeographyMaintainScope, GeographyApproveScope,
         RegionalReadScope, RegionalApproveScope, ServicesReadScope, TenantsReadScope, CatalogAdminScope, ServiceCatalogAdminScope,
+        ServicesApproveScope,
     ];
 
     private readonly RSA _rsa = RSA.Create(2048);

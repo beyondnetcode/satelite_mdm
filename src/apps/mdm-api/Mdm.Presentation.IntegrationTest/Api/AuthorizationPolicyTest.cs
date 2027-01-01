@@ -1,6 +1,12 @@
 using System.Net;
 using FluentAssertions;
 using Mdm.Presentation.IntegrationTest.Support;
+using Mdm.Presentation.Security;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Mdm.Presentation.IntegrationTest.Api;
 
@@ -133,24 +139,24 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "GET", ServicesUrl, TestJwtIssuer.ServicesReadScope },
         { "GET", ServiceUrl, TestJwtIssuer.ServicesReadScope },
         { "GET", ServiceUrl + "/history", TestJwtIssuer.ServicesReadScope },
-        { "POST", ServicesUrl, TestJwtIssuer.ServiceCatalogAdminScope },
-        { "PUT", ServiceUrl, TestJwtIssuer.ServiceCatalogAdminScope },
-        { "DELETE", ServiceUrl, TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/activation-request", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/activation-request/approve", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/activation-request/reject", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/block", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/unblock", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/discontinue", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/usages", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/usages/SALE/block", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/usages/SALE/unblock", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/usages/SALE/tax-treatments", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "DELETE", ServiceUrl + "/activation-request", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "PUT", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "DELETE", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "POST", ServiceUrl + "/usages/SALE/tax-treatments" + PartId + "/end", TestJwtIssuer.ServiceCatalogAdminScope },
-        { "DELETE", ServiceUrl + "/usages/SALE/tax-treatments" + PartId, TestJwtIssuer.ServiceCatalogAdminScope },
+        { "POST", ServicesUrl, TestJwtIssuer.ServicesMaintainScope },
+        { "PUT", ServiceUrl, TestJwtIssuer.ServicesMaintainScope },
+        { "DELETE", ServiceUrl, TestJwtIssuer.ServicesMaintainScope },
+        { "POST", ServiceUrl + "/activation-request", TestJwtIssuer.ServicesMaintainScope },
+        { "POST", ServiceUrl + "/activation-request/approve", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/activation-request/reject", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/block", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/unblock", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/discontinue", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/usages", TestJwtIssuer.ServicesMaintainScope },
+        { "POST", ServiceUrl + "/usages/SALE/block", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/usages/SALE/unblock", TestJwtIssuer.ServicesApproveScope },
+        { "POST", ServiceUrl + "/usages/SALE/tax-treatments", TestJwtIssuer.ServicesMaintainScope },
+        { "DELETE", ServiceUrl + "/activation-request", TestJwtIssuer.ServicesMaintainScope },
+        { "PUT", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServicesMaintainScope },
+        { "DELETE", ServiceUrl + "/usages/PURCHASE", TestJwtIssuer.ServicesMaintainScope },
+        { "POST", ServiceUrl + "/usages/SALE/tax-treatments" + PartId + "/end", TestJwtIssuer.ServicesMaintainScope },
+        { "DELETE", ServiceUrl + "/usages/SALE/tax-treatments" + PartId, TestJwtIssuer.ServicesMaintainScope },
         { "GET", "/api/v1/catalogs/tax-affectation-types", TestJwtIssuer.ServicesReadScope },
         { "GET", "/api/v1/catalogs/detraction-codes", TestJwtIssuer.ServicesReadScope },
         { "GET", "/api/v1/catalogs/additional-data-profiles", TestJwtIssuer.ServicesReadScope },
@@ -222,21 +228,104 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
-    private async Task<HttpResponseMessage> SendAsync(string method, string url, Principal principal)
+    /// <summary>
+    /// Los nombres por omisión son los que emite la spec de MDM en UMS (<c>satelite_ums/src/provisioning/mdm/mdm-suite.json</c>, D-116).
+    /// Cambiar uno aquí exige cambiarlo antes allí: sin él, nadie puede hacer esa operación.
+    /// </summary>
+    [Fact]
+    public void Por_omision_cada_operacion_pide_la_opcion_que_UMS_emite()
     {
-        var (scopes, tenant) = principal;
-        using var client = _factory.CreateClient();
-        using var request = new HttpRequestMessage(new HttpMethod(method), new Uri(url, UriKind.Relative));
-        request.Headers.Add(TestAuthHandler.SubjectHeader, "usuario-de-prueba");
-        request.Headers.Add(TestAuthHandler.ScopesHeader, scopes);
-        if (tenant is not null)
+        var scopes = _factory.Services.GetRequiredService<IOptions<AuthorizationScopeSettings>>().Value;
+
+        scopes.Should().BeEquivalentTo(new AuthorizationScopeSettings
         {
-            request.Headers.Add(TestAuthHandler.TenantHeader, tenant);
+            Read = "mdm_ver_organizaciones.view",
+            Create = "mdm_gestionar_organizaciones.manage",
+            Update = "mdm_gestionar_organizaciones.manage",
+            Lifecycle = "mdm_gestionar_organizaciones.manage",
+            CatalogAdmin = "mdm_gestionar_catalogos_de_partes.manage",
+            GeographyRead = "mdm_ver_geografia.view",
+            GeographyMaintain = "mdm_gestionar_geografia.manage",
+            GeographyApprove = "mdm_aprobar_geografia.approve",
+            RegionalRead = "mdm_ver_configuracion_regional.view",
+            RegionalApprove = "mdm_gestionar_configuracion_regional.manage",
+            ServicesRead = "mdm_ver_servicios.view",
+            ServicesMaintain = "mdm_gestionar_servicios.manage",
+            ServicesApprove = "mdm_aprobar_servicios.approve",
+            ServiceCatalogAdmin = "mdm_gestionar_servicios.manage",
+            TenantsRead = "mdm_ver_inquilinos.view",
+            EventsRepublish = "mdm_aprobar_geografia.approve",
+        });
+    }
+
+    [Theory]
+    [InlineData("GeographyApprove", ImportUrl + "/approve", TestJwtIssuer.GeographyMaintainScope)]
+    [InlineData("ServicesApprove", ServiceUrl + "/activation-request/approve", TestJwtIssuer.ServicesMaintainScope)]
+    public async Task Con_un_UMS_anterior_basta_configurar_aprobar_con_el_scope_de_gestionar(string key, string url, string maintain)
+    {
+        var maintainer = new Principal(maintain, TestJwtIssuer.InternalTenant.ToString());
+        await using var configured = _factory.WithWebHostBuilder(b => b.UseSetting("Authorization:Scopes:" + key, maintain));
+
+        using var byDefault = await SendAsync("POST", url, maintainer);
+        using var client = configured.CreateClient();
+        using var request = RequestFor("POST", url, maintainer);
+        using var fallback = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        byDefault.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        fallback.StatusCode.Should().NotBe(HttpStatusCode.Forbidden).And.NotBe(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>La web esconde el botón de aprobar, así que el aviso sale en cualquier petición del responsable, no al denegar.</summary>
+    [Theory]
+    [InlineData("RESPONSABLE_MDM", "", 2)]
+    [InlineData("RESPONSABLE_MDM", TestJwtIssuer.ServicesApproveScope, 1)]
+    [InlineData("RESPONSABLE_MDM", TestJwtIssuer.ServicesApproveScope + " " + TestJwtIssuer.GeographyApproveScope, 0)]
+    [InlineData("ANALISTA_DATOS_MAESTROS", "", 0)]
+    public async Task Si_UMS_aun_no_deja_aprobar_al_responsable_se_avisa_una_vez_por_area(string role, string approvals, int warnings)
+    {
+        using var logs = new CapturingLoggerProvider();
+        await using var api = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddLogging(l => l.AddProvider(logs))));
+        using var client = api.CreateClient();
+        var scopes = string.Join(' ', TestJwtIssuer.ReadScope, TestJwtIssuer.GeographyMaintainScope, TestJwtIssuer.ServicesMaintainScope, approvals);
+        for (var i = 0; i < 2; i++)
+        {
+            using var request = RequestFor("GET", SystemsUrl, new Principal(scopes) { Role = role });
+            using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+            response.StatusCode.Should().NotBe(HttpStatusCode.Forbidden);
         }
 
+        logs.Entries.Where(e => e.EventId.Id == 4031).Should().HaveCount(warnings);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(string method, string url, Principal principal)
+    {
+        using var client = _factory.CreateClient();
+        using var request = RequestFor(method, url, principal);
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
+    private static HttpRequestMessage RequestFor(string method, string url, Principal principal)
+    {
+        var request = new HttpRequestMessage(new HttpMethod(method), new Uri(url, UriKind.Relative));
+        request.Headers.Add(TestAuthHandler.SubjectHeader, "usuario-de-prueba");
+        request.Headers.Add(TestAuthHandler.ScopesHeader, principal.Scopes);
+        if (principal.Tenant is not null)
+        {
+            request.Headers.Add(TestAuthHandler.TenantHeader, principal.Tenant);
+        }
+
+        if (principal.Role is not null)
+        {
+            request.Headers.Add(TestAuthHandler.RoleHeader, principal.Role);
+        }
+
+        return request;
+    }
+
     /// <summary>Scopes separados por espacios y tenant (un valor que no es GUID: sin tenant válido; nulo: el A).</summary>
-    private sealed record Principal(string Scopes, string? Tenant = null);
+    private sealed record Principal(string Scopes, string? Tenant = null)
+    {
+        /// <summary>Rol en UMS: la API no autoriza con él.</summary>
+        public string? Role { get; init; }
+    }
 }

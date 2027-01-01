@@ -13,7 +13,7 @@ public sealed class TenantScopeRequirement(string policy) : IAuthorizationRequir
 /// Evalúa <see cref="TenantScopeRequirement"/> contra los claims firmados por UMS. Deniega por defecto:
 /// sin <c>tenant_id</c>, con un tenant ambiguo o sin el scope, no concede (403).
 /// </summary>
-internal sealed class TenantScopeAuthorizationHandler(IOptions<AuthorizationScopeSettings> settings)
+internal sealed class TenantScopeAuthorizationHandler(IOptions<AuthorizationScopeSettings> settings, ApprovalScopeWatch watch)
     : AuthorizationHandler<TenantScopeRequirement>
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, TenantScopeRequirement requirement)
@@ -23,6 +23,7 @@ internal sealed class TenantScopeAuthorizationHandler(IOptions<AuthorizationScop
             return Task.CompletedTask;
         }
 
+        watch.Check(context.User);
         var scope = settings.Value.ScopeFor(requirement.Policy);
         if (scope is null || CurrentUserClaims.ScopesOf(context.User).Contains(scope))
         {

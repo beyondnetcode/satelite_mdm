@@ -1,8 +1,8 @@
 namespace Mdm.Presentation.Security;
 
 /// <summary>
-/// Scope de UMS que concede cada operación (sección <c>Authorization:Scopes</c>). Provisional hasta que
-/// un ADR y el catálogo de UMS fijen los permisos de MDM (G-668, G-314). Un valor vacío impide arrancar:
+/// Scope de UMS que concede cada operación (sección <c>Authorization:Scopes</c>). Por omisión, el que emite la spec
+/// de MDM en UMS (D-116); provisional hasta que un ADR fije los permisos (G-668, G-314). Un valor vacío impide arrancar:
 /// una política sin scope concedería la operación a cualquier portador del tenant.
 /// </summary>
 public sealed class AuthorizationScopeSettings
@@ -24,6 +24,7 @@ public sealed class AuthorizationScopeSettings
 
     public string GeographyMaintain { get; set; } = string.Empty;
 
+    /// <summary>Aprobar en Geografía (D-116). Distinto de mantener: lo recibe solo el responsable.</summary>
     public string GeographyApprove { get; set; } = string.Empty;
 
     public string RegionalRead { get; set; } = string.Empty;
@@ -32,10 +33,10 @@ public sealed class AuthorizationScopeSettings
 
     public string ServicesRead { get; set; } = string.Empty;
 
-    /// <summary>Mantener los servicios (D-111). Por omisión, el que UMS ya emite para «Servicios».</summary>
+    /// <summary>Mantener los servicios (D-111).</summary>
     public string ServicesMaintain { get; set; } = string.Empty;
 
-    /// <summary>Aprobar los servicios (D-111). Por omisión, el mismo que mantener: UMS todavía no los distingue, y aun así aprueba otra persona.</summary>
+    /// <summary>Aprobar los servicios (D-111). Distinto de mantener: lo recibe solo el responsable (D-116), y aun así aprueba otra persona.</summary>
     public string ServicesApprove { get; set; } = string.Empty;
 
     /// <summary>Mantener las unidades de medida (D-109) y las categorías de servicio (D-110). Por omisión, el que UMS ya emite para «Servicios».</summary>

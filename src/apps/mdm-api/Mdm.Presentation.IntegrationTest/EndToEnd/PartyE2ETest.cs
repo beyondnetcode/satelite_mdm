@@ -205,7 +205,7 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
     {
         RequireApi();
         var partner = await RegisterAsync("A");
-        var reader = Fixture.Issue(new TokenSpec { Scopes = ["mdm_organizacion.leer"] });
+        var reader = Fixture.Issue(new TokenSpec { Scopes = [TestJwtIssuer.ReadScope] });
 
         using var read = await SendAsync(new Call(HttpMethod.Get, partner.Url) { Token = reader });
         using var create = await SendAsync(new Call(HttpMethod.Post, Parties) { Token = reader, Body = Body("B", NewRuc()) });
