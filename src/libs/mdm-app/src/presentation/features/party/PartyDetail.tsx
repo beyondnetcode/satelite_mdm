@@ -3,7 +3,6 @@ import { Tabs, panelId, tabId } from '@suite/ui';
 import { useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { usePartyCache } from '../../../application/party-writes.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { useToday } from '../../../application/tenant-region.ts';
@@ -54,8 +53,6 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
   const cache = usePartyCache(party.id);
   const [params, setParams] = useSearchParams();
   const contactsVisible = canSeeContacts(party, session.can);
-  // `mdm-api` aún no guarda los lugares de llenado (G-741).
-  const inPartyApi = useInPartyApiArea();
   const today = useToday();
   const unitsTab = businessUnitTabOf(party, roleTypes, today);
   const requested = sectionOf(params.get('section'));
@@ -202,7 +199,7 @@ export function PartyDetail({ party, roleNames, roleTypes }: { readonly party: P
               availability={availability}
               onCommand={onEstablishmentCommand}
               focusFallback={fallback}
-              {...fillingSitesOf(party, !inPartyApi)}
+              {...fillingSitesOf(party)}
             />
           )}
           {section === 'contacts' && <PartyContactsSection party={party} commands={commands} availability={availability} open={host.open} />}

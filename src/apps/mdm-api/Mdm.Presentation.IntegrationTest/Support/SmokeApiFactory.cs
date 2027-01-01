@@ -11,6 +11,7 @@ using Mdm.Application.Geography.Names;
 using Mdm.Application.Geography.PostalZones;
 using Mdm.Application.Geography.Successions;
 using Mdm.Application.Parties.Abstractions;
+using Mdm.Application.ExternalReferences;
 using Mdm.Application.PartyRelationships;
 using Mdm.Application.Reference.Abstractions;
 using Mdm.Application.Services.Abstractions;
@@ -41,6 +42,10 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
             services.AddScoped<IPartyReadStore, FakePartyReadStore>();
             services.RemoveAll<IBusinessUnitReadStore>();
             services.AddScoped<IBusinessUnitReadStore, FakePartyLinks>();
+            services.RemoveAll<IExternalReferenceReadStore>();
+            services.AddScoped<IExternalReferenceReadStore, FakePartyLinks>();
+            services.RemoveAll<IFillingSiteReadStore>();
+            services.AddScoped<IFillingSiteReadStore, FakePartyLinks>();
             services.RemoveAll<IBusinessUnitAssignmentReadStore>();
             services.AddScoped<IBusinessUnitAssignmentReadStore, FakePartyLinks>();
             services.RemoveAll<IPartyRelationshipReadStore>();

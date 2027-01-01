@@ -19,6 +19,7 @@ internal static class PartyCatalogEndpoints
         catalogs.MapGet("/party-classification-schemes", ([AsParameters] RootCall c) => ListAsync(c, _ => new ListClassificationSchemesQuery()));
         catalogs.MapGet("/relationship-kinds", ([AsParameters] RootCall c) => ListAsync(c, f => new ListRelationshipKindsQuery(f.IncludeInactive)));
         catalogs.MapGet("/establishment-kinds", ([AsParameters] RootCall c) => ListAsync(c, f => new ListEstablishmentKindsQuery(f.IncludeInactive)));
+        catalogs.MapGet("/filling-site-kinds", ([AsParameters] RootCall c) => ListAsync(c, f => new ListFillingSiteKindsQuery(f.IncludeInactive)));
     }
 
     private sealed record Filters(string? CountryCode, string? PartyType, bool IncludeInactive);

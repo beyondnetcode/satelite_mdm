@@ -7,7 +7,7 @@ namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
 /// Borra físicamente lo que MDM guarda de un tenant cuando SSM lo pide: sus
-/// socios de negocio con sus unidades de negocio y sus relaciones, cuál de ellos es su empresa, sus ubicaciones, su catálogo de sistemas externos, sus servicios y lo que decidió sobre sus direcciones en una sucesión.
+/// socios de negocio con sus lugares de llenado, sus unidades de negocio y sus relaciones, cuál de ellos es su empresa, sus ubicaciones, su catálogo de sistemas externos, sus servicios y lo que decidió sobre sus direcciones en una sucesión.
 /// Es la única ruta de borrado físico del maestro, y corre en la transacción con que el consumidor guarda la proyección.
 ///
 /// <para><b>Qué se borra.</b> Si el tenant se eliminó, todo. Si empieza de cero, los socios, las ubicaciones, los sistemas externos y los servicios creados hasta el instante
@@ -48,7 +48,7 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
     /// Socios de negocio (D-074), con la misma regla: todos, o los creados hasta el instante que da SSM. El rol de uno que se
     /// conserva ante una empresa que se borra también se borra: dejarlo sin empresa lo ampliaría a todo el tenant. El vínculo con la
     /// empresa del tenant (D-080) sale antes que su socio; si el socio se conserva, el vínculo también. Una relación (D-114) sale si se borra
-    /// uno de sus dos extremos: no existe con uno solo.
+    /// uno de sus dos extremos: no existe con uno solo. Una referencia externa (D-118) sale con su socio, su sede o su rol.
     /// </summary>
     private async Task ErasePartiesAsync(TenantErasure erasure, CancellationToken ct)
     {
@@ -61,6 +61,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
             .Where(c => erased.Any(p => p.Id == c.PartyId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.PartyRelationships.IgnoreQueryFilters(IgnoredFilters)
             .Where(r => erased.Any(p => p.Id == r.FromPartyId || p.Id == r.ToPartyId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.ExternalReferences.IgnoreQueryFilters(IgnoredFilters)
+            .Where(x => erased.Any(p => p.Id == x.PartyId) || orphanRoles.Any(r => r.Id == x.PartyRoleId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await EraseAssignmentsAsync(
             dbContext.PartyBusinessUnits.IgnoreQueryFilters(IgnoredFilters)
                 .Where(a => erased.Any(p => p.Id == a.PartyId) || orphanRoles.Any(r => r.Id == a.PartyRoleId)),
@@ -72,6 +74,11 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
             .Where(x => dbContext.Establishments.IgnoreQueryFilters(IgnoredFilters)
                 .Any(e => e.Id == x.EstablishmentId && erased.Any(p => p.Id == e.PartyId)))
             .ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.FillingZones.IgnoreQueryFilters(IgnoredFilters)
+            .Where(z => dbContext.FillingSites.IgnoreQueryFilters(IgnoredFilters)
+                .Any(s => s.Id == z.FillingSiteId && erased.Any(p => p.Id == s.PartyId)))
+            .ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await ErasePartsAsync(dbContext.FillingSites, erased, ct).ConfigureAwait(false);
         await ErasePartsAsync(dbContext.Establishments, erased, ct).ConfigureAwait(false);
         await ErasePartsAsync(dbContext.PartyClassifications, erased, ct).ConfigureAwait(false);
         await ErasePartsAsync(dbContext.PartyIdentifiers, erased, ct).ConfigureAwait(false);
@@ -88,8 +95,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
 
     /// <summary>
     /// Ubicaciones (ADR-MDM-003), después de los socios y con la misma regla. Una sede nueva que usaba una que se borra se queda con su
-    /// dirección como propia, y una ubicación nueva que estaba dentro de otra que se borra queda suelta: no se pierde un dato nuevo ni
-    /// sobrevive uno que el tenant pidió borrar. En los dos casos sube la versión.
+    /// dirección como propia, un lugar de llenado nuevo deja de nombrarla, y una ubicación nueva que estaba dentro de otra que se borra queda suelta: no se pierde un dato nuevo ni
+    /// sobrevive uno que el tenant pidió borrar. En todos los casos sube la versión.
     /// </summary>
     private async Task EraseLocationsAsync(TenantErasure erasure, CancellationToken ct)
     {
@@ -144,7 +151,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
     /// <summary>
     /// El catálogo de sistemas externos (D-106), con la misma regla. Una ubicación nueva conserva su código aunque su sistema se borre: el
     /// código es de la ubicación y se lee con un sistema que el catálogo ya no tiene. La unidad de negocio de un socio nuevo que lo usaba deja de
-    /// nombrarlo, y la versión del socio sube.
+    /// nombrarlo, y la versión del socio sube. Una referencia externa a ese sistema (D-118) sale con él, aunque su objeto sea nuevo: sin sistema no
+    /// dice nada, y su versión no es la del objeto.
     /// </summary>
     private async Task EraseExternalSystemsAsync(TenantErasure erasure, CancellationToken ct)
     {
@@ -155,6 +163,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
         await dbContext.Parties.IgnoreQueryFilters(IgnoredFilters).Where(p => assignments.Any(a => a.PartyId == p.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Version, p => p.Version + 1), ct).ConfigureAwait(false);
         await uses.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.ExternalReferences.IgnoreQueryFilters(IgnoredFilters)
+            .Where(r => erased.Any(s => s.Id == r.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ExternalSystemInstances.IgnoreQueryFilters(IgnoredFilters)
             .Where(i => erased.Any(s => s.Id == i.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ExternalSystemObjectTypes.IgnoreQueryFilters(IgnoredFilters)
@@ -162,11 +172,13 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
         await erased.ExecuteDeleteAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Los servicios (D-111), con la misma regla, cada uno con sus usos, sus tratamientos y su historial, que es parte de él.</summary>
+    /// <summary>Los servicios (D-111), con la misma regla, cada uno con sus usos, sus tratamientos y su historial, que es parte de él, y sus referencias externas.</summary>
     private async Task EraseServicesAsync(TenantErasure erasure, CancellationToken ct)
     {
         var own = dbContext.Services.IgnoreQueryFilters(IgnoredFilters).Where(s => s.TenantId == erasure.TenantId);
         var erased = erasure.CreatedUntil is { } until ? own.Where(s => s.CreatedAt <= until) : own;
+        await dbContext.ExternalReferences.IgnoreQueryFilters(IgnoredFilters)
+            .Where(r => erased.Any(s => s.Id == r.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ServiceHistory.IgnoreQueryFilters(IgnoredFilters)
             .Where(h => erased.Any(s => s.Id == h.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ServiceTaxTreatments.IgnoreQueryFilters(IgnoredFilters)
@@ -179,8 +191,10 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
     private async Task DetachSitesAsync(Guid tenantId, IQueryable<LocationRecord> erased, CancellationToken ct)
     {
         var sites = dbContext.Establishments.IgnoreQueryFilters(IgnoredFilters).Where(e => e.TenantId == tenantId && erased.Any(l => l.Id == e.LocationId));
-        await dbContext.Parties.IgnoreQueryFilters(IgnoredFilters).Where(p => sites.Any(e => e.PartyId == p.Id))
+        var fillingSites = dbContext.FillingSites.IgnoreQueryFilters(IgnoredFilters).Where(s => s.TenantId == tenantId && erased.Any(l => l.Id == s.LocationId));
+        await dbContext.Parties.IgnoreQueryFilters(IgnoredFilters).Where(p => sites.Any(e => e.PartyId == p.Id) || fillingSites.Any(s => s.PartyId == p.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.Version, p => p.Version + 1), ct).ConfigureAwait(false);
+        await fillingSites.ExecuteUpdateAsync(setters => setters.SetProperty(s => s.LocationId, (Guid?)null), ct).ConfigureAwait(false);
         // Una sola sentencia: SQL Server lee la ubicación anterior en todas las columnas y comprueba CK_Establishments_Location al final.
         await sites.ExecuteUpdateAsync(
             setters => setters

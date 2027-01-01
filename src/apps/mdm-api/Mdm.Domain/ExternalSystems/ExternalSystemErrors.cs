@@ -39,10 +39,52 @@ public static class ExternalSystemErrors
     public const string AlreadyInactive = "external_system.already_inactive";
 }
 
-/// <summary>Lo que impide referirse a un sistema del catálogo desde otro dato (422). Los comparten la ubicación y las referencias externas.</summary>
+/// <summary>
+/// Códigos de error de las referencias externas (X-01 a X-04 de API-MDM-002, S-22 a S-24 de API-MDM-004). Los del sistema los comparte la
+/// ubicación. Son contrato: se añaden, no se renombran.
+/// </summary>
 public static class ExternalReferenceErrors
 {
+    /// <summary>El tenant no tiene una referencia con ese identificador, o es de otro servicio.</summary>
+    public const string NotFound = "external_reference.not_found";
+
+    /// <summary>Forma de la entrada (400).</summary>
+    public static class Validation
+    {
+        public const string SystemCodeRequired = "validation.system_code_required";
+        public const string SystemCodeTooLong = "validation.system_code_too_long";
+        public const string SystemInstanceTooLong = "validation.system_instance_too_long";
+        public const string ExternalObjectTypeRequired = "validation.external_object_type_required";
+        public const string ExternalObjectTypeTooLong = "validation.external_object_type_too_long";
+        public const string ExternalKeyRequired = "validation.external_key_required";
+        public const string ExternalKeyTooLong = "validation.external_key_too_long";
+        public const string MdmObjectTypeInvalid = "validation.mdm_object_type_invalid";
+        public const string MdmObjectFilterIncomplete = "validation.mdm_object_filter_incomplete";
+        public const string SyncStatusInvalid = "validation.sync_status_invalid";
+    }
+
+    // 422
     public const string SystemUnknown = "external_reference.system_unknown";
     public const string SystemInactive = "external_reference.system_inactive";
     public const string SystemNotReferenceable = "external_reference.system_not_referenceable";
+
+    /// <summary>El sistema declara instancias y no se dijo cuál.</summary>
+    public const string InstanceRequired = "external_reference.instance_required";
+
+    /// <summary>El sistema no tiene esa instancia, o no declara ninguna.</summary>
+    public const string InstanceUnknown = "external_reference.instance_unknown";
+    public const string InstanceInactive = "external_reference.instance_inactive";
+    public const string ObjectTypeUnknown = "external_reference.object_type_unknown";
+    public const string ObjectTypeInactive = "external_reference.object_type_inactive";
+
+    /// <summary>Ese tipo de objeto no se aplica a lo que se vincula.</summary>
+    public const string ObjectTypeNotApplicable = "external_reference.object_type_not_applicable";
+    public const string TargetNotFound = "external_reference.target_not_found";
+
+    // 409
+    public const string TargetNotActive = "external_reference.target_not_active";
+
+    /// <summary>La clave externa ya apunta a otro objeto o al mismo, aunque esté desvinculada (<c>INV-PTY-13</c>, <c>INV-SRV-11</c>).</summary>
+    public const string KeyDuplicate = "external_reference.key_duplicate";
+    public const string AlreadyUnlinked = "external_reference.already_unlinked";
 }

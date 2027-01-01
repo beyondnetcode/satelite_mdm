@@ -30,7 +30,7 @@ internal sealed record PartyWrite(Guid PartyId, long ExpectedVersion, string Aud
     /// <summary>Dirección que se escribe: hay que saber qué dice Geografía de su país y de su lugar.</summary>
     public AddressInput? Address { get; init; }
 
-    /// <summary>Ubicación que usaría la sede: hay que saber si existe y si admite usos nuevos.</summary>
+    /// <summary>Ubicación que usaría la sede o el lugar de llenado: hay que saber si existe y si admite usos nuevos.</summary>
     public Guid? LocationId { get; init; }
 
     /// <summary>Unidad de negocio que se asigna: hay que saber si existe y si está activa.</summary>

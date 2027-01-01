@@ -37,6 +37,7 @@ internal static class PartyMother
     {
         Classifications = new Dictionary<string, IReadOnlySet<string>> { ["LEGAL_FORM"] = new HashSet<string> { "PE-SA", "PE-SAC" } },
         Kinds = new Dictionary<string, EstablishmentKind> { ["BRANCH"] = new("BRANCH", true), ["HEAD_OFFICE"] = new("HEAD_OFFICE", false) },
+        FillingSiteKinds = new HashSet<string> { "PACKING_PLANT", "WAREHOUSE" },
         Countries = new HashSet<string> { "PE", "CL" },
     };
 

@@ -103,8 +103,8 @@ export function PartyContactsSection({
   );
 }
 
-/** Lugares y zonas de llenado del establecimiento (PROP-MDM-005 §7): solo organizaciones, y si el servidor los sirve; los leen todos (`party.read`). */
-export function fillingSitesOf(party: Party, served: boolean): { readonly fillingSites?: (establishment: Establishment, level: 3 | 4) => ReactNode } {
-  if (!served || party.type !== 'ORGANIZATION') return {};
+/** Lugares y zonas de llenado del establecimiento (PROP-MDM-005 §7): solo organizaciones; los leen todos (`party.read`). */
+export function fillingSitesOf(party: Party): { readonly fillingSites?: (establishment: Establishment, level: 3 | 4) => ReactNode } {
+  if (party.type !== 'ORGANIZATION') return {};
   return { fillingSites: (establishment, level) => <FillingSitesPanel party={party} establishment={establishment} headingLevel={level} /> };
 }

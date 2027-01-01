@@ -44,14 +44,6 @@ public sealed record SystemUse(Guid Id, Guid SystemId, string? InstanceCode, Dat
     public bool IsInUseOn(DateOnly day) => AddedOn <= day && (RemovedOn is null || day < RemovedOn);
 }
 
-/// <summary>Quién creó y quién cambió por última vez una asignación, y cuándo.</summary>
-public sealed record AssignmentAudit(DateTimeOffset CreatedAt, string CreatedBy)
-{
-    public DateTimeOffset? UpdatedAt { get; init; }
-
-    public string? UpdatedBy { get; init; }
-}
-
 /// <summary>Cuándo y quién terminó una asignación.</summary>
 public sealed record AssignmentClosure(DateTimeOffset At, string By);
 
@@ -67,7 +59,7 @@ public sealed record BusinessUnitAssignment(Guid Id, string BusinessUnitCode, Gu
 
     public AssignmentClosure? Closure { get; init; }
 
-    public required AssignmentAudit Audit { get; init; }
+    public required PartAudit Audit { get; init; }
 
     public AssignmentDisplay DisplayOn(DateOnly day)
     {

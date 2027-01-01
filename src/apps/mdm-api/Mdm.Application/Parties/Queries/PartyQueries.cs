@@ -24,6 +24,9 @@ public sealed record ListClassificationSchemesQuery : IQuery<IReadOnlyList<Class
 /// <summary>Tipos de sede.</summary>
 public sealed record ListEstablishmentKindsQuery(bool IncludeInactive) : IQuery<IReadOnlyList<EstablishmentKindDto>>;
 
+/// <summary>C-26, por código.</summary>
+public sealed record ListFillingSiteKindsQuery(bool IncludeInactive) : IQuery<IReadOnlyList<FillingSiteKindDto>>;
+
 /// <summary>C-04, por nombre.</summary>
 public sealed record ListRelationshipKindsQuery(bool IncludeInactive) : IQuery<IReadOnlyList<RelationshipKindDto>>;
 
@@ -78,6 +81,17 @@ internal sealed class ListEstablishmentKindsQueryHandler(IPartyReadStore store)
     {
         var all = await store.ListEstablishmentKindsAsync(cancellationToken).ConfigureAwait(false);
         return Result<IReadOnlyList<EstablishmentKindDto>>.Success([.. all.Where(k => CatalogFilter.Offers(k, request.IncludeInactive))]);
+    }
+}
+
+internal sealed class ListFillingSiteKindsQueryHandler(IPartyReadStore store)
+    : IQueryHandler<ListFillingSiteKindsQuery, IReadOnlyList<FillingSiteKindDto>>
+{
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
+    public async Task<Result<IReadOnlyList<FillingSiteKindDto>>> Handle(ListFillingSiteKindsQuery request, CancellationToken cancellationToken)
+    {
+        var all = await store.ListFillingSiteKindsAsync(cancellationToken).ConfigureAwait(false);
+        return Result<IReadOnlyList<FillingSiteKindDto>>.Success([.. all.Where(k => CatalogFilter.Offers(k, request.IncludeInactive))]);
     }
 }
 

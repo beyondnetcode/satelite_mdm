@@ -102,6 +102,11 @@ const ASSIGNMENT = {
   ...AUDIT, id: '0196f000-0000-7000-8000-000000000017', partyId: PARTY_ID, partyVersion: 3, partyRoleId: PARTY.roles[0]?.roleId, businessUnitCode: UNIT.code, businessUnitName: UNIT.name, businessUnitIsActive: true,
   validFrom: '2026-01-01', validTo: null, status: 'Active', displayStatus: 'Current', asOf: '2026-12-31', isCurrent: true, isEffective: true, effectiveness: 'full', observations: null, systems: [], endedAt: null, endedBy: null,
 };
+const FILLING_SITE = {
+  ...AUDIT, id: '0196f000-0000-7000-8000-000000000020', partyId: PARTY_ID, establishmentId: SITE_ID, code: 'P1', name: 'Planta de la API', kindCode: 'PACKING_PLANT', status: 'Active',
+  validFrom: '2026-01-01', validTo: null, isCurrent: true, location: null, locationId: null, accessReference: null, maxSimultaneousContainers: 4, acceptsReefer: false,
+  acceptsDangerousGoods: true, acceptedDangerousGoodsCodes: [], scheduleNotes: null, observations: null, closedAt: null, closedBy: null, zones: [],
+};
 const KIND = {
   ...AUDIT, code: 'PARENT_OF', name: 'Matriz de (API)', fromLabel: 'Matriz', toLabel: 'Filial', isActive: true,
   fromRoleTypeCodes: [], toRoleTypeCodes: [], fromRoleRequired: false, toRoleRequired: false, version: 1,
@@ -111,6 +116,10 @@ const RELATIONSHIP = {
   fromParty: { code: 'REAL_SAC', legalName: 'Real S.A.C.' }, toParty: { code: 'FILIAL', legalName: 'Filial real S.A.' },
   kindCode: 'PARENT_OF', validFrom: '2026-01-01', validTo: '2026-02-01', isCurrent: false, status: 'Ended', version: 2,
 };
+const reference = (externalKey: string, syncStatus: string) => ({
+  ...AUDIT, id: `0196f000-0000-7000-8000-0000000000${externalKey}`, systemCode: 'SAP', systemInstance: null, externalObjectType: 'PLANT', externalKey,
+  mdmObjectType: 'ESTABLISHMENT', mdmObjectId: SITE_ID, partyId: PARTY_ID, syncStatus, lastSyncedVersion: null, reconciled: true, version: 1,
+});
 const LICENSE = { redistribution: 'InternalOnly', attributionText: null };
 const LEVEL_NAMES = ['Departamento', 'Provincia', 'Distrito'] as const;
 const levelOf = (order: 1 | 2 | 3) => ({
@@ -169,6 +178,8 @@ const SERVED: Readonly<Record<string, unknown>> = {
     codes: [{ codeId: '0196f000-0000-7000-8000-000000000015', schemeCode: 'UBIGEO-INEI', value: '150101', authority: 'INEI', isCanonical: true, validTo: null, isCurrent: true, source: { code: 'INEI', version: null }, license: LICENSE }],
     ancestors: [ref(COUNTRY_ID, 0, 'Perú', null), ref(DEPARTMENT_ID, 1, 'Lima', '15'), ref(PROVINCE_ID, 2, 'Lima', '1501')],
   },
+  [`/api/mdm/parties/${PARTY_ID}/establishments/${SITE_ID}/filling-sites`]: { items: [FILLING_SITE] },
+  '/api/mdm/catalogs/filling-site-kinds': { items: [{ code: 'PACKING_PLANT', name: 'Planta de empaque (propuesta)', isActive: true }] },
   '/api/mdm/catalogs/party-role-types': { items: [ROLE_TYPE] },
   '/api/mdm/catalogs/external-systems': {
     items: [{ ...AUDIT, id: '0196f000-0000-7000-8000-000000000016', code: 'SAP', name: 'SAP de la API', description: null, origin: 'GROUP', acceptsReferences: true, instances: [], objectTypes: [{ code: 'PLANT', name: 'Centro', isActive: true, appliesTo: ['PARTY'] }], isActive: true, version: 1 }],
@@ -177,6 +188,7 @@ const SERVED: Readonly<Record<string, unknown>> = {
   '/api/mdm/catalogs/relationship-kinds': { items: [KIND] },
   [`/api/mdm/parties/${PARTY_ID}/business-units`]: { items: [ASSIGNMENT] },
   '/api/mdm/party-relationships': { items: [RELATIONSHIP], page: 1, pageSize: 100, totalCount: 1, totalPages: 1 },
+  '/api/mdm/external-references': pageOf([reference('41', 'Linked'), { ...reference('42', 'Unlinked'), updatedAt: '2026-12-30T10:00:00Z', updatedBy: 'ana' }]),
   '/api/mdm/business-unit-assignments': { items: [{ ...ASSIGNMENT, partyCode: 'REAL_SAC', partyLegalName: 'Real S.A.C.', partyStatus: 'Active' }], nextCursor: null, hasMore: false },
   '/api/mdm/catalogs/identifier-schemes': { items: [] },
   '/api/mdm/catalogs/party-classification-schemes': { items: [] },
@@ -236,9 +248,21 @@ describe('socios de negocio con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
-  it('el historial cuenta las relaciones terminadas y no pide las referencias', async () => {
+  it('el historial cuenta las relaciones terminadas y las referencias desvinculadas de la API', async () => {
     renderMdm({ partyApi: true, path: party('history') });
     expect(await screen.findByText(/FILIAL · Filial real S\.A\./)).toBeInTheDocument();
+    expect(screen.getByText(/Referencia externa .*42.* desvinculada/)).toBeInTheDocument();
+    expect(screen.queryByText(/Referencia externa .*41/)).not.toBeInTheDocument();
+    expect(unserved()).toEqual([]);
+  });
+
+  it('la sede enseña sus códigos externos y al cerrarla dice cuántos siguen vinculados', async () => {
+    const { user } = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: party('establishments') });
+    expect(await screen.findByText(/SAP.*PLANT.*41/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /CENTRAL/, expanded: false }));
+    await user.click(await screen.findByRole('menuitem', { name: /Cerrar/ }));
+    expect(await screen.findByText(/Tiene \d referencias? externas? vinculadas?/)).toBeInTheDocument();
+    expect(toApi().some(({ path, query }) => path === '/api/mdm/external-references' && query.get('mdmObjectId') === SITE_ID)).toBe(true);
     expect(unserved()).toEqual([]);
   });
 
@@ -281,6 +305,26 @@ describe('socios de negocio con mdm-api', () => {
     const { address } = put?.body as { address: Record<string, unknown> };
     expect(address).toMatchObject({ geoPlaceId: DISTRICTS.Miraflores, countryCode: 'PE' });
     for (const name of ['ubigeo', 'department', 'province', 'district', 'localityText', 'administrativeAreaText']) expect(address[name] ?? null, name).toBeNull();
+    expect(unserved()).toEqual([]);
+  });
+
+  it('D-118: los lugares de llenado salen de la API y se editan, sin ofrecer los IMO que aún no tiene (G-801)', async () => {
+    const { user } = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: party('establishments') });
+    await user.click(await screen.findByRole('button', { name: /^CENTRAL · / }));
+    await user.click(await screen.findByRole('tab', { name: 'Lugares de llenado' }));
+    expect(await screen.findByText('Planta de la API')).toBeInTheDocument();
+    expect(screen.getByText('Sí, sin precisar qué IMO')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abrir lugar de llenado' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Más acciones del lugar P1' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Editar/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('checkbox', { name: /peligrosa/ })).toBeChecked();
+    expect(within(dialog).queryByText(/IMO admitidos/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(sent.some(({ method }) => method === 'PUT')).toBe(true));
+    const put = sent.find(({ method }) => method === 'PUT');
+    expect(put?.path).toBe(`/api/mdm/parties/${PARTY_ID}/establishments/${SITE_ID}/filling-sites/${FILLING_SITE.id}`);
+    expect(put?.body).toMatchObject({ acceptsDangerousGoods: true, acceptedDangerousGoodsCodes: [] });
     expect(unserved()).toEqual([]);
   });
 

@@ -72,6 +72,9 @@ public sealed record PartyCatalogs(
     /// <summary>Tipos de sede activos.</summary>
     public IReadOnlyDictionary<string, EstablishmentKind> Kinds { get; init; } = new Dictionary<string, EstablishmentKind>();
 
+    /// <summary>Tipos de lugar de llenado activos.</summary>
+    public IReadOnlySet<string> FillingSiteKinds { get; init; } = new HashSet<string>();
+
     /// <summary>Países activos del maestro (ISO 3166-1 alfa-2).</summary>
     public IReadOnlySet<string> Countries { get; init; } = new HashSet<string>();
 }
@@ -99,7 +102,7 @@ public sealed record PartyFacts
     public IReadOnlyDictionary<string, AssignableSystem> Systems { get; init; } = new Dictionary<string, AssignableSystem>();
 }
 
-/// <summary>Lo que una sede necesita saber de una ubicación: si admite usos nuevos y si tiene dirección.</summary>
+/// <summary>Lo que una sede o un lugar de llenado necesita saber de una ubicación: si admite usos nuevos y si tiene dirección.</summary>
 public sealed record SiteLocation(bool IsUsable, bool HasAddress);
 
 /// <summary>Quién escribe, en qué día civil y con qué catálogos y hechos.</summary>

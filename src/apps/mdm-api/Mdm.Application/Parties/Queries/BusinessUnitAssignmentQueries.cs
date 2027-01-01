@@ -153,7 +153,38 @@ internal static class AssignmentRules
 /// <summary>Los topes comunes de una consulta que busca por cursor en todo el maestro.</summary>
 internal static class ListingRules
 {
+    /// <summary>Tamaño de la página por desplazamiento si no se dice.</summary>
+    public const int DefaultPageSize = 20;
+
     private const int MaxLimit = 200;
+    private const int MaxPageSize = 100;
+    private const int MaxOffsetDepth = 10_000;
+
+    /// <summary>400: la paginación por desplazamiento (obsoleta) no va con la de cursor y tiene un fondo.</summary>
+    public static string? CheckOffset(int? page, int? pageSize, bool byCursor)
+    {
+        if (page is null && pageSize is null)
+        {
+            return null;
+        }
+
+        if (byCursor)
+        {
+            return PartyListErrors.PaginationModeConflict;
+        }
+
+        if (page < 1)
+        {
+            return ApplicationErrors.Validation.PageInvalid;
+        }
+
+        if (pageSize is < 1 or > MaxPageSize)
+        {
+            return ApplicationErrors.Validation.PageSizeInvalid;
+        }
+
+        return (long)(page ?? 1) * (pageSize ?? DefaultPageSize) > MaxOffsetDepth ? PartyListErrors.PageTooDeep : null;
+    }
 
     /// <summary>422: falta el filtro mínimo (ADR-0283 D2), y el fallo dice cuáles valen, o el límite está fuera de rango.</summary>
     public static Result? CheckBounds(object?[] filters, string[] accepted, int? limit)

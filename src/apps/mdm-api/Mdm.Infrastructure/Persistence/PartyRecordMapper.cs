@@ -23,6 +23,7 @@ internal static class PartyRecordMapper
         Establishments = [.. record.Establishments.OrderBy(e => e.Code, StringComparer.Ordinal).Select(ToEstablishment)],
         BusinessUnits = [.. record.BusinessUnits.OrderBy(a => a.BusinessUnitCode, StringComparer.Ordinal).ThenBy(a => a.ValidFrom).ThenBy(a => a.Id)
             .Select(ToAssignment)],
+        FillingSites = [.. record.FillingSites.OrderBy(s => s.Code, StringComparer.Ordinal).Select(FillingSiteRecordMapper.ToFillingSite)],
     });
 
     /// <summary>Vuelca el agregado sobre su fila, nueva o rastreada: EF emite solo lo que cambió.</summary>
@@ -69,6 +70,11 @@ internal static class PartyRecordMapper
         foreach (var item in party.BusinessUnits)
         {
             Apply(item, RowOf(record.BusinessUnits, item.Id, record));
+        }
+
+        foreach (var item in party.FillingSites)
+        {
+            FillingSiteRecordMapper.Apply(item, RowOf(record.FillingSites, item.Id, record));
         }
     }
 
@@ -136,7 +142,7 @@ internal static class PartyRecordMapper
         Systems = [.. row.Systems.OrderBy(s => s.AddedOn).ThenBy(s => s.Id)
             .Select(s => new SystemUse(s.Id, s.ExternalSystemId, s.InstanceCode, s.AddedOn) { RemovedOn = s.RemovedOn })],
         Closure = row.EndedAt is { } at ? new AssignmentClosure(at, row.EndedBy ?? string.Empty) : null,
-        Audit = new AssignmentAudit(row.CreatedAt, row.CreatedBy) { UpdatedAt = row.UpdatedAt, UpdatedBy = row.UpdatedBy },
+        Audit = new PartAudit(row.CreatedAt, row.CreatedBy) { UpdatedAt = row.UpdatedAt, UpdatedBy = row.UpdatedBy },
     };
 
     private static Establishment ToEstablishment(EstablishmentRecord row) => new(
@@ -191,11 +197,11 @@ internal static class PartyRecordMapper
         return row;
     }
 
-    private static Validity ValidityOf(DatedPartRecord row) => new(row.ValidFrom, row.ValidTo);
+    internal static Validity ValidityOf(DatedPartRecord row) => new(row.ValidFrom, row.ValidTo);
 
-    private static void SetValidity(DatedPartRecord row, Validity validity) => (row.ValidFrom, row.ValidTo) = validity;
+    internal static void SetValidity(DatedPartRecord row, Validity validity) => (row.ValidFrom, row.ValidTo) = validity;
 
-    private static T Of<T>(byte id)
+    internal static T Of<T>(byte id)
         where T : DomainEnumeration =>
         DomainEnumeration.FromValue<T>(id) ?? throw new InvalidOperationException($"Identificador {id} desconocido en {typeof(T).Name}.");
 }

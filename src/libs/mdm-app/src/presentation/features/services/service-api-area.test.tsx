@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVICES_TEXTS as T } from './texts.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
@@ -41,11 +41,22 @@ const SERVICE = {
 const AUDIT = { createdAt: null, createdBy: null, updatedAt: null, updatedBy: null };
 const ENTRY = { ...AUDIT, description: null, isActive: true, version: 1 };
 
+const REFERENCE = {
+  ...AUDIT, createdAt: '2026-12-31T10:00:00Z', createdBy: 'ana', id: '0196f000-0000-7000-8000-000000000023', systemCode: 'SAP', systemInstance: null, externalObjectType: 'SALES_SERVICE',
+  externalKey: '400120', mdmObjectType: 'SERVICE', mdmObjectId: SERVICE_ID, syncStatus: 'Linked', lastSyncedVersion: null, reconciled: true, version: 5,
+};
+const SYSTEM = {
+  ...ENTRY, createdAt: '2026-12-31T10:00:00Z', createdBy: 'ana', id: '0196f000-0000-7000-8000-000000000024', code: 'SAP', name: 'SAP de la API', origin: 'GROUP', acceptsReferences: true,
+  instances: [], objectTypes: [{ code: 'SALES_SERVICE', name: 'Servicio de venta', isActive: true, appliesTo: ['SERVICE'] }],
+};
+
 const SERVED: Readonly<Record<string, unknown>> = {
   '/api/mdm/geo/countries': { items: [{ alpha2: 'PE', alpha3: 'PER', numeric: '604', placeId: '33333333-3333-4333-8333-333333333333', officialName: 'Perú', status: 'Active' }] },
   '/api/mdm/services': { items: [SUMMARY], page: 1, pageSize: 20, totalCount: 1, totalPages: 1 },
   [PATH]: SERVICE,
   [`${PATH}/history`]: { items: [{ eventType: 'ServiceDrafted', version: 1, occurredAt: '2026-12-31T10:00:00Z', actor: 'otra-persona', reason: null, comment: null, usageKind: null, taxTreatmentId: null }], nextCursor: null, hasMore: false },
+  [`${PATH}/external-references`]: { items: [REFERENCE] },
+  '/api/mdm/catalogs/external-systems': { items: [SYSTEM] },
   '/api/mdm/catalogs/service-categories': { items: [{ ...ENTRY, code: 'TRANSPORT', name: 'Transporte de la API' }] },
   '/api/mdm/catalogs/units-of-measure': { items: [] },
   '/api/mdm/catalogs/tax-affectation-types': {
@@ -96,18 +107,35 @@ describe('«Servicios» con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
-  it('la ficha no tiene las pestañas que la API aún no guarda, y su dirección no existe', async () => {
+  it('la ficha no tiene la pestaña que la API aún no guarda, y su dirección no existe', async () => {
     const { unmount } = open(`/mdm/services/${SERVICE_ID}/usages`);
     await screen.findByRole('heading', { level: 1, name: 'DIST-API' });
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/\s*\(?\d+\)?$/, ''))).toEqual(['Datos', 'Usos y tributación', 'Historial']);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent.replace(/\s*\(?\d+\)?$/, ''))).toEqual(['Datos', 'Usos y tributación', 'Referencias externas', 'Historial']);
     expect(await screen.findByText(/Gravado de la API/)).toBeInTheDocument();
     unmount();
-    for (const tab of ['business-units', 'references']) {
-      const view = open(`/mdm/services/${SERVICE_ID}/${tab}`);
-      await waitFor(() => expect(screen.queryByRole('tab')).not.toBeInTheDocument());
-      expect(screen.queryByRole('heading', { level: 1, name: 'DIST-API' })).not.toBeInTheDocument();
-      view.unmount();
-    }
+    open(`/mdm/services/${SERVICE_ID}/business-units`);
+    await waitFor(() => expect(screen.queryByRole('tab')).not.toBeInTheDocument());
+    expect(screen.queryByRole('heading', { level: 1, name: 'DIST-API' })).not.toBeInTheDocument();
+    expect(unserved()).toEqual([]);
+  });
+
+  it('las referencias salen de la API, y desvincular una lleva la versión de la referencia', async () => {
+    const { user } = open(`/mdm/services/${SERVICE_ID}/references`);
+    expect(await screen.findByText('400120')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /400120/, expanded: false }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Desvincular' }));
+    await user.click(await screen.findByRole('button', { name: /^Desvincular/ }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'DELETE')).toMatchObject({ path: `${PATH}/external-references/${REFERENCE.id}`, ifMatch: '"5"' }));
+    expect(unserved()).toEqual([]);
+  });
+
+  it('vincular elige el sistema en el catálogo de la API', async () => {
+    const { user } = open(`/mdm/services/${SERVICE_ID}/references`);
+    await user.click(await screen.findByRole('button', { name: 'Vincular con un sistema externo' }));
+    const sheet = await screen.findByRole('dialog');
+    await user.type(await within(sheet).findByRole('textbox', { name: /Clave|Código/ }), '400121');
+    await user.click(within(sheet).getByRole('button', { name: /^Vincular/ }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ path: `${PATH}/external-references`, ifMatch: null }));
     expect(unserved()).toEqual([]);
   });
 

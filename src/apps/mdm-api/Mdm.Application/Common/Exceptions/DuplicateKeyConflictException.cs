@@ -9,6 +9,9 @@ public sealed class DuplicateKeyConflictException : Exception
 {
     public const string PartyCode = "UX_Parties_TenantId_Code";
     public const string ExternalSystemCode = "UX_ExternalSystems_TenantId_Code";
+
+    /// <summary>La misma clave de un sistema externo, de un socio o de un servicio, aunque esté desvinculada (D-118).</summary>
+    public const string ExternalReferenceKey = "UX_ExternalReferences_TenantId_Key";
     public const string LocationCode = "UX_Locations_TenantId_Code";
 
     /// <summary>Solo entre los que no tienen fecha de fin; los demás solapes los comprueba la escritura.</summary>

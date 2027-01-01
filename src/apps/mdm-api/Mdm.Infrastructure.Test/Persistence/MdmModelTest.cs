@@ -38,6 +38,10 @@ public sealed class MdmModelTest : IDisposable
     [InlineData(typeof(PartyClassificationSchemeRecord), "PartyClassificationSchemes")]
     [InlineData(typeof(PartyClassificationValueRecord), "PartyClassificationValues")]
     [InlineData(typeof(EstablishmentKindRecord), "EstablishmentKinds")]
+    [InlineData(typeof(FillingSiteRecord), "FillingSites")]
+    [InlineData(typeof(ExternalReferenceRecord), "ExternalReferences")]
+    [InlineData(typeof(FillingZoneRecord), "FillingZones")]
+    [InlineData(typeof(FillingSiteKindRecord), "FillingSiteKinds")]
     [InlineData(typeof(BusinessUnitRecord), "BusinessUnits")]
     [InlineData(typeof(PartyBusinessUnitRecord), "PartyBusinessUnits")]
     [InlineData(typeof(PartyBusinessUnitSystemRecord), "PartyBusinessUnitSystems")]
@@ -162,7 +166,7 @@ public sealed class MdmModelTest : IDisposable
     {
         var foreignKeys = Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()).ToList();
 
-        foreignKeys.Should().HaveCount(86);
+        foreignKeys.Should().HaveCount(98);
         // La región del tenant es parte de su proyección: EF la borra con él (Doukast.Tenancy.Projection).
         foreignKeys.Should().OnlyContain(fk => fk.DeleteBehavior == DeleteBehavior.NoAction || fk.GetConstraintName() == "FK_TenantRegion_tenant_TenantId");
         foreignKeys.Select(fk => fk.GetConstraintName()).Should().BeEquivalentTo(
@@ -193,6 +197,9 @@ public sealed class MdmModelTest : IDisposable
             "FK_PartyRoles_PartyId", "FK_PartyRoles_RoleTypeCode", "FK_PartyRoles_CompanyPartyId",
             "FK_PartyClassifications_PartyId", "FK_PartyClassifications_Value", "FK_PartyClassificationValues_SchemeCode",
             "FK_Establishments_PartyId", "FK_Establishments_KindCode", "FK_EstablishmentPurposes_EstablishmentId",
+            "FK_ExternalReferences_ExternalSystemId", "FK_ExternalReferences_SystemInstance", "FK_ExternalReferences_ExternalObjectType",
+            "FK_ExternalReferences_PartyId", "FK_ExternalReferences_EstablishmentId", "FK_ExternalReferences_PartyRoleId", "FK_ExternalReferences_ServiceId",
+            "FK_FillingSites_PartyId", "FK_FillingSites_EstablishmentId", "FK_FillingSites_KindCode", "FK_FillingSites_LocationId", "FK_FillingZones_FillingSiteId",
             "FK_PartyBusinessUnits_PartyId", "FK_PartyBusinessUnits_PartyRoleId", "FK_PartyBusinessUnits_BusinessUnitCode",
             "FK_PartyBusinessUnitSystems_AssignmentId", "FK_PartyBusinessUnitSystems_ExternalSystemId", "FK_PartyBusinessUnitSystems_InstanceCode",
             "FK_PartyRelationships_FromPartyId", "FK_PartyRelationships_ToPartyId", "FK_PartyRelationships_KindCode",
@@ -221,7 +228,7 @@ public sealed class MdmModelTest : IDisposable
     {
         var owned = Model.GetEntityTypes().Where(e => typeof(ITenantOwnedRecord).IsAssignableFrom(e.ClrType)).ToList();
 
-        owned.Should().HaveCount(20);
+        owned.Should().HaveCount(23);
         owned.Should().OnlyContain(e => e.GetDeclaredQueryFilters().Any(f => f.Key == MdmDbContext.TenantFilter));
     }
 

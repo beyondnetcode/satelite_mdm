@@ -106,10 +106,11 @@ public sealed record LocationDto(Guid Id, string Code, string Name, string Locat
 /// <summary>Página por cursor.</summary>
 public sealed record LocationPageDto(IReadOnlyList<LocationDto> Items, string? NextCursor, bool HasMore);
 
-/// <summary>Quién usa la ubicación. Hoy, las sedes de los socios; <c>Kind</c> distinguirá los usos que vengan.</summary>
+/// <summary>Quién usa la ubicación. Las sedes de los socios y sus lugares de llenado; <c>Kind</c> los distingue.</summary>
 public sealed record LocationUseDto(string Kind, Guid Id, string Code, string Name)
 {
     public const string Establishment = "ESTABLISHMENT";
+    public const string FillingSite = "FILLING_SITE";
 
     public bool IsActive { get; init; }
 

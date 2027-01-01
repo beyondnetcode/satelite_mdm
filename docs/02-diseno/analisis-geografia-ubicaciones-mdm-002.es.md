@@ -287,7 +287,7 @@ La **terminal pública** que usan varios tenants sigue en Geografía. Solo pasa 
 | Nombres por idioma | ◐ | Servidor y edición | Construir la lectura; la edición, después | Media |
 | Dirección neutral por país | ● | Formato de más países, cuando se usen | Construida en la etapa 2 | **Alta** |
 | Dirección enlazada al lugar | ● | Retirar los nombres anteriores de la API | Construida en la etapa 2 | **Alta** |
-| Ubicación compartida | ● | Hacerla obligatoria en el establecimiento ([G-750](../../GAPS.md)); en el servidor, el lugar de llenado ([G-753](../../GAPS.md)) | Construida en la etapa 3 | **Alta** |
+| Ubicación compartida | ● | Hacerla obligatoria en el establecimiento ([G-750](../../GAPS.md)) | Construida en la etapa 3; en el lugar de llenado, también en el servidor ([D-118](../../DECISIONS.md#decisiones-locales)) | **Alta** |
 | Coordenadas de la ubicación | ● | Confirmarlas en un mapa | Captura manual construida en la etapa 3 | Alta |
 | Identificadores externos | ● | Agregar los de un ERP desde la pantalla ([G-751](../../GAPS.md)) | Construidos en la etapa 3 | Alta |
 | Puertos UN/LOCODE | ● | Cargar el archivo de UNECE; alta a mano y lugares propios en el servidor ([G-757](../../GAPS.md), [G-759](../../GAPS.md)) | Construidos en la etapa 4 | Alta |

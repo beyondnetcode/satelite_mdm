@@ -63,11 +63,9 @@ export function toFillingSite(record: FillingSiteRecord, today: string): Filling
   };
 }
 
-/** Orden de F-01: activos, inactivos y cerrados; dentro, por código. */
-const STATUS_ORDER: Readonly<Record<FillingSiteRecord['status'], number>> = { Active: 0, Inactive: 1, Closed: 2 };
-
-function byListingOrder(a: FillingSiteRecord, b: FillingSiteRecord): number {
-  return STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.code.localeCompare(b.code) || a.id.localeCompare(b.id);
+/** Orden de todas las listas (F-01 y F-12 a F-14): código e id. */
+function byCode(a: FillingSiteRecord, b: FillingSiteRecord): number {
+  return a.code.localeCompare(b.code) || a.id.localeCompare(b.id);
 }
 
 function establishmentOf(party: PartyRecord, establishmentId: string): EstablishmentRecord {
@@ -84,7 +82,7 @@ export function listFillingSites(context: MockContext, partyId: string, establis
   const today = context.clock.today();
   return sitesOf(context, partyId)
     .filter((site) => site.establishmentId === establishmentId && (status === null || site.status === STATUS_OF_FILTER[status]))
-    .toSorted(byListingOrder)
+    .toSorted(byCode)
     .map((site) => toFillingSite(site, today));
 }
 
@@ -403,12 +401,17 @@ export function changeFillingZone(context: MockContext, ref: FillingZoneRef, req
   });
 }
 
-/** F-10 y F-11: `Active` ⇄ `Inactive`; nada con el lugar cerrado. */
+/** F-10 y F-11: `Active` ⇄ `Inactive`; nada con el lugar cerrado. Reactivar exige la Party `Active` y que la zona vuelva a caber (`INV-PTY-26`). */
 export function setFillingZoneActive(context: MockContext, ref: FillingZoneRef, active: boolean, ifMatch: number): WriteResult {
   return writeParty(context, ref.partyId, ifMatch, {
     locate: (party) => zoneOf(siteOf(context, party, ref), ref.zoneId),
+    validate: (party) => {
+      const site = siteOf(context, party, ref);
+      if (active) checkZoneCapacities(site.maxSimultaneousContainers, [zoneOf(site, ref.zoneId)]);
+    },
     apply: (party) => {
       const site = siteOf(context, party, ref);
+      if (active) assertActive(party);
       assertNotClosed(site);
       const zone = zoneOf(site, ref.zoneId);
       if (active && zone.status === 'Active') conflict('filling_zone.already_active');
@@ -422,24 +425,19 @@ export function setFillingZoneActive(context: MockContext, ref: FillingZoneRef, 
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Orden total de las consultas transversales: Party, código e id. */
-function byPartyAndCode(a: FillingSiteRecord, b: FillingSiteRecord): number {
-  return a.partyId.localeCompare(b.partyId) || a.code.localeCompare(b.code) || a.id.localeCompare(b.id);
-}
-
 /**
  * F-12: exige `partyId` o `code` (`422` con el filtro mínimo, ADR-0283). Con `partyId`, el código es exacto (0 o 1,
  * `INV-PTY-21`); con solo `code`, por prefijo en toda la suite.
  */
 export function searchFillingSites(context: MockContext, query: FillingSiteQuery): FillingSitePage {
   if (query.partyId === null && (query.code === null || query.code.trim() === '')) filterRequired(['partyId', 'code']);
-  const code = query.code === null ? null : normalizeFillingCode(query.code);
+  const code = query.code === null ? null : normalizeFillingCode(requireText('code', query.code, FILLING_SITE_CODE_MAX, 'code'));
   const matchesCode = (site: FillingSiteRecord): boolean => code === null || (query.partyId === null ? site.code.startsWith(code) : site.code === code);
   const today = context.clock.today();
   const all = [...context.store.fillingSites.values()]
     .filter((site) => (query.partyId === null || site.partyId === query.partyId) && matchesCode(site))
     .filter((site) => (query.establishmentId === null || site.establishmentId === query.establishmentId) && (query.status === null || site.status === STATUS_OF_FILTER[query.status]))
-    .toSorted(byPartyAndCode);
+    .toSorted(byCode);
   const page = cursorPage(all, query, { partyId: query.partyId, code, establishmentId: query.establishmentId, status: query.status });
   return { ...page, items: page.items.map((site) => toFillingSite(site, today)) };
 }
@@ -452,10 +450,10 @@ export function getFillingSitesBatch(context: MockContext, ids: readonly string[
   const today = context.clock.today();
   const unique = [...new Set(ids)];
   return {
-    items: unique.flatMap((id) => {
-      const site = context.store.fillingSites.get(id);
-      return site === undefined ? [] : [toFillingSite(site, today)];
-    }),
+    items: unique
+      .flatMap((id) => context.store.fillingSites.get(id) ?? [])
+      .toSorted(byCode)
+      .map((site) => toFillingSite(site, today)),
   };
 }
 
@@ -478,7 +476,7 @@ export function listFillingSitesByPlace(context: MockContext, placeId: string, q
     const place = geoPlaceId === null ? undefined : context.store.geoPlaces.get(geoPlaceId);
     return place !== undefined && isUnder(context, place, placeId);
   };
-  const all = [...context.store.fillingSites.values()].filter(inPlace).toSorted(byPartyAndCode);
+  const all = [...context.store.fillingSites.values()].filter(inPlace).toSorted(byCode);
   const page = cursorPage(all, query, { placeId });
   return { ...page, items: page.items.map((site) => toFillingSite(site, today)) };
 }

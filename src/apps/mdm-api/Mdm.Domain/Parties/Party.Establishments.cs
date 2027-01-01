@@ -76,7 +76,7 @@ public sealed partial class Party
         return Write(operation, error, () => Replace(_establishments, current, current with { IsActive = true }));
     }
 
-    /// <summary>Cierre definitivo; el código sigue ocupado.</summary>
+    /// <summary>Cierre definitivo; el código sigue ocupado. Cierra con ella sus lugares de llenado (<c>INV-PTY-22</c>).</summary>
     public Result CloseEstablishment(Guid id, PartyOperation operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
@@ -86,11 +86,11 @@ public sealed partial class Party
             : Write(
                 operation,
                 CheckWritable() ?? CheckNotClosed(current),
-                () => Replace(_establishments, current, current with
+                () =>
                 {
-                    IsActive = false,
-                    Closure = new EstablishmentClosure(operation.Now, operation.Actor.GetValue()),
-                }));
+                    Replace(_establishments, current, current with { IsActive = false, Closure = new EstablishmentClosure(operation.Now, operation.Actor.GetValue()) });
+                    CloseFillingSitesOf(id, operation);
+                });
     }
 
     private static string? CheckNotClosed(Establishment establishment) => establishment.IsClosed ? PartyErrors.EstablishmentClosed : null;

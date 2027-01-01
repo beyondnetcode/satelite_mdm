@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.5.0
+  version: 0.6.0
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -17,6 +17,8 @@ info:
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
 
+    0.6.0 (2026-12-31, D-118, aditiva): LO-09 incluye los lugares de llenado, con kind FILLING_SITE. Su isActive es cierto solo en estado Active. Un
+    consumidor que valide kind como lista cerrada debe admitir el valor nuevo.
     0.5.0 (2026-12-31, D-112): LO-04 quita el punto Geocoded guardado si cambia la dirección y se devuelve el mismo punto. Hasta ahora
     lo conservaba. La forma no cambia ni hay códigos nuevos.
     0.4.0 (2026-12-31, D-106): LO-07 comprueba que el sistema de un código ERP está en el catálogo del tenant (API-MDM-002, C-09), activo y que
@@ -388,7 +390,7 @@ paths:
       tags: [Locations]
       operationId: listLocationUses
       summary: LO-09 Quién la usa (L)
-      description: Hoy, los establecimientos de los socios. Un lugar de llenado también la puede referenciar, pero solo en el simulador (G-753).
+      description: Los establecimientos de los socios y los lugares de llenado (0.6.0), por código del socio, tipo y código.
       responses:
         '200':
           description: Encontrado.
@@ -726,7 +728,7 @@ components:
             type: object
             required: [kind, id, code, name, isActive, partyId, partyCode, partyLegalName]
             properties:
-              kind: { type: string, enum: [ESTABLISHMENT] }
+              kind: { type: string, enum: [ESTABLISHMENT, FILLING_SITE] }
               id: { type: string, format: uuid }
               code: { type: string }
               name: { type: string }

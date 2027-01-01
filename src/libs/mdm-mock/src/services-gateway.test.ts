@@ -492,6 +492,9 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       const after = await api.listServiceExternalReferences(SERVICE_IDS.maintenance);
       expect(after.items.find((item) => item.id === created.id)?.syncStatus).toBe('Unlinked');
       expect(await failure(api.linkServiceExternalReference(SERVICE_IDS.discontinued, { ...link, externalKey: '1' }))).toMatchObject({ code: 'external_reference.target_not_active' });
+      // El servicio de la ruta se busca antes que el sistema del cuerpo, como en mdm-api.
+      const nowhere = '00000000-0000-4000-8000-000000000000';
+      expect(await failure(api.linkServiceExternalReference(nowhere, { ...link, systemCode: 'NO_EXISTE' }))).toMatchObject({ status: 404 });
     });
   });
 

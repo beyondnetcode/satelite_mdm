@@ -1,4 +1,5 @@
 import { checkExternalReferenceKey } from './external-system-writes.ts';
+import { requireFreeKey } from './link-writes.ts';
 import type {
   CreatedResponse,
   EndValidityRequest,
@@ -235,13 +236,10 @@ export function linkReference(context: ServiceContext, serviceId: string, reques
   const systemInstance = request.systemInstance === null || request.systemInstance.trim() === '' ? null : requireText('systemInstance', request.systemInstance, 50, 'system_instance');
   const externalObjectType = requireText('externalObjectType', request.externalObjectType, 50, 'external_object_type');
   const externalKey = requireText('externalKey', request.externalKey, 100, 'external_key');
-  checkExternalReferenceKey(context, { systemCode, systemInstance }, { code: externalObjectType, target: 'SERVICE' });
   const service = findService(context, serviceId);
+  checkExternalReferenceKey(context, { systemCode, systemInstance }, { code: externalObjectType, target: 'SERVICE' });
   if (service.status === 'Discarded' || service.status === 'Discontinued') conflict('external_reference.target_not_active');
-  // `INV-SRV-11` = `INV-PTY-13`: una clave del ERP apunta a un solo objeto, aunque esté desvinculada.
-  const sameKey = (other: { readonly systemCode: string; readonly systemInstance: string | null; readonly externalObjectType: string; readonly externalKey: string }) =>
-    other.systemCode === systemCode && other.systemInstance === systemInstance && other.externalObjectType === externalObjectType && other.externalKey === externalKey;
-  if ([...context.store.serviceReferences.values()].some(sameKey) || [...context.store.externalReferences.values()].some(sameKey)) conflict('external_reference.key_duplicate');
+  requireFreeKey(context, { systemCode, systemInstance, externalObjectType, externalKey });
   const reference: ServiceReferenceRecord = {
     id: context.store.newId(),
     serviceId,

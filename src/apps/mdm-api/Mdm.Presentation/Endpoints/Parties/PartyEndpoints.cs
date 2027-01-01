@@ -32,10 +32,13 @@ public static class PartyEndpoints
         parties.MapTransition("/{partyId:guid}", PartyTransition.Archive);
         parties.MapPartyPartEndpoints();
         parties.MapEstablishmentEndpoints();
+        parties.MapFillingSiteEndpoints();
         parties.MapPartyBusinessUnitEndpoints();
+        app.MapFillingSiteSearch();
         app.MapBusinessUnitAssignmentSearch();
         app.MapBusinessUnitEndpoints();
         app.MapPartyRelationshipEndpoints();
+        app.MapExternalReferenceEndpoints();
         app.MapRelationshipKindEndpoints();
         app.MapPartyCatalogEndpoints();
         app.MapTenantCompanyEndpoints();

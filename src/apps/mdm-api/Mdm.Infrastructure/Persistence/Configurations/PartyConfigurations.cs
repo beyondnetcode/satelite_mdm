@@ -55,6 +55,7 @@ internal sealed class PartyConfiguration :
         BelongsTo(builder.HasMany(x => x.Classifications).WithOne(), "FK_PartyClassifications_PartyId");
         BelongsTo(builder.HasMany(x => x.Establishments).WithOne(), "FK_Establishments_PartyId");
         BelongsTo(builder.HasMany(x => x.BusinessUnits).WithOne(), "FK_PartyBusinessUnits_PartyId");
+        BelongsTo(builder.HasMany(x => x.FillingSites).WithOne(), "FK_FillingSites_PartyId");
     }
 
     public void Configure(EntityTypeBuilder<PartyIdentifierRecord> builder)
@@ -74,6 +75,8 @@ internal sealed class PartyConfiguration :
     {
         ConfigurePart(builder, "PartyRoles", OrderedValidity);
         IsCatalogCode(builder.Property(x => x.RoleTypeCode));
+        // Principal de la clave foránea de una referencia externa: su rol es de la misma Party y del mismo tenant.
+        builder.HasAlternateKey(x => new { x.TenantId, x.PartyId, x.Id }).HasName("AK_PartyRoles_TenantId_PartyId_Id");
         builder.ToTable(table =>
         {
             table.HasCheckConstraint("CK_PartyRoles_StatusId", $"[StatusId] IN ({ReferenceColumns.IdsOf<PartyRoleStatus>()})");
@@ -109,6 +112,8 @@ internal sealed class PartyConfiguration :
     public void Configure(EntityTypeBuilder<EstablishmentRecord> builder)
     {
         ConfigurePart(builder, "Establishments", null);
+        // Principal de la clave foránea de sus lugares de llenado: la sede es de la misma Party y del mismo tenant.
+        builder.HasAlternateKey(x => new { x.TenantId, x.PartyId, x.Id }).HasName("AK_Establishments_TenantId_PartyId_Id");
         builder.ToTable(table =>
         {
             table.HasCheckConstraint(

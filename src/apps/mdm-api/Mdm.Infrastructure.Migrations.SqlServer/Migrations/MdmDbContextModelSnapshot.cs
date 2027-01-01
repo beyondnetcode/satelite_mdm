@@ -1116,6 +1116,9 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("PK_Establishments");
 
+                    b.HasAlternateKey("TenantId", "PartyId", "Id")
+                        .HasName("AK_Establishments_TenantId_PartyId_Id");
+
                     b.HasIndex("GeoPlaceId")
                         .HasDatabaseName("IX_Establishments_GeoPlaceId");
 
@@ -1144,6 +1147,110 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                             t.HasCheckConstraint("CK_Establishments_Closure", "([IsClosed] = 0 AND [ClosedAt] IS NULL AND [ClosedBy] IS NULL) OR ([IsClosed] = 1 AND [ClosedAt] IS NOT NULL AND [IsActive] = 0)");
 
                             t.HasCheckConstraint("CK_Establishments_Location", "([LocationId] IS NULL AND [AddressLine1] IS NOT NULL AND [AddressCountryCode] IS NOT NULL) OR ([LocationId] IS NOT NULL AND [AddressLine1] IS NULL AND [AddressLine2] IS NULL AND [AddressCountryCode] IS NULL AND [GeoPlaceId] IS NULL AND [LocalityText] IS NULL AND [AdministrativeAreaText] IS NULL AND [PostalCode] IS NULL AND [AddressReference] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalReferenceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("EstablishmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ExternalKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("ExternalObjectType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("ExternalSystemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("LastSyncedVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("ObjectKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PartyRoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("SystemInstance")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ExternalReferences");
+
+                    b.HasIndex("TenantId", "ServiceId")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_ServiceId");
+
+                    b.HasIndex("TenantId", "ExternalSystemId", "SystemInstance")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_System_Instance");
+
+                    b.HasIndex("TenantId", "PartyId", "EstablishmentId")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_PartyId_EstablishmentId");
+
+                    b.HasIndex("TenantId", "PartyId", "PartyRoleId")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_PartyId_PartyRoleId");
+
+                    b.HasIndex("TenantId", "ExternalSystemId", "ExternalObjectType", "ExternalKey", "SystemInstance")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExternalReferences_TenantId_Key");
+
+                    b.ToTable("ExternalReferences", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExternalReferences_Object", "([ObjectKind] = 2 AND [PartyId] IS NOT NULL AND [EstablishmentId] IS NULL AND [PartyRoleId] IS NULL AND [ServiceId] IS NULL)\nOR ([ObjectKind] = 1 AND [PartyId] IS NOT NULL AND [EstablishmentId] IS NOT NULL AND [PartyRoleId] IS NULL AND [ServiceId] IS NULL)\nOR ([ObjectKind] = 4 AND [PartyId] IS NOT NULL AND [EstablishmentId] IS NULL AND [PartyRoleId] IS NOT NULL AND [ServiceId] IS NULL)\nOR ([ObjectKind] = 8 AND [PartyId] IS NULL AND [EstablishmentId] IS NULL AND [PartyRoleId] IS NULL AND [ServiceId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ExternalReferences_StatusId", "[StatusId] IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_ExternalReferences_Version", "[Version] >= 1");
                         });
                 });
 
@@ -1286,6 +1393,245 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                             t.HasCheckConstraint("CK_ExternalSystems_StatusId", "[StatusId] IN (1, 2)");
 
                             t.HasCheckConstraint("CK_ExternalSystems_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.FillingSiteKindRecord", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Code")
+                        .HasName("PK_FillingSiteKinds");
+
+                    b.ToTable("FillingSiteKinds", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_FillingSiteKinds_Version", "[Version] >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.FillingSiteRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("AcceptsDangerousGoods")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("AcceptsReefer")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("AccessReference")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("ClosedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("EstablishmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("GeofenceRadiusMeters")
+                        .HasColumnType("int");
+
+                    b.Property<string>("KindCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<decimal?>("Latitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<Guid?>("LocationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Longitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("decimal(9,6)");
+
+                    b.Property<byte?>("MaxSimultaneousContainers")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ScheduleNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id")
+                        .HasName("PK_FillingSites");
+
+                    b.HasAlternateKey("TenantId", "Id")
+                        .HasName("AK_FillingSites_TenantId_Id");
+
+                    b.HasIndex("KindCode")
+                        .HasDatabaseName("IX_FillingSites_KindCode");
+
+                    b.HasIndex("PartyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FillingSites_PartyId_Code");
+
+                    b.HasIndex("TenantId", "LocationId")
+                        .HasDatabaseName("IX_FillingSites_TenantId_LocationId");
+
+                    b.HasIndex("TenantId", "PartyId")
+                        .HasDatabaseName("IX_FillingSites_TenantId_PartyId");
+
+                    b.HasIndex("TenantId", "Code", "Id")
+                        .HasDatabaseName("IX_FillingSites_TenantId_Code");
+
+                    b.HasIndex("TenantId", "PartyId", "EstablishmentId")
+                        .HasDatabaseName("IX_FillingSites_TenantId_EstablishmentId");
+
+                    b.ToTable("FillingSites", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_FillingSites_Capacity", "[MaxSimultaneousContainers] IS NULL OR [MaxSimultaneousContainers] BETWEEN 1 AND 99");
+
+                            t.HasCheckConstraint("CK_FillingSites_Closure", "([StatusId] <> 3 AND [ClosedAt] IS NULL AND [ClosedBy] IS NULL) OR ([StatusId] = 3 AND [ClosedAt] IS NOT NULL AND [ClosedBy] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_FillingSites_Point", "([Latitude] IS NULL AND [Longitude] IS NULL AND [GeofenceRadiusMeters] IS NULL) OR ([Latitude] IS NOT NULL AND [Longitude] IS NOT NULL AND [Latitude] BETWEEN -90 AND 90 AND [Longitude] BETWEEN -180 AND 180 AND ([GeofenceRadiusMeters] IS NULL OR [GeofenceRadiusMeters] BETWEEN 10 AND 5000))");
+
+                            t.HasCheckConstraint("CK_FillingSites_StatusId", "[StatusId] IN (1, 2, 3)");
+
+                            t.HasCheckConstraint("CK_FillingSites_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+                        });
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.FillingZoneRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<Guid>("FillingSiteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte?>("MaxSimultaneousContainers")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<string>("Observations")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id")
+                        .HasName("PK_FillingZones");
+
+                    b.HasIndex("FillingSiteId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FillingZones_FillingSiteId_Code");
+
+                    b.HasIndex("TenantId", "FillingSiteId")
+                        .HasDatabaseName("IX_FillingZones_TenantId_FillingSiteId");
+
+                    b.ToTable("FillingZones", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_FillingZones_Capacity", "[MaxSimultaneousContainers] IS NULL OR [MaxSimultaneousContainers] BETWEEN 1 AND 99");
+
+                            t.HasCheckConstraint("CK_FillingZones_StatusId", "[StatusId] IN (1, 2)");
                         });
                 });
 
@@ -2801,6 +3147,9 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("PK_PartyRoles");
 
+                    b.HasAlternateKey("TenantId", "PartyId", "Id")
+                        .HasName("AK_PartyRoles_TenantId_PartyId_Id");
+
                     b.HasIndex("RoleTypeCode")
                         .HasDatabaseName("IX_PartyRoles_RoleTypeCode");
 
@@ -4192,6 +4541,58 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasConstraintName("FK_Establishments_PartyId");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalReferenceRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ExternalReferences_ExternalSystemId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_PartyId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ServiceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ServiceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_ServiceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemObjectTypeRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId", "ExternalObjectType")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ExternalReferences_ExternalObjectType");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId", "SystemInstance")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_SystemInstance");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId", "EstablishmentId")
+                        .HasPrincipalKey("TenantId", "PartyId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_EstablishmentId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRoleRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId", "PartyRoleId")
+                        .HasPrincipalKey("TenantId", "PartyId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_PartyRoleId");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", b =>
                 {
                     b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", null)
@@ -4223,6 +4624,50 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_ExternalSystems_tenant_TenantId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.FillingSiteRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.FillingSiteKindRecord", null)
+                        .WithMany()
+                        .HasForeignKey("KindCode")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_FillingSites_KindCode");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.LocationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "LocationId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_FillingSites_LocationId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
+                        .WithMany("FillingSites")
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_FillingSites_PartyId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId", "EstablishmentId")
+                        .HasPrincipalKey("TenantId", "PartyId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_FillingSites_EstablishmentId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.FillingZoneRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.FillingSiteRecord", null)
+                        .WithMany("Zones")
+                        .HasForeignKey("TenantId", "FillingSiteId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_FillingZones_FillingSiteId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceNameRecord", b =>
@@ -4826,6 +5271,11 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("ObjectTypes");
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.FillingSiteRecord", b =>
+                {
+                    b.Navigation("Zones");
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.GeoPlaceRecord", b =>
                 {
                     b.Navigation("Codes");
@@ -4859,6 +5309,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Navigation("Classifications");
 
                     b.Navigation("Establishments");
+
+                    b.Navigation("FillingSites");
 
                     b.Navigation("Identifiers");
 

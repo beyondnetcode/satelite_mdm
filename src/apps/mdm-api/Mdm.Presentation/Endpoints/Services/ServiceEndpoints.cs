@@ -12,8 +12,8 @@ using Mdm.Presentation.Security;
 namespace Mdm.Presentation.Endpoints.Services;
 
 /// <summary>
-/// Servicios de venta y de compra (S-01 a S-21 de API-MDM-004, D-111) bajo <c>/api/v1/services</c>. Toda escritura menos el alta exige
-/// <c>If-Match</c> con la versión del servicio, también la de un uso o de un tratamiento.
+/// Servicios de venta y de compra (S-01 a S-24 de API-MDM-004, D-111 y D-118) bajo <c>/api/v1/services</c>. Toda escritura menos el alta exige
+/// <c>If-Match</c> con la versión del servicio, también la de un uso o de un tratamiento; una referencia externa, con la suya.
 /// </summary>
 public static class ServiceEndpoints
 {
@@ -38,6 +38,7 @@ public static class ServiceEndpoints
         services.MapTransition((HttpMethods.Post, One + "/unblock"), ServiceTransition.Unblock).RequireAuthorization(MdmPolicies.ServicesApprove);
         services.MapTransition((HttpMethods.Post, One + "/discontinue"), ServiceTransition.Discontinue).RequireAuthorization(MdmPolicies.ServicesApprove);
         services.MapServiceUsages();
+        services.MapServiceReferences();
         return app;
     }
 

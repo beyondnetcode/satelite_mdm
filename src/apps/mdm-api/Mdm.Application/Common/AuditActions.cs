@@ -23,6 +23,8 @@ public static class AuditActions
     public const string PartyBusinessUnitEnded = "party.business_unit_ended";
     public const string PartyRelationshipStarted = "party_relationship.started";
     public const string PartyRelationshipEnded = "party_relationship.ended";
+    public const string ExternalReferenceLinked = "external_reference.linked";
+    public const string ExternalReferenceUnlinked = "external_reference.unlinked";
     public const string RelationshipKindRulesChanged = "relationship_kind.role_rules_changed";
     public const string BusinessUnitRegistered = "business_unit.registered";
     public const string BusinessUnitChanged = "business_unit.changed";
@@ -34,6 +36,15 @@ public static class AuditActions
     public const string EstablishmentChanged = "establishment.changed";
     public const string EstablishmentDeactivated = "establishment.deactivated";
     public const string EstablishmentReactivated = "establishment.reactivated";
+    public const string FillingSiteOpened = "filling_site.opened";
+    public const string FillingSiteChanged = "filling_site.changed";
+    public const string FillingSiteDeactivated = "filling_site.deactivated";
+    public const string FillingSiteReactivated = "filling_site.reactivated";
+    public const string FillingSiteClosed = "filling_site.closed";
+    public const string FillingZoneAdded = "filling_zone.added";
+    public const string FillingZoneChanged = "filling_zone.changed";
+    public const string FillingZoneDeactivated = "filling_zone.deactivated";
+    public const string FillingZoneReactivated = "filling_zone.reactivated";
     public const string LocationRegistered = "location.registered";
     public const string LocationChanged = "location.changed";
     public const string LocationActivated = "location.activated";

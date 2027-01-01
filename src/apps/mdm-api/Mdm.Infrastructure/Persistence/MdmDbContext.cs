@@ -132,6 +132,12 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<PartyBusinessUnitSystemRecord> PartyBusinessUnitSystems => Set<PartyBusinessUnitSystemRecord>();
 
+    public DbSet<FillingSiteRecord> FillingSites => Set<FillingSiteRecord>();
+
+    public DbSet<FillingZoneRecord> FillingZones => Set<FillingZoneRecord>();
+
+    public DbSet<FillingSiteKindRecord> FillingSiteKinds => Set<FillingSiteKindRecord>();
+
     public DbSet<PartyRelationshipRecord> PartyRelationships => Set<PartyRelationshipRecord>();
 
     public DbSet<BusinessUnitRecord> BusinessUnits => Set<BusinessUnitRecord>();
@@ -155,6 +161,8 @@ public sealed class MdmDbContext : DbContext
     public DbSet<ExternalSystemInstanceRecord> ExternalSystemInstances => Set<ExternalSystemInstanceRecord>();
 
     public DbSet<ExternalSystemObjectTypeRecord> ExternalSystemObjectTypes => Set<ExternalSystemObjectTypeRecord>();
+
+    public DbSet<ExternalReferenceRecord> ExternalReferences => Set<ExternalReferenceRecord>();
 
     public DbSet<LocationTypeRecord> LocationTypes => Set<LocationTypeRecord>();
 
@@ -291,6 +299,8 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.ApplyConfiguration<PartyClassificationSchemeRecord>(catalogs);
         modelBuilder.ApplyConfiguration<PartyClassificationValueRecord>(catalogs);
         modelBuilder.ApplyConfiguration<EstablishmentKindRecord>(catalogs);
+        var fillingSites = new FillingSiteConfiguration();
+        modelBuilder.ApplyConfiguration<FillingSiteKindRecord>(fillingSites);
 
         var links = new RelationshipKindConfiguration();
         modelBuilder.ApplyConfiguration<BusinessUnitRecord>(new BusinessUnitConfiguration());
@@ -308,6 +318,8 @@ public sealed class MdmDbContext : DbContext
         var assignments = new PartyBusinessUnitConfiguration();
         modelBuilder.ApplyConfiguration<PartyBusinessUnitRecord>(assignments);
         modelBuilder.ApplyConfiguration<PartyBusinessUnitSystemRecord>(assignments);
+        modelBuilder.ApplyConfiguration<FillingSiteRecord>(fillingSites);
+        modelBuilder.ApplyConfiguration<FillingZoneRecord>(fillingSites);
         modelBuilder.ApplyConfiguration(new PartyRelationshipConfiguration());
 
         modelBuilder.Entity<PartyRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
@@ -319,6 +331,8 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<EstablishmentPurposeRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyBusinessUnitRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyBusinessUnitSystemRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<FillingSiteRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<FillingZoneRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<PartyRelationshipRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
@@ -340,6 +354,10 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<ServiceUsageRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ServiceTaxTreatmentRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ServiceHistoryRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+
+        // Después de todo lo que puede vincular: socios, sedes, roles y servicios (D-118).
+        modelBuilder.ApplyConfiguration(new ExternalReferenceConfiguration());
+        modelBuilder.Entity<ExternalReferenceRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
     /// <summary>
