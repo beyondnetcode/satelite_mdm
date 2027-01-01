@@ -38,6 +38,7 @@ public static class PartyEndpoints
         app.MapBusinessUnitAssignmentSearch();
         app.MapBusinessUnitEndpoints();
         app.MapPartyRelationshipEndpoints();
+        app.MapExternalReferenceEndpoints();
         app.MapRelationshipKindEndpoints();
         app.MapPartyCatalogEndpoints();
         app.MapTenantCompanyEndpoints();

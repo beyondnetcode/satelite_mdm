@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(22);
+        applied.Should().HaveCount(23);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_LugaresDeLlenado");
+        applied.Last().Should().EndWith("_ReferenciasExternas");
         history.Should().Equal("mdm");
     }
 
@@ -61,12 +61,14 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             "UX_GeoPlaces_Path", "UX_OfficialCodes_SchemeId_Value", "UX_CountryTerritorialLevels_CountryId_AddressLevel", "IX_GeoPlaceNames_NormalizedName",
             "UX_TenantCompanies_PartyId", "IX_OfficialCodes_GeoPlaceId", "IX_GeoPlaceNames_GeoPlaceId",
             "UX_PartyBusinessUnits_PartyId_Unit_ValidFrom", "UX_PartyBusinessUnitSystems_InUse", "IX_PartyRelationships_TenantId_ToPartyId_KindCode",
-            "UX_FillingSites_PartyId_Code", "UX_FillingZones_FillingSiteId_Code", "IX_FillingSites_TenantId_Code", "IX_FillingSites_TenantId_LocationId");
+            "UX_FillingSites_PartyId_Code", "UX_FillingZones_FillingSiteId_Code", "IX_FillingSites_TenantId_Code", "IX_FillingSites_TenantId_LocationId",
+            "UX_ExternalReferences_TenantId_Key", "IX_ExternalReferences_TenantId_PartyId_EstablishmentId", "IX_ExternalReferences_TenantId_ServiceId");
         constraints.Should().Contain(
             "FK_Parties_tenant_TenantId", "FK_Locations_tenant_TenantId", "CK_AuditEntries_Subject", "CK_CountrySettings_WeekStart", "CK_UnitsOfMeasure_Conversion",
             "FK_CountrySettingsCurrencies_CurrencyCode", "FK_UnitOfMeasureTaxCodes_UnitId", "FK_PartyRoles_CompanyPartyId", "FK_EstablishmentPurposes_EstablishmentId",
             "FK_ServiceTaxTreatments_Usage", "FK_ServiceTaxTreatments_DetractionCode", "FK_ServiceHistory_ServiceId", "CK_Services_FirstActivation",
             "FK_FillingSites_EstablishmentId", "FK_FillingSites_LocationId", "FK_FillingZones_FillingSiteId", "CK_FillingSites_Closure", "CK_FillingSites_Point",
+            "CK_ExternalReferences_Object", "FK_ExternalReferences_ExternalObjectType", "FK_ExternalReferences_PartyRoleId", "AK_PartyRoles_TenantId_PartyId_Id",
             "FK_PartyBusinessUnitSystems_InstanceCode", "CK_PartyBusinessUnits_Closure", "CK_PartyRelationships_Ends", "FK_PartyRelationships_ToPartyId",
             "FK_TenantCompanies_PartyId", "FK_TenantCompanies_tenant_TenantId", "FK_TenantRegion_tenant_TenantId", "FK_Establishments_GeoPlaceId", "FK_Establishments_LocationId", "CK_Establishments_Location", "CK_Locations_Point", "CK_Establishments_AddressText", "FK_AddressFormatFields_CountryId", "FK_Countries_Id", "CK_GeoPlaces_LevelOrder", "CK_SourceLicenses_Evidence");
     }
@@ -277,6 +279,29 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         await revert.Should().NotThrowAsync();
         await migrator.MigrateAsync("LugaresDeLlenado");
         (await context.FillingSiteKinds.Select(k => k.Code).ToListAsync()).Should().BeEquivalentTo("FIELD", "OTHER", "PACKING_PLANT", "WAREHOUSE");
+    }
+
+    [Fact]
+    public async Task ReferenciasExternas_no_revierte_mientras_haya_alguna()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmReferenciasExternas" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("ReferenciasExternas");
+        await context.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE [mdm].[ExternalReferences] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[ExternalReferences] ([Id], [TenantId], [ExternalSystemId], [ExternalObjectType], [ExternalKey], [ObjectKind], [PartyId], [StatusId], [Version], [CreatedBy], [CreatedAt], [AuditTimeSpan])
+            VALUES (NEWID(), NEWID(), NEWID(), 'COMPANY', N'1000', 2, NEWID(), 1, 1, N'ana', SYSDATETIMEOFFSET(), N'')
+            """);
+        var revert = () => migrator.MigrateAsync("LugaresDeLlenado");
+
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [mdm].[ExternalReferences]");
+        await revert.Should().NotThrowAsync();
+        await migrator.MigrateAsync("ReferenciasExternas");
+        (await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [mdm].[ExternalReferences]").ToListAsync()).Should().Equal(0);
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(

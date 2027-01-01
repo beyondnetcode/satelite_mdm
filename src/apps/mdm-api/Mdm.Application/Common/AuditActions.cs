@@ -23,6 +23,8 @@ public static class AuditActions
     public const string PartyBusinessUnitEnded = "party.business_unit_ended";
     public const string PartyRelationshipStarted = "party_relationship.started";
     public const string PartyRelationshipEnded = "party_relationship.ended";
+    public const string ExternalReferenceLinked = "external_reference.linked";
+    public const string ExternalReferenceUnlinked = "external_reference.unlinked";
     public const string RelationshipKindRulesChanged = "relationship_kind.role_rules_changed";
     public const string BusinessUnitRegistered = "business_unit.registered";
     public const string BusinessUnitChanged = "business_unit.changed";

@@ -338,6 +338,7 @@ internal static class EnglishProblemTexts
     private static (string Error, string Title, string Detail)[] ExternalSystems() =>
     [
         (ExternalSystemErrors.NotFound, NotFoundTitle, "No external system has that code."),
+        (ExternalReferenceErrors.NotFound, NotFoundTitle, "No external reference has that identifier."),
         (ExternalSystemErrors.CodeInvalid, "The system code is not valid", "It starts with a letter and has between 2 and 50 letters, digits or underscores."),
         (ExternalSystemErrors.InternalCodeUnknown, "The code does not belong to a suite system", "INTERNAL is only for the acronyms of the suite; choose GROUP or CUSTOMER."),
         (ExternalSystemErrors.InstanceCodeInvalid, "The code of an instance is not valid", "It has up to 50 letters, digits, hyphens or underscores and starts with a letter or a digit."),
@@ -353,5 +354,15 @@ internal static class EnglishProblemTexts
         (ExternalReferenceErrors.SystemUnknown, "The external system does not exist", "It is not in the catalogue of external systems."),
         (ExternalReferenceErrors.SystemInactive, "The external system is deactivated", "It does not accept new codes. Reactivate it or choose another."),
         (ExternalReferenceErrors.SystemNotReferenceable, "The external system does not accept references", "Choose another one or allow it in the catalogue."),
+        (ExternalReferenceErrors.InstanceRequired, "The system instance is missing", "The system declares instances: say which one the code belongs to."),
+        (ExternalReferenceErrors.InstanceUnknown, "The system instance does not exist", "That system has no instance with that code."),
+        (ExternalReferenceErrors.InstanceInactive, "The system instance is deactivated", "It does not accept new codes. Choose another instance."),
+        (ExternalReferenceErrors.ObjectTypeUnknown, "The object type does not exist", "That system has no object type with that code."),
+        (ExternalReferenceErrors.ObjectTypeInactive, "The object type is deactivated", "It does not accept new codes. Choose another object type."),
+        (ExternalReferenceErrors.ObjectTypeNotApplicable, "The object type does not apply to what you are linking", "The system catalogue says which objects each type applies to."),
+        (ExternalReferenceErrors.TargetNotFound, "What you want to link does not exist", "No partner, establishment or role of the tenant has that identifier."),
+        (ExternalReferenceErrors.TargetNotActive, "It no longer accepts external references", "It is archived, merged, closed, terminated, discarded or discontinued."),
+        (ExternalReferenceErrors.KeyDuplicate, "That external code is already in use", "It was already linked in MDM, even if it was unlinked later; a code is not reused."),
+        (ExternalReferenceErrors.AlreadyUnlinked, "The reference is already unlinked", "Unlinking is final."),
     ];
 }

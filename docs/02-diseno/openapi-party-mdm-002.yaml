@@ -1,14 +1,21 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.38.3
+  version: 0.38.4
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
-    de este contrato; `mdm-api` de este repositorio, 74: el núcleo del socio de negocio, los sistemas externos, las unidades de negocio, las relaciones y los lugares de llenado (D-074, D-106, D-114, D-118; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
+    de este contrato; `mdm-api` de este repositorio, 78: el núcleo del socio de negocio, los sistemas externos y las referencias a ellos, las unidades de negocio, las relaciones y los lugares de llenado (D-074, D-106, D-114, D-118; lo que falta, en G-741) (contadas por operationId; C-24 y C-25 desde 0.21.0; P-26 a P-29 y C-19 a C-23 desde 0.22.0;
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.38.4 (corrección; D-118, G-741, 2026-12-31): mdm-api implementa X-01 a X-04. Las referencias de los servicios (API-MDM-004, S-22 a S-24) piden
+    otro permiso y no salen por aquí: X-02 con mdmObjectType SERVICE responde 400 validation.mdm_object_type_invalid, y X-03 y X-04 responden 404. La
+    clave externa es única en el tenant entre socios y servicios, también la de una referencia desvinculada. X-03 no responde 304, porque
+    reconciled se calcula al leer y puede cambiar sin que cambie la versión. mdm-api no envía nada a otros sistemas: ninguna referencia pasa a
+    PendingSync ni a SyncFailed, y lastSyncedVersion es siempre null. Tampoco publica sus eventos (G-312, G-574). X-01 responde 400
+    validation.sync_status_invalid si el estado no existe. Ningún campo cambia.
 
     0.38.3 (corrección; D-118, G-741, G-753, 2026-12-31): mdm-api implementa F-01 a F-15 y C-26, con el locationId de 0.35.0, y cerrar una sede cierra
     sus lugares. C-26 trae cuatro tipos con nombre propuesto (G-802). F-11 declara el 422 filling_zone.capacity_exceeds_site, porque la capacidad del

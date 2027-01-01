@@ -116,6 +116,10 @@ const RELATIONSHIP = {
   fromParty: { code: 'REAL_SAC', legalName: 'Real S.A.C.' }, toParty: { code: 'FILIAL', legalName: 'Filial real S.A.' },
   kindCode: 'PARENT_OF', validFrom: '2026-01-01', validTo: '2026-02-01', isCurrent: false, status: 'Ended', version: 2,
 };
+const reference = (externalKey: string, syncStatus: string) => ({
+  ...AUDIT, id: `0196f000-0000-7000-8000-0000000000${externalKey}`, systemCode: 'SAP', systemInstance: null, externalObjectType: 'PLANT', externalKey,
+  mdmObjectType: 'ESTABLISHMENT', mdmObjectId: SITE_ID, partyId: PARTY_ID, syncStatus, lastSyncedVersion: null, reconciled: true, version: 1,
+});
 const LICENSE = { redistribution: 'InternalOnly', attributionText: null };
 const LEVEL_NAMES = ['Departamento', 'Provincia', 'Distrito'] as const;
 const levelOf = (order: 1 | 2 | 3) => ({
@@ -184,6 +188,7 @@ const SERVED: Readonly<Record<string, unknown>> = {
   '/api/mdm/catalogs/relationship-kinds': { items: [KIND] },
   [`/api/mdm/parties/${PARTY_ID}/business-units`]: { items: [ASSIGNMENT] },
   '/api/mdm/party-relationships': { items: [RELATIONSHIP], page: 1, pageSize: 100, totalCount: 1, totalPages: 1 },
+  '/api/mdm/external-references': pageOf([reference('41', 'Linked'), { ...reference('42', 'Unlinked'), updatedAt: '2026-12-30T10:00:00Z', updatedBy: 'ana' }]),
   '/api/mdm/business-unit-assignments': { items: [{ ...ASSIGNMENT, partyCode: 'REAL_SAC', partyLegalName: 'Real S.A.C.', partyStatus: 'Active' }], nextCursor: null, hasMore: false },
   '/api/mdm/catalogs/identifier-schemes': { items: [] },
   '/api/mdm/catalogs/party-classification-schemes': { items: [] },
@@ -243,9 +248,21 @@ describe('socios de negocio con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
-  it('el historial cuenta las relaciones terminadas y no pide las referencias', async () => {
+  it('el historial cuenta las relaciones terminadas y las referencias desvinculadas de la API', async () => {
     renderMdm({ partyApi: true, path: party('history') });
     expect(await screen.findByText(/FILIAL · Filial real S\.A\./)).toBeInTheDocument();
+    expect(screen.getByText(/Referencia externa .*42.* desvinculada/)).toBeInTheDocument();
+    expect(screen.queryByText(/Referencia externa .*41/)).not.toBeInTheDocument();
+    expect(unserved()).toEqual([]);
+  });
+
+  it('la sede enseña sus códigos externos y al cerrarla dice cuántos siguen vinculados', async () => {
+    const { user } = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: party('establishments') });
+    expect(await screen.findByText(/SAP.*PLANT.*41/)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /CENTRAL/, expanded: false }));
+    await user.click(await screen.findByRole('menuitem', { name: /Cerrar/ }));
+    expect(await screen.findByText(/Tiene \d referencias? externas? vinculadas?/)).toBeInTheDocument();
+    expect(toApi().some(({ path, query }) => path === '/api/mdm/external-references' && query.get('mdmObjectId') === SITE_ID)).toBe(true);
     expect(unserved()).toEqual([]);
   });
 

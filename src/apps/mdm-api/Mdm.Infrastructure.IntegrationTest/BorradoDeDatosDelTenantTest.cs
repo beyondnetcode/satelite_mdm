@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
+using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Parties;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Persistence;
@@ -222,6 +223,46 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
 
         (await ConsumeAsync(new State(_tenant, 3, Reset, TenantStatuses.Deleted))).Outcome.Should().Be(ProjectionOutcome.Updated);
         (await context.FillingSites.CountAsync(Ct) + await context.FillingZones.CountAsync(Ct)).Should().Be(0);
+    }
+
+    /// <summary>D-118: una referencia sale con su objeto o con su sistema; la de un objeto posterior a un sistema posterior se conserva.</summary>
+    [Fact]
+    public async Task Borra_las_referencias_externas_de_lo_borrado_y_las_de_un_sistema_borrado()
+    {
+        RequireSqlServer();
+        await ConsumeAsync(new State(_tenant, 1));
+        await ConsumeAsync(new State(_other, 1));
+        var (oldSystem, newSystem) = ("V" + Unique.Replace('-', '_'), "N" + Unique.Replace('-', '_'));
+        var erased = await ReferenciasExternasTest.AddSystemAsync(Fixture, _tenant, oldSystem);
+        await ReferenciasExternasTest.AddSystemAsync(Fixture, _tenant, newSystem);
+        await ReferenciasExternasTest.AddSystemAsync(Fixture, _other, oldSystem);
+        var old = await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "A" + Unique);
+        var later = await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "B" + Unique);
+        var other = await LugaresDeLlenadoTest.SeedAsync(Fixture, _other, "C" + Unique);
+        await SeedServiceAsync(_tenant, "ANTES", Before);
+        await SeedServiceAsync(_tenant, "DESPUES", After);
+        await using var context = Fixture.CreateContext(_tenant);
+        var services = await context.Services.ToDictionaryAsync(s => s.Code, s => s.Id, Ct);
+        Task<Guid> LinkAsync(string key, ExternalObjectKinds kind, Guid id) => ReferenciasExternasTest.LinkAsync(Fixture, _tenant, key, ReferenciasExternasTest.Of(kind, id));
+        await LinkAsync(newSystem + ":1", ExternalObjectKinds.Party, old.Party);
+        await LinkAsync(newSystem + ":2", ExternalObjectKinds.Establishment, old.Establishment);
+        await LinkAsync(newSystem + ":3", ExternalObjectKinds.Service, services["ANTES"]);
+        await LinkAsync(oldSystem + ":4", ExternalObjectKinds.Party, later.Party);
+        await LinkAsync(oldSystem + ":5", ExternalObjectKinds.Service, services["DESPUES"]);
+        var kept = new[] { await LinkAsync(newSystem + ":6", ExternalObjectKinds.Establishment, later.Establishment), await LinkAsync(newSystem + ":7", ExternalObjectKinds.Service, services["DESPUES"]) };
+        var others = await ReferenciasExternasTest.LinkAsync(Fixture, _other, oldSystem + ":1", ReferenciasExternasTest.Of(ExternalObjectKinds.Party, other.Party));
+        await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, p => p.Id == old.Party ? Before : After), Ct);
+        await context.ExternalSystems.ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, x => x.Id == erased ? Before : After), Ct);
+
+        (await ConsumeAsync(new State(_tenant, 2, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
+
+        (await context.ExternalReferences.Select(r => r.Id).ToListAsync(Ct)).Should().BeEquivalentTo(kept);
+        (await context.Parties.Select(p => p.Version).ToListAsync(Ct)).Should().Equal(later.Version);
+        await using var adversary = Fixture.CreateContext(_other);
+        (await adversary.ExternalReferences.Select(r => r.Id).ToListAsync(Ct)).Should().Equal(others);
+
+        (await ConsumeAsync(new State(_tenant, 3, Reset, TenantStatuses.Deleted))).Outcome.Should().Be(ProjectionOutcome.Updated);
+        (await context.ExternalReferences.CountAsync(Ct)).Should().Be(0);
     }
 
     private async Task SeedServiceAsync(Guid tenant, string code, DateTimeOffset createdAt)

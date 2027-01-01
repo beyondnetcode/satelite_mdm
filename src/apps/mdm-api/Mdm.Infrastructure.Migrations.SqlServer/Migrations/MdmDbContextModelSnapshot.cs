@@ -1150,6 +1150,110 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalReferenceRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuditTimeSpan")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("EstablishmentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ExternalKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("ExternalObjectType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("ExternalSystemId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<long?>("LastSyncedVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte>("ObjectKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid?>("PartyId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PartyRoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("StatusId")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("SystemInstance")
+                        .HasMaxLength(50)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id")
+                        .HasName("PK_ExternalReferences");
+
+                    b.HasIndex("TenantId", "ServiceId")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_ServiceId");
+
+                    b.HasIndex("TenantId", "ExternalSystemId", "SystemInstance")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_System_Instance");
+
+                    b.HasIndex("TenantId", "PartyId", "EstablishmentId")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_PartyId_EstablishmentId");
+
+                    b.HasIndex("TenantId", "PartyId", "PartyRoleId")
+                        .HasDatabaseName("IX_ExternalReferences_TenantId_PartyId_PartyRoleId");
+
+                    b.HasIndex("TenantId", "ExternalSystemId", "ExternalObjectType", "ExternalKey", "SystemInstance")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExternalReferences_TenantId_Key");
+
+                    b.ToTable("ExternalReferences", "mdm", t =>
+                        {
+                            t.HasCheckConstraint("CK_ExternalReferences_Object", "([ObjectKind] = 2 AND [PartyId] IS NOT NULL AND [EstablishmentId] IS NULL AND [PartyRoleId] IS NULL AND [ServiceId] IS NULL)\nOR ([ObjectKind] = 1 AND [PartyId] IS NOT NULL AND [EstablishmentId] IS NOT NULL AND [PartyRoleId] IS NULL AND [ServiceId] IS NULL)\nOR ([ObjectKind] = 4 AND [PartyId] IS NOT NULL AND [EstablishmentId] IS NULL AND [PartyRoleId] IS NOT NULL AND [ServiceId] IS NULL)\nOR ([ObjectKind] = 8 AND [PartyId] IS NULL AND [EstablishmentId] IS NULL AND [PartyRoleId] IS NULL AND [ServiceId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_ExternalReferences_StatusId", "[StatusId] IN (1, 2, 3, 4)");
+
+                            t.HasCheckConstraint("CK_ExternalReferences_Version", "[Version] >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", b =>
                 {
                     b.Property<Guid>("TenantId")
@@ -3043,6 +3147,9 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.HasKey("Id")
                         .HasName("PK_PartyRoles");
 
+                    b.HasAlternateKey("TenantId", "PartyId", "Id")
+                        .HasName("AK_PartyRoles_TenantId_PartyId_Id");
+
                     b.HasIndex("RoleTypeCode")
                         .HasDatabaseName("IX_PartyRoles_RoleTypeCode");
 
@@ -4432,6 +4539,58 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_Establishments_PartyId");
+                });
+
+            modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalReferenceRecord", b =>
+                {
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ExternalReferences_ExternalSystemId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_PartyId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ServiceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ServiceId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_ServiceId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemObjectTypeRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId", "ExternalObjectType")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_ExternalReferences_ExternalObjectType");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ExternalSystemId", "SystemInstance")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_SystemInstance");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.EstablishmentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId", "EstablishmentId")
+                        .HasPrincipalKey("TenantId", "PartyId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_EstablishmentId");
+
+                    b.HasOne("Mdm.Infrastructure.Persistence.Records.PartyRoleRecord", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PartyId", "PartyRoleId")
+                        .HasPrincipalKey("TenantId", "PartyId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ExternalReferences_PartyRoleId");
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.ExternalSystemInstanceRecord", b =>

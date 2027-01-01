@@ -2,7 +2,6 @@ import type { ExternalReference, Party, PartyRelationship } from '@mdm/contracts
 import { DateTime, InlineNotice, LoadError, LoadingBar, Skeleton } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
-import { useInPartyApiArea } from '../../../application/party-api.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
 import { isKnownActor } from '../../../domain/actor-label.ts';
@@ -90,7 +89,6 @@ function Timeline({ party, events, ...rest }: Omit<Describe, 'party'> & { readon
   );
 }
 
-const NO_REFERENCES: readonly ExternalReference[] = [];
 
 function PartialNotice() {
   return (
@@ -110,10 +108,8 @@ export function HistoryPanel({ party, roleNames, today }: Props) {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   const relationships = useQuery(mdmQueries.relationships(gateway, role, party.id, false));
-  // `mdm-api` aún no sirve las referencias externas (G-741): ahí la línea de tiempo no las pide ni las cuenta.
-  const withReferences = !useInPartyApiArea();
-  const references = useQuery({ ...mdmQueries.partyReferences(gateway, role, party.id), enabled: withReferences });
-  const referenceItems = withReferences ? references.data?.items : NO_REFERENCES;
+  const references = useQuery(mdmQueries.partyReferences(gateway, role, party.id));
+  const referenceItems = references.data?.items;
   const kinds = useRelationshipKinds();
   const relationshipItems = relationships.data?.items ?? [];
   const failed = relationships.isError ? relationships : references.isError ? references : null;
@@ -123,7 +119,7 @@ export function HistoryPanel({ party, roleNames, today }: Props) {
       <PartialNotice />
       {failed !== null && (
         // Sin una de las fuentes, la línea de tiempo no se presenta como completa.
-        <LoadError subject={T.loadingSubject} error={failed.error} onRetry={() => void Promise.all([relationships.refetch(), ...(withReferences ? [references.refetch()] : [])])} />
+        <LoadError subject={T.loadingSubject} error={failed.error} onRetry={() => void Promise.all([relationships.refetch(), references.refetch()])} />
       )}
       {failed === null && (relationships.isPending || referenceItems === undefined) && (
         <>

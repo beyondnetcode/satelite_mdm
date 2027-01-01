@@ -75,6 +75,8 @@ internal sealed class PartyConfiguration :
     {
         ConfigurePart(builder, "PartyRoles", OrderedValidity);
         IsCatalogCode(builder.Property(x => x.RoleTypeCode));
+        // Principal de la clave foránea de una referencia externa: su rol es de la misma Party y del mismo tenant.
+        builder.HasAlternateKey(x => new { x.TenantId, x.PartyId, x.Id }).HasName("AK_PartyRoles_TenantId_PartyId_Id");
         builder.ToTable(table =>
         {
             table.HasCheckConstraint("CK_PartyRoles_StatusId", $"[StatusId] IN ({ReferenceColumns.IdsOf<PartyRoleStatus>()})");

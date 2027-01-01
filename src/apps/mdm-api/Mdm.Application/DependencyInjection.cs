@@ -14,6 +14,7 @@ using Mdm.Application.Geography.Successions;
 using Mdm.Application.ExternalSystems;
 using Mdm.Application.Locations;
 using Mdm.Application.Parties;
+using Mdm.Application.ExternalReferences;
 using Mdm.Application.PartyRelationships;
 using Mdm.Application.Reference;
 using Mdm.Application.Services;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<BusinessUnitWriter>();
         services.AddScoped<PartyRelationshipWriter>();
         services.AddScoped<RelationshipKindWriter>();
+        services.AddScoped<ExternalReferenceWriter>();
         services.AddScoped<LocationWriter>();
         services.AddScoped<ExternalSystemWriter>();
         services.AddScoped<CurrencyWriter>();

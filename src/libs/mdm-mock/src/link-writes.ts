@@ -122,6 +122,21 @@ function targetOf(context: MockContext, request: LinkExternalReferenceRequest): 
   return unprocessable('external_reference.target_not_found');
 }
 
+/** `INV-PTY-13` e `INV-SRV-11`: una clave externa apunta a un solo objeto, sea de un socio o un servicio, aunque esté desvinculada. */
+export function requireFreeKey(
+  context: MockContext,
+  key: { readonly systemCode: string; readonly systemInstance: string | null; readonly externalObjectType: string; readonly externalKey: string },
+): void {
+  const taken = [...context.store.externalReferences.values(), ...context.store.serviceReferences.values()].some(
+    (other) =>
+      other.systemCode === key.systemCode &&
+      other.systemInstance === key.systemInstance &&
+      other.externalObjectType === key.externalObjectType &&
+      other.externalKey === key.externalKey,
+  );
+  if (taken) conflict('external_reference.key_duplicate');
+}
+
 /** X-02: `INV-PTY-13` (la clave externa apunta a un solo objeto, aunque esté desvinculada). */
 export function linkExternalReference(context: MockContext, request: LinkExternalReferenceRequest): CreatedResponse {
   const systemCode = requireText('systemCode', request.systemCode, 50, 'system_code');
@@ -132,14 +147,7 @@ export function linkExternalReference(context: MockContext, request: LinkExterna
   const systemInstance = checkExternalReferenceKey(context, { systemCode, systemInstance: rawInstance }, { code: externalObjectType, target: request.mdmObjectType });
   const target = targetOf(context, request);
   if (isTerminalPartyStatus(target.party.status) || target.closed) conflict('external_reference.target_not_active');
-  const duplicate = [...context.store.externalReferences.values()].some(
-    (existing) =>
-      existing.systemCode === systemCode &&
-      existing.systemInstance === systemInstance &&
-      existing.externalObjectType === externalObjectType &&
-      existing.externalKey === externalKey,
-  );
-  if (duplicate) conflict('external_reference.key_duplicate');
+  requireFreeKey(context, { systemCode, systemInstance, externalObjectType, externalKey });
   const reference: ExternalReferenceRecord = {
     id: context.store.newId(),
     systemCode,

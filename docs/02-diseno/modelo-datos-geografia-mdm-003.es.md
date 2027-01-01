@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.12.0-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.13.0-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Artefacto:** Modelo de Datos (lógico y físico)
@@ -26,7 +26,7 @@ Este modelo describe **lo que el contexto `Geography` de MDM persiste** para ser
 | Campo | Valor |
 | :--- | :--- |
 | Identificador | `MD-MDM-003` |
-| Versión | 0.12.0 |
+| Versión | 0.13.0 |
 | Estado | Borrador |
 | PRD | [PRD-MDM-002](../01-concepcion/prd-mdm-002.es.md) |
 | Motor | SQL Server ([D-008](../../DECISIONS.md#decisiones-locales), ADR-0051); versión e instancia de MDM sin decidir ([G-321](../../GAPS.md)) |
@@ -736,6 +736,15 @@ Lugares donde se llenan contenedores dentro de una sede, con sus zonas ([D-118](
 
 **`FillingZones`**: una parte del lugar, como un andén, con código, nombre, capacidad, observaciones y estado (1 activa, 2 inactiva). `UX_FillingZones_FillingSiteId_Code`: el código no se repite en el lugar. Que una zona activa no supere la capacidad del lugar lo garantiza el dominio, no la base.
 
+### 5.16 `mdm.ExternalReferences` (construida)
+
+El código con que otro sistema conoce un objeto de MDM ([D-118](../../DECISIONS.md#decisiones-locales)). Es un agregado propio: vincular o desvincular no cambia la versión del socio ni del servicio. Contratos: [API-MDM-002](./openapi-party-mdm-002.yaml) y [API-MDM-004](./openapi-servicios-mdm-004.yaml). La crea la migración `ReferenciasExternas`. Todas sus claves foráneas incluyen `TenantId`.
+
+- **Objeto:** una columna por clase (`PartyId`, `EstablishmentId`, `PartyRoleId`, `ServiceId`), con su clave foránea, y un `CHECK` que exige las que corresponden al tipo de objeto.
+- **Sistema, instancia y tipo de objeto:** claves foráneas al catálogo del tenant. La instancia puede ser nula.
+- **Clave única por tenant:** sistema, tipo de objeto, clave externa e instancia, con comparación binaria (`UX_ExternalReferences_TenantId_Key`). No filtra por estado: el código de una referencia desvinculada sigue ocupado.
+- **`Version` y auditoría:** como las demás raíces de agregado.
+
 ## 6. Índices
 
 Las PK son `PK_<Tabla>`, agrupadas sobre el `Guid` como acepta MDM-001 D3 a esta escala, salvo `GeoPlaces`, `OfficialCodes`, `GeoPlaceNames` e `ImportDiffs`, que superan las 10 000 filas con UN/LOCODE: ahí la PK es **no agrupada** y el índice agrupado va sobre la ruta de lectura (concepto no portable, §7). **Construido hoy:** todas las PK son agrupadas, porque con Perú y Chile hay 2 522 lugares; se cambia al cargar UN/LOCODE. `IX_GeoPlaces_ParentId_Status` no se creó: `UX_GeoPlaces_ParentId_PathSegment` ya empieza por el padre. Todo choque con un `UX_` lo traduce la infraestructura (errores 2601 y 2627) al `code` del contrato.
@@ -851,6 +860,7 @@ El tamaño total del techo cabe holgadamente en una instancia de SQL Server; lo 
 | 0.10.0 | 2026-12-31 | aarroyo, con Claude Code | El código SUNAT de la unidad de medida pasa a `UnitOfMeasureTaxCodes`, uno por país (§5.11), con la migración `CodigoTributarioPorPais` ([D-097](../../DECISIONS.md#decisiones-locales)) |
 | 0.11.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las unidades de negocio y las relaciones entre socios (§5.14), con la migración `UnidadesDeNegocioYRelaciones` ([D-114](../../DECISIONS.md#decisiones-locales)) |
 | 0.12.0 | 2026-12-31 | aarroyo, con Claude Code | Construidos los lugares de llenado de las sedes (§5.15), con la migración `LugaresDeLlenado` ([D-118](../../DECISIONS.md#decisiones-locales)) |
+| 0.13.0 | 2026-12-31 | aarroyo, con Claude Code | Construidas las referencias externas de socios y servicios (§5.16), con la migración `ReferenciasExternas` ([D-118](../../DECISIONS.md#decisiones-locales)) |
 
 ---
 

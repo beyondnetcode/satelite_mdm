@@ -162,6 +162,8 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<ExternalSystemObjectTypeRecord> ExternalSystemObjectTypes => Set<ExternalSystemObjectTypeRecord>();
 
+    public DbSet<ExternalReferenceRecord> ExternalReferences => Set<ExternalReferenceRecord>();
+
     public DbSet<LocationTypeRecord> LocationTypes => Set<LocationTypeRecord>();
 
     public DbSet<ImportBatchRecord> ImportBatches => Set<ImportBatchRecord>();
@@ -352,6 +354,10 @@ public sealed class MdmDbContext : DbContext
         modelBuilder.Entity<ServiceUsageRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ServiceTaxTreatmentRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ServiceHistoryRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
+
+        // Después de todo lo que puede vincular: socios, sedes, roles y servicios (D-118).
+        modelBuilder.ApplyConfiguration(new ExternalReferenceConfiguration());
+        modelBuilder.Entity<ExternalReferenceRecord>().HasQueryFilter(TenantFilter, x => x.TenantId == CurrentTenantId);
     }
 
     /// <summary>

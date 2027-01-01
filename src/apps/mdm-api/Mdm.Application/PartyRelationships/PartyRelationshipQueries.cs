@@ -76,7 +76,7 @@ public sealed record RelationshipRows(IReadOnlyList<PartyRelationshipDto> Items,
 /// <summary>R-01. Con <c>limit</c> o <c>cursor</c>, por cursor; si no, por desplazamiento (obsoleto).</summary>
 public sealed record ListPartyRelationshipsQuery : IQuery<PartyRelationshipPageDto>
 {
-    public const int DefaultPageSize = 20;
+    public const int DefaultPageSize = ListingRules.DefaultPageSize;
 
     public Guid? PartyId { get; init; }
 
@@ -117,8 +117,6 @@ internal sealed class ListPartyRelationshipsQueryHandler(IPartyRelationshipReadS
     : IQueryHandler<ListPartyRelationshipsQuery, PartyRelationshipPageDto>
 {
     private const int DefaultLimit = 50;
-    private const int MaxPageSize = 100;
-    private const int MaxOffsetDepth = 10_000;
 
     private static readonly string[] RequiredFilters = ["partyId", "fromPartyId", "toPartyId", "kindCode"];
 
@@ -153,37 +151,12 @@ internal sealed class ListPartyRelationshipsQueryHandler(IPartyRelationshipReadS
     private static Result? Check(ListPartyRelationshipsQuery q, RelationshipPosition? after)
     {
         var isUnreadable = q.Cursor is not null && (after is null || !PartySortKeys.TryInstant(after.Key, out _));
-        if ((CheckOffset(q) ?? (isUnreadable ? PartyListErrors.CursorInvalid : null)) is { } invalid)
+        if ((ListingRules.CheckOffset(q.Page, q.PageSize, q.ByCursor) ?? (isUnreadable ? PartyListErrors.CursorInvalid : null)) is { } invalid)
         {
             return Result.Failure(invalid);
         }
 
         // Pedir solo las vigentes no acota.
         return ListingRules.CheckBounds([q.PartyId, q.FromPartyId, q.ToPartyId, q.KindCode], RequiredFilters, q.Limit);
-    }
-
-    private static string? CheckOffset(ListPartyRelationshipsQuery q)
-    {
-        if (q.Page is null && q.PageSize is null)
-        {
-            return null;
-        }
-
-        if (q.ByCursor)
-        {
-            return PartyListErrors.PaginationModeConflict;
-        }
-
-        if (q.Page < 1)
-        {
-            return ApplicationErrors.Validation.PageInvalid;
-        }
-
-        if (q.PageSize is < 1 or > MaxPageSize)
-        {
-            return ApplicationErrors.Validation.PageSizeInvalid;
-        }
-
-        return (long)(q.Page ?? 1) * (q.PageSize ?? ListPartyRelationshipsQuery.DefaultPageSize) > MaxOffsetDepth ? PartyListErrors.PageTooDeep : null;
     }
 }

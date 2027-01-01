@@ -23,6 +23,8 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     private const string FillingSiteUrl = FillingSitesUrl + PartId;
     private const string ZoneOfSiteUrl = FillingSiteUrl + "/zones" + PartId;
 
+    private const string ReferencesUrl = "/api/v1/external-references";
+
     private const string RegionUrl = "/api/v1/catalogs/regional-settings/PE";
     private const string CurrenciesUrl = "/api/v1/catalogs/currencies";
     private const string UnitsUrl = "/api/v1/catalogs/units-of-measure";
@@ -82,6 +84,10 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", ZoneOfSiteUrl, TestJwtIssuer.UpdateScope },
         { "POST", ZoneOfSiteUrl + "/deactivate", TestJwtIssuer.LifecycleScope },
         { "POST", ZoneOfSiteUrl + "/reactivate", TestJwtIssuer.LifecycleScope },
+        { "GET", ReferencesUrl + "?syncStatus=Linked", TestJwtIssuer.ReadScope },
+        { "POST", ReferencesUrl, TestJwtIssuer.UpdateScope },
+        { "GET", ReferencesUrl + PartId, TestJwtIssuer.ReadScope },
+        { "DELETE", ReferencesUrl + PartId, TestJwtIssuer.UpdateScope },
         { "GET", "/api/v1/catalogs/identifier-schemes", TestJwtIssuer.ReadScope },
         { "GET", SystemsUrl, TestJwtIssuer.ReadScope },
         { "GET", SystemUrl, TestJwtIssuer.ReadScope },
@@ -182,6 +188,9 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "GET", ServicesUrl, TestJwtIssuer.ServicesReadScope },
         { "GET", ServiceUrl, TestJwtIssuer.ServicesReadScope },
         { "GET", ServiceUrl + "/history", TestJwtIssuer.ServicesReadScope },
+        { "GET", ServiceUrl + "/external-references", TestJwtIssuer.ServicesReadScope },
+        { "POST", ServiceUrl + "/external-references", TestJwtIssuer.ServicesMaintainScope },
+        { "DELETE", ServiceUrl + "/external-references" + PartId, TestJwtIssuer.ServicesMaintainScope },
         { "POST", ServicesUrl, TestJwtIssuer.ServicesMaintainScope },
         { "PUT", ServiceUrl, TestJwtIssuer.ServicesMaintainScope },
         { "DELETE", ServiceUrl, TestJwtIssuer.ServicesMaintainScope },

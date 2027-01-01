@@ -45,8 +45,8 @@ function tabLabel(tab: ServiceTab): string {
   return labels[tab];
 }
 
-/** Lo que `mdm-api` aún no guarda (S-22 a S-28, G-741): en su área, estas pestañas no existen. */
-const NOT_SERVED_TABS: ReadonlySet<ServiceTab> = new Set<ServiceTab>(['business-units', 'references']);
+/** Lo que `mdm-api` aún no guarda (S-25 a S-28, G-741): en su área, esta pestaña no existe. */
+const NOT_SERVED_TABS: ReadonlySet<ServiceTab> = new Set<ServiceTab>(['business-units']);
 
 function useServiceTabs(): readonly ServiceTab[] {
   return useInPartyApiArea() ? SERVICE_TABS.filter((tab) => !NOT_SERVED_TABS.has(tab)) : SERVICE_TABS;

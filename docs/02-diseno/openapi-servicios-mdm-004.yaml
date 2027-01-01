@@ -1,13 +1,17 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.20.0
+  version: 0.20.1
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.20.1 (corrección; D-118, G-741, 2026-12-31): mdm-api sirve S-22 a S-24. En S-23, un servicio que no existe responde 404 antes de mirar el
+    sistema, y el 422 declara external_reference.system_not_referenceable, que ya daba el simulador. La clave externa es única en el tenant
+    también frente a las de los socios (API-MDM-002). Ningún campo cambia.
 
     0.20.0 (aditiva, PROPUESTA; D-115, G-785, 2026-12-31): S-17 en un servicio publicado exige que el uso tenga tratamiento, como S-13; si
     no, 409 service.activation.requirements_unmet con unmetRequirements [usage_tax_treatment_missing] y el uso en usageKinds. S-13, S-17 y
@@ -951,7 +955,7 @@ paths:
         Sin If-Match (crea el agregado ExternalReference con mdmObjectType SERVICE). Servicio descartado o
         descontinuado: 409 external_reference.target_not_active. Clave repetida: 409 external_reference.key_duplicate.
         Desde 0.2.0 valida la referencia contra el catálogo de sistemas externos de API-MDM-002 §3.7 (C-09 a C-13) con
-        una regla única; todo fallo es 422: external_reference.system_unknown, system_inactive, instance_required,
+        una regla única; todo fallo es 422: external_reference.system_unknown, system_inactive, system_not_referenceable, instance_required,
         instance_unknown, instance_inactive, object_type_unknown, object_type_inactive u (0.5.0) object_type_not_applicable
         —el tipo de objeto del catálogo no se aplica a SERVICE—. systemInstance es opcional y
         solo es obligatoria si el sistema declara instancias; si no las declara, la lectura la devuelve null.
@@ -2145,6 +2149,7 @@ components:
         - service.tax_treatment.detraction_unknown
         - external_reference.system_unknown
         - external_reference.system_inactive
+        - external_reference.system_not_referenceable
         - external_reference.instance_required
         - external_reference.instance_unknown
         - external_reference.instance_inactive

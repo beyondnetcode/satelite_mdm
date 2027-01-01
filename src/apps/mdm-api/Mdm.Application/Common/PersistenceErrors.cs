@@ -48,6 +48,7 @@ internal static class PersistenceErrors
         [DuplicateKeyConflictException.LocationCode] = LocationErrors.CodeNotUnique,
         [DuplicateKeyConflictException.LocationIdentifier] = LocationErrors.IdentifierDuplicate,
         [DuplicateKeyConflictException.ExternalSystemCode] = ExternalSystemErrors.CodeDuplicate,
+        [DuplicateKeyConflictException.ExternalReferenceKey] = ExternalReferenceErrors.KeyDuplicate,
         [DuplicateKeyConflictException.CurrencyCode] = CurrencyErrors.CodeNotUnique,
         [DuplicateKeyConflictException.CurrencyNumericCode] = CurrencyErrors.NumericCodeNotUnique,
         [DuplicateKeyConflictException.UnitOfMeasureCode] = UnitOfMeasureErrors.CodeNotUnique,
