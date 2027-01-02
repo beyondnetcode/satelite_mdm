@@ -2453,7 +2453,8 @@ components:
           type: array
           description: |
             0.22.0. Quienes, aparte de createdBy, cambiaron el borrador, sin repetir y en orden: tampoco aprueban ni rechazan. Cuenta todo cambio del
-            servicio, de sus usos, de sus tratamientos y de sus asociaciones; no, solicitar, retirar o rechazar la activación.
+            servicio, de sus usos y de sus tratamientos; no, asociar una empresa o terminar su asociación, ni solicitar, retirar o
+            rechazar la activación.
           items: { $ref: '#/components/schemas/Actor' }
     Audit:
       type: object

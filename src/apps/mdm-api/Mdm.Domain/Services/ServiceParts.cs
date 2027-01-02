@@ -109,8 +109,12 @@ public static class ServiceEventTypes
     public const string AssignmentAdded = "ServiceUsageAssigned";
     public const string AssignmentEnded = "ServiceUsageAssignmentEnded";
 
-    /// <summary>Los que no cambian lo que se aprueba: el alta, que ya se sabe de quién es, y los pasos de la propia solicitud.</summary>
-    public static readonly IReadOnlyList<string> NotEdits = [Drafted, ActivationRequested, ActivationWithdrawn, ActivationRejected];
+    /// <summary>
+    /// Los que no cuentan como editar el borrador: el alta, que ya se sabe de quién es; los pasos de la propia solicitud, y las empresas asociadas, que
+    /// no forman parte de lo que se aprueba (D-129).
+    /// </summary>
+    public static readonly IReadOnlyList<string> NotEdits =
+        [Drafted, ActivationRequested, ActivationWithdrawn, ActivationRejected, AssignmentAdded, AssignmentEnded];
 
     public static bool IsEdit(string type) => !NotEdits.Contains(type);
 }

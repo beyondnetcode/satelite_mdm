@@ -273,6 +273,21 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       expect((await rosa.getService(id)).activatedBy).toBe(SERVICE_ACTORS.carmen);
     });
 
+    it('asociar una empresa en el borrador y terminar su asociación no impide aprobarlo (D-129)', async () => {
+      const store = new MdmMockStore();
+      const [rosa, carmen] = [gateway({ store, actor: SERVICE_ACTORS.rosa }), gateway({ store, actor: SERVICE_ACTORS.carmen })];
+      const company = [...store.parties.values()].find((party) => party.code === 'ORG');
+      if (company === undefined) throw new Error('ORG está en la semilla');
+      const id = SERVICE_IDS.stowageDraft;
+      const version = async () => (await rosa.getService(id)).version;
+      const request = { partyId: company.id, businessUnitCode: 'DEPOT', validFrom: null, validTo: null };
+      const assignment = await carmen.addServiceUsageAssignment(id, 'SALE', request, await version());
+      await rosa.requestServiceActivation(id, { comment: null }, await version());
+      await carmen.endServiceUsageAssignment({ serviceId: id, usageKind: 'SALE', assignmentId: assignment.id }, { validTo: null, reason: null }, await version());
+      expect((await rosa.getService(id)).activationRequest?.editedBy).toEqual([]);
+      await carmen.approveServiceActivation(id, { comment: null }, await version());
+    });
+
     it('un tratamiento vencido no activa aunque valiera el día de inicio; en uno futuro cuenta su inicio (G-790)', async () => {
       const api = gateway({ actor: SERVICE_ACTORS.rosa });
       const tax = { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null };
