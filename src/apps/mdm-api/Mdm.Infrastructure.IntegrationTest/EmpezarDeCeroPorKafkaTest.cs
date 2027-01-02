@@ -62,7 +62,8 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
         using var producer = new ProducerBuilder<string, string>(new ProducerConfig { BootstrapServers = _kafka!.GetBootstrapAddress() }).Build();
         try
         {
-            foreach (var service in background)
+            // Quien borra, al final: así se ve qué hace el consumidor por su cuenta.
+            foreach (var service in background.Where(s => s is not TenantErasureWorker))
             {
                 await service.StartAsync(Ct);
             }
@@ -79,9 +80,15 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
             var laterService = await AsociacionesDeServiciosTest.ServiceAsync(Fixture, _tenant, "SB" + Unique);
 
             await UntilAppliedAsync(await PublishAsync(producer, (_tenant, 2, reset)));
+
+            // El mensaje ya está confirmado y no falta nada: el consumidor solo apuntó el borrado.
+            await using var context = Fixture.CreateContext(_tenant);
+            (await context.TenantErasures.AsNoTracking().SingleAsync(e => e.TenantId == _tenant, Ct)).CreatedUntil.Should().Be(reset);
+            (await context.Parties.CountAsync(Ct), await context.Locations.CountAsync(Ct), await context.Services.CountAsync(Ct)).Should().Be((2, 2, 2));
+
+            await background.OfType<TenantErasureWorker>().Single().StartAsync(Ct);
             await UntilErasedAsync();
 
-            await using var context = Fixture.CreateContext(_tenant);
             (await context.Parties.Select(p => p.Id).ToListAsync(Ct)).Should().Equal(later.Party);
             (await context.Locations.Select(l => l.Id).ToListAsync(Ct)).Should().Equal(later.Location);
             (await context.Services.Select(s => s.Id).ToListAsync(Ct)).Should().Equal(laterService);
