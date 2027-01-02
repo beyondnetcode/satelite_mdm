@@ -9,6 +9,7 @@ using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Messaging;
 using Mdm.Infrastructure.Persistence;
 using Mdm.Infrastructure.Persistence.Records;
+using Mdm.Infrastructure.TenantErasures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,8 +19,8 @@ using Testcontainers.Kafka;
 namespace Mdm.Infrastructure.IntegrationTest;
 
 /// <summary>
-/// Empezar de cero (D-072), de punta a punta: SSM publica <c>dataResetAt</c> en un Kafka real y el consumidor que arranca <c>mdm-api</c> borra
-/// lo anterior y conserva lo nuevo. Las fechas de creación son las que pone el alta, no unas forzadas. Los casos de qué se borra están en
+/// Empezar de cero (D-072, D-127), de punta a punta: SSM publica <c>dataResetAt</c> en un Kafka real, el consumidor que arranca <c>mdm-api</c> apunta
+/// el borrado, el proceso de fondo borra lo anterior y conserva lo nuevo, y las bajas salen por Kafka. Las fechas de creación son las que pone el alta, no unas forzadas. Los casos de qué se borra están en
 /// <see cref="BorradoDeDatosDelTenantTest"/>.
 /// </summary>
 [Collection(MsSqlCollection.Name)]
@@ -28,6 +29,7 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
     private const string Topic = "ssm.tenant.state";
     private const string Group = "mdm.tenant-projection";
     private const string DeadLetters = "dlq." + Group;
+    private static readonly string[] Topics = [Topic, DeadLetters, "mdm.place.state", "mdm.location.state", "mdm.service.state"];
     private static readonly TopicPartition Partition = new(Topic, 0);
 
     private readonly Guid _tenant = Guid.NewGuid();
@@ -55,27 +57,39 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
         RequireSqlServer();
         await RequireKafkaAsync();
         await using var provider = Services();
-        var consumer = provider.GetServices<IHostedService>().OfType<TenantProjectionConsumer<MdmDbContext>>().Single();
+        var background = provider.GetServices<IHostedService>().Where(s => s is TenantProjectionConsumer<MdmDbContext> or TenantErasureWorker or OutboxDispatcher).ToList();
+        background.Should().HaveCount(3);
         using var producer = new ProducerBuilder<string, string>(new ProducerConfig { BootstrapServers = _kafka!.GetBootstrapAddress() }).Build();
-        await consumer.StartAsync(Ct);
         try
         {
+            foreach (var service in background)
+            {
+                await service.StartAsync(Ct);
+            }
+
             await PublishAsync(producer, (_other, 1, null));
             await UntilAppliedAsync(await PublishAsync(producer, (_tenant, 1, null)));
             var old = await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "A" + Unique);
+            var oldService = await AsociacionesDeServiciosTest.ServiceAsync(Fixture, _tenant, "SA" + Unique);
             var others = await LugaresDeLlenadoTest.SeedAsync(Fixture, _other, "A" + Unique);
             var reset = await LastCreationAsync();
             await Task.Delay(20, Ct);
             var later = await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "B" + Unique);
 
+            var laterService = await AsociacionesDeServiciosTest.ServiceAsync(Fixture, _tenant, "SB" + Unique);
+
             await UntilAppliedAsync(await PublishAsync(producer, (_tenant, 2, reset)));
+            await UntilErasedAsync();
 
             await using var context = Fixture.CreateContext(_tenant);
             (await context.Parties.Select(p => p.Id).ToListAsync(Ct)).Should().Equal(later.Party);
             (await context.Locations.Select(l => l.Id).ToListAsync(Ct)).Should().Equal(later.Location);
+            (await context.Services.Select(s => s.Id).ToListAsync(Ct)).Should().Equal(laterService);
             (await context.FillingSites.Select(s => s.LocationId).ToListAsync(Ct)).Should().Equal(later.Location);
             (await context.OutboxMessages.IgnoreQueryFilters().Where(m => m.Key == old.Location.ToString()).ToListAsync(Ct))
                 .Should().ContainSingle().Which.Should().Match<OutboxMessageRecord>(m => m.Type == StateEvents.LocationRemovedType && m.Payload == null);
+            RemovalIsPublished("mdm.location.state", old.Location).Should().BeTrue();
+            RemovalIsPublished("mdm.service.state", oldService).Should().BeTrue();
             var projection = (await new TenantDirectory<MdmDbContext>(context).FindAsync(_tenant))!;
             projection.DataResetAt.Should().Be(reset);
             projection.IsOperative.Should().BeTrue();
@@ -86,24 +100,40 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
         }
         finally
         {
-            await consumer.StopAsync(CancellationToken.None);
+            foreach (var service in background)
+            {
+                await service.StopAsync(CancellationToken.None);
+            }
         }
     }
 
+    /// <summary>
+    /// Docker publica el puerto en todas las interfaces aunque otro programa ya escuche ese mismo en 127.0.0.1, y entonces responde el otro. Si el
+    /// broker no contesta pronto, se cambia de contenedor, y con él de puerto. Ya se sabe que hay Docker: si no sale a la tercera, es un fallo.
+    /// </summary>
     private async Task RequireKafkaAsync()
     {
-        try
+        Exception? failure = null;
+        for (var attempt = 1; attempt <= 3; attempt++)
         {
             _kafka = new KafkaBuilder("apache/kafka:4.1.1").Build();
-            await _kafka.StartAsync(Ct);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            Assert.Skip($"Docker/Kafka no disponible: {ex.GetType().Name}: {ex.Message.Split('\n', 2)[0]}");
+            try
+            {
+                await _kafka.StartAsync(Ct);
+                using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = _kafka.GetBootstrapAddress() }).Build();
+                admin.GetMetadata(TimeSpan.FromSeconds(10)).Brokers.Should().NotBeEmpty();
+                await admin.CreateTopicsAsync(Topics.Select(t => new TopicSpecification { Name = t, NumPartitions = 1, ReplicationFactor = 1 }));
+                return;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                failure = ex;
+                await _kafka.DisposeAsync();
+                _kafka = null;
+            }
         }
 
-        using var admin = new AdminClientBuilder(new AdminClientConfig { BootstrapServers = _kafka.GetBootstrapAddress() }).Build();
-        await admin.CreateTopicsAsync(new[] { Topic, DeadLetters }.Select(t => new TopicSpecification { Name = t, NumPartitions = 1, ReplicationFactor = 1 }));
+        Assert.Fail($"Kafka no respondió en tres intentos: {failure!.GetType().Name}: {failure.Message.Split('\n', 2)[0]}");
     }
 
     /// <summary>El registro de <c>mdm-api</c>, con la misma configuración que lleva al desplegar.</summary>
@@ -114,6 +144,7 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
             ["ConnectionStrings:Mdm"] = Fixture.ConnectionString,
             ["TenantProjection:SystemCode"] = "MDM",
             ["TenantProjection:BootstrapServers"] = _kafka!.GetBootstrapAddress(),
+            ["Messaging:Kafka:BootstrapServers"] = _kafka.GetBootstrapAddress(),
         }).Build();
         return new ServiceCollection().AddLogging().AddInfrastructure(configuration).AddScoped<ITenantContext, NoTenantContext>().BuildServiceProvider();
     }
@@ -160,12 +191,47 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
         }
     }
 
+    /// <summary>El mensaje solo apunta el borrado: lo hace después el proceso de fondo, que al terminar quita la fila.</summary>
+    private async Task UntilErasedAsync()
+    {
+        await using var context = Fixture.CreateContext(Guid.Empty);
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(60);
+        while (await context.TenantErasures.AnyAsync(e => e.TenantId == _tenant, Ct))
+        {
+            DateTimeOffset.UtcNow.Should().BeBefore(deadline, "el borrado debe terminar");
+            await Task.Delay(100, Ct);
+        }
+    }
+
+    /// <summary>¿Llega a Kafka un registro de esa clave sin cuerpo?</summary>
+    private bool RemovalIsPublished(string topic, Guid key)
+    {
+        var config = new ConsumerConfig { BootstrapServers = _kafka!.GetBootstrapAddress(), GroupId = "bajas", AutoOffsetReset = AutoOffsetReset.Earliest, EnableAutoCommit = false };
+        using var reader = new ConsumerBuilder<string, byte[]?>(config).Build();
+        reader.Assign(new TopicPartitionOffset(topic, 0, Offset.Beginning));
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(60);
+        while (DateTimeOffset.UtcNow < deadline)
+        {
+            if (reader.Consume(TimeSpan.FromSeconds(1)) is { } record && record.Message.Key == key.ToString() && record.Message.Value is null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>La última alta del tenant: lo creado hasta ese instante es lo anterior.</summary>
     private async Task<DateTimeOffset> LastCreationAsync()
     {
         await using var context = Fixture.CreateContext(_tenant);
-        var (party, location) = (await context.Parties.MaxAsync(p => p.CreatedAt, Ct), await context.Locations.MaxAsync(l => l.CreatedAt, Ct));
-        return party > location ? party : location;
+        DateTimeOffset[] created =
+        [
+            await context.Parties.MaxAsync(p => p.CreatedAt, Ct),
+            await context.Locations.MaxAsync(l => l.CreatedAt, Ct),
+            await context.Services.MaxAsync(s => s.CreatedAt, Ct),
+        ];
+        return created.Max();
     }
 
     private long DeadLetterCount()
