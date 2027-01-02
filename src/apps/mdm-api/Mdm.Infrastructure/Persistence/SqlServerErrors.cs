@@ -86,6 +86,9 @@ internal static partial class SqlServerErrors
     /// <summary>¿Se cedió ante otra transacción o se agotó el tiempo? Con menos filas puede salir bien.</summary>
     public static bool IsContention(Exception exception) => NumberOf(exception) is DeadlockVictim or LockTimeout or CommandTimeout;
 
+    /// <summary>¿Lo eligió SQL Server para deshacer un abrazo mortal? No quedó nada hecho: se puede repetir tal cual.</summary>
+    public static bool IsDeadlock(Exception exception) => NumberOf(exception) == DeadlockVictim;
+
     private static int? NumberOf(Exception exception) => (exception as SqlException ?? exception.InnerException as SqlException)?.Number;
 
     [GeneratedRegex("'((?:UX|UQ|PK)_[^']+)'")]
