@@ -114,11 +114,34 @@ describe('P-GEO-01 Explorador geográfico', () => {
     expect(screen.getByText('División Central › Fiyi')).toBeInTheDocument();
   });
 
-  it('permite al analista registrar países para mantener el árbol manualmente', async () => {
-    renderMdm({ path: '/mdm/geography', role: 'ANALISTA_DATOS_MAESTROS' });
+  it.each(['RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'] as const)('%s registra países', async (role) => {
+    renderMdm({ path: '/mdm/geography', role });
     await screen.findByRole('heading', { level: 1, name: 'Geografía' });
     expect(screen.getByRole('button', { name: 'Nuevo país' })).toBeInTheDocument();
+  });
+
+  // Registrar lugares lo prueban, con la analista, los casos de abajo.
+  it('al analista no le ofrece crear países, niveles, esquemas ni fuentes, y sí registrar lugares (D-116)', async () => {
+    const open = async (path: string, title: string) => {
+      const view = renderMdm({ path, role: 'ANALISTA_DATOS_MAESTROS' });
+      await screen.findByRole('heading', { level: 1, name: title });
+      return view;
+    };
+    const geography = await open('/mdm/geography', 'Geografía');
     expect(screen.getByRole('button', { name: 'Nuevo lugar' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nuevo país' })).not.toBeInTheDocument();
+    geography.unmount();
+    const country = await open('/mdm/geography/countries/PE', 'Perú');
+    await screen.findByText('Se usa código postal: 5 dígitos.');
+    expect(screen.queryByRole('button', { name: 'Cambiar escalera territorial' })).not.toBeInTheDocument();
+    country.unmount();
+    const schemes = await open('/mdm/geography/code-schemes', 'Esquemas de código');
+    await screen.findByText(/^\d+ esquemas?$/);
+    expect(screen.queryByRole('button', { name: 'Nuevo esquema' })).not.toBeInTheDocument();
+    schemes.unmount();
+    await open('/mdm/geography/sources', 'Fuentes y licencias');
+    await screen.findByText(/^\d+ fuentes?$/);
+    expect(screen.queryByRole('button', { name: 'Nueva fuente' })).not.toBeInTheDocument();
   });
 
   it('registra una localidad manual debajo de una división sin crear un UBIGEO', async () => {

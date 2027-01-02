@@ -17,7 +17,7 @@ afterAll(() => {
 });
 
 async function openCatalog(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/geography/code-schemes' });
+  const rendered = renderMdm({ role: 'RESPONSABLE_MDM', ...options, path: '/mdm/geography/code-schemes' });
   await screen.findByRole('heading', { level: 1, name: 'Esquemas de código' });
   await screen.findByText(/^\d+ esquemas?$/);
   return rendered;

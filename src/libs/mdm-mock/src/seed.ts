@@ -1,5 +1,6 @@
 import type { PartyStatus, RoleStatus } from '@mdm/contracts';
 import { derivedTexts, type AddressRecord } from './address-places.ts';
+import { seedDate, type SeedDate } from './seed-dates.ts';
 import { DEMO_LOCATIONS } from './seed-locations.ts';
 import { mockUuid, type EstablishmentRecord, type ExternalReferenceRecord, type PartyRecord, type RelationshipRecord, type SeedData } from './store.ts';
 import { createGeoSeed } from './geo-seed.ts';
@@ -297,8 +298,8 @@ function externalReferences(): ExternalReferenceRecord[] {
 }
 
 /*
- * ORGANIZACIONES DE EJEMPLO AMPLIADAS: un caso de cada cosa que la ficha sabe mostrar. Las fechas se eligen para que el
- * estado no cambie entre el reloj fijo de las pruebas (2026-10-24) y el de hoy: pasado ≤ 2026-09-30, futuro ≥ 2026-12-01.
+ * ORGANIZACIONES DE EJEMPLO AMPLIADAS: un caso de cada cosa que la ficha sabe mostrar. Lo pasado lleva fecha fija (≤ 2026-09-30)
+ * y lo programado se cuenta desde hoy (`seed-dates.ts`, G-799); quedan fijas las fechas del 2026-12-01, que ya pasaron.
  * Nombres y direcciones inventados; los ubigeos son los códigos del INEI; RUC, RUT y RUC de Ecuador, con su dígito
  * verificador. No tocan a ORG, ACME ni a las demás de arriba, de las que dependen las pruebas.
  */
@@ -313,7 +314,7 @@ interface IdentifierSpec {
 
 interface RoleSpec {
   readonly type: string;
-  readonly from: string;
+  readonly from: SeedDate;
   readonly to?: string;
   readonly status?: RoleStatus;
 }
@@ -403,7 +404,7 @@ const EXAMPLE_PARTIES: readonly ExampleParty[] = [
     roles: [
       { type: 'CUSTOMER', from: '2024-03-01' },
       { type: 'IMPORTER', from: '2024-03-01' },
-      { type: 'EXPORTER', from: '2027-01-01' },
+      { type: 'EXPORTER', from: { startsInMonths: 1 } },
       { type: 'CONSIGNEE', from: '2024-03-01', to: '2025-12-31' },
       { type: 'SUPPLIER', from: '2024-03-01', to: '2025-03-31', status: 'Terminated' },
       { type: 'NOTIFY_PARTY', from: '2024-06-01', status: 'Suspended' },
@@ -447,7 +448,7 @@ const EXAMPLE_PARTIES: readonly ExampleParty[] = [
     identifiers: [{ scheme: RUC, value: '20482133674', primary: true, from: '2024-03-01' }],
     roles: [
       { type: 'CARRIER', from: '2024-03-01' },
-      { type: 'CUSTOMER', from: '2027-03-01' },
+      { type: 'CUSTOMER', from: { startsInMonths: 3 } },
     ],
     establishments: [{ code: 'ATE', kind: 'HEAD_OFFICE', name: 'Patio de flota Ate', tax: '0000', principal: true, address: pe('Carretera Central km 0', ['150103', 'Lima', 'Lima', 'Ate']) }],
   },
@@ -557,7 +558,7 @@ const EXAMPLE_PARTIES: readonly ExampleParty[] = [
     identifiers: [{ scheme: RUC, value: '20491378523', primary: true, from: '2024-01-01' }],
     roles: [
       { type: 'CUSTOMS_BROKER', from: '2024-01-01', to: '2025-12-31' },
-      { type: 'CUSTOMS_BROKER', from: '2027-01-01' },
+      { type: 'CUSTOMS_BROKER', from: { startsInMonths: 1 } },
     ],
   },
   // Agentes de carga internacional.
@@ -970,7 +971,7 @@ function exampleRecord(example: ExampleParty, index: number): PartyRecord {
       roleId: mockUuid('d0000000', sequence * 10 + position),
       roleTypeCode: role.type,
       status: role.status ?? 'Active',
-      validFrom: role.from,
+      validFrom: seedDate(role.from),
       validTo: role.to ?? null,
     })),
     establishments: (example.establishments ?? []).map((item, position) => establishmentRecord(item, mockUuid('e0000000', sequence * 10 + position), example.updatedBy ?? MDM_OWNER)),
@@ -985,7 +986,7 @@ interface RelationshipSpec {
   readonly from: string;
   readonly to: string;
   readonly kind: 'PARENT_OF' | 'GROUP_MEMBER_OF' | 'AGENT_OF';
-  readonly validFrom: string;
+  readonly validFrom: SeedDate;
   readonly validTo?: string;
   /** Instante del término: la relación queda `Ended` con su versión 2. */
   readonly endedAt?: string;
@@ -1010,7 +1011,7 @@ const EXAMPLE_RELATIONSHIPS: readonly RelationshipSpec[] = [
   { from: 'CONTENEDORES-ANDES', to: 'REFRIGERADOS-PAITA', kind: 'AGENT_OF', validFrom: '2024-03-01', validTo: '2025-08-31', endedAt: '2025-08-31T22:00:00.000+00:00' },
   { from: 'ADUANAS-LOS-ANDES', to: 'CORPORACION-PACIFICO-SUR', kind: 'AGENT_OF', validFrom: '2025-06-01' },
   { from: 'ADUANAS-SUR-ANDINO', to: 'CORPORACION-PACIFICO-SUR', kind: 'AGENT_OF', validFrom: '2024-03-01', validTo: '2025-05-31', endedAt: '2025-05-31T20:00:00.000+00:00' },
-  { from: 'ADUANAS-PUERTO-PAITA', to: 'REFRIGERADOS-COSTA-NORTE', kind: 'AGENT_OF', validFrom: '2027-01-01' },
+  { from: 'ADUANAS-PUERTO-PAITA', to: 'REFRIGERADOS-COSTA-NORTE', kind: 'AGENT_OF', validFrom: { startsInMonths: 1 } },
   { from: 'CARGA-GLOBAL-LIMA', to: 'AGRICOLA-ACONCAGUA', kind: 'AGENT_OF', validFrom: '2026-09-28' },
   { from: 'CARGA-GLOBAL-LIMA', to: 'EXPORTADORA-GUAYAS', kind: 'AGENT_OF', validFrom: '2024-03-01', validTo: '2026-03-31' },
   { from: 'AGENCIAMIENTO-CALLAO', to: 'LINEA-MARITIMA-ANDINA', kind: 'AGENT_OF', validFrom: '2023-01-01', validTo: '2023-12-31', endedAt: '2023-12-31T20:00:00.000+00:00' },
@@ -1074,11 +1075,11 @@ function exampleRelationships(parties: readonly PartyRecord[], specs: readonly R
     fromPartyId: partyNamed(parties, spec.from).id,
     toPartyId: partyNamed(parties, spec.to).id,
     kindCode: spec.kind,
-    validFrom: spec.validFrom,
+    validFrom: seedDate(spec.validFrom),
     validTo: spec.validTo ?? null,
     status: spec.endedAt === undefined ? 'Active' : 'Ended',
     version: spec.endedAt === undefined ? 1 : 2,
-    createdAt: relationshipCreatedAt(spec.validFrom),
+    createdAt: relationshipCreatedAt(seedDate(spec.validFrom)),
     createdBy: SEED_ACTOR,
     updatedAt: spec.endedAt ?? null,
     updatedBy: spec.endedAt === undefined ? null : MDM_OWNER,
