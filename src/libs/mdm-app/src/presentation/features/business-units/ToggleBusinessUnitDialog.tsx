@@ -22,8 +22,9 @@ export function ToggleBusinessUnitDialog({ unit, action, cache, onClose }: Props
   const gateway = useMdmGateway();
   const { role, can } = useMdmSession();
   const deactivating = action === 'deactivate';
+  const canCount = can('party.read');
   // BU-UC-01: desactivar dice cuántas empresas la tienen vigente (BU-06 con la unidad, ADR-0283: el filtro es la unidad), a quien ve
-  // organizaciones (D-133).
+  // organizaciones; a los demás les dice que no pueden verlo (D-133).
   const current = useQuery({
     ...mdmQueries.businessUnitAssignments(gateway, role, {
       partyId: null,
@@ -36,7 +37,7 @@ export function ToggleBusinessUnitDialog({ unit, action, cache, onClose }: Props
       limit: 200,
       cursor: null,
     }),
-    enabled: deactivating && can('party.read'),
+    enabled: deactivating && canCount,
   });
 
   return (
@@ -55,6 +56,7 @@ export function ToggleBusinessUnitDialog({ unit, action, cache, onClose }: Props
       onClose={onClose}
     >
       {deactivating && current.data !== undefined && <p role="status">{T.deactivateCount(new Set(current.data.items.map((item) => item.partyId)).size)}</p>}
+      {deactivating && !canCount && <p role="status">{T.deactivateCountHidden}</p>}
     </ToggleStatusDialog>
   );
 }

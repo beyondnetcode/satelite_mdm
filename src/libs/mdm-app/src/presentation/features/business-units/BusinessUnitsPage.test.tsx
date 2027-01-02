@@ -115,7 +115,8 @@ describe('P-MDM-10 Unidades de negocio', () => {
     await user.click(await screen.findByRole('button', { name: 'Más acciones de la unidad de negocio Depósito (propuesta)' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar', 'Desactivar']);
     await user.click(screen.getByRole('menuitem', { name: 'Desactivar' }));
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('No puedes ver cuántas empresas la tienen: hace falta permiso para ver organizaciones.')).toHaveAttribute('role', 'status');
     expect(search).not.toHaveBeenCalled();
   });
 
