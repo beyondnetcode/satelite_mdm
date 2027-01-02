@@ -20,6 +20,7 @@ import {
   similarQueryOf,
   toLocationInput,
   toRegisterLocationRequest,
+  typeCoordinate,
   validateLocationDraft,
   type LocationDraft,
   type LocationField,
@@ -85,7 +86,7 @@ interface PartProps {
 }
 
 function DraftText({ form, busy, field, label, help, required = false, max }: PartProps & { readonly field: TextKey; readonly label: string; readonly help?: string; readonly required?: boolean; readonly max: number }) {
-  const coordinate = field === 'latitude' || field === 'longitude';
+  const coordinate = field === 'latitude' || field === 'longitude' ? field : null;
   return (
     <TextField
       fieldId={form.id(field)}
@@ -97,8 +98,8 @@ function DraftText({ form, busy, field, label, help, required = false, max }: Pa
       readOnly={busy}
       help={help}
       error={form.errors[field]}
-      {...(coordinate ? { inputMode: 'decimal' as const } : {})}
-      onChange={(event) => form.change({ [field]: event.target.value }, field)}
+      {...(coordinate !== null ? { inputMode: 'decimal' as const } : {})}
+      onChange={(event) => form.change(coordinate === null ? { [field]: event.target.value } : typeCoordinate(form.draft, coordinate, event.target.value), field)}
       onBlur={() => form.blur(field)}
     />
   );
@@ -157,6 +158,11 @@ function PointFields({ form, busy }: PartProps) {
           // Las coordenadas propuestas son válidas: lo que se decía de las anteriores ya no aplica.
           form.setErrors(Object.fromEntries(Object.entries(form.errors).filter(([field]) => field !== 'latitude' && field !== 'longitude')));
           form.change(patch, null);
+        }}
+        onKeepManual={(patch) => {
+          form.change(patch, null);
+          // El botón desaparece: el foco va al punto que se conserva.
+          document.getElementById(form.id('latitude'))?.focus();
         }}
         onMissingAddress={() => form.setErrors({ ...form.errors, line1: locationFieldMessage('line1', { kind: 'required' }) })}
       />

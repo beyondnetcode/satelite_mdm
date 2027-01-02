@@ -345,6 +345,42 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await axeViolations(page)).toEqual([]);
     });
 
+    test('P-MDM-03 con la empresa de un rol elegida con el teclado y un solape sin violaciones (G-736)', async ({ page }) => {
+      await page.goto('/mdm/business-partners/new');
+      await page.getByRole('button', { name: 'Agregar un rol' }).click();
+      await page.getByRole('group', { name: 'Rol 1' }).getByRole('combobox', { name: 'Tipo de rol (obligatorio)' }).selectOption({ label: 'Cliente' });
+      await page.getByRole('button', { name: 'Agregar otro rol' }).click();
+      const second = page.getByRole('group', { name: 'Rol 2' });
+      const type = second.getByRole('combobox', { name: 'Tipo de rol (obligatorio)' });
+      await expect(type).toBeFocused();
+      await type.selectOption({ label: 'Cliente' });
+      const company = second.getByRole('combobox', { name: 'Para qué empresa del grupo' });
+      await expect(company).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(company).toBeFocused();
+      await company.selectOption({ index: 1 });
+      await page.getByRole('button', { name: 'Registrar' }).click();
+      await expect(page.getByRole('link', { name: /Se cruza con el rol Cliente/ })).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
+    test('«Editar» un sitio con el punto de otra dirección: se conserva como manual con el teclado, sin violaciones (G-793)', async ({ page }) => {
+      await page.goto('/mdm/sites?q=ALM-LURIN');
+      await page.getByRole('button', { name: 'Más acciones de ALM-LURIN' }).click();
+      await page.getByRole('menuitem', { name: 'Editar' }).click();
+      const sheet = page.getByRole('dialog', { name: 'Editar ALM-LURIN' });
+      await sheet.getByRole('button', { name: 'Proponer punto desde la dirección' }).click();
+      await sheet.getByRole('button', { name: /^Usar / }).first().click();
+      await sheet.getByRole('textbox', { name: 'Dirección', exact: true }).fill('Antigua Panamericana Sur km 41');
+      const keep = sheet.getByRole('button', { name: 'Conservar como manual' });
+      await expect(keep).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+      await keep.press('Enter');
+      await expect(sheet.getByRole('textbox', { name: 'Latitud' })).toBeFocused();
+      await expect(sheet.getByText(/El punto se guardará como manual/)).toBeVisible();
+      expect(await axeViolations(page)).toEqual([]);
+    });
+
     test('P-GEO-14 con «Nuevo esquema» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
       await page.goto('/mdm/geography/code-schemes');
       await expect(page.getByRole('link', { name: 'UBIGEO-INEI' })).toBeVisible();

@@ -83,6 +83,43 @@ describe('Sitios (API-MDM-007)', () => {
     expect(await within(await screen.findByRole('dialog', { name: 'Sitio ALM-LURIN' })).findByText(/Puntos inventados por el simulador/)).toBeInTheDocument();
   });
 
+  it('si la dirección cambia, el punto se conserva como manual con el teclado, y el foco pasa a las coordenadas (G-793)', async () => {
+    const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
+    await chooseAction(user, 'ALM-LURIN', 'Editar');
+    const sheet = await screen.findByRole('dialog', { name: 'Editar ALM-LURIN' });
+    const line1 = await within(sheet).findByRole('textbox', { name: 'Dirección' });
+    await user.click(within(sheet).getByRole('button', { name: 'Proponer punto desde la dirección' }));
+    const [first] = await within(sheet).findAllByRole('button', { name: /^Usar / });
+    if (first === undefined) throw new Error('Falta la propuesta');
+    await user.click(first);
+    expect(within(sheet).queryByRole('button', { name: 'Conservar como manual' })).not.toBeInTheDocument();
+    await user.type(line1, '1');
+    within(sheet).getByRole('button', { name: 'Conservar como manual' }).focus();
+    await user.keyboard('{Enter}');
+    expect(within(sheet).getByRole('textbox', { name: 'Latitud' })).toHaveFocus();
+    expect(within(sheet).getByText(/El punto se guardará como manual/)).toBeInTheDocument();
+    expect(within(sheet).queryByText(/La dirección cambió después/)).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(siteOf(store, 'ALM-LURIN')?.point).toMatchObject({ latitude: -12.0476, source: 'Manual', sourceCode: null }));
+  });
+
+  it('un punto geocodificado ya guardado se conserva al volver a escribir sus coordenadas (G-793)', async () => {
+    const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
+    const site = siteOf(store, 'ALM-LURIN');
+    if (site === undefined) throw new Error('Falta ALM-LURIN');
+    const license = { sourceCode: 'SIMULADOR', authority: 'Simulador de MDM', name: 'Ejemplo', url: null, attributionText: null };
+    site.point = { latitude: -12.27, longitude: -76.87, elevationMeters: null, precision: 'Address', source: 'Geocoded', sourceCode: 'SIMULADOR', license, capturedAt: '2026-06-01T00:00:00Z' };
+    await chooseAction(user, 'ALM-LURIN', 'Editar');
+    const sheet = await screen.findByRole('dialog', { name: 'Editar ALM-LURIN' });
+    await user.type(await within(sheet).findByRole('textbox', { name: 'Dirección' }), '1');
+    const latitude = within(sheet).getByRole('textbox', { name: 'Latitud' });
+    await user.clear(latitude);
+    await user.type(latitude, '-12.27');
+    expect(within(sheet).queryByText(/La dirección cambió después/)).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(siteOf(store, 'ALM-LURIN')?.point).toMatchObject({ latitude: -12.27, longitude: -76.87, source: 'Manual' }));
+  });
+
   it('sin geocodificador, lo dice y el punto se escribe a mano', async () => {
     const problem = { status: 503, code: 'geocoding.not_configured', title: '', detail: null, instance: 'x', errors: {} } as const;
     const { user } = renderMdm({

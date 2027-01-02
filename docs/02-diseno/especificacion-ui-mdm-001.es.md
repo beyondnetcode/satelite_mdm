@@ -3,7 +3,7 @@
 <p align="right">
   <img src="https://img.shields.io/badge/ORG%20S.A.-Operador_Log%C3%ADstico_Aduanero-0f3e67?style=for-the-badge&logoColor=white" alt="Organización S.A.">
   <img src="https://img.shields.io/badge/Estado-Borrador-825500?style=flat-square" alt="Estado">
-  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.11-042139?style=flat-square" alt="Versión">
+  <img src="https://img.shields.io/badge/Versi%C3%B3n-0.2.12-042139?style=flat-square" alt="Versión">
 </p>
 
 > **Código:** `UI-MDM-001`
@@ -217,8 +217,8 @@ flowchart TD
 | Apoyo inicial | Párrafo `body-medium` con enlace `primary` «Buscar» | Sobre el formulario |
 | Resumen de errores | `ErrorSummary` de `ui-suite` (`patterns/ErrorSummary.tsx`), con lista de enlaces a los campos | Al inicio; recibe el foco al enviar con errores (`attempt`) |
 | Grupos | `fieldset` + `legend` `title-medium` | «Datos», «Identificador primario», «Roles iniciales (opcional)» y, solo sin `mdm-api` detrás, «Ubicación»; `gap-6` entre grupos |
-| Campos | `TextField` (código, razón social, nombre comercial, valor), `SelectField` (país, esquema, tipo de rol), `DateField` (vigente desde, desde, hasta) | Delineados de 56 dp, `radius-xs`, etiqueta persistente, texto de apoyo o error `body-small` con icono `error`. Obligatorio en la etiqueta («(obligatorio)»); `DateField` con selector acoplado desde `medium` y modal en `compact` |
-| Filas de roles iniciales | Composición: tipo + desde + hasta + `IconButton` `close` «Quitar el rol {tipo}» | Botón de texto `add` «Agregar otro rol» |
+| Campos | `TextField` (código, razón social, nombre comercial, valor), `SelectField` (país, esquema, tipo de rol, empresa del rol), `DateField` (vigente desde, desde, hasta) | Delineados de 56 dp, `radius-xs`, etiqueta persistente, texto de apoyo o error `body-small` con icono `error`. Obligatorio en la etiqueta («(obligatorio)»); `DateField` con selector acoplado desde `medium` y modal en `compact` |
+| Filas de roles iniciales | Composición: tipo + empresa del grupo + desde + hasta + `IconButton` `close` «Quitar el rol {tipo}» | La empresa es un `SelectField` con «Todas las empresas» por omisión; no aparece si el tenant tiene una sola ni con el tipo «Empresa del grupo» ([D-074](../../DECISIONS.md#decisiones-locales)). Botón de texto `add` «Agregar otro rol» |
 | Duplicado `409` | `InlineNotice` `warning` sobre el grupo identificador, con la organización encontrada y dos botones de texto | «Abrir organización existente», «Corregir identificador» |
 | Acciones | Botón relleno «Registrar» (único de la vista) y botón de texto «Cancelar» | `compact`: barra inferior fija de 80 dp `surface-container` con «Registrar»; `expanded` o más: al final del formulario, alineados a la derecha |
 
@@ -490,6 +490,7 @@ Propuestos por la versión 0.1.0 en el rango G-580 a G-589. Su estado vigente es
 
 | Versión | Fecha | Autor | Cambio |
 | :--- | :--- | :--- | :--- |
+| 0.2.12 | 2027-01-01 | aarroyo, con Claude Code | §3.4: cada rol inicial del alta puede elegir su empresa del grupo ([D-074](../../DECISIONS.md#decisiones-locales), [G-736](../../GAPS.md)) |
 | 0.2.11 | 2026-12-31 | aarroyo, con Claude Code | §1 a §5 y §7 contrastados con `src/libs`, que manda sobre el texto: sin referencias a `ui-sil` ni a `sil-app`; P-MDM-01 sin lista-detalle ni FAB en el riel; P-MDM-02 sin la pestaña «Referencias externas»; P-MDM-04 sobre `CollectionView`; estados de la Party en masculino; contrastes de §2.6 recalculados; componentes de §5 con su nombre real. §6 no se midió ([G-587](../../GAPS.md)). Cierra [G-718](../../GAPS.md) ([D-113](../../DECISIONS.md#decisiones-locales)) |
 | 0.2.5 | 2026-12-22 | aarroyo, con Claude Code | §3.1: el grupo «Catálogos» suma «Monedas» (`receipt_long`, `/mdm/monedas`); la ficha del país suma su configuración regional; «Unidades de medida», la columna «Equivale a»; y «Conexiones» ofrece el socio de negocio con un rol por entidad ([D-067 y D-068](../../DECISIONS.md#decisiones-locales)). Las fechas con hora se ven según el navegador |
 | 0.2.10 | 2026-12-31 | aarroyo, con Claude Code | §4.1: el selector de fecha acoplado toma las medidas de M3 (360 dp de ancho, celdas de 48 dp con círculo de 40 dp) y se alinea al final del campo cuando no cabe; cierra [G-719](../../GAPS.md) |
