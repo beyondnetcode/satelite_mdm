@@ -116,6 +116,20 @@ describe('P-CEX-08 Resumen y aprobación (US-CEX-026)', () => {
     expect(await screen.findByText('El catálogo cambió después de calcular estas diferencias. Sube de nuevo el archivo para recalcularlas.')).toBeInTheDocument();
   });
 
+  it('un lote aplicado con errores dice cuántos fallaron y cómo reintentarlos', async () => {
+    const store = new MdmMockStore();
+    const batch = store.geoImports.get('9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d');
+    if (batch === undefined) throw new Error('Falta el lote de ejemplo');
+    batch.status = 'AppliedWithErrors';
+    for (const diff of batch.diffs) diff.applyStatus = 'Applied';
+    const [first] = batch.diffs;
+    if (first !== undefined) Object.assign(first, { applyStatus: 'Failed', applyError: 'El lugar cambió en MDM después de aprobar el lote.' });
+    renderMdm({ path: READY, role: OWNER, store });
+    expect(await screen.findByText('Importación aplicada con errores: 7 cambios aplicados, 1 fallido, 0 excluidos.')).toBeInTheDocument();
+    expect(screen.getByText(/sube otra vez el mismo archivo/)).toBeInTheDocument();
+    expect(await screen.findByText('El lugar cambió en MDM después de aprobar el lote.')).toBeInTheDocument();
+  });
+
   it('rechazar exige motivo y deja el lote «Rechazado»', async () => {
     const { user } = renderMdm({ path: READY, role: OWNER });
     await user.click(await screen.findByRole('button', { name: 'Rechazar' }));

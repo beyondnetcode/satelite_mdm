@@ -175,6 +175,7 @@ type DiffFieldsInput = Omit<ImportDiffRecord, 'id' | 'decision' | 'decidedBy' | 
  */
 export function computeDiffs(store: MdmMockStore, countryCode: string | null, nextId: () => string = () => store.newId()): ImportDiffRecord[] {
   const diffRecord = (_store: MdmMockStore, fields: DiffFieldsInput): ImportDiffRecord => ({ ...fields, id: nextId(), decision: null, decidedBy: null, applyStatus: 'Pending', applyError: null });
+  const isUnderInactive = (place: GeoPlaceRecord): boolean => place.status !== 'Active' && (store.geoPlaces.get(place.parentId ?? '')?.status ?? 'Active') !== 'Active';
   const current = portsByCode(store, countryCode);
   const published = new Set(UNECE_PUBLICATION.map((entry) => entry.unLocode));
   const diffs: ImportDiffRecord[] = [];
@@ -184,6 +185,12 @@ export function computeDiffs(store: MdmMockStore, countryCode: string | null, ne
     const lineNumber = index + 2;
     if (place === undefined) {
       diffs.push(diffRecord(store, { lineNumber, kind: 'Added', targetPlaceId: null, codeValue: entry.unLocode, before: null, after: { officialName: entry.name, countryCode: entry.unLocode.slice(0, 2), functions: [...entry.functions], uneceStatus: entry.uneceStatus, uneceStatusDate: '2025-06-30', origin: 'Unece', status: 'Active' }, requiresDecision: false, baselineVersion: null, entry }));
+      return;
+    }
+    if (isUnderInactive(place)) {
+      // Cargarlo lo reactivaría bajo un lugar desactivado: se anota y no se propone (G-797).
+      const error = diffRecord(store, { lineNumber, kind: 'Error', targetPlaceId: null, codeValue: entry.unLocode, before: null, after: null, requiresDecision: false, baselineVersion: null, entry: null });
+      diffs.push({ ...error, applyStatus: 'Skipped', applyError: INACTIVE_PARENT });
       return;
     }
     const { before, after } = changedFields(place, entry);
@@ -198,6 +205,9 @@ export function computeDiffs(store: MdmMockStore, countryCode: string | null, ne
   }
   return diffs;
 }
+
+/** Por qué no se reactiva un lugar que cuelga de otro desactivado: el texto del servidor. */
+const INACTIVE_PARENT = 'El país o la división de este lugar está desactivado en MDM.';
 
 /** El motivo que publica el lote `Failed` (0.6.2): el simulador solo falla por un archivo sin filas legibles. */
 const UNREADABLE_REASON = 'El archivo no tiene filas legibles con las columnas del CSV de UNECE.';
@@ -329,7 +339,7 @@ export function uploadImport(context: MockContext, request: UploadImportRequest)
   if (!context.store.sources.has(sourceCode)) unprocessable('geo.source.unknown');
   if (FORMAT_OF_SOURCE[sourceCode] !== metadata.format) unprocessable('geo.import.file_unsupported');
   const sha = fingerprint(`${file.name}:${String(file.size)}`);
-  // El servidor admite otra vez un archivo ya aplicado si puede cargar algo que dejó fuera (D-126). Aquí ninguna línea queda fuera y la web no acota por país: siempre se repite.
+  // El servidor admite otra vez un archivo ya aplicado si puede cargar algo que dejó fuera o que falló al aplicarse (D-126, D-131). Aquí ninguna diferencia falla al aplicarse, no se mira si un país o una división se reactivó y la web no acota por país: siempre se repite.
   if ([...context.store.geoImports.values()].some((batch) => batch.sourceCode === sourceCode && batch.fileSha256 === sha && batch.status !== 'Rejected')) conflict('geo.import.duplicate_file');
   const id = context.store.newId();
   context.store.geoImports.set(id, {
@@ -466,7 +476,7 @@ function applyToPlace(context: MockContext, batch: ImportBatchRecord, diff: Impo
 }
 
 function applyDiff(context: MockContext, batch: ImportBatchRecord, diff: ImportDiffRecord): void {
-  if (diff.decision === 'Exclude') {
+  if (diff.decision === 'Exclude' || diff.kind === 'Error') {
     diff.applyStatus = 'Skipped';
     return;
   }

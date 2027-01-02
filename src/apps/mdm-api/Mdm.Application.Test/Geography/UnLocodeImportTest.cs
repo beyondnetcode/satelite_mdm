@@ -129,6 +129,19 @@ public sealed class UnLocodeImportTest
     }
 
     [Fact]
+    public void Un_puerto_desactivado_bajo_una_division_desactivada_se_anota_y_no_sale_como_cambio()
+    {
+        const string Csv = ",PE,CLL,Callao,Callao,CAL,AI,1--4----,0401,,1203S 07709W,\n";
+        var closed = Known(Callao, isActive: false) with { IsParentActive = false };
+
+        var diff = Compare(Csv, [closed]).Should().ContainSingle().Subject;
+
+        diff.Should().Match<PlannedDiff>(d => d.Kind == DiffKind.Error && d.Code == "PECLL" && d.LineNumber == 1 && !d.RequiresDecision && d.Target == null);
+        diff.Error.Should().Contain("desactivado");
+        Compare(Csv, [closed with { IsParentActive = true }]).Should().ContainSingle().Which.Kind.Should().Be(DiffKind.Changed, "con la división activa se propone reactivarlo");
+    }
+
+    [Fact]
     public void Solo_se_propone_retirar_en_los_paises_que_trae_el_archivo()
     {
         var manual = Known(Callao with { Code = "PEMAN" }, isManual: true);
