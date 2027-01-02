@@ -745,7 +745,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
     private async Task EraseTenantAsync()
     {
         await using var context = Fixture.CreateContext(Tenant);
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, null));
     }
 
     /// <summary>La copia tiene de cada lugar lo mismo que la base.</summary>

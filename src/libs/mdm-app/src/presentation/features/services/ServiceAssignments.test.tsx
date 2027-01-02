@@ -125,7 +125,7 @@ describe('Asociar empresa y unidad (S-26)', () => {
     expect(company).toHaveAccessibleDescription('Elige primero la unidad de negocio.');
     await choose(user, dialog, 'DEPOT', /^ORG S\.A\. \(ORG\) · desde 01\/03\/2024/);
     // UNILOG tiene la unidad programada: también se ofrece, para asociar desde que empiece.
-    expect(within(company).getByRole('option', { name: /\(UNILOG\) · desde 01\/01\/2027/ })).toBeInTheDocument();
+    expect(within(company).getByRole('option', { name: /\(UNILOG\) · desde 01\/02\/2027/ })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Asociar' }));
     expect(await screen.findByText('Servicio asociado a ORG · Depósito (propuesta).')).toBeInTheDocument();
     expect(within(await rowOf('ORG', /Depósito/)).getByText('Vigente')).toBeInTheDocument();
@@ -146,13 +146,13 @@ describe('Asociar empresa y unidad (S-26)', () => {
     );
     await choose(user, dialog, 'DEPOT', /\(UNILOG\)/);
     const from = within(dialog).getByRole('textbox', { name: /^Desde/ });
-    expect(from).toHaveValue('01/01/2027');
+    expect(from).toHaveValue('01/02/2027');
     await user.clear(from);
     await user.type(from, '01122026');
     const to = within(dialog).getByRole('textbox', { name: /^Hasta/ });
     await user.type(to, '30112026');
     await user.click(within(dialog).getByRole('button', { name: 'Asociar' }));
-    await waitFor(() => expect(from).toHaveAccessibleDescription(/La unidad está asignada a la empresa desde el 01\/01\/2027/));
+    await waitFor(() => expect(from).toHaveAccessibleDescription(/La unidad está asignada a la empresa desde el 01\/02\/2027/));
     expect(to).toHaveAccessibleDescription('La fecha de fin no puede ser anterior a la de inicio.');
     expect(save).not.toHaveBeenCalled();
   });
@@ -214,7 +214,7 @@ describe('Terminar una asociación (S-27)', () => {
     await user.click(within(row).getByRole('button', { name: 'Acciones de UNILOG · Depósito (propuesta)' }));
     await user.click(screen.getByRole('menuitem', { name: 'Terminar' }));
     const confirm = await screen.findByRole('dialog', { name: '¿Terminar la asociación con UNILOG · Depósito (propuesta)?' });
-    expect(within(confirm).getByRole('textbox', { name: /Termina el/ })).toHaveValue('31/12/2026');
+    expect(within(confirm).getByRole('textbox', { name: /Termina el/ })).toHaveValue('31/01/2027');
     await user.click(within(confirm).getByRole('button', { name: 'Terminar' }));
     expect(await screen.findByText('Asociación terminada.')).toBeInTheDocument();
     expect(within(await rowOf('UNILOG', /Depósito/)).getByText('Anulada')).toBeInTheDocument();

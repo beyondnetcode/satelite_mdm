@@ -47,7 +47,7 @@ describe('P-SRV-01 Servicios', () => {
     expect(within(rowOf('VB-DOCUMENTOS')).getByText('Pendiente de aprobación')).toBeInTheDocument();
     expect(within(rowOf('INSP-NO-INTRUSIVA')).getByText('Bloqueado')).toBeInTheDocument();
     expect(within(rowOf('TARIFA-PORT-2025')).getByText('venció el 31/12/2025')).toBeInTheDocument();
-    expect(within(rowOf('DIST-Z6-CNT')).getByText('empieza el 01/01/2027')).toBeInTheDocument();
+    expect(within(rowOf('DIST-Z6-CNT')).getByText('empieza el 01/02/2027')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'PRUEBA-ALTA' })).not.toBeInTheDocument();
   });
 

@@ -32,6 +32,7 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
         // Sin base de datos no hay importaciones que trabajar.
         builder.UseSetting("GeoImports:WorkerEnabled", "false");
         builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
+        builder.UseSetting("TenantErasures:WorkerEnabled", "false");
         // Una clase de pruebas comparte sujeto y tenant: el cupo de producción la cortaría con 429.
         builder.UseSetting("HttpHardening:PermitsPerMinute", "100000");
         builder.ConfigureTestServices(services =>
@@ -42,6 +43,8 @@ public class SmokeApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPartyReadStore>();
             services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
             services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();
+            services.RemoveAll<Mdm.Application.TenantErasures.ITenantErasures>();
+            services.AddSingleton<Mdm.Application.TenantErasures.ITenantErasures, NoTenantErasures>();
             services.AddScoped<IPartyReadStore, FakePartyReadStore>();
             services.RemoveAll<IBusinessUnitReadStore>();
             services.AddScoped<IBusinessUnitReadStore, FakePartyLinks>();

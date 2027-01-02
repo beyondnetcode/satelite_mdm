@@ -1381,6 +1381,10 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   'request.method_not_allowed': EN_PROGRAM_ERROR,
   'request.unsupported_media_type': EN_PROGRAM_ERROR,
   'precondition.required': EN_PROGRAM_ERROR,
+  'tenant.data_erasure_in_progress': {
+    message: 'We’re deleting your company’s data because it asked to start over. MDM isn’t available until that’s finished.',
+    hint: 'It usually takes a few minutes. Try again later.',
+  },
   'auth.unauthenticated': { message: 'Your session has ended.' },
   'auth.user_required': { message: 'Your session has ended.' },
   'auth.forbidden': {

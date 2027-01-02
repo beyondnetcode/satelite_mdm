@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.38.4
+  version: 0.38.5
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,9 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.38.5 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
+    datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
 
     0.38.4 (corrección; D-118, G-741, 2026-12-31): mdm-api implementa X-01 a X-04. Las referencias de los servicios (API-MDM-004, S-22 a S-24) piden
     otro permiso y no salen por aquí: X-02 con mdmObjectType SERVICE responde 400 validation.mdm_object_type_invalid, y X-03 y X-04 responden 404. La
@@ -420,6 +423,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Parties]
       operationId: registerParty
@@ -448,6 +452,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}:
     parameters:
@@ -472,6 +477,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Parties]
       operationId: renameParty
@@ -498,6 +504,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [Parties]
       operationId: archiveParty
@@ -518,6 +525,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /tenant-company:
     get:
@@ -539,6 +547,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Parties]
       operationId: linkTenantCompany
@@ -577,6 +586,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [Parties]
       operationId: unlinkTenantCompany
@@ -596,6 +606,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /suite-tenants:
     get:
@@ -627,6 +638,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /suite-tenants/{tenantId}:
     get:
@@ -652,6 +664,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/suspend:
     parameters:
@@ -676,6 +689,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/activate:
     parameters:
@@ -700,6 +714,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/identifiers:
     parameters:
@@ -730,6 +745,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Identifiers]
       operationId: addPartyIdentifier
@@ -754,6 +770,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/identifiers/{identifierId}/expire:
     parameters:
@@ -779,6 +796,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/roles:
     parameters:
@@ -809,6 +827,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Roles]
       operationId: assignPartyRole
@@ -834,6 +853,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/roles/{roleId}/suspend:
     parameters:
@@ -859,6 +879,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/roles/{roleId}/activate:
     parameters:
@@ -884,6 +905,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/roles/{roleId}/terminate:
     parameters:
@@ -909,6 +931,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments:
     parameters:
@@ -944,6 +967,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Establishments]
       operationId: openEstablishment
@@ -968,6 +992,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}:
     parameters:
@@ -993,6 +1018,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Establishments]
       operationId: changeEstablishment
@@ -1017,6 +1043,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [Establishments]
       operationId: closeEstablishment
@@ -1037,6 +1064,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /establishments/without-place:
     get:
@@ -1066,6 +1094,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /establishments/place-link:
     post:
@@ -1100,6 +1129,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /establishments/by-place/{placeId}:
     get:
@@ -1136,6 +1166,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/deactivate:
     parameters:
@@ -1161,6 +1192,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/reactivate:
     parameters:
@@ -1186,6 +1218,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites:
     parameters:
@@ -1225,6 +1258,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [FillingSites]
       operationId: openFillingSite
@@ -1254,6 +1288,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites/{fillingSiteId}:
     parameters:
@@ -1280,6 +1315,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [FillingSites]
       operationId: changeFillingSite
@@ -1308,6 +1344,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [FillingSites]
       operationId: closeFillingSite
@@ -1328,6 +1365,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites/{fillingSiteId}/deactivate:
     parameters:
@@ -1354,6 +1392,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites/{fillingSiteId}/reactivate:
     parameters:
@@ -1380,6 +1419,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites/{fillingSiteId}/zones:
     parameters:
@@ -1413,6 +1453,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites/{fillingSiteId}/zones/{zoneId}:
     parameters:
@@ -1441,6 +1482,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [FillingSites]
       operationId: changeFillingZone
@@ -1465,6 +1507,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites/{fillingSiteId}/zones/{zoneId}/deactivate:
     parameters:
@@ -1490,6 +1533,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/establishments/{establishmentId}/filling-sites/{fillingSiteId}/zones/{zoneId}/reactivate:
     parameters:
@@ -1518,6 +1562,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /filling-sites:
     get:
@@ -1560,6 +1605,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /filling-sites/batch:
     get:
@@ -1589,6 +1635,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /filling-sites/by-place/{placeId}:
     get:
@@ -1622,6 +1669,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/contacts:
     parameters:
@@ -1671,6 +1719,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Contacts]
       operationId: addPartyContact
@@ -1698,6 +1747,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/contacts/{contactId}:
     parameters:
@@ -1729,6 +1779,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/contacts/{contactId}/deactivate:
     parameters:
@@ -1756,6 +1807,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/classifications:
     parameters:
@@ -1787,6 +1839,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/classifications/{classificationId}/end:
     parameters:
@@ -1814,6 +1867,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/business-units:
     parameters:
@@ -1859,6 +1913,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [BusinessUnits]
       operationId: assignBusinessUnit
@@ -1889,6 +1944,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/business-units/{assignmentId}:
     parameters:
@@ -1915,6 +1971,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [BusinessUnits]
       operationId: changeBusinessUnitAssignment
@@ -1945,6 +2002,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /parties/{partyId}/business-units/{assignmentId}/end:
     parameters:
@@ -1977,6 +2035,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /business-unit-assignments:
     get:
@@ -2028,6 +2087,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /party-relationships:
     get:
@@ -2073,6 +2133,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [PartyRelationships]
       operationId: startPartyRelationship
@@ -2097,6 +2158,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /party-relationships/{relationshipId}:
     parameters:
@@ -2121,6 +2183,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /party-relationships/{relationshipId}/end:
     parameters:
@@ -2145,6 +2208,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /external-references:
     get:
@@ -2208,6 +2272,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [ExternalReferences]
       operationId: linkExternalReference
@@ -2231,6 +2296,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /external-references/{externalReferenceId}:
     parameters:
@@ -2255,6 +2321,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [ExternalReferences]
       operationId: unlinkExternalReference
@@ -2275,6 +2342,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/identifier-schemes:
     get:
@@ -2314,6 +2382,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
     post:
       tags: [Catalogs]
@@ -2348,6 +2417,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/identifier-schemes/{code}:
     parameters:
@@ -2376,6 +2446,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Catalogs]
       operationId: changeIdentifierScheme
@@ -2406,6 +2477,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/identifier-schemes/{code}/deactivate:
     parameters:
@@ -2433,6 +2505,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/identifier-schemes/{code}/activate:
     parameters:
@@ -2457,6 +2530,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/party-role-types:
     get:
@@ -2489,6 +2563,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
     post:
       tags: [Catalogs]
@@ -2521,6 +2596,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/party-role-types/{code}:
     parameters:
@@ -2549,6 +2625,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Catalogs]
       operationId: changePartyRoleType
@@ -2576,6 +2653,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/party-role-types/{code}/impact:
     parameters:
@@ -2618,6 +2696,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/party-role-types/{code}/deactivate:
     parameters:
@@ -2645,6 +2724,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/party-role-types/{code}/activate:
     parameters:
@@ -2669,6 +2749,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/party-classification-schemes:
     get:
@@ -2697,6 +2778,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/contact-types:
     get:
@@ -2727,6 +2809,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Catalogs]
       operationId: createContactType
@@ -2756,6 +2839,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/contact-types/{code}:
     parameters:
@@ -2784,6 +2868,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Catalogs]
       operationId: changeContactType
@@ -2807,6 +2892,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/contact-types/{code}/deactivate:
     parameters:
@@ -2833,6 +2919,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/contact-types/{code}/activate:
     parameters:
@@ -2857,6 +2944,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/business-units:
     get:
@@ -2887,6 +2975,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Catalogs]
       operationId: createBusinessUnit
@@ -2916,6 +3005,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/business-units/{code}:
     parameters:
@@ -2944,6 +3034,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Catalogs]
       operationId: changeBusinessUnit
@@ -2967,6 +3058,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/business-units/{code}/deactivate:
     parameters:
@@ -2990,6 +3082,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/business-units/{code}/activate:
     parameters:
@@ -3011,6 +3104,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/external-systems:
     get:
@@ -3044,6 +3138,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
     post:
       tags: [Catalogs]
@@ -3076,6 +3171,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/external-systems/{code}:
     parameters:
@@ -3104,6 +3200,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Catalogs]
       operationId: changeExternalSystem
@@ -3135,6 +3232,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/external-systems/{code}/deactivate:
     parameters:
@@ -3162,6 +3260,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/external-systems/{code}/activate:
     parameters:
@@ -3186,6 +3285,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/establishment-kinds:
     get:
@@ -3215,6 +3315,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/filling-site-kinds:
     get:
@@ -3247,6 +3348,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/relationship-kinds:
     get:
@@ -3276,6 +3378,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/relationship-kinds/{code}/role-rules:
     parameters:
@@ -3312,6 +3415,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/relationship-kinds/{code}/role-rules/impact:
     parameters:
@@ -3355,6 +3459,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
 components:
   securitySchemes:
@@ -3560,6 +3665,21 @@ components:
           schema: { $ref: '#/components/schemas/EndValidityRequest' }
 
   responses:
+    TenantDataErasure:
+      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      headers:
+        Retry-After:
+          description: Segundos.
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code:
+                    enum: [tenant.data_erasure_in_progress]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:

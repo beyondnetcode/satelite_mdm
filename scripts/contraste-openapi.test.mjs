@@ -58,6 +58,13 @@ test('una API que cumple no tiene diferencias', () => {
   assert.equal(resultado.rutas, 3);
 });
 
+test('lo que no tiene contrato se cuenta aparte y se nombra', () => {
+  const salud = leer({ path: '/health', response: 'Healthy', contentType: 'text/plain' });
+  const resultado = contrastar({ documentos: { 'c.yaml': CONTRATO }, rutas: RUTAS, intercambios: [...BIEN, salud], excepciones: {} });
+  assert.equal(resultado.conformes, 3);
+  assert.deepEqual(resultado.sinContrato, ['GET /health 200']);
+});
+
 test('traceId y una ruta que no existe no son diferencias', () => {
   const noExiste = leer({ status: 404, contentType: 'application/problem+json', response: '{"code":"sitio.no_existe","traceId":"x"}' });
   assert.deepEqual(fallos([...BIEN, noExiste, leer({ path: '/api/v1/otra', status: 404 })]), []);

@@ -28,6 +28,7 @@ public sealed class JwtApiFactory : WebApplicationFactory<Program>
         // Sin base de datos no hay importaciones que trabajar.
         builder.UseSetting("GeoImports:WorkerEnabled", "false");
         builder.UseSetting("GeoSuccessions:WorkerEnabled", "false");
+        builder.UseSetting("TenantErasures:WorkerEnabled", "false");
         builder.ConfigureTestServices(services =>
         {
             // Sin base de datos nadie eligió zona horaria: vale el día de la plataforma.
@@ -36,6 +37,8 @@ public sealed class JwtApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IPartyReadStore>();
             services.RemoveAll<Doukast.Tenancy.Projection.ITenantDirectory>();
             services.AddScoped<Doukast.Tenancy.Projection.ITenantDirectory, OperativeTenantDirectory>();
+            services.RemoveAll<Mdm.Application.TenantErasures.ITenantErasures>();
+            services.AddSingleton<Mdm.Application.TenantErasures.ITenantErasures, NoTenantErasures>();
             services.AddScoped<IPartyReadStore, FakePartyReadStore>();
             services.RemoveAll<IConfigurationManager<JsonWebKeySet>>();
             services.AddSingleton(_issuer.CreateJwksManager());

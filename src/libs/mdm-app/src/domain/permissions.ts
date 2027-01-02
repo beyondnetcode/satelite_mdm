@@ -147,8 +147,8 @@ const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
   'businessUnit.maintain': ANALYST_AND_OWNER,
   // La correspondencia ANALISTA_DATOS_MAESTROS → ANALISTA_MDM y estos permisos siguen pendientes de ratificación (G-622).
   'geography.maintain': ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'],
-  // Permiso provisional para que el analista mantenga el árbol geográfico manual; G-622 sigue abierto.
-  'geography.approve': ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'],
+  // Crear países, declarar niveles y mantener esquemas de código y fuentes, además de aprobar: del responsable, no del analista (D-116 (2)).
+  'geography.approve': ['RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'],
   // Configuración regional por país (RS-03): permiso propio; quien aprueba en Geografía no la cambia por eso (D-070). El servidor exige
   // además el tenant interno (D-069).
   'regional.approve': ANALYST_AND_OWNER,

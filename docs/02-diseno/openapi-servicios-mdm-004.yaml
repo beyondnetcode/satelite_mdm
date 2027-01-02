@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.21.2
+  version: 0.21.3
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.21.3 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
+    datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
 
     0.21.2 (corrección; D-120, G-741, 2026-12-31): mdm-api publica mdm.service.state, que la 0.12.0 ya daba por construido. El contrato del
     topic existe ahora en asyncapi-servicios-mdm-001.yaml y usa el mismo esquema ServiceEvent. Un servicio borrado con los datos de su
@@ -293,6 +296,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Services]
       operationId: createService
@@ -313,6 +317,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}:
     parameters:
@@ -337,6 +342,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Services]
       operationId: updateService
@@ -367,6 +373,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [Services]
       operationId: discardService
@@ -387,6 +394,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/activation-request:
     parameters:
@@ -413,6 +421,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [ServiceActivation]
       operationId: withdrawServiceActivationRequest
@@ -433,6 +442,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/activation-request/approve:
     parameters:
@@ -461,6 +471,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/activation-request/reject:
     parameters:
@@ -487,6 +498,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/block:
     parameters:
@@ -511,6 +523,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/unblock:
     parameters:
@@ -535,6 +548,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/discontinue:
     parameters:
@@ -559,6 +573,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages:
     parameters:
@@ -590,6 +605,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}:
     parameters:
@@ -619,6 +635,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     delete:
       tags: [ServiceUsages]
       operationId: removeServiceUsage
@@ -638,6 +655,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}/block:
     parameters:
@@ -663,6 +681,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}/unblock:
     parameters:
@@ -691,6 +710,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}/tax-treatments:
     parameters:
@@ -720,6 +740,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}/tax-treatments/{taxTreatmentId}/end:
     parameters:
@@ -749,6 +770,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}/tax-treatments/{taxTreatmentId}:
     parameters:
@@ -772,6 +794,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}/assignments:
     parameters:
@@ -807,6 +830,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [ServiceUsageAssignments]
       operationId: addServiceUsageAssignment
@@ -839,6 +863,7 @@ paths:
         '422': { $ref: '#/components/responses/AssignmentUnprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/usages/{usageKind}/assignments/{assignmentId}/end:
     parameters:
@@ -874,6 +899,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /service-usage-assignments:
     get:
@@ -920,6 +946,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/history:
     parameters:
@@ -945,6 +972,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/external-references:
     parameters:
@@ -964,6 +992,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [ServiceExternalReferences]
       operationId: linkServiceExternalReference
@@ -991,6 +1020,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /services/{serviceId}/external-references/{externalReferenceId}:
     parameters:
@@ -1016,6 +1046,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/service-categories:
     get:
@@ -1040,6 +1071,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [ServiceCatalogs]
       operationId: createServiceCategory
@@ -1060,6 +1092,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/service-categories/{code}:
     parameters:
@@ -1084,6 +1117,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [ServiceCatalogs]
       operationId: updateServiceCategory
@@ -1108,6 +1142,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/service-categories/{code}/activate:
     parameters:
@@ -1130,6 +1165,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/service-categories/{code}/deactivate:
     parameters:
@@ -1154,6 +1190,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/units-of-measure:
     get:
@@ -1178,6 +1215,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [ServiceCatalogs]
       operationId: createUnitOfMeasure
@@ -1198,6 +1236,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/units-of-measure/{code}:
     parameters:
@@ -1222,6 +1261,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [ServiceCatalogs]
       operationId: updateUnitOfMeasure
@@ -1246,6 +1286,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/units-of-measure/{code}/activate:
     parameters:
@@ -1268,6 +1309,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/units-of-measure/{code}/deactivate:
     parameters:
@@ -1292,6 +1334,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/tax-affectation-types:
     get:
@@ -1316,6 +1359,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [ServiceCatalogs]
       operationId: createTaxAffectationType
@@ -1336,6 +1380,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/tax-affectation-types/{countryCode}/{code}:
     parameters:
@@ -1361,6 +1406,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [ServiceCatalogs]
       operationId: updateTaxAffectationType
@@ -1385,6 +1431,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/tax-affectation-types/{countryCode}/{code}/activate:
     parameters:
@@ -1408,6 +1455,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/tax-affectation-types/{countryCode}/{code}/deactivate:
     parameters:
@@ -1431,6 +1479,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
   /catalogs/detraction-codes:
     get:
       tags: [ServiceCatalogs]
@@ -1454,6 +1503,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [ServiceCatalogs]
       operationId: createDetractionCode
@@ -1474,6 +1524,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/detraction-codes/{countryCode}/{code}:
     parameters:
@@ -1499,6 +1550,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [ServiceCatalogs]
       operationId: updateDetractionCode
@@ -1523,6 +1575,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/detraction-codes/{countryCode}/{code}/activate:
     parameters:
@@ -1546,6 +1599,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/detraction-codes/{countryCode}/{code}/deactivate:
     parameters:
@@ -1569,6 +1623,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
   /catalogs/additional-data-profiles:
     get:
       tags: [ServiceCatalogs]
@@ -1591,6 +1646,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
 components:
   securitySchemes:
@@ -1736,6 +1792,21 @@ components:
           schema: { $ref: '#/components/schemas/EndValidityRequest' }
 
   responses:
+    TenantDataErasure:
+      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      headers:
+        Retry-After:
+          description: Segundos.
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code:
+                    enum: [tenant.data_erasure_in_progress]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:

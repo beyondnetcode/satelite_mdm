@@ -1417,6 +1417,10 @@ const ES_ENTRIES = {
   'request.method_not_allowed': PROGRAM_ERROR,
   'request.unsupported_media_type': PROGRAM_ERROR,
   'precondition.required': PROGRAM_ERROR,
+  'tenant.data_erasure_in_progress': {
+    message: 'Estamos borrando los datos de tu empresa porque pidió empezar de cero. MDM no está disponible hasta terminar.',
+    hint: 'Suele tardar unos minutos. Vuelve a intentarlo después.',
+  },
   'auth.unauthenticated': { message: 'Tu sesión terminó.' },
   'auth.user_required': { message: 'Tu sesión terminó.' },
   'auth.forbidden': {

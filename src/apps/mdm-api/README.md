@@ -22,7 +22,7 @@ Backend de **MDM** (Sistema de Datos Maestros de la suite) sobre .NET 10 LTS, co
 - **Lugares de llenado (2026-12-31):** F-01 a F-15 y el catálogo C-26 de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml): dónde se llenan contenedores en cada sede, con sus zonas y el sitio registrado donde están ([D-118](../../../DECISIONS.md#decisiones-locales)). Migración `LugaresDeLlenado`; deshacerla se detiene con el error 51000 si hay algo guardado. No guarda qué IMO admite cada lugar ([G-801](../../../GAPS.md)).
 - **Referencias externas (2026-12-31):** X-01 a X-04 de [API-MDM-002](../../../docs/02-diseno/openapi-party-mdm-002.yaml) bajo `/api/v1/external-references`, y S-22 a S-24 en cada servicio: con qué código conoce otro sistema a un socio, una sede, un rol o un servicio ([D-118](../../../DECISIONS.md#decisiones-locales)). Un código vinculado no se reutiliza, ni después de desvincularlo. MDM solo lo guarda: no envía nada al otro sistema. Migración `ReferenciasExternas`; deshacerla se detiene con el error 51000 si hay algo guardado.
 - **Dirección neutral (2026-12-25):** una sede guarda `geoPlaceId` y ningún nombre de lugar; `ubigeo`, departamento, provincia y distrito se calculan al leer. El lugar es obligatorio si el país tiene niveles cargados; si no, la ciudad y la región van en `localityText` y `administrativeAreaText`. `formattedLines` la escribe con el formato de su país (CO-08), que es dato: Perú y Chile en `GeographySeed.cs`, y uno genérico para el resto. La migración `DireccionNeutral` quita las cuatro columnas peruanas y se detiene, sin borrar nada, si alguna sede las tiene rellenas.
-- **Pendiente:** publicación de los socios y sus sedes ([G-312](../../../GAPS.md)), autorización por permiso ([G-314](../../../GAPS.md)), emisor real del portador ([G-315](../../../GAPS.md)). No lo despliegues con datos reales antes.
+- **Pendiente:** publicación de los socios y sus sedes ([G-312](../../../GAPS.md)), reservar al responsable las acciones definitivas ([G-798](../../../GAPS.md)), emisor real del portador ([G-315](../../../GAPS.md)). No lo despliegues con datos reales antes.
 
 | Documento | Para qué |
 | :--- | :--- |
@@ -119,6 +119,8 @@ Ninguna de estas claves es secreto versionable: los valores reales llegan por en
 | `Messaging:Kafka:StalledAfter` | Cuánto puede esperar un mensaje antes de dar por atascado el outbox | Defecto `00:05:00` |
 | `GeoImports:WorkerEnabled` | Procesar las importaciones en segundo plano en este proceso | `true` |
 | `GeoSuccessions:WorkerEnabled` | Aplicar en este proceso las sucesiones aprobadas cuya fecha llegó | `true` |
+| `TenantErasures:WorkerEnabled` | Borrar en este proceso los datos de los tenants que SSM pide | `true`. Si ninguna réplica lo hace, esos tenants siguen cerrados |
+| `TenantErasures:BatchSize` | Cuántos socios, servicios o ubicaciones salen en cada transacción | `500` |
 | `Authorization:Scopes:Read` / `Create`, `Update`, `Lifecycle` | Leer los socios de negocio / darlos de alta, cambiarlos, suspenderlos y archivarlos | `mdm_ver_organizaciones.view` / `mdm_gestionar_organizaciones.manage` los tres: «Organizaciones» es como UMS llama a los socios de negocio ([D-116](../../../DECISIONS.md#decisiones-locales)) |
 | `Authorization:Scopes:GeographyRead`, `RegionalRead`, `ServicesRead`, `TenantsRead` / `RegionalApprove` | Leer cada área / cambiar la configuración regional y las monedas | `mdm_ver_geografia.view`, `mdm_ver_configuracion_regional.view`, `mdm_ver_servicios.view`, `mdm_ver_inquilinos.view` / `mdm_gestionar_configuracion_regional.manage`. Cambiar lo regional pide además el tenant interno |
 | `Authorization:Scopes:GeographyMaintain` / `GeographyApprove` | Subir una importación y proponer cambios / decidirlos y aprobarlos | `mdm_gestionar_geografia.manage` / `mdm_aprobar_geografia.approve` ([D-116](../../../DECISIONS.md#decisiones-locales)). Además, el tenant interno |
@@ -206,9 +208,25 @@ SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una co
 - **Si falla la base** (0.7.0), un fallo pasajero se reintenta durante una hora antes de mandar el mensaje a `dlq.mdm.tenant-projection`, solo con su partición en pausa. Uno desconocido tiene cinco intentos, y un mensaje que no cumple el contrato no se repite.
 - **Si falla Kafka,** el consumidor reintenta sin límite y `mdm-api` sigue en marcha, salvo con un error fatal del cliente de Kafka.
 - **Alertas:** `tenant-projection.dead-lettered` (7002), porque un tenant dado de baja seguiría operativo, y `tenant-projection.kafka-failed` (7006) repetido, porque la proyección está parada, entera o en una partición. Que no salga el 7006 no prueba que esté sana. La recuperación está en el README de `Doukast.Tenancy.Projection`, en `satelite_ssm`.
-- **Un borrado muy grande** que agota el tiempo del comando también cuenta como pasajero: se repite hasta una hora y bloquea a ratos a otros tenants ([G-817](../../../GAPS.md)). Se ve por un 7005 seguido de varios 7001.
 - La migración `ProyeccionDelTenantDeSsm` deja una fila provisional `PENDING` por cada tenant que ya tenía datos; no opera hasta el primer estado de SSM.
-- Cuando SSM pide borrar los datos de un tenant (`dataResetAt`: empieza de cero o se elimina), `SqlServerTenantDataEraser` borra sus socios con sus lugares de llenado, sus ubicaciones, sus relaciones y unidades asignadas, sus referencias externas, su catálogo de sistemas externos y las revisiones de estas, en la misma transacción que la proyección. Si se elimina, borra todo. Si empieza de cero, borra lo creado hasta `dataResetAt` y conserva lo posterior. Los asientos de `AuditEntries` se conservan (ADR-0016) y los datos de la plataforma no se tocan. El vínculo con la empresa del tenant se borra junto con su socio de negocio; si el socio se conserva, el vínculo también. Necesita la migración `BorradoDeDatosDelTenant`.
+- Cuando SSM pide borrar los datos de un tenant (`dataResetAt`: empieza de cero o se elimina), el consumidor solo apunta el borrado en `mdm.TenantErasures`, en la misma transacción que la proyección. Lo hace después un proceso de fondo, por lotes ([D-127](../../../DECISIONS.md#decisiones-locales)); ver [Borrado de los datos de un tenant](#borrado-de-los-datos-de-un-tenant).
+
+### Borrado de los datos de un tenant
+
+**Qué se borra.** Si el tenant se elimina, todo lo suyo. Si empieza de cero, lo creado hasta `dataResetAt`: socios con sus lugares de llenado, relaciones y unidades asignadas, ubicaciones, servicios, sistemas externos, referencias y revisiones de direcciones. Lo posterior se conserva y se desliga de lo borrado. Los asientos de `AuditEntries` se conservan (ADR-0016) y los datos de la plataforma no se tocan.
+
+**Cómo.** Una réplica a la vez, en transacciones de 500 como mucho, salvo las empresas que son cliente unas de otras, que salen juntas ([G-821](../../../GAPS.md)). Cada servicio y cada socio sale entero en la suya. Si la réplica cae, otra sigue. **Lo ya borrado no vuelve,** aunque el resto falle. Un fallo se reintenta cada vez más tarde, hasta cada cinco minutos, sin frenar a otros tenants.
+
+**Mientras dura,** la API responde a ese tenant `503` con `code: tenant.data_erasure_in_progress` y `Retry-After`, al leer y al escribir. A un tenant eliminado, `403`, como siempre. Los demás sistemas reciben las bajas poco a poco. Un tenant eliminado tarda al menos dos minutos en darse por borrado: así se borra también lo que guarde una petición que ya estaba en curso.
+
+**Vigilancia.** `GET /health/tenant-erasures` responde `503` si un borrado que falla lleva más de 15 minutos sin avanzar, o si en ese tiempo no avanza ninguno, y `mdm-api` deja un error en su registro. Un tenant que solo espera su turno no cuenta como parado. Si un lote cede ante otra transacción o agota el tiempo, se repite con la mitad y queda un aviso con la fase, el tamaño y el error (`tenant_erasures.batch_split`); después vuelve a crecer hasta 500. Cuál es y por qué está en `mdm.TenantErasures` (`TenantId`, `LastError`). Alguien tiene que consultar esa sonda: MDM no avisa por su cuenta ([G-734](../../../GAPS.md)).
+
+**Al desplegar.** Primero la migración `BorradosDeTenantPendientes`, que solo añade una tabla; la versión anterior funciona con ella puesta. Después `mdm-api`. Mientras quede una réplica vieja:
+
+- si le llega el mensaje, borra como antes, de una sola vez;
+- no sabe que hay un borrado pendiente, así que sigue atendiendo a ese tenant y puede enseñarle datos a medias.
+
+**Vuelta atrás. Solo con `mdm.TenantErasures` vacía.** La versión anterior abriría un tenant a medio borrar y nadie terminaría. Espera a que la tabla se vacíe y vuelve entonces a la versión anterior. La tabla puede quedarse; revertir la migración (destino: `ArchivosQueSeVuelvenASubir`) se detiene con el error 51000 si hay alguna fila.
 
 ## Migraciones
 

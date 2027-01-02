@@ -32,7 +32,7 @@ namespace Mdm.Infrastructure.Persistence;
 /// (<see cref="OutboxCapture"/>): ningún camino de escritura puede olvidarlo.</para>
 ///
 /// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de
-/// llegar al motor. Se conserva también cuando SSM pide borrar los datos de un tenant (<see cref="SqlServerTenantDataEraser"/>).</para>
+/// llegar al motor. Se conserva también cuando SSM pide borrar los datos de un tenant (<see cref="Mdm.Infrastructure.TenantErasures.TenantErasureSteps"/>).</para>
 /// </summary>
 public sealed class MdmDbContext : DbContext
 {
@@ -184,6 +184,8 @@ public sealed class MdmDbContext : DbContext
 
     public DbSet<OutboxMessageRecord> OutboxMessages => Set<OutboxMessageRecord>();
 
+    public DbSet<TenantErasureRecord> TenantErasures => Set<TenantErasureRecord>();
+
     /// <summary>
     /// Tenant de la petición para el filtro global; <see cref="Guid.Empty"/> si no hay. EF lo evalúa por
     /// consulta y por instancia del contexto, como parámetro.
@@ -228,6 +230,7 @@ public sealed class MdmDbContext : DbContext
         ConfigureParties(modelBuilder);
         ConfigureServices(modelBuilder);
         modelBuilder.ApplyConfiguration(new OutboxMessageConfiguration());
+        modelBuilder.ApplyConfiguration(new TenantErasureConfiguration());
 
         // ADR-0010 capa 1: el mismo filtro en toda tabla con datos de un tenant, por su propia columna.
         modelBuilder.Entity<AuditEntryRecord>().HasQueryFilter(TenantFilter, a => a.TenantId == CurrentTenantId);
@@ -413,19 +416,19 @@ public sealed class MdmDbContext : DbContext
     }
 
     /// <summary>
-    /// ¿Es una fila de la proyección del tenant? Solo el consumidor, que no tiene tenant de petición, la escribe (D-033):
-    /// con tenant de petición se rechaza.
+    /// ¿Es una fila de la proyección del tenant o de su borrado pendiente (D-127)? Solo la escriben el consumidor y el proceso que borra, que no
+    /// tienen tenant de petición (D-033): con él se rechaza.
     /// </summary>
     private static bool IsProjectionWrite(object entity, Guid tenant)
     {
-        if (entity is not (TenantProjection or TenantRegion or ProcessedTenantMessage))
+        if (entity is not (TenantProjection or TenantRegion or ProcessedTenantMessage or TenantErasureRecord))
         {
             return false;
         }
 
         if (tenant != Guid.Empty)
         {
-            throw new InvalidOperationException("La proyección del tenant solo la escribe el consumidor de SSM.");
+            throw new InvalidOperationException("La proyección del tenant solo la escribe el consumidor de SSM, y su borrado pendiente, él y el proceso que borra.");
         }
 
         return true;
