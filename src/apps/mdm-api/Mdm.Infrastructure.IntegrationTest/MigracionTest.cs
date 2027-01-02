@@ -25,7 +25,7 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
 
         applied.Should().HaveCount(30);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_ArchivosQueSeVuelvenASubir");
+        applied.Last().Should().EndWith("_BorradosDeTenantPendientes");
         history.Should().Equal("mdm");
     }
 
