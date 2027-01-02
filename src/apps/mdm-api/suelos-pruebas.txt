@@ -62,7 +62,8 @@
 # 2027-01-02: suben cuatro por las reglas de activación y los turnos de las escrituras (D-129, D-130), con el total de las cinco medido con D-131, D-133 y D-134 juntas.
 # 2027-01-02: suben cuatro por los valores y el contraste de los códigos tributarios y los nombres confirmados (D-135, D-136), con el total de las cinco medido tras unir D-129 a D-134.
 # 2027-01-02: Presentation.IntegrationTest sube a 953 por las acciones reservadas al responsable (D-140), con el total de las cinco medido tras unir D-129 a D-136.
-# 2027-01-02: suben cuatro por la auditoría que la base no deja modificar ni borrar (D-139), con el total de las cinco medido tras unir D-129 a D-140.
+# 2027-01-02: Application.Test sube a 484 por lo que falló al aplicarse y pide siempre decisión (D-138), con el total de las cinco medido tras unir D-129 a D-140.
+# 2027-01-02: suben cuatro por la auditoría que la base no deja modificar ni borrar (D-139), con el total de las cinco medido tras unir D-129 a D-140; Application.Test, otra vez tras unir la rama de G-842.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -70,7 +71,7 @@
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
 Mdm.Domain.Test 641
-Mdm.Application.Test 485
+Mdm.Application.Test 486
 Mdm.Infrastructure.Test 138
 Mdm.Infrastructure.IntegrationTest 229
 Mdm.Presentation.IntegrationTest 954

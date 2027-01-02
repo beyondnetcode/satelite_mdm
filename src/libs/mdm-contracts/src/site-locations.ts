@@ -188,6 +188,13 @@ export interface SimilarLocation {
   readonly matchedBy: readonly DuplicateReason[];
 }
 
+/** LO-10: como mucho diez, las que más se parecen. */
+export interface SimilarLocations {
+  readonly items: readonly SimilarLocation[];
+  /** Hay más que no vienen. */
+  readonly hasMore: boolean;
+}
+
 export interface SiteLocationType {
   readonly code: string;
   readonly name: string;
@@ -328,7 +335,10 @@ export const parseSiteLocationUses = items(
   }),
 );
 
-export const parseSimilarLocations = items(object<SimilarLocation>({ location: parseSiteLocation, matchedBy: array(oneOf(DUPLICATE_REASONS)) }));
+export const parseSimilarLocations = object<SimilarLocations>({
+  items: array(object<SimilarLocation>({ location: parseSiteLocation, matchedBy: array(oneOf(DUPLICATE_REASONS)) })),
+  hasMore: boolean,
+});
 
 export const parseSiteLocationTypes = items(object<SiteLocationType>({ code: catalogCode, name: name200, isActive: boolean }));
 
@@ -353,7 +363,7 @@ export interface SiteLocationGateway {
   /** LO-09. */
   listSiteLocationUses(locationId: string, options?: ReadOptions): Promise<{ readonly items: readonly SiteLocationUse[] }>;
   /** LO-10: avisa, nunca fusiona. */
-  findSimilarSiteLocations(query: SimilarLocationQuery, options?: ReadOptions): Promise<{ readonly items: readonly SimilarLocation[] }>;
+  findSimilarSiteLocations(query: SimilarLocationQuery, options?: ReadOptions): Promise<SimilarLocations>;
   /** LO-11: los activos. */
   listSiteLocationTypes(options?: ReadOptions): Promise<{ readonly items: readonly SiteLocationType[] }>;
   /** LO-12: pregunta al geocodificador y no guarda nada. Cada consulta se paga: se hace solo cuando la persona la pide. */

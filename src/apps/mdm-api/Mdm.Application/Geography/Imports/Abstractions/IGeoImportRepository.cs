@@ -23,7 +23,11 @@ public sealed record EarlierImport(Guid Id, bool IsSameFile, bool IsFinished)
 }
 
 /// <summary>Una línea que un lote no pudo cargar, por no poder leerla o por fallar al aplicarla. <c>IsWholeCountry</c>: avisa de un país que MDM no tenía, y vale por todas las de ese país.</summary>
-public sealed record UnloadedLine(int Number, bool IsWholeCountry);
+public sealed record UnloadedLine(int Number, bool IsWholeCountry)
+{
+    /// <summary>Se aprobó y falló al aplicarse, a menudo porque alguien cambió el lugar a mano mientras tanto.</summary>
+    public bool IsFailure { get; init; }
+}
 
 /// <summary>Puerto de ESCRITURA de los lotes de importación. Confirma con la unidad de trabajo del alcance.</summary>
 public interface IGeoImportRepository

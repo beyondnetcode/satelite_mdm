@@ -14,7 +14,7 @@ public interface ILocationReadStore
     /// <summary>Quién la usa; nulo si la ubicación no existe.</summary>
     Task<IReadOnlyList<LocationUseDto>?> ListUsesAsync(Guid id, CancellationToken ct);
 
-    Task<IReadOnlyList<LocationCandidateDto>> FindSimilarAsync(LocationLikeness likeness, DateOnly today, CancellationToken ct);
+    Task<LocationCandidatesDto> FindSimilarAsync(LocationLikeness likeness, DateOnly today, CancellationToken ct);
 
     Task<IReadOnlyList<LocationTypeDto>> ListTypesAsync(CancellationToken ct);
 

@@ -50,5 +50,5 @@ export function SiteChoice({ fieldId, owner, draft, editing, pending, error, onC
 export function SimilarSites({ owner, draft, onUse }: { readonly owner: Pick<SiteOwner, 'located'>; readonly draft: EstablishmentDraft; readonly onUse: (locationId: string) => void }) {
   const { line1, geoPlaceId } = draft;
   const query = owner.located === null || line1.trim() === '' ? null : similarQueryOf({ ...emptyLocationDraft(normalizeCountry(draft.countryCode)), line1, geoPlaceId }, null);
-  return <SimilarNotice items={useSimilarLocations(query)} onUse={onUse} />;
+  return <SimilarNotice similar={useSimilarLocations(query)} onUse={onUse} />;
 }

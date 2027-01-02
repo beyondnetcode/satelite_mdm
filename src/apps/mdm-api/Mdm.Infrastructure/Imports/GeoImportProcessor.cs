@@ -76,10 +76,13 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
         var repository = new GeoImportRepository(context, clock);
         var earlier = await repository.ListEarlierAsync(upload.SourceCode, upload.FileSha256, ct).ConfigureAwait(false);
         var isRepeated = earlier.Any(i => i is { IsSameFile: true, IsFinished: true });
-        var scope = await ScopeOfAsync(context, upload.CountryCode, ct).ConfigureAwait(false) with
+        var scope = await ScopeOfAsync(context, upload.CountryCode, ct).ConfigureAwait(false);
+        if (isRepeated)
         {
-            OnlyLines = isRepeated ? RepeatedFile.LinesLeftOut(content, await EarlierUploads.LoadAsync(repository, earlier, ct).ConfigureAwait(false)) : null,
-        };
+            var uploads = await EarlierUploads.LoadAsync(repository, earlier, ct).ConfigureAwait(false);
+            scope = scope with { OnlyLines = RepeatedFile.LinesLeftOut(content, uploads), FailedLines = RepeatedFile.LinesThatFailed(uploads) };
+        }
+
         var diffs = UnLocodeComparison.Compare(content, scope).ToList();
         try
         {

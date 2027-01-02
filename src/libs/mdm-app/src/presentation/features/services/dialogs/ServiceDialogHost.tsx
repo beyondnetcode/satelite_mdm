@@ -1,5 +1,6 @@
 import type { Service } from '@mdm/contracts';
 import { formatCivilDate } from '@suite/ui';
+import { useState } from 'react';
 import { useCountryName } from '../../../../application/countries.ts';
 import type { ServiceCache } from '../../../../application/service-queries.ts';
 import { useServiceGateway } from '../../../../application/service-queries.ts';
@@ -256,8 +257,32 @@ function assignmentConfirm(dialog: ServiceDialog, service: Service, { gateway, t
   };
 }
 
-/** El diálogo abierto de la ficha: una confirmación o una hoja de formulario. */
-export function ServiceDialogHost({ dialog, service, cache, catalogs, onClose }: Props) {
+/**
+ * La ficha y su caché con la versión con la que se abrió el diálogo (D-138). La ficha se puede volver a leer de fondo mientras está
+ * abierto: si se guardara con la versión releída, se pisaría lo de otra persona sin `412`. La nueva solo se adopta tras un `412` o con
+ * «Recargar», cuando la persona ya sabe que el servicio cambió.
+ */
+function useOpenedVersion(live: Service, liveCache: ServiceCache): { readonly service: Service; readonly cache: ServiceCache } {
+  const [version, setVersion] = useState(live.version);
+  const adopt = (): void => setVersion((opened) => liveCache.readVersion() ?? opened);
+  const cache: ServiceCache = {
+    ...liveCache,
+    refresh: async () => {
+      await liveCache.refresh();
+      adopt();
+    },
+    write: async (write) => {
+      const outcome = await liveCache.write(write);
+      if (outcome.kind === 'conflict') adopt();
+      return outcome;
+    },
+  };
+  return { service: { ...live, version }, cache };
+}
+
+/** El diálogo abierto de la ficha: una confirmación o una hoja de formulario. Todos guardan con la versión con la que se abrieron. */
+export function ServiceDialogHost({ dialog, service: live, cache: liveCache, catalogs, onClose }: Props) {
+  const { service, cache } = useOpenedVersion(live, liveCache);
   const { gateway } = useServiceGateway();
   const today = useToday();
   const sheet = { service, cache, catalogs, onClose };

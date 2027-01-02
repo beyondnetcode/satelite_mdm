@@ -173,7 +173,7 @@ public static class LocationEndpoints
                 ExcludeId = QueryValues.Id(query["excludeId"]),
             }),
             c.Ct).ConfigureAwait(false);
-        return found.IsFailure ? found.ToProblem(c.Http) : TypedResults.Ok(new ItemsResponse<LocationCandidateDto>(found.Value));
+        return found.IsFailure ? found.ToProblem(c.Http) : TypedResults.Ok(found.Value);
     }
 
     // LO-12: es POST para que la dirección no quede en la URL. No escribe nada.

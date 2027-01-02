@@ -21,7 +21,7 @@ public sealed record GetLocationQuery(Guid LocationId) : IQuery<LocationDto>;
 public sealed record ListLocationUsesQuery(Guid LocationId) : IQuery<IReadOnlyList<LocationUseDto>>;
 
 /// <summary>LO-10: sitios ya registrados que podrían ser el mismo. Avisa; nunca fusiona.</summary>
-public sealed record FindSimilarLocationsQuery(LocationLikeness Likeness) : IQuery<IReadOnlyList<LocationCandidateDto>>;
+public sealed record FindSimilarLocationsQuery(LocationLikeness Likeness) : IQuery<LocationCandidatesDto>;
 
 /// <summary>LO-11.</summary>
 public sealed record ListLocationTypesQuery(bool IncludeInactive) : IQuery<IReadOnlyList<LocationTypeDto>>;
@@ -71,15 +71,15 @@ internal sealed class ListLocationUsesQueryHandler(ILocationReadStore store) : I
 }
 
 internal sealed class FindSimilarLocationsQueryHandler(ILocationReadStore store, BusinessClock clock)
-    : IQueryHandler<FindSimilarLocationsQuery, IReadOnlyList<LocationCandidateDto>>
+    : IQueryHandler<FindSimilarLocationsQuery, LocationCandidatesDto>
 {
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
-    public async Task<Result<IReadOnlyList<LocationCandidateDto>>> Handle(FindSimilarLocationsQuery request, CancellationToken cancellationToken)
+    public async Task<Result<LocationCandidatesDto>> Handle(FindSimilarLocationsQuery request, CancellationToken cancellationToken)
     {
         var error = Check(request.Likeness);
         return error is not null
-            ? Result<IReadOnlyList<LocationCandidateDto>>.Failure(error)
-            : Result<IReadOnlyList<LocationCandidateDto>>.Success(
+            ? Result<LocationCandidatesDto>.Failure(error)
+            : Result<LocationCandidatesDto>.Success(
                 await store.FindSimilarAsync(request.Likeness, clock.Today, cancellationToken).ConfigureAwait(false));
     }
 

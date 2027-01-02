@@ -759,7 +759,7 @@ export class MdmProblemError extends Error {
   }
 }
 
-/** Sin respuesta del servidor (red): «No hay conexión con el servidor. No se guardó nada.». */
+/** Sin respuesta del servidor (red). De una lectura no se guardó nada; de una escritura no se sabe (`mayHaveSaved`). */
 export class MdmNetworkError extends Error {
   readonly correlation: string;
   /**
@@ -767,12 +767,18 @@ export class MdmNetworkError extends Error {
    * la caché de servidor no lo reintenta, porque repetirlo doblaría la espera (G-1373).
    */
   readonly timedOut: boolean;
+  /**
+   * Era una escritura: pudo llegar y guardarse aunque no haya respuesta, así que nadie puede decir que no se guardó nada (D-138). El
+   * navegador no distingue la que no llegó a salir de la que perdió su respuesta.
+   */
+  readonly mayHaveSaved: boolean;
 
-  constructor(correlation: string, options?: ErrorOptions & { readonly timedOut?: boolean }) {
+  constructor(correlation: string, options?: ErrorOptions & { readonly timedOut?: boolean; readonly mayHaveSaved?: boolean }) {
     super(`Sin respuesta del servidor (${correlation})`, options);
     this.name = 'MdmNetworkError';
     this.correlation = correlation;
     this.timedOut = options?.timedOut === true;
+    this.mayHaveSaved = options?.mayHaveSaved === true;
   }
 }
 

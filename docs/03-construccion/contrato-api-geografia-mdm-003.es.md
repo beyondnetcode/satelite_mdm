@@ -13,7 +13,7 @@
 > **Decisiones que lo enmarcan:** [D-047](../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
 > **Modelo de datos:** [MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)
 > **Documento máquina:** [OpenAPI 3.1](../02-diseno/openapi-geografia-mdm-003.yaml), fuente del mock del frontend
-> **Versión vigente del contrato:** 0.25.3, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
+> **Versión vigente del contrato:** 0.25.4, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
 > **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3), salvo las lecturas que el propietario ordenó ([D-075](../../DECISIONS.md#decisiones-locales)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
@@ -234,7 +234,7 @@ Un país cuya política dice `usesPostalCode: false` no admite zonas (`422` `geo
 
 **Tres capas** (MDM-002 D10, `Borrador`; [ADR-0266](https://github.com/organizacion-peru/organizacion-arch/blob/main/reference/architecture/adrs/core/0266-la-geografia-de-la-suite-es-un-maestro-de-mdm-con-codigos-oficiales.es.md) D5): el archivo tal cual (aterrizaje), las diferencias frente al canónico (revisión) y el canónico. Ciclo del lote: `Received` → `Parsing` → `ReadyForReview` (o `Failed`) → `Approved` → `Applying` → `Applied` (o `AppliedWithErrors`); desde `ReadyForReview`, `Rejected`.
 
-- Una diferencia es `Added`, `Changed`, `Removed`, `SuccessionProposed` o `Error`. **Exigen decisión** (`requiresDecision: true`) las `Removed` (nada se borra: se propone desactivar), las `SuccessionProposed` y las `Changed` que tocan un código canónico o un nombre oficial. Aprobar con alguna sin decidir responde `409` `geo.import.not_reviewed`.
+- Una diferencia es `Added`, `Changed`, `Removed`, `SuccessionProposed` o `Error`. **Exigen decisión** (`requiresDecision: true`) las `Removed` (nada se borra: se propone desactivar), las `SuccessionProposed` y las `Changed` que tocan un código canónico o un nombre oficial. Al repetir un archivo, también toda `Changed` de una fila que falló al aplicarse, para no deshacer sin querer una corrección hecha a mano ([D-138](../../DECISIONS.md#decisiones-locales)). Aprobar con alguna sin decidir responde `409` `geo.import.not_reviewed`.
 - En `UNLOCODE_CSV`, un lugar con `X` en la columna «Change» se carga con `uneceStatus: XX`, sea cual sea su estado: UNECE lo retirará en una edición próxima y no sirve en documentos (RN-GEO-08).
 - En `UNLOCODE_CSV`, los lugares con estado `RR` (solicitud rechazada), `QQ` (sin verificar desde su alta) o `UR` (a pedido de un usuario, sin aprobación oficial), o sin estado, se cargan tal como los publica UNECE; sin estado, `uneceStatus` es nulo. No sirven en documentos ([D-123](../../DECISIONS.md#decisiones-locales)). Los significados son los de [`datahub.io/core/un-locode`](https://datahub.io/core/un-locode); la Recomendación 16 vigente no los define.
 - En `UNLOCODE_CSV`, un puerto desactivado cuyo país o división también lo está sale como `Error` con su motivo: cargarlo lo reactivaría bajo un lugar desactivado ([D-131](../../DECISIONS.md#decisiones-locales)).

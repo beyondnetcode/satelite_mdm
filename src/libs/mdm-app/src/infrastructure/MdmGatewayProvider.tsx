@@ -2,11 +2,13 @@ import { withResponseValidation, type MdmScope } from '@mdm/contracts';
 import type { NetworkSettings } from '@suite/contracts';
 import type { CommunicationNode } from '@suite/studio';
 import { PageLoading } from '@suite/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useMemo, type ComponentType, type ReactNode } from 'react';
 import { MdmGatewayContext } from '../application/gateway-context.ts';
 import { MDM_BFF_BASE } from '../presentation/mdm-roots.ts';
 import { createHttpMdmGateway } from './http/http-mdm-gateway.ts';
 import { createHttpTransport } from './http/http-transport.ts';
+import { refreshAfterUnansweredWrite } from './query-client.ts';
 
 /*
  * Punto único de cableado del puerto de datos de MDM. El origen lo fija el build del remote (`MDM_DATA_SOURCE`):
@@ -48,10 +50,20 @@ function HttpMdmGatewayProvider({
   baseUrl,
   timeoutMs,
 }: Pick<MdmGatewayProviderProps, 'children'> & { readonly baseUrl: string; readonly timeoutMs: number | undefined }) {
+  const queryClient = useQueryClient();
   // La base es la del BFF de MDM (ADR-0246 D4): el mismo origen; la sesión —y con ella el tenant— viaja en su cookie.
   const gateway = useMemo(
-    () => withResponseValidation(createHttpMdmGateway(createHttpTransport({ baseUrl, ...(timeoutMs === undefined ? {} : { timeoutMs }) }))),
-    [baseUrl, timeoutMs],
+    () =>
+      withResponseValidation(
+        createHttpMdmGateway(
+          createHttpTransport({
+            baseUrl,
+            ...(timeoutMs === undefined ? {} : { timeoutMs }),
+            onUnansweredWrite: () => void refreshAfterUnansweredWrite(queryClient),
+          }),
+        ),
+      ),
+    [baseUrl, timeoutMs, queryClient],
   );
   return <MdmGatewayContext value={gateway}>{children}</MdmGatewayContext>;
 }

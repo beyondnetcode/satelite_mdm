@@ -227,4 +227,27 @@ public sealed class UnLocodeImportTest
         CompareOnly(new HashSet<int> { 2, 3, 4, 5 }).Select(d => (d.Kind, d.Code)).Should()
             .Equal((DiffKind.Added, "PEPAI"), (DiffKind.Error, "PEILO"), (DiffKind.Added, "CLVAP"), (DiffKind.Added, "CLANF"));
     }
+
+    [Fact]
+    public void Lo_que_fallo_al_aplicarse_pide_siempre_decision_y_lo_demas_solo_si_toca_algo_delicado()
+    {
+        var earlier = new EarlierUploads([], new Dictionary<Guid, IReadOnlyList<UnloadedLine>>
+        {
+            [Guid.NewGuid()] = [new(1, IsWholeCountry: false) { IsFailure = true }, new(2, IsWholeCountry: false)],
+            [Guid.NewGuid()] = [new(3, IsWholeCountry: false)],
+        });
+        var failed = RepeatedFile.LinesThatFailed(earlier);
+        failed.Should().BeEquivalentTo([1]);
+
+        // Solo cambian las funciones del puerto, que por sí solas no piden decisión.
+        PlannedDiff CompareWith(IReadOnlySet<int> failedLines) => UnLocodeComparison.Compare(
+            Read(Repeated),
+            new ImportScope(new Dictionary<string, KnownPort> { ["PECLL"] = Known(Callao with { Functions = "1" }) }, Countries, null)
+            {
+                OnlyLines = new HashSet<int> { 1 },
+                FailedLines = failedLines,
+            }).Should().ContainSingle().Subject;
+        CompareWith(failed).Should().Match<PlannedDiff>(d => d.Kind == DiffKind.Changed && d.RequiresDecision);
+        CompareWith(new HashSet<int>()).RequiresDecision.Should().BeFalse();
+    }
 }
