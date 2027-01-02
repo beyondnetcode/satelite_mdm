@@ -3,6 +3,19 @@ import { cleanup, configure, getConfig } from '@testing-library/react';
 import { createRequire } from 'node:module';
 import { afterEach } from 'vitest';
 
+// Los datos de ejemplo del simulador tienen fechas fijas: unas vigentes, otras ya vencidas y otras por empezar. Con el reloj real,
+// las que empezaban en 2027 dejaron de ser futuras al cambiar el año y las pruebas que las leen fallaron sin que nada cambiara.
+// Aquí el reloj arranca siempre en esta fecha y avanza con normalidad. Una prueba que fije su hora con `vi.setSystemTime` la conserva.
+const TEST_CLOCK_START = Date.parse('2026-12-31T12:00:00-05:00');
+const realNow = Date.now.bind(Date);
+const clockOffset = TEST_CLOCK_START - realNow();
+const testNow = (): number => realNow() + clockOffset;
+Date.now = testNow;
+globalThis.Date = new Proxy(Date, {
+  construct: (target, args: unknown[], newTarget) => Reflect.construct(target, args.length === 0 ? [testNow()] : args, newTarget) as Date,
+  apply: (target) => new target(testNow()).toString(),
+});
+
 // Bajo la puerta en paralelo (lint, build y pruebas a la vez) un `findBy` de 1 s no alcanza a ver el
 // resultado de una acción del formulario: se espera hasta 5 s. Un archivo que necesite más lo declara él mismo.
 configure({ asyncUtilTimeout: 5000 });

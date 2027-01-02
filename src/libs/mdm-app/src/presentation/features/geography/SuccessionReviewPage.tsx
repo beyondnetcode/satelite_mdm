@@ -1,4 +1,4 @@
-import { problemFrom, type Succession, type SuccessionParticipant } from '@mdm/contracts';
+import { civilDateIn, problemFrom, type Succession, type SuccessionParticipant } from '@mdm/contracts';
 import { Button, DateTime, InlineNotice, LoadError, LoadingBar, Skeleton, formatCivilDate, useDocumentTitle, useSnackbar } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -7,6 +7,7 @@ import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { geoChangeQueries, useGeoChangeCache } from '../../../application/geo-change-queries.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useActorLabel, useMdmSession } from '../../../application/session-context.ts';
+import { isSuccessionApplying } from '../../../domain/succession-form.ts';
 import { BackLink } from '../../common/BackLink.tsx';
 import { logProblem, problemSentence } from '../../common/problem-text.ts';
 import { StatusTag } from '../../common/StatusTag.tsx';
@@ -20,11 +21,6 @@ import { SuccessionStatusTag } from './SuccessionStatusTag.tsx';
 const POLL_MS = 2000;
 
 const failed = (item: SuccessionParticipant): boolean => item.failedAt !== null;
-
-/** Aprobada, con la fecha ya cumplida y sin fallos: está por aplicarse. */
-function isApplying(item: Succession | undefined): boolean {
-  return item?.status === 'Approved' && item.effectiveOn <= new Date().toISOString().slice(0, 10) && !item.participants.some(failed);
-}
 
 const LABEL = 'text-label-medium text-on-surface-variant';
 
@@ -137,7 +133,7 @@ export function SuccessionReviewPage() {
   const gateway = useMdmGateway();
   const session = useMdmSession();
   const [dialog, setDialog] = useState<'none' | 'approve' | 'reject'>('none');
-  const result = useQuery({ ...geoChangeQueries.succession(gateway, session.role, successionId), refetchInterval: (query) => (isApplying(query.state.data) ? POLL_MS : false) });
+  const result = useQuery({ ...geoChangeQueries.succession(gateway, session.role, successionId), refetchInterval: (query) => (isSuccessionApplying(query.state.data, civilDateIn(null)) ? POLL_MS : false) });
   const item = result.data;
   const title = item === undefined ? '' : T.title(T.types[item.type], item.legalAct);
   useDocumentTitle(item === undefined ? T.caption : title, MDM_TITLE_SUFFIX);
