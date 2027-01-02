@@ -20,9 +20,10 @@ interface Props {
  */
 export function ToggleBusinessUnitDialog({ unit, action, cache, onClose }: Props) {
   const gateway = useMdmGateway();
-  const { role } = useMdmSession();
+  const { role, can } = useMdmSession();
   const deactivating = action === 'deactivate';
-  // BU-UC-01: desactivar dice cuántas empresas la tienen vigente (BU-06 con la unidad, ADR-0283: el filtro es la unidad).
+  // BU-UC-01: desactivar dice cuántas empresas la tienen vigente (BU-06 con la unidad, ADR-0283: el filtro es la unidad), a quien ve
+  // organizaciones (D-133).
   const current = useQuery({
     ...mdmQueries.businessUnitAssignments(gateway, role, {
       partyId: null,
@@ -35,7 +36,7 @@ export function ToggleBusinessUnitDialog({ unit, action, cache, onClose }: Props
       limit: 200,
       cursor: null,
     }),
-    enabled: deactivating,
+    enabled: deactivating && can('party.read'),
   });
 
   return (

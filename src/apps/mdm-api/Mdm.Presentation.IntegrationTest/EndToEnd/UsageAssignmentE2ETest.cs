@@ -218,11 +218,11 @@ public sealed class UsageAssignmentE2ETest(MdmApiFixture fixture) : PartyLinksTe
         Items(await ReadAsync(Systems, tokenOfB)).Select(s => Text(s, "code")).Should().NotContain(system);
         Items(await ReadAsync(mine, tokenOfB)).Should().BeEmpty();
 
-        // Ni las fichas, ni buscar por sistema, ni escribir.
+        // Ni las fichas, ni buscar por sistema o solo las efectivas, ni escribir.
         foreach (var call in new[]
         {
             new Call(HttpMethod.Get, "/api/v1/parties"), new Call(HttpMethod.Get, seeded.Company.Url), new Call(HttpMethod.Get, seeded.Company.Url + "/business-units"),
-            new Call(HttpMethod.Get, $"{Companies}&systemCode={system}"),
+            new Call(HttpMethod.Get, $"{Companies}&systemCode={system}"), new Call(HttpMethod.Get, $"{Companies}&effectiveOnly=true&asOf={Day(-1)}"),
             new Call(HttpMethod.Get, $"{Systems}/{system}"), new Call(HttpMethod.Get, Units + "/DEPOT"),
             new Call(HttpMethod.Post, Systems) { Body = new { code = "X" } }, new Call(HttpMethod.Put, $"{Systems}/{system}") { Body = new { name = "X" }, IfMatch = Quote(1) },
             new Call(HttpMethod.Post, $"{Systems}/{system}/deactivate") { IfMatch = Quote(1) },

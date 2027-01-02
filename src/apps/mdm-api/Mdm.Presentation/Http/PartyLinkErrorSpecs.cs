@@ -40,8 +40,8 @@ internal static class PartyLinkErrorSpecs
 
     private static IEnumerable<KeyValuePair<string, ProblemSpec>> Forbidden() =>
     [
-        new(AssignmentListErrors.SystemFilterForbidden, new ProblemSpec(
-            StatusCodes.Status403Forbidden, "auth.forbidden", "No tienes permiso", "Buscar por sistema es para quien puede ver organizaciones.")),
+        new(AssignmentListErrors.FilterForbidden, new ProblemSpec(
+            StatusCodes.Status403Forbidden, "auth.forbidden", "No tienes permiso", "Buscar por sistema o solo las efectivas es para quien puede ver organizaciones.")),
     ];
 
     private static IEnumerable<KeyValuePair<string, ProblemSpec>> Unprocessable() => new (string Code, string Title, string Detail)[]

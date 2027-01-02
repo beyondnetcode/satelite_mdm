@@ -36,7 +36,7 @@ public sealed record SearchBusinessUnitAssignmentsQuery : IQuery<AssignmentPageD
 
     public string? Cursor { get; init; }
 
-    /// <summary>Solo lo que hoy se puede asociar a un servicio, y sin buscar por sistema: lo que ve quien no ve organizaciones (D-133).</summary>
+    /// <summary>Solo lo que hoy se puede asociar a un servicio, y sin buscar por sistema ni por si son efectivas: lo que ve quien no ve organizaciones (D-133).</summary>
     public bool AssociableOnly { get; init; }
 }
 
@@ -46,8 +46,8 @@ public static class AssignmentListErrors
     /// <summary>Una instancia se busca con su sistema.</summary>
     public const string FilterCombinationInvalid = "validation.filter_combination_invalid";
 
-    /// <summary>Qué empresas usan un sistema es un dato de la organización: no lo ve quien solo ve servicios.</summary>
-    public const string SystemFilterForbidden = "party_business_unit.system_filter_forbidden";
+    /// <summary>Qué empresas usan un sistema, o desde cuándo tienen el rol que habilita la unidad, son datos de la organización: no los ve quien solo ve servicios.</summary>
+    public const string FilterForbidden = "party_business_unit.filter_forbidden";
 }
 
 internal sealed class ListPartyBusinessUnitsQueryHandler(IBusinessUnitAssignmentReadStore store, BusinessClock clock)
@@ -116,7 +116,7 @@ internal sealed class SearchBusinessUnitAssignmentsQueryHandler(IBusinessUnitAss
         return Result<AssignmentPageDto>.Success(new AssignmentPageDto(rows.Items, next, next is not null));
     }
 
-    /// <summary>Forma (400); después, el permiso para buscar por sistema (403) y, al final, filtro mínimo y límite (422).</summary>
+    /// <summary>Forma (400); después, el permiso para buscar por sistema o solo las efectivas (403) y, al final, filtro mínimo y límite (422).</summary>
     private static Result? Check(SearchBusinessUnitAssignmentsQuery q, AssignmentPosition? after)
     {
         if (AssignmentRules.StatusOf(q.Status) is null)
@@ -134,9 +134,9 @@ internal sealed class SearchBusinessUnitAssignmentsQueryHandler(IBusinessUnitAss
             return Result.Failure(PartyListErrors.CursorInvalid);
         }
 
-        if (q.AssociableOnly && q.SystemCode is not null)
+        if (q.AssociableOnly && (q.SystemCode is not null || q.EffectiveOnly))
         {
-            return Result.Failure(AssignmentListErrors.SystemFilterForbidden);
+            return Result.Failure(AssignmentListErrors.FilterForbidden);
         }
 
         return ListingRules.CheckBounds([q.PartyId, q.BusinessUnitCode, q.SystemCode], RequiredFilters, q.Limit);

@@ -13,8 +13,8 @@ info:
     0.39.0 (aditiva, expand; D-133, D-134, G-788, G-804, G-808, 2027-01-02): C-09, C-27 y BU-06 se leen también con service.read
     (x-alternative-permission), porque de ahí salen el sistema, la unidad y la empresa que se vinculan a un servicio. Sus fichas (C-35, C-36), las
     demás lecturas de Party y todas las escrituras piden lo de siempre. Quien tiene service.read y no party.read recibe en BU-06 AssociableCompany: solo
-    las asignaciones que siguen vivas hoy, de empresas activas, con su código, su razón social y su vigencia; buscar por systemCode le responde
-    403. Con party.read, BU-06 no cambia. C-25 añade affectedRelationshipCount y otherTenantsRelationshipCount, que cuentan relaciones y no extremos;
+    las asignaciones que siguen vivas hoy, de empresas activas, con su código, su razón social y su vigencia; buscar por systemCode o con
+    effectiveOnly le responde 403. Con party.read, BU-06 no cambia. C-25 añade affectedRelationshipCount y otherTenantsRelationshipCount, que cuentan relaciones y no extremos;
     la segunda, las de otros tenants, que items no nombra.
 
     0.38.4 (corrección; D-118, G-741, 2026-12-31): mdm-api implementa X-01 a X-04. Las referencias de los servicios (API-MDM-004, S-22 a S-24) piden
@@ -1998,7 +1998,7 @@ paths:
         por (businessUnitCode, partyCode, id), limit de 1 a 200 (50 por omisión), sin total (ADR-0261). Con systemCode, las
         asignaciones que usan el sistema (y su instancia) en asOf. asOf es un día, no un rango.
         Con service.read y sin party.read (0.39.0), cada elemento es un AssociableCompany, solo salen las que se pueden asociar hoy a un
-        servicio (no terminadas ni vencidas, de una empresa activa) y systemCode responde 403 auth.forbidden.
+        servicio (no terminadas ni vencidas, de una empresa activa) y systemCode o effectiveOnly=true responden 403 auth.forbidden.
       parameters:
         - name: partyId
           in: query
