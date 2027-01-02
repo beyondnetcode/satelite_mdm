@@ -34,7 +34,7 @@ public sealed class ServiceHandlersTest : HandlerFixture
     public ServiceHandlersTest()
     {
         _writer = new ServiceWriter(_services.Object, _access.Object, UnitOfWork.Object, Audit, _clock);
-        _services.Setup(s => s.HoldTaxCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(_held.Object);
+        _services.Setup(s => s.HoldCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(_held.Object);
         _services.Setup(s => s.GetCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Catalogs);
     }
 
@@ -98,7 +98,7 @@ public sealed class ServiceHandlersTest : HandlerFixture
     public async Task Los_codigos_tributarios_quedan_retenidos_desde_que_se_leen_hasta_guardar()
     {
         var steps = new List<string>();
-        _services.Setup(s => s.HoldTaxCatalogsAsync(It.IsAny<CancellationToken>())).Callback(() => steps.Add("retener")).ReturnsAsync(_held.Object);
+        _services.Setup(s => s.HoldCatalogsAsync(It.IsAny<CancellationToken>())).Callback(() => steps.Add("retener")).ReturnsAsync(_held.Object);
         _services.Setup(s => s.GetCatalogsAsync(It.IsAny<CancellationToken>())).Callback(() => steps.Add("leer")).ReturnsAsync(Catalogs);
         UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => steps.Add("guardar")).Returns(Task.CompletedTask);
         _held.Setup(h => h.DisposeAsync()).Callback(() => steps.Add("soltar"));
@@ -185,6 +185,26 @@ public sealed class ServiceHandlersTest : HandlerFixture
         service.Status.Should().Be(ServiceStatus.Active);
         Appended.Select(a => a.Action).Should().Equal(
             AuditActions.ServiceActivationRequested, AuditActions.ServiceActivationRejected, AuditActions.ServiceActivationRequested, AuditActions.ServiceActivated);
+    }
+
+    [Fact]
+    public async Task A_quien_edito_el_borrador_se_le_niega_decidir_antes_de_mirar_la_version()
+    {
+        var treatment = new TaxTreatment(Guid.NewGuid(), new TreatmentData("PE", "PE-10", null, new Validity(Start, null)));
+        var service = Service.Load(new ServiceSnapshot(
+            Guid.NewGuid(), "DIST-Z5", new ServiceData("Distribución", "TRANSPORT", "DAY") { ValidFrom = Start }, ServiceStatus.Draft)
+        {
+            Audit = AuditValueObjectOf("otra-persona"),
+            Version = 3,
+            Usages = [new ServiceUsage(UsageKind.SALE, UsageStatus.Open, null, false) { Treatments = [treatment] }],
+            Request = new ActivationRequest("quien-pide", DateTimeOffset.UtcNow, null),
+            DraftEditors = [ActorName],
+        });
+        _services.Setup(s => s.GetAsync(service.ServiceId, It.IsAny<CancellationToken>())).ReturnsAsync(service);
+
+        (await new ActivateServiceCommandHandler(_writer).Handle(new ActivateServiceCommand(service.ServiceId, 99, Approve: true), Ct)).Error.Should().Be(ServiceErrors.SelfApproval);
+        (await new RejectServiceActivationCommandHandler(_writer).Handle(new RejectServiceActivationCommand(service.ServiceId, 99, "No"), Ct)).Error.Should().Be(ServiceErrors.SelfApproval);
+        ShouldNotSave();
     }
 
     [Fact]

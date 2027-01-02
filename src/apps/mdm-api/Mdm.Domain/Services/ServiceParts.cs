@@ -108,6 +108,11 @@ public static class ServiceEventTypes
     public const string TreatmentRemoved = "ServiceTaxTreatmentRemoved";
     public const string AssignmentAdded = "ServiceUsageAssigned";
     public const string AssignmentEnded = "ServiceUsageAssignmentEnded";
+
+    /// <summary>Los que no cambian lo que se aprueba: el alta, que ya se sabe de quién es, y los pasos de la propia solicitud.</summary>
+    public static readonly IReadOnlyList<string> NotEdits = [Drafted, ActivationRequested, ActivationWithdrawn, ActivationRejected];
+
+    public static bool IsEdit(string type) => !NotEdits.Contains(type);
 }
 
 /// <summary>Qué tratamiento de qué uso.</summary>

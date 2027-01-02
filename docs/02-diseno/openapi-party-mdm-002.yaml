@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.38.5
+  version: 0.38.6
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,9 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.38.6 (cambia el servidor; D-130, G-789, 2027-01-02): una escritura que no obtiene su turno responde 503 server.busy con Retry-After, y no 500: R-02 (iniciar una
+    relación) y C-24 (roles de un tipo). No guardó nada y puede repetirse. Ningún campo cambia.
 
     0.38.5 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
     datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
@@ -3666,7 +3669,10 @@ components:
 
   responses:
     TenantDataErasure:
-      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      description: |
+        tenant.data_erasure_in_progress: se están borrando los datos del tenant del portador (D-127). server.busy: solo en una
+        escritura, que no obtuvo su turno porque otra sobre los mismos datos no terminó a tiempo; no guardó nada y puede
+        repetirse (D-130). Retry-After dice cuándo volver a intentarlo; no reintentes en bucle.
       headers:
         Retry-After:
           description: Segundos.
@@ -3679,7 +3685,7 @@ components:
               - type: object
                 properties:
                   code:
-                    enum: [tenant.data_erasure_in_progress]
+                    enum: [tenant.data_erasure_in_progress, server.busy]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:

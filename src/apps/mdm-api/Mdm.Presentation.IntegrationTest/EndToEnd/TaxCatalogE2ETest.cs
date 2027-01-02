@@ -197,6 +197,42 @@ public sealed class TaxCatalogE2ETest(MdmApiFixture fixture) : EndToEndTestBase(
         await WrittenAsync(await StepAsync(published, "/usages/SALE/unblock"));
     }
 
+    /// <summary>G-785: un uso que se bloqueó en el borrador no estaba publicado; abrirlo es publicarlo por primera vez.</summary>
+    [Fact]
+    public async Task Un_uso_bloqueado_desde_el_borrador_no_se_abre_con_un_codigo_desactivado()
+    {
+        RequireApi();
+        var url = await CreateAsync(Affectations, new { code = "EC-79", countryCode = "EC", officialCode = "79", name = "Afecto", active = true });
+        object Usage(string kind) => new { kind, taxTreatments = new[] { new { countryCode = "EC", taxAffectationTypeCode = "EC-79", validFrom = "2026-01-01" } } };
+        using var created = await SendAsync(new Call(HttpMethod.Post, "/api/v1/services")
+        {
+            Body = new
+            {
+                code = "P1" + Unique, name = "Flete", categoryCode = "TRANSPORT", unitOfMeasureCode = "DAY", validFrom = "2026-01-01",
+                usages = new[] { Usage("SALE"), Usage("PURCHASE") },
+            },
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        var service = created.Headers.Location!.ToString();
+        async Task<Call> StepAsync(string suffix) =>
+            new(HttpMethod.Post, service + suffix) { IfMatch = Quote((await ReadAsync(service)).GetProperty("version").GetInt64()) };
+        await WrittenAsync(await StepAsync("/usages/PURCHASE/block"));
+        await WrittenAsync(await StepAsync("/activation-request"));
+        await WrittenAsync(await StepAsync("/activation-request/approve") with { Token = Fixture.Issue(new TokenSpec { Subject = "segunda-persona" }) });
+        await WrittenAsync(Act(url + "/deactivate", 1));
+
+        using (var refused = await SendAsync(await StepAsync("/usages/PURCHASE/unblock")))
+        {
+            await ShouldBeProblemAsync(refused, HttpStatusCode.Conflict, "service.activation.requirements_unmet");
+            var problem = await JsonOf(refused);
+            problem.GetProperty("unmetRequirements").EnumerateArray().Select(r => r.GetString()).Should().Equal("tax_code_inactive");
+            problem.GetProperty("usageKinds").EnumerateArray().Select(k => k.GetString()).Should().Equal("PURCHASE");
+        }
+
+        await WrittenAsync(Act(url + "/activate", 2));
+        await WrittenAsync(await StepAsync("/usages/PURCHASE/unblock"));
+    }
+
     [Fact]
     public async Task Un_tenant_cliente_los_lee_pero_no_los_cambia_aunque_pueda_aprobar()
     {

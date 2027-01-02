@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.25.1
+  version: 0.25.2
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01 a CO-03, CO-05, CO-08, PL-01 a PL-10,
     PL-12, CD-01, CD-02, SC-01, SL-01, TL-01 a TL-04, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.25.2 (cambia el servidor; D-130, G-789, 2027-01-02): una escritura que no obtiene su turno responde 503 server.busy con Retry-After, y no 500: registrar, mover, desactivar y
+    reactivar un lugar. No guardó nada y puede repetirse. Ningún campo cambia.
 
     0.25.1 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
     datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
@@ -2145,7 +2148,10 @@ components:
 
   responses:
     TenantDataErasure:
-      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      description: |
+        tenant.data_erasure_in_progress: se están borrando los datos del tenant del portador (D-127). server.busy: solo en una
+        escritura, que no obtuvo su turno porque otra sobre los mismos datos no terminó a tiempo; no guardó nada y puede
+        repetirse (D-130). Retry-After dice cuándo volver a intentarlo; no reintentes en bucle.
       headers:
         Retry-After:
           description: Segundos.
@@ -2158,7 +2164,7 @@ components:
               - type: object
                 properties:
                   code:
-                    enum: [tenant.data_erasure_in_progress]
+                    enum: [tenant.data_erasure_in_progress, server.busy]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:

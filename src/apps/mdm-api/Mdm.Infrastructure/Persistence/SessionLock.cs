@@ -1,4 +1,5 @@
 using System.Data;
+using Mdm.Application.Common.Exceptions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,8 +21,15 @@ internal sealed class SessionLock : IAsyncDisposable
     /// <summary>Quién cuelga de quién: registrar, mover, desactivar y reactivar un lugar, y aplicar una sucesión.</summary>
     public const string PlaceTree = "mdm_geo.place_tree";
 
-    /// <summary>Los códigos tributarios: lo comparten las escrituras de servicios, que los leen, y lo toma entero quien los mantiene (D-119).</summary>
-    public const string TaxCatalogs = "mdm.tax_catalogs";
+    /// <summary>
+    /// Los catálogos de los servicios (códigos tributarios, categorías y unidades): lo comparten las escrituras de servicios, que los leen, y lo toma
+    /// entero quien los mantiene (D-119, D-130). Uno solo para todos: así nadie espera en cruz. Conserva el nombre con que nació, para que durante un
+    /// despliegue una réplica anterior siga esperando a esta.
+    /// </summary>
+    public const string ServiceCatalogs = "mdm.tax_catalogs";
+
+    /// <summary>Las altas de identificadores de ubicación de un tenant, de una en una (D-130).</summary>
+    public static string LocationIdentifiersOf(Guid tenantId) => $"mdm.location_identifiers.{tenantId}";
 
     /// <summary>Las altas de relaciones de un tenant, de una en una (D-114).</summary>
     public static string RelationshipsOf(Guid tenantId) => $"mdm.party_relationships.{tenantId}";
@@ -50,7 +58,7 @@ internal sealed class SessionLock : IAsyncDisposable
         return isHeld ? taken : null;
     }
 
-    /// <summary>Espera su turno hasta quince segundos; si no llega, falla como cualquier espera agotada en la base.</summary>
+    /// <summary>Espera su turno hasta quince segundos; si no llega, <see cref="TurnTimeoutException"/>, que la API responde con un 503.</summary>
     public static Task<SessionLock> WaitAsync(MdmDbContext context, string name, CancellationToken ct) => WaitAsync(context, name, Exclusive, ct);
 
     /// <summary>Como <see cref="WaitAsync(MdmDbContext, string, CancellationToken)"/>, pero a la vez que otros que también lo comparten.</summary>
@@ -60,7 +68,7 @@ internal sealed class SessionLock : IAsyncDisposable
     private static async Task<SessionLock> WaitAsync(MdmDbContext context, string name, string mode, CancellationToken ct)
     {
         var (taken, isHeld) = await AcquireAsync(context, name, mode, 15_000, ct).ConfigureAwait(false);
-        return isHeld ? taken : throw new TimeoutException($"No se obtuvo el bloqueo '{name}' a tiempo.");
+        return isHeld ? taken : throw new TurnTimeoutException($"No se obtuvo el bloqueo '{name}' a tiempo.");
     }
 
     private static async Task<(SessionLock Taken, bool IsHeld)> AcquireAsync(MdmDbContext context, string name, string mode, int timeout, CancellationToken ct)

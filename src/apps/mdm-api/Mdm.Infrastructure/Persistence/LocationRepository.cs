@@ -38,6 +38,9 @@ internal sealed class LocationRepository(MdmDbContext dbContext) : ILocationRepo
         return dbContext.Locations.AsNoTracking().AnyAsync(l => l.Code == value, cancellationToken);
     }
 
+    public async Task<IAsyncDisposable> LockIdentifiersAsync(CancellationToken cancellationToken = default) =>
+        await SessionLock.WaitAsync(dbContext, SessionLock.LocationIdentifiersOf(dbContext.CurrentTenantId), cancellationToken).ConfigureAwait(false);
+
     public Task<bool> IdentifierExistsAsync(LocationIdentifierKey key, Validity validity, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(key);

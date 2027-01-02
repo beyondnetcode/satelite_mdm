@@ -14,9 +14,16 @@ using Mdm.Domain.ServiceCategories;
 public sealed class ServiceCategoryHandlersTest : HandlerFixture
 {
     private readonly Mock<IServiceCategoryRepository> _categories = new();
+    private readonly Mock<IAsyncDisposable> _turn = new();
+    private readonly List<string> _steps = [];
     private readonly ServiceCategoryWriter _writer;
 
-    public ServiceCategoryHandlersTest() => _writer = new ServiceCategoryWriter(_categories.Object, UnitOfWork.Object, Audit);
+    public ServiceCategoryHandlersTest()
+    {
+        _writer = new ServiceCategoryWriter(_categories.Object, UnitOfWork.Object, Audit);
+        _categories.Setup(c => c.LockAsync(It.IsAny<CancellationToken>())).Callback(() => _steps.Add("retener")).ReturnsAsync(_turn.Object);
+        _turn.Setup(t => t.DisposeAsync()).Callback(() => _steps.Add("soltar"));
+    }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -36,6 +43,20 @@ public sealed class ServiceCategoryHandlersTest : HandlerFixture
         var category = ServiceCategory.Register(requested, ActorId.Create("carga-inicial")).Value;
         _categories.Setup(c => c.GetAsync("INSPECTION", It.IsAny<CancellationToken>())).ReturnsAsync(category);
         return category;
+    }
+
+    /// <summary>Un servicio que se está guardando no se queda con uno que se desactiva a la vez (D-130).</summary>
+    [Fact]
+    public async Task Un_cambio_retiene_el_catalogo_desde_antes_de_leerlo_hasta_guardarlo()
+    {
+        var stored = Stored();
+        _categories.Setup(c => c.GetAsync(stored.Code.GetValue(), It.IsAny<CancellationToken>())).Callback(() => _steps.Add("leer")).ReturnsAsync(stored);
+        UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => _steps.Add("guardar")).Returns(Task.CompletedTask);
+
+        (await SwitchAsync(active: true)).IsSuccess.Should().BeTrue();
+        (await SwitchAsync(active: false, version: 99)).IsFailure.Should().BeTrue();
+
+        _steps.Should().Equal("retener", "leer", "guardar", "soltar", "retener", "leer", "soltar");
     }
 
     [Fact]

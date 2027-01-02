@@ -77,6 +77,8 @@ export interface ActivationRequest {
   readonly requestedBy: string;
   readonly requestedAt: string;
   readonly comment: string | null;
+  /** Quienes, aparte de `createdBy`, cambiaron el borrador: tampoco aprueban ni rechazan (G-785). */
+  readonly editedBy: readonly string[];
 }
 
 /** Ficha (S-03). */
@@ -292,6 +294,7 @@ export const parseActivationRequest: Parser<ActivationRequest> = object<Activati
   requestedBy: actor,
   requestedAt: instant,
   comment: nullable(text({ max: 500 })),
+  editedBy: array(actor),
 });
 
 /** De 1 a 2 usos sin repetir tipo (`INV-SRV-02`). */

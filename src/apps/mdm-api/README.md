@@ -226,6 +226,10 @@ SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una co
 
 **Vuelta atrás. Solo con `mdm.TenantErasures` vacía.** La versión anterior abriría un tenant a medio borrar y nadie terminaría. Espera a que la tabla se vacíe y vuelve entonces a la versión anterior. La tabla puede quedarse; revertir la migración (destino: `ArchivosQueSeVuelvenASubir`) se detiene con el error 51000 si hay alguna fila.
 
+### Escrituras que esperan su turno
+
+Algunas escrituras dependen de datos que otra puede estar cambiando: un servicio y sus catálogos, un identificador de ubicación, el árbol de lugares y las relaciones entre socios. Esperan hasta quince segundos por cada turno (`SessionLock`, [D-130](../../../DECISIONS.md#decisiones-locales)). Si no llega, la respuesta es `503` con `code: server.busy` y `Retry-After: 5`: no se guardó nada y se puede repetir. Si aparece a menudo, alguna escritura tarda demasiado o una sesión se quedó con el turno: en SQL Server se ve en `sys.dm_tran_locks`, con `resource_type = 'APPLICATION'`.
+
 ## Migraciones
 
 > **`RetiradaDelModeloDeOrganizaciones` puede detenerse.** Elimina `Tenants`, `TenantBranches` y `BranchLifecycleEntries`. Si `mdm.Tenants` tiene filas, falla con el error 51000 sin borrar nada: guarda lo que necesites, vacía las tres tablas y vuelve a aplicarla.

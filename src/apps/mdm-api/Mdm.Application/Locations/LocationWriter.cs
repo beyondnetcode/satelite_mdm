@@ -57,21 +57,40 @@ internal sealed class LocationWriter(ILocationRepository locations, IAddressRead
             return Fail(error);
         }
 
+        if (write.Identifier is null)
+        {
+            return await ApplyAsync(location!, (write, actor.Value), change, ct).ConfigureAwait(false);
+        }
+
+        // Desde antes de buscar uno igual hasta guardar el nuevo.
+        var turn = await locations.LockIdentifiersAsync(ct).ConfigureAwait(false);
+        await using (turn.ConfigureAwait(false))
+        {
+            return await ApplyAsync(location!, (write, actor.Value), change, ct).ConfigureAwait(false);
+        }
+    }
+
+#pragma warning disable S107 // La ubicación, qué se escribe y quién, el cambio y la cancelación.
+    private async Task<Result<LocationWritten>> ApplyAsync(
+        Location location, (LocationWrite Write, ActorId Actor) request, Func<Location, LocationOperation, Result<Guid>> change, CancellationToken ct)
+#pragma warning restore S107
+    {
+        var (write, actor) = request;
         var facts = await FactsOfAsync(write.Input, ct).ConfigureAwait(false) with
         {
             IdentifierTaken = write.Identifier is var (key, validity) && await locations.IdentifierExistsAsync(key, validity, ct).ConfigureAwait(false),
             ExternalSystem = write.Identifier?.Key.ExternalSystemId is { } system ? await locations.FindExternalSystemAsync(system, ct).ConfigureAwait(false) : null,
         };
-        var outcome = change(location!, await OperationAsync(actor.Value, facts, ct).ConfigureAwait(false));
+        var outcome = change(location, await OperationAsync(actor, facts, ct).ConfigureAwait(false));
         if (outcome.IsFailure)
         {
             return Fail(outcome.Error);
         }
 
-        await locations.UpdateAsync(location!, ct).ConfigureAwait(false);
+        await locations.UpdateAsync(location, ct).ConfigureAwait(false);
         var part = outcome.Value == write.LocationId ? (Guid?)null : outcome.Value;
-        audit.Record(new AuditEntry(write.AuditAction, write.LocationId, part, actor.Value.GetValue(), write.Reason));
-        return await SaveAsync(new LocationWritten(outcome.Value, location!.Version), ct).ConfigureAwait(false);
+        audit.Record(new AuditEntry(write.AuditAction, write.LocationId, part, actor.GetValue(), write.Reason));
+        return await SaveAsync(new LocationWritten(outcome.Value, location.Version), ct).ConfigureAwait(false);
     }
 
     /// <summary>Alta: no hay versión que comprobar.</summary>

@@ -14,11 +14,11 @@ internal sealed class ServiceRepository(MdmDbContext dbContext) : IServiceReposi
     public async Task<Service?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var record = await FindAsync(id, cancellationToken).ConfigureAwait(false);
-        return record is null ? null : ServiceRecordMapper.ToService(record);
+        return record is null ? null : ServiceRecordMapper.ToService(record, await ServiceQueries.DraftEditorsAsync(dbContext, record, cancellationToken).ConfigureAwait(false));
     }
 
-    public async Task<IAsyncDisposable> HoldTaxCatalogsAsync(CancellationToken cancellationToken = default) =>
-        await SessionLock.WaitSharedAsync(dbContext, SessionLock.TaxCatalogs, cancellationToken).ConfigureAwait(false);
+    public async Task<IAsyncDisposable> HoldCatalogsAsync(CancellationToken cancellationToken = default) =>
+        await SessionLock.WaitSharedAsync(dbContext, SessionLock.ServiceCatalogs, cancellationToken).ConfigureAwait(false);
 
     public async Task<ServiceCatalogs> GetCatalogsAsync(CancellationToken cancellationToken = default) => new()
     {
@@ -109,4 +109,23 @@ internal static class ServiceQueries
         services.Include(s => s.Usages).ThenInclude(u => u.TaxTreatments)
             .Include(s => s.Usages).ThenInclude(u => u.Assignments).ThenInclude(a => a.Party)
             .AsSplitQuery();
+
+    /// <summary>
+    /// Quién, aparte de quien lo creó, cambió el borrador, en orden. Solo se necesita con una solicitud por decidir, y entonces todo su historial es
+    /// de antes de activarse. Se lee después del servicio: si alguien lo cambió en medio, la versión ya no coincide. Se comparan aquí y no en la base,
+    /// que no distingue mayúsculas: dos portadores que solo se diferencian en eso son dos.
+    /// </summary>
+    public static async Task<IReadOnlyList<string>> DraftEditorsAsync(MdmDbContext db, ServiceRecord service, CancellationToken ct)
+    {
+        if (service.ActivationPendingBy is null)
+        {
+            return [];
+        }
+
+        var actors = await db.ServiceHistory.AsNoTracking()
+            .Where(h => h.ServiceId == service.Id && !ServiceEventTypes.NotEdits.Contains(h.EventType))
+            .OrderBy(h => h.Version).Select(h => h.Actor)
+            .ToListAsync(ct).ConfigureAwait(false);
+        return [.. actors.Distinct(StringComparer.Ordinal).Where(a => a != service.CreatedBy)];
+    }
 }

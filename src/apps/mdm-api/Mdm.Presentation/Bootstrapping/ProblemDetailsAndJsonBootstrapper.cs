@@ -17,6 +17,7 @@ public sealed class ProblemDetailsAndJsonBootstrapper(WebApplicationBuilder buil
         Result.Services.AddProblemDetails(options =>
             options.CustomizeProblemDetails = context => ProblemDetailsDefaults.Apply(context.HttpContext, context.ProblemDetails));
         Result.Services.AddExceptionHandler<BadRequestExceptionHandler>();
+        Result.Services.AddExceptionHandler<TurnTimeoutExceptionHandler>();
         Result.Services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.Converters.Add(new Iso8601MillisecondsConverter()));
     }

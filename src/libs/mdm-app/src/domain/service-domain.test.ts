@@ -7,7 +7,7 @@ import { serviceState } from './service-state.ts';
 
 const TODAY = '2026-10-27';
 
-const REQUEST = { requestedBy: 'ana', requestedAt: '2026-10-27T15:00:00.000+00:00', comment: null } as const;
+const REQUEST = { requestedBy: 'ana', requestedAt: '2026-10-27T15:00:00.000+00:00', comment: null, editedBy: ['bea'] } as const;
 
 const SERVICE: Service = {
   id: '4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34',
@@ -52,10 +52,11 @@ describe('estado visible del servicio (UI-MDM-003 §2)', () => {
 });
 
 describe('política de la ficha', () => {
-  it('ofrece aprobar solo a otra persona con permiso; al creador y al solicitante, no', () => {
+  it('ofrece aprobar solo a otra persona con permiso; al creador, al solicitante y a quien editó el borrador, no', () => {
     expect(approvalRole(SERVICE, viewer('carmen'))).toBe('approver');
     expect(approvalRole(SERVICE, viewer('ana'))).toBe('requester');
     expect(approvalRole({ ...SERVICE, activationRequest: { ...REQUEST, requestedBy: 'jorge' } }, viewer('ana'))).toBe('creator');
+    expect(approvalRole(SERVICE, viewer('bea'))).toBe('editor');
     expect(approvalRole(SERVICE, viewer('carmen', false))).toBe('viewer');
   });
 

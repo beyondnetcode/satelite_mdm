@@ -54,13 +54,19 @@ public sealed partial class Service
         });
     }
 
-    /// <summary>403: ni quien dio de alta el servicio ni quien pidió activarlo lo aprueba o lo rechaza.</summary>
+    /// <summary>
+    /// 403: ni quien dio de alta el servicio, ni quien lo editó en borrador, ni quien pidió activarlo lo aprueba o lo rechaza (D-129). Retirar la
+    /// solicitud o rechazarla no es editar, y volver a pedirla no borra a quien ya había editado.
+    /// </summary>
     public string? CheckSecondUser(ActorId actor)
     {
         ArgumentNullException.ThrowIfNull(actor);
         var id = actor.GetValue();
-        return id == Audit.GetValue().CreatedBy || id == Request?.RequestedBy ? ServiceErrors.SelfApproval : null;
+        return id == Audit.GetValue().CreatedBy || id == Request?.RequestedBy || HasEdited(id) ? ServiceErrors.SelfApproval : null;
     }
+
+    private bool HasEdited(string actor) =>
+        Props.DraftEditors.Contains(actor) || _events.Exists(e => e.Actor == actor && ServiceEventTypes.IsEdit(e.Type));
 
     private string? CheckRequested() => CheckNotTerminal() ?? (Request is null ? ServiceErrors.ActivationNotRequested : null);
 
@@ -78,12 +84,12 @@ public sealed partial class Service
     }
 
     /// <summary>
-    /// Inicio, categoría y unidad que se ofrecen, un uso abierto y, en cada uno, un tratamiento vigente el día en que empieza, del país que sea (D-097);
-    /// y ningún código tributario desactivado de ahí en adelante.
+    /// Inicio, categoría y unidad que se ofrecen, un uso abierto y, en cada uno, un tratamiento vigente el día que cuenta, del país que sea (D-097); y
+    /// ningún código tributario desactivado de ahí en adelante. Ese día es el de S-13, S-17 y S-19: un servicio no se usa antes de activarse (D-129).
     /// </summary>
     private (List<string> Requirements, List<UsageKind> Kinds) UnmetRequirements(ServiceOperation operation)
     {
-        var (day, catalogs) = (Data.ValidFrom ?? operation.Today, operation.Catalogs);
+        var (day, catalogs) = (TaxDay(operation.Today), operation.Catalogs);
         var open = Usages.Where(u => u.Status == UsageStatus.Open).ToList();
         var untaxed = open.Where(u => !u.HasTreatmentOn(day)).Select(u => u.Kind).ToList();
         (bool Unmet, string Name)[] rules =
@@ -93,10 +99,14 @@ public sealed partial class Service
             (!catalogs.Units.GetValueOrDefault(Data.UnitOfMeasureCode), ActivationRequirements.UnitInactive),
             (open.Count == 0, ActivationRequirements.NoOpenUsage),
             (untaxed.Count > 0, ActivationRequirements.TreatmentMissing),
-            (Usages.SelectMany(u => u.Treatments).Any(t => !IsEnded(t, day) && !IsOffered(t.Data, catalogs)), ActivationRequirements.TaxCodeInactive),
+            (Usages.Any(u => UsesWithdrawnCode(u, day, catalogs)), ActivationRequirements.TaxCodeInactive),
         ];
         return ([.. rules.Where(r => r.Unmet).Select(r => r.Name)], untaxed);
     }
+
+    /// <summary>¿Tiene, ese día o después, un tratamiento con un código que ya no se ofrece?</summary>
+    private static bool UsesWithdrawnCode(ServiceUsage usage, DateOnly day, ServiceCatalogs catalogs) =>
+        usage.Treatments.Any(t => !IsEnded(t, day) && !IsOffered(t.Data, catalogs));
 
     private static bool IsOffered(TreatmentData data, ServiceCatalogs catalogs) =>
         catalogs.Affectations.GetValueOrDefault(data.AffectationCode) is { IsActive: true }

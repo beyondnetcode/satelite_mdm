@@ -254,6 +254,37 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       expect(await failure(owner.approveServiceActivation(own.id, { comment: null }, own.version))).toMatchObject({ code: 'service.activation.self_approval' });
     });
 
+    it('quien editó el borrador tampoco aprueba ni rechaza, aunque la solicitud se retire y se repita (G-785)', async () => {
+      const store = new MdmMockStore();
+      const as = (actor: string) => gateway({ store, actor });
+      const [rosa, jorge, carmen] = [as(SERVICE_ACTORS.rosa), as('editor'), as(SERVICE_ACTORS.carmen)];
+      const { id, usages } = await rosa.getService(SERVICE_IDS.stowageDraft);
+      const version = async () => (await rosa.getService(id)).version;
+      const kind = usages[0]?.kind ?? 'SALE';
+      await jorge.blockServiceUsage(id, kind, { reason: null }, await version());
+      await jorge.unblockServiceUsage(id, kind, { reason: null }, await version());
+      await rosa.requestServiceActivation(id, { comment: null }, await version());
+      await rosa.withdrawServiceActivationRequest(id, { reason: null }, await version());
+      await rosa.requestServiceActivation(id, { comment: null }, await version());
+      expect((await rosa.getService(id)).activationRequest?.editedBy).toEqual(['editor']);
+      expect(await failure(jorge.approveServiceActivation(id, { comment: null }, await version()))).toMatchObject({ status: 403, code: 'service.activation.self_approval' });
+      expect(await failure(jorge.rejectServiceActivation(id, { reason: 'No' }, await version()))).toMatchObject({ status: 403, code: 'service.activation.self_approval' });
+      await carmen.approveServiceActivation(id, { comment: null }, await version());
+      expect((await rosa.getService(id)).activatedBy).toBe(SERVICE_ACTORS.carmen);
+    });
+
+    it('un tratamiento vencido no activa aunque valiera el día de inicio; en uno futuro cuenta su inicio (G-790)', async () => {
+      const api = gateway({ actor: SERVICE_ACTORS.rosa });
+      const tax = { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null };
+      const draft = (code: string, validFrom: string, validTo: string | null) =>
+        creation({ code, validFrom, usages: [{ kind: 'SALE', requiredSupplierRoleTypeCode: null, taxTreatments: [{ ...tax, validFrom, validTo }] }] });
+      const ended = await api.createService(draft('G790-A', '2026-01-01', '2026-10-26'));
+      const problem = await failure(api.requestServiceActivation(ended.id, { comment: null }, ended.version));
+      expect(problem.error.problem.activation).toEqual({ unmetRequirements: ['usage_tax_treatment_missing'], usageKinds: ['SALE'] });
+      const future = await api.createService(draft('G790-B', '2027-01-01', null));
+      await api.requestServiceActivation(future.id, { comment: null }, future.version);
+    });
+
     it('409 requirements_unmet con la lista de lo que falta y los usos afectados', async () => {
       const api = gateway({ actor: SERVICE_ACTORS.rosa });
       const draft = await api.getService(SERVICE_IDS.incompleteDraft);
@@ -431,6 +462,23 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       await api.addServiceTaxTreatment(id, 'PURCHASE', { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null, validFrom: TODAY, validTo: null }, await version());
       await api.unblockServiceUsage(id, 'PURCHASE', { reason: null }, await version());
       expect((await api.getService(id)).usages[0]?.status).toBe('Open');
+    });
+
+    it('un uso bloqueado desde el borrador no se abre con un código desactivado; uno ya publicado, sí (G-785)', async () => {
+      const store = new MdmMockStore();
+      const [rosa, carmen] = [gateway({ store, actor: SERVICE_ACTORS.rosa }), gateway({ store, actor: SERVICE_ACTORS.carmen })];
+      const usage = { requiredSupplierRoleTypeCode: null, taxTreatments: [{ countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null, validFrom: '2026-01-01', validTo: null }] };
+      const { id } = await rosa.createService(creation({ code: 'G785-A', validFrom: '2026-01-01', usages: [{ kind: 'SALE', ...usage }, { kind: 'PURCHASE', ...usage }] }));
+      const version = async () => (await rosa.getService(id)).version;
+      await rosa.blockServiceUsage(id, 'PURCHASE', { reason: null }, await version());
+      await rosa.requestServiceActivation(id, { comment: null }, await version());
+      await carmen.approveServiceActivation(id, { comment: null }, await version());
+      const code = { countryCode: 'PE', code: 'PE-10' };
+      await carmen.deactivateTaxAffectationType(code, (await carmen.getTaxAffectationType(code)).version);
+      const problem = await failure(carmen.unblockServiceUsage(id, 'PURCHASE', { reason: null }, await version()));
+      expect(problem.error.problem.activation).toEqual({ unmetRequirements: ['tax_code_inactive'], usageKinds: ['PURCHASE'] });
+      await carmen.blockServiceUsage(id, 'SALE', { reason: null }, await version());
+      await carmen.unblockServiceUsage(id, 'SALE', { reason: null }, await version());
     });
 
     it('en un servicio que aún no empieza, S-13 y S-19 miran el día de su inicio (G-785)', async () => {

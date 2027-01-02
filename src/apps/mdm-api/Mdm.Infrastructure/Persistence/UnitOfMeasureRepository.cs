@@ -12,6 +12,9 @@ namespace Mdm.Infrastructure.Persistence;
 /// <summary>Repositorio de unidades sobre <c>mdm.UnitsOfMeasure</c>. Lee rastreado, escribe por diferencias y confirma con la unidad de trabajo.</summary>
 internal sealed class UnitOfMeasureRepository(MdmDbContext dbContext) : IUnitOfMeasureRepository
 {
+    public async Task<IAsyncDisposable> LockAsync(CancellationToken cancellationToken = default) =>
+        await SessionLock.WaitAsync(dbContext, SessionLock.ServiceCatalogs, cancellationToken).ConfigureAwait(false);
+
     public async Task<UnitOfMeasure?> GetAsync(string code, CancellationToken cancellationToken = default)
     {
         var row = await FindAsync(code, cancellationToken).ConfigureAwait(false);

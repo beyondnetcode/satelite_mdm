@@ -75,6 +75,33 @@ public sealed class ServiciosTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         (ended.Status, ended.Data.ValidFrom, ended.Data.ValidTo).Should().Be((ServiceStatus.Discontinued, (DateOnly?)start, (DateOnly?)start));
     }
 
+    /// <summary>G-785: quién editó sale del historial, aunque la solicitud se retire y se repita; crear, pedir, retirar y rechazar no es editar.</summary>
+    [Fact]
+    public async Task Quien_edito_el_borrador_se_recuerda_mientras_la_solicitud_espera()
+    {
+        RequireSqlServer();
+        var id = await SaveAsync("E" + Unique);
+        await WriteAsync(id, (s, o) => s.Change(s.Data with { Name = "Otro nombre" }, o), "bea");
+        await WriteAsync(id, (s, o) => s.BlockUsage(UsageKind.SALE, null, o), "eva");
+        await WriteAsync(id, (s, o) => s.UnblockUsage(UsageKind.SALE, null, o), "bea");
+        await WriteAsync(id, (s, o) => s.Change(s.Data with { Name = "Otro más" }, o), "Ana");
+        await WriteAsync(id, (s, o) => s.RequestActivation(null, o), "carlos");
+        await WriteAsync(id, (s, o) => s.RejectActivation("Falta un dato", o), "diana");
+        await WriteAsync(id, (s, o) => s.RequestActivation(null, o), "carlos");
+
+        await using var context = Fixture.CreateContext();
+        var pending = (await new ServiceRepository(context).GetAsync(id, Ct))!;
+        var read = (await new ServiceReadStore(context).GetAsync(id, Today, Ct))!;
+
+        read.ActivationRequest!.EditedBy.Should().Equal(["bea", "eva", "Ana"], "quien lo creó se llama ana, no Ana");
+        foreach (var editor in new[] { "bea", "eva", "Ana" })
+        {
+            pending.ApproveActivation(null, await OperationAsync(context, editor)).Error.Should().Be(ServiceErrors.SelfApproval);
+        }
+
+        pending.ApproveActivation(null, await OperationAsync(context, "diana")).IsSuccess.Should().BeTrue();
+    }
+
     private async Task<List<string>> CodesAsync(ServiceFilter filter)
     {
         await using var context = Fixture.CreateContext();

@@ -17,7 +17,7 @@ internal sealed class ServiceReadStore(MdmDbContext dbContext) : IServiceReadSto
     public async Task<ServiceDto?> GetAsync(Guid id, DateOnly today, CancellationToken ct)
     {
         var row = await ServiceQueries.WithParts(dbContext.Services.AsNoTracking()).FirstOrDefaultAsync(s => s.Id == id, ct).ConfigureAwait(false);
-        return row is null ? null : ServiceRecordMapper.ToDto(row, today);
+        return row is null ? null : ServiceRecordMapper.ToDto(row, today, await ServiceQueries.DraftEditorsAsync(dbContext, row, ct).ConfigureAwait(false));
     }
 
     public async Task<ServiceRows> ListAsync(ServiceFilter filter, ServiceWindow window, CancellationToken ct)

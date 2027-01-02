@@ -198,7 +198,7 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
     /// ninguna escritura de servicios, o de lugares (D-117), pasaría.
     /// </summary>
     [Theory]
-    [InlineData(SessionLock.TaxCatalogs)]
+    [InlineData(SessionLock.ServiceCatalogs)]
     [InlineData(SessionLock.PlaceTree)]
     public async Task Cancelar_la_espera_no_deja_el_turno_tomado(string name)
     {
@@ -224,25 +224,35 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
         await free!.DisposeAsync();
     }
 
-    /// <summary>INV-SRV-05: desactivar un código y publicar un servicio que lo usa no se cruzan, sea cual sea el tenant del servicio.</summary>
-    [Fact]
-    public async Task Cambiar_un_codigo_espera_a_los_servicios_que_se_estan_guardando_y_los_hace_esperar()
+    private static Task<IAsyncDisposable> LockAsync(MdmDbContext context, string catalog) => catalog switch
+    {
+        "categoría" => new ServiceCategoryRepository(context).LockAsync(Ct),
+        "unidad" => new UnitOfMeasureRepository(context).LockAsync(Ct),
+        _ => new TaxCatalogRepository(context).LockAsync(Ct),
+    };
+
+    /// <summary>INV-SRV-05 y D-130: desactivar algo del catálogo y publicar un servicio que lo usa no se cruzan, sea cual sea el tenant del servicio.</summary>
+    [Theory]
+    [InlineData("código")]
+    [InlineData("categoría")]
+    [InlineData("unidad")]
+    public async Task Cambiar_un_catalogo_espera_a_los_servicios_que_se_estan_guardando_y_los_hace_esperar(string catalog)
     {
         RequireSqlServer();
         await using var first = Fixture.CreateContext();
         await using var second = Fixture.CreateContext(MsSqlContainerFixture.ProjectedTenants[1]);
         await using var admin = Fixture.CreateContext();
-        var (mine, theirs, catalogs) = (new ServiceRepository(first), new ServiceRepository(second), new TaxCatalogRepository(admin));
+        var (mine, theirs) = (new ServiceRepository(first), new ServiceRepository(second));
 
-        var saving = await mine.HoldTaxCatalogsAsync(Ct);
-        await (await theirs.HoldTaxCatalogsAsync(Ct)).DisposeAsync();
-        var changing = catalogs.LockAsync(Ct);
+        var saving = await mine.HoldCatalogsAsync(Ct);
+        await (await theirs.HoldCatalogsAsync(Ct)).DisposeAsync();
+        var changing = LockAsync(admin, catalog);
         await Task.Delay(300, Ct);
         changing.IsCompleted.Should().BeFalse();
         await saving.DisposeAsync();
 
         var turn = await changing;
-        var waiting = theirs.HoldTaxCatalogsAsync(Ct);
+        var waiting = theirs.HoldCatalogsAsync(Ct);
         await Task.Delay(300, Ct);
         waiting.IsCompleted.Should().BeFalse();
         await turn.DisposeAsync();

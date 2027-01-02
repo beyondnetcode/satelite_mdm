@@ -471,6 +471,8 @@ const SINGLE_STATUS_CODES = {
   'geocoding.unavailable': 503,
   // Mientras MDM borra los datos del tenant no lo atiende (D-127). Con su código, la lectura no se repite sola.
   'tenant.data_erasure_in_progress': 503,
+  // Otra escritura sobre los mismos datos no terminó a tiempo: no se guardó nada y puede repetirse (D-130).
+  'server.busy': 503,
 } as const;
 type SingleStatusCodes = typeof SINGLE_STATUS_CODES;
 export type TransversalCode = keyof SingleStatusCodes;

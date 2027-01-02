@@ -11,6 +11,12 @@ public interface ILocationRepository
 
     Task<bool> CodeExistsAsync(Code code, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Retiene las demás altas de identificadores del tenant hasta soltarlo. El índice único solo cubre los que no tienen fin: sin él, dos altas a la
+    /// vez podrían repetir uno con fecha de fin (D-130).
+    /// </summary>
+    Task<IAsyncDisposable> LockIdentifiersAsync(CancellationToken cancellationToken = default);
+
     /// <summary>¿Algún identificador igual del tenant coincide con esas fechas?</summary>
     Task<bool> IdentifierExistsAsync(LocationIdentifierKey key, Validity validity, CancellationToken cancellationToken = default);
 
