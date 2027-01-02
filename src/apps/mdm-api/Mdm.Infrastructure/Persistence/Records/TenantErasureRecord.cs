@@ -25,6 +25,6 @@ public sealed class TenantErasureRecord
 
     public string? LastError { get; set; }
 
-    /// <summary>El último lote confirmado; antes del primero, cuándo se pidió.</summary>
+    /// <summary>El último lote confirmado; antes del primero, cuándo se pidió o, si esperaba turno, cuándo terminó el anterior.</summary>
     public DateTimeOffset LastProgressAt { get; set; }
 }

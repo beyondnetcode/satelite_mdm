@@ -509,6 +509,48 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
         (await PendingAsync()).Should().BeNull();
     }
 
+    /// <summary>El proceso atiende a otro: quien espera su turno no está parado. Sí lo está si falla, o si tampoco avanza el otro.</summary>
+    [Theory]
+    [InlineData(0, 1, false)]
+    [InlineData(3, 1, true)]
+    [InlineData(0, 16, true)]
+    public async Task La_sonda_distingue_esperar_turno_de_estar_parado(int attempts, int otherIdle, bool stalled)
+    {
+        RequireSqlServer();
+        var other = Guid.NewGuid();
+        await using var context = Fixture.CreateContext(Guid.Empty);
+        var now = DateTimeOffset.UtcNow;
+        context.TenantErasures.AddRange(
+            new TenantErasureRecord { TenantId = _tenant, RequestedAt = now.AddMinutes(-40), Revision = 1, Attempts = attempts, NextAttemptAt = now.AddDays(1), LastProgressAt = now.AddMinutes(-40) },
+            new TenantErasureRecord { TenantId = other, RequestedAt = now.AddMinutes(-50), Revision = 1, NextAttemptAt = now.AddDays(1), LastProgressAt = now.AddMinutes(-otherIdle) });
+        await context.SaveChangesAsync(Ct);
+
+        var health = await HealthAsync(TimeSpan.Zero);
+
+        await context.TenantErasures.Where(e => e.TenantId == _tenant || e.TenantId == other).ExecuteDeleteAsync(Ct);
+        health.Should().Match<TenantErasureHealth>(h => h.Pending == 2 && (h.StalledSeconds > 15 * 60) == stalled);
+    }
+
+    [Fact]
+    public async Task Al_terminar_uno_el_que_esperaba_turno_cuenta_desde_entonces()
+    {
+        RequireSqlServer();
+        var waiting = Guid.NewGuid();
+        await using var context = Fixture.CreateContext(Guid.Empty);
+        var now = DateTimeOffset.UtcNow;
+        context.TenantErasures.Add(
+            new TenantErasureRecord { TenantId = waiting, RequestedAt = now.AddMinutes(-40), Revision = 1, NextAttemptAt = now.AddDays(1), LastProgressAt = now.AddMinutes(-40) });
+        await context.SaveChangesAsync(Ct);
+        await OrderAsync(Reset);
+
+        await RunAsync();
+
+        (await PendingAsync()).Should().BeNull();
+        var health = await HealthAsync(TimeSpan.Zero);
+        await context.TenantErasures.Where(e => e.TenantId == waiting).ExecuteDeleteAsync(Ct);
+        health.Should().Be(new TenantErasureHealth(1, null));
+    }
+
     private async Task<TenantErasureHealth> HealthAsync(TimeSpan ahead)
     {
         await using var replica = new ProcesoDeBorrado(Fixture, ahead: ahead);

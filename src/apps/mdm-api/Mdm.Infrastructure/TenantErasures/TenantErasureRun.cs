@@ -122,6 +122,21 @@ internal sealed class TenantErasureRun(MdmDbContext context, SessionLock turn, T
         var changed = order.CreatedUntil is null && since < quietAt
             ? await row.ExecuteUpdateAsync(setters => setters.SetProperty(e => e.NextAttemptAt, quietAt), ct).ConfigureAwait(false)
             : await row.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        if (changed > 0)
+        {
+            await PassTurnAsync(tenant, ct).ConfigureAwait(false);
+        }
+
         return changed > 0;
+    }
+
+    /// <summary>
+    /// Quien avanzaba ya no está para decirlo: los que esperaban turno, sin fallos, cuentan desde ahora. Si no, parecerían parados hasta su primer lote.
+    /// </summary>
+    private Task PassTurnAsync(Guid tenant, CancellationToken ct)
+    {
+        var now = settings.Clock.GetUtcNow();
+        return context.TenantErasures.Where(e => e.TenantId != tenant && e.Attempts == 0 && e.LastProgressAt < now)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(e => e.LastProgressAt, now), ct);
     }
 }
