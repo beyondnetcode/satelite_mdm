@@ -79,11 +79,58 @@ public sealed class TenantErasureE2ETest(MdmApiFixture fixture) : EndToEndTestBa
         }
 
         await InDatabaseAsync(db => db.TenantErasures.Where(e => e.TenantId == _tenant).ExecuteUpdateAsync(s => s.SetProperty(e => e.NextAttemptAt, DateTimeOffset.UtcNow), Ct));
-        await Fixture.Factory.Services.GetRequiredService<TenantErasureProcessor>().ProcessNextAsync(Ct);
+        await UntilOpenAsync();
+    }
 
-        // Si lo cogió antes el proceso de la propia API, termina enseguida.
+    /// <summary>
+    /// SSM da de baja al tenant y lo vuelve a dar de alta antes de que MDM termine: sigue cerrado, y al abrirse no queda nada de lo anterior. Un
+    /// borrado por baja espera dos minutos antes de cerrarse; aquí se adelantan en la fila.
+    /// </summary>
+    [Fact]
+    public async Task Tras_una_baja_y_un_alta_con_el_borrado_a_medias_es_503_hasta_que_termina()
+    {
+        RequireApi();
+        await Fixture.ProjectTenantAsync(_tenant);
+        var body = new { code = NewCode("E"), name = "Patio", locationTypeCode = "WAREHOUSE", countryCode = "PE", address = new { line1 = "Av. Uno 1", localityText = "Callao" } };
+        using (var created = await SendAsync(new Call(HttpMethod.Post, "/api/v1/locations") { Token = TokenOf(_tenant), Body = body }))
+        {
+            created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
+        }
+
+        await Fixture.ProjectTenantAsync(_tenant, TenantStatuses.Deleted);
+        await using (var scope = Fixture.Factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ITenantDataEraser>().EraseAsync(new TenantErasure(_tenant, null), Ct);
+        }
+
+        using (var deleted = await SendAsync(List()))
+        {
+            await ShouldBeProblemAsync(deleted, HttpStatusCode.Forbidden, TenantProjectionGuard.NotOperativeCode);
+        }
+
+        await Fixture.ProjectTenantAsync(_tenant);
+        await Fixture.Factory.Services.GetRequiredService<TenantErasureProcessor>().ProcessNextAsync(Ct);
+        using (var halfway = await SendAsync(List()))
+        {
+            await ShouldBeProblemAsync(halfway, HttpStatusCode.ServiceUnavailable, InProgress);
+        }
+
+        await InDatabaseAsync(db => db.TenantErasures.Where(e => e.TenantId == _tenant).ExecuteUpdateAsync(
+            s => s.SetProperty(e => e.RequestedAt, DateTimeOffset.UtcNow.AddMinutes(-3)).SetProperty(e => e.NextAttemptAt, DateTimeOffset.UtcNow), Ct));
+        await UntilOpenAsync();
+
+        using var locations = await SendAsync(new Call(HttpMethod.Get, "/api/v1/locations?search=" + Unique) { Token = TokenOf(_tenant) });
+        locations.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await JsonOf(locations)).GetProperty("items").GetArrayLength().Should().Be(0);
+    }
+
+    /// <summary>Lo trabaja la prueba o, si lo cogió antes, el proceso de la propia API.</summary>
+    private async Task UntilOpenAsync()
+    {
+        var processor = Fixture.Factory.Services.GetRequiredService<TenantErasureProcessor>();
         for (var i = 0; i < 50; i++)
         {
+            await processor.ProcessNextAsync(Ct);
             using var again = await SendAsync(List());
             if (again.StatusCode == HttpStatusCode.OK)
             {
