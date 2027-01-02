@@ -106,6 +106,20 @@ describe('P-MDM-10 Unidades de negocio', () => {
     expect(within(dialog).getByText('ERP · PRD-100, TMS')).toBeInTheDocument();
   });
 
+  it('quien ve servicios y no organizaciones no consulta qué empresas la operan, tampoco al desactivar (D-133)', async () => {
+    const search = vi.fn<MdmGateway['searchBusinessUnitAssignments']>();
+    const { user } = await openCatalog({
+      scopes: ['mdm_ver_catalogos_de_partes.view', 'mdm_gestionar_catalogos_de_partes.manage', 'mdm_ver_servicios.view'],
+      decorateGateway: (base) => overrideGateway(base, { searchBusinessUnitAssignments: search }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Más acciones de la unidad de negocio Depósito' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar', 'Desactivar']);
+    await user.click(screen.getByRole('menuitem', { name: 'Desactivar' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('No puedes ver cuántas empresas la tienen: hace falta permiso para ver organizaciones.')).toHaveAttribute('role', 'status');
+    expect(search).not.toHaveBeenCalled();
+  });
+
   it('una unidad sin empresas que la operen lo dice', async () => {
     const store = new MdmMockStore();
     store.businessUnitAssignments.clear();

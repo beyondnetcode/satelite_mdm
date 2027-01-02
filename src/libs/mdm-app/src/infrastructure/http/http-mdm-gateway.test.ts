@@ -1,5 +1,5 @@
 import { EMPTY_PLACE_CURSOR_QUERY, MdmContractError, MdmNetworkError, MdmProblemError, withResponseValidation, type MdmGateway } from '@mdm/contracts';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHttpMdmGateway } from './http-mdm-gateway.ts';
 import { buildQuery, createHttpTransport, parseEtagVersion } from './http-transport.ts';
 
@@ -776,6 +776,41 @@ describe('cliente HTTP: puertos e importaciones (API-MDM-003 TL-01, TL-02, TL-04
     expect(metadata).toBeInstanceOf(Blob);
     expect(JSON.parse(await readBlob(metadata as Blob))).toEqual({ sourceCode: 'UNECE', sourceVersion: 'UN/LOCODE 2025-2', dataCutoffDate: '2025-12-31', format: 'UNLOCODE_CSV' });
     expect(((body as FormData).get('file') as File).name).toBe('loc252csv.csv');
+  });
+
+  describe('tiempo límite de IM-02', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('la subida no se corta a los 15 s, las demás peticiones sí, y espera como mucho 90 s', async () => {
+      vi.useFakeTimers();
+      // `AbortSignal.timeout` usa el reloj real: se reemplaza por uno que sigue el de la prueba.
+      vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(new DOMException('agotado', 'TimeoutError')), ms);
+        return controller.signal;
+      });
+      const fetchFn: typeof fetch = (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('agotado', 'TimeoutError')));
+        });
+      const gateway = createHttpMdmGateway(createHttpTransport({ baseUrl: '/api/mdm', fetchFn, readCookie: () => null, timeoutMs: 15_000 }));
+      const outcomes: Record<string, unknown> = {};
+      const metadata = { sourceCode: 'UNECE', sourceVersion: 'UN/LOCODE 2025-2', dataCutoffDate: '2025-12-31', format: 'UNLOCODE_CSV', countryCode: null } as const;
+      void gateway.uploadImport({ file: new File(['PE,PEPAI'], 'loc252csv.csv'), metadata }).catch((error: unknown) => (outcomes.upload = error));
+      void gateway.getImport(BATCH).catch((error: unknown) => (outcomes.read = error));
+      void gateway.registerPostalZone({} as never).catch((error: unknown) => (outcomes.write = error));
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(outcomes.read).toMatchObject({ name: 'MdmNetworkError', timedOut: true });
+      expect(outcomes.write).toMatchObject({ name: 'MdmNetworkError', timedOut: true });
+      await vi.advanceTimersByTimeAsync(74_999);
+      expect(outcomes.upload).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(outcomes.upload).toMatchObject({ name: 'MdmNetworkError', timedOut: true, correlation: 'mdm-http-upload-0001' });
+    });
   });
 
   it('IM-01 envía la fuente y pagina por cursor; la página validada no tiene total', async () => {

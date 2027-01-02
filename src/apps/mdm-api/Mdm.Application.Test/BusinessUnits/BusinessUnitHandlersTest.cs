@@ -4,6 +4,8 @@ using Moq;
 using Mdm.Application.BusinessUnits;
 using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
+using Mdm.Application.Parties.Abstractions;
+using Mdm.Application.Parties.Queries;
 using Mdm.Application.Test.Support;
 using Mdm.Domain.BusinessUnits;
 using Mdm.Domain.Kernel;
@@ -66,6 +68,26 @@ public sealed class BusinessUnitHandlersTest : HandlerFixture
         Stored();
         (await ChangeAsync(9)).Error.Should().Be(ApplicationErrors.VersionMismatch);
         Appended.Should().BeEmpty();
+    }
+
+    /// <summary>D-133: esos dos filtros dirían de una empresa lo que su fila reducida calla. Los de fecha y estado solo miran lo que la fila enseña.</summary>
+    [Theory]
+    [InlineData("SAP", false, false)]
+    [InlineData(null, true, false)]
+    [InlineData(null, false, true)]
+    public async Task Quien_no_ve_organizaciones_no_filtra_por_lo_que_no_se_le_ensena(string? system, bool effectiveOnly, bool passes)
+    {
+        var store = new Mock<IBusinessUnitAssignmentReadStore>();
+        store.Setup(s => s.SearchAsync(It.IsAny<AssignmentFilter>(), It.IsAny<AssignmentWindow>(), It.IsAny<CancellationToken>())).ReturnsAsync(new AssignmentRows([], null));
+        var handler = new SearchBusinessUnitAssignmentsQueryHandler(store.Object, new BusinessClock(TimeProvider.System));
+        var query = new SearchBusinessUnitAssignmentsQuery { BusinessUnitCode = "DEPOT", Status = "current", AsOf = new DateOnly(2026, 1, 1), SystemCode = system, EffectiveOnly = effectiveOnly };
+
+        (await handler.Handle(query, Ct)).IsSuccess.Should().BeTrue("quien ve organizaciones usa cualquier filtro");
+        store.Invocations.Clear();
+        var reduced = await handler.Handle(query with { AssociableOnly = true }, Ct);
+
+        reduced.IsSuccess.Should().Be(passes);
+        store.Invocations.Should().HaveCount(passes ? 1 : 0, "se rechaza sin consultar");
     }
 
     [Fact]

@@ -82,7 +82,19 @@ function SummaryCards({ batch, filter, onFilter }: { readonly batch: ImportBatch
 }
 
 
-/** Lo que el estado del lote dice por sí solo: procesando, rechazado o aplicado (con lo aplicado y lo excluido). */
+/** Lo que quedó de un lote aplicado; si algo falló, cuántas diferencias y cómo reintentarlas (D-131). */
+function AppliedNotice({ batch, excluded, decided }: { readonly batch: ImportBatch; readonly excluded: number; readonly decided: string | undefined }) {
+  const { applied, failed } = batch.counts;
+  if (failed === 0) return <InlineNotice severity="info" announce title={R.applied(applied, excluded)}>{decided}</InlineNotice>;
+  return (
+    <InlineNotice severity="warning" announce title={R.appliedWithErrors(applied, failed, excluded)}>
+      <p>{R.retryFailed}</p>
+      {decided !== undefined && <p>{decided}</p>}
+    </InlineNotice>
+  );
+}
+
+/** Lo que el estado del lote dice por sí solo: procesando, rechazado o aplicado (con lo aplicado, lo excluido y, si algo falló, cómo reintentarlo). */
 function BatchStatusNotice({ batch }: { readonly batch: ImportBatch }) {
   const actorName = useActorLabel();
   const gateway = useMdmGateway();
@@ -96,11 +108,7 @@ function BatchStatusNotice({ batch }: { readonly batch: ImportBatch }) {
   if (batch.status === 'Rejected') return <InlineNotice severity="neutral" title={R.rejected}>{batch.decisionReason ?? undefined}</InlineNotice>;
   if (!applied) return null;
   const decided = batch.decidedBy === null || batch.decidedAt === null ? undefined : R.decidedBy(actorName(batch.decidedBy), formatInstant(batch.decidedAt));
-  return (
-    <InlineNotice severity="info" announce title={R.applied(batch.counts.applied, excluded.data ?? 0)}>
-      {decided}
-    </InlineNotice>
-  );
+  return <AppliedNotice batch={batch} excluded={excluded.data ?? 0} decided={decided} />;
 }
 
 interface ActionsProps {

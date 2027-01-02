@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
@@ -186,7 +187,7 @@ public sealed class TurnsE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
     }
 
     /// <summary>
-    /// G-789: agotar la espera respondía un 500. Se prueban a la vez todas las escrituras que esperan, que comparten los quince segundos; al soltar
+    /// G-789: agotar la espera respondía un 500. Se prueban a la vez todas las escrituras que esperan, que comparten los diez segundos; al soltar
     /// los turnos, las mismas peticiones valen: no se había guardado nada.
     /// </summary>
     [Fact]
@@ -244,6 +245,36 @@ public sealed class TurnsE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
             using var response = await SendAsync(retried);
             response.StatusCode.Should().Be(status, await response.Content.ReadAsStringAsync(Ct));
         }
+    }
+
+    /// <summary>
+    /// El alta de una relación espera dos turnos y reparte entre ellos los mismos diez segundos: aquí obtiene el primero a los seis y el segundo no
+    /// llega. La web corta a los quince por omisión. Al responder suelta el que tenía.
+    /// </summary>
+    [Fact]
+    public async Task Una_relacion_que_espera_sus_dos_turnos_responde_503_antes_de_que_la_web_corte()
+    {
+        RequireApi();
+        var (from, to) = (await CreatePartnerAsync(Unique + "M"), await CreatePartnerAsync(Unique + "F"));
+        var ofTenant = SessionLock.RelationshipsOf(TestJwtIssuer.TenantA);
+
+        await WithDatabaseAsync(async db =>
+        {
+            var tenant = await TakeAsync(db, ofTenant);
+            await using var rules = await TakeAsync(db, SessionLock.RulesOf("PARENT_OF"));
+            var started = Stopwatch.GetTimestamp();
+            var starting = SendAsync(new Call(HttpMethod.Post, "/api/v1/party-relationships") { Body = new { fromPartyId = from.Id, toPartyId = to.Id, kindCode = "PARENT_OF" } });
+            await Task.Delay(TimeSpan.FromSeconds(6), Ct);
+            starting.IsCompleted.Should().BeFalse("espera el turno del tenant");
+            await tenant.DisposeAsync();
+
+            using var response = await starting;
+            var waited = Stopwatch.GetElapsedTime(started);
+
+            await ShouldBeProblemAsync(response, HttpStatusCode.ServiceUnavailable, "server.busy");
+            waited.Should().BeGreaterThan(TimeSpan.FromSeconds(9), "el segundo turno espera lo que queda").And.BeLessThan(TimeSpan.FromSeconds(14));
+            await (await TakeAsync(db, ofTenant)).DisposeAsync();
+        });
     }
 
     /// <summary>El turno de los identificadores es de cada tenant: uno no hace esperar a otro.</summary>

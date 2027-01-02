@@ -273,6 +273,21 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       expect((await rosa.getService(id)).activatedBy).toBe(SERVICE_ACTORS.carmen);
     });
 
+    it('asociar una empresa en el borrador y terminar su asociación no impide aprobarlo (D-129)', async () => {
+      const store = new MdmMockStore();
+      const [rosa, carmen] = [gateway({ store, actor: SERVICE_ACTORS.rosa }), gateway({ store, actor: SERVICE_ACTORS.carmen })];
+      const company = [...store.parties.values()].find((party) => party.code === 'ORG');
+      if (company === undefined) throw new Error('ORG está en la semilla');
+      const id = SERVICE_IDS.stowageDraft;
+      const version = async () => (await rosa.getService(id)).version;
+      const request = { partyId: company.id, businessUnitCode: 'DEPOT', validFrom: null, validTo: null };
+      const assignment = await carmen.addServiceUsageAssignment(id, 'SALE', request, await version());
+      await rosa.requestServiceActivation(id, { comment: null }, await version());
+      await carmen.endServiceUsageAssignment({ serviceId: id, usageKind: 'SALE', assignmentId: assignment.id }, { validTo: null, reason: null }, await version());
+      expect((await rosa.getService(id)).activationRequest?.editedBy).toEqual([]);
+      await carmen.approveServiceActivation(id, { comment: null }, await version());
+    });
+
     it('un tratamiento vencido no activa aunque valiera el día de inicio; en uno futuro cuenta su inicio (G-790)', async () => {
       const api = gateway({ actor: SERVICE_ACTORS.rosa });
       const tax = { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null };
@@ -490,11 +505,11 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       const tax = { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null, validFrom: TODAY, validTo: null as string | null };
       const purchase = { kind: 'PURCHASE' as const, requiredSupplierRoleTypeCode: null };
       expect(await failure(api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validTo: '2026-12-31' }] }, await version()))).toMatchObject({ code: 'service.activation.requirements_unmet' });
-      await api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validFrom: '2027-01-01' }] }, await version());
+      await api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validFrom: '2027-02-01' }] }, await version());
       const added = (await api.getService(id)).usages.find((usage) => usage.kind === 'PURCHASE')?.taxTreatments[0];
-      expect(added?.validFrom).toBe('2027-01-01');
+      expect(added?.validFrom).toBe('2027-02-01');
       // El de venta empieza con el servicio: vencerlo ese mismo día vale, porque ese día todavía rige.
-      await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: treatment.id }, { validTo: '2027-01-01', reason: null }, await version());
+      await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: treatment.id }, { validTo: '2027-02-01', reason: null }, await version());
       const early = await api.addServiceTaxTreatment(id, 'SALE', { ...tax, validTo: '2026-12-31' }, await version());
       await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: early.id }, { validTo: TODAY, reason: null }, early.version);
     });

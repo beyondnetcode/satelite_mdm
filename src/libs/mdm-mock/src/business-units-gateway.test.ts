@@ -11,7 +11,7 @@ import {
   type PartyQuery,
 } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
-import { fixedClock } from './clock.ts';
+import { addDays, fixedClock } from './clock.ts';
 import { MockMdmGateway } from './mock-gateway.ts';
 import { ORG_PARTY_ID } from './seed.ts';
 import { MdmMockStore } from './store.ts';
@@ -376,10 +376,10 @@ describe('BU-UC-04: terminar una asignación (BU-05)', () => {
     if (unit === undefined) throw new Error('sembrado');
     await api.endBusinessUnitAssignment(partyId, unit.id, { validTo: null, reason: null }, unit.partyVersion);
     const ended = await api.getPartyBusinessUnit(partyId, unit.id);
-    expect(ended).toMatchObject({ validFrom: '2027-01-01', validTo: '2026-12-31', isCurrent: false });
+    expect(ended).toMatchObject({ validFrom: unit.validFrom, validTo: addDays(unit.validFrom, -1), isCurrent: false });
     expect(ended.systems.map((system) => [system.addedOn, system.removedOn])).toEqual([
-      ['2027-01-01', '2027-01-01'],
-      ['2027-01-01', '2027-01-01'],
+      [unit.validFrom, unit.validFrom],
+      [unit.validFrom, unit.validFrom],
     ]);
   });
 

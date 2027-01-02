@@ -64,17 +64,7 @@ interface FormProps extends Props {
 function useCompanyChoices(businessUnitCode: string, today: string) {
   const { gateway, role } = useServiceGateway();
   const query = useQuery({
-    ...mdmQueries.businessUnitAssignments(gateway, role, {
-      partyId: null,
-      businessUnitCode: businessUnitCode === '' ? null : businessUnitCode,
-      systemCode: null,
-      systemInstanceCode: null,
-      status: 'all',
-      effectiveOnly: false,
-      asOf: null,
-      limit: 200,
-      cursor: null,
-    }),
+    ...mdmQueries.associableCompanies(gateway, role, businessUnitCode),
     enabled: businessUnitCode !== '',
   });
   const choices = query.data === undefined ? [] : companyChoices(query.data.items, today);

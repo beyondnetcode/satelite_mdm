@@ -7,11 +7,14 @@ import { chooseOption } from '../../../testing/choose-option.ts';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { overrideGateway } from '../../../testing/override-gateway.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
-import { partyIdOf } from '../../../testing/party-fixtures.ts';
+import { PARTY_PAGE_PRELOAD_TIMEOUT, partyIdOf, preloadPartyPage } from '../../../testing/party-fixtures.ts';
 
 const NEW_PATH = '/mdm/business-partners/new';
 /** RUC válido por módulo 11 que la semilla no usa. */
 const FREE_RUC = '20101010105';
+
+// Registrar lleva a la ficha: se precarga para que la primera no agote la espera en frío (G-846).
+beforeAll(preloadPartyPage, PARTY_PAGE_PRELOAD_TIMEOUT);
 
 let polyfill: ReturnType<typeof installDialogPolyfill>;
 beforeAll(() => {

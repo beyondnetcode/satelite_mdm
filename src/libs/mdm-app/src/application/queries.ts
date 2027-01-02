@@ -104,6 +104,12 @@ export const mdmQueries = {
       queryKey: ['mdm', role, 'business-unit-assignments', query],
       queryFn: ({ signal }) => gateway.searchBusinessUnitAssignments(query, { signal }),
     }),
+  /** BU-06 por la unidad, para quien asocia un servicio y quizá no ve organizaciones (D-133). Cuelga de la misma clave. */
+  associableCompanies: (gateway: MdmGateway, role: MdmRole, businessUnitCode: string) =>
+    queryOptions({
+      queryKey: ['mdm', role, 'business-unit-assignments', 'associable', businessUnitCode],
+      queryFn: ({ signal }) => gateway.listAssociableCompanies(businessUnitCode, { signal }),
+    }),
   /** C-27 con las desactivadas: hacen falta para nombrar las asignaciones que las conservan; se ofrecen solo las activas. */
   businessUnits: (gateway: MdmGateway) =>
     queryOptions({

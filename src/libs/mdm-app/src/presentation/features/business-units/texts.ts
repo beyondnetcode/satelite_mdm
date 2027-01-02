@@ -83,6 +83,7 @@ export const BUSINESS_UNIT_DIALOG_TEXTS = localized({
     deactivateBody: 'Ya no se podrá asignar a otras empresas. Las empresas que ya la tienen la conservan, con un aviso. Podrás reactivarla.',
     deactivateCount: (total: number) =>
       total === 0 ? 'Ninguna empresa del grupo la tiene vigente.' : total === 1 ? 'Una empresa del grupo la tiene vigente.' : `${String(total)} empresas del grupo la tienen vigente.`,
+    deactivateCountHidden: 'No puedes ver cuántas empresas la tienen: hace falta permiso para ver organizaciones.',
     deactivateConfirm: 'Desactivar',
     deactivated: (name: string) => `Unidad de negocio ${name} desactivada.`,
     activateTitle: (name: string) => `¿Reactivar la unidad de negocio ${name}?`,
@@ -110,6 +111,7 @@ export const BUSINESS_UNIT_DIALOG_TEXTS = localized({
     deactivateBody: 'It can no longer be assigned to other companies. Companies that already have it keep it, with a warning. You can reactivate it.',
     deactivateCount: (total: number) =>
       total === 0 ? 'No group company currently holds it.' : total === 1 ? 'One group company currently holds it.' : `${String(total)} group companies currently hold it.`,
+    deactivateCountHidden: "You can't see how many companies have it: that requires permission to view organizations.",
     deactivateConfirm: 'Deactivate',
     deactivated: (name: string) => `Business unit ${name} deactivated.`,
     activateTitle: (name: string) => `Reactivate business unit ${name}?`,

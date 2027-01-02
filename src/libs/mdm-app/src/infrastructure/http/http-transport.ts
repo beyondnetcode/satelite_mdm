@@ -1,5 +1,5 @@
 import { SUITE_GATEWAY_PROTOCOL } from '@suite/contracts';
-import { GatewayInterruption, createGatewayFetch, type GatewayReply } from '@suite/http';
+import { GatewayInterruption, createGatewayFetch, type GatewayFetch, type GatewayReply } from '@suite/http';
 import { getLocale } from '@suite/ui';
 import { MdmContractError, MdmNetworkError, MdmProblemError, parseProblemDetails, problemOf } from '@mdm/contracts';
 import { GatewayThrottledError } from '../../application/gateway-errors.ts';
@@ -33,6 +33,11 @@ export interface RequestOptions {
    * de error sigue siendo Problem Details. Por omisión, JSON.
    */
   readonly accept?: { readonly mediaType: string };
+  /**
+   * Tiempo límite de esta petición, si necesita más que el común: cuenta también el envío, y un archivo grande no cabe en él
+   * (IM-02). Nunca acorta el del transporte.
+   */
+  readonly timeoutMs?: number;
 }
 
 /** Respuesta de éxito: el cuerpo ya interpretado (o `null` si no lo hay) y la versión del `ETag`, si vino. */
@@ -69,6 +74,8 @@ export { newTraceparent } from '@suite/http';
 
 /** Prefijo de la correlación de MDM en los logs (`mdm-http-0001`). */
 const CORRELATION_PREFIX = 'mdm-http';
+/** El de las peticiones con su propio tiempo límite: cada transporte numera aparte, y así no se repite ninguna correlación. */
+const UPLOAD_CORRELATION_PREFIX = `${CORRELATION_PREFIX}-upload`;
 
 let sequence = 0;
 
@@ -173,12 +180,22 @@ function bodyOf(body: unknown): BodyInit | undefined {
 }
 
 export function createHttpTransport({ baseUrl, fetchFn, readCookie, onUnauthenticated, timeoutMs }: TransportConfig): HttpTransport {
-  const gateway = createGatewayFetch({ baseUrl, protocol: SUITE_GATEWAY_PROTOCOL, correlationPrefix: CORRELATION_PREFIX, fetchFn, readCookie, onUnauthenticated, timeoutMs, language: getLocale });
+  const common = { baseUrl, protocol: SUITE_GATEWAY_PROTOCOL, fetchFn, readCookie, onUnauthenticated, language: getLocale };
+  const gateway = createGatewayFetch({ ...common, correlationPrefix: CORRELATION_PREFIX, timeoutMs });
+  // El tiempo límite es de cada transporte, así que una espera distinta pide otro; se guarda para que su numeración siga.
+  const patient = new Map<number, GatewayFetch>();
+  function gatewayFor(requested: number | undefined): GatewayFetch {
+    if (requested === undefined) return gateway;
+    const limit = Math.max(timeoutMs ?? 0, requested);
+    const known = patient.get(limit) ?? createGatewayFetch({ ...common, correlationPrefix: UPLOAD_CORRELATION_PREFIX, timeoutMs: limit });
+    patient.set(limit, known);
+    return known;
+  }
   return {
     async request(method, path, options = {}) {
       let reply: GatewayReply;
       try {
-        reply = await gateway.send(method, `${path}${buildQuery(options.query)}`, {
+        reply = await gatewayFor(options.timeoutMs).send(method, `${path}${buildQuery(options.query)}`, {
           headers: headersOf(options),
           body: bodyOf(options.body),
           signal: options.signal,

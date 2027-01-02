@@ -73,6 +73,7 @@ internal sealed class BusinessUnitAssignmentReadStore(MdmDbContext dbContext) : 
             HasStatus(f.Status, day),
             f.EffectiveOnly ? Covers(day) : null,
             f.EffectiveOnly ? IsEnabled(f.Day) : null,
+            f.AssociableOnly ? IsAssociable(f.Day.Today) : null,
         ];
         return conditions.OfType<Expression<Func<PartyAssignment, bool>>>().Aggregate(query, (filtered, condition) => filtered.Where(condition));
     }
@@ -107,6 +108,13 @@ internal sealed class BusinessUnitAssignmentReadStore(MdmDbContext dbContext) : 
         var ended = (byte)AssignmentStatus.Ended.Id;
         return x => x.Assignment.StatusId != ended
             && x.Assignment.ValidFrom <= day && (x.Assignment.ValidTo == null || x.Assignment.ValidTo >= day);
+    }
+
+    private static Expression<Func<PartyAssignment, bool>> IsAssociable(DateOnly today)
+    {
+        var (ended, active) = ((byte)AssignmentStatus.Ended.Id, (byte)PartyStatus.Active.Id);
+        return x => x.Party.StatusId == active && x.Assignment.StatusId != ended
+            && (x.Assignment.ValidTo == null || (x.Assignment.ValidTo >= today && x.Assignment.ValidTo >= x.Assignment.ValidFrom));
     }
 
     private static Expression<Func<PartyAssignment, bool>> Covers(DateOnly day) =>

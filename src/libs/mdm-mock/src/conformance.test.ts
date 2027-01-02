@@ -7,7 +7,7 @@ import { MockMdmGateway } from './mock-gateway.ts';
 import { MdmMockStore } from './store.ts';
 
 /**
- * Conformidad simulador/API (O20, G-766, G-578): ejecuta contra el simulador los MISMOS casos que la API real
+ * Conformidad simulador/API (O20, G-715): ejecuta contra el simulador los MISMOS casos que la API real
  * ejecuta en `SimulatorConformanceTest.cs` (docs/03-construccion/casos-conformidad-mdm.json). Si el simulador
  * difiere de la API en un caso, falla aquí; la API es la verdad.
  */

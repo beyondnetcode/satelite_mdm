@@ -217,11 +217,11 @@ const OWNER: readonly MdmRole[] = ['RESPONSABLE_MDM'];
  */
 const REFERENCE_MAINTAINERS: readonly MdmRole[] = ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'INTEGRADOR_ERP'];
 const GEO_MAINTAINERS: readonly MdmRole[] = ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'];
-const GEO_APPROVERS: readonly MdmRole[] = ['ANALISTA_DATOS_MAESTROS', 'RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'];
+/** Aprobar en Geografía: del responsable, no del analista (D-116 (2)). */
+const GEO_APPROVERS: readonly MdmRole[] = ['RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'];
 /**
  * Puertos e importaciones (UX-MDM-005 §2.2, SU-CEX-02, G-622): el alta y la corrección puntual de un puerto (TL-02, TL-04)
- * y la decisión, la aprobación y el rechazo de un lote (IM-05 a IM-07) son de `geo.approve` del responsable; a diferencia
- * del árbol manual (G-622), el analista no aprueba lo que llega de UNECE.
+ * y la decisión, la aprobación y el rechazo de un lote (IM-05 a IM-07) son de `geo.approve` del responsable.
  */
 const TRADE_APPROVERS: readonly MdmRole[] = ['RESPONSABLE_MDM', 'RESPONSABLE_GEOGRAFIA'];
 
@@ -339,8 +339,8 @@ const GRANTS: Readonly<Record<MockWriteOperation, readonly MdmRole[]>> = {
   'BU-04': ANALYST_AND_OWNER,
   'BU-05': ANALYST_AND_OWNER,
   'CO-02': GEO_APPROVERS,
-  // Nombre del país y catálogos de esquemas y fuentes (CO-04, SC-02 a SC-06, SL-02 y SL-04): `geo.approve` (§8.2), con el
-  // mismo supuesto provisional que el árbol manual (G-622).
+  // Nombre del país y catálogos de esquemas y fuentes (CO-04, SC-02 a SC-06, SL-02 y SL-04): `geo.approve` (§8.2), del
+  // responsable (D-116).
   'CO-04': GEO_APPROVERS,
   'CO-06': GEO_APPROVERS,
   // Configuración regional por país (API-MDM-006, D-070): permiso propio, no el de Geografía.

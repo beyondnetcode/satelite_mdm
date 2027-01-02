@@ -1,5 +1,6 @@
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
+using Mdm.Application.Geography.Imports;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Imports.DTOs;
 using Mdm.Domain.Geography.Imports;
@@ -30,6 +31,9 @@ public sealed class FakeGeoImports : ITradeLocationReadStore, IGeoImportReadStor
         Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>>(new Dictionary<Guid, IReadOnlyList<UnloadedLine>>());
 
     public Task<IReadOnlySet<string>> ListActiveCountriesAsync(CancellationToken ct) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
+
+    public Task<IReadOnlyDictionary<string, KnownPort>> ListPortsAsync(IReadOnlyCollection<string> codes, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<string, KnownPort>>(new Dictionary<string, KnownPort>());
 
     public Task AddAsync(GeoImport import, CancellationToken ct) => Task.CompletedTask;
 

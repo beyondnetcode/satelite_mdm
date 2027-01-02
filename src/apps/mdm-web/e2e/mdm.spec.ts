@@ -381,26 +381,6 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await axeViolations(page)).toEqual([]);
     });
 
-    test('P-GEO-14 con «Nuevo esquema» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
-      await page.goto('/mdm/geography/code-schemes');
-      await expect(page.getByRole('link', { name: 'UBIGEO-INEI' })).toBeVisible();
-      await page.getByRole('button', { name: 'Nuevo esquema' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Nuevo esquema de código' });
-      await dialog.getByRole('button', { name: 'Crear' }).click();
-      await expect(dialog.getByRole('link', { name: 'Escribe un código.' })).toBeVisible();
-      expect(await axeViolations(page)).toEqual([]);
-    });
-
-    test('P-GEO-15 con «Cambiar licencia» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
-      await page.goto('/mdm/geography/sources/SERPOST');
-      await page.getByRole('button', { name: 'Cambiar licencia' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Cambiar la licencia de SERPOST' });
-      await dialog.getByRole('combobox', { name: /Redistribución/ }).selectOption({ label: 'Redistribuible' });
-      await dialog.getByRole('button', { name: 'Guardar' }).click();
-      await expect(dialog.getByRole('link', { name: 'Para una fuente redistribuible, indica dónde consta la confirmación.' })).toBeVisible();
-      expect(await axeViolations(page)).toEqual([]);
-    });
-
     test('P-MDM-06 con «Nuevo tipo de documento» abierto y errores de campo sin violaciones', async ({ page }) => {
       await page.goto('/mdm/document-types');
       await expect(page.getByText('PE-RUC', { exact: true })).toBeVisible();
@@ -458,23 +438,47 @@ for (const scheme of ['light', 'dark'] as const) {
       expect(await axeViolations(page)).toEqual([]);
     });
 
-    test('P-GEO-03 con «Mover de lugar superior» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
-      await page.goto(`/mdm/geography/places/${MIRAFLORES_ID}`);
-      await page.getByRole('button', { name: 'Mover de lugar superior' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Mover Miraflores a otro lugar superior' });
-      await dialog.getByRole('button', { name: 'Mover' }).click();
-      await expect(dialog.getByRole('link', { name: 'Elige el nuevo lugar superior de la lista.' })).toBeVisible();
-      expect(await axeViolations(page)).toEqual([]);
-    });
+    test.describe('lo que exige aprobar en Geografía (D-116)', () => {
+      test.use({ session: { user: 'jorge.paredes' } });
 
-    test('P-GEO-02 con «Cambiar escalera territorial» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
-      await page.goto('/mdm/geography/countries/PE');
-      await page.getByRole('button', { name: 'Cambiar escalera territorial' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Cambiar la escalera territorial de Perú' });
-      await dialog.getByRole('group', { name: 'Nivel ADM1' }).getByRole('textbox', { name: /Nombre local/ }).fill('');
-      await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
-      await expect(dialog.getByRole('link', { name: 'Escribe el nombre local del nivel.' })).toBeVisible();
-      expect(await axeViolations(page)).toEqual([]);
+      test('P-GEO-15 con «Cambiar licencia» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
+        await page.goto('/mdm/geography/sources/SERPOST');
+        await page.getByRole('button', { name: 'Cambiar licencia' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Cambiar la licencia de SERPOST' });
+        await dialog.getByRole('combobox', { name: /Redistribución/ }).selectOption({ label: 'Redistribuible' });
+        await dialog.getByRole('button', { name: 'Guardar' }).click();
+        await expect(dialog.getByRole('link', { name: 'Para una fuente redistribuible, indica dónde consta la confirmación.' })).toBeVisible();
+        expect(await axeViolations(page)).toEqual([]);
+      });
+
+      test('P-GEO-14 con «Nuevo esquema» abierto y errores de campo sin violaciones (AC-GEO-32)', async ({ page }) => {
+        await page.goto('/mdm/geography/code-schemes');
+        await expect(page.getByRole('link', { name: 'UBIGEO-INEI' })).toBeVisible();
+        await page.getByRole('button', { name: 'Nuevo esquema' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Nuevo esquema de código' });
+        await dialog.getByRole('button', { name: 'Crear' }).click();
+        await expect(dialog.getByRole('link', { name: 'Escribe un código.' })).toBeVisible();
+        expect(await axeViolations(page)).toEqual([]);
+      });
+
+      test('P-GEO-03 con «Mover de lugar superior» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
+        await page.goto(`/mdm/geography/places/${MIRAFLORES_ID}`);
+        await page.getByRole('button', { name: 'Mover de lugar superior' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Mover Miraflores a otro lugar superior' });
+        await dialog.getByRole('button', { name: 'Mover' }).click();
+        await expect(dialog.getByRole('link', { name: 'Elige el nuevo lugar superior de la lista.' })).toBeVisible();
+        expect(await axeViolations(page)).toEqual([]);
+      });
+
+      test('P-GEO-02 con «Cambiar escalera territorial» abierto y un error de campo sin violaciones (G-779)', async ({ page }) => {
+        await page.goto('/mdm/geography/countries/PE');
+        await page.getByRole('button', { name: 'Cambiar escalera territorial' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Cambiar la escalera territorial de Perú' });
+        await dialog.getByRole('group', { name: 'Nivel ADM1' }).getByRole('textbox', { name: /Nombre local/ }).fill('');
+        await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+        await expect(dialog.getByRole('link', { name: 'Escribe el nombre local del nivel.' })).toBeVisible();
+        expect(await axeViolations(page)).toEqual([]);
+      });
     });
 
     test('P-MDM-01 con VARIOS roles elegidos y el menú del chip abierto sin violaciones (O25)', async ({ page }) => {

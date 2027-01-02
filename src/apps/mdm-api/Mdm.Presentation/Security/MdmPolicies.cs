@@ -19,8 +19,14 @@ public static class MdmPolicies
     /// <summary>Modificar un socio o una ubicación, y dar de alta y modificar las sedes de un socio.</summary>
     public const string Update = "mdm.organizacion.modificar";
 
-    /// <summary>Suspender, activar y archivar socios; desactivar, reactivar y cerrar sedes; activar y desactivar ubicaciones.</summary>
+    /// <summary>Desactivar y reactivar sedes y ubicaciones; desactivar, reactivar y cerrar lugares de llenado.</summary>
     public const string Lifecycle = "mdm.organizacion.ciclo-vida";
+
+    /// <summary>
+    /// Lo que se reserva al responsable (D-140): suspender, activar y archivar socios, vencer identificadores, terminar roles y cerrar sedes
+    /// (<c>party.approve</c> de API-MDM-002).
+    /// </summary>
+    public const string PartyApprove = "mdm.organizacion.aprobar";
 
     /// <summary>Mantener los catálogos de socios que son del tenant: hoy, los sistemas externos (<c>party.catalog_admin</c> de API-MDM-002).</summary>
     public const string CatalogAdmin = "mdm.catalogos.administrar";
@@ -69,6 +75,12 @@ public static class MdmPolicies
     /// </summary>
     public const string TaxCatalogAdmin = "mdm.servicios.administrar-tributos";
 
+    /// <summary>
+    /// Leer lo que se elige al vincular o asociar un servicio: los sistemas externos (C-09), las unidades de negocio (C-27) y las empresas que las
+    /// operan (BU-06). Basta ver organizaciones o ver servicios (D-133). Solo para esos <c>GET</c>.
+    /// </summary>
+    public const string ServiceLinkRead = "mdm.servicios.leer-vinculables";
+
     /// <summary>Leer los tenants de la suite (<c>tenant.read</c>, D-082). Cuáles ve cada uno lo decide su tipo, no el scope.</summary>
     public const string TenantsRead = "mdm.inquilinos.leer";
 
@@ -81,8 +93,8 @@ public static class MdmPolicies
     /// <summary>Todas las políticas que se registran.</summary>
     internal static readonly string[] All =
     [
-        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, PartyCatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove,
-        ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TaxCatalogAdmin, TenantsRead, EventsRepublish,
+        Tenant, Read, Create, Update, Lifecycle, PartyApprove, CatalogAdmin, PartyCatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove,
+        ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TaxCatalogAdmin, ServiceLinkRead, TenantsRead, EventsRepublish,
     ];
 
     /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>

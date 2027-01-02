@@ -218,6 +218,95 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
         anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
+    /// <summary>Lo que UMS da a cada perfil (<c>mdm-suite.json</c>): el analista ve y gestiona todo; el gestor, solo socios. Ninguno aprueba.</summary>
+    private string TokenOfProfile(string profile) => Fixture.Issue(new TokenSpec
+    {
+        Subject = profile,
+        Scopes = profile == "gestor"
+            ? [TestJwtIssuer.ReadScope, TestJwtIssuer.ManageScope, TestJwtIssuer.GeographyReadScope]
+            : [.. TestJwtIssuer.AllScopes.Where(s => !s.EndsWith(".approve", StringComparison.Ordinal))],
+    });
+
+    /// <summary>Un socio con todo lo que se puede vencer, terminar o cerrar, y las acciones reservadas al responsable en un orden que se puede seguir.</summary>
+    private async Task<(Partner Partner, Guid Site, Step[] Reserved)> ReservedStepsAsync()
+    {
+        var partner = await RegisterAsync("R");
+        var role = await AddAsync(partner, "roles", new { roleTypeCode = "CUSTOMER" });
+        var identifier = await AddAsync(partner, "identifiers", new { countryCode = "PE", schemeCode = "PE-PARTIDA", value = NewRuc()[2..10] });
+        var site = await AddSiteAsync(partner, "S1");
+        return (partner, site,
+        [
+            new(HttpMethod.Post, $"/identifiers/{identifier}/expire"),
+            new(HttpMethod.Post, $"/roles/{role}/terminate"),
+            new(HttpMethod.Delete, $"/establishments/{site}"),
+            new(HttpMethod.Post, "/suspend"),
+            new(HttpMethod.Post, "/activate"),
+            new(HttpMethod.Delete, string.Empty),
+        ]);
+    }
+
+    private async Task DeniedAsync(Partner partner, (string Token, Step Step) attempt, (HttpStatusCode Status, string Code) expected)
+    {
+        using var response = await SendAsync(new Call(attempt.Step.Method, partner.Url + attempt.Step.Suffix) { Token = attempt.Token, IfMatch = Quote(partner.Version) });
+        await ShouldBeProblemAsync(response, expected.Status, expected.Code);
+    }
+
+    [Theory]
+    [InlineData("analista")]
+    [InlineData("gestor")]
+    public async Task Lo_reservado_al_responsable_da_403_a_quien_solo_gestiona_y_no_cambia_nada(string profile)
+    {
+        RequireApi();
+        var (partner, _, reserved) = await ReservedStepsAsync();
+        var token = TokenOfProfile(profile);
+
+        foreach (var step in reserved)
+        {
+            // Cada acción se niega justo cuando el responsable sí podría hacerla: activar, con el socio suspendido.
+            var before = (await GetAsync(partner.Url)).GetRawText();
+            var trail = (await AuditTrailOfAsync(partner)).Count;
+            await DeniedAsync(partner, (token, step), (HttpStatusCode.Forbidden, "auth.forbidden"));
+            (await GetAsync(partner.Url)).GetRawText().Should().Be(before, step.Suffix);
+            (await AuditTrailOfAsync(partner)).Should().HaveCount(trail);
+            await ActAsync(partner, step);
+        }
+
+        (await GetAsync(partner.Url)).GetProperty("status").GetString().Should().Be("Archived");
+    }
+
+    [Fact]
+    public async Task El_permiso_de_aprobar_de_otro_tenant_no_vale()
+    {
+        RequireApi();
+        var (partner, _, reserved) = await ReservedStepsAsync();
+        var before = (await GetAsync(partner.Url)).GetRawText();
+
+        foreach (var step in reserved)
+        {
+            await DeniedAsync(partner, (TokenOfB, step), (HttpStatusCode.NotFound, "common.not_found"));
+        }
+
+        (await GetAsync(partner.Url)).GetRawText().Should().Be(before);
+    }
+
+    [Theory]
+    [InlineData("analista")]
+    [InlineData("gestor")]
+    public async Task Quien_gestiona_sigue_desactivando_una_sede_y_terminando_una_clasificacion(string profile)
+    {
+        RequireApi();
+        var (partner, site, _) = await ReservedStepsAsync();
+        var form = await AddAsync(partner, "classifications", new { schemeCode = "LEGAL_FORM", value = "PE-SA" });
+        var token = TokenOfProfile(profile);
+
+        foreach (var suffix in new[] { $"/establishments/{site}/deactivate", $"/establishments/{site}/reactivate", $"/classifications/{form}/end" })
+        {
+            using var response = await SendAsync(new Call(HttpMethod.Post, partner.Url + suffix) { Token = token, IfMatch = Quote(partner.Version) });
+            response.StatusCode.Should().Be(HttpStatusCode.NoContent, suffix);
+            partner.Version = VersionOf(response);
+        }
+    }
+
     [Fact]
     public async Task Un_socio_y_sus_partes_recorren_su_ciclo()
     {

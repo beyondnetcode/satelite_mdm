@@ -70,7 +70,7 @@ function codeSelector(code: string): string {
 interface RowProps {
   /** `null` si la persona solo consulta: sin editar, desactivar ni reactivar. */
   readonly onCommand: ((command: RowCommand, system: ExternalSystem) => void) | null;
-  /** «Ver unidades que lo usan» (BU-06 `?systemCode=`, PROP-MDM-006 §9.3): lectura, de todos. */
+  /** «Ver unidades que lo usan» (BU-06 `?systemCode=`, PROP-MDM-006 §9.3): solo para quien ve organizaciones (D-133). */
   readonly onViewUnits: (system: ExternalSystem) => void;
   /** El código de la fila abre su hoja: editar para quien puede mantener, ver (solo lectura) para quien no. */
   readonly onOpen: (system: ExternalSystem) => void;
@@ -86,6 +86,7 @@ function CodeButton({ system, onOpen }: { readonly system: ExternalSystem; reado
 }
 
 function RowMenu({ system, onCommand, onViewUnits }: { readonly system: ExternalSystem } & Omit<RowProps, 'onOpen'>) {
+  const session = useMdmSession();
   const maintain: MenuItem[] =
     onCommand === null
       ? []
@@ -96,7 +97,8 @@ function RowMenu({ system, onCommand, onViewUnits }: { readonly system: External
             : { id: 'activate', label: T.activate, onSelect: () => onCommand('activate', system) },
         ];
   // Solo los de la suite y del grupo se asignan a una unidad; uno de clientes conserva los usos que tenía (§3.8).
-  const items: MenuItem[] = [...maintain, { id: 'units', label: T.viewUnits, onSelect: () => onViewUnits(system) }];
+  const units: MenuItem[] = session.can('party.read') ? [{ id: 'units', label: T.viewUnits, onSelect: () => onViewUnits(system) }] : [];
+  const items: MenuItem[] = [...maintain, ...units];
   if (items.length === 0) return null;
   return (
     <div data-external-system-menu={system.code}>

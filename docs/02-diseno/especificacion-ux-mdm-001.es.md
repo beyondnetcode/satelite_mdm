@@ -50,7 +50,7 @@ Describe **qué hace cada persona de uso** en la interfaz web de MDM (`mdm-app`,
 
 ### 2.2 Matriz rol × acción
 
-**SUPUESTO ([SU-MDM-02](#8-supuestos-y-gaps)).** Hoy el contrato **no tiene autorización**: basta un portador válido para escribir ([contrato §8](../03-construccion/contrato-api-party-mdm-002.es.md#8-seguridad)). Faltan el permiso por operación ([G-314](../../GAPS.md)) y la regla por organización y establecimiento con permiso aparte para vincular el ERP ([G-536](../../GAPS.md)). La matriz expresa la **intención de diseño**; ocultar o deshabilitar un control en la UI **no es control de acceso**: la autorización la decide el servidor y la UI solo refleja su respuesta (`403` `auth.forbidden`, reservado).
+**SUPUESTO ([SU-MDM-02](#8-supuestos-y-gaps)).** `mdm-api` pide un permiso por operación. Suspender, activar, archivar, vencer un identificador, terminar un rol y cerrar un establecimiento tienen el suyo, que UMS solo da al responsable: el servidor responde `403` a los demás, y la web esconde esos botones a quien no lo tiene ([D-140](../../DECISIONS.md#decisiones-locales)). Falta separar el permiso para vincular el ERP ([G-536](../../GAPS.md)). La matriz expresa la **intención de diseño**; ocultar o deshabilitar un control en la UI **no es control de acceso**: la autorización la decide el servidor y la UI solo refleja su respuesta (`403` `auth.forbidden`).
 
 | Acción (endpoint) | Analista | Responsable | Integrador ERP | Consultor |
 | :--- | :---: | :---: | :---: | :---: |

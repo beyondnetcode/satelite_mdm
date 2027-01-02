@@ -17,6 +17,9 @@ public sealed class AuthorizationScopeSettings
 
     public string Lifecycle { get; set; } = string.Empty;
 
+    /// <summary>Las acciones sobre socios reservadas al responsable (D-140). Distinto de gestionar: lo recibe solo él.</summary>
+    public string PartyApprove { get; set; } = string.Empty;
+
     /// <summary>Mantener los sistemas externos (D-106). Por omisión, el que UMS ya emite para «Catálogos».</summary>
     public string CatalogAdmin { get; set; } = string.Empty;
 
@@ -54,8 +57,16 @@ public sealed class AuthorizationScopeSettings
     /// <summary>Volver a publicar eventos (D-096).</summary>
     public string EventsRepublish { get; set; } = string.Empty;
 
-    /// <summary>Scope exigido por la política, o <c>null</c> si la política no exige scope.</summary>
-    public string? ScopeFor(string policy) => ByPolicy().GetValueOrDefault(policy);
+    /// <summary>Scopes que conceden la política, cualquiera de ellos; vacío si la política no exige scope.</summary>
+    public IReadOnlyList<string> ScopesFor(string policy)
+    {
+        if (string.Equals(policy, MdmPolicies.ServiceLinkRead, StringComparison.Ordinal))
+        {
+            return [Read, ServicesRead];
+        }
+
+        return ByPolicy().TryGetValue(policy, out var scope) ? [scope] : [];
+    }
 
     public bool IsValid() => ByPolicy().Values.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
 
@@ -65,6 +76,7 @@ public sealed class AuthorizationScopeSettings
         [MdmPolicies.Create] = Create,
         [MdmPolicies.Update] = Update,
         [MdmPolicies.Lifecycle] = Lifecycle,
+        [MdmPolicies.PartyApprove] = PartyApprove,
         [MdmPolicies.CatalogAdmin] = CatalogAdmin,
         [MdmPolicies.PartyCatalogAdmin] = PartyCatalogAdmin,
         [MdmPolicies.GeographyRead] = GeographyRead,

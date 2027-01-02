@@ -80,13 +80,14 @@ function Description({ unit }: { readonly unit: BusinessUnit }) {
 }
 
 function RowMenu({ unit, onCommand }: { readonly unit: BusinessUnit; readonly onCommand: OnCommand }) {
+  const session = useMdmSession();
   const items: MenuItem[] = [
     { id: 'edit', label: T.edit, onSelect: () => onCommand('edit', unit) },
     unit.isActive
       ? { id: 'deactivate', label: T.deactivate, onSelect: () => onCommand('deactivate', unit) }
       : { id: 'activate', label: T.activate, onSelect: () => onCommand('activate', unit) },
-    // BU-UC-06: BU-06 con la unidad como filtro (ADR-0283).
-    { id: 'companies', label: T.viewCompanies, onSelect: () => onCommand('companies', unit) },
+    // BU-UC-06: BU-06 con la unidad como filtro (ADR-0283), solo para quien ve organizaciones (D-133).
+    ...(session.can('party.read') ? [{ id: 'companies', label: T.viewCompanies, onSelect: () => onCommand('companies', unit) }] : []),
   ];
   return (
     <div data-business-unit-catalog-menu={unit.code}>

@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { useMemo } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import './register-mock.ts';
+import { MdmGrantedScopesContext } from '../application/granted-scopes.ts';
 import { MdmLegacyAddressContext, type LegacyAddressReport } from '../application/legacy-address-report.ts';
 import { MdmPartyApiContext } from '../application/party-api.ts';
 import { MdmTenantTypeContext } from '../application/platform-data.ts';
@@ -95,6 +96,8 @@ export interface MdmRenderOptions {
   readonly tenantType?: SuiteTenantType;
   /** `sub` y nombre del usuario de la sesión, para probar cómo se nombra a quien hizo algo (G-565). */
   readonly user?: { readonly id: string; readonly fullName: string };
+  /** Los scopes del token de MDM (G-163); sin ellos, decide solo el rol. */
+  readonly scopes?: readonly string[];
   /** Recibe cada dirección en español que se abre (D-105). */
   readonly onLegacyAddress?: LegacyAddressReport;
 }
@@ -163,7 +166,9 @@ export function renderMdm(options: MdmRenderOptions = {}) {
                 <MdmTenantTypeContext value={options.tenantType ?? null}>
                   <MdmLegacyAddressContext value={options.onLegacyAddress ?? ignoreLegacyAddress}>
                     <MemoryRouter initialEntries={[options.path ?? '/mdm/business-partners']}>
-                      <TestHost session={session} settings={settings} />
+                      <MdmGrantedScopesContext value={options.scopes ?? null}>
+                        <TestHost session={session} settings={settings} />
+                      </MdmGrantedScopesContext>
                     </MemoryRouter>
                   </MdmLegacyAddressContext>
                 </MdmTenantTypeContext>

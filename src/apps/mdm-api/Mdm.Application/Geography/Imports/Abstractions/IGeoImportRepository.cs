@@ -22,7 +22,7 @@ public sealed record EarlierImport(Guid Id, bool IsSameFile, bool IsFinished)
     public DateTimeOffset UploadedAt { get; init; }
 }
 
-/// <summary>Una línea que un lote no pudo cargar. <c>IsWholeCountry</c>: avisa de un país que MDM no tenía, y vale por todas las de ese país.</summary>
+/// <summary>Una línea que un lote no pudo cargar, por no poder leerla o por fallar al aplicarla. <c>IsWholeCountry</c>: avisa de un país que MDM no tenía, y vale por todas las de ese país.</summary>
 public sealed record UnloadedLine(int Number, bool IsWholeCountry);
 
 /// <summary>Puerto de ESCRITURA de los lotes de importación. Confirma con la unidad de trabajo del alcance.</summary>
@@ -33,11 +33,14 @@ public interface IGeoImportRepository
     /// <summary>Los lotes de esa fuente que no se rechazaron ni fallaron, y cuáles traen ese mismo archivo.</summary>
     Task<IReadOnlyList<EarlierImport>> ListEarlierAsync(string sourceCode, byte[] sha256, CancellationToken ct);
 
-    /// <summary>De cada lote, las líneas que no pudo cargar: las ilegibles y la primera de cada país que MDM no tenía activo.</summary>
+    /// <summary>De cada lote, las líneas que no pudo cargar: las ilegibles, la primera de cada país que MDM no tenía activo y las que fallaron al aplicarse.</summary>
     Task<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct);
 
     /// <summary>Los países activos en MDM, por su código de dos letras.</summary>
     Task<IReadOnlySet<string>> ListActiveCountriesAsync(CancellationToken ct);
+
+    /// <summary>Los lugares de comercio que MDM ya tiene con esos códigos, por su código.</summary>
+    Task<IReadOnlyDictionary<string, KnownPort>> ListPortsAsync(IReadOnlyCollection<string> codes, CancellationToken ct);
 
     /// <summary>Guarda un lote nuevo con su archivo.</summary>
     Task AddAsync(GeoImport import, CancellationToken ct);
