@@ -544,6 +544,42 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
         (await context.Parties.AnyAsync(Ct)).Should().BeFalse();
     }
 
+    /// <summary>El bloqueo se suelta al partirse el primer lote: 16 socios salen en lotes de 4 y 8, y los 4 que quedan, juntos.</summary>
+    [Fact]
+    public async Task Tras_un_bloqueo_pasajero_los_lotes_vuelven_al_tamano_configurado()
+    {
+        RequireSqlServer();
+        for (var i = 0; i < 16; i++)
+        {
+            await PartyAsync("P" + i.ToString("D2", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        await using var context = Fixture.CreateContext(_tenant);
+        var held = await context.Parties.OrderBy(p => p.Id).Select(p => p.Id).FirstAsync(Ct);
+        var steps = TenantErasureSteps.Of(context, new TenantErasure(_tenant, null)).Count;
+        await OrderAsync(null);
+        await using var transaction = await context.Database.BeginTransactionAsync(Ct);
+        await context.Parties.Where(p => p.Id == held).ExecuteUpdateAsync(s => s.SetProperty(p => p.Version, p => p.Version + 1), Ct);
+        await using var eraser = new ProcesoDeBorrado(Fixture, 8) { LockTimeout = TimeSpan.FromMilliseconds(500) };
+        var (commits, splits) = (0, new List<string>());
+        eraser.OnCommitted = count =>
+        {
+            commits = count;
+            return Task.CompletedTask;
+        };
+        eraser.OnSplit = message =>
+        {
+            splits.Add(message);
+            transaction.Rollback();
+        };
+
+        await eraser.RunAsync(Ct);
+
+        (await context.Parties.AnyAsync(Ct)).Should().BeFalse();
+        splits.Should().ContainSingle().Which.Should().Contain("PartySteps.OthersAsync").And.Contain("Size = 8").And.Contain("1222");
+        commits.Should().Be((2 * steps) + 3, "dos pasadas, la segunda vacía, y tres lotes de socios");
+    }
+
     /// <summary>Durante el despliegue, una réplica anterior puede borrarlo todo en una transacción aunque haya un borrado pendiente.</summary>
     [Fact]
     public async Task Si_otro_lo_borro_todo_de_una_vez_el_pendiente_se_cierra()

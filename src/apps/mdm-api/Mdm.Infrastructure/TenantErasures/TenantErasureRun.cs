@@ -6,6 +6,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Mdm.Infrastructure.TenantErasures;
 
+/// <summary>Un lote que cedió ante otra transacción o agotó el tiempo.</summary>
+/// <param name="Tenant">De quién es el lote.</param>
+/// <param name="Phase">En qué fase iba.</param>
+/// <param name="Size">De cuántos era; el siguiente intento, de la mitad.</param>
+/// <param name="Error">El número del error de SQL Server.</param>
+internal sealed record BatchSplit(Guid Tenant, string Phase, int Size, int? Error);
+
 /// <summary>
 /// El borrado de un tenant, de principio a fin: pasadas por todas las fases, hasta que una no encuentra nada. No guarda por dónde va: lo borrado ya
 /// no está, así que otra réplica puede terminarlo empezando de nuevo.
@@ -14,6 +21,9 @@ internal sealed class TenantErasureRun(MdmDbContext context, SessionLock turn, T
 {
     /// <summary>Cuántas pasadas seguidas puede cortar una clave foránea antes de darlo por fallo.</summary>
     private const int MaxConflicts = 3;
+
+    /// <summary>Se llama cada vez que un lote cede y se parte.</summary>
+    public Action<BatchSplit>? OnSplit { get; init; }
 
     /// <summary>Vuelve cuando terminó, cuando hay que esperar o cuando perdió el turno.</summary>
     public async Task EraseAsync(Guid tenant, CancellationToken ct)
@@ -64,7 +74,8 @@ internal sealed class TenantErasureRun(MdmDbContext context, SessionLock turn, T
             {
                 if (await InTransactionAsync(steps[step], batch, ct).ConfigureAwait(false) is { } last)
                 {
-                    batch = batch with { After = last };
+                    // Lo que hizo partirlo pudo ser pasajero: vuelve a crecer hasta el tamaño configurado.
+                    batch = new ErasureBatch(last, Math.Min(batch.Size * 2, settings.BatchSize));
                     batches++;
                     await RecordProgressAsync(tenant, ct).ConfigureAwait(false);
                 }
@@ -76,6 +87,8 @@ internal sealed class TenantErasureRun(MdmDbContext context, SessionLock turn, T
             }
             catch (Exception ex) when (SqlServerErrors.IsContention(ex) && batch.Size > 1)
             {
+                var phase = steps[step].Method;
+                OnSplit?.Invoke(new BatchSplit(tenant, $"{phase.DeclaringType?.Name}.{phase.Name}", batch.Size, SqlServerErrors.NumberOf(ex)));
                 batch = batch with { Size = batch.Size / 2 };
             }
         }

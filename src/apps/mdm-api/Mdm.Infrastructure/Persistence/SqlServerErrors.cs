@@ -89,7 +89,8 @@ internal static partial class SqlServerErrors
     /// <summary>¿Lo eligió SQL Server para deshacer un abrazo mortal? No quedó nada hecho: se puede repetir tal cual.</summary>
     public static bool IsDeadlock(Exception exception) => NumberOf(exception) == DeadlockVictim;
 
-    private static int? NumberOf(Exception exception) => (exception as SqlException ?? exception.InnerException as SqlException)?.Number;
+    /// <summary>El número con que SQL Server identifica el error; nulo si no vino de él.</summary>
+    public static int? NumberOf(Exception exception) => (exception as SqlException ?? exception.InnerException as SqlException)?.Number;
 
     [GeneratedRegex("'((?:UX|UQ|PK)_[^']+)'")]
     private static partial Regex ConstraintNamePattern();

@@ -36,7 +36,7 @@ public sealed partial class TenantErasureProcessor(IServiceScopeFactory scopes, 
 
         try
         {
-            await new TenantErasureRun(context, turn, settings).EraseAsync(tenant, ct).ConfigureAwait(false);
+            await new TenantErasureRun(context, turn, settings) { OnSplit = LogSplit }.EraseAsync(tenant, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -61,6 +61,10 @@ public sealed partial class TenantErasureProcessor(IServiceScopeFactory scopes, 
         await row.ExecuteUpdateAsync(
             setters => setters.SetProperty(e => e.Attempts, e => e.Attempts + 1).SetProperty(e => e.NextAttemptAt, next).SetProperty(e => e.LastError, error), ct).ConfigureAwait(false);
     }
+
+    [LoggerMessage(EventId = 5101, EventName = "tenant_erasures.batch_split", Level = LogLevel.Warning,
+        Message = "Un lote del borrado de datos cedió y se repite con la mitad: {Split}.")]
+    private partial void LogSplit(BatchSplit split);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Falló el borrado de los datos del tenant {TenantId}; se reintentará y mientras tanto MDM no lo atiende.")]
     private partial void LogFailed(Guid tenantId, Exception exception);

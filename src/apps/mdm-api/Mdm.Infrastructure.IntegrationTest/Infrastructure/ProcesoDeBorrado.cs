@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Mdm.Infrastructure.IntegrationTest.Infrastructure;
 
@@ -18,6 +19,7 @@ internal sealed class ProcesoDeBorrado : IAsyncDisposable
 {
     private readonly ServiceProvider _provider;
     private readonly Watcher _watcher = new();
+    private readonly SplitLog _splits = new();
 
     public ProcesoDeBorrado(MsSqlContainerFixture fixture, int size = 500, TimeSpan? ahead = null)
     {
@@ -27,7 +29,7 @@ internal sealed class ProcesoDeBorrado : IAsyncDisposable
             ["TenantProjection:SystemCode"] = "MDM",
             ["TenantErasures:BatchSize"] = size.ToString(System.Globalization.CultureInfo.InvariantCulture),
         }).Build();
-        _provider = new ServiceCollection().AddLogging()
+        _provider = new ServiceCollection().AddLogging(logging => logging.AddProvider(_splits))
             .AddSingleton<TimeProvider>(new AheadClock(ahead ?? TimeSpan.FromMinutes(10)))
             .AddInfrastructure(configuration)
             .AddScoped<ITenantContext, NoTenantContext>()
@@ -46,6 +48,13 @@ internal sealed class ProcesoDeBorrado : IAsyncDisposable
 
     /// <summary>Cuántas transacciones abrió esta réplica.</summary>
     public int Started => _watcher.Started;
+
+    /// <summary>Al partirse un lote, con lo que quedó en el registro.</summary>
+    public Action<string>? OnSplit
+    {
+        get => _splits.OnSplit;
+        set => _splits.OnSplit = value;
+    }
 
     /// <summary>Cuánto espera un bloqueo antes de fallar; sin él, lo que tarde el comando en agotarse.</summary>
     public TimeSpan? LockTimeout
@@ -114,6 +123,30 @@ internal sealed class ProcesoDeBorrado : IAsyncDisposable
     private sealed class AheadClock(TimeSpan ahead) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + ahead;
+    }
+
+    private sealed class SplitLog : ILoggerProvider, ILogger
+    {
+        public Action<string>? OnSplit { get; set; }
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+#pragma warning disable S107 // La firma es de ILogger.
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+#pragma warning restore S107
+        {
+            if (eventId.Name == "tenant_erasures.batch_split")
+            {
+                OnSplit?.Invoke(formatter(state, exception));
+            }
+        }
+
+        public void Dispose() => OnSplit = null;
     }
 
     private sealed class Watcher : DbTransactionInterceptor
