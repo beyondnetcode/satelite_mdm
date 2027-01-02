@@ -214,11 +214,11 @@ SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una co
 
 **Qué se borra.** Si el tenant se elimina, todo lo suyo. Si empieza de cero, lo creado hasta `dataResetAt`: socios con sus lugares de llenado, relaciones y unidades asignadas, ubicaciones, servicios, sistemas externos, referencias y revisiones de direcciones. Lo posterior se conserva y se desliga de lo borrado. Los asientos de `AuditEntries` se conservan (ADR-0016) y los datos de la plataforma no se tocan.
 
-**Cómo.** Una réplica a la vez, en transacciones de 500. Cada servicio y cada socio sale entero en la suya. Si la réplica cae, otra sigue. **Lo ya borrado no vuelve,** aunque el resto falle. Un fallo se reintenta cada vez más tarde, hasta cada cinco minutos, sin frenar a otros tenants.
+**Cómo.** Una réplica a la vez, en transacciones de 500 como mucho, salvo las empresas que son cliente unas de otras, que salen juntas ([G-821](../../../GAPS.md)). Cada servicio y cada socio sale entero en la suya. Si la réplica cae, otra sigue. **Lo ya borrado no vuelve,** aunque el resto falle. Un fallo se reintenta cada vez más tarde, hasta cada cinco minutos, sin frenar a otros tenants.
 
 **Mientras dura,** la API responde a ese tenant `503` con `code: tenant.data_erasure_in_progress` y `Retry-After`, al leer y al escribir. A un tenant eliminado, `403`, como siempre. Los demás sistemas reciben las bajas poco a poco. Un tenant eliminado tarda al menos dos minutos en darse por borrado: así se borra también lo que guarde una petición que ya estaba en curso.
 
-**Vigilancia.** `GET /health/tenant-erasures` responde `503` si un borrado lleva más de 15 minutos sin avanzar, y `mdm-api` deja un error en su registro. Cuál es y por qué está en `mdm.TenantErasures` (`TenantId`, `LastError`). Alguien tiene que consultar esa sonda: MDM no avisa por su cuenta ([G-734](../../../GAPS.md)).
+**Vigilancia.** `GET /health/tenant-erasures` responde `503` si un borrado que falla lleva más de 15 minutos sin avanzar, o si en ese tiempo no avanza ninguno, y `mdm-api` deja un error en su registro. Un tenant que solo espera su turno no cuenta como parado. Si un lote cede ante otra transacción o agota el tiempo, se repite con la mitad y queda un aviso con la fase, el tamaño y el error (`tenant_erasures.batch_split`); después vuelve a crecer hasta 500. Cuál es y por qué está en `mdm.TenantErasures` (`TenantId`, `LastError`). Alguien tiene que consultar esa sonda: MDM no avisa por su cuenta ([G-734](../../../GAPS.md)).
 
 **Al desplegar.** Primero la migración `BorradosDeTenantPendientes`, que solo añade una tabla; la versión anterior funciona con ella puesta. Después `mdm-api`. Mientras quede una réplica vieja:
 
