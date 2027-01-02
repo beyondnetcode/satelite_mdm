@@ -1435,8 +1435,8 @@ const ES_ENTRIES = {
     message: 'Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.',
   },
   'server.unexpected_error': {
-    message: 'No pudimos completar la acción. No se guardó nada.',
-    hint: 'Reintenta; si se repite, avisa a soporte con la hora.',
+    message: 'No pudimos completar la acción.',
+    hint: 'Si estabas guardando, comprueba si el cambio ya está antes de repetirlo. Si se repite, avisa a soporte con la hora.',
   },
 } satisfies Partial<Readonly<Record<MdmErrorCode, Entry>>>;
 
@@ -1537,12 +1537,12 @@ const ES_NETWORK: ProblemText = {
 /** Una escritura sin respuesta (D-138). Sin «Recargar»: con la versión vieja, repetir lo que sí se guardó da `412` y no lo duplica. */
 const ES_UNANSWERED_WRITE: ProblemText = {
   message: 'No recibimos respuesta del servidor y no sabemos si se guardó.',
-  hint: 'Antes de repetirlo, comprueba si el cambio ya está. Si lo que ves no se actualiza, recarga la página.',
+  hint: 'Espera unos segundos y comprueba si el cambio ya está antes de repetirlo. Si lo que ves no se actualiza, recarga la página.',
   reload: false,
 };
 const ES_UNEXPECTED: ProblemText = {
-  message: 'No pudimos completar la acción. No se guardó nada.',
-  hint: 'Reintenta; si se repite, avisa a soporte con la hora.',
+  message: 'No pudimos completar la acción.',
+  hint: 'Si estabas guardando, comprueba si el cambio ya está antes de repetirlo. Si se repite, avisa a soporte con la hora.',
   reload: false,
 };
 

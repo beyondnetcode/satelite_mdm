@@ -51,7 +51,7 @@ const NOTE_MAX = 500;
 /**
  * Confirmación de una acción del servicio (UI-MDM-003 §3 y §5): diálogo básico con el título en forma de pregunta, el
  * efecto en el cuerpo, el motivo o el comentario que pide el contrato y el foco inicial en «Cancelar». Envía la versión
- * de la ficha que se pinta; ante `412` recarga la ficha y avisa, sin reintentar. Un error no cierra el diálogo.
+ * de la ficha con la que se abrió; ante `412` recarga la ficha y avisa, sin reintentar. Un error no cierra el diálogo.
  */
 export function ServiceActionDialog({ title, confirmLabel, tone, children, note, date, operation, write, success, cache, onClose, detail }: ServiceActionDialogProps) {
   const snackbar = useSnackbar();

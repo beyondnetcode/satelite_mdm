@@ -120,6 +120,23 @@ describe('refresco tras una escritura sin respuesta (D-138)', () => {
     done();
   });
 
+  it('si el dato cambió mientras se volvía a leer, la relectura no lo pisa', async () => {
+    const client = createMdmQueryClient({ retryReads: false });
+    let finish: (value: string) => void = () => undefined;
+    const queryFn = vi.fn<() => Promise<string>>().mockResolvedValueOnce('antes').mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const observer = new QueryObserver(client, { queryKey: ['en pantalla'], queryFn });
+    const stop = observer.subscribe(() => undefined);
+    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe('antes'));
+    const refreshed = refreshAfterUnansweredWrite(client);
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    client.setQueryData(['en pantalla'], 'guardado después');
+    finish('leído antes');
+    await refreshed;
+    expect(observer.getCurrentResult().data).toBe('guardado después');
+    stop();
+    client.clear();
+  });
+
   it('un rechazo del servidor sí se muestra: el dato puede haber dejado de existir', async () => {
     const problem = problemOf(404, 'common.not_found', { title: 'No', detail: null, instance: null, errors: {} });
     if (problem === null) throw new Error('Problem Details inválido');

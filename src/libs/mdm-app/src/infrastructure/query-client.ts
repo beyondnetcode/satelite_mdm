@@ -58,11 +58,14 @@ export function createMdmQueryClient({ retryReads }: MdmQueryClientOptions = { r
  * Vuelve a leer una consulta que está en pantalla sin arriesgar lo que se ve. Lee una copia suya en una caché aparte: si tampoco hay
  * respuesta, la pantalla no se entera y el dato queda como desactualizado. Con el error puesto, muchas pantallas cambian todo por «No
  * pudimos cargar…», y con ellas se iría el formulario abierto. Un rechazo del servidor sí se repite en la consulta de verdad y se muestra.
+ * Si el dato cambió mientras tanto (la persona repitió y guardó), lo leído ya es viejo y no se escribe.
  */
 async function rereadKeepingData(apart: QueryClient, query: Query): Promise<void> {
   const copy = apart.getQueryCache().build(apart, { ...query.options, queryKey: query.queryKey }, { ...query.state, fetchStatus: 'idle' });
+  const updates = query.state.dataUpdateCount;
   try {
-    query.setData(await copy.fetch());
+    const reread = await copy.fetch();
+    if (query.state.dataUpdateCount === updates) query.setData(reread);
   } catch (error) {
     if (!(error instanceof MdmNetworkError)) await query.fetch().catch(() => undefined);
   }

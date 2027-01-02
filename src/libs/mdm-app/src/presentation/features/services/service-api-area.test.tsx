@@ -229,6 +229,55 @@ describe('«Servicios» con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
+  describe('D-138: la relectura no cambia la versión con la que se guarda', () => {
+    const REQUESTED = { requestedBy: 'otra-persona', requestedAt: '2026-12-31T10:00:00Z', comment: null };
+    const THEIRS = 'Nombre que puso otra persona';
+    const UNANSWERED = 'No recibimos respuesta del servidor y no sabemos si se guardó.';
+
+    /** Un servidor con su versión: la primera escritura se pierde y, mientras tanto, otra persona guarda la versión 4. */
+    function serveWithLostWrite(activationRequest: unknown) {
+      let current = { ...SERVICE, activationRequest, activationPending: activationRequest !== null };
+      let lost = false;
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const response = answer(input, init);
+        const last = sent.at(-1);
+        if (last?.method === 'GET') return last.path === PATH ? Promise.resolve(Response.json(current)) : response;
+        if (!lost) {
+          lost = true;
+          current = { ...current, name: THEIRS, version: 4 };
+          return Promise.reject(new TypeError('Failed to fetch'));
+        }
+        if (last?.ifMatch === `"${String(current.version)}"`) return response;
+        const problem = { type: 'about:blank', title: 'Cambió', status: 412, code: 'precondition.failed' };
+        return Promise.resolve(new Response(JSON.stringify(problem), { status: 412, headers: { 'Content-Type': 'application/problem+json' } }));
+      }));
+    }
+    const versions = (): Array<string | null> => sent.filter(({ method }) => method !== 'GET').map(({ ifMatch }) => ifMatch);
+
+    it.each([
+      ['editar', null, 'Editar', 'Guardar'],
+      ['aprobar', REQUESTED, DETAIL.approve, /^Aprobar/],
+    ])('%s: repetir tras la relectura envía la versión de apertura y recibe 412; después, la nueva', async (_case, request, openName, confirmName) => {
+      serveWithLostWrite(request);
+      const { user } = open(`/mdm/services/${SERVICE_ID}`);
+      await user.click(await screen.findByRole('button', { name: openName }));
+      const dialog = await screen.findByRole('dialog');
+      const confirm = within(dialog).getByRole('button', { name: confirmName });
+      await waitFor(() => expect(confirm).toBeEnabled());
+      await user.click(confirm);
+      expect(await within(dialog).findByText(UNANSWERED)).toBeInTheDocument();
+      expect((await screen.findAllByText(THEIRS)).length).toBeGreaterThan(0);
+
+      await user.click(confirm);
+      await waitFor(() => expect(versions()).toEqual(['"3"', '"3"']));
+      expect(await within(dialog).findByText(DETAIL.conflict)).toBeInTheDocument();
+
+      await user.click(confirm);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(versions()).toEqual(['"3"', '"3"', '"4"']);
+    });
+  });
+
   it('sin mdm-api detrás, sigue completa en el simulador', async () => {
     renderMdm({ role: 'RESPONSABLE_MDM', path: '/mdm/services' });
     for (const label of PLACE_FILTERS()) expect(await screen.findByRole('button', { name: new RegExp(label) }), label).toBeInTheDocument();

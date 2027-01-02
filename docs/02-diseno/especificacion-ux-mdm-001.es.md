@@ -771,9 +771,9 @@ Fuente: [contrato §6.1](../03-construccion/contrato-api-party-mdm-002.es.md#61-
 | `auth.forbidden` | No tienes permiso para esta acción. | Pide el permiso a tu responsable. | Aviso |
 | `common.not_found` | No encontramos {la organización · el establecimiento · la relación · la referencia}. Puede que el enlace esté mal. | «Volver a Organizaciones». | Pantalla o aviso |
 | `precondition.failed` | Otra persona cambió esta organización mientras editabas. Tus cambios siguen aquí. | «Recargar y revisar» o «Descartar mis cambios» (D-MDM-14). | Aviso en el formulario |
-| `server.unexpected_error` | No pudimos completar la acción. No se guardó nada. | «Reintentar»; si se repite, avisa a soporte con la hora. | Aviso |
+| `server.unexpected_error`, o una respuesta que la web no entiende ([D-138](../../DECISIONS.md#decisiones-locales)) | No pudimos completar la acción. | Si estabas guardando, comprueba si el cambio ya está antes de repetirlo. Si se repite, avisa a soporte con la hora. | Aviso |
 | Sin respuesta al leer (red) | No hay conexión con el servidor. No se guardó nada. | «Reintentar». | Aviso |
-| Sin respuesta al guardar ([D-138](../../DECISIONS.md#decisiones-locales)) | No recibimos respuesta del servidor y no sabemos si se guardó. | Antes de repetirlo, comprueba si el cambio ya está. Si lo que ves no se actualiza, recarga la página. | Aviso; lo que hay en pantalla se vuelve a leer y lo escrito se conserva |
+| Sin respuesta al guardar ([D-138](../../DECISIONS.md#decisiones-locales)) | No recibimos respuesta del servidor y no sabemos si se guardó. | Espera unos segundos y comprueba si el cambio ya está antes de repetirlo. Si lo que ves no se actualiza, recarga la página. | Aviso; lo que hay en pantalla se vuelve a leer y lo escrito se conserva |
 
 Los datos entre llaves de `overlap` y `principal_exists` salen de la ficha cargada, porque el Problem Details no identifica el rol, la relación ni el establecimiento con el que choca (**SUPUESTO [SU-MDM-16](#8-supuestos-y-gaps)**, [G-567](../../GAPS.md)); si la ficha está desactualizada, el mensaje cae a su forma genérica sin datos («Ya tiene ese rol en fechas que se cruzan.») y se ofrece «Recargar».
 

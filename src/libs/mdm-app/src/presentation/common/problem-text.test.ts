@@ -1,4 +1,4 @@
-import { MdmNetworkError, MdmProblemError, type MdmProblem } from '@mdm/contracts';
+import { MdmContractError, MdmNetworkError, MdmProblemError, type MdmProblem } from '@mdm/contracts';
 import { setLocale } from '@suite/ui';
 import { afterEach, describe, expect, it } from 'vitest';
 import { problemText, roleListText } from './problem-text.ts';
@@ -69,8 +69,8 @@ describe('código sin microcopia propia (G-1465): la web usa el detail de la API
   });
 
   it('sin detail o vacío, el texto genérico de siempre', () => {
-    expect(problemText(sinMicrocopia(null)).message).toBe('No pudimos completar la acción. No se guardó nada.');
-    expect(problemText(sinMicrocopia('   ')).message).toBe('No pudimos completar la acción. No se guardó nada.');
+    expect(problemText(sinMicrocopia(null)).message).toBe('No pudimos completar la acción.');
+    expect(problemText(sinMicrocopia('   ')).message).toBe('No pudimos completar la acción.');
   });
 
   it('un código con microcopia propia la conserva aunque la API traiga detail', () => {
@@ -85,9 +85,30 @@ describe('sin respuesta del servidor (D-138)', () => {
   it('de una escritura dice, en los dos idiomas, que no se sabe si se guardó y que se compruebe antes de repetir', () => {
     const error = new MdmNetworkError('c', { mayHaveSaved: true });
     expect(problemText(error)).toMatchObject({ message: 'No recibimos respuesta del servidor y no sabemos si se guardó.', reload: false });
-    expect(problemText(error).hint).toMatch(/^Antes de repetirlo, comprueba/);
+    expect(problemText(error).hint).toMatch(/^Espera unos segundos y comprueba si el cambio ya está antes de repetirlo/);
     setLocale('en');
     expect(problemText(error).message).toBe('We got no response from the server and don’t know if it was saved.');
     expect(problemText(new MdmNetworkError('c')).message).toBe('There is no connection to the server. Nothing was saved.');
+  });
+});
+
+describe('un 500 o una respuesta que no se entiende (D-138, G-857): tampoco se afirma que no se guardó nada', () => {
+  afterEach(() => setLocale('es'));
+
+  it.each([
+    ['un 500', new MdmProblemError({ ...BASE, status: 500, code: 'server.unexpected_error' }, 'c')],
+    ['un éxito sin ETag o con un cuerpo inválido', new MdmContractError('P-05', 'falta el ETag', 'c')],
+  ])('%s: pide comprobarlo antes de repetir, en los dos idiomas', (_case, error) => {
+    expect(problemText(error)).toEqual({
+      message: 'No pudimos completar la acción.',
+      hint: 'Si estabas guardando, comprueba si el cambio ya está antes de repetirlo. Si se repite, avisa a soporte con la hora.',
+      reload: false,
+    });
+    setLocale('en');
+    expect(problemText(error)).toEqual({
+      message: 'We could not complete the action.',
+      hint: 'If you were saving, check whether the change is already there before you try again. If it happens again, tell support the time.',
+      reload: false,
+    });
   });
 });

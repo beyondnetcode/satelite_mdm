@@ -48,7 +48,7 @@ interface SheetBase {
   readonly onClose: () => void;
 }
 
-/** Envío común de las hojas: valida, escribe con la versión de la ficha, pinta en campo lo que tiene campo. */
+/** Envío común de las hojas: valida, escribe con la versión con la que se abrió, pinta en campo lo que tiene campo. */
 function useSheetSubmit(options: {
   readonly operation: string;
   readonly validate: () => Record<string, string>;

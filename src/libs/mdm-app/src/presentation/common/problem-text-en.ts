@@ -1399,8 +1399,8 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'Someone else changed this business partner while you were editing. Your changes are still here.',
   },
   'server.unexpected_error': {
-    message: 'We could not complete the action. Nothing was saved.',
-    hint: 'Try again; if it happens again, tell support the time it occurred.',
+    message: 'We could not complete the action.',
+    hint: 'If you were saving, check whether the change is already there before you try again. If it happens again, tell support the time.',
   },
 };
 
@@ -1453,13 +1453,13 @@ export const EN_NETWORK: ProblemText = {
 
 export const EN_UNANSWERED_WRITE: ProblemText = {
   message: 'We got no response from the server and don’t know if it was saved.',
-  hint: 'Before repeating it, check whether the change is already there. If what you see doesn’t update, reload the page.',
+  hint: 'Wait a few seconds and check whether the change is already there before you try again. If what you see does not update, reload the page.',
   reload: false,
 };
 
 export const EN_UNEXPECTED: ProblemText = {
-  message: 'We could not complete the action. Nothing was saved.',
-  hint: 'Try again; if it happens again, tell support the time it occurred.',
+  message: 'We could not complete the action.',
+  hint: 'If you were saving, check whether the change is already there before you try again. If it happens again, tell support the time.',
   reload: false,
 };
 
