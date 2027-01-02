@@ -2,7 +2,7 @@
   "$comment": [
     "Casos de conformidad simulador/API de MDM (O20, G-766, G-578). UNA sola definición que consumen dos ejecutores:",
     "el simulador (src/libs/mdm-mock/src/conformance.test.ts, sobre MockMdmGateway) y la API real en proceso",
-    "(src/apps/mdm-api/Organización.Mdm.Api.Presentation.IntegrationTest/Conformance/SimulatorConformanceTest.cs, WebApplicationFactory + SQL Server).",
+    "(src/apps/mdm-api/Mdm.Presentation.IntegrationTest/Conformance/SimulatorConformanceTest.cs, WebApplicationFactory + SQL Server).",
     "Si el simulador y la API difieren en un caso, una de las dos pruebas falla: la API es la verdad y el simulador se corrige.",
     "",
     "Formato: cada paso llama a la operación `op` (nombre del método de MdmGateway) con `args` posicionales. En los textos, {u} es un sufijo",
@@ -11,7 +11,8 @@
     "{\"status\": N, \"code\": \"...\"}. `check`: aserciones sobre el resultado ({\"path\", \"equals\" | \"includes\" | \"length\"}; en un arreglo,",
     "«items.code» es la lista de los `code` de sus elementos).",
     "",
-    "`pending`: el caso se documenta pero no se ejecuta en el lado que dice `side` (mock, api o both) hasta que se cierre el gap `gap`."
+    "`pending`: el caso se documenta pero no se ejecuta en el lado que dice `side` (mock, api o both) hasta que se cierre el gap `gap`.",
+    "En la API, un caso pendiente sí corre y debe fallar con el código `apiCode`: cuando deje de hacerlo, sobra la marca."
   ],
   "version": 1,
   "cases": [
@@ -49,7 +50,7 @@
     {
       "id": "geo.codigo-de-pais-duplicado",
       "title": "Registrar dos veces el mismo país es 409 geo.code.duplicate",
-      "pending": null,
+      "pending": { "side": "api", "gap": "G-831", "apiCode": "geo.code.invalid_format", "reason": "La API solo registra países que ISO 3166-1 asigna; el simulador acepta cualquier código de dos letras." },
       "steps": [
         { "op": "registerCountry", "args": [ { "alpha2": "XZ", "alpha3": "XZA", "numeric": "991", "officialName": "País de prueba XZ", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "ok": true } },
         { "op": "registerCountry", "args": [ { "alpha2": "XZ", "alpha3": "XZB", "numeric": "992", "officialName": "País de prueba XZ", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "status": 409, "code": "geo.code.duplicate" } }
@@ -58,7 +59,7 @@
     {
       "id": "geo.pais-sin-niveles",
       "title": "Un país sin escalera declarada: la escalera es 404 geo.country.schema_not_declared y su dirección no exige lugar",
-      "pending": null,
+      "pending": { "side": "api", "gap": "G-831", "apiCode": "geo.code.invalid_format", "reason": "La API solo registra países que ISO 3166-1 asigna; el simulador acepta cualquier código de dos letras." },
       "steps": [
         { "op": "registerCountry", "args": [ { "alpha2": "XY", "alpha3": "XYA", "numeric": "993", "officialName": "País de prueba XY", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "ok": true } },
         { "op": "getTerritorialSchema", "args": [ "XY" ], "expect": { "status": 404, "code": "geo.country.schema_not_declared" } },
@@ -69,7 +70,7 @@
     {
       "id": "address.pais-desactivado",
       "title": "La dirección de una sede en un país desactivado en Geografía es 422 address.country_unknown (G-759)",
-      "pending": null,
+      "pending": { "side": "api", "gap": "G-831", "apiCode": "geo.code.invalid_format", "reason": "La API solo registra países que ISO 3166-1 asigna; el simulador acepta cualquier código de dos letras." },
       "steps": [
         { "op": "registerCountry", "args": [ { "alpha2": "XX", "alpha3": "XXA", "numeric": "994", "officialName": "País de prueba XX", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "save": "c", "expect": { "ok": true } },
         { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
@@ -81,7 +82,7 @@
     {
       "id": "address.ubigeo-en-pais-sin-escalera-de-ubigeo",
       "title": "El ubigeo solo cabe en un país cuya escalera lo declara: en uno sin escalera es 400 (D-054)",
-      "pending": null,
+      "pending": { "side": "api", "gap": "G-831", "apiCode": "geo.code.invalid_format", "reason": "La API solo registra países que ISO 3166-1 asigna; el simulador acepta cualquier código de dos letras." },
       "steps": [
         { "op": "registerCountry", "args": [ { "alpha2": "XW", "alpha3": "XWA", "numeric": "995", "officialName": "País de prueba XW", "englishName": null, "validFrom": null, "sourceCode": "ISO", "sourceVersion": null } ], "expect": { "ok": true } },
         { "op": "registerParty", "args": [ { "type": "ORGANIZATION", "code": "CNF-{u}", "legalName": "Conformidad {u} S.A.", "tradeName": null, "primaryIdentifier": { "countryCode": "PE", "schemeCode": "PE-PARTIDA", "value": "{n8}", "validFrom": null }, "roles": [] } ], "save": "a", "expect": { "ok": true } },
