@@ -632,8 +632,8 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
         await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO [mdm].[ServiceHistory] ([ServiceId], [Version], [TenantId], [EventType], [OccurredAt], [Actor])
-            SELECT TOP (9000) h.[ServiceId], g.[value], h.[TenantId], h.[EventType], h.[OccurredAt], h.[Actor]
-            FROM [mdm].[ServiceHistory] h CROSS JOIN GENERATE_SERIES(1000, 9999) g WHERE h.[ServiceId] = {service}
+            SELECT h.[ServiceId], g.[value], h.[TenantId], h.[EventType], h.[OccurredAt], h.[Actor]
+            FROM [mdm].[ServiceHistory] h CROSS JOIN GENERATE_SERIES(1000, 9999) g WHERE h.[ServiceId] = {service} AND h.[Version] = 1
             """,
             Ct);
         var before = await EscalationsAsync(context);
