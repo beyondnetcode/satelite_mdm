@@ -7,7 +7,8 @@ using Mdm.Domain.TaxCatalogs;
 
 /// <summary>
 /// Los valores de un código tributario tal como los guarda su asiento de auditoría (G-805). Es historia: se pueden añadir campos, no renombrarlos,
-/// porque los asientos ya escritos no cambian.
+/// porque los asientos ya escritos no cambian. No lleva quién lo contrastó: lo dice <c>ActorId</c> en el asiento de marcarlo. Estos valores no se
+/// podrán corregir.
 /// </summary>
 internal static class TaxCatalogAuditValues
 {
@@ -25,7 +26,6 @@ internal static class TaxCatalogAuditValues
                 ? [.. entry.Rates.Select(r => new Rate(r.RatePercent, r.Validity.From, r.Validity.To))]
                 : null,
             VerifiedAt = entry.Verification?.At,
-            VerifiedBy = entry.Verification?.By,
         },
         Json);
 
@@ -35,8 +35,6 @@ internal static class TaxCatalogAuditValues
         public IReadOnlyList<Rate>? Rates { get; init; }
 
         public DateTimeOffset? VerifiedAt { get; init; }
-
-        public string? VerifiedBy { get; init; }
     }
 
     private sealed record Rate(decimal RatePercent, DateOnly ValidFrom, DateOnly? ValidTo);

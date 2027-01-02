@@ -267,8 +267,8 @@ public sealed class TaxCatalogE2ETest(MdmApiFixture fixture) : EndToEndTestBase(
         var last = await scope.ServiceProvider.GetRequiredService<MdmDbContext>().AuditEntries.IgnoreQueryFilters()
             .Where(a => a.SubjectCode == code).OrderByDescending(a => a.OccurredAt).FirstAsync(Ct);
         (last.Action, last.ActorId).Should().Be((prefix + ".changed", verified.GetProperty("verifiedBy").GetString()!));
-        last.ValuesBefore.Should().Contain("\"verifiedBy\"").And.Contain("\"name\":\"Código\"");
-        last.ValuesAfter.Should().NotContain("\"verifiedBy\"");
+        last.ValuesBefore.Should().Contain("\"verifiedAt\"").And.NotContain("verifiedBy").And.Contain("\"name\":\"Código\"");
+        last.ValuesAfter.Should().NotContain("\"verifiedAt\"").And.NotContain("verifiedBy");
         if (isDetraction)
         {
             JsonDocument.Parse(last.ValuesBefore!).RootElement.GetProperty("rates")[0].GetProperty("ratePercent").GetDecimal().Should().Be(10m);
