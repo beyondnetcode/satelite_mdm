@@ -29,6 +29,6 @@ public sealed class HealthEndpointsTest(SmokeApiFactory factory) : IClassFixture
         var respuesta = await client.GetAsync(new Uri("/health/outbox", UriKind.Relative), TestContext.Current.CancellationToken);
 
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await respuesta.Content.ReadFromJsonAsync<OutboxHealthResponse>(TestContext.Current.CancellationToken)).Should().Be(new OutboxHealthResponse("disabled", null));
+        (await respuesta.Content.ReadFromJsonAsync<OutboxHealthResponse>(TestContext.Current.CancellationToken)).Should().Be(new OutboxHealthResponse("disabled", null, null));
     }
 }

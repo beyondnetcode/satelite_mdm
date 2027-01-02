@@ -41,13 +41,25 @@ function resultsView(data: ServicePage | undefined, error: unknown, isError: boo
   return data.totalCount === 0 ? { kind: 'empty', page: data } : { kind: 'results', page: data };
 }
 
-/** Sin empresa, unidad, sede ni sábana: `mdm-api` aún no guarda a quién se ofrece cada servicio (S-25 a S-28, G-741). */
+/** Sin empresa, unidad, sede ni sábana: quien no ve organizaciones en `mdm-api` no puede elegir la empresa (G-808). */
 const NO_SLICE: Partial<ServiceSearch> = { partyId: null, businessUnitCode: null, establishmentId: null, sheet: false };
+/** Sin sede: S-28 no acota por ella en `mdm-api`, que no la guarda en la asociación (D-120). */
+const NO_SITE: Partial<ServiceSearch> = { establishmentId: null };
+
+interface SliceScope {
+  readonly slices: boolean;
+  readonly withSites: boolean;
+}
+
+function withoutUnserved({ slices, withSites }: SliceScope): Partial<ServiceSearch> {
+  if (!slices) return NO_SLICE;
+  return withSites ? {} : NO_SITE;
+}
 
 /** La búsqueda vive en la dirección: «Atrás» y el enlace compartido llevan a la misma lista. */
-function useServiceSearch(slices: boolean) {
+function useServiceSearch({ slices, withSites }: SliceScope) {
   const [params, setParams] = useSearchParams();
-  const search = useMemo(() => ({ ...parseServiceSearch(params), ...(slices ? {} : NO_SLICE) }), [params, slices]);
+  const search = useMemo(() => ({ ...parseServiceSearch(params), ...withoutUnserved({ slices, withSites }) }), [params, slices, withSites]);
   const update = useCallback((change: Partial<ServiceSearch>) => setParams(toServiceSearchParams({ ...search, page: 1, ...change })), [search, setParams]);
   const clear = useCallback(() => setParams(toServiceSearchParams({ ...EMPTY_SERVICE_SEARCH, pageSize: search.pageSize })), [search.pageSize, setParams]);
   return { search, update, clear };
@@ -203,9 +215,9 @@ function screenFetching(flags: { readonly results: boolean; readonly slice: bool
   return flags.results || flags.slice || flags.measured || flags.sheet;
 }
 
-function usePartyPlaces(gateway: MdmGateway, role: MdmRole, partyId: string | null) {
+function usePartyPlaces({ gateway, role, partyId, withSites }: { readonly gateway: MdmGateway; readonly role: MdmRole; readonly partyId: string | null; readonly withSites: boolean }) {
   const units = useQuery({ ...mdmQueries.partyBusinessUnits(gateway, role, partyId ?? '', 'all'), enabled: partyId !== null });
-  const sites = useQuery({ ...mdmQueries.establishments(gateway, role, partyId ?? '', null), enabled: partyId !== null });
+  const sites = useQuery({ ...mdmQueries.establishments(gateway, role, partyId ?? '', null), enabled: withSites && partyId !== null });
   return { units: units.data, sites: sites.data };
 }
 
@@ -213,14 +225,16 @@ export function useServiceScreen() {
   const { gateway, role } = useServiceGateway();
   const session = useMdmSession();
   const navigate = useNavigate();
-  const slices = !useInPartyApiArea();
-  const { search, update, clear } = useServiceSearch(slices);
+  const inApi = useInPartyApiArea();
+  const slices = !inApi || session.can('party.read');
+  const withSites = !inApi;
+  const { search, update, clear } = useServiceSearch({ slices, withSites });
   const catalogs = useServiceCatalogs();
   const [typed, setTyped] = useState('');
   const canApprove = session.can('service.approve');
   const flags = screenFlags(search);
   const companies = useQuery({ ...mdmQueries.parties(gateway, role, INTERNAL_COMPANIES), enabled: slices });
-  const places = usePartyPlaces(gateway, role, search.partyId);
+  const places = usePartyPlaces({ gateway, role, partyId: search.partyId, withSites });
   const results = useQuery({ ...serviceQueries.list(gateway, role, toServiceQuery(search, canApprove)), enabled: catalogEnabled(flags.idle, search, flags.sheetOn) });
   const slice = useQuery({
     ...serviceQueries.assignedSlice(gateway, role, { partyId: search.partyId, businessUnitCode: search.businessUnitCode, establishmentId: search.establishmentId, usageKind: search.usageKind }),
@@ -241,6 +255,7 @@ export function useServiceScreen() {
     setTyped,
     canApprove,
     slices,
+    withSites,
     flags,
     companies: companies.data?.items,
     places,

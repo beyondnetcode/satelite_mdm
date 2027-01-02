@@ -1,3 +1,5 @@
+using Mdm.Domain.Parties;
+
 namespace Mdm.Domain.Services;
 
 /// <summary>
@@ -12,7 +14,7 @@ namespace Mdm.Domain.Services;
 /// </summary>
 public sealed partial class Service : AggregateRoot<Service, ServiceProps>
 {
-    /// <summary>Los estados del servicio y los de sus usos, que la shell distingue por su tipo.</summary>
+    /// <summary>Los estados del servicio y los de sus usos y asociaciones, que la shell distingue por su tipo.</summary>
     private static readonly Dictionary<object, List<object>> Transitions = new()
     {
         [ServiceStatus.Draft] = [ServiceStatus.Active, ServiceStatus.Discarded],
@@ -22,6 +24,8 @@ public sealed partial class Service : AggregateRoot<Service, ServiceProps>
         [ServiceStatus.Discarded] = [],
         [UsageStatus.Open] = [UsageStatus.Blocked],
         [UsageStatus.Blocked] = [UsageStatus.Open],
+        [AssignmentStatus.Active] = [AssignmentStatus.Ended],
+        [AssignmentStatus.Ended] = [],
     };
 
     private readonly List<ServiceEvent> _events = [];

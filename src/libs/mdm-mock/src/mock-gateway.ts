@@ -1385,8 +1385,11 @@ export class MockMdmGateway implements MdmGateway {
     });
   }
 
-  unlinkExternalReference(externalReferenceId: string, ifMatch: number): Promise<WriteResult> {
-    return this.write('X-04', () => links.unlinkExternalReference(this.context, externalReferenceId, ifMatch));
+  unlinkExternalReference(externalReferenceId: string, request: ReasonRequest, ifMatch: number): Promise<WriteResult> {
+    return this.write('X-04', () => {
+      bodies.assertDeclared(request, bodies.REASON);
+      return links.unlinkExternalReference(this.context, externalReferenceId, request, ifMatch);
+    });
   }
 
   listIdentifierSchemes(filter: IdentifierSchemeFilter, options?: ReadOptions): Promise<CatalogPage<IdentifierScheme>> {

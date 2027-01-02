@@ -151,7 +151,7 @@ export interface MdmGateway extends GeoGateway, ServiceGateway, TaxCatalogGatewa
   listExternalReferences(query: ExternalReferenceQuery, options?: ReadOptions): Promise<ExternalReferencePage>;
   linkExternalReference(request: LinkExternalReferenceRequest): Promise<CreatedResponse>;
   /** Desvincula (terminal). */
-  unlinkExternalReference(externalReferenceId: string, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  unlinkExternalReference(externalReferenceId: string, request: ReasonRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
 
   // Catálogos (C-01 a C-04): lectura.
   listIdentifierSchemes(filter: IdentifierSchemeFilter, options?: ReadOptions): Promise<CatalogPage<IdentifierScheme>>;

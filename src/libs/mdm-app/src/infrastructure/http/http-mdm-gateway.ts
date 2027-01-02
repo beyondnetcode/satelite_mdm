@@ -398,7 +398,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
         options?.signal,
       ),
     linkExternalReference: (request) => create<CreatedResponse>('/external-references', lean(request)),
-    unlinkExternalReference: (externalReferenceId, ifMatch) => write('DELETE', `/external-references/${segment(externalReferenceId)}`, ifMatch),
+    unlinkExternalReference: (externalReferenceId, request, ifMatch) => write('DELETE', `/external-references/${segment(externalReferenceId)}`, ifMatch, request),
     listIdentifierSchemes: (filter, options) =>
       get('/catalogs/identifier-schemes', { countryCode: filter.countryCode, partyType: filter.partyType, includeInactive: filter.includeInactive ? true : null }, options?.signal),
     listRoleTypes: (filter, options) =>

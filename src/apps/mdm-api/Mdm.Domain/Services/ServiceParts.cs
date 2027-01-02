@@ -37,6 +37,11 @@ public sealed record ServiceUsage(UsageKind Kind, UsageStatus Status, string? Su
 
     public IReadOnlyList<TaxTreatment> Treatments { get; init; } = [];
 
+    /// <summary>Con qué empresas y unidades se usa, también las terminadas.</summary>
+    public IReadOnlyList<UsageAssignment> Assignments { get; init; } = [];
+
+    public UsageAssignment? FindAssignment(Guid id) => Assignments.FirstOrDefault(a => a.Id == id);
+
     public TaxTreatment? FindTreatment(Guid id) => Treatments.FirstOrDefault(t => t.Id == id);
 
     public bool HasTreatmentOn(DateOnly day) => Treatments.Any(t => t.IsCurrent(day));
@@ -101,6 +106,8 @@ public static class ServiceEventTypes
     public const string TreatmentSet = "ServiceTaxTreatmentSet";
     public const string TreatmentEnded = "ServiceTaxTreatmentEnded";
     public const string TreatmentRemoved = "ServiceTaxTreatmentRemoved";
+    public const string AssignmentAdded = "ServiceUsageAssigned";
+    public const string AssignmentEnded = "ServiceUsageAssignmentEnded";
 }
 
 /// <summary>Qué tratamiento de qué uso.</summary>

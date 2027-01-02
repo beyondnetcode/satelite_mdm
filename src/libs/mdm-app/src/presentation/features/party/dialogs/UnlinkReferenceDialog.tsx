@@ -18,8 +18,8 @@ interface Props extends PartyDialogProps {
 
 /**
  * D-MDM-12 «Desvincular referencia externa» (US-MDM-012; UX-MDM-001 §5.6 y §6.2): confirmación terminal con sistema,
- * instancia, clave y objeto, y el aviso de que la clave no podrá vincularse a otro objeto (G-574). Sin motivo: X-04 no
- * tiene cuerpo. Envía la versión de la referencia (su propio agregado). Desvinculada, queda visible y sin acciones.
+ * instancia, clave y objeto, y el aviso de que la clave no podrá vincularse a otro objeto (G-574). No pide el
+ * motivo, que X-04 admite. Envía la versión de la referencia (su propio agregado). Desvinculada, queda visible y sin acciones.
  */
 export function UnlinkReferenceDialog({ party, reference, onClose }: Props) {
   const gateway = useMdmGateway();
@@ -32,7 +32,7 @@ export function UnlinkReferenceDialog({ party, reference, onClose }: Props) {
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
-    const outcome = await attemptWrite(() => gateway.unlinkExternalReference(reference.id, loaded.version));
+    const outcome = await attemptWrite(() => gateway.unlinkExternalReference(reference.id, { reason: null }, loaded.version));
     if (outcome.kind === 'saved') {
       saved.current = true;
       await links.afterReferenceWrite();

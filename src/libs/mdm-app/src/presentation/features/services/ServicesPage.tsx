@@ -68,6 +68,7 @@ export function ServicesPage() {
           siteOptions={lists.sites}
           canApprove={screen.canApprove}
           slices={screen.slices}
+          withSites={screen.withSites}
         />
       }
     >
@@ -81,7 +82,7 @@ export function ServicesPage() {
         onClose={panel.hide}
         compact={sizeClass === 'compact'}
         text={{ label: T.textField, maxLength: 200, validate: () => null }}
-        fields={optionFields(lists, { partyApplied: search.partyId !== null, canApprove: screen.canApprove, slices: screen.slices })}
+        fields={optionFields(lists, { partyApplied: search.partyId !== null, canApprove: screen.canApprove, slices: screen.slices, withSites: screen.withSites })}
         initial={optionValuesOf(search)}
         empty={optionValuesOf(EMPTY_SERVICE_SEARCH)}
         onApply={(values) => {

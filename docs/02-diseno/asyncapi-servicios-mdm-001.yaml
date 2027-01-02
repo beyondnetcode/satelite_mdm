@@ -1,0 +1,65 @@
+# Contrato de eventos de los servicios de MDM (D-120; organizacion_arch#ADR-0249, ADR-0296 D1.5). MDM es el único productor.
+# Sobre CloudEvents 1.0 en modo binario: los atributos van en cabeceras ce_* y el cuerpo es el JSON del estado.
+asyncapi: 3.0.0
+info:
+  title: Estado de los servicios de MDM
+  version: 1.0.0
+  description: |
+    Con este topic otro sistema mantiene su copia de los servicios de cada tenant sin llamar a la API de MDM. Reglas para quien consume:
+    - Cada registro trae el estado completo y sustituye al anterior de su clave. No hay eventos parciales.
+    - Entrega al menos una vez: se aplica un registro solo si su `sequence` es mayor que la guardada, o si no hay fila.
+    - El topic está compactado: leerlo desde el principio reconstruye la copia completa.
+    - Llegan todos los servicios, también los borradores y los descartados: `status` dice si se puede usar.
+    - `assignments` trae también las asociaciones terminadas: una baja se lee de su `status`, no de su ausencia.
+    - `mdm.service.removed` llega sin cuerpo: el servicio se borró porque SSM pidió borrar los datos del tenant. Se quita de la copia.
+    - Un estado puede volver a llegar sin haber cambiado: MDM lo publica otra vez a pedido (EV-01 de API-MDM-007, D-096).
+    - El tenant va en la cabecera `ce_tenantid`, no en el cuerpo. El topic lleva los de todos los tenants (G-761).
+    - La copia es de solo lectura. Para cambiar un dato se llama a la API de MDM.
+    - Se añaden campos sin romper: quien consume ignora los que no conoce.
+
+    El cuerpo es `ServiceEvent` de API-MDM-004: se referencia aquí, no se copia.
+
+    1.0.0 (2026-12-31, D-120): primera versión construida en mdm-api.
+defaultContentType: application/json
+channels:
+  serviceState:
+    address: mdm.service.state
+    description: Estado vigente de cada servicio de cada tenant (cleanup.policy=compact). Clave de partición, el identificador del servicio.
+    messages:
+      serviceState:
+        $ref: '#/components/messages/ServiceState'
+      serviceRemoved:
+        $ref: '#/components/messages/ServiceRemoved'
+operations:
+  publishServiceState:
+    action: send
+    channel:
+      $ref: '#/channels/serviceState'
+components:
+  messages:
+    ServiceState:
+      name: mdm.service.state
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        $ref: './openapi-servicios-mdm-004.yaml#/components/schemas/ServiceEvent'
+    ServiceRemoved:
+      name: mdm.service.removed
+      description: Sin cuerpo y sin cabecera content-type; en un topic compactado, quita la clave.
+      headers:
+        $ref: '#/components/schemas/CloudEventHeaders'
+      payload:
+        type: 'null'
+  schemas:
+    CloudEventHeaders:
+      type: object
+      required: [ce_specversion, ce_id, ce_type, ce_source, ce_subject, ce_time, ce_tenantid]
+      properties:
+        ce_specversion: { type: string, const: '1.0' }
+        ce_id: { type: string, format: uuid, description: Identificador único del mensaje. }
+        ce_type: { type: string, enum: [mdm.service.state, mdm.service.removed] }
+        ce_source: { type: string, const: /mdm }
+        ce_subject: { type: string, format: uuid, description: Igual que la clave Kafka. }
+        ce_time: { type: string, format: date-time }
+        ce_tenantid: { type: string, format: uuid, description: El tenant dueño; permite filtrar sin leer el cuerpo. }
+        content-type: { type: string, const: application/json, description: Solo si hay cuerpo. }

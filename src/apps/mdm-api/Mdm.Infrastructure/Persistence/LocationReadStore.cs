@@ -66,27 +66,22 @@ internal sealed class LocationReadStore(MdmDbContext dbContext) : ILocationReadS
             .ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Primero la que coincide en más cosas; a igualdad, la del mismo nombre, la de la misma dirección y la más cercana. El código solo desempata.
+    /// Se ordena antes de limitar: un sitio con muchas vecinas no debe ocultar la que más se parece.
+    /// </summary>
     public async Task<IReadOnlyList<LocationCandidateDto>> FindSimilarAsync(LocationLikeness likeness, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(likeness);
-        var found = new Dictionary<Guid, (LocationRecord Row, List<string> MatchedBy)>();
-        foreach (var (reason, condition) in Conditions(likeness))
-        {
-            var rows = await Rows()
-                .Where(l => l.CountryCode == likeness.CountryCode && l.Id != likeness.ExcludeId)
-                .Where(condition)
-                .OrderBy(l => l.Code).Take(LocationLikeness.MaxCandidates).ToListAsync(ct).ConfigureAwait(false);
-            foreach (var row in rows)
-            {
-                found.TryAdd(row.Id, (row, []));
-                found[row.Id].MatchedBy.Add(reason);
-            }
-        }
-
-        // Primero la que coincide en más cosas.
-        var best = found.Values.OrderByDescending(f => f.MatchedBy.Count).ThenBy(f => f.Row.Code, StringComparer.Ordinal).Take(LocationLikeness.MaxCandidates).ToList();
-        var published = await PublishAsync([.. best.Select(f => f.Row)], today, ct).ConfigureAwait(false);
-        return [.. published.Zip(best, (location, f) => new LocationCandidateDto(location, f.MatchedBy))];
+        var best = await Rows()
+            .Where(l => l.CountryCode == likeness.CountryCode && l.Id != likeness.ExcludeId)
+            .Select(Compare(likeness))
+            .Where(c => c.ByName || c.ByAddress || c.ByPoint)
+            .OrderByDescending(c => (c.ByName ? 1 : 0) + (c.ByAddress ? 1 : 0) + (c.ByPoint ? 1 : 0))
+            .ThenByDescending(c => c.ByName).ThenByDescending(c => c.ByAddress).ThenBy(c => c.Distance).ThenBy(c => c.Row.Code)
+            .Take(LocationLikeness.MaxCandidates).ToListAsync(ct).ConfigureAwait(false);
+        var published = await PublishAsync([.. best.Select(c => c.Row)], today, ct).ConfigureAwait(false);
+        return [.. published.Zip(best, (location, c) => new LocationCandidateDto(location, ReasonsOf(c.ByName, c.ByAddress, c.ByPoint)))];
     }
 
     public async Task<IReadOnlyList<LocationTypeDto>> ListTypesAsync(CancellationToken ct) =>
@@ -103,26 +98,45 @@ internal sealed class LocationReadStore(MdmDbContext dbContext) : ILocationReadS
 
     private IQueryable<LocationRecord> Rows() => dbContext.Locations.AsNoTracking().Include(l => l.Identifiers);
 
-    /// <summary>El mismo nombre; la misma primera línea en el mismo lugar; o un punto a unos cien metros.</summary>
-    private static IEnumerable<(string Reason, Expression<Func<LocationRecord, bool>> Condition)> Conditions(LocationLikeness l)
+    /// <summary>En qué coincide una ubicación con lo buscado y a qué distancia está.</summary>
+    private sealed class Likeness
     {
-        if (l.Name is { } name)
-        {
-            yield return (LocationLikeness.ByName, x => EF.Functions.Collate(x.Name, SearchCollation) == name);
-        }
+        public required LocationRecord Row { get; init; }
 
-        if (l.Line1 is { } line)
-        {
-            var place = l.GeoPlaceId;
-            yield return (LocationLikeness.ByAddress, x => x.GeoPlaceId == place && EF.Functions.Collate(x.AddressLine1!, SearchCollation) == line);
-        }
+        public bool ByName { get; init; }
 
-        if (l is { Latitude: { } latitude, Longitude: { } longitude })
+        public bool ByAddress { get; init; }
+
+        public bool ByPoint { get; init; }
+
+        public double Distance { get; init; }
+    }
+
+    /// <summary>Sin punto buscado, sus límites son nulos y ninguna comparación con ellos se cumple.</summary>
+    private static Expression<Func<LocationRecord, Likeness>> Compare(LocationLikeness l)
+    {
+        var (name, line, place) = (l.Name, l.Line1, l.GeoPlaceId);
+        var (south, north) = (l.Latitude - LocationLikeness.NearDegrees, l.Latitude + LocationLikeness.NearDegrees);
+        var (west, east) = (l.Longitude - LocationLikeness.NearDegrees, l.Longitude + LocationLikeness.NearDegrees);
+
+        // Distancia plana al cuadrado: basta para ordenar. Un grado de longitud mide menos cuanto más lejos del ecuador.
+        var (y, x) = ((double?)l.Latitude, (double?)l.Longitude);
+        var shrink = Math.Cos((y ?? 0) * Math.PI / 180);
+        return r => new Likeness
         {
-            var (south, north) = (latitude - LocationLikeness.NearDegrees, latitude + LocationLikeness.NearDegrees);
-            var (west, east) = (longitude - LocationLikeness.NearDegrees, longitude + LocationLikeness.NearDegrees);
-            yield return (LocationLikeness.ByPoint, x => x.Latitude >= south && x.Latitude <= north && x.Longitude >= west && x.Longitude <= east);
-        }
+            Row = r,
+            ByName = name != null && EF.Functions.Collate(r.Name, SearchCollation) == name,
+            ByAddress = line != null && r.GeoPlaceId == place && EF.Functions.Collate(r.AddressLine1!, SearchCollation) == line,
+            ByPoint = r.Latitude >= south && r.Latitude <= north && r.Longitude >= west && r.Longitude <= east,
+            Distance = ((((double?)r.Latitude - y) * ((double?)r.Latitude - y)) + (((double?)r.Longitude - x) * shrink * ((double?)r.Longitude - x) * shrink)) ?? double.MaxValue,
+        };
+    }
+
+    /// <summary>El mismo nombre; la misma primera línea en el mismo lugar; o un punto a unos cien metros.</summary>
+    private static List<string> ReasonsOf(bool byName, bool byAddress, bool byPoint)
+    {
+        (bool Matches, string Reason)[] all = [(byName, LocationLikeness.ByName), (byAddress, LocationLikeness.ByAddress), (byPoint, LocationLikeness.ByPoint)];
+        return [.. all.Where(r => r.Matches).Select(r => r.Reason)];
     }
 
     private static IQueryable<LocationRecord> Filter(IQueryable<LocationRecord> query, LocationFilter f)

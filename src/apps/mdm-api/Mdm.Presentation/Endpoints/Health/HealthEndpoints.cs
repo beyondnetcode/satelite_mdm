@@ -18,13 +18,13 @@ public static class HealthEndpoints
     {
         var health = await outbox.CheckAsync(ct).ConfigureAwait(false);
         return TypedResults.Json(
-            new OutboxHealthResponse(health.Status, health.OldestPendingSeconds),
+            new OutboxHealthResponse(health.Status, health.OldestPendingSeconds, health.UnknownStreamPending),
             statusCode: health.Status == OutboxStatuses.Stalled ? StatusCodes.Status503ServiceUnavailable : StatusCodes.Status200OK);
     }
 }
 
-/// <summary>Estado de la salida de eventos y segundos que lleva esperando su primer mensaje.</summary>
-public sealed record OutboxHealthResponse(string Estado, long? OldestPendingSeconds);
+/// <summary>Estado de la salida de eventos, segundos que lleva esperando su primer mensaje y cuántos pendientes son de flujos que esta versión no publica.</summary>
+public sealed record OutboxHealthResponse(string Estado, long? OldestPendingSeconds, int? UnknownStreamPending);
 
 /// <summary>Cuerpo de la sonda de vida.</summary>
 public sealed record HealthResponse(string Estado);

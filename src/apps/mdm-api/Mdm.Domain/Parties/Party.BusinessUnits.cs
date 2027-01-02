@@ -17,6 +17,10 @@ public sealed partial class Party
             && (day != today || (Status == PartyStatus.Active && role.Status == PartyRoleStatus.Active));
     }
 
+    /// <summary>¿Alguna de sus asignaciones de esa unidad cuenta ese día?</summary>
+    public bool Operates(string businessUnitCode, DateOnly day, DateOnly today) =>
+        _assignments.Exists(a => string.Equals(a.BusinessUnitCode, businessUnitCode, StringComparison.Ordinal) && IsEffective(a, day, today));
+
     /// <summary>
     /// Asigna una unidad de negocio con los sistemas que usa. La habilita el rol vigente hoy de un tipo que las admite; su vigencia cabe en la
     /// del rol.
@@ -122,12 +126,7 @@ public sealed partial class Party
     public static string? CheckEndDate(BusinessUnitAssignment assignment, DateOnly? validTo)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-        if (validTo < assignment.Validity.From.AddDays(-1))
-        {
-            return PartyErrors.Validation.ValidToBeforeValidFrom;
-        }
-
-        return validTo > assignment.Validity.To ? PartyErrors.Validation.ValidToAfterCurrentValidTo : null;
+        return AssignmentPeriod.CheckEndDate(assignment.Validity, validTo);
     }
 
     /// <summary><c>INV-PTY-30</c>: al terminar el rol que las habilita, sus asignaciones terminan con él, en la misma escritura.</summary>
@@ -143,13 +142,7 @@ public sealed partial class Party
         Replace(_assignments, assignment, assignment.End(validTo, new AssignmentClosure(operation.Now, operation.Actor.GetValue())));
 
     /// <summary>Ese día o su «hasta», lo que llegue antes, sin bajar del día anterior a su «desde».</summary>
-    private static DateOnly EndOf(BusinessUnitAssignment assignment, DateOnly day)
-    {
-        var (from, to) = assignment.Validity;
-        var end = to < day ? to.Value : day;
-        var cancelled = from.AddDays(-1);
-        return end < cancelled ? cancelled : end;
-    }
+    private static DateOnly EndOf(BusinessUnitAssignment assignment, DateOnly day) => AssignmentPeriod.EndOn(assignment.Validity, day);
 
     /// <summary>El rol vigente de un tipo que admite unidades: a lo sumo uno, porque dos iguales no se solapan (<c>INV-PTY-05</c>, <c>INV-PTY-27</c>).</summary>
     private PartyRole? EnablingRole(PartyOperation operation) =>

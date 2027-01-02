@@ -16,11 +16,14 @@ public static class RepublishDatasets
 
     /// <summary>Las ubicaciones de un tenant o de todos (<c>mdm.location.state</c>).</summary>
     public const string Locations = "Locations";
+
+    /// <summary>Los servicios de un tenant o de todos (<c>mdm.service.state</c>).</summary>
+    public const string Services = "Services";
 }
 
 /// <summary>
 /// EV-01 (D-096): deja en el outbox el estado vigente de un conjunto, sin cambiar ninguna versión. Recupera la copia de otro sistema o un
-/// topic recreado sin reiniciar. <see cref="TenantId"/> solo vale con <see cref="RepublishDatasets.Locations"/>; sin él, las de todos.
+/// topic recreado sin reiniciar. <see cref="TenantId"/> no vale con <see cref="RepublishDatasets.Places"/>; sin él, los de todos.
 /// </summary>
 public sealed record RepublishStateCommand(string? Dataset, Guid? TenantId) : ICommand<RepublicationDto>;
 
@@ -41,7 +44,7 @@ internal sealed class RepublishStateCommandValidator : AbstractValidator<Republi
 {
     public RepublishStateCommandValidator()
     {
-        RuleFor(x => x.Dataset).Must(d => d is RepublishDatasets.Places or RepublishDatasets.Locations)
+        RuleFor(x => x.Dataset).Must(d => d is RepublishDatasets.Places or RepublishDatasets.Locations or RepublishDatasets.Services)
             .WithMessage(ApplicationErrors.Events.DatasetInvalid);
         RuleFor(x => x.TenantId).Null().When(x => x.Dataset == RepublishDatasets.Places)
             .WithMessage(ApplicationErrors.Events.TenantIdNotAllowed);
@@ -70,8 +73,7 @@ internal sealed class RepublishStateCommandHandler(IStateRepublisher republisher
 
         // Primero consta quién lo pidió: el trabajo va por tramos y puede cortarse a medias. Repetirlo no hace daño.
         var id = Guid.NewGuid();
-        var action = request.Dataset == RepublishDatasets.Places ? AuditActions.GeoPlacesRepublishRequested : AuditActions.LocationsRepublishRequested;
-        audit.Record(new AuditEntry(action, id, request.TenantId, actor.Value.GetValue(), null));
+        audit.Record(new AuditEntry(ActionOf(request.Dataset!), id, request.TenantId, actor.Value.GetValue(), null));
         var saved = await unitOfWork.TrySaveAsync(cancellationToken).ConfigureAwait(false);
         if (saved.IsFailure)
         {
@@ -83,6 +85,13 @@ internal sealed class RepublishStateCommandHandler(IStateRepublisher republisher
             ? Result<RepublicationDto>.Success(new RepublicationDto(id, request.Dataset!, request.TenantId, written))
             : Fail(ApplicationErrors.Events.RepublishInProgress);
     }
+
+    private static string ActionOf(string dataset) => dataset switch
+    {
+        RepublishDatasets.Places => AuditActions.GeoPlacesRepublishRequested,
+        RepublishDatasets.Locations => AuditActions.LocationsRepublishRequested,
+        _ => AuditActions.ServicesRepublishRequested,
+    };
 
     private static Result<RepublicationDto> Fail(string error) => Result<RepublicationDto>.Failure(error);
 }

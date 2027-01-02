@@ -317,7 +317,7 @@ internal static class EnglishProblemTexts
 
     private static (string Error, string Title, string Detail)[] Services() =>
     [
-        (ServiceErrors.NotFound, NotFoundTitle, "The service, or the usage or tax treatment of it you indicated, does not exist."),
+        (ServiceErrors.NotFound, NotFoundTitle, "The service, or the usage, tax treatment or assignment of it you indicated, does not exist."),
         (ServiceErrors.ApproverRequired, "You do not have permission", "The service has already been activated once: this change is made by someone who can approve."),
         (ServiceErrors.SelfApproval, "Another person decides the activation", "Whoever registered the service or requested its activation can neither approve nor reject it."),
         (ServiceErrors.CodeInvalid, "The service code is not valid", "It has 2 to 20 letters, digits or hyphens and does not start with a hyphen."),
@@ -357,6 +357,12 @@ internal static class EnglishProblemTexts
         (ServiceErrors.DetractionInactive, "The detraction code is deactivated", "Choose an active one or none."),
         (ServiceErrors.TreatmentOverlap, "There is already a tax treatment on those dates", "End the one of that country first or choose other dates."),
         (ServiceErrors.TreatmentAlreadyEnded, "The tax treatment has already ended", "Its validity is over."),
+        (ServiceErrors.AssignmentPartyUnknown, "The company does not exist", "No organisation has that identifier."),
+        (ServiceErrors.AssignmentUnitUnknown, "The business unit does not exist", "No business unit has that code."),
+        (ServiceErrors.AssignmentUnitNotAssigned, "The business unit is not assigned to the company", "It is not, or it does not count on the day the assignment starts."),
+        (ServiceErrors.AssignmentUnitInactive, "The business unit is deactivated", "Choose an active business unit."),
+        (ServiceErrors.AssignmentOverlap, "The usage is already assigned to that company and unit on those dates", "End that assignment first or choose other dates."),
+        (ServiceErrors.AssignmentAlreadyEnded, "The assignment has already ended", "Add another one if it is used again."),
         (ServiceErrors.TreatmentLastCurrent, "It is the only current tax treatment of the usage", "Add the one that replaces it first, or block the usage."),
     ];
 

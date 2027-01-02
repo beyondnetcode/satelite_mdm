@@ -22,6 +22,48 @@ public enum AssignmentDisplay
     Ended,
 }
 
+/// <summary>Lo que comparten las asignaciones y las asociaciones que se terminan: cómo se ven un día y hasta cuándo cuentan.</summary>
+public static class AssignmentPeriod
+{
+    public static AssignmentDisplay DisplayOn(AssignmentStatus status, Validity validity, DateOnly day)
+    {
+        if (status == AssignmentStatus.Ended)
+        {
+            return AssignmentDisplay.Ended;
+        }
+
+        if (validity.From > day)
+        {
+            return AssignmentDisplay.Scheduled;
+        }
+
+        return validity.Includes(day) ? AssignmentDisplay.Current : AssignmentDisplay.Expired;
+    }
+
+    /// <summary>400: terminar no alarga, y como pronto la anula.</summary>
+    public static string? CheckEndDate(Validity validity, DateOnly? validTo)
+    {
+        if (validTo < validity.From.AddDays(-1))
+        {
+            return PartyErrors.Validation.ValidToBeforeValidFrom;
+        }
+
+        return validTo > validity.To ? PartyErrors.Validation.ValidToAfterCurrentValidTo : null;
+    }
+
+    /// <summary>Ese día o su «hasta», lo que llegue antes, sin bajar del día anterior a su «desde».</summary>
+    internal static DateOnly EndOn(Validity validity, DateOnly day)
+    {
+        var (from, to) = validity;
+        var end = to < day ? to.Value : day;
+        var cancelled = from.AddDays(-1);
+        return end < cancelled ? cancelled : end;
+    }
+
+    /// <summary>¿Ocupa algún día que también ocupa la otra? Una anulada, ninguno.</summary>
+    internal static bool SharesDay(Validity validity, Validity other) => !(validity.To < validity.From) && validity.Overlaps(other);
+}
+
 /// <summary>Uso de un sistema por una unidad en esa empresa, desde <c>AddedOn</c> y hasta el día anterior a <c>RemovedOn</c>. Quitarlo no lo borra.</summary>
 public sealed record SystemUse(Guid Id, Guid SystemId, string? InstanceCode, DateOnly AddedOn)
 {
@@ -61,20 +103,7 @@ public sealed record BusinessUnitAssignment(Guid Id, string BusinessUnitCode, Gu
 
     public required PartAudit Audit { get; init; }
 
-    public AssignmentDisplay DisplayOn(DateOnly day)
-    {
-        if (Status == AssignmentStatus.Ended)
-        {
-            return AssignmentDisplay.Ended;
-        }
-
-        if (Validity.From > day)
-        {
-            return AssignmentDisplay.Scheduled;
-        }
-
-        return Validity.Includes(day) ? AssignmentDisplay.Current : AssignmentDisplay.Expired;
-    }
+    public AssignmentDisplay DisplayOn(DateOnly day) => AssignmentPeriod.DisplayOn(Status, Validity, day);
 
     /// <summary><c>INV-PTY-28</c>: dos de la misma unidad no comparten día ni «desde».</summary>
     internal bool Clashes(string businessUnitCode, Validity other)
@@ -84,7 +113,7 @@ public sealed record BusinessUnitAssignment(Guid Id, string BusinessUnitCode, Gu
             return false;
         }
 
-        return Validity.From == other.From || (!(Validity.To < Validity.From) && Validity.Overlaps(other));
+        return Validity.From == other.From || AssignmentPeriod.SharesDay(Validity, other);
     }
 
     /// <summary>La deja terminada en esa fecha: quita los sistemas en uso y acorta los que se iban a quitar después (<c>INV-PTY-33</c>).</summary>

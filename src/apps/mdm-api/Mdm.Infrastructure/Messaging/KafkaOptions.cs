@@ -16,6 +16,9 @@ public sealed class KafkaOptions
     /// <summary>Topic compactado con el estado de cada ubicación de cada tenant.</summary>
     public string LocationStateTopic { get; set; } = "mdm.location.state";
 
+    /// <summary>Topic compactado con el estado de cada servicio de cada tenant.</summary>
+    public string ServiceStateTopic { get; set; } = "mdm.service.state";
+
     /// <summary><c>ce_source</c> del sobre CloudEvents.</summary>
     public string Source { get; set; } = "/mdm";
 
@@ -32,7 +35,7 @@ public sealed class KafkaOptions
     public TimeSpan StalledAfter { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Al arrancar, publica el estado de todos los lugares y ubicaciones. Hace falta la primera vez, porque los datos cargados por las
+    /// Al arrancar, publica el estado de todos los lugares, ubicaciones y servicios. Hace falta la primera vez, porque los datos cargados por las
     /// migraciones no pasaron por el outbox, y si se recrean los topics. Con la API en marcha, mejor <c>POST /api/v1/event-republications</c> (D-096).
     /// </summary>
     public bool RepublishOnStartup { get; set; }
@@ -43,6 +46,7 @@ public sealed class KafkaOptions
     {
         OutboxStreams.Place => PlaceStateTopic,
         OutboxStreams.Location => LocationStateTopic,
+        OutboxStreams.Service => ServiceStateTopic,
         _ => throw new ArgumentOutOfRangeException(nameof(stream), stream, "Topic lógico desconocido."),
     };
 }
@@ -52,4 +56,8 @@ public static class OutboxStreams
 {
     public const string Place = "place";
     public const string Location = "location";
+    public const string Service = "service";
+
+    /// <summary>Los que esta versión sabe publicar: los mismos que resuelve <see cref="KafkaOptions.TopicOf"/>.</summary>
+    public static readonly string[] Known = [Place, Location, Service];
 }

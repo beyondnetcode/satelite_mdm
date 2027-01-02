@@ -31,10 +31,10 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
     public async Task EraseAsync(TenantErasure erasure, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(erasure);
-        await ErasePartiesAsync(erasure, ct).ConfigureAwait(false);
+        var changedServices = await ErasePartiesAsync(erasure, ct).ConfigureAwait(false);
         await EraseLocationsAsync(erasure, ct).ConfigureAwait(false);
         await EraseExternalSystemsAsync(erasure, ct).ConfigureAwait(false);
-        await EraseServicesAsync(erasure, ct).ConfigureAwait(false);
+        await EraseServicesAsync(erasure, changedServices, ct).ConfigureAwait(false);
 
         // Lo que decidió sobre direcciones que ya no existen (D-079).
         await dbContext.SuccessionAddressReviews.IgnoreQueryFilters(IgnoredFilters)
@@ -48,9 +48,10 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
     /// Socios de negocio (D-074), con la misma regla: todos, o los creados hasta el instante que da SSM. El rol de uno que se
     /// conserva ante una empresa que se borra también se borra: dejarlo sin empresa lo ampliaría a todo el tenant. El vínculo con la
     /// empresa del tenant (D-080) sale antes que su socio; si el socio se conserva, el vínculo también. Una relación (D-114) sale si se borra
-    /// uno de sus dos extremos: no existe con uno solo. Una referencia externa (D-118) sale con su socio, su sede o su rol.
+    /// uno de sus dos extremos: no existe con uno solo. Una referencia externa (D-118) sale con su socio, su sede o su rol, y la asociación
+    /// de un servicio con una empresa (D-120), con la empresa. Devuelve los servicios que perdieron una.
     /// </summary>
-    private async Task ErasePartiesAsync(TenantErasure erasure, CancellationToken ct)
+    private async Task<List<Guid>> ErasePartiesAsync(TenantErasure erasure, CancellationToken ct)
     {
         var own = dbContext.Parties.IgnoreQueryFilters(IgnoredFilters).Where(p => p.TenantId == erasure.TenantId);
         var erased = erasure.CreatedUntil is { } until ? own.Where(p => p.CreatedAt <= until) : own;
@@ -63,6 +64,8 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
             .Where(r => erased.Any(p => p.Id == r.FromPartyId || p.Id == r.ToPartyId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ExternalReferences.IgnoreQueryFilters(IgnoredFilters)
             .Where(x => erased.Any(p => p.Id == x.PartyId) || orphanRoles.Any(r => r.Id == x.PartyRoleId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        var changedServices = await EraseUsageAssignmentsAsync(
+            dbContext.ServiceUsageAssignments.IgnoreQueryFilters(IgnoredFilters).Where(a => erased.Any(p => p.Id == a.PartyId)), ct).ConfigureAwait(false);
         await EraseAssignmentsAsync(
             dbContext.PartyBusinessUnits.IgnoreQueryFilters(IgnoredFilters)
                 .Where(a => erased.Any(p => p.Id == a.PartyId) || orphanRoles.Any(r => r.Id == a.PartyRoleId)),
@@ -83,6 +86,19 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
         await ErasePartsAsync(dbContext.PartyClassifications, erased, ct).ConfigureAwait(false);
         await ErasePartsAsync(dbContext.PartyIdentifiers, erased, ct).ConfigureAwait(false);
         await erased.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        return changedServices;
+    }
+
+    /// <summary>
+    /// Asociaciones de los servicios (D-120). El servicio que se conserva sube su versión, sin evento en su historial: no lo hizo nadie.
+    /// </summary>
+    private async Task<List<Guid>> EraseUsageAssignmentsAsync(IQueryable<ServiceUsageAssignmentRecord> assignments, CancellationToken ct)
+    {
+        var changed = await assignments.Select(a => a.ServiceId).Distinct().ToListAsync(ct).ConfigureAwait(false);
+        await dbContext.Services.IgnoreQueryFilters(IgnoredFilters).Where(s => assignments.Any(a => a.ServiceId == s.Id))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.Version, s => s.Version + 1), ct).ConfigureAwait(false);
+        await assignments.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        return changed;
     }
 
     /// <summary>Asignaciones de unidades de negocio (D-114), antes que el rol que las habilita.</summary>
@@ -129,13 +145,7 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
     private async Task AnnounceAsync(Guid tenantId, (List<Guid> Removed, List<Guid> Detached) changes, CancellationToken ct)
     {
         var now = OutboxCapture.Now();
-        foreach (var chunk in changes.Removed.Chunk(1000))
-        {
-            var keys = chunk.Select(id => id.ToString()).ToArray();
-            await dbContext.OutboxMessages.IgnoreQueryFilters(IgnoredFilters)
-                .Where(m => m.Stream == OutboxStreams.Location && keys.Contains(m.Key)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        }
-
+        await ForgetAsync(OutboxStreams.Location, changes.Removed, ct).ConfigureAwait(false);
         dbContext.OutboxMessages.AddRange(changes.Removed.Select(id => StateEvents.LocationRemoved(tenantId, id, now)));
         foreach (var chunk in changes.Detached.Chunk(1000))
         {
@@ -146,6 +156,33 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
 
         // Dentro de la transacción del consumidor, que ya guardó la proyección.
         await dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Lo mismo con los servicios: los borrados desaparecen de la copia y los que perdieron una empresa llegan sin ella.</summary>
+    private async Task AnnounceServicesAsync(Guid tenantId, (List<Guid> Removed, List<Guid> Changed) changes, CancellationToken ct)
+    {
+        var now = OutboxCapture.Now();
+        await ForgetAsync(OutboxStreams.Service, changes.Removed, ct).ConfigureAwait(false);
+        dbContext.OutboxMessages.AddRange(changes.Removed.Select(id => StateEvents.ServiceRemoved(tenantId, id, now)));
+        foreach (var chunk in changes.Changed.Except(changes.Removed).Chunk(1000))
+        {
+            var rows = await ServiceQueries.WithParts(dbContext.Services.IgnoreQueryFilters(IgnoredFilters)).AsNoTracking()
+                .Where(s => chunk.Contains(s.Id)).ToListAsync(ct).ConfigureAwait(false);
+            dbContext.OutboxMessages.AddRange(rows.Select(s => StateEvents.Of(s, now)));
+        }
+
+        await dbContext.SaveChangesAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Quita del outbox lo que guardaba de lo borrado, publicado o no.</summary>
+    private async Task ForgetAsync(string stream, List<Guid> removed, CancellationToken ct)
+    {
+        foreach (var chunk in removed.Chunk(1000))
+        {
+            var keys = chunk.Select(id => id.ToString()).ToArray();
+            await dbContext.OutboxMessages.IgnoreQueryFilters(IgnoredFilters)
+                .Where(m => m.Stream == stream && keys.Contains(m.Key)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -172,20 +209,24 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
         await erased.ExecuteDeleteAsync(ct).ConfigureAwait(false);
     }
 
-    /// <summary>Los servicios (D-111), con la misma regla, cada uno con sus usos, sus tratamientos y su historial, que es parte de él, y sus referencias externas.</summary>
-    private async Task EraseServicesAsync(TenantErasure erasure, CancellationToken ct)
+    /// <summary>Los servicios (D-111), con la misma regla, cada uno con sus usos, sus tratamientos, sus asociaciones y su historial, que es parte de él, y sus referencias externas. Avisa también de los que siguen y perdieron una empresa.</summary>
+    private async Task EraseServicesAsync(TenantErasure erasure, List<Guid> changed, CancellationToken ct)
     {
         var own = dbContext.Services.IgnoreQueryFilters(IgnoredFilters).Where(s => s.TenantId == erasure.TenantId);
         var erased = erasure.CreatedUntil is { } until ? own.Where(s => s.CreatedAt <= until) : own;
+        var removed = await erased.Select(s => s.Id).ToListAsync(ct).ConfigureAwait(false);
         await dbContext.ExternalReferences.IgnoreQueryFilters(IgnoredFilters)
             .Where(r => erased.Any(s => s.Id == r.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ServiceHistory.IgnoreQueryFilters(IgnoredFilters)
             .Where(h => erased.Any(s => s.Id == h.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await dbContext.ServiceUsageAssignments.IgnoreQueryFilters(IgnoredFilters)
+            .Where(a => erased.Any(s => s.Id == a.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ServiceTaxTreatments.IgnoreQueryFilters(IgnoredFilters)
             .Where(t => erased.Any(s => s.Id == t.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await dbContext.ServiceUsages.IgnoreQueryFilters(IgnoredFilters)
             .Where(u => erased.Any(s => s.Id == u.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         await erased.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await AnnounceServicesAsync(erasure.TenantId, (removed, changed), ct).ConfigureAwait(false);
     }
 
     private async Task DetachSitesAsync(Guid tenantId, IQueryable<LocationRecord> erased, CancellationToken ct)

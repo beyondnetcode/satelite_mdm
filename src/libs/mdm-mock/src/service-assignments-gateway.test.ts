@@ -92,6 +92,22 @@ describe('S-26: asociar el uso a una empresa del grupo y una de sus unidades', (
     expect(await api.addServiceUsageAssignment(SERVICE_IDS.oceanFreight, 'SALE', addRequest(store, partyIdOf(store, 'UNILOG'), 'DEPOT', '2027-01-01'), version)).toMatchObject({ version: version + 1 });
   });
 
+  it('con la empresa suspendida, hoy no opera la unidad: no se asocia y la que tenía deja de contar, como en mdm-api (D-120)', async () => {
+    const { api, store } = gateway();
+    const company = store.parties.get(ORG_PARTY_ID);
+    if (company === undefined) throw new Error('ORG está en la semilla');
+    company.status = 'Suspended';
+    const { version } = await api.getService(SERVICE_IDS.oceanFreight);
+    const add = (from: string | null) => api.addServiceUsageAssignment(SERVICE_IDS.oceanFreight, 'SALE', addRequest(store, ORG_PARTY_ID, 'DEPOT', from), version);
+    expect(await failure(add(null))).toMatchObject({ status: 422, code: 'service.usage_assignment.business_unit_not_assigned' });
+    const today = await api.listServiceUsageAssignments(SERVICE_IDS.storage, 'SALE', { status: 'current', asOf: null });
+    expect(today.items[0]).toMatchObject({ isCurrent: true, isEffective: false });
+    // De otro día no se sabe el estado de la empresa: cuentan solo las fechas.
+    const tomorrow = await api.listServiceUsageAssignments(SERVICE_IDS.storage, 'SALE', { status: 'current', asOf: '2026-10-28' });
+    expect(tomorrow.items[0]).toMatchObject({ isCurrent: true, isEffective: true });
+    await expect(add('2026-10-28')).resolves.toMatchObject({ version: version + 1 });
+  });
+
   it('409 por solape en el mismo uso, por la unidad desactivada y con el servicio terminal o congelado', async () => {
     const { api, store } = gateway();
     const storage = await api.getService(SERVICE_IDS.storage);

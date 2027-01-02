@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Mdm.Infrastructure.Messaging;
 
 /// <summary>
-/// Añade al outbox el estado de cada lugar y cada ubicación que se va a guardar. Vive en el guardado del contexto y no en cada caso de uso:
+/// Añade al outbox el estado de cada lugar, cada ubicación y cada servicio que se va a guardar. Vive en el guardado del contexto y no en cada caso de uso:
 /// así ninguna escritura deja sin avisar a quien mantiene una copia. Lo que se escribe con SQL directo no pasa por aquí y avisa por su cuenta
 /// (<see cref="SqlServerTenantDataEraser"/>).
 /// </summary>
@@ -21,6 +21,7 @@ internal static class OutboxCapture
             {
                 GeoPlaceRecord place => StateEvents.Of(Complete(place, e.State), now),
                 LocationRecord location => StateEvents.Of(Complete(context, location, e.State), now),
+                ServiceRecord service => StateEvents.Of(Complete(context, service, e.State), now),
                 _ => null,
             })
             .OfType<OutboxMessageRecord>()
@@ -54,5 +55,18 @@ internal static class OutboxCapture
         }
 
         return location;
+    }
+
+    /// <summary>Todo cambio de un servicio sube su versión, así que pasa por aquí aunque solo cambie una de sus partes.</summary>
+    private static ServiceRecord Complete(MdmDbContext context, ServiceRecord service, EntityState state) =>
+        (state == EntityState.Added || context.Entry(service).Collection(s => s.Usages).IsLoaded) && service.Usages.TrueForAll(u => IsComplete(context, u))
+            ? service
+            : throw new InvalidOperationException($"El servicio {service.Id} ({state}) se guarda sin cargar sus usos, sus tratamientos o sus asociaciones: su evento saldría incompleto.");
+
+    private static bool IsComplete(MdmDbContext context, ServiceUsageRecord usage)
+    {
+        var entry = context.Entry(usage);
+        return (entry.State == EntityState.Added || (entry.Collection(u => u.TaxTreatments).IsLoaded && entry.Collection(u => u.Assignments).IsLoaded))
+            && usage.Assignments.TrueForAll(a => a.Party is not null);
     }
 }

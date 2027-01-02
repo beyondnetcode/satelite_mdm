@@ -157,6 +157,10 @@ internal sealed class PartyRepository(MdmDbContext dbContext) : IPartyRepository
 
 internal static class PartyQueries
 {
+    /// <summary>La Party con lo que hace falta para evaluar sus asignaciones.</summary>
+    public static IQueryable<PartyRecord> WithAssignments(IQueryable<PartyRecord> parties) =>
+        parties.Include(p => p.Roles).Include(p => p.BusinessUnits).ThenInclude(a => a.Systems).AsSplitQuery();
+
     /// <summary>La Party con todas sus partes, una consulta por colección para no multiplicar filas.</summary>
     public static IQueryable<PartyRecord> WithParts(IQueryable<PartyRecord> parties) => parties
         .Include(p => p.Identifiers)

@@ -103,6 +103,8 @@ public static class AuditActions
     public const string ServiceTaxTreatmentAdded = "service.tax_treatment_added";
     public const string ServiceTaxTreatmentEnded = "service.tax_treatment_ended";
     public const string ServiceTaxTreatmentRemoved = "service.tax_treatment_removed";
+    public const string ServiceUsageAssigned = "service.usage_assigned";
+    public const string ServiceUsageAssignmentEnded = "service.usage_assignment_ended";
     public const string EstablishmentClosed = "establishment.closed";
     public const string GeoImportUploaded = "geo.import.uploaded";
     public const string GeoImportDecided = "geo.import.decided";
@@ -128,5 +130,6 @@ public static class AuditActions
     public const string GeoPostalZoneChanged = "geo.postal_zone.places_changed";
     public const string GeoPlacesRepublishRequested = "geo.place.republish_requested";
     public const string LocationsRepublishRequested = "location.republish_requested";
+    public const string ServicesRepublishRequested = "service.republish_requested";
     public const string GeoPostalZoneExpired = "geo.postal_zone.expired";
 }

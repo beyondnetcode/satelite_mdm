@@ -59,6 +59,17 @@ async function version(api: MdmGateway, partyId: string): Promise<number> {
   return (await api.getParty(partyId)).version;
 }
 
+it('F-03 comprueba los IMO en blanco después de las notas, como mdm-api', async () => {
+  const store = new MdmMockStore();
+  const { partyId, establishmentId } = plant(store, 'AGROEXPORT-NORTE', 'PLANTA-PIURA');
+  const api = gateway(null, store);
+  const blank = { acceptsDangerousGoods: true, acceptedDangerousGoodsCodes: [' '] };
+  const errorsOf = async (overrides: Partial<OpenFillingSiteRequest>) =>
+    (await problemOf(api.openFillingSite(partyId, establishmentId, open({ ...blank, ...overrides }), await version(api, partyId))))?.errors;
+  expect(await errorsOf({ observations: 'x'.repeat(5000) })).toEqual({ observations: ['validation.observations_too_long'] });
+  expect(await errorsOf({})).toEqual({ acceptedDangerousGoodsCodes: ['validation.accepted_dangerous_goods_codes_invalid'] });
+});
+
 describe('F-01, F-02 y catálogo: lectura', () => {
   it('siembra lugares ficticios con sus zonas en la planta de Agronorte, por código', async () => {
     const store = new MdmMockStore();

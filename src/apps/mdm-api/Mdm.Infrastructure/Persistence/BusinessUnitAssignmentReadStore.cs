@@ -13,7 +13,7 @@ internal sealed class BusinessUnitAssignmentReadStore(MdmDbContext dbContext) : 
     public async Task<PartyBusinessUnitsDto?> ListAsync(Guid partyId, AssignmentDay day, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(day);
-        var row = await WithAssignments(dbContext.Parties.AsNoTracking()).FirstOrDefaultAsync(p => p.Id == partyId, ct).ConfigureAwait(false);
+        var row = await PartyQueries.WithAssignments(dbContext.Parties.AsNoTracking()).FirstOrDefaultAsync(p => p.Id == partyId, ct).ConfigureAwait(false);
         if (row is null)
         {
             return null;
@@ -48,7 +48,7 @@ internal sealed class BusinessUnitAssignmentReadStore(MdmDbContext dbContext) : 
             .ToListAsync(ct).ConfigureAwait(false);
         var page = found.Take(window.Take).ToList();
         var ids = page.Select(x => x.PartyId).Distinct().ToArray();
-        var rows = await WithAssignments(dbContext.Parties.AsNoTracking()).Where(p => ids.Contains(p.Id)).ToListAsync(ct).ConfigureAwait(false);
+        var rows = await PartyQueries.WithAssignments(dbContext.Parties.AsNoTracking()).Where(p => ids.Contains(p.Id)).ToListAsync(ct).ConfigureAwait(false);
         var book = await BusinessUnitBook.LoadAsync(dbContext, [.. rows.SelectMany(p => p.BusinessUnits)], ct).ConfigureAwait(false);
         var parties = rows.ToDictionary(p => p.Id, PartyRecordMapper.ToParty);
         var items = page.Select(x =>
@@ -119,10 +119,6 @@ internal sealed class BusinessUnitAssignmentReadStore(MdmDbContext dbContext) : 
         var enabling = EnablingRole.On(when);
         return x => (!isToday || x.Party.StatusId == active) && x.Party.Roles.AsQueryable().Where(enabling).Any(r => r.Id == x.Assignment.PartyRoleId);
     }
-
-    /// <summary>La Party con lo que hace falta para evaluar sus asignaciones.</summary>
-    private static IQueryable<PartyRecord> WithAssignments(IQueryable<PartyRecord> parties) =>
-        parties.Include(p => p.Roles).Include(p => p.BusinessUnits).ThenInclude(a => a.Systems).AsSplitQuery();
 
     private sealed class PartyAssignment
     {

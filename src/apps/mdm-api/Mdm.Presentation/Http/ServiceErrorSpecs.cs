@@ -5,7 +5,7 @@ using Mdm.Domain.Services;
 namespace Mdm.Presentation.Http;
 
 /// <summary>
-/// Errores de los servicios (S-01 a S-21 de API-MDM-004): 403, 404, 409 y 422. Los <c>validation.*</c> de forma no están aquí: son 400 por su
+/// Errores de los servicios (S-01 a S-28 de API-MDM-004): 403, 404, 409 y 422. Los <c>validation.*</c> de forma no están aquí: son 400 por su
 /// prefijo.
 /// </summary>
 internal static class ServiceErrorSpecs
@@ -30,13 +30,14 @@ internal static class ServiceErrorSpecs
         [ServiceErrors.Validation.AffectationTooLong] = "taxAffectationTypeCode",
         [ServiceErrors.Validation.DetractionTooLong] = "detractionCode",
         [ServiceErrors.Validation.CommentTooLong] = "comment",
+        [ServiceErrors.Validation.PartyIdRequired] = "partyId",
         [ServiceListErrors.FilterCombinationInvalid] = "usableOnly",
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
     private static IEnumerable<KeyValuePair<string, ProblemSpec>> Build() =>
     [
         new(ServiceErrors.NotFound, new ProblemSpec(
-            StatusCodes.Status404NotFound, "common.not_found", "Recurso no encontrado", "El servicio, o el uso o el tratamiento suyo que se indica, no existe.")),
+            StatusCodes.Status404NotFound, "common.not_found", "Recurso no encontrado", "El servicio, o el uso, el tratamiento o la asociación suya que se indica, no existe.")),
         new(ServiceErrors.ApproverRequired, new ProblemSpec(
             StatusCodes.Status403Forbidden, "auth.forbidden", "No tienes permiso", "El servicio ya se activó una vez: este cambio lo hace quien puede aprobar.")),
         new(ServiceErrors.SelfApproval, new ProblemSpec(
@@ -47,10 +48,27 @@ internal static class ServiceErrorSpecs
         .. Of(StatusCodes.Status422UnprocessableEntity, Unprocessable()),
         .. Of(StatusCodes.Status409Conflict, Conflicts()),
         .. Of(StatusCodes.Status409Conflict, PartConflicts()),
+        .. Assignments(),
     ];
 
     private static IEnumerable<KeyValuePair<string, ProblemSpec>> Of(int status, (string Code, string Title, string Detail)[] specs) =>
         specs.Select(s => new KeyValuePair<string, ProblemSpec>(s.Code, new ProblemSpec(status, s.Code, s.Title, s.Detail)));
+
+    private static IEnumerable<KeyValuePair<string, ProblemSpec>> Assignments() =>
+    [
+        .. Of(StatusCodes.Status422UnprocessableEntity,
+        [
+            (ServiceErrors.AssignmentPartyUnknown, "La empresa no existe", "Ninguna organización tiene ese identificador."),
+            (ServiceErrors.AssignmentUnitUnknown, "La unidad de negocio no existe", "Ninguna unidad de negocio tiene ese código."),
+            (ServiceErrors.AssignmentUnitNotAssigned, "La unidad de negocio no está asignada a la empresa", "No lo está, o no cuenta el día en que empieza la asociación."),
+        ]),
+        .. Of(StatusCodes.Status409Conflict,
+        [
+            (ServiceErrors.AssignmentUnitInactive, "La unidad de negocio está desactivada", "Elige una unidad activa."),
+            (ServiceErrors.AssignmentOverlap, "El uso ya está asociado a esa empresa y unidad en esas fechas", "Termina antes esa asociación o elige otras fechas."),
+            (ServiceErrors.AssignmentAlreadyEnded, "La asociación ya está terminada", "Añade otra si se vuelve a usar."),
+        ]),
+    ];
 
     private static (string Code, string Title, string Detail)[] Unprocessable() =>
     [

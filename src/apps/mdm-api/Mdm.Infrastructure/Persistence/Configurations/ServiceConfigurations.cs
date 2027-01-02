@@ -1,5 +1,6 @@
 using Doukast.Tenancy.Projection;
 using Mdm.Domain.Kernel.ValueObjects;
+using Mdm.Domain.Parties;
 using Mdm.Domain.Regional;
 using Mdm.Domain.Services;
 using Mdm.Infrastructure.Persistence.Records;
@@ -16,6 +17,7 @@ internal sealed class ServiceConfiguration :
     IEntityTypeConfiguration<ServiceRecord>,
     IEntityTypeConfiguration<ServiceUsageRecord>,
     IEntityTypeConfiguration<ServiceTaxTreatmentRecord>,
+    IEntityTypeConfiguration<ServiceUsageAssignmentRecord>,
     IEntityTypeConfiguration<ServiceHistoryRecord>
 {
     private const int TextLength = 500;
@@ -74,6 +76,9 @@ internal sealed class ServiceConfiguration :
         // INV-SRV-02: uno por clase.
         builder.HasKey(x => new { x.ServiceId, x.KindId }).HasName("PK_ServiceUsages");
         builder.HasAlternateKey(x => new { x.TenantId, x.ServiceId, x.KindId }).HasName("AK_ServiceUsages_TenantId_ServiceId_KindId");
+        // Lo asigna la aplicación; el de la base es para los usos anteriores a la columna y para una réplica que aún no la conoce.
+        builder.Property(x => x.Id).HasDefaultValueSql("NEWID()").ValueGeneratedNever();
+        builder.HasIndex(x => x.Id).IsUnique().HasDatabaseName("UX_ServiceUsages_Id");
         IsOptionalCode(builder.Property(x => x.RequiredSupplierRoleTypeCode));
         builder.HasOne<PartyRoleTypeRecord>().WithMany()
             .HasForeignKey(x => x.RequiredSupplierRoleTypeCode).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_ServiceUsages_RequiredSupplierRoleTypeCode");
@@ -83,6 +88,11 @@ internal sealed class ServiceConfiguration :
             .HasPrincipalKey(u => new { u.TenantId, u.ServiceId, u.KindId })
             .OnDelete(DeleteBehavior.NoAction)
             .HasConstraintName("FK_ServiceTaxTreatments_Usage");
+        builder.HasMany(x => x.Assignments).WithOne()
+            .HasForeignKey(x => new { x.TenantId, x.ServiceId, x.KindId })
+            .HasPrincipalKey(u => new { u.TenantId, u.ServiceId, u.KindId })
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_ServiceUsageAssignments_Usage");
     }
 
     public void Configure(EntityTypeBuilder<ServiceTaxTreatmentRecord> builder)
@@ -108,6 +118,42 @@ internal sealed class ServiceConfiguration :
             .HasConstraintName("FK_ServiceTaxTreatments_DetractionCode");
         builder.HasIndex(x => new { x.CountryCode, x.TaxAffectationTypeCode }).HasDatabaseName("IX_ServiceTaxTreatments_TaxAffectationTypeCode");
         builder.HasIndex(x => new { x.CountryCode, x.DetractionCode }).HasDatabaseName("IX_ServiceTaxTreatments_DetractionCode");
+    }
+
+    public void Configure(EntityTypeBuilder<ServiceUsageAssignmentRecord> builder)
+    {
+        builder.ToTable("ServiceUsageAssignments", MdmDbContext.Schema, table =>
+        {
+            table.HasCheckConstraint("CK_ServiceUsageAssignments_StatusId", $"[StatusId] IN ({ReferenceColumns.IdsOf<AssignmentStatus>()})");
+
+            // Solo una terminada puede estar anulada: su «hasta», el día anterior a su «desde».
+            table.HasCheckConstraint(
+                "CK_ServiceUsageAssignments_Validity",
+                $"[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom] OR ([StatusId] = {AssignmentStatus.Ended.Id} AND [ValidTo] = DATEADD(day, -1, [ValidFrom]))");
+            table.HasCheckConstraint(
+                "CK_ServiceUsageAssignments_Closure",
+                $"([StatusId] = {AssignmentStatus.Active.Id} AND [EndedAt] IS NULL AND [EndedBy] IS NULL AND [EndReason] IS NULL)"
+                + $" OR ([StatusId] = {AssignmentStatus.Ended.Id} AND [EndedAt] IS NOT NULL AND [EndedBy] IS NOT NULL AND [ValidTo] IS NOT NULL)");
+        });
+        builder.HasKey(x => x.Id).HasName("PK_ServiceUsageAssignments");
+        builder.Property(x => x.Id).ValueGeneratedNever();
+        PartyConfiguration.IsCatalogCode(builder.Property(x => x.BusinessUnitCode));
+        builder.Property(x => x.EndedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.EndedBy).HasMaxLength(AuditColumns.ActorLength);
+        builder.Property(x => x.EndReason).HasMaxLength(LifecycleReason.MaxLength);
+        builder.Property(x => x.CreatedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.CreatedBy).HasMaxLength(AuditColumns.ActorLength).IsRequired();
+        builder.HasOne(x => x.Party).WithMany()
+            .HasForeignKey(x => new { x.TenantId, x.PartyId })
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .OnDelete(DeleteBehavior.NoAction)
+            .HasConstraintName("FK_ServiceUsageAssignments_PartyId");
+        builder.HasOne<BusinessUnitRecord>().WithMany()
+            .HasForeignKey(x => x.BusinessUnitCode).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_ServiceUsageAssignments_BusinessUnitCode");
+        builder.HasIndex(x => x.BusinessUnitCode).HasDatabaseName("IX_ServiceUsageAssignments_BusinessUnitCode");
+        builder.HasIndex(x => new { x.TenantId, x.ServiceId, x.KindId }).HasDatabaseName("IX_ServiceUsageAssignments_TenantId_ServiceId_KindId");
+        builder.HasIndex(x => new { x.TenantId, x.PartyId }).HasDatabaseName("IX_ServiceUsageAssignments_TenantId_PartyId");
+        builder.HasIndex(x => new { x.TenantId, x.BusinessUnitCode }).HasDatabaseName("IX_ServiceUsageAssignments_TenantId_BusinessUnitCode");
     }
 
     public void Configure(EntityTypeBuilder<ServiceHistoryRecord> builder)

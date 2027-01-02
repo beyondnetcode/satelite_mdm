@@ -34,6 +34,18 @@ internal sealed class ServiceRepository(MdmDbContext dbContext) : IServiceReposi
         Detractions = await CodesAsync(dbContext.DetractionCodes, cancellationToken).ConfigureAwait(false),
     };
 
+    public async Task<CompanyUnitFacts> GetCompanyUnitAsync(
+        CompanyUnit target, (DateOnly On, DateOnly Today) when, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        // Rastreada: la asociación que se guarde la encuentra como su empresa.
+        var row = await PartyQueries.WithAssignments(dbContext.Parties).FirstOrDefaultAsync(p => p.Id == target.PartyId, cancellationToken).ConfigureAwait(false);
+        var unit = await dbContext.BusinessUnits.AsNoTracking().Where(u => u.Code == target.BusinessUnitCode)
+            .Select(u => (bool?)u.IsActive).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        return new CompanyUnitFacts(
+            row is not null, unit, row is not null && PartyRecordMapper.ToParty(row).Operates(target.BusinessUnitCode, when.On, when.Today));
+    }
+
     public Task<bool> CodeExistsAsync(ServiceCode code, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(code);
@@ -64,7 +76,7 @@ internal sealed class ServiceRepository(MdmDbContext dbContext) : IServiceReposi
         Append(service, record);
     }
 
-    /// <summary>Lo que el agregado ya no tiene. Las claves foráneas no borran en cascada: cada fila se borra aquí, los tratamientos antes que su uso.</summary>
+    /// <summary>Lo que el agregado ya no tiene. Las claves foráneas no borran en cascada: cada fila se borra aquí, los tratamientos y las asociaciones antes que su uso.</summary>
     private void DeleteRemovedParts(Service service, ServiceRecord record)
     {
         var kept = service.Usages.ToDictionary(u => (byte)u.Kind.Id);
@@ -72,6 +84,7 @@ internal sealed class ServiceRepository(MdmDbContext dbContext) : IServiceReposi
         var treatments = record.Usages.SelectMany(u => u.TaxTreatments)
             .Where(t => kept.GetValueOrDefault(t.KindId)?.FindTreatment(t.Id) is null).ToList();
         dbContext.ServiceTaxTreatments.RemoveRange(treatments);
+        dbContext.ServiceUsageAssignments.RemoveRange(usages.SelectMany(u => u.Assignments));
         dbContext.ServiceUsages.RemoveRange(usages);
     }
 
@@ -91,7 +104,9 @@ internal sealed class ServiceRepository(MdmDbContext dbContext) : IServiceReposi
 
 internal static class ServiceQueries
 {
-    /// <summary>El servicio con sus usos y tratamientos, una consulta por colección para no multiplicar filas.</summary>
+    /// <summary>El servicio con sus usos, tratamientos y asociaciones, una consulta por colección para no multiplicar filas.</summary>
     public static IQueryable<ServiceRecord> WithParts(IQueryable<ServiceRecord> services) =>
-        services.Include(s => s.Usages).ThenInclude(u => u.TaxTreatments).AsSplitQuery();
+        services.Include(s => s.Usages).ThenInclude(u => u.TaxTreatments)
+            .Include(s => s.Usages).ThenInclude(u => u.Assignments).ThenInclude(a => a.Party)
+            .AsSplitQuery();
 }

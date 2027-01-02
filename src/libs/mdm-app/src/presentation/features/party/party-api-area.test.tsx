@@ -189,6 +189,14 @@ const SERVED: Readonly<Record<string, unknown>> = {
   [`/api/mdm/parties/${PARTY_ID}/business-units`]: { items: [ASSIGNMENT] },
   '/api/mdm/party-relationships': { items: [RELATIONSHIP], page: 1, pageSize: 100, totalCount: 1, totalPages: 1 },
   '/api/mdm/external-references': pageOf([reference('41', 'Linked'), { ...reference('42', 'Unlinked'), updatedAt: '2026-12-30T10:00:00Z', updatedBy: 'ana' }]),
+  '/api/mdm/service-usage-assignments': {
+    items: [{
+      id: '0196f000-0000-7000-8000-000000000095', serviceId: '0196f000-0000-7000-8000-000000000096', serviceVersion: 3, serviceCode: 'DIST-API', serviceStatus: 'Active', usageKind: 'SALE',
+      partyId: PARTY_ID, partyCode: 'REAL_SAC', businessUnitCode: 'DEPOT', status: 'Active', displayStatus: 'Current', validFrom: '2026-01-01', validTo: null, asOf: '2026-12-31', isCurrent: true,
+      isEffective: true, endedAt: null, endedBy: null, endReason: null, createdAt: '2026-12-31T10:00:00Z', createdBy: 'ana',
+    }],
+    nextCursor: null, hasMore: false,
+  },
   '/api/mdm/business-unit-assignments': { items: [{ ...ASSIGNMENT, partyCode: 'REAL_SAC', partyLegalName: 'Real S.A.C.', partyStatus: 'Active' }], nextCursor: null, hasMore: false },
   '/api/mdm/catalogs/identifier-schemes': { items: [] },
   '/api/mdm/catalogs/party-classification-schemes': { items: [] },
@@ -266,10 +274,20 @@ describe('socios de negocio con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
-  it('las unidades de negocio salen de la API, sin los servicios que aún no asocia', async () => {
-    renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: party('business-units') });
+  it('las unidades de negocio salen de la API, con los servicios de cada una', async () => {
+    const { user } = renderMdm({ partyApi: true, role: 'RESPONSABLE_MDM', path: party('business-units') });
     expect(await screen.findByText('Depósito de la API')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Asignar unidad de negocio/ })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /Ver servicios/ }));
+    expect(await screen.findByText(/DIST-API/)).toBeInTheDocument();
+    const query = toApi().find(({ path }) => path === '/api/mdm/service-usage-assignments')?.query;
+    expect([query?.get('partyId'), query?.get('businessUnitCode')]).toEqual([PARTY_ID, 'DEPOT']);
+    expect(unserved()).toEqual([]);
+  });
+
+  it('quien no puede ver servicios no los ve en las unidades', async () => {
+    renderMdm({ partyApi: true, role: 'GESTOR_ORGANIZACIONES', path: party('business-units') });
+    expect(await screen.findByText('Depósito de la API')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ver servicios/ })).not.toBeInTheDocument();
     expect(unserved()).toEqual([]);
   });

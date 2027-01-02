@@ -1,13 +1,22 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.21.0
+  version: 0.21.2
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.21.2 (corrección; D-120, G-741, 2026-12-31): mdm-api publica mdm.service.state, que la 0.12.0 ya daba por construido. El contrato del
+    topic existe ahora en asyncapi-servicios-mdm-001.yaml y usa el mismo esquema ServiceEvent. Un servicio borrado con los datos de su
+    tenant llega sin cuerpo, con ce_type mdm.service.removed. Ningún campo cambia.
+
+    0.21.1 (corrección; D-120, G-741, 2026-12-31): mdm-api sirve S-25 a S-28; la 0.12.0 ya lo decía y no era cierto. isEffective se
+    precisa con la regla de BU-01: el rol de la empresa cubre asOf y, si asOf es hoy, la empresa y su rol están activos. S-26 aplica la
+    misma regla en validFrom, así que una empresa suspendida hoy responde 422 business_unit_not_assigned. Con esto,
+    mdm-api sirve todas las operaciones de servicios. Ningún campo cambia.
 
     0.21.0 (aditiva, PROPUESTA; D-119, G-741, 2026-12-31): mdm-api sirve SC-16 a SC-25. Los dos catálogos tributarios son dato de la
     plataforma, iguales para todos los tenants, y solo el tenant interno escribe (D-069): a los demás, 403. Códigos nuevos en SC-16 y SC-21:
@@ -79,7 +88,8 @@ info:
     asociación viaja en mdm.service.state como usages[].assignments[] (también las terminadas, sin nombres; schemaVersion
     sigue en 2), documentado en webhooks y en asyncapi-servicios-mdm-001.yaml. isIntegratedLogisticsService no cambia: SIL
     admite servicios integrales de otras unidades de la misma empresa (decisión del propietario del 2026-11-06, D7.5) con el
-    dato que ya publica. S-25 a S-28 y assignments[] no están construidos en mdm-api (corregido en la 0.21.0; G-741).
+    dato que ya publica. S-25 a S-28 y assignments[] no se construyeron en mdm-api hasta las 0.21.1 y 0.21.2
+    (G-741).
 
     0.11.0 (INCOMPATIBLE; decisión del propietario del 2026-11-04, D-960, organizacion_arch#ADR-0267 D8 enmienda 1.2.0 en curso):
     el paquete de servicio se sustituye por un booleano. El servicio gana isIntegratedLogisticsService (boolean): opcional en
@@ -807,7 +817,7 @@ paths:
         2026-11-06). Orden: 428 → 400 (forma; validTo anterior a validFrom, validation.valid_to_before_valid_from) → 404 (servicio o
         uso) → 412 → 422 (party_unknown, business_unit_unknown, business_unit_not_assigned) → 409 (servicio terminal, solicitud de
         activación pendiente, unidad desactivada en el catálogo, solape). La unidad debe estar asignada a la empresa y vigente en
-        validFrom (asignación BU-03 de API-MDM-002, con su rol INTERNAL_COMPANY habilitante); se lee en la misma transacción, sin
+        validFrom (asignación BU-03 de API-MDM-002, con su rol INTERNAL_COMPANY habilitante; si es hoy, con la empresa y el rol activos); se lee en la misma transacción, sin
         reacción entre contextos (ADR-0098). Evento ServiceUsageAssigned; ServiceEvent sale con la asociación en usages[].assignments[].
       x-permission: service.approve
       parameters:
@@ -2883,8 +2893,8 @@ components:
         isEffective:
           type: boolean
           description: |
-            isCurrent y, además, la asignación de la unidad a la empresa (BU-01 de API-MDM-002) cubre asOf (D1.2): cuenta mientras las
-            dos estén vigentes. Se calcula al leer; lo que vence por fecha no escribe nada ni emite evento.
+            isCurrent y, además, la asignación de la unidad a la empresa (BU-01 de API-MDM-002) es efectiva en asOf (D1.2): la cubre, la
+            cubre el rol de la empresa y, si asOf es hoy, la empresa y su rol están activos. Se calcula al leer; lo que vence por fecha no escribe nada ni emite evento.
         endedAt: { type: [string, 'null'], format: date-time }
         endedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
         endReason: { type: [string, 'null'], maxLength: 500 }
@@ -3015,9 +3025,9 @@ webhooks:
       summary: Mensaje de estado del servicio en el topic mdm.service.state (0.12.0)
       description: |
         No es un webhook HTTP: OpenAPI 3.1 no tiene otra forma de declarar un mensaje saliente. El contrato del topic es
-        asyncapi-servicios-mdm-001.yaml, y AsyncApiDriftTest comprueba que este cuerpo y el AsyncAPI coinciden. Documenta el cuerpo (data) del mensaje que MDM escribe en su outbox y el relay publica en el topic
+        asyncapi-servicios-mdm-001.yaml, que usa este mismo esquema; ServiceStateTest comprueba que mdm-api envía sus campos. Documenta el cuerpo (data) del mensaje que MDM escribe en su outbox y el relay publica en el topic
         compactado mdm.service.state, con clave = mdmReferenceId del servicio y sobre CloudEvents en modo binario (ce_type =
-        nombre del topic, ADR-0249 1.1.0 D6). La 0.12.0 añade usages[].assignments[] de forma aditiva (schemaVersion sigue en 2).
+        nombre del topic, ADR-0249 1.1.0 D6). Al borrar los datos del tenant, el mensaje va sin cuerpo y con ce_type mdm.service.removed. La 0.12.0 añade usages[].assignments[] de forma aditiva (schemaVersion sigue en 2).
       security: []
       requestBody:
         required: true

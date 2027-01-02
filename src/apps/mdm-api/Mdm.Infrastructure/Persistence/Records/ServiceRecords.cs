@@ -57,6 +57,9 @@ public sealed class ServiceUsageRecord : ITenantOwnedRecord
 
     public byte KindId { get; set; }
 
+    /// <summary>Cómo lo nombra el evento del servicio (<c>mdm.service.state</c>); dentro de MDM basta su clase.</summary>
+    public Guid Id { get; set; }
+
     public Guid TenantId { get; set; }
 
     public byte StatusId { get; set; }
@@ -66,6 +69,43 @@ public sealed class ServiceUsageRecord : ITenantOwnedRecord
     public bool EverActivated { get; set; }
 
     public List<ServiceTaxTreatmentRecord> TaxTreatments { get; set; } = [];
+
+    public List<ServiceUsageAssignmentRecord> Assignments { get; set; } = [];
+}
+
+/// <summary>Fila de <c>mdm.ServiceUsageAssignments</c>: una empresa y una de sus unidades de negocio en las que se usa.</summary>
+public sealed class ServiceUsageAssignmentRecord : ITenantOwnedRecord
+{
+    public Guid Id { get; set; }
+
+    public Guid TenantId { get; set; }
+
+    public Guid ServiceId { get; set; }
+
+    public byte KindId { get; set; }
+
+    public Guid PartyId { get; set; }
+
+    /// <summary>La empresa: su código se lee, no se guarda.</summary>
+    public PartyRecord Party { get; set; } = null!;
+
+    public string BusinessUnitCode { get; set; } = string.Empty;
+
+    public byte StatusId { get; set; }
+
+    public DateOnly ValidFrom { get; set; }
+
+    public DateOnly? ValidTo { get; set; }
+
+    public DateTimeOffset? EndedAt { get; set; }
+
+    public string? EndedBy { get; set; }
+
+    public string? EndReason { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public string CreatedBy { get; set; } = string.Empty;
 }
 
 /// <summary>Fila de <c>mdm.ServiceTaxTreatments</c>.</summary>

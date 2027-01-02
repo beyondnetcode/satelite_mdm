@@ -155,6 +155,17 @@ describe('Ubicaciones del simulador, con las reglas de mdm-api (API-MDM-007)', (
     await expectCode(gateway.findSimilarSiteLocations(none), 'validation.failed');
   });
 
+  it('parecidas: muchas vecinas en el mismo punto no ocultan la más cercana ni la del mismo nombre', async () => {
+    const { gateway, register } = setup();
+    const at = (latitude: number) => ({ ...INPUT.point!, latitude, longitude: -72.5 });
+    for (let i = 0; i < 12; i += 1) await register({ code: `A-${String(i).padStart(2, '0')}`, name: `Vecina ${i}`, point: at(-16.4995) });
+    await register({ code: 'Y-CERCA', name: 'Otra', point: at(-16.5) });
+    await register({ code: 'Z-LEJOS', name: 'Almacén único', point: at(-15.5) });
+    const query = { countryCode: 'PE', name: 'almacen unico', geoPlaceId: null, line1: null, point: { latitude: -16.5, longitude: -72.5 }, excludeId: null };
+    const { items } = await gateway.findSimilarSiteLocations(query);
+    expect(items.map((item) => item.location.code)).toEqual(['Z-LEJOS', 'Y-CERCA', 'A-00', 'A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07']);
+  });
+
   it('la lista exige un filtro y busca por identificador', async () => {
     const { gateway } = setup();
     const none = { search: null, locationTypeCode: null, countryCode: null, geoPlaceId: null, status: null, identifier: null, limit: 50, cursor: null };
