@@ -127,7 +127,7 @@ describe('MDM ante la suite', () => {
     expect(can('CONSULTOR', 'geography.maintain')).toBe(false);
     expect(can('RESPONSABLE_MDM', 'geography.approve')).toBe(true);
     expect(can('RESPONSABLE_GEOGRAFIA', 'geography.approve')).toBe(true);
-    expect(can('ANALISTA_DATOS_MAESTROS', 'geography.approve')).toBe(true);
+    expect(can('ANALISTA_DATOS_MAESTROS', 'geography.approve')).toBe(false);
   });
 });
 
