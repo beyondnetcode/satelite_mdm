@@ -85,6 +85,9 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
             await using var context = Fixture.CreateContext(_tenant);
             (await context.TenantErasures.AsNoTracking().SingleAsync(e => e.TenantId == _tenant, Ct)).CreatedUntil.Should().Be(reset);
             (await context.Parties.CountAsync(Ct), await context.Locations.CountAsync(Ct), await context.Services.CountAsync(Ct)).Should().Be((2, 2, 2));
+            await AuditAsync(_tenant, old.Party);
+            await AuditAsync(_other, others.Party);
+            (await AuditedAsync()).Should().Equal(1, 1);
 
             await background.OfType<TenantErasureWorker>().Single().StartAsync(Ct);
             await UntilErasedAsync();
@@ -103,6 +106,7 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
             await using var adversary = Fixture.CreateContext(_other);
             (await adversary.Parties.Select(p => p.Id).ToListAsync(Ct)).Should().Equal(others.Party);
             (await adversary.Locations.Select(l => l.Id).ToListAsync(Ct)).Should().Equal(others.Location);
+            (await AuditedAsync()).Should().Equal([1, 1], "el borrado conserva los asientos de los dos tenants (ADR-0016, D-139)");
             DeadLetterCount().Should().Be(0);
         }
         finally
@@ -208,6 +212,22 @@ public sealed class EmpezarDeCeroPorKafkaTest(MsSqlContainerFixture fixture) : M
             DateTimeOffset.UtcNow.Should().BeBefore(deadline, "el borrado debe terminar");
             await Task.Delay(100, Ct);
         }
+    }
+
+    /// <summary>Un asiento sobre ese socio: los datos se siembran sin pasar por un caso de uso, que es quien lo deja.</summary>
+    private async Task AuditAsync(Guid tenant, Guid party)
+    {
+        await using var context = Fixture.CreateContext(tenant);
+        new SqlServerAuditTrail(context, TimeProvider.System).Append(new AuditEntry(AuditActions.PartyRegistered, party, null, "prueba", null));
+        await context.SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Cuántos asientos de auditoría tiene el tenant que se borra y cuántos el otro.</summary>
+    private async Task<int[]> AuditedAsync()
+    {
+        await using var own = Fixture.CreateContext(_tenant);
+        await using var other = Fixture.CreateContext(_other);
+        return [await own.AuditEntries.CountAsync(Ct), await other.AuditEntries.CountAsync(Ct)];
     }
 
     /// <summary>¿Llega a Kafka un registro de esa clave sin cuerpo?</summary>
