@@ -38,12 +38,24 @@ public static class RepeatedFile
         return content.Lines.GroupBy(l => l.Code?[..2], l => l.Number).SelectMany(g => LeftOutOf(g.Key, [.. g], earlier)).ToHashSet();
     }
 
+    /// <summary>
+    /// ¿Se aprobó ya, de ese país, una edición posterior a la del archivo repetido? Falso si el archivo no se había cargado antes. Se pregunta al subir,
+    /// al comparar y al aprobar: la posterior puede aprobarse mientras el lote repetido está en revisión.
+    /// </summary>
+    public static bool IsSuperseded(string? country, IReadOnlyList<EarlierImport> imports)
+    {
+        ArgumentNullException.ThrowIfNull(imports);
+        var last = imports.Where(i => i is { IsSameFile: true, IsFinished: true }).MaxBy(i => i.UploadedAt);
+        return last is not null && imports.Any(i => i is { IsSameFile: false, IsApproved: true } && Covers(i, country) && i.DataCutoffDate > last.DataCutoffDate);
+    }
+
+    /// <summary>Una línea cuyo código no se puede leer no dice su país: la miraron todas las cargas.</summary>
+    private static bool Covers(EarlierImport import, string? country) => import.CountryCode is null || country is null || import.CountryCode == country;
+
     private static IEnumerable<int> LeftOutOf(string? country, HashSet<int> lines, EarlierUploads earlier)
     {
-        // Una línea cuyo código no se puede leer no dice su país: la miraron todas las cargas.
-        var covering = earlier.Imports.Where(i => i.CountryCode is null || country is null || i.CountryCode == country).ToList();
-        var loads = covering.Where(i => i is { IsSameFile: true, IsFinished: true }).OrderBy(i => i.UploadedAt).ToList();
-        if (loads.Count == 0 || covering.Exists(i => i is { IsSameFile: false, IsApproved: true } && i.DataCutoffDate > loads[^1].DataCutoffDate))
+        var loads = earlier.Imports.Where(i => i is { IsSameFile: true, IsFinished: true } && Covers(i, country)).ToList();
+        if (loads.Count == 0 || IsSuperseded(country, earlier.Imports))
         {
             return [];
         }

@@ -210,6 +210,54 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
         port.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
+    /// <summary>D-126 (3): la edición posterior puede aprobarse mientras el lote del archivo repetido está en revisión.</summary>
+    [Fact]
+    public async Task Un_archivo_repetido_no_se_aprueba_si_entretanto_se_aprobo_una_edicion_posterior()
+    {
+        RequireApi();
+        const string Old = ",GY,GEO,Georgetown,Georgetown,DE,AI,1-------,0401,,,\n";
+        async Task<string> UploadOkAsync(string csv, object metadata)
+        {
+            using var uploaded = await UploadAsync(Encoding.UTF8.GetBytes(csv), metadata);
+            uploaded.StatusCode.Should().Be(HttpStatusCode.Accepted, await uploaded.Content.ReadAsStringAsync(Ct));
+            return uploaded.Headers.Location!.ToString();
+        }
+
+        async Task ApproveAsync(string url)
+        {
+            using var approved = await ReviewAsync(url + "/approve", (await WaitForAsync(url, "ReadyForReview")).Version);
+            approved.StatusCode.Should().Be(HttpStatusCode.Accepted, await approved.Content.ReadAsStringAsync(Ct));
+            await WaitForAsync(url, "Applied");
+        }
+
+        // La primera carga deja fuera el país, que MDM aún no tenía.
+        await ApproveAsync(await ImportAsync(Old));
+        var guyana = new { alpha2 = "GY", alpha3 = "GUY", numeric = "328", officialName = "Guyana", englishName = "Guyana", sourceCode = "ISO" };
+        using var country = await SendAsync(new Call(HttpMethod.Post, "/api/v1/geo/countries") { Token = TokenOf("ana"), Body = guyana });
+        country.StatusCode.Should().Be(HttpStatusCode.Created, await country.Content.ReadAsStringAsync(Ct));
+
+        // La edición nueva, que ya no publica ese lugar, está en revisión cuando se repite el archivo viejo.
+        var later = new { sourceCode = "UNECE", sourceVersion = "2026-2", dataCutoffDate = "2026-12-01", format = "UNLOCODE_CSV", countryCode = "GY" };
+        var newer = await UploadOkAsync(",GY,LIN,Linden,Linden,UD,AI,1-------,0401,,,\n", later);
+        await WaitForAsync(newer, "ReadyForReview");
+        var repeated = await ImportAsync(Old);
+        var (batch, version) = await WaitForAsync(repeated, "ReadyForReview");
+        batch.GetProperty("counts").GetProperty("added").GetInt32().Should().Be(1);
+        await ApproveAsync(newer);
+
+        using var stale = await ReviewAsync(repeated + "/approve", version);
+        await ShouldBeProblemAsync(stale, HttpStatusCode.Conflict, "geo.import.stale");
+        using var port = await SendAsync(Get(InternalUrl + "GYGEO"));
+        port.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // Sin nada de ese país que aplicar, el lote sí se puede cerrar.
+        using var listed = await SendAsync(Get(repeated + "/diffs"));
+        var diff = (await JsonOf(listed)).GetProperty("items").EnumerateArray().Should().ContainSingle().Subject.GetProperty("id").GetGuid();
+        using var decided = await ReviewAsync(repeated + "/diff-decisions", version, new { decisions = new[] { new { diffId = diff, decision = "Exclude" } } });
+        decided.StatusCode.Should().Be(HttpStatusCode.NoContent, await decided.Content.ReadAsStringAsync(Ct));
+        await ApproveAsync(repeated);
+    }
+
     [Fact]
     public async Task Una_subida_que_no_se_puede_leer_se_rechaza_con_su_motivo()
     {

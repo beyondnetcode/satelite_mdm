@@ -49,6 +49,9 @@ public interface IGeoImportRepository
     /// <summary>Anota las decisiones y dice cuántas de ellas faltaban; nulo si alguna diferencia no es de este lote.</summary>
     Task<int?> DecideAsync(DiffDecisionBatch batch, CancellationToken ct);
 
-    /// <summary>¿Cambió algún lugar del lote desde que se calcularon sus diferencias?</summary>
+    /// <summary>
+    /// ¿Cambió algún lugar del lote desde que se calcularon sus diferencias? En un archivo repetido, también si ya se aprobó una edición posterior
+    /// de algún país con diferencias sin excluir.
+    /// </summary>
     Task<bool> IsStaleAsync(Guid importId, CancellationToken ct);
 }

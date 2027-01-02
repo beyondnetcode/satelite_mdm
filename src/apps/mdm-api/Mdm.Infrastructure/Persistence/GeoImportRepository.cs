@@ -1,4 +1,5 @@
 using Mdm.Application.Common.Exceptions;
+using Mdm.Application.Geography.Imports;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
@@ -129,6 +130,17 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
         var (exclude, added) = ((byte)DiffDecision.Exclude.Id, (byte)DiffKind.Added.Id);
         var diffs = dbContext.ImportDiffs.AsNoTracking().Where(d => d.ImportId == importId && (d.DecisionId == null || d.DecisionId != exclude));
         return await diffs.AnyAsync(d => dbContext.GeoPlaces.Any(p => p.Id == d.TargetPlaceId && p.Version != d.BaselineVersion), ct).ConfigureAwait(false)
-            || await diffs.AnyAsync(d => d.KindId == added && dbContext.OfficialCodes.Any(c => c.Scheme.Code == UnLocode.Scheme && c.Value == d.CodeValue), ct).ConfigureAwait(false);
+            || await diffs.AnyAsync(d => d.KindId == added && dbContext.OfficialCodes.Any(c => c.Scheme.Code == UnLocode.Scheme && c.Value == d.CodeValue), ct).ConfigureAwait(false)
+            || await IsSupersededAsync(importId, diffs, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> IsSupersededAsync(Guid importId, IQueryable<ImportDiffRecord> diffs, CancellationToken ct)
+    {
+        // Un error no se aplica: no cuenta su país.
+        var error = (byte)DiffKind.Error.Id;
+        var countries = await diffs.Where(d => d.KindId != error && d.CodeValue != null).Select(d => d.CodeValue!.Substring(0, 2)).Distinct().ToListAsync(ct).ConfigureAwait(false);
+        var upload = await dbContext.ImportBatches.AsNoTracking().Where(b => b.Id == importId).Select(b => new { b.Source.Code, b.FileSha256 }).SingleAsync(ct).ConfigureAwait(false);
+        var earlier = await ListEarlierAsync(upload.Code, upload.FileSha256, ct).ConfigureAwait(false);
+        return countries.Exists(c => RepeatedFile.IsSuperseded(c, earlier));
     }
 }

@@ -238,7 +238,7 @@ Un país cuya política dice `usesPostalCode: false` no admite zonas (`422` `geo
 - En `UNLOCODE_CSV`, un lugar con `X` en la columna «Change» se carga con `uneceStatus: XX`, sea cual sea su estado: UNECE lo retirará en una edición próxima y no sirve en documentos (RN-GEO-08).
 - En `UNLOCODE_CSV`, los lugares con estado `RR` (solicitud rechazada), `QQ` (sin verificar desde su alta) o `UR` (a pedido de un usuario, sin aprobación oficial), o sin estado, se cargan tal como los publica UNECE; sin estado, `uneceStatus` es nulo. No sirven en documentos ([D-123](../../DECISIONS.md#decisiones-locales)). Los significados son los de [`datahub.io/core/un-locode`](https://datahub.io/core/un-locode); la Recomendación 16 vigente no los define.
 - Una `SuccessionProposed` aceptada **no** aplica la sucesión: crea una sucesión `Proposed` (SU-02) que sigue su propia revisión.
-- Si el canónico cambió desde que se calcularon las diferencias (otro lote aplicado, una edición manual de un lugar afectado), aprobar responde `409` `geo.import.stale` y hay que recalcular subiendo de nuevo el archivo.
+- Si el canónico cambió desde que se calcularon las diferencias (otro lote aplicado, una edición manual de un lugar afectado), aprobar responde `409` `geo.import.stale` y hay que recalcular subiendo de nuevo el archivo. El lote de un archivo repetido responde lo mismo si ya se aprobó una edición con fecha de corte posterior de un país con diferencias sin excluir: se excluyen esas diferencias o se rechaza el lote ([D-126](../../DECISIONS.md#decisiones-locales)).
 - El mismo archivo (huella SHA-256) de la misma fuente no se sube dos veces (`409` `geo.import.duplicate_file`). **Se admite otra vez** si el lote anterior ya se aplicó y MDM puede cargar ahora una línea que quedó fuera, porque ya la sabe leer o porque ya tiene activo su país; no, si ese país ya tiene aprobada una edición con fecha de corte posterior ([D-126](../../DECISIONS.md#decisiones-locales)). El lote nuevo trae solo lo que quedó fuera, sin proponer bajas ni volver a mirar lo demás, y se revisa como cualquier otro.
 - Tamaño máximo del archivo **propuesto**: 50 MB (`413`); formatos admitidos por fuente en el catálogo de esquemas, por definir ([G-627](../../GAPS.md)).
 
@@ -565,7 +565,7 @@ Formato `geo.<recurso>.<regla>`, segmentos en `snake_case`, como en API-MDM-002 
 | `geo.import.duplicate_file` | `409` | MDM-002 D10 | Misma fuente y misma huella SHA-256 que un lote previo no rechazado ni fallido, sin nada nuevo que cargar (§3.8) |
 | `geo.import.not_ready` | `409` | Ciclo | Decidir o aprobar un lote que no está `ReadyForReview` |
 | `geo.import.not_reviewed` | `409` | ADR-0266 D5; RN-GEO-11 | Aprobar con diferencias que exigen decisión y no la tienen |
-| `geo.import.stale` | `409` | MDM-002 D10 | El canónico cambió desde que se calcularon las diferencias |
+| `geo.import.stale` | `409` | MDM-002 D10 | El canónico cambió desde que se calcularon las diferencias, o un archivo repetido choca con una edición posterior ya aprobada (§3.8) |
 | `geo.import.already_decided` | `409` | Ciclo | Aprobar o rechazar un lote ya aprobado o rechazado |
 | `geo.import.diff_not_found` | `422` | Referencia por id | Un `diffId` de IM-05 no es de este lote |
 | `geo.license.restricted` | `403` | ADR-0266 D7; D-048 punto 4 | Un cliente de distribución externa (§8.3) pide un dato cuya licencia es `InternalOnly` |

@@ -12,7 +12,8 @@ info:
     0.25.0 (cambia el servidor; D-126, G-815, 2027-01-01): IM-02 admite otra vez un archivo ya aplicado si MDM puede cargar ahora una línea que la
     última carga dejó fuera: porque ya la sabe leer o porque ya tiene activo su país. Crea un lote nuevo, que trae solo lo que quedó
     fuera, sin proponer bajas, y se revisa como cualquier otro. Sigue respondiendo 409 geo.import.duplicate_file si el otro lote no terminó, si no
-    hay nada nuevo que cargar o si ese país ya tiene aprobada una edición con fecha de corte posterior. Ningún campo cambia.
+    hay nada nuevo que cargar o si ese país ya tiene aprobada una edición con fecha de corte posterior. Si esa edición se aprueba mientras el lote está en
+    revisión, IM-06 responde 409 geo.import.stale. Ningún campo cambia.
 
     0.24.2 (cambia el servidor; D-125, G-814, 2027-01-01): SU-01, SU-03, SU-04 y SU-06 tampoco cuentan ni listan una ubicación a la que se le
     puso el lugar después de aplicarse el cambio, aunque ya existiera. Si no se sabe cuándo se le puso, vale cuándo se creó. Ningún campo cambia.
@@ -1632,7 +1633,7 @@ paths:
       tags: [Imports]
       operationId: approveImport
       summary: IM-06 Aprueba el lote; la aplicación sigue en segundo plano (A)
-      description: Exige todas las diferencias con requiresDecision decididas (409 geo.import.not_reviewed) y canónico sin cambios (409 geo.import.stale). Quien subió el lote no lo aprueba (409 geo.import.same_actor, G-629).
+      description: Exige todas las diferencias con requiresDecision decididas (409 geo.import.not_reviewed) y canónico sin cambios (409 geo.import.stale). El lote de un archivo repetido también responde 409 geo.import.stale si ya se aprobó una edición con fecha de corte posterior de un país con diferencias sin excluir (D-126). Quien subió el lote no lo aprueba (409 geo.import.same_actor, G-629).
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody: { $ref: '#/components/requestBodies/OptionalReason' }
