@@ -2,6 +2,7 @@ using Mdm.Application.TenantErasures;
 using Mdm.Infrastructure.TenantErasures;
 using Doukast.Tenancy.Projection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -79,7 +80,9 @@ public static class DependencyInjection
                 sql.MigrationsAssembly(MigrationsAssembly);
                 // Historia de migraciones dentro del esquema mdm (MDM-001 D1).
                 sql.MigrationsHistoryTable("__EFMigrationsHistory", MdmDbContext.Schema);
-            }));
+            })
+            // ErasureQueries borra por tramos sin orden, a propósito: caen todas las filas. El aviso de cada consulta taparía los del propio borrado.
+            .ConfigureWarnings(warnings => warnings.Log((CoreEventId.RowLimitingOperationWithoutOrderByWarning, LogLevel.Debug))));
 
         services.AddScoped<IUnitOfWork, SqlServerUnitOfWork>();
         services.AddScoped<IAuditTrail, SqlServerAuditTrail>();
