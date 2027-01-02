@@ -1,6 +1,6 @@
 import { isReconciled, type ExternalSystem, type Service, type ServiceExternalReference, type ServiceSummary, type ServiceUsage, type ServiceUsageSummary, type TaxTreatment } from '@mdm/contracts';
 import { isWithin } from './clock.ts';
-import type { ServiceRecord, ServiceReferenceRecord, ServiceUsageRecord, TaxTreatmentRecord } from './service-store.ts';
+import { draftEditors, type ServiceRecord, type ServiceReferenceRecord, type ServiceUsageRecord, type TaxTreatmentRecord } from './service-store.ts';
 
 /** Lecturas del maestro de servicios: copias nuevas con lo derivado de la fecha (`isCurrent`, §2). */
 
@@ -42,7 +42,7 @@ export function toService(service: ServiceRecord, asOf: string): Service {
     status: service.status,
     version: service.version,
     usages: service.usages.map((usage) => toUsage(usage, asOf)),
-    activationRequest: service.activationRequest === null ? null : { ...service.activationRequest },
+    activationRequest: service.activationRequest === null ? null : { ...service.activationRequest, editedBy: draftEditors(service) },
     firstActivatedAt: service.firstActivatedAt,
     activatedBy: service.activatedBy,
     activationRequestedBy: service.activationRequestedBy,

@@ -123,15 +123,19 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "POST", PartyUrl + "/identifiers", TestJwtIssuer.UpdateScope },
         { "POST", PartyUrl + "/roles", TestJwtIssuer.UpdateScope },
         { "POST", PartyUrl + "/classifications", TestJwtIssuer.UpdateScope },
-        { "POST", PartyUrl + "/roles" + PartId + "/terminate", TestJwtIssuer.UpdateScope },
+        { "POST", PartyUrl + "/classifications" + PartId + "/end", TestJwtIssuer.UpdateScope },
+        { "POST", PartyUrl + "/roles" + PartId + "/suspend", TestJwtIssuer.UpdateScope },
+        { "POST", PartyUrl + "/roles" + PartId + "/activate", TestJwtIssuer.UpdateScope },
+        { "POST", PartyUrl + "/roles" + PartId + "/terminate", TestJwtIssuer.PartyApproveScope },
+        { "POST", PartyUrl + "/identifiers" + PartId + "/expire", TestJwtIssuer.PartyApproveScope },
         { "POST", PartyUrl + "/establishments", TestJwtIssuer.UpdateScope },
         { "PUT", SiteUrl, TestJwtIssuer.UpdateScope },
-        { "POST", PartyUrl + "/suspend", TestJwtIssuer.LifecycleScope },
-        { "POST", PartyUrl + "/activate", TestJwtIssuer.LifecycleScope },
-        { "DELETE", PartyUrl, TestJwtIssuer.LifecycleScope },
+        { "POST", PartyUrl + "/suspend", TestJwtIssuer.PartyApproveScope },
+        { "POST", PartyUrl + "/activate", TestJwtIssuer.PartyApproveScope },
+        { "DELETE", PartyUrl, TestJwtIssuer.PartyApproveScope },
         { "POST", SiteUrl + "/deactivate", TestJwtIssuer.LifecycleScope },
         { "POST", SiteUrl + "/reactivate", TestJwtIssuer.LifecycleScope },
-        { "DELETE", SiteUrl, TestJwtIssuer.LifecycleScope },
+        { "DELETE", SiteUrl, TestJwtIssuer.PartyApproveScope },
         { "GET", "/api/v1/geo/countries", TestJwtIssuer.GeographyReadScope },
         { "GET", "/api/v1/geo/countries/PE", TestJwtIssuer.GeographyReadScope },
         { "GET", "/api/v1/geo/countries/PE/territorial-schema", TestJwtIssuer.GeographyReadScope },
@@ -231,12 +235,14 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", AffectationUrl, TestJwtIssuer.ServicesApproveScope },
         { "POST", AffectationUrl + "/activate", TestJwtIssuer.ServicesApproveScope },
         { "POST", AffectationUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope },
+        { "POST", AffectationUrl + "/verify", TestJwtIssuer.ServicesApproveScope },
         { "GET", DetractionsUrl, TestJwtIssuer.ServicesReadScope },
         { "GET", DetractionUrl, TestJwtIssuer.ServicesReadScope },
         { "POST", DetractionsUrl, TestJwtIssuer.ServicesApproveScope },
         { "PUT", DetractionUrl, TestJwtIssuer.ServicesApproveScope },
         { "POST", DetractionUrl + "/activate", TestJwtIssuer.ServicesApproveScope },
         { "POST", DetractionUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope },
+        { "POST", DetractionUrl + "/verify", TestJwtIssuer.ServicesApproveScope },
         { "GET", "/api/v1/catalogs/additional-data-profiles", TestJwtIssuer.ServicesReadScope },
         { "GET", "/api/v1/suite-tenants", TestJwtIssuer.TenantsReadScope },
         { "GET", "/api/v1/suite-tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c19", TestJwtIssuer.TenantsReadScope },
@@ -327,6 +333,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("PUT", DetractionUrl, TestJwtIssuer.ServicesApproveScope)]
     [InlineData("POST", DetractionUrl + "/activate", TestJwtIssuer.ServicesApproveScope)]
     [InlineData("POST", DetractionUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("POST", DetractionUrl + "/verify", TestJwtIssuer.ServicesApproveScope)]
     [InlineData("POST", BusinessUnitsUrl, TestJwtIssuer.CatalogAdminScope)]
     [InlineData("PUT", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.CatalogAdminScope)]
     [InlineData("POST", BusinessUnitsUrl + "/DEPOT/deactivate", TestJwtIssuer.CatalogAdminScope)]
@@ -370,6 +377,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
             Create = "mdm_gestionar_organizaciones.manage",
             Update = "mdm_gestionar_organizaciones.manage",
             Lifecycle = "mdm_gestionar_organizaciones.manage",
+            PartyApprove = "mdm_aprobar_organizaciones.approve",
             CatalogAdmin = "mdm_gestionar_catalogos_de_partes.manage",
             PartyCatalogAdmin = "mdm_gestionar_catalogos_de_partes.manage",
             GeographyRead = "mdm_ver_geografia.view",
@@ -388,6 +396,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     }
 
     [Theory]
+    [InlineData("PartyApprove", PartyUrl + "/suspend", TestJwtIssuer.UpdateScope)]
     [InlineData("GeographyApprove", ImportUrl + "/approve", TestJwtIssuer.GeographyMaintainScope)]
     [InlineData("ServicesApprove", ServiceUrl + "/activation-request/approve", TestJwtIssuer.ServicesMaintainScope)]
     public async Task Con_un_UMS_anterior_basta_configurar_aprobar_con_el_scope_de_gestionar(string key, string url, string maintain)
@@ -406,16 +415,17 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
 
     /// <summary>La web esconde el botón de aprobar, así que el aviso sale en cualquier petición del responsable, no al denegar.</summary>
     [Theory]
-    [InlineData("RESPONSABLE_MDM", "", 2)]
-    [InlineData("RESPONSABLE_MDM", TestJwtIssuer.ServicesApproveScope, 1)]
-    [InlineData("RESPONSABLE_MDM", TestJwtIssuer.ServicesApproveScope + " " + TestJwtIssuer.GeographyApproveScope, 0)]
+    [InlineData("RESPONSABLE_MDM", "", 3)]
+    [InlineData("RESPONSABLE_MDM", TestJwtIssuer.ServicesApproveScope, 2)]
+    [InlineData("RESPONSABLE_MDM", TestJwtIssuer.ServicesApproveScope + " " + TestJwtIssuer.GeographyApproveScope, 1)]
+    [InlineData("RESPONSABLE_MDM", TestJwtIssuer.ServicesApproveScope + " " + TestJwtIssuer.GeographyApproveScope + " " + TestJwtIssuer.PartyApproveScope, 0)]
     [InlineData("ANALISTA_DATOS_MAESTROS", "", 0)]
     public async Task Si_UMS_aun_no_deja_aprobar_al_responsable_se_avisa_una_vez_por_area(string role, string approvals, int warnings)
     {
         using var logs = new CapturingLoggerProvider();
         await using var api = _factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddLogging(l => l.AddProvider(logs))));
         using var client = api.CreateClient();
-        var scopes = string.Join(' ', TestJwtIssuer.ReadScope, TestJwtIssuer.GeographyMaintainScope, TestJwtIssuer.ServicesMaintainScope, approvals);
+        var scopes = string.Join(' ', TestJwtIssuer.ReadScope, TestJwtIssuer.ManageScope, TestJwtIssuer.GeographyMaintainScope, TestJwtIssuer.ServicesMaintainScope, approvals);
         for (var i = 0; i < 2; i++)
         {
             using var request = RequestFor("GET", SystemsUrl, new Principal(scopes) { Role = role });

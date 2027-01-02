@@ -155,6 +155,15 @@ describe('un tenant cuyos datos se están borrando (D-127)', () => {
   });
 });
 
+describe('un turno que no llegó a tiempo (D-130)', () => {
+  it('el 503 de una escritura llega con su código, no como un fallo de la red', async () => {
+    const body = JSON.stringify({ status: 503, title: 'Hay otra operación en curso', code: 'server.busy' });
+    const fetchFn: typeof fetch = () => Promise.resolve(new Response(body, { status: 503, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '5' } }));
+    const transport = createHttpTransport({ baseUrl: '/api/mdm', fetchFn, readCookie: () => null, timeoutMs: 5_000 });
+    await expect(transport.request('POST', '/services', { body: {} })).rejects.toMatchObject({ problem: { status: 503, code: 'server.busy' } });
+  });
+});
+
 describe('una escritura sin respuesta (D-138): no se sabe si se guardó', () => {
   const offline: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));
   const answering = (status: number): typeof fetch => () => Promise.resolve(new Response(null, { status }));

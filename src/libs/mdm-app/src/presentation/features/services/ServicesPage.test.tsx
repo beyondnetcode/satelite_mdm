@@ -137,7 +137,7 @@ describe('P-SRV-01 Servicios', () => {
     expect(screen.getByRole('columnheader', { name: 'Sede' })).toBeInTheDocument();
     const storage = rowOf('ALM-DIA');
     expect(within(storage).getByText('ORG S.A.')).toBeInTheDocument();
-    expect(within(storage).getByText('Depósito (propuesta)')).toBeInTheDocument();
+    expect(within(storage).getByText('Depósito')).toBeInTheDocument();
     expect(within(storage).getByText('Sede Callao')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Empresa interna' }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'ORG S.A. (ORG)' }));
@@ -283,12 +283,23 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     own.createdBy = ME;
     own.activationRequest = { ...own.activationRequest, requestedBy: ME };
     const { user } = renderMdm({ role: APPROVER, store, path: `/mdm/services/${SERVICE_IDS.pendingByRosa}` });
-    expect(await screen.findByText('La activación debe aprobarla otra persona: tú diste de alta o solicitaste este servicio.')).toBeInTheDocument();
+    expect(await screen.findByText('La activación debe aprobarla otra persona: tú diste de alta, editaste o solicitaste este servicio.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Aprobar activación' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retirar solicitud' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Retirar la solicitud de PRECINTO-SEG?' });
     await user.click(within(dialog).getByRole('button', { name: 'Retirar solicitud' }));
     expect(await screen.findByText('Solicitud de PRECINTO-SEG retirada.')).toBeInTheDocument();
+  });
+
+  it('a quien solo editó el borrador tampoco le ofrece aprobar ni rechazar, y le explica por qué (G-785)', async () => {
+    const store = new MdmMockStore();
+    const pending = store.services.get(SERVICE_IDS.pendingByOther);
+    const drafted = pending?.history[0];
+    if (pending === undefined || drafted === undefined) throw new Error('Semilla sin bitácora');
+    pending.history.splice(1, 0, { ...drafted, eventType: 'ServiceRenamed', actor: ME });
+    renderMdm({ role: APPROVER, store, path: `/mdm/services/${SERVICE_IDS.pendingByOther}` });
+    expect(await screen.findByText('La activación debe aprobarla otra persona: tú diste de alta, editaste o solicitaste este servicio.')).toBeInTheDocument();
+    for (const name of ['Aprobar activación', 'Rechazar', 'Retirar solicitud']) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
 
   it('si el servidor responde 403 service.activation.self_approval, lo explica sin cerrar el diálogo', async () => {
@@ -306,7 +317,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     await user.click(await screen.findByRole('button', { name: 'Aprobar activación' }));
     const dialog = await screen.findByRole('dialog', { name: '¿Activar VB-DOCUMENTOS?' });
     await user.click(within(dialog).getByRole('button', { name: 'Aprobar activación' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('La activación debe aprobarla otra persona: tú diste de alta o solicitaste este servicio.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('La activación debe aprobarla otra persona: tú diste de alta, editaste o solicitaste este servicio.');
   });
 
   it('al solicitar sin requisitos lista lo que falta con enlace a la pestaña', async () => {
@@ -317,7 +328,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Solicitar' }));
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('Falta la fecha de inicio de la vigencia.');
-    expect(alert).toHaveTextContent('El uso Compra no tiene tributación vigente en la fecha de inicio.');
+    expect(alert).toHaveTextContent('El uso Compra no tiene tributación vigente hoy o, si el servicio aún no empezó, en su fecha de inicio.');
     expect(within(alert).getByRole('link', { name: 'Ir a Usos y tributación' })).toBeInTheDocument();
   });
 
@@ -337,7 +348,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
                   detail: null,
                   instance: 'c-1',
                   errors: {},
-                  activation: { unmetRequirements: ['usage_tax_treatment_missing'], usageKinds: ['PURCHASE'] },
+                  activation: { unmetRequirements: ['usage_tax_treatment_missing', 'tax_code_inactive'], usageKinds: ['PURCHASE'] },
                 },
                 'c-1',
               ),
@@ -350,6 +361,7 @@ describe('P-SRV-02 Ficha y activación por un segundo usuario', () => {
     const alert = await within(dialog).findByRole('alert');
     expect(alert).toHaveTextContent('Falta un requisito para activar el servicio o abrir el uso.');
     expect(alert).toHaveTextContent('El uso Compra no tiene tributación vigente hoy o, si el servicio aún no empezó, en su fecha de inicio.');
+    expect(alert).toHaveTextContent('El uso lleva una afectación o una detracción desactivada y nunca se ha publicado');
     expect(alert).not.toHaveTextContent('Antes de solicitar la activación');
   });
 

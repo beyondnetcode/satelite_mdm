@@ -30,6 +30,9 @@ public readonly record struct DetractionRate(decimal RatePercent, Validity Valid
 /// <summary>Cuándo se activó por primera vez y quién lo hizo.</summary>
 public sealed record FirstTaxActivation(DateTimeOffset At, string? By);
 
+/// <summary>Quién contrastó el nombre y los tramos con la fuente oficial, y cuándo (G-807).</summary>
+public sealed record TaxVerification(DateTimeOffset At, string By);
+
 /// <summary>Quién escribe y cuándo.</summary>
 public sealed record TaxCatalogOperation(ActorId Actor, DateTimeOffset Now);
 
@@ -67,6 +70,8 @@ public sealed record TaxCatalogSnapshot(TaxCatalogKey Key, string OfficialCode, 
 
     public FirstTaxActivation? FirstActivation { get; init; }
 
+    public TaxVerification? Verification { get; init; }
+
     public IReadOnlyList<DetractionRate> Rates { get; init; } = [];
 }
 
@@ -85,6 +90,8 @@ public sealed record TaxCatalogEntryProps : IProps
 
     public required FirstTaxActivation? FirstActivation { get; init; }
 
+    public required TaxVerification? Verification { get; init; }
+
     public required AuditValueObject Audit { get; init; }
 
     object ICloneable.Clone() => this with { };
@@ -97,6 +104,7 @@ public sealed record TaxCatalogEntryProps : IProps
         Status = snapshot.Status,
         Rates = RateSchedule.Create(snapshot.Rates),
         FirstActivation = snapshot.FirstActivation,
+        Verification = snapshot.Verification,
         Audit = AuditValueObject.Load(snapshot.Audit),
     };
 }

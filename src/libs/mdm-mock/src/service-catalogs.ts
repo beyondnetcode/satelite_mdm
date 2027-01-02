@@ -71,7 +71,7 @@ export const UNITS_OF_MEASURE: readonly UnitOfMeasure[] = [
  * Ficha de la carga inicial de los catálogos tributarios (API-MDM-004 0.10.0), como en `mdm-api`: sembrados y sin primera
  * activación anotada, aunque estén activos (los servicios ya los usan); los verifica el responsable contra SUNAT (G-682).
  */
-const SEEDED = { seeded: true, firstActivatedAt: null, firstActivatedBy: null } as const;
+const SEEDED = { seeded: true, firstActivatedAt: null, firstActivatedBy: null, verifiedAt: null, verifiedBy: null } as const;
 
 function affectation(officialCode: string, name: string, isActive = true): TaxAffectationType {
   return { ...entry(`PE-${officialCode}`, name, isActive), ...SEEDED, countryCode: 'PE', officialCode };

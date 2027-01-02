@@ -33,7 +33,7 @@ internal sealed record ServiceWrite(Guid ServiceId, long ExpectedVersion, string
 /// <summary>
 /// Secuencia común de las escrituras del servicio, en el orden del contrato (§2.2): el servicio y su parte existen (404), el portador puede
 /// (403), la versión coincide (412), los catálogos (422) y el estado (409) lo permiten. Una que falla no guarda nada ni deja asiento, y una que
-/// no cambia nada, tampoco. Mientras se decide y se guarda, los códigos tributarios no cambian (D-119).
+/// no cambia nada, tampoco. Mientras se decide y se guarda, ni los códigos tributarios ni las categorías ni las unidades cambian (D-119, D-130).
 /// </summary>
 #pragma warning disable S107 // Dependencias inyectadas: dónde se guarda, quién actúa, si puede aprobar y cuándo.
 internal sealed class ServiceWriter(
@@ -66,7 +66,7 @@ internal sealed class ServiceWriter(
             return Result<ServiceWritten>.Failure(error);
         }
 
-        var held = await services.HoldTaxCatalogsAsync(ct).ConfigureAwait(false);
+        var held = await services.HoldCatalogsAsync(ct).ConfigureAwait(false);
         await using (held.ConfigureAwait(false))
         {
             var outcome = change(service!, await OperationAsync(requester, write.CompanyUnit, ct).ConfigureAwait(false));
@@ -100,7 +100,7 @@ internal sealed class ServiceWriter(
 
         var requester = new ServiceRequester(actor.Value, clock.Today, CanApprove: false);
         var data = read(requester.Today);
-        var held = await services.HoldTaxCatalogsAsync(ct).ConfigureAwait(false);
+        var held = await services.HoldCatalogsAsync(ct).ConfigureAwait(false);
         await using (held.ConfigureAwait(false))
         {
             var operation = await OperationAsync(requester, ct).ConfigureAwait(false);

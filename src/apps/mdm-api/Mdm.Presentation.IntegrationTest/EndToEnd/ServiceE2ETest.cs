@@ -179,6 +179,44 @@ public sealed class ServiceE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fix
         await DoneAsync(id, new Step(HttpMethod.Post, "/usages/SALE/unblock"));
     }
 
+    /// <summary>G-785: quien cambió el borrador tampoco lo decide, aunque otro lo creara y otro lo pidiera; retirar y volver a pedir no lo borra.</summary>
+    [Fact]
+    public async Task Quien_edito_el_borrador_no_lo_aprueba_ni_lo_rechaza()
+    {
+        RequireApi();
+        string TokenOf(string subject) => Fixture.Issue(new TokenSpec { Subject = subject });
+        var (editor, requester) = (TokenOf("beatriz"), TokenOf("carlos"));
+        var id = await DraftAsync("EDI-" + Unique);
+        await DoneAsync(id, new Step(HttpMethod.Put, string.Empty, Changes("Otro nombre")), editor);
+        await DoneAsync(id, new Step(HttpMethod.Post, "/activation-request"), requester);
+        await DoneAsync(id, new Step(HttpMethod.Delete, "/activation-request", new { reason = "Espera" }), requester);
+        await DoneAsync(id, new Step(HttpMethod.Post, "/activation-request"), requester);
+
+        (await ReadAsync(id)).GetProperty("activationRequest").GetProperty("editedBy").EnumerateArray().Select(e => e.GetString()).Should().Equal("beatriz");
+        foreach (var step in new[] { new Step(HttpMethod.Post, "/activation-request/approve"), new Step(HttpMethod.Post, "/activation-request/reject", new { reason = "No" }) })
+        {
+            using var refused = await WriteAsync(id, step, editor);
+            await ShouldBeProblemAsync(refused, HttpStatusCode.Forbidden, "service.activation.self_approval");
+        }
+
+        await DoneAsync(id, new Step(HttpMethod.Post, "/activation-request/approve"), TokenOf("diana"));
+        (await ReadAsync(id)).GetProperty("activatedBy").GetString().Should().Be("diana");
+    }
+
+    /// <summary>G-790: lo que cuenta es hoy, no el día en que el servicio empezó.</summary>
+    [Fact]
+    public async Task Un_tratamiento_vencido_no_activa_aunque_valiera_al_empezar()
+    {
+        RequireApi();
+        var id = await DraftAsync("VEN-" + Unique);
+        var treatment = (await ReadAsync(id)).GetProperty("usages")[0].GetProperty("taxTreatments")[0].GetProperty("id").GetGuid();
+        await DoneAsync(id, new Step(HttpMethod.Post, $"/usages/SALE/tax-treatments/{treatment}/end", new { validTo = "2026-01-31" }));
+
+        var unmet = await RejectedAsync(id, new Step(HttpMethod.Post, "/activation-request"), (HttpStatusCode.Conflict, "service.activation.requirements_unmet"));
+
+        unmet.GetProperty("unmetRequirements").EnumerateArray().Select(r => r.GetString()).Should().Equal("usage_tax_treatment_missing");
+    }
+
     [Fact]
     public async Task Cada_error_llega_con_su_estado_y_lo_que_falta_para_activar_con_su_lista()
     {

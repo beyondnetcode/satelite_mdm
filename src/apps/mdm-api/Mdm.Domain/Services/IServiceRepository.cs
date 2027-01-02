@@ -6,10 +6,10 @@ public interface IServiceRepository
     Task<Service?> GetAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Retiene los cambios de los códigos tributarios desde antes de leerlos hasta guardar el servicio; otras escrituras de servicios siguen a la
-    /// vez. Sin él, se podría elegir o publicar uno que se acaba de desactivar (INV-SRV-05, D-119).
+    /// Retiene los cambios de sus catálogos (códigos tributarios, categorías y unidades) desde antes de leerlos hasta guardar el servicio; otras
+    /// escrituras de servicios siguen a la vez. Sin él, se podría elegir o publicar uno que se acaba de desactivar (INV-SRV-05, D-119, D-130).
     /// </summary>
-    Task<IAsyncDisposable> HoldTaxCatalogsAsync(CancellationToken cancellationToken = default);
+    Task<IAsyncDisposable> HoldCatalogsAsync(CancellationToken cancellationToken = default);
 
     Task<ServiceCatalogs> GetCatalogsAsync(CancellationToken cancellationToken = default);
 

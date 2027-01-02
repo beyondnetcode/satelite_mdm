@@ -42,6 +42,7 @@ internal sealed class TaxCatalogWriter(ITaxCatalogRepository catalogs, IUnitOfWo
                 return Fail(ApplicationErrors.VersionMismatch);
             }
 
+            var before = TaxCatalogAuditValues.Of(entry);
             var outcome = change(entry, new TaxCatalogOperation(actor.Value, clock.UtcNow));
             if (outcome.IsFailure)
             {
@@ -49,7 +50,7 @@ internal sealed class TaxCatalogWriter(ITaxCatalogRepository catalogs, IUnitOfWo
             }
 
             await catalogs.UpdateAsync(entry, ct).ConfigureAwait(false);
-            return await SaveAsync(entry, (write.AuditStep, actor.Value.GetValue()), ct).ConfigureAwait(false);
+            return await SaveAsync(entry, EntryOf(entry, (write.AuditStep, actor.Value.GetValue()), before), ct).ConfigureAwait(false);
         }
     }
 
@@ -78,7 +79,7 @@ internal sealed class TaxCatalogWriter(ITaxCatalogRepository catalogs, IUnitOfWo
             }
 
             await catalogs.AddAsync(entry, ct).ConfigureAwait(false);
-            return await SaveAsync(entry, (AuditActions.TaxCatalogSteps.Registered, actor.Value.GetValue()), ct).ConfigureAwait(false);
+            return await SaveAsync(entry, EntryOf(entry, (AuditActions.TaxCatalogSteps.Registered, actor.Value.GetValue()), null), ct).ConfigureAwait(false);
         }
     }
 
@@ -92,9 +93,16 @@ internal sealed class TaxCatalogWriter(ITaxCatalogRepository catalogs, IUnitOfWo
         return await catalogs.OfficialCodeExistsAsync(entry, ct).ConfigureAwait(false) ? entry.Key.Kind.Errors.OfficialCodeNotUnique : null;
     }
 
-    private async Task<Result<TaxCatalogWritten>> SaveAsync(TaxCatalogEntry entry, (string Step, string Actor) done, CancellationToken ct)
+    /// <summary>El asiento dice qué código es, cómo estaba y cómo queda, con todos sus tramos (G-805, G-806).</summary>
+    private static AuditEntry EntryOf(TaxCatalogEntry entry, (string Step, string Actor) done, string? before) =>
+        new(AuditActions.OfTaxCatalog(entry.Key.Kind, done.Step), entry.EntryId, null, done.Actor, null)
+        {
+            Change = new AuditedChange(entry.Key.Code, before, TaxCatalogAuditValues.Of(entry)),
+        };
+
+    private async Task<Result<TaxCatalogWritten>> SaveAsync(TaxCatalogEntry entry, AuditEntry done, CancellationToken ct)
     {
-        audit.Record(new AuditEntry(AuditActions.OfTaxCatalog(entry.Key.Kind, done.Step), entry.EntryId, null, done.Actor, null));
+        audit.Record(done);
         var saved = await unitOfWork.TrySaveAsync(ct).ConfigureAwait(false);
         return saved.IsFailure
             ? Fail(saved.Error)

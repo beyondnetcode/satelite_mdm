@@ -104,6 +104,37 @@ describe('P-MDM-02 Ficha (US-MDM-002)', () => {
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar nombres', 'Suspender', 'Archivar']);
   });
 
+  it('con sesión de UMS, los botones siguen el permiso de aprobar y no solo el rol (G-798, D-140)', async () => {
+    const manage = ['mdm_ver_organizaciones.view', 'mdm_gestionar_organizaciones.manage'];
+    const menuOf = async (user: ReturnType<typeof renderMdm>['user'], button: string | RegExp) => {
+      const [menu] = await screen.findAllByRole('button', { name: button });
+      if (menu === undefined) throw new Error('Sin menú');
+      await user.click(menu);
+      const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+      await user.keyboard('{Escape}');
+      return items;
+    };
+    // UMS aún no le ha dado la opción nueva: el responsable gestiona, pero no ve lo que el servidor le negaría.
+    const without = await openParty('ORG', { role: 'RESPONSABLE_MDM', scopes: manage });
+    expect(await menuOf(without.user, 'Acciones')).toEqual(['Editar nombres']);
+    await without.user.click(screen.getByRole('tab', { name: 'Identificadores (1)' }));
+    expect(screen.queryByRole('button', { name: /Más acciones del identificador/ })).not.toBeInTheDocument();
+    await without.user.click(screen.getByRole('tab', { name: /^Roles/ }));
+    expect(await menuOf(without.user, /Más acciones del rol/)).toEqual(['Suspender']);
+    await without.user.click(screen.getByRole('tab', { name: /^Establecimientos/ }));
+    expect(await menuOf(without.user, 'Más acciones del establecimiento CALLAO')).toEqual(['Editar', 'Desactivar']);
+    without.unmount();
+
+    const granted = await openParty('ORG', { role: 'RESPONSABLE_MDM', scopes: [...manage, 'mdm_aprobar_organizaciones.approve'] });
+    expect(await menuOf(granted.user, 'Acciones')).toEqual(['Editar nombres', 'Suspender', 'Archivar']);
+    await granted.user.click(screen.getByRole('tab', { name: 'Identificadores (1)' }));
+    expect(await menuOf(granted.user, /Más acciones del identificador/)).toEqual(['Vencer']);
+    await granted.user.click(screen.getByRole('tab', { name: /^Roles/ }));
+    expect(await menuOf(granted.user, /Más acciones del rol/)).toEqual(['Suspender', 'Terminar']);
+    await granted.user.click(screen.getByRole('tab', { name: /^Establecimientos/ }));
+    expect(await menuOf(granted.user, 'Más acciones del establecimiento CALLAO')).toEqual(['Editar', 'Desactivar', 'Cerrar']);
+  });
+
   it('suspendida: aviso con «Activar»; activar es de un clic y confirma con snackbar', async () => {
     const { user } = await openParty('TRANSLIM', { role: 'RESPONSABLE_MDM' });
     expect(screen.getByText('Socio de negocio suspendido.')).toBeInTheDocument();

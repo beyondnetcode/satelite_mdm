@@ -28,6 +28,12 @@ public static class ApplicationErrors
         public const string TenantIdNotAllowed = "validation.tenant_id_not_allowed";
     }
 
+    public static class Server
+    {
+        /// <summary>La escritura esperó su turno tras otras sobre los mismos datos y no llegó a tiempo; no quedó nada hecho (D-130).</summary>
+        public const string Busy = "server.busy";
+    }
+
     public static class Tenants
     {
         /// <summary>SSM pidió borrar los datos del tenant y aún no se ha terminado (D-127).</summary>

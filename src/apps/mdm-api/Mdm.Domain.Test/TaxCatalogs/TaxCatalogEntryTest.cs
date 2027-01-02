@@ -127,6 +127,52 @@ public sealed class TaxCatalogEntryTest
         TaxCatalogEntry.Register(New() with { Status = TaxCatalogStatus.Active }, Bruno).Value.FirstActivation!.By.Should().Be("bruno");
     }
 
+    /// <summary>G-807: la marca vale para lo que se contrastó; el estado no es parte de eso.</summary>
+    [Fact]
+    public void Contrastarlo_dice_quien_y_cuando_y_cambiar_el_estado_no_lo_retira()
+    {
+        var entry = Registered(Rate(10, "2018-04-01"));
+        var same = new TaxCatalogChange(entry.Name, TaxCatalogStatus.Active, RateSchedule.Create([Rate(10.00m, "2018-04-01")]));
+
+        entry.Verification.Should().BeNull();
+        entry.Verify(Ana).IsSuccess.Should().BeTrue();
+        entry.Verify(Bruno).Error.Should().Be("detraction_code.already_verified");
+        entry.Activate(Bruno).IsSuccess.Should().BeTrue();
+        entry.Deactivate(Bruno).IsSuccess.Should().BeTrue();
+        entry.Change(same, Bruno).IsSuccess.Should().BeTrue();
+
+        (entry.Version, entry.Verification).Should().Be((5, new TaxVerification(Ana.Now, "ana")));
+    }
+
+    [Theory]
+    [InlineData("Otro nombre", 10, "2018-04-01/")]
+    [InlineData("Arrendamiento de bienes muebles", 4, "2018-04-01/")]
+    [InlineData("Arrendamiento de bienes muebles", 10, "2018-04-02/")]
+    [InlineData("Arrendamiento de bienes muebles", 10, "2018-04-01/2018-12-31")]
+    public void Cambiar_el_nombre_o_un_tramo_retira_la_marca_y_se_puede_volver_a_contrastar(string name, int percent, string days)
+    {
+        var entry = Registered(Rate(10, "2018-04-01"));
+        entry.Verify(Ana).IsSuccess.Should().BeTrue();
+
+        var (from, to) = (days.Split('/')[0], days.Split('/')[1]);
+        entry.Change(new TaxCatalogChange(Name.Create(name), null, RateSchedule.Create([Rate(percent, from, to.Length == 0 ? null : to)])), Bruno).IsSuccess.Should().BeTrue();
+
+        entry.Verification.Should().BeNull();
+        entry.Verify(Bruno).IsSuccess.Should().BeTrue();
+        entry.Verification.Should().Be(new TaxVerification(Bruno.Now, "bruno"));
+    }
+
+    [Fact]
+    public void Un_cambio_rechazado_no_retira_la_marca()
+    {
+        var entry = Registered(Rate(10, "2018-04-01"));
+        entry.Verify(Ana).IsSuccess.Should().BeTrue();
+
+        entry.Change(Change(Rate(200, "2018-04-01")), Bruno).IsFailure.Should().BeTrue();
+
+        (entry.Version, entry.Verification!.By).Should().Be((2, "ana"));
+    }
+
     /// <summary>La auditoría lo nombra con este identificador: si cambiara, los asientos anteriores quedarían sueltos.</summary>
     [Fact]
     public void Su_identificador_sale_del_catalogo_y_del_codigo_y_no_cambia()

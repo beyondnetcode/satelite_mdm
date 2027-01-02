@@ -42,7 +42,7 @@ public sealed class UsageAssignmentHandlersTest : HandlerFixture
             Usages = [new ServiceUsage(UsageKind.SALE, UsageStatus.Open, null, false) { Assignments = [_existing] }],
         });
         _services.Setup(s => s.GetAsync(_service.ServiceId, It.IsAny<CancellationToken>())).ReturnsAsync(_service);
-        _services.Setup(s => s.HoldTaxCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IAsyncDisposable>().Object);
+        _services.Setup(s => s.HoldCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IAsyncDisposable>().Object);
         _services.Setup(s => s.GetCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new ServiceCatalogs());
         _services.Setup(s => s.GetCompanyUnitAsync(It.IsAny<CompanyUnit>(), It.IsAny<(DateOnly, DateOnly)>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new CompanyUnitFacts(true, true, true));

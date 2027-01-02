@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.39.0
+  version: 0.40.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,18 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.40.0 (cambia el servidor; D-140, G-798, 2027-01-02): P-05, P-06, P-07, P-10, P-15 y P-22 piden party.approve en lugar de party.maintain.
+    UMS lo emite como mdm_aprobar_organizaciones.approve y solo lo recibe el responsable: quien solo tiene party.maintain recibe ahora 403
+    auth.forbidden. Terminar una clasificación (P-31), desactivar y reactivar sedes (P-20, P-21) y los lugares de llenado siguen con
+    party.maintain. Ningún campo cambia. Antes de desplegar mdm-api, UMS debe tener la opción en todos los tenants.
+
+    0.39.2 (datos, sin cambios de contrato; D-136, G-787, G-802, 2027-01-02): negocio confirmó los nombres de la carga inicial y dejan de llevar
+    «(propuesta)»: Depósito, Contenedores vacíos y Transportes; Fundo, Planta de empaque, Almacén y Otro. Los códigos no cambian. Un nombre corregido a
+    mano se conserva. Ningún campo cambia.
+
+    0.39.1 (cambia el servidor; D-130, G-789, 2027-01-02): una escritura que no obtiene su turno responde 503 server.busy con Retry-After, y no 500: R-02 (iniciar una
+    relación) y C-24 (roles de un tipo). No guardó nada y puede repetirse. Ningún campo cambia.
 
     0.39.0 (aditiva, expand; D-133, D-134, G-788, G-804, G-808, 2027-01-02): C-09, C-27 y BU-06 se leen también con service.read
     (x-alternative-permission), porque de ahí salen el sistema, la unidad y la empresa que se vinculan a un servicio. Sus fichas (C-35, C-36), las
@@ -515,7 +527,7 @@ paths:
     delete:
       tags: [Parties]
       operationId: archiveParty
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-07 Archiva la Party (terminal, borrado lógico)
       description: If-Match con la versión de la Party. Evento PartyArchived.
       parameters:
@@ -679,7 +691,7 @@ paths:
     post:
       tags: [Parties]
       operationId: suspendParty
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-05 Suspende la Party
       description: If-Match con la versión de la Party. Evento PartySuspended.
       parameters:
@@ -704,7 +716,7 @@ paths:
     post:
       tags: [Parties]
       operationId: activateParty
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-06 Reactiva una Party suspendida
       description: If-Match con la versión de la Party. Evento PartyActivated.
       parameters:
@@ -786,7 +798,7 @@ paths:
     post:
       tags: [Identifiers]
       operationId: expirePartyIdentifier
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-10 Vence un identificador
       description: If-Match con la versión de la Party. Evento PartyIdentifierExpired.
       parameters:
@@ -921,7 +933,7 @@ paths:
     post:
       tags: [Roles]
       operationId: terminatePartyRole
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-15 Termina un rol (terminal)
       description: If-Match con la versión de la Party. Evento PartyRoleTerminated.
       parameters:
@@ -1054,7 +1066,7 @@ paths:
     delete:
       tags: [Establishments]
       operationId: closeEstablishment
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-22 Cierra un establecimiento (terminal)
       description: If-Match con la versión de la Party. Evento EstablishmentClosed.
       parameters:
@@ -3336,8 +3348,8 @@ paths:
       x-required-permission: party.read
       summary: C-26 Tipos de lugar de llenado (0.23.0, solo lectura, DA-08)
       description: |
-        Catálogo de solo lectura. La migración no siembra nada: los cuatro tipos propuestos (PACKING_PLANT, WAREHOUSE, FIELD,
-        OTHER) solo se siembran en Desarrollo con «(propuesta)» en el nombre hasta que negocio los valide.
+        Catálogo de solo lectura. La carga inicial trae cuatro tipos, confirmados por negocio (D-136): FIELD (Fundo), PACKING_PLANT (Planta de
+        empaque), WAREHOUSE (Almacén) y OTHER (Otro).
       parameters:
         - $ref: '#/components/parameters/IncludeInactive'
         - $ref: '#/components/parameters/IfNoneMatch'
@@ -3678,7 +3690,10 @@ components:
 
   responses:
     TenantDataErasure:
-      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      description: |
+        tenant.data_erasure_in_progress: se están borrando los datos del tenant del portador (D-127). server.busy: solo en una
+        escritura, que no obtuvo su turno porque otra sobre los mismos datos no terminó a tiempo; no guardó nada y puede
+        repetirse (D-130). Retry-After dice cuándo volver a intentarlo; no reintentes en bucle.
       headers:
         Retry-After:
           description: Segundos.
@@ -3691,7 +3706,7 @@ components:
               - type: object
                 properties:
                   code:
-                    enum: [tenant.data_erasure_in_progress]
+                    enum: [tenant.data_erasure_in_progress, server.busy]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:
@@ -5691,7 +5706,7 @@ components:
         updatedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
       example:
         code: DEPOT
-        name: Depósito (propuesta)
+        name: Depósito
         description: Depósito temporal y almacenamiento de carga.
         isActive: true
         version: 1
@@ -5861,13 +5876,13 @@ components:
               - $ref: '#/components/schemas/AssociableCompany'
     FillingSiteKind:
       type: object
-      description: Tipo de lugar de llenado (C-26, DA-08). Solo lectura; los propuestos llevan «(propuesta)» en el nombre.
+      description: Tipo de lugar de llenado (C-26, DA-08). Solo lectura.
       required: [code, name, isActive]
       properties:
         code: { $ref: '#/components/schemas/CatalogCode' }
         name: { type: string, maxLength: 200 }
         isActive: { type: boolean }
-      example: { code: PACKING_PLANT, name: Planta o packing (propuesta), isActive: true }
+      example: { code: PACKING_PLANT, name: Planta de empaque, isActive: true }
     EstablishmentKind:
       type: object
       required: [code, name, isSupported, isActive]

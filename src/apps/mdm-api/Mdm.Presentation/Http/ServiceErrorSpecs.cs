@@ -44,7 +44,7 @@ internal static class ServiceErrorSpecs
             StatusCodes.Status403Forbidden,
             ServiceErrors.SelfApproval,
             "La activación la decide otra persona",
-            "Quien dio de alta el servicio o pidió su activación no puede aprobarla ni rechazarla.")),
+            "Quien dio de alta el servicio, lo editó en borrador o pidió su activación no puede aprobarla ni rechazarla.")),
         .. Of(StatusCodes.Status422UnprocessableEntity, Unprocessable()),
         .. Of(StatusCodes.Status409Conflict, Conflicts()),
         .. Of(StatusCodes.Status409Conflict, PartConflicts()),

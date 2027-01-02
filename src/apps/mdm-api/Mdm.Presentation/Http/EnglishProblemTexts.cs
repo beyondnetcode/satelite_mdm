@@ -48,6 +48,7 @@ internal static class EnglishProblemTexts
     [
         (DomainErrorStatusMapper.ValidationFailed, "The request is not valid", "Correct the fields listed in errors and try again."),
         (ApplicationErrors.Tenants.DataErasureInProgress, "The company's data is being deleted", "The company asked to start over. Try again once the deletion has finished."),
+        (ApplicationErrors.Server.Busy, "Another operation is using the same data", "Nothing was saved. Wait for the time given in Retry-After and try again."),
         (ApplicationErrors.Events.NotConfigured, "Event publishing is not configured", "This environment has no Kafka to publish to."),
         (ApplicationErrors.Events.RepublishInProgress, "A republication is already running", "Wait for it to finish and request it again."),
         (DomainErrorStatusMapper.PreconditionRequired, "The If-Match precondition is missing", "Writing requires If-Match with the current ETag of the resource; If-Match: * is not accepted."),
@@ -315,13 +316,14 @@ internal static class EnglishProblemTexts
         (errors.OfficialCodeNotUnique, "The official code is already in use", $"Another {noun} of the country, even a deactivated one, has that official code."),
         (errors.AlreadyActive, "It is already active", $"The {noun} is not deactivated."),
         (errors.AlreadyInactive, "It is already deactivated", $"The {noun} is already in the deactivated state."),
+        (errors.AlreadyVerified, "It is already verified", $"Nobody has changed the {noun} since it was checked against the official source."),
     ];
 
     private static (string Error, string Title, string Detail)[] Services() =>
     [
         (ServiceErrors.NotFound, NotFoundTitle, "The service, or the usage, tax treatment or assignment of it you indicated, does not exist."),
         (ServiceErrors.ApproverRequired, "You do not have permission", "The service has already been activated once: this change is made by someone who can approve."),
-        (ServiceErrors.SelfApproval, "Another person decides the activation", "Whoever registered the service or requested its activation can neither approve nor reject it."),
+        (ServiceErrors.SelfApproval, "Another person decides the activation", "Whoever registered the service, edited its draft or requested its activation can neither approve nor reject it."),
         (ServiceErrors.CodeInvalid, "The service code is not valid", "It has 2 to 20 letters, digits or hyphens and does not start with a hyphen."),
         (ServiceErrors.CategoryUnknown, "The category does not exist", "No service category has that code."),
         (ServiceErrors.UnitUnknown, "The unit of measure does not exist", "No unit of measure has that code."),

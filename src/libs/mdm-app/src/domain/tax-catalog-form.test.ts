@@ -26,6 +26,8 @@ const PE10: TaxAffectationType = {
   seeded: true,
   firstActivatedAt: null,
   firstActivatedBy: null,
+  verifiedAt: null,
+  verifiedBy: null,
 };
 
 const PE037: DetractionCode = {
@@ -44,6 +46,7 @@ describe('estado visible y acción de estado', () => {
     expect(taxCatalogState(PE10)).toEqual({ kind: 'active', unverified: true });
     expect(taxCatalogState({ ...PE10, seeded: false })).toEqual({ kind: 'active', unverified: false });
     expect(taxCatalogState({ ...PE10, firstActivatedAt: '2026-12-31T15:00:00.000Z' })).toEqual({ kind: 'active', unverified: true });
+    expect(taxCatalogState({ ...PE10, verifiedAt: '2027-01-02T15:00:00.000Z', verifiedBy: 'carmen.rios' })).toEqual({ kind: 'active', unverified: false });
     expect(taxCatalogState({ ...PE10, isActive: false })).toEqual({ kind: 'inactive' });
     expect(taxCatalogState({ ...PE10, isActive: false, seeded: false })).toEqual({ kind: 'unactivated' });
     expect(taxCatalogState({ ...PE10, isActive: false, seeded: false, firstActivatedAt: '2026-11-04T15:00:00.000+00:00' })).toEqual({ kind: 'inactive' });

@@ -24,7 +24,7 @@ import { found, optionalDate, requireCountry, requireDate, requireText, type Moc
 import { conflict, invalid, preconditionFailed, unprocessable } from './errors.ts';
 
 /*
- * Mantenimiento de los catálogos tributarios por país (SC-16 a SC-25, API-MDM-004 0.10.0 §3.10), con el patrón de
+ * Mantenimiento de los catálogos tributarios por país (SC-16 a SC-27, API-MDM-004 0.10.0 §3.10), con el patrón de
  * categorías y unidades (`service-catalog-writes.ts`). La clave es (país, código); el código lleva el país como prefijo, es inmutable y no se reutiliza en ningún
  * país; país y código oficial quedan fijos. Nace `Inactive`; desactivar no toca los tratamientos de los servicios.
  * Orden (§2.2), el mismo de `mdm-api`: `400` → `404` → `412` → `422` → `409`. La tasa de detracción va por tramos sin solape.
@@ -146,6 +146,8 @@ function newRecord(context: MockContext, key: ShapedKey, active: boolean) {
     officialCode: key.officialCode,
     seeded: false,
     ...withStatus(context, { isActive: false, firstActivatedAt: null, firstActivatedBy: null }, active),
+    verifiedAt: null,
+    verifiedBy: null,
     createdAt: context.clock.now(),
     createdBy: context.actor,
   };
@@ -161,7 +163,27 @@ function setActive<T extends { readonly code: string; readonly countryCode: stri
   return touch(context, rows.map, row, withStatus(context, row, request.active));
 }
 
-// --- Tipos de afectación (SC-16 a SC-20) ---
+interface Verification {
+  readonly verifiedAt: string | null;
+  readonly verifiedBy: string | null;
+}
+
+/** La marca vale para lo que se contrastó: si el nombre o un tramo quedan distintos, se retira (D-135). */
+function keptVerification(row: Verification, isSame: boolean): Verification {
+  return isSame ? { verifiedAt: row.verifiedAt, verifiedBy: row.verifiedBy } : { verifiedAt: null, verifiedBy: null };
+}
+
+function verify<T extends Verification & { readonly code: string; readonly countryCode: string; readonly version: number }>(
+  context: MockContext,
+  rows: Rows<T>,
+  request: { readonly key: TaxCatalogKey; readonly ifMatch: number },
+): WriteResult {
+  const row = locate(rows, request.key, request.ifMatch);
+  if (row.verifiedAt !== null) conflict(code409(rows.prefix, 'already_verified'));
+  return touch(context, rows.map, row, { verifiedAt: context.clock.now(), verifiedBy: context.actor });
+}
+
+// --- Tipos de afectación (SC-16 a SC-20 y SC-26) ---
 
 const affectations = (context: MockContext): Rows<TaxAffectationType> => ({ map: context.store.taxAffectationTypes, prefix: 'tax_affectation_type' });
 
@@ -184,7 +206,11 @@ export function changeTaxAffectationType(context: MockContext, key: TaxCatalogKe
   const name = requireText('name', request.name, TAX_CATALOG_NAME_MAX, 'name');
   const row = locate(affectations(context), key, ifMatch);
   assertSameCode('tax_affectation_type', request.code, row.code);
-  return touch(context, context.store.taxAffectationTypes, row, { name, ...withStatus(context, row, request.active ?? row.isActive) });
+  return touch(context, context.store.taxAffectationTypes, row, {
+    name,
+    ...withStatus(context, row, request.active ?? row.isActive),
+    ...keptVerification(row, name === row.name),
+  });
 }
 
 /** SC-19 y SC-20. */
@@ -192,7 +218,12 @@ export function setTaxAffectationTypeActive(context: MockContext, key: TaxCatalo
   return setActive(context, affectations(context), { key, ifMatch, active });
 }
 
-// --- Códigos de detracción (SC-21 a SC-25) ---
+/** SC-26. */
+export function verifyTaxAffectationType(context: MockContext, key: TaxCatalogKey, ifMatch: number): WriteResult {
+  return verify(context, affectations(context), { key, ifMatch });
+}
+
+// --- Códigos de detracción (SC-21 a SC-25 y SC-27) ---
 
 const detractions = (context: MockContext): Rows<DetractionCode> => ({ map: context.store.detractionCodes, prefix: 'detraction_code' });
 
@@ -217,6 +248,10 @@ export function createDetractionCode(context: MockContext, request: CreateDetrac
   return { countryCode: key.countryCode, code: key.code, version: 1 };
 }
 
+function sameRates(a: readonly DetractionRate[], b: readonly DetractionRate[]): boolean {
+  return a.length === b.length && a.every((rate, index) => rate.ratePercent === b[index]?.ratePercent && rate.validFrom === b[index].validFrom && rate.validTo === b[index].validTo);
+}
+
 /** SC-23: el nombre y **todos** los tramos, que reemplazan a los guardados. */
 export function changeDetractionCode(context: MockContext, key: TaxCatalogKey, request: DetractionCodeInput, ifMatch: number): WriteResult {
   const name = requireText('name', request.name, TAX_CATALOG_NAME_MAX, 'name');
@@ -225,10 +260,20 @@ export function changeDetractionCode(context: MockContext, key: TaxCatalogKey, r
   const row = locate(detractions(context), key, ifMatch);
   assertSameCode('detraction_code', request.code, row.code);
   checkRates(rates);
-  return touch(context, context.store.detractionCodes, row, { name, rates, ...withStatus(context, row, request.active ?? row.isActive) });
+  return touch(context, context.store.detractionCodes, row, {
+    name,
+    rates,
+    ...withStatus(context, row, request.active ?? row.isActive),
+    ...keptVerification(row, name === row.name && sameRates(rates, row.rates)),
+  });
 }
 
 /** SC-24 y SC-25. */
 export function setDetractionCodeActive(context: MockContext, key: TaxCatalogKey, ifMatch: number, active: boolean): WriteResult {
   return setActive(context, detractions(context), { key, ifMatch, active });
+}
+
+/** SC-27. */
+export function verifyDetractionCode(context: MockContext, key: TaxCatalogKey, ifMatch: number): WriteResult {
+  return verify(context, detractions(context), { key, ifMatch });
 }

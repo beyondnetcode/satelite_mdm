@@ -10,7 +10,7 @@ namespace Mdm.Infrastructure.Persistence;
 /// <summary>Traducción entre el agregado Service, sus filas y lo que se lee de ellas.</summary>
 internal static class ServiceRecordMapper
 {
-    public static Service ToService(ServiceRecord record) => Service.Load(new ServiceSnapshot(
+    public static Service ToService(ServiceRecord record, IReadOnlyList<string> draftEditors) => Service.Load(new ServiceSnapshot(
         record.Id,
         record.Code,
         new ServiceData(record.Name, record.CategoryCode, record.UnitOfMeasureCode)
@@ -30,6 +30,7 @@ internal static class ServiceRecordMapper
             ? null
             : new ActivationRequest(record.ActivationPendingBy, record.ActivationPendingAt!.Value, record.ActivationPendingComment),
         Activation = record.FirstActivatedAt is { } at ? new FirstActivation(at, record.ActivatedBy!, record.ActivationRequestedBy!) : null,
+        DraftEditors = draftEditors,
     });
 
     /// <summary>Vuelca el agregado sobre su fila, nueva o rastreada: EF emite solo lo que cambió.</summary>
@@ -71,7 +72,7 @@ internal static class ServiceRecordMapper
         TaxTreatmentId = happened.Detail.TreatmentId,
     };
 
-    public static ServiceDto ToDto(ServiceRecord row, DateOnly day) => new(row.Id, row.Code, row.Name, Of<ServiceStatus>(row.StatusId).Name, row.Version)
+    public static ServiceDto ToDto(ServiceRecord row, DateOnly day, IReadOnlyList<string> draftEditors) => new(row.Id, row.Code, row.Name, Of<ServiceStatus>(row.StatusId).Name, row.Version)
     {
         InvoiceDescription = row.InvoiceDescription,
         CategoryCode = row.CategoryCode,
@@ -88,7 +89,7 @@ internal static class ServiceRecordMapper
         ],
         ActivationRequest = row.ActivationPendingBy is null
             ? null
-            : new ActivationRequestDto(row.ActivationPendingBy, row.ActivationPendingAt!.Value, row.ActivationPendingComment),
+            : new ActivationRequestDto(row.ActivationPendingBy, row.ActivationPendingAt!.Value, row.ActivationPendingComment) { EditedBy = draftEditors },
         FirstActivatedAt = row.FirstActivatedAt,
         ActivatedBy = row.ActivatedBy,
         ActivationRequestedBy = row.ActivationRequestedBy,

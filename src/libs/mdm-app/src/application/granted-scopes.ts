@@ -6,26 +6,28 @@ import type { MdmAction } from '../domain/permissions.ts';
  * al perfil, como `<opción>.<acción>` de la spec de MDM en UMS (`satelite_ums/src/provisioning/mdm/mdm-suite.json`). Cada acción
  * de la web ligada a una de esas opciones solo se ofrece si el token la trae: UMS RESTRINGE lo que el rol permite, nunca lo amplía
  * (la matriz rol × acción de `domain/permissions.ts` sigue siendo el techo). Con sesión de UMS manda UMS: cada área tiene en la spec
- * su opción de ver y la de gestionar —Geografía y Servicios, además, la de aprobar, que solo recibe el responsable (D-116)—, y lo que no tenga opción NO se ofrece (fail-closed; G-699: antes lo decidía el rol y el
+ * su opción de ver y la de gestionar —Organizaciones, Geografía y Servicios, además, la de aprobar, que solo recibe el responsable (D-116, D-140)—, y lo que no tenga opción NO se ofrece (fail-closed; G-699: antes lo decidía el rol y el
  * consultor veía todo el menú). La spec definitiva la publicará MDM (UMS-G-085). Ocultar no es
  * control de acceso: mdm-api exige el scope igualmente (ADR-0165 P-SEC-01).
  */
 const VIEW_ORGANIZATIONS = 'mdm_ver_organizaciones.view';
 const MANAGE_ORGANIZATIONS = 'mdm_gestionar_organizaciones.manage';
+/** Las acciones sobre socios que mdm-api reserva al responsable (G-798, D-140). */
+const APPROVE_ORGANIZATIONS = 'mdm_aprobar_organizaciones.approve';
 
 export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'party.read': VIEW_ORGANIZATIONS,
   'contact.read': VIEW_ORGANIZATIONS,
   'organization.register': MANAGE_ORGANIZATIONS,
   'organization.rename': MANAGE_ORGANIZATIONS,
-  'organization.suspend': MANAGE_ORGANIZATIONS,
-  'organization.archive': MANAGE_ORGANIZATIONS,
+  'organization.suspend': APPROVE_ORGANIZATIONS,
+  'organization.archive': APPROVE_ORGANIZATIONS,
   'identifier.add': MANAGE_ORGANIZATIONS,
-  'identifier.expire': MANAGE_ORGANIZATIONS,
+  'identifier.expire': APPROVE_ORGANIZATIONS,
   'role.assign': MANAGE_ORGANIZATIONS,
-  'role.terminate': MANAGE_ORGANIZATIONS,
+  'role.terminate': APPROVE_ORGANIZATIONS,
   'establishment.maintain': MANAGE_ORGANIZATIONS,
-  'establishment.close': MANAGE_ORGANIZATIONS,
+  'establishment.close': APPROVE_ORGANIZATIONS,
   'fillingSite.maintain': MANAGE_ORGANIZATIONS,
   'relationship.maintain': MANAGE_ORGANIZATIONS,
   'contact.maintain': MANAGE_ORGANIZATIONS,

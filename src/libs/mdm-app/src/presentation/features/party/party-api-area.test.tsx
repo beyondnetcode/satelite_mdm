@@ -179,7 +179,7 @@ const SERVED: Readonly<Record<string, unknown>> = {
     ancestors: [ref(COUNTRY_ID, 0, 'Perú', null), ref(DEPARTMENT_ID, 1, 'Lima', '15'), ref(PROVINCE_ID, 2, 'Lima', '1501')],
   },
   [`/api/mdm/parties/${PARTY_ID}/establishments/${SITE_ID}/filling-sites`]: { items: [FILLING_SITE] },
-  '/api/mdm/catalogs/filling-site-kinds': { items: [{ code: 'PACKING_PLANT', name: 'Planta de empaque (propuesta)', isActive: true }] },
+  '/api/mdm/catalogs/filling-site-kinds': { items: [{ code: 'PACKING_PLANT', name: 'Planta de empaque', isActive: true }] },
   '/api/mdm/catalogs/party-role-types': { items: [ROLE_TYPE] },
   '/api/mdm/catalogs/external-systems': {
     items: [{ ...AUDIT, id: '0196f000-0000-7000-8000-000000000016', code: 'SAP', name: 'SAP de la API', description: null, origin: 'GROUP', acceptsReferences: true, instances: [], objectTypes: [{ code: 'PLANT', name: 'Centro', isActive: true, appliesTo: ['PARTY'] }], isActive: true, version: 1 }],

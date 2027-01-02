@@ -19,7 +19,11 @@ public sealed record ServiceUsageSummaryDto(string Kind, string Status, string? 
 }
 
 /// <summary>La solicitud de activación pendiente.</summary>
-public sealed record ActivationRequestDto(string RequestedBy, DateTimeOffset RequestedAt, string? Comment);
+public sealed record ActivationRequestDto(string RequestedBy, DateTimeOffset RequestedAt, string? Comment)
+{
+    /// <summary>Quién cambió el borrador: no puede aprobarla ni rechazarla, como tampoco quien lo dio de alta o la pidió (D-129).</summary>
+    public IReadOnlyList<string> EditedBy { get; init; } = [];
+}
 
 /// <summary>Ficha de un servicio (S-03 de API-MDM-004).</summary>
 public sealed record ServiceDto(Guid Id, string Code, string Name, string Status, long Version)

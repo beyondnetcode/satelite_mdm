@@ -32,7 +32,8 @@ import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
 import { taxCatalogQueries, useTaxCatalogCache, type TaxCatalogCache } from '../../../application/tax-catalog-queries.ts';
 import { useTenantCountry } from '../../../application/tenant-region.ts';
-import { isDetraction, isShownByDefault, taxCatalogState, toggleOf, type TaxCatalogKind, type TaxCatalogRow, type TaxCatalogToggle } from '../../../domain/tax-catalog-form.ts';
+import { isDetraction, isShownByDefault, isVerified, taxCatalogState, toggleOf, type TaxCatalogKind, type TaxCatalogRow, type TaxCatalogToggle } from '../../../domain/tax-catalog-form.ts';
+import { AuditStamp } from '../../common/AuditStamp.tsx';
 import { sortCountries } from '../../common/CountrySelect.tsx';
 import { LocalCatalogEmpty } from '../../common/LocalCatalogEmpty.tsx';
 import { LOCAL_SEARCH_TEXTS, localSearchMatches, matchesLocalSearch } from '../../common/local-search.ts';
@@ -41,7 +42,8 @@ import { useDialogHost, type FocusTarget } from '../../common/dialogs/use-dialog
 import { MDM_TITLE_SUFFIX, SERVICES_PATH } from '../../mdm-roots.ts';
 import { TaxCatalogDialog } from './TaxCatalogDialog.tsx';
 import { ToggleTaxCatalogDialog } from './ToggleTaxCatalogDialog.tsx';
-import { TAX_CATALOG_COLUMNS as C, TAX_CATALOG_KIND_TEXTS, TAX_CATALOG_STATE_TEXTS as S, TAX_CATALOG_TEXTS as T, rateValidity } from './texts.ts';
+import { VerifyTaxCatalogDialog } from './VerifyTaxCatalogDialog.tsx';
+import { TAX_CATALOG_COLUMNS as C, TAX_CATALOG_KIND_TEXTS, TAX_CATALOG_STATE_TEXTS as S, TAX_CATALOG_TEXTS as T, rateSummary } from './texts.ts';
 import { MDM_PAGE_HELP } from '../../page-help-texts.ts';
 
 /** Países activos del chip «País», el del tenant primero; el aplicado siempre figura, aunque aún no hayan llegado. */
@@ -55,9 +57,10 @@ function countryOptionsOf(countries: readonly CountrySummary[], applied: string 
 type OpenDialog =
   | { readonly kind: 'create' }
   | { readonly kind: 'edit'; readonly row: TaxCatalogRow }
+  | { readonly kind: 'verify'; readonly row: TaxCatalogRow }
   | { readonly kind: 'toggle'; readonly row: TaxCatalogRow; readonly action: TaxCatalogToggle };
 
-type RowCommand = 'edit' | TaxCatalogToggle;
+type RowCommand = 'edit' | 'verify' | TaxCatalogToggle;
 
 const toggleLabel = (): Readonly<Record<TaxCatalogToggle, string>> => ({ activate: T.activate, reactivate: T.reactivate, deactivate: T.deactivate });
 
@@ -65,8 +68,22 @@ function menuSelector(code: string): string {
   return `[data-tax-catalog-menu="${code}"] button[aria-haspopup="menu"]`;
 }
 
-/** Estado con icono y texto: activo (con «Sin verificar» si es de la carga inicial), sin activar o inactivo. */
+/** El estado y, si alguien lo contrastó con la fuente oficial, cuándo y quién (G-807). */
 function TaxCatalogStatus({ row }: { readonly row: TaxCatalogRow }) {
+  return (
+    <>
+      <TaxCatalogStateTags row={row} />
+      {row.verifiedAt !== null && (
+        <span className="block text-body-small text-on-surface-variant">
+          {S.verified} <AuditStamp at={row.verifiedAt} by={row.verifiedBy} />
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Con icono y texto: activo (con «Sin verificar» si es de la carga inicial y nadie lo contrastó), sin activar o inactivo. */
+function TaxCatalogStateTags({ row }: { readonly row: TaxCatalogRow }) {
   const view = taxCatalogState(row);
   switch (view.kind) {
     case 'active':
@@ -91,7 +108,7 @@ function RateCell({ row }: { readonly row: TaxCatalogRow }) {
       <span className="tabular-nums">{T.rateToday(row.ratePercent)}</span>
       {row.rates.length > 0 && (
         <span className="block text-body-small text-on-surface-variant">
-          {T.rates(row.rates.length)}: {row.rates.map((rate) => `${rate.ratePercent} % ${rateValidity(rate.validFrom, rate.validTo).toLowerCase()}`).join('; ')}
+          {T.rates(row.rates.length)}: {rateSummary(row.rates)}
         </span>
       )}
     </>
@@ -102,6 +119,7 @@ function RowMenu({ row, onCommand }: { readonly row: TaxCatalogRow; readonly onC
   const toggle = toggleOf(row);
   const items: MenuItem[] = [
     { id: 'edit', label: T.edit, onSelect: () => onCommand('edit', row) },
+    ...(isVerified(row) ? [] : [{ id: 'verify', label: T.verify, onSelect: () => onCommand('verify', row) }]),
     { id: toggle, label: toggleLabel()[toggle], onSelect: () => onCommand(toggle, row) },
   ];
   return (
@@ -197,6 +215,8 @@ function Dialog({ kind, dialog, countryCode, takenCodes, cache, onCreated, onClo
       return <TaxCatalogDialog kind={kind} row={null} countryCode={countryCode} takenCodes={takenCodes} cache={cache} onCreated={onCreated} onClose={onClose} />;
     case 'edit':
       return <TaxCatalogDialog kind={kind} row={dialog.row} countryCode={countryCode} takenCodes={takenCodes} cache={cache} onCreated={onCreated} onClose={onClose} />;
+    case 'verify':
+      return <VerifyTaxCatalogDialog kind={kind} row={dialog.row} cache={cache} onClose={onClose} />;
     case 'toggle':
       return <ToggleTaxCatalogDialog kind={kind} row={dialog.row} action={dialog.action} cache={cache} onClose={onClose} />;
   }
@@ -219,7 +239,7 @@ function NoPermission({ kind }: { readonly kind: TaxCatalogKind }) {
 /**
  * Mantenimiento de un catálogo tributario por país (UI-MDM-003 §7; API-MDM-004 0.10.0 §3.10), con el patrón de «Categorías de servicio».
  * No está entre los catálogos exentos de D-090: abre **vacía** y consulta al aplicar el país (ADR-0283). «Incluir inactivos»
- * filtra la lista ya leída. Solo para quien tiene `service.approve` en el tenant que opera la suite (D-119), que da de alta, corrige, activa, desactiva y reactiva;
+ * filtra la lista ya leída. Solo para quien tiene `service.approve` en el tenant que opera la suite (D-119), que da de alta, corrige, contrasta, activa, desactiva y reactiva;
  * el servidor decide igual.
  */
 function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
@@ -254,7 +274,7 @@ function TaxCatalogsPage({ kind }: { readonly kind: TaxCatalogKind }) {
 
   function onCommand(command: RowCommand, row: TaxCatalogRow): void {
     const returnFocus: FocusTarget = () => document.querySelector<HTMLElement>(menuSelector(row.code));
-    host.open(command === 'edit' ? { kind: 'edit', row } : { kind: 'toggle', row, action: command }, returnFocus);
+    host.open(command === 'edit' || command === 'verify' ? { kind: command, row } : { kind: 'toggle', row, action: command }, returnFocus);
   }
 
 

@@ -5,7 +5,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer;
 /// <summary>
 /// Carga inicial de las unidades de negocio y de los tipos de relación (D-114). La inserta una sola vez la migración
 /// <c>UnidadesDeNegocioYRelaciones</c>, con el mismo criterio que <see cref="ReferenceSeed"/>. Son los valores del prototipo
-/// (<c>libs/mdm-mock</c>). Los nombres de las unidades llevan «(propuesta)» porque el negocio aún no los confirmó (G-787).
+/// (<c>libs/mdm-mock</c>). Los nombres de las unidades llevan «(propuesta)» porque el negocio aún no los
+/// había confirmado; se la quita después <see cref="ConfirmedNamesSeed"/> (D-136). Esta carga ya se aplicó: no se edita.
 /// </summary>
 internal static class BusinessUnitAndRelationshipSeed
 {

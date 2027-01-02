@@ -12,8 +12,8 @@ using Mdm.Presentation.Security;
 namespace Mdm.Presentation.Endpoints.Parties;
 
 /// <summary>
-/// Socio de negocio (<c>Party</c>, API-MDM-002, D-074) bajo <c>/api/v1</c>. Usa los permisos de Organización: leer, crear, modificar
-/// y ciclo de vida. Toda escritura menos el alta exige <c>If-Match</c> con la versión de la Party, también la de una parte suya.
+/// Socio de negocio (<c>Party</c>, API-MDM-002, D-074) bajo <c>/api/v1</c>. Usa los permisos de Organización: leer, crear, modificar,
+/// ciclo de vida y aprobar, que es solo del responsable (D-140). Toda escritura menos el alta exige <c>If-Match</c> con la versión de la Party, también la de una parte suya.
 /// </summary>
 public static class PartyEndpoints
 {
@@ -142,9 +142,9 @@ public static class PartyEndpoints
             ? Problems.FromError(c.Http, PartyErrors.LocationNotSupported)
             : await ChangeAsync(c, version => new RenamePartyCommand(c.PartyId, version, body?.LegalName, body?.TradeName)).ConfigureAwait(false);
 
-    // P-05 a P-07
+    // P-05 a P-07: del responsable (D-140).
     private static void MapTransition(this RouteGroupBuilder parties, string route, PartyTransition transition) =>
         parties.MapMethods(route, [transition == PartyTransition.Archive ? HttpMethods.Delete : HttpMethods.Post], ([AsParameters] PartyCall c, [FromBody] ActionRequest? body) =>
                 ChangeAsync(c, version => new ChangePartyStatusCommand(c.PartyId, version, transition) { Reason = body?.Reason }))
-            .RequireAuthorization(MdmPolicies.Lifecycle);
+            .RequireAuthorization(MdmPolicies.PartyApprove);
 }

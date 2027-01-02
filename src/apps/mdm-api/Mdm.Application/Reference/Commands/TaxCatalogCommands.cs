@@ -40,6 +40,9 @@ public sealed record ChangeTaxCatalogEntryCommand(TaxCatalogKey Key, long Expect
 /// <summary>SC-19, SC-20, SC-24 y SC-25.</summary>
 public sealed record SetTaxCatalogEntryActiveCommand(TaxCatalogKey Key, long ExpectedVersion, bool Active) : ICommand<TaxCatalogWritten>;
 
+/// <summary>SC-26 y SC-27: quien lo pide contrastó el código con la fuente oficial (G-807).</summary>
+public sealed record VerifyTaxCatalogEntryCommand(TaxCatalogKey Key, long ExpectedVersion) : ICommand<TaxCatalogWritten>;
+
 internal sealed class RegisterTaxCatalogEntryCommandValidator : AbstractValidator<RegisterTaxCatalogEntryCommand>
 {
     public RegisterTaxCatalogEntryCommandValidator()
@@ -77,6 +80,11 @@ internal sealed class ChangeTaxCatalogEntryCommandValidator : AbstractValidator<
 internal sealed class SetTaxCatalogEntryActiveCommandValidator : AbstractValidator<SetTaxCatalogEntryActiveCommand>
 {
     public SetTaxCatalogEntryActiveCommandValidator() => RuleFor(c => c.ExpectedVersion).MustBeExpectedVersion();
+}
+
+internal sealed class VerifyTaxCatalogEntryCommandValidator : AbstractValidator<VerifyTaxCatalogEntryCommand>
+{
+    public VerifyTaxCatalogEntryCommandValidator() => RuleFor(c => c.ExpectedVersion).MustBeExpectedVersion();
 }
 
 internal sealed class RegisterTaxCatalogEntryCommandHandler(TaxCatalogWriter writer) : ICommandHandler<RegisterTaxCatalogEntryCommand, TaxCatalogWritten>
@@ -131,5 +139,15 @@ internal sealed class SetTaxCatalogEntryActiveCommandHandler(TaxCatalogWriter wr
             new TaxCatalogWrite(
                 request.Key, request.ExpectedVersion, request.Active ? AuditActions.TaxCatalogSteps.Activated : AuditActions.TaxCatalogSteps.Deactivated),
             (entry, operation) => request.Active ? entry.Activate(operation) : entry.Deactivate(operation),
+            cancellationToken);
+}
+
+internal sealed class VerifyTaxCatalogEntryCommandHandler(TaxCatalogWriter writer) : ICommandHandler<VerifyTaxCatalogEntryCommand, TaxCatalogWritten>
+{
+    [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
+    public Task<Result<TaxCatalogWritten>> Handle(VerifyTaxCatalogEntryCommand request, CancellationToken cancellationToken) =>
+        writer.WriteAsync(
+            new TaxCatalogWrite(request.Key, request.ExpectedVersion, AuditActions.TaxCatalogSteps.Verified),
+            (entry, operation) => entry.Verify(operation),
             cancellationToken);
 }

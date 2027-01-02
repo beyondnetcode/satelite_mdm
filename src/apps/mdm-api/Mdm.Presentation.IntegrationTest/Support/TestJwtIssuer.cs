@@ -32,6 +32,7 @@ public sealed class TestJwtIssuer : IDisposable
     public const string CreateScope = ManageScope;
     public const string UpdateScope = ManageScope;
     public const string LifecycleScope = ManageScope;
+    public const string PartyApproveScope = "mdm_aprobar_organizaciones.approve";
     public const string GeographyReadScope = "mdm_ver_geografia.view";
     public const string GeographyMaintainScope = "mdm_gestionar_geografia.manage";
     public const string GeographyApproveScope = "mdm_aprobar_geografia.approve";
@@ -47,7 +48,7 @@ public sealed class TestJwtIssuer : IDisposable
     /// <summary>Los scopes de <c>appsettings.json</c>: con todos, el portador puede todo dentro de su tenant.</summary>
     public static readonly string[] AllScopes =
     [
-        ReadScope, ManageScope, GeographyReadScope, GeographyMaintainScope, GeographyApproveScope,
+        ReadScope, ManageScope, PartyApproveScope, GeographyReadScope, GeographyMaintainScope, GeographyApproveScope,
         RegionalReadScope, RegionalApproveScope, ServicesReadScope, TenantsReadScope, CatalogAdminScope, ServiceCatalogAdminScope,
         ServicesApproveScope,
     ];

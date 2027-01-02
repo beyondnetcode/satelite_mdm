@@ -88,6 +88,7 @@ internal static class PartyPartEndpoints
             : PartyEndpoints.ReadAsync(c, p => new ItemsResponse<EstablishmentDto>([.. p.Establishments.Where(wanted)]));
     }
 
+    // P-10 y P-15 son del responsable (D-140); terminar una clasificación (P-31) es modificar el socio.
     private static void MapEnd(this RouteGroupBuilder parties, string route, DatedPart part) =>
         parties.MapPost(route, ([AsParameters] PartyPartCall c, [FromBody] EndValidityRequest? body) =>
                 PartyEndpoints.ChangeAsync(PartyOf(c), version => new EndPartyPartCommand(c.PartyId, version, part, c.PartId)
@@ -95,18 +96,19 @@ internal static class PartyPartEndpoints
                     ValidTo = body?.ValidTo,
                     Reason = body?.Reason,
                 }))
-            .RequireAuthorization(MdmPolicies.Update);
+            .RequireAuthorization(part == DatedPart.Classification ? MdmPolicies.Update : MdmPolicies.PartyApprove);
 
     private static void MapRoleSwitch(this RouteGroupBuilder parties, string route, bool active) =>
         parties.MapPost(route, ([AsParameters] PartyPartCall c, [FromBody] ActionRequest? body) =>
                 PartyEndpoints.ChangeAsync(PartyOf(c), version => new SetPartyRoleActiveCommand(c.PartyId, version, c.PartId, active) { Reason = body?.Reason }))
             .RequireAuthorization(MdmPolicies.Update);
 
+    // P-22 es del responsable (D-140); desactivar y reactivar (P-20, P-21), de quien gestiona.
     private static void MapEstablishmentTransition(this RouteGroupBuilder parties, string route, EstablishmentTransition transition) =>
         parties.MapMethods(route, [transition == EstablishmentTransition.Close ? HttpMethods.Delete : HttpMethods.Post], ([AsParameters] PartyPartCall c, [FromBody] ActionRequest? body) =>
                 PartyEndpoints.ChangeAsync(PartyOf(c), version =>
                     new ChangeEstablishmentStatusCommand(c.PartyId, version, c.PartId, transition) { Reason = body?.Reason }))
-            .RequireAuthorization(MdmPolicies.Lifecycle);
+            .RequireAuthorization(transition == EstablishmentTransition.Close ? MdmPolicies.PartyApprove : MdmPolicies.Lifecycle);
 
     private static EstablishmentInput InputOf(EstablishmentRequest? body) => body?.ToInput() ?? new EstablishmentInput(null, null, null);
 

@@ -1,7 +1,7 @@
 import { problemFrom } from '@mdm/contracts';
 import { Link, useParams } from 'react-router';
 import { servicePath } from '../../../mdm-roots.ts';
-import { DIALOG_TEXTS as T, requirementText, untaxedUsageText } from '../texts.ts';
+import { DIALOG_TEXTS as T, requirementText, untaxedUsageText, withdrawnCodeText } from '../texts.ts';
 
 /**
  * Lo que falta para activar (`409` `service.activation.requirements_unmet`, API-MDM-004 §6.2): cada requisito con su
@@ -33,10 +33,16 @@ export function RequirementsList({ error }: { readonly error: unknown }) {
 
 /**
  * El mismo `409` al abrir un uso de un servicio publicado (S-13 y S-17, G-785): no se pide una activación, así que dice
- * qué uso necesita tributación y en qué día. Sin la extensión, nada.
+ * qué uso necesita tributación y en qué día, o que lleva un código desactivado. Sin la extensión, nada.
  */
 export function UntaxedUsage({ error }: { readonly error: unknown }) {
   const activation = problemFrom(error)?.activation;
-  if (activation?.unmetRequirements.includes('usage_tax_treatment_missing') !== true) return null;
-  return <p>{untaxedUsageText(activation.usageKinds)}</p>;
+  if (activation === undefined) return null;
+  const unmet = new Set<string>(activation.unmetRequirements);
+  return (
+    <>
+      {unmet.has('usage_tax_treatment_missing') && <p>{untaxedUsageText(activation.usageKinds)}</p>}
+      {unmet.has('tax_code_inactive') && <p>{withdrawnCodeText()}</p>}
+    </>
+  );
 }

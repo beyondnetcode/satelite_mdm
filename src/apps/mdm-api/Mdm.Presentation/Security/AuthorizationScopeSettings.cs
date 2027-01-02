@@ -17,6 +17,9 @@ public sealed class AuthorizationScopeSettings
 
     public string Lifecycle { get; set; } = string.Empty;
 
+    /// <summary>Las acciones sobre socios reservadas al responsable (D-140). Distinto de gestionar: lo recibe solo él.</summary>
+    public string PartyApprove { get; set; } = string.Empty;
+
     /// <summary>Mantener los sistemas externos (D-106). Por omisión, el que UMS ya emite para «Catálogos».</summary>
     public string CatalogAdmin { get; set; } = string.Empty;
 
@@ -73,6 +76,7 @@ public sealed class AuthorizationScopeSettings
         [MdmPolicies.Create] = Create,
         [MdmPolicies.Update] = Update,
         [MdmPolicies.Lifecycle] = Lifecycle,
+        [MdmPolicies.PartyApprove] = PartyApprove,
         [MdmPolicies.CatalogAdmin] = CatalogAdmin,
         [MdmPolicies.PartyCatalogAdmin] = PartyCatalogAdmin,
         [MdmPolicies.GeographyRead] = GeographyRead,

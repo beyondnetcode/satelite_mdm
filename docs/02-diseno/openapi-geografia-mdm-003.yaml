@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.25.3
+  version: 0.25.4
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01 a CO-03, CO-05, CO-08, PL-01 a PL-10,
@@ -9,8 +9,11 @@ info:
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
 
-    0.25.3 (cambia el servidor; D-138, G-841, 2027-01-02): al subir otra vez un archivo, el cambio de una fila que falló al aplicarse pide siempre
+    0.25.4 (cambia el servidor; D-138, G-841, 2027-01-02): al subir otra vez un archivo, el cambio de una fila que falló al aplicarse pide siempre
     decisión (requiresDecision), aunque no toque el nombre, el estado ni el origen. Ningún campo cambia.
+
+    0.25.3 (cambia el servidor; D-130, G-789, 2027-01-02): una escritura que no obtiene su turno responde 503 server.busy con Retry-After, y no 500: registrar, mover, desactivar y
+    reactivar un lugar. No guardó nada y puede repetirse. Ningún campo cambia.
 
     0.25.2 (cambia el servidor; D-131, G-818, G-797, 2027-01-02): IM-02 admite también un archivo aplicado con errores, y el lote nuevo trae las
     filas que fallaron al aplicarse; las bajas que fallaron, no. Responde 409 geo.import.duplicate_file si MDM ya tiene igual todo lo que quedó fuera o
@@ -2152,7 +2155,10 @@ components:
 
   responses:
     TenantDataErasure:
-      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      description: |
+        tenant.data_erasure_in_progress: se están borrando los datos del tenant del portador (D-127). server.busy: solo en una
+        escritura, que no obtuvo su turno porque otra sobre los mismos datos no terminó a tiempo; no guardó nada y puede
+        repetirse (D-130). Retry-After dice cuándo volver a intentarlo; no reintentes en bucle.
       headers:
         Retry-After:
           description: Segundos.
@@ -2165,7 +2171,7 @@ components:
               - type: object
                 properties:
                   code:
-                    enum: [tenant.data_erasure_in_progress]
+                    enum: [tenant.data_erasure_in_progress, server.busy]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:

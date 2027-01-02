@@ -4,6 +4,7 @@ using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Doukast.Tenancy.Projection;
 using FluentAssertions;
+using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
@@ -491,6 +492,32 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         (await context.GeoPlaces.AsNoTracking().AnyAsync(p => p.PathSegment == "CRLIO")).Should().BeFalse();
         await using var free = await SessionLock.TryAcquireAsync(manual, SessionLock.PlaceTree, CancellationToken.None);
         free.Should().NotBeNull("el turno se suelta al terminar el tramo");
+    }
+
+    /// <summary>D-130, D-131: un tramo que agota su espera no pierde nada; el lote sigue donde iba en la vuelta siguiente.</summary>
+    [Fact]
+    public async Task Un_lote_que_no_consigue_su_turno_a_tiempo_sigue_despues_donde_iba()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        await using var context = Fixture.CreateContext();
+        var processor = services.GetRequiredService<GeoImportProcessor>();
+        await RegisterCountryAsync(new NewCountry("HN", "HND", "340", new NewPlace("Honduras", "es") { Source = new SourceCitation("ISO", null) }));
+        var id = await UploadAsync(services, Header + ",HN,PCR,Puerto Cortes,Puerto Cortes,CR,AI,1-------,0401,,,\n", "2026-1");
+        await processor.ProcessNextAsync(CancellationToken.None);
+        await ApproveAsync(id, isStale: false);
+
+        await using var manual = Fixture.CreateContext();
+        await using (await SessionLock.WaitAsync(manual, SessionLock.PlaceTree, CancellationToken.None))
+        {
+            await FluentActions.Awaiting(() => processor.ProcessNextAsync(CancellationToken.None)).Should().ThrowAsync<TurnTimeoutException>();
+        }
+
+        (await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == id)).Should()
+            .Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applying.Id && b.AppliedCount == 0 && b.FailedCount == 0);
+        (await processor.ProcessNextAsync(CancellationToken.None)).Should().BeTrue();
+        (await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == id)).Should()
+            .Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applied.Id && b.AppliedCount == 1 && b.FailedCount == 0);
     }
 
     /// <summary>Hasta que el motor tiene a alguien esperando un bloqueo con nombre; si no llega a verse, falla diciéndolo.</summary>

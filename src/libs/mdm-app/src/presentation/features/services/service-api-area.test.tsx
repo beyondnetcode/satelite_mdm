@@ -230,7 +230,7 @@ describe('«Servicios» con mdm-api', () => {
   });
 
   describe('D-138: la relectura no cambia la versión con la que se guarda', () => {
-    const REQUESTED = { requestedBy: 'otra-persona', requestedAt: '2026-12-31T10:00:00Z', comment: null };
+    const REQUESTED = { requestedBy: 'otra-persona', requestedAt: '2026-12-31T10:00:00Z', comment: null, editedBy: [] };
     const THEIRS = 'Nombre que puso otra persona';
     const UNANSWERED = 'No recibimos respuesta del servidor y no sabemos si se guardó.';
 

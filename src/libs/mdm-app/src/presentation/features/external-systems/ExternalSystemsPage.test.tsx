@@ -82,7 +82,7 @@ describe('P-MDM-05 Sistemas: consulta (G-564)', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Ver unidades que lo usan' }));
     const dialog = await screen.findByRole('dialog', { name: 'Unidades de negocio que usan ERP corporativo' });
     const rows = await within(dialog).findAllByRole('row');
-    expect(rows.slice(1).map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['Depósito (propuesta)', 'Contenedores vacíos (propuesta)', 'Transportes (propuesta)']);
+    expect(rows.slice(1).map((row) => within(row).getAllByRole('cell')[0]?.textContent)).toEqual(['Depósito', 'Contenedores vacíos', 'Transportes']);
     expect(within(dialog).getAllByRole('link', { name: 'ORG S.A.' })[0]).toHaveAttribute('href', expect.stringContaining('section=business-units'));
   });
 

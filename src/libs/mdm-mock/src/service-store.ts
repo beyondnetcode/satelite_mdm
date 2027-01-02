@@ -60,12 +60,28 @@ export interface ServiceRecord extends AuditRecord {
   status: ServiceStatus;
   version: number;
   readonly usages: ServiceUsageRecord[];
-  activationRequest: ActivationRequest | null;
+  /** Sin quién editó el borrador: eso sale de la bitácora. */
+  activationRequest: Omit<ActivationRequest, 'editedBy'> | null;
   firstActivatedAt: string | null;
   activatedBy: string | null;
   activationRequestedBy: string | null;
   /** Bitácora (S-21), de la más antigua a la más reciente: un elemento por evento de dominio. */
   readonly history: ServiceHistoryEntry[];
+}
+
+/** Lo que no cuenta como editar el borrador: crearlo, lo que le pasa a su solicitud y las empresas asociadas, que no se aprueban (D-129). */
+const NOT_EDITS: ReadonlySet<string> = new Set([
+  'ServiceDrafted',
+  'ServiceActivationRequested',
+  'ServiceActivationRequestWithdrawn',
+  'ServiceActivationRejected',
+  'ServiceUsageAssigned',
+  'ServiceUsageAssignmentEnded',
+]);
+
+/** Quién, aparte de quien lo creó, cambió el borrador, en orden y sin repetir (G-785). Solo vale con la solicitud pendiente: entonces toda la bitácora es de antes de activarse. */
+export function draftEditors(service: ServiceRecord): readonly string[] {
+  return [...new Set(service.history.filter((entry) => entry.actor !== service.createdBy && !NOT_EDITS.has(entry.eventType)).map((entry) => entry.actor))];
 }
 
 /** `ExternalReference` con `mdmObjectType = SERVICE`: agregado propio, con su versión. */

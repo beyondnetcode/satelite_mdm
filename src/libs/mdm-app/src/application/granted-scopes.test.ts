@@ -1,5 +1,6 @@
+import type { MdmRole } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
-import { can } from '../domain/permissions.ts';
+import { can, type MdmAction } from '../domain/permissions.ts';
 import { UMS_SCOPE_OF, gateByScopes } from './granted-scopes.ts';
 
 const ORGANIZATIONS = ['mdm_ver_organizaciones.view', 'mdm_gestionar_organizaciones.manage'];
@@ -69,6 +70,20 @@ describe('los scopes de UMS acotan lo que el rol permite (G-163 de SSM)', () => 
     // La opción no amplía el rol: el analista no aprueba puertos ni servicios aunque UMS se la diera.
     const analyst = gateByScopes((action) => can('ANALISTA_DATOS_MAESTROS', action), ['mdm_aprobar_geografia.approve', 'mdm_aprobar_servicios.approve']);
     expect([analyst('port.approve'), analyst('service.approve')]).toEqual([false, false]);
+  });
+
+  it('gestionar socios no deja suspender, activar, archivar, vencer, terminar ni cerrar: piden su propia opción (G-798, D-140)', () => {
+    const reserved = ['organization.suspend', 'organization.archive', 'identifier.expire', 'role.terminate', 'establishment.close'] as const;
+    const maintained = ['organization.rename', 'identifier.add', 'role.assign', 'establishment.maintain', 'fillingSite.maintain'] as const;
+    const as = (role: MdmRole, scopes: readonly string[]) => gateByScopes((action) => can(role, action), scopes);
+    const approve = 'mdm_aprobar_organizaciones.approve';
+    const granted = (gated: ReturnType<typeof as>, actions: readonly MdmAction[]) => actions.filter((action) => gated(action));
+    expect(granted(as('RESPONSABLE_MDM', ORGANIZATIONS), reserved)).toEqual([]);
+    expect(granted(as('RESPONSABLE_MDM', ORGANIZATIONS), maintained)).toEqual(maintained);
+    expect(granted(as('RESPONSABLE_MDM', [...ORGANIZATIONS, approve]), reserved)).toEqual(reserved);
+    expect(granted(as('RESPONSABLE_MDM', [approve]), maintained)).toEqual([]);
+    // UMS restringe el rol, no lo amplía: el analista no las tiene aunque le llegara la opción.
+    expect(granted(as('ANALISTA_DATOS_MAESTROS', [...ORGANIZATIONS, approve]), [...maintained, ...reserved])).toEqual(maintained);
   });
 
   it('el analista con todas las opciones de UMS recupera cada área que su rol permite (G-699)', () => {

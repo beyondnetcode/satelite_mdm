@@ -565,7 +565,7 @@ export class MockMdmGateway implements MdmGateway {
     return this.serviceWrite('SC-15', null, null, (context) => serviceCatalogs.deactivateUnitOfMeasure(context, code, ifMatch));
   }
 
-  // Catálogos tributarios (SC-16 a SC-25, API-MDM-004 0.10.0): escritura con `service.approve` y cuerpo estricto.
+  // Catálogos tributarios (SC-16 a SC-27, API-MDM-004 0.10.0): escritura con `service.approve` y cuerpo estricto.
   getTaxAffectationType(key: TaxCatalogKey, options?: ReadOptions) {
     return this.run(() => taxCatalogs.getTaxAffectationType(this.context, key), options);
   }
@@ -586,6 +586,10 @@ export class MockMdmGateway implements MdmGateway {
     return this.serviceWrite('SC-20', null, null, (context) => taxCatalogs.setTaxAffectationTypeActive(context, key, ifMatch, false));
   }
 
+  verifyTaxAffectationType(key: TaxCatalogKey, ifMatch: number) {
+    return this.serviceWrite('SC-26', null, null, (context) => taxCatalogs.verifyTaxAffectationType(context, key, ifMatch));
+  }
+
   getDetractionCode(key: TaxCatalogKey, options?: ReadOptions) {
     return this.run(() => taxCatalogs.getDetractionCode(this.context, key), options);
   }
@@ -604,6 +608,10 @@ export class MockMdmGateway implements MdmGateway {
 
   deactivateDetractionCode(key: TaxCatalogKey, ifMatch: number) {
     return this.serviceWrite('SC-25', null, null, (context) => taxCatalogs.setDetractionCodeActive(context, key, ifMatch, false));
+  }
+
+  verifyDetractionCode(key: TaxCatalogKey, ifMatch: number) {
+    return this.serviceWrite('SC-27', null, null, (context) => taxCatalogs.verifyDetractionCode(context, key, ifMatch));
   }
 
   // Catálogos de operación logística (OT-01 a OT-06 y RG-01 a RG-06, API-MDM-005 0.2.0): escritura con `logistics.maintain`.
