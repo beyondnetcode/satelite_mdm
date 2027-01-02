@@ -139,6 +139,7 @@ internal sealed class PartyConfiguration :
         builder.Property(x => x.Name).HasMaxLength(200).UseCollation(MdmDbContext.Collation).IsRequired();
         builder.Property(x => x.TaxEstablishmentCode).HasMaxLength(4).IsFixedLength().IsUnicode(false);
         builder.Property(x => x.ClosedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.PlacedAt).HasColumnType(AuditColumns.InstantType);
         builder.Property(x => x.ClosedBy).HasMaxLength(AuditColumns.ActorLength);
         builder.Property(x => x.AddressLine1).HasMaxLength(200);
         builder.Property(x => x.AddressLine2).HasMaxLength(200);

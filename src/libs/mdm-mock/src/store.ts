@@ -92,6 +92,8 @@ export interface EstablishmentRecord {
   closedBy: string | null;
   /** Con `locationId`, copia de la de la ubicación: corregirla allí la actualiza aquí en la misma escritura. */
   address: AddressRecord;
+  /** Cuándo se le puso su lugar; nulo o ausente, sin lugar o no se sabe (G-768). */
+  placedAt?: string | null;
   /** Ubicación registrada que usa (ADR-MDM-003); ausente, dirección propia. */
   locationId?: string;
   /** Para qué sirve la dirección (D-074); ausente, sin propósito. */

@@ -48,7 +48,7 @@ public sealed record PlaceNameState(string Name, string LanguageCode, string Kin
 
 public sealed record PlaceCodeState(string SchemeCode, string Value, DateOnly? ValidFrom, DateOnly? ValidTo);
 
-public sealed record TradeLocationState(string UnLocode, IReadOnlyList<string> Functions, string UneceStatus, string? IataCode, bool UsableInTradeDocuments);
+public sealed record TradeLocationState(string UnLocode, IReadOnlyList<string> Functions, string? UneceStatus, string? IataCode, bool UsableInTradeDocuments);
 
 public sealed record PointState(decimal Latitude, decimal Longitude, string Precision)
 {

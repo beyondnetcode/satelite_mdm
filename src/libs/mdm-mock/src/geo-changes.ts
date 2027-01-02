@@ -81,9 +81,10 @@ export interface PostalZoneRecord extends GeoAuditRecord {
 
 const isResult = (item: ParticipantRecord | ParticipantInput): boolean => item.role === 'Successor' || item.continues === true;
 
-/** Los predecesores; en una fusión, sin el que absorbe. */
-function affectedPlaceIds(record: SuccessionRecord): readonly string[] {
-  return record.participants.filter((item) => item.role === 'Predecessor' && !(record.type === 'Merge' && item.continues === true)).map((item) => item.placeId);
+/** Los predecesores, con el instante en que cambiaron; en una fusión, sin el que absorbe. */
+/** Cada lugar que cede o deja de existir y desde cuándo está cambiado. Nulo si aún no lo está, o si dejó de existir: entonces cuentan todas sus direcciones (G-768). */
+function affectedPlaces(record: SuccessionRecord): ReadonlyMap<string, string | null> {
+  return new Map(record.participants.filter((item) => item.role === 'Predecessor' && !(record.type === 'Merge' && item.continues === true)).map((item) => [item.placeId, item.continues === false ? null : item.appliedAt]));
 }
 
 type AddressOwner = Pick<AffectedAddress, 'reviewId' | 'ownerType' | 'partyId' | 'establishmentId' | 'locationId' | 'code'>;
@@ -96,16 +97,21 @@ function reviewOf(review: ReviewRecord | undefined): Pick<AffectedAddress, 'revi
 
 function affectedOf(store: MdmMockStore, record: SuccessionRecord): readonly AffectedAddress[] {
   if (record.status === 'Rejected') return [];
-  const places = new Set(affectedPlaceIds(record));
+  const places = affectedPlaces(record);
+  // Lo que se puso en el lugar después de que cambiara no está afectado; si no se sabe cuándo, sí (G-768).
+  const isAffected = (placeId: string | null, since: string | null): placeId is string => {
+    const appliedAt = placeId === null ? undefined : places.get(placeId);
+    return appliedAt !== undefined && (appliedAt === null || since === null || Date.parse(since) < Date.parse(appliedAt));
+  };
   const candidatePlaceIds = record.participants.filter(isResult).map((item) => item.placeId);
   const view = (owner: AddressOwner, currentPlaceId: string): AffectedAddress => ({ ...owner, currentPlaceId, candidatePlaceIds, ...reviewOf(record.reviews.get(owner.reviewId)) });
   const sites = [...store.parties.values()].flatMap((party) =>
     party.establishments
-      .filter((site) => !site.isClosed && site.address.geoPlaceId !== null && places.has(site.address.geoPlaceId))
+      .filter((site) => !site.isClosed && site.locationId === undefined && isAffected(site.address.geoPlaceId, site.placedAt ?? null))
       .map((site) => view({ reviewId: site.id, ownerType: 'Establishment', partyId: party.id, establishmentId: site.id, locationId: null, code: site.code }, site.address.geoPlaceId ?? '')),
   );
   const locations = [...store.siteLocations.values()]
-    .filter((item) => item.geoPlaceId !== null && places.has(item.geoPlaceId))
+    .filter((item) => isAffected(item.geoPlaceId, item.createdAt))
     .map((item) => view({ reviewId: item.id, ownerType: 'Location', partyId: null, establishmentId: null, locationId: item.id, code: item.code }, item.geoPlaceId ?? ''));
   return [...sites, ...locations].toSorted((a, b) => a.reviewId.localeCompare(b.reviewId));
 }

@@ -254,7 +254,7 @@ internal sealed class GeoPlaceRepository(MdmDbContext dbContext) : IGeoPlaceRepo
             return;
         }
 
-        (row.UneceStatusId, row.UneceStatusDate, row.IataCode) = ((byte)trade.Status.Id, trade.StatusDate, trade.IataCode);
+        (row.UneceStatusId, row.UneceStatusDate, row.IataCode) = ((byte?)trade.Status?.Id, trade.StatusDate, trade.IataCode);
         var wanted = trade.Functions.Select(f => f.Code.ToString()).ToList();
         var withdrawn = row.Functions.Where(f => !wanted.Contains(f.FunctionCode)).ToList();
         dbContext.RemoveRange(withdrawn);
@@ -270,6 +270,8 @@ internal sealed class GeoPlaceRepository(MdmDbContext dbContext) : IGeoPlaceRepo
         (country.StatusId, country.UpdatedBy, country.UpdatedAt) = (row.StatusId, row.UpdatedBy, row.UpdatedAt);
         country.Version++;
     }
+
+    private static UneceStatus? UneceStatusOf(GeoPlaceRecord row) => row.UneceStatusId is { } id ? DomainEnumeration.FromValue<UneceStatus>(id) : null;
 
     private static GeoPlaceState StateOf(GeoPlaceRecord row) =>
         new(row.Id, DomainEnumeration.FromValue<PlaceType>(row.TypeId)!, DomainEnumeration.FromValue<PlaceStatus>(row.StatusId)!, row.Version)
@@ -287,8 +289,8 @@ internal sealed class GeoPlaceRepository(MdmDbContext dbContext) : IGeoPlaceRepo
                 ValidTo = c.ValidTo,
                 Source = new SourceCitation(c.Source.Code, c.SourceVersion),
             })],
-            Trade = row.UneceStatusId is { } status
-                ? new TradeData([.. row.Functions.Select(f => TradeFunction.Find(f.FunctionCode[0])!)], DomainEnumeration.FromValue<UneceStatus>(status)!)
+            Trade = row.TypeId == PlaceType.TradeLocation.Id
+                ? new TradeData([.. row.Functions.Select(f => TradeFunction.Find(f.FunctionCode[0])!)], UneceStatusOf(row))
                 {
                     StatusDate = row.UneceStatusDate,
                     IataCode = row.IataCode,

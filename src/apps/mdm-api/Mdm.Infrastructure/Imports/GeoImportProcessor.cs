@@ -123,7 +123,7 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
                 r.Place.Id,
                 r.Place.Version,
                 new PublishedPort(
-                    r.Place.PathSegment, r.Place.OfficialName, string.Concat(r.Functions.Order(StringComparer.Ordinal)), DomainEnumeration.FromValue<UneceStatus>(r.Place.UneceStatusId!.Value)!.Name)
+                    r.Place.PathSegment, r.Place.OfficialName, string.Concat(r.Functions.Order(StringComparer.Ordinal)), ReferenceNames.Of<UneceStatus>(r.Place.UneceStatusId))
                 {
                     PlainName = r.Plain,
                     StatusDate = r.Place.UneceStatusDate,

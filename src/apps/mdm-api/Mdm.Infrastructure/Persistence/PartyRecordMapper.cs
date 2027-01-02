@@ -64,7 +64,7 @@ internal static class PartyRecordMapper
 
         foreach (var item in party.Establishments)
         {
-            Apply(item, RowOf(record.Establishments, item.Id, record));
+            Apply(item, RowOf(record.Establishments, item.Id, record), record.UpdatedAt ?? record.CreatedAt);
         }
 
         foreach (var item in party.BusinessUnits)
@@ -106,7 +106,7 @@ internal static class PartyRecordMapper
         }
     }
 
-    private static void Apply(Establishment item, EstablishmentRecord row)
+    private static void Apply(Establishment item, EstablishmentRecord row, DateTimeOffset now)
     {
         var (kind, name, address) = item.Data;
         row.Code = item.Code;
@@ -119,6 +119,11 @@ internal static class PartyRecordMapper
         row.ClosedAt = item.Closure?.At;
         row.ClosedBy = item.Closure?.By;
         row.LocationId = item.Data.LocationId;
+        if (row.GeoPlaceId != address?.GeoPlaceId)
+        {
+            row.PlacedAt = address?.GeoPlaceId is null ? null : now;
+        }
+
         ApplyAddress(address, row);
 
         row.Purposes.RemoveAll(p => item.Purposes.All(kept => kept.Purpose.Id != p.PurposeId));

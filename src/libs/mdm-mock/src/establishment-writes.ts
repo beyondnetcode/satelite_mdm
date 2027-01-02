@@ -97,6 +97,12 @@ function assertDefaultPurposesFree(party: PartyRecord, purposes: readonly Establ
   if (taken) conflict('establishment.purpose_default_exists');
 }
 
+/** Cuándo se le puso su lugar: ahora si cambia; si no, lo que ya se sabía (G-768). */
+function placedAt(context: MockContext, site: Pick<EstablishmentRecord, 'address'>, current: EstablishmentRecord | null): Pick<EstablishmentRecord, 'placedAt'> {
+  if (site.address.geoPlaceId === (current?.address.geoPlaceId ?? null)) return {};
+  return { placedAt: site.address.geoPlaceId === null ? null : context.clock.now() };
+}
+
 /** P-18: exige la Party `Active`; `INV-PTY-08` (código único, aunque esté cerrado) e `INV-PTY-09`. */
 export function openEstablishment(context: MockContext, partyId: string, request: OpenPartyEstablishmentRequest, ifMatch: number): CreatedResponse {
   const code = normalizeCode(requireText('code', request.code, 100, 'code'));
@@ -113,7 +119,7 @@ export function openEstablishment(context: MockContext, partyId: string, request
       if (party.establishments.some((item) => item.code === code)) conflict('establishment.code_not_unique');
       if (input.isPrincipal) assertPrincipalFree(party, null);
       assertDefaultPurposesFree(party, input.purposes, null);
-      party.establishments.push({ id, code, ...input, ...stored(site), isActive: true, isClosed: false, closedAt: null, closedBy: null });
+      party.establishments.push({ id, code, ...input, ...stored(site), ...placedAt(context, stored(site), null), isActive: true, isClosed: false, closedAt: null, closedBy: null });
     },
   });
   return { id, version };
@@ -134,7 +140,7 @@ export function changeEstablishment(context: MockContext, part: PartyPart, reque
       if (establishment.isClosed) conflict('establishment.closed');
       if (input.isPrincipal && establishment.isActive) assertPrincipalFree(party, establishment.id);
       if (establishment.isActive) assertDefaultPurposesFree(party, input.purposes, establishment.id);
-      Object.assign(establishment, input, stored(site));
+      Object.assign(establishment, input, placedAt(context, stored(site), establishment), stored(site));
     },
   });
 }

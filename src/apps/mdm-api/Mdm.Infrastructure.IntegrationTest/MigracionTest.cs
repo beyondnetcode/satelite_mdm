@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(25);
+        applied.Should().HaveCount(27);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_EventoDeServicios");
+        applied.Last().Should().EndWith("_EstadosUneceQueFaltaban");
         history.Should().Equal("mdm");
     }
 
@@ -352,6 +352,61 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             """);
         await migrator.MigrateAsync("AsociacionesDeServicios");
         (await context.Database.SqlQueryRaw<string>("SELECT [Stream] AS [Value] FROM [mdm].[OutboxMessages]").ToListAsync()).Should().Equal("location");
+    }
+
+    [Fact]
+    public async Task FechaDelLugarDeLaSede_deja_sin_fecha_las_sedes_que_ya_habia_y_al_revertir_las_conserva()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmFechaDelLugar" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("EventoDeServicios");
+        await context.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE [mdm].[Establishments] NOCHECK CONSTRAINT ALL;
+            INSERT INTO [mdm].[Establishments] ([Id], [TenantId], [PartyId], [Code], [KindCode], [Name], [IsPrincipal], [IsActive], [IsClosed], [AddressLine1], [AddressCountryCode], [GeoPlaceId])
+            VALUES (NEWID(), NEWID(), NEWID(), 'S1', 'BRANCH', 'Sede', 0, 1, 0, 'Calle 1', 'PE', NEWID())
+            """);
+
+        await migrator.MigrateAsync("FechaDelLugarDeLaSede");
+        (await context.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM [mdm].[Establishments] WHERE [PlacedAt] IS NULL").ToListAsync()).Should().Equal(1);
+
+        await context.Database.ExecuteSqlRawAsync("UPDATE [mdm].[Establishments] SET [PlacedAt] = SYSDATETIMEOFFSET()");
+        await migrator.MigrateAsync("EventoDeServicios");
+        (await context.Database.SqlQueryRaw<string>("SELECT [Code] AS [Value] FROM [mdm].[Establishments] WHERE [GeoPlaceId] IS NOT NULL").ToListAsync()).Should().Equal("S1");
+    }
+
+    [Theory]
+    [InlineData("12")]
+    [InlineData("13")]
+    [InlineData("14")]
+    [InlineData("NULL")]
+    public async Task EstadosUneceQueFaltaban_conserva_los_puertos_que_habia_y_no_revierte_con_uno_que_el_esquema_anterior_no_admite(string status)
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmEstadosUnece" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("FechaDelLugarDeLaSede");
+#pragma warning disable EF1002 // Los dos valores los escribe esta prueba.
+        var port = (string code, string state) => context.Database.ExecuteSqlRawAsync($"""
+            INSERT INTO [mdm_geo].[GeoPlaces] ([Id], [TypeId], [CountryPlaceId], [ParentId], [PathSegment], [Path], [Depth], [OfficialName], [NormalizedName], [StatusId], [Version], [CreatedAt], [CreatedBy], [AuditTimeSpan], [UneceStatusId], [TradeOriginId])
+            SELECT NEWID(), 4, [Id], [Id], '{code}', 'PE/{code}', 1, N'Puerto', N'PUERTO', 1, 1, SYSDATETIMEOFFSET(), N'ana', N'', {state}, 1 FROM [mdm_geo].[GeoPlaces] WHERE [Path] = 'PE'
+            """);
+#pragma warning restore EF1002
+        await port("PEAAA", "1");
+        var rejected = () => port("PEBBB", status);
+        (await rejected.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(547);
+
+        await migrator.MigrateAsync("EstadosUneceQueFaltaban");
+        await rejected.Should().NotThrowAsync();
+        var revert = () => migrator.MigrateAsync("FechaDelLugarDeLaSede");
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+
+        await context.Database.ExecuteSqlRawAsync("UPDATE [mdm_geo].[GeoPlaces] SET [UneceStatusId] = 3 WHERE [PathSegment] = 'PEBBB'");
+        await revert.Should().NotThrowAsync();
+        (await context.Database.SqlQueryRaw<int>("SELECT CAST([UneceStatusId] AS int) AS [Value] FROM [mdm_geo].[GeoPlaces] WHERE [TypeId] = 4 ORDER BY [PathSegment]").ToListAsync()).Should().Equal(1, 3);
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [mdm_geo].[GeoPlaces] WHERE [TypeId] = 4");
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(

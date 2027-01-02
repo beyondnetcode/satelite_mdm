@@ -4,6 +4,7 @@ using Confluent.Kafka;
 using Confluent.Kafka.Admin;
 using Doukast.Tenancy.Projection;
 using FluentAssertions;
+using Mdm.Application.Geography.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 using Mdm.Domain.Geography.Places;
@@ -271,6 +272,34 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         var row = await after.GeoPlaces.AsNoTracking().Include(p => p.Names).SingleAsync(p => p.Id == id);
         row.Should().Match<GeoPlaceRecord>(p => p.TradeOriginId == TradeOrigin.Unece.Id && p.Path == "BR/BRVIX" && p.Version == 2 && p.OfficialName == "Porto de Vitória");
         row.Names.Should().ContainSingle(n => n.KindId == PlaceNameKind.Official.Id && n.ValidTo == null, "el nombre anterior vence");
+    }
+
+    [Fact]
+    public async Task Un_puerto_que_UNECE_deja_sin_aprobar_o_sin_estado_cambia_de_estado_y_deja_de_servir_en_documentos()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        const string Before = ",AR,ROS,Rosario,Rosario,S,AI,1-------,0401,,,\n,AR,SNS,San Nicolas,San Nicolas,B,AI,1-------,0401,,,\n";
+        const string After = ",AR,ROS,Rosario,Rosario,S,RR,1-------,0401,,,\n,AR,SNS,San Nicolas,San Nicolas,B,,1-------,0401,,,\n"
+            + ",AR,CMP,Campana,Campana,B,QQ,1-------,0401,,,\n,AR,ZAE,Zarate,Zarate,B,UR,1-------,0401,,,\n";
+        await ImportAsync(services, Header + Before, "2026-1");
+
+        var batch = await ImportAsync(services, Header + After, "2026-2");
+
+        batch.Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applied.Id && b.AddedCount == 2 && b.ChangedCount == 2 && b.AppliedCount == 4);
+        await using var context = Fixture.CreateContext();
+        var store = new TradeLocationReadStore(context);
+        var filter = new TradeLocationFilter(Today) { CountryCode = "AR" };
+        var all = await store.SearchAsync(filter, new StoreSlice<PlacePosition>(null, 10), CancellationToken.None);
+        all.Items.Select(p => (p.TradeLocation!.UnLocode, p.TradeLocation.UneceStatus)).Should().Equal(("ARCMP", "QQ"), ("ARROS", "RR"), ("ARSNS", null), ("ARZAE", "UR"));
+        all.Items.Should().OnlyContain(p => !p.TradeLocation!.UsableInTradeDocuments);
+        (await store.SearchAsync(filter with { IsUsable = false }, new StoreSlice<PlacePosition>(null, 10), CancellationToken.None)).Items.Should().HaveCount(4, "el filtro en SQL dice lo mismo, también sin estado");
+        (await store.SearchAsync(filter with { IsUsable = true }, new StoreSlice<PlacePosition>(null, 10), CancellationToken.None)).Items.Should().BeEmpty();
+        (await store.SearchAsync(filter with { UneceStatus = UneceStatus.Rr }, new StoreSlice<PlacePosition>(null, 10), CancellationToken.None)).Items.Should().ContainSingle();
+
+        var key = all.Items.Single(p => p.TradeLocation!.UnLocode == "ARSNS").Node.Self.Id.ToString();
+        var payloads = await context.OutboxMessages.IgnoreQueryFilters().AsNoTracking().Where(m => m.Key == key).OrderBy(m => m.Position).Select(m => m.Payload).ToListAsync();
+        payloads[^1].Should().Contain("\"uneceStatus\":null").And.Contain("\"usableInTradeDocuments\":false");
     }
 
     [Fact]

@@ -48,14 +48,17 @@
 # 2027-01-01: suben Infrastructure.Test a 137 y Presentation.IntegrationTest a 792 por los flujos del outbox (G-810), con el total medido con Docker.
 # 2027-01-01: D-117, D-119 y D-120 juntas, más la prueba de que las reglas de D-119 y D-120 conviven; el total de las cinco medido con todo junto.
 # 2027-01-01: Infrastructure.IntegrationTest sube a 155 por empezar de cero con un Kafka real (G-735), con el total medido con Docker.
+# 2027-01-01: Infrastructure.IntegrationTest sube a 157 por la fecha del lugar de una sede (D-122), con el total medido con Docker.
+# 2027-01-01: suben cuatro por los estados UNECE que faltaban (D-123), con el total medido con Docker.
+# 2027-01-01: Infrastructure.IntegrationTest sube a 163 por la sede que se guarda cuando su lugar ya no existe (D-122), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 625
-Mdm.Application.Test 463
+Mdm.Domain.Test 629
+Mdm.Application.Test 464
 Mdm.Infrastructure.Test 137
-Mdm.Infrastructure.IntegrationTest 155
-Mdm.Presentation.IntegrationTest 883
+Mdm.Infrastructure.IntegrationTest 164
+Mdm.Presentation.IntegrationTest 884

@@ -51,7 +51,7 @@ export function PortStatusTag({ status, size = 'compact' }: { readonly status: P
 }
 
 export function UneceStatusText({ status }: { readonly status: UneceStatus | null }) {
-  if (status === null) return <span>—</span>;
+  if (status === null) return <span>{T.uneceStatusNone}</span>;
   return (
     <span>
       <span translate="no" className="tabular-nums">{status}</span>
