@@ -24,6 +24,8 @@ app.UseMdmTransportHardening();
 app.UseAuthentication();
 // D-033: el tenant del portador debe operar en la suite (activo o en prueba, con MDM contratado) según la proyección de SSM.
 app.UseTenantProjectionGuard();
+// D-127: y sus datos no se pueden estar borrando.
+app.UseMiddleware<TenantErasureGuard>();
 // Después de autenticar: el cupo es por sujeto y tenant del portador (MDM-SEC-07).
 app.UseRateLimiter();
 app.UseAuthorization();
