@@ -4,7 +4,7 @@ namespace Mdm.Domain.PartyRelationships;
 
 /// <summary>
 /// Relación con vigencia entre dos socios del tenant (R-01 a R-04 de API-MDM-002, D-114). Es su propia raíz: empezarla o terminarla no cambia la
-/// versión de ninguno de los dos.
+/// versión de ninguno de los dos. Anulada antes de empezar, su «hasta» es el día anterior a su «desde»: no ocupa ningún día (D-141).
 /// </summary>
 public sealed class PartyRelationship : AggregateRoot<PartyRelationship, PartyRelationshipProps>
 {
@@ -95,12 +95,18 @@ public sealed class PartyRelationship : AggregateRoot<PartyRelationship, PartyRe
         return KindRule.Check(terms.KindCode) ?? ValidityPeriod.Create(terms.Validity).FirstErrorCode();
     }
 
-    /// <summary>La termina en esa fecha. Es terminal: para retomarla se empieza otra.</summary>
-    public Result End(DateOnly validTo, ActorId updatedBy)
+    /// <summary>400: no termina antes de empezar. La que aún no empezó admite además el día anterior a su «desde», que la anula.</summary>
+    public string? CheckEndDate(DateOnly? validTo, DateOnly today) =>
+        validTo < Terms.Validity.From && !(Terms.Validity.From > today && validTo == Terms.Validity.From.AddDays(-1))
+            ? PartyErrors.Validation.ValidToBeforeValidFrom
+            : null;
+
+    /// <summary>La termina en esa fecha; sin ella, hoy o, si aún no empezó, la anula. Es terminal: para retomarla se empieza otra.</summary>
+    public Result End(DateOnly? validTo, DateOnly today, ActorId updatedBy)
     {
-        var validity = Terms.Validity with { To = validTo };
+        var validity = Terms.Validity with { To = validTo ?? DefaultEnd(today) };
         var error = updatedBy.FirstErrorCode()
-            ?? ValidityPeriod.Create(validity).FirstErrorCode()
+            ?? CheckEndDate(validTo, today)
             ?? (CanTransitionTo(Status, RelationshipStatus.Ended) ? null : PartyRelationshipErrors.AlreadyEnded);
         if (error is not null)
         {
@@ -113,6 +119,8 @@ public sealed class PartyRelationship : AggregateRoot<PartyRelationship, PartyRe
         TrackingState.MarkAsDirty();
         return Result.Success();
     }
+
+    private DateOnly DefaultEnd(DateOnly today) => Terms.Validity.From > today ? Terms.Validity.From.AddDays(-1) : today;
 
     public override void AddValidators()
     {

@@ -38,11 +38,60 @@ public sealed class PartyRelationshipTest
         var relationship = Start(Facts()).Value;
         (relationship.Status, relationship.Version).Should().Be((RelationshipStatus.Active, 1L));
 
-        relationship.End(Today.AddDays(-1), Ana).Error.Should().Be(PartyErrors.Validation.ValidToBeforeValidFrom);
-        relationship.End(Today, Ana).IsSuccess.Should().BeTrue();
-        relationship.End(Today, Ana).Error.Should().Be(PartyRelationshipErrors.AlreadyEnded);
+        relationship.End(Today.AddDays(-1), Today, Ana).Error.Should().Be(PartyErrors.Validation.ValidToBeforeValidFrom);
+        relationship.End(Today, Today, Ana).IsSuccess.Should().BeTrue();
+        relationship.End(Today, Today, Ana).Error.Should().Be(PartyRelationshipErrors.AlreadyEnded);
 
         (relationship.Status, relationship.Terms.Validity.To, relationship.Version).Should().Be((RelationshipStatus.Ended, Today, 2L));
+    }
+
+    private static PartyRelationship Starting(DateOnly from) => PartyRelationship.Load(
+        new PartyRelationshipSnapshot(Guid.NewGuid(), new RelationshipTerms(Guid.NewGuid(), Guid.NewGuid(), "PARENT_OF", new Validity(from, null)), RelationshipStatus.Active)
+        {
+            Audit = AuditValueObject.Create("ana").GetValue(),
+            Version = 1,
+        });
+
+    /// <summary>D-141: anularla la deja terminada el día anterior a su «desde», se diga esa fecha o ninguna.</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(30, true)]
+    [InlineData(30, false)]
+    public void Una_que_no_empezo_se_anula_y_es_definitivo(int startsIn, bool saysWhen)
+    {
+        var from = Today.AddDays(startsIn);
+        var relationship = Starting(from);
+
+        relationship.End(saysWhen ? from.AddDays(-1) : null, Today, Ana).IsSuccess.Should().BeTrue();
+
+        (relationship.Status, relationship.Terms.Validity, relationship.Version).Should().Be((RelationshipStatus.Ended, new Validity(from, from.AddDays(-1)), 2L));
+        relationship.End(null, Today, Ana).Error.Should().Be(PartyRelationshipErrors.AlreadyEnded);
+    }
+
+    [Theory]
+    [InlineData(0, -1)]
+    [InlineData(-10, -11)]
+    [InlineData(30, 28)]
+    [InlineData(30, 0)]
+    public void Una_que_ya_empezo_no_se_anula_y_la_que_no_solo_el_dia_anterior_a_su_inicio(int startsIn, int endsIn)
+    {
+        var relationship = Starting(Today.AddDays(startsIn));
+
+        relationship.End(Today.AddDays(endsIn), Today, Ana).Error.Should().Be(PartyErrors.Validation.ValidToBeforeValidFrom);
+
+        (relationship.Status, relationship.Version).Should().Be((RelationshipStatus.Active, 1L));
+    }
+
+    [Fact]
+    public void Terminar_sin_fecha_una_que_ya_empezo_es_hoy()
+    {
+        foreach (var from in new[] { Today, Today.AddDays(-10) })
+        {
+            var relationship = Starting(from);
+            relationship.End(null, Today, Ana).IsSuccess.Should().BeTrue();
+            relationship.Terms.Validity.To.Should().Be(Today);
+        }
     }
 
     [Fact]

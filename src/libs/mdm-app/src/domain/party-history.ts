@@ -1,5 +1,6 @@
 import type { ExternalReference, Party, PartyRelationship } from '@mdm/contracts';
 import { isExpired } from './party-policy.ts';
+import { isAnnulled } from './relationship-state.ts';
 
 /**
  * Historial derivado de la ficha (UX-MDM-001 §5.4; SU-MDM-11, G-565): no hay endpoint de historial, así que solo se
@@ -18,6 +19,7 @@ export type HistoryEvent =
   | { readonly kind: 'roleTerminated'; readonly at: HistoryMoment; readonly roleTypeCode: string }
   | { readonly kind: 'establishmentClosed'; readonly at: HistoryMoment; readonly code: string; readonly actor: string | null }
   | { readonly kind: 'relationshipEnded'; readonly at: HistoryMoment; readonly relationship: PartyRelationship }
+  | { readonly kind: 'relationshipAnnulled'; readonly at: HistoryMoment; readonly relationship: PartyRelationship; readonly actor: string | null }
   | { readonly kind: 'referenceUnlinked'; readonly at: HistoryMoment; readonly reference: ExternalReference; readonly actor: string | null };
 
 const instant = (value: string): HistoryMoment => ({ kind: 'instant', value });
@@ -47,12 +49,17 @@ function partEvents(party: Party, today: string): HistoryEvent[] {
   ];
 }
 
-/** Lo de las relaciones y referencias: una terminada vale lo que su «hasta»; una desvinculada no cambia después (terminal). */
+/** Una terminada vale lo que su «hasta»; una anulada no llegó a empezar y cuenta cuándo se anuló, que es su último cambio (terminal). */
+function relationshipEvents(relationship: PartyRelationship): HistoryEvent[] {
+  if (relationship.status !== 'Ended' || relationship.validTo === null) return [];
+  if (!isAnnulled(relationship)) return [{ kind: 'relationshipEnded', at: date(relationship.validTo), relationship }];
+  return relationship.updatedAt === null ? [] : [{ kind: 'relationshipAnnulled', at: instant(relationship.updatedAt), relationship, actor: relationship.updatedBy }];
+}
+
+/** Lo de las relaciones y referencias; una desvinculada no cambia después (terminal). */
 function linkEvents(relationships: readonly PartyRelationship[], references: readonly ExternalReference[]): HistoryEvent[] {
   return [
-    ...relationships.flatMap((relationship): HistoryEvent[] =>
-      relationship.status === 'Ended' && relationship.validTo !== null ? [{ kind: 'relationshipEnded', at: date(relationship.validTo), relationship }] : [],
-    ),
+    ...relationships.flatMap(relationshipEvents),
     ...references.flatMap((reference): HistoryEvent[] =>
       reference.syncStatus === 'Unlinked' && reference.updatedAt !== null
         ? [{ kind: 'referenceUnlinked', at: instant(reference.updatedAt), reference, actor: reference.updatedBy }]

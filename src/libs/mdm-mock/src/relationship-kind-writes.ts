@@ -11,13 +11,13 @@ import {
 import { found, type MockContext } from './context.ts';
 import { badRequest, conflict, invalid, preconditionFailed, unprocessable } from './errors.ts';
 import type { PartyRecord, RelationshipKindRecord, RelationshipRecord } from './store.ts';
-import { isRelationshipCurrent, isRoleCurrent } from './views.ts';
+import { isRelationshipLive, isRoleCurrent } from './views.ts';
 
 /*
  * Regla de roles de los tipos de relación (API-MDM-002 0.21.0 §3.9.1, D-971), con el mismo criterio que mdm-api
  * (`RelationshipKind.ReplaceRoleRules` y `RelationshipKindImpactReadStore`). C-24 sustituye los roles admitidos de cada
  * extremo; orden §2.2: `400` → `404` → `412` → `422` (código desconocido, extremo que exige regla) → `409` (tipo de rol
- * desactivado que se añade, relaciones vigentes que dependen de un rol que se quita). C-25 lista esos extremos por
+ * desactivado que se añade, relaciones vigentes o por empezar que dependen de un rol que se quita). C-25 lista esos extremos por
  * cursor con clave `(código de la organización, relación, extremo)`.
  */
 
@@ -64,30 +64,31 @@ function changeOf(end: RelationshipEnd, current: readonly string[], proposed: re
   return { end, removed: current.filter((code) => !kept.includes(code)), kept };
 }
 
-function holdsAny(party: PartyRecord | undefined, codes: readonly string[], today: string): readonly string[] {
+function holdsAny(party: PartyRecord | undefined, codes: readonly string[], day: string): readonly string[] {
   if (party === undefined) return [];
-  return [...new Set(party.roles.filter((role) => codes.includes(role.roleTypeCode) && isRoleCurrent(role, today)).map((role) => role.roleTypeCode))].toSorted();
+  return [...new Set(party.roles.filter((role) => codes.includes(role.roleTypeCode) && isRoleCurrent(role, day)).map((role) => role.roleTypeCode))].toSorted();
 }
 
-/** El extremo de una relación, si depende de un rol que sale: lo tiene y no tiene ninguno de los que quedan. */
+/** El extremo de una relación, si depende de un rol que sale: lo tiene y no tiene ninguno de los que quedan, hoy o el día en que empieza. */
 function affectedEnd(context: MockContext, relationship: RelationshipRecord, change: EndChange): Row | null {
   if (change.removed.length === 0 || change.kept.length === 0) return null;
   const today = context.clock.today();
+  const day = relationship.validFrom > today ? relationship.validFrom : today;
   const partyId = change.end === 'from' ? relationship.fromPartyId : relationship.toPartyId;
   const party = context.store.parties.get(partyId);
-  const held = holdsAny(party, change.removed, today);
-  if (party === undefined || held.length === 0 || holdsAny(party, change.kept, today).length > 0) return null;
+  const held = holdsAny(party, change.removed, day);
+  if (party === undefined || held.length === 0 || holdsAny(party, change.kept, day).length > 0) return null;
   return {
     key: [party.code, relationship.id, change.end],
-    item: { relationshipId: relationship.id, end: change.end, partyId, code: party.code, legalName: party.legalName, roleTypeCodes: held },
+    item: { relationshipId: relationship.id, end: change.end, partyId, code: party.code, legalName: party.legalName, validFrom: relationship.validFrom, roleTypeCodes: held },
   };
 }
 
-/** Extremos de relaciones vigentes hoy que dependen de un rol que sale. */
+/** Extremos de relaciones vigentes hoy o por empezar que dependen de un rol que sale. */
 function affectedRows(context: MockContext, code: string, changes: readonly EndChange[]): readonly Row[] {
   const today = context.clock.today();
   return [...context.store.relationships.values()]
-    .filter((relationship) => relationship.kindCode === code && isRelationshipCurrent(relationship, today))
+    .filter((relationship) => relationship.kindCode === code && isRelationshipLive(relationship, today))
     .flatMap((relationship) => changes.map((change) => affectedEnd(context, relationship, change)).filter((row): row is Row => row !== null))
     .toSorted((a, b) => compare(a.key, b.key));
 }
@@ -99,9 +100,9 @@ function compare(a: Key, b: Key): number {
   return 0;
 }
 
-function currentRelationships(context: MockContext, code: string): number {
+function liveRelationships(context: MockContext, code: string): number {
   const today = context.clock.today();
-  return [...context.store.relationships.values()].filter((relationship) => relationship.kindCode === code && isRelationshipCurrent(relationship, today)).length;
+  return [...context.store.relationships.values()].filter((relationship) => relationship.kindCode === code && isRelationshipLive(relationship, today)).length;
 }
 
 /** C-24: sustituye los roles admitidos de los dos extremos. Se admite también sobre un tipo desactivado. */
@@ -157,7 +158,7 @@ export function getRelationshipKindImpact(context: MockContext, code: string, qu
   const hasMore = rest.length > page.length;
   return {
     kindCode: kind.code,
-    relationshipCount: currentRelationships(context, code),
+    relationshipCount: liveRelationships(context, code),
     affectedCount: rows.length,
     affectedRelationshipCount: new Set(rows.map((row) => row.item.relationshipId)).size,
     // El simulador tiene un solo tenant.

@@ -192,6 +192,7 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         var later = await UnidadesYRelacionesTest.SeedAsync(Fixture, _tenant, "C" + Unique);
         var other = await UnidadesYRelacionesTest.SeedAsync(Fixture, _other, "D" + Unique);
         await UnidadesYRelacionesTest.RelateAsync(Fixture, _tenant, (old.Company, kept.Company));
+        await UnidadesYRelacionesTest.AnnulledAsync(Fixture, _tenant, (old.Company, kept.Company));
         await UnidadesYRelacionesTest.RelateAsync(Fixture, _tenant, (kept.Company, later.Company));
         await using var context = Fixture.CreateContext(_tenant);
         await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, p => p.Id == old.Company ? Before : After), Ct);

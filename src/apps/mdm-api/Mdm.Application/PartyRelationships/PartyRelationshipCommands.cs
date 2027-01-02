@@ -25,7 +25,7 @@ public sealed record StartPartyRelationshipCommand(Guid? FromPartyId, Guid? ToPa
         new(FromPartyId ?? Guid.Empty, ToPartyId ?? Guid.Empty, (KindCode ?? string.Empty).Trim(), new Validity(ValidFrom ?? today, ValidTo));
 }
 
-/// <summary>R-04. Sin fecha, hoy.</summary>
+/// <summary>R-04. Sin fecha, hoy; una que aún no empezó queda anulada.</summary>
 public sealed record EndPartyRelationshipCommand(Guid RelationshipId, long ExpectedVersion, DateOnly? ValidTo, string? Reason) : ICommand<PartyRelationshipWritten>;
 
 internal sealed class StartPartyRelationshipCommandValidator : AbstractValidator<StartPartyRelationshipCommand>
@@ -87,7 +87,7 @@ internal sealed class PartyRelationshipWriter(
         }
     }
 
-    /// <summary>Existe (404), la fecha no es anterior a su inicio (400), la versión coincide (412) y sigue activa (409).</summary>
+    /// <summary>Existe (404), la fecha no es anterior a su inicio, salvo para anularla (400), la versión coincide (412) y sigue activa (409).</summary>
     public async Task<Result<PartyRelationshipWritten>> EndAsync(EndPartyRelationshipCommand command, CancellationToken ct)
     {
         var actor = audit.Actor();
@@ -102,10 +102,10 @@ internal sealed class PartyRelationshipWriter(
             return Fail(Result.Failure(PartyRelationshipErrors.NotFound));
         }
 
-        var validTo = command.ValidTo ?? clock.Today;
-        var error = ValidityPeriod.Create(relationship.Terms.Validity with { To = validTo }).FirstErrorCode()
+        var today = clock.Today;
+        var error = relationship.CheckEndDate(command.ValidTo, today)
             ?? (relationship.Version == command.ExpectedVersion ? null : ApplicationErrors.VersionMismatch);
-        var ended = error is null ? relationship.End(validTo, actor.Value) : Result.Failure(error);
+        var ended = error is null ? relationship.End(command.ValidTo, today, actor.Value) : Result.Failure(error);
         if (ended.IsFailure)
         {
             return Fail(ended);

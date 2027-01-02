@@ -1,9 +1,10 @@
-import { hasProblemCode, type PartyRoleType, type RelationshipEnd, type RelationshipKind, type RelationshipKindImpact } from '@mdm/contracts';
+import { hasProblemCode, type PartyRoleType, type RelationshipEnd, type RelationshipKind, type RelationshipKindImpact, type RelationshipKindImpactItem } from '@mdm/contracts';
 import { Checkbox, ErrorSummary, InlineNotice, useSnackbar } from '@suite/ui';
 import { useId, useRef, useState } from 'react';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { attemptWrite } from '../../../application/party-writes.ts';
 import { useLoadedRelationshipKind, type RelationshipKindCache } from '../../../application/relationship-kind-writes.ts';
+import { useToday } from '../../../application/tenant-region.ts';
 import {
   draftFromKind,
   isRoleRuleDraftDirty,
@@ -44,8 +45,15 @@ export function rolesText(codes: readonly string[], catalog: readonly PartyRoleT
     .join(', ');
 }
 
+/** Una línea por extremo; la relación que aún no empieza dice cuándo. */
+function blockedLine(item: RelationshipKindImpactItem, { end, roles, today }: { readonly end: string; readonly roles: string; readonly today: string }): string {
+  const line = T.blockedItem(item.legalName, end, roles);
+  return item.validFrom !== null && item.validFrom > today ? `${line}${T.blockedUpcoming(item.validFrom)}` : line;
+}
+
 function BlockedNotice({ impact, catalog, kind }: { readonly impact: RelationshipKindImpact; readonly catalog: readonly PartyRoleType[]; readonly kind: RelationshipKind }) {
   const labels = { from: `${T.ends.from}, ${kind.fromLabel.toLowerCase()}`, to: `${T.ends.to}, ${kind.toLabel.toLowerCase()}` };
+  const today = useToday();
   const others = impact.otherTenantsRelationshipCount ?? 0;
   return (
     <InlineNotice severity="error" announce title={T.blockedTitle(impact.affectedRelationshipCount ?? impact.affectedCount)}>
@@ -53,7 +61,7 @@ function BlockedNotice({ impact, catalog, kind }: { readonly impact: Relationshi
       {impact.items.length > 0 && (
         <ul className="mt-2 list-disc ps-6">
           {impact.items.map((item) => (
-            <li key={`${item.relationshipId}-${item.end}`}>{T.blockedItem(item.legalName, labels[item.end], rolesText(item.roleTypeCodes, catalog))}</li>
+            <li key={`${item.relationshipId}-${item.end}`}>{blockedLine(item, { end: labels[item.end], roles: rolesText(item.roleTypeCodes, catalog), today })}</li>
           ))}
         </ul>
       )}
@@ -73,7 +81,7 @@ interface Props {
 
 /**
  * Edición de los roles admitidos por extremo de un tipo de relación (P-MDM-07, C-24, API-MDM-002 0.21.0 §3.9.1). Si el
- * cambio quita un rol, antes de guardar contrasta las relaciones vigentes (C-25): si alguna depende de él, lo explica con
+ * cambio quita un rol, antes de guardar contrasta las relaciones vigentes y las que aún no empiezan (C-25): si alguna depende de él, lo explica con
  * la lista y no guarda (el servidor respondería `409` `relationship_kind.role_in_use`). `412` con «Recargar y revisar».
  */
 export function RoleRulesDialog({ kind, catalog, cache, onClose }: Props) {

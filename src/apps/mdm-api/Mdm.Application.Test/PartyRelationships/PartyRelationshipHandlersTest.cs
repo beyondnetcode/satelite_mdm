@@ -90,6 +90,24 @@ public sealed class PartyRelationshipHandlersTest : HandlerFixture
         Appended.Should().ContainSingle().Which.Reason.Should().Be("Motivo");
     }
 
+    /// <summary>D-141: el orden de los fallos no cambia, y anular deja el mismo asiento que terminar.</summary>
+    [Fact]
+    public async Task Terminar_sin_fecha_una_que_no_empezo_la_anula_con_su_version_y_su_asiento()
+    {
+        var from = Today.AddDays(10);
+        var relationship = PartyRelationship.Start(new RelationshipTerms(From, To, "AGENT_OF", new Validity(from, null)), _facts, ActorId.Create("x")).Value;
+        _relationships.Setup(r => r.GetAsync(relationship.RelationshipId, It.IsAny<CancellationToken>())).ReturnsAsync(relationship);
+
+        (await EndAsync(relationship.RelationshipId, 9, Today)).Error.Should().Be(PartyErrors.Validation.ValidToBeforeValidFrom);
+        (await EndAsync(relationship.RelationshipId, 9)).Error.Should().Be(ApplicationErrors.VersionMismatch);
+        Appended.Should().BeEmpty();
+        (await EndAsync(relationship.RelationshipId, 1)).Value.Version.Should().Be(2);
+
+        relationship.Terms.Validity.Should().Be(new Validity(from, from.AddDays(-1)));
+        Appended.Should().ContainSingle().Which.Should().Be(new AuditEntry(AuditActions.PartyRelationshipEnded, relationship.RelationshipId, null, ActorName, "Motivo"));
+        (await EndAsync(relationship.RelationshipId, 2)).Error.Should().Be(PartyRelationshipErrors.AlreadyEnded);
+    }
+
     [Fact]
     public async Task La_lista_pide_un_filtro_y_no_mezcla_las_dos_paginaciones()
     {

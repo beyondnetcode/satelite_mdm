@@ -746,8 +746,8 @@ const ES_ENTRIES = {
     hint: 'Reactívalo en «Tipos de rol» o elige otro.',
   },
   'relationship_kind.role_in_use': {
-    message: 'Hay relaciones vigentes que dependen de un rol que quitas: sus socios de negocio dejarían de cumplir la regla.',
-    hint: 'Revisa la lista de relaciones afectadas: asigna a esos socios de negocio otro rol admitido o termina las relaciones antes de quitarlo.',
+    message: 'Hay relaciones vigentes o por empezar que dependen de un rol que quitas: sus socios de negocio dejarían de cumplir la regla.',
+    hint: 'Revisa la lista de relaciones afectadas: asigna a esos socios de negocio otro rol admitido, o termina o anula las relaciones antes de quitarlo.',
   },
   'identifier_scheme.already_active': {
     message: 'Este tipo de documento ya estaba activo. Otra persona lo cambió hace poco.',

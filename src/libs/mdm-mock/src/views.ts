@@ -23,6 +23,11 @@ export function isRelationshipCurrent(relationship: RelationshipRecord, today: s
   return relationship.status === 'Active' && isWithin(relationship.validFrom, relationship.validTo, today);
 }
 
+/** Activa y sin vencer: vigente hoy o por empezar. */
+export function isRelationshipLive(relationship: RelationshipRecord, today: string): boolean {
+  return relationship.status === 'Active' && (relationship.validTo === null || relationship.validTo >= today);
+}
+
 export function toIdentifier(identifier: IdentifierRecord, today: string): PartyIdentifier {
   return { ...identifier, isCurrent: isIdentifierCurrent(identifier, today) };
 }

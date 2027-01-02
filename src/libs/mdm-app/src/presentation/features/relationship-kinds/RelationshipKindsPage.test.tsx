@@ -1,4 +1,5 @@
 import type { MdmGateway } from '@mdm/contracts';
+import { MdmMockStore } from '@mdm/mock';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
@@ -111,7 +112,7 @@ describe('P-MDM-07 Tipos de relación: editar roles (C-24, C-25)', () => {
     await user.click(within(endOf(dialog, /Origen: Agente/)).getByRole('checkbox', { name: /Agente marítimo/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
-    expect(await within(dialog).findByText(/relaci(ón|ones) vigentes? dependen? de/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/relaci(ón|ones) vigentes? o por empezar dependen? de/)).toBeInTheDocument();
     expect(within(dialog).getAllByText(/AGENCIA MARÍTIMA DEL SUR S\.A\.C\. \(Origen, agente\), con Agente marítimo/).length).toBeGreaterThan(0);
     expect(within(dialog).queryByText(/otras? empresas? de la suite/)).not.toBeInTheDocument();
     expect(changeRelationshipKindRoleRules).not.toHaveBeenCalled();
@@ -127,6 +128,7 @@ describe('P-MDM-07 Tipos de relación: editar roles (C-24, C-25)', () => {
       partyId: `0196f000-0000-7000-8000-00000000001${String(index)}`,
       code: name,
       legalName: `Propia ${name}`,
+      validFrom: null,
       roleTypeCodes: ['SHIPPING_AGENT'],
     }));
     const getRelationshipKindImpact = vi.fn<MdmGateway['getRelationshipKindImpact']>().mockResolvedValue({
@@ -144,10 +146,26 @@ describe('P-MDM-07 Tipos de relación: editar roles (C-24, C-25)', () => {
     await user.click(within(endOf(dialog, /Origen: Agente/)).getByRole('checkbox', { name: /Agente marítimo/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
-    expect(await within(dialog).findByText(`${String(total)} relaciones vigentes dependen de los roles que quitas.`)).toBeInTheDocument();
+    expect(await within(dialog).findByText(`${String(total)} relaciones vigentes o por empezar dependen de los roles que quitas.`)).toBeInTheDocument();
     expect(within(dialog).getByText(text)).toBeInTheDocument();
     expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual(own.map(({ legalName }) => expect.stringContaining(legalName) as string));
     expect(within(dialog).queryByText(/Hay más en tu empresa/)).not.toBeInTheDocument();
+  });
+
+  it('una relación que aún no empieza también bloquea, y la línea dice cuándo empieza (D-141)', async () => {
+    const store = new MdmMockStore();
+    const agent = [...store.relationships.values()].find((item) => item.kindCode === 'AGENT_OF' && item.status === 'Active');
+    if (agent === undefined) throw new Error('Semilla inesperada');
+    for (const [id, item] of store.relationships) if (item.kindCode === 'AGENT_OF' && item !== agent) store.relationships.delete(id);
+    Object.assign(agent, { validFrom: '2099-01-15', validTo: null });
+    const { user } = await openCatalog({ store });
+    const dialog = await openEditor(user, 'Agente de');
+    await user.click(within(endOf(dialog, /Origen: Agente/)).getByRole('checkbox', { name: /Agente marítimo/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+
+    expect(await within(dialog).findByText('1 relación vigente o por empezar depende de un rol que quitas.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('listitem')).toHaveTextContent(/; empieza el 15\/01\/2099$/);
+    expect(store.relationshipKinds.get('AGENT_OF')?.version).toBe(1);
   });
 
   it('un 412 ofrece recargar y conserva el borrador', async () => {

@@ -140,6 +140,7 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
         }
 
         await UnidadesYRelacionesTest.RelateAsync(Fixture, _tenant, (company, sister));
+        await UnidadesYRelacionesTest.AnnulledAsync(Fixture, _tenant, (company, sister));
         var (keptService, keptCustomer) = (await ServiceAsync("NUEVO", company), await PartyAsync("N", company));
         await AgeAsync(keptService, keptCustomer);
         var whole = await WholeAsync();

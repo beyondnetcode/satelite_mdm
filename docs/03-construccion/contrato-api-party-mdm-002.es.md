@@ -12,7 +12,7 @@
 > **Decisiones que lo enmarcan:** [D-043](../../DECISIONS.md#decisiones-locales) (MDM centrado en Party), [D-044](../../DECISIONS.md#decisiones-locales) (interfaz web contra un mock de este contrato) y [D-046](../../DECISIONS.md#decisiones-locales) (mantenimiento del catálogo de tipos de rol)
 > **Diseño de dominio:** [DOM-MDM-002](../02-diseno/modelo-dominio-organizacion-erp-mdm-002.es.md)
 > **Documento máquina:** [OpenAPI 3.1](./openapi-party-mdm-002.yaml), fuente del mock `mdm-mock` del frontend
-> **Versión vigente del contrato:** 0.40.0, en el [OpenAPI de diseño](../02-diseno/openapi-party-mdm-002.yaml): añade el rol por empresa, la clasificación, el propósito de la dirección y la naturaleza del rol ([D-074](../../DECISIONS.md#decisiones-locales)). La 0.34.0 hace neutral la dirección ([D-075](../../DECISIONS.md#decisiones-locales)). La 0.35.0 deja que una sede use una ubicación registrada ([D-076](../../DECISIONS.md#decisiones-locales)); la 0.36.0 añade la empresa del tenant ([D-080](../../DECISIONS.md#decisiones-locales)) y la 0.37.0, la lectura de los tenants de la suite ([D-082](../../DECISIONS.md#decisiones-locales)). La 0.37.1 declara `party.location_not_supported` y hace opcional `replacesCurrent` ([D-094](../../DECISIONS.md#decisiones-locales)). La 0.39.0 abre tres lecturas a quien ve servicios ([D-133](../../DECISIONS.md#decisiones-locales)) y cuenta las relaciones de otros tenants en C-25 ([D-134](../../DECISIONS.md#decisiones-locales)). La 0.40.0 reserva seis acciones a quien aprueba (§8, [D-140](../../DECISIONS.md#decisiones-locales)). `mdm-api` implementa 78 de sus operaciones ([G-741](../../GAPS.md)). Este texto y su copia del OpenAPI van por detrás ([G-711](../../GAPS-backlog.md))
+> **Versión vigente del contrato:** 0.41.0, en el [OpenAPI de diseño](../02-diseno/openapi-party-mdm-002.yaml): añade el rol por empresa, la clasificación, el propósito de la dirección y la naturaleza del rol ([D-074](../../DECISIONS.md#decisiones-locales)). La 0.34.0 hace neutral la dirección ([D-075](../../DECISIONS.md#decisiones-locales)). La 0.35.0 deja que una sede use una ubicación registrada ([D-076](../../DECISIONS.md#decisiones-locales)); la 0.36.0 añade la empresa del tenant ([D-080](../../DECISIONS.md#decisiones-locales)) y la 0.37.0, la lectura de los tenants de la suite ([D-082](../../DECISIONS.md#decisiones-locales)). La 0.37.1 declara `party.location_not_supported` y hace opcional `replacesCurrent` ([D-094](../../DECISIONS.md#decisiones-locales)). La 0.39.0 abre tres lecturas a quien ve servicios ([D-133](../../DECISIONS.md#decisiones-locales)) y cuenta las relaciones de otros tenants en C-25 ([D-134](../../DECISIONS.md#decisiones-locales)). La 0.40.0 reserva seis acciones a quien aprueba (§8, [D-140](../../DECISIONS.md#decisiones-locales)). La 0.41.0 anula las relaciones que aún no empiezan y las cuenta en los roles en uso ([D-141](../../DECISIONS.md#decisiones-locales)). `mdm-api` implementa 78 de sus operaciones ([G-741](../../GAPS.md)). Este texto y su copia del OpenAPI van por detrás ([G-711](../../GAPS-backlog.md))
 > **Estado:** Borrador. El backend de Party **no se escribe** hasta que el satélite vincule la versión del estándar que publique ADR-0264 y ADR-0265 ([G-552](../../GAPS.md), [G-554](../../GAPS.md)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
@@ -134,7 +134,7 @@ Un identificador **no se edita ni se borra**: se corrige venciéndolo y añadien
 | R-01 | `GET /party-relationships` | Lista; filtros `partyId` (en cualquier extremo), `fromPartyId`, `toPartyId`, `kindCode`, `currentOnly` | — | `200` | `400` |
 | R-02 | `POST /party-relationships` | Inicia una relación | No | `201` | `400`, `409`, `422` |
 | R-03 | `GET /party-relationships/{relationshipId}` | Una relación | — | `200` + `ETag`; `304` | `404` |
-| R-04 | `POST /party-relationships/{relationshipId}/end` | Termina con `validTo` (por defecto, hoy) | Relación | `204` | `400`, `404`, `409`, `412`, `428` |
+| R-04 | `POST /party-relationships/{relationshipId}/end` | Termina con `validTo` (por defecto, hoy); la que aún no empezó se anula con `validFrom` − 1 | Relación | `204` | `400`, `404`, `409`, `412`, `428` |
 | X-01 | `GET /external-references` | Lista; filtros `mdmObjectType` + `mdmObjectId`, `partyId`, `systemCode`, `systemInstance`, `externalObjectType`, `externalKey`, `syncStatus` | — | `200` | `400` |
 | X-02 | `POST /external-references` | Vincula un objeto de MDM con su clave externa | No | `201` | `400`, `409`, `422` |
 | X-03 | `GET /external-references/{externalReferenceId}` | Una referencia | — | `200` + `ETag`; `304` | `404` |
@@ -298,7 +298,7 @@ La ficha incluye establecimientos porque una Party tiene pocos ([DOM-MDM-002 §8
 | P-18 | `{ "code", "kindCode", "name", "taxEstablishmentCode", "isPrincipal", "address" }` | `code` como el de la Party, único dentro de ella y no reutilizable (`INV-PTY-08`); `name` 1 a 200; `taxEstablishmentCode` cuatro dígitos (supuesto, [G-576](../../GAPS.md)); `address` con `line1` y `countryCode` obligatorios, mismas longitudes que la dirección de [DOM-MDM-001](../02-diseno/modelo-dominio-cliente-mdm-001.es.md) |
 | P-19 | Igual que P-18 sin `code` | `code` es inmutable |
 | R-02 | `{ "fromPartyId", "toPartyId", "kindCode", "validFrom", "validTo" }` | El sentido lo fija el tipo: `PARENT_OF` va de la matriz a la filial |
-| R-04 | `{ "validTo", "reason" }` | Como P-15 |
+| R-04 | `{ "validTo", "reason" }` | Como P-15; en una que aún no empezó, omitido es `validFrom` − 1 y la anula |
 | X-02 | `{ "systemCode", "systemInstance", "externalObjectType", "externalKey", "mdmObjectType", "mdmObjectId" }` | `mdmObjectType` ∈ {`PARTY`, `ESTABLISHMENT`}; la respuesta añade `partyId` (el dueño del establecimiento) y nace con `syncStatus` `Linked` |
 
 ### 5.4 Tipo de rol (C-02, C-05 a C-08)
@@ -360,7 +360,7 @@ Formato `<recurso>.<regla>` o `<recurso>.<subrecurso>.<regla>`, segmentos en `sn
 | `party_relationship.party_not_found` | `422` | Referencia por id | Una de las Parties del cuerpo no existe |
 | `party_relationship.party_not_active` | `409` | `INV-PTY-11` | Una de las Parties está archivada o fusionada |
 | `party_relationship.overlap` | `409` | `INV-PTY-12` | Ya hay una relación del mismo tipo y sentido con vigencia solapada |
-| `party_relationship.already_ended` | `409` | Ciclo | Terminar una relación ya terminada |
+| `party_relationship.already_ended` | `409` | Ciclo | Terminar una relación ya terminada o anulada |
 | `external_reference.target_not_found` | `422` | Referencia por id | El objeto de MDM no existe |
 | `external_reference.target_not_active` | `409` | `INV-PTY-11`, `INV-PTY-10` | Party archivada o fusionada, o establecimiento cerrado |
 | `external_reference.key_duplicate` | `409` | `INV-PTY-13` | La clave externa ya apunta a un objeto, aunque esté desvinculada ([G-574](../../GAPS.md)) |

@@ -19,7 +19,7 @@ import { Link } from 'react-router';
 import { useMdmGateway } from '../../../application/gateway-context.ts';
 import { mdmQueries } from '../../../application/queries.ts';
 import { useMdmSession } from '../../../application/session-context.ts';
-import { canEndRelationship, compareRelationships, relationshipDisplayState, sideLabel, viewFrom } from '../../../domain/relationship-state.ts';
+import { annulmentDate, canEndRelationship, compareRelationships, isAnnulled, relationshipDisplayState, sideLabel, viewFrom } from '../../../domain/relationship-state.ts';
 import { SectionToolbar, type SectionAction } from '../../common/SectionToolbar.tsx';
 import { StatusTag } from '../../common/StatusTag.tsx';
 import { organizationPath } from '../../mdm-roots.ts';
@@ -87,6 +87,8 @@ function RelationshipStatusTag({ relationship, today }: { readonly relationship:
       return <StatusTag tone="quiet" icon="schedule" text={T.expired(state.endedOn)} />;
     case 'ended':
       return <StatusTag tone="outline" icon="cancel" text={T.ended} />;
+    case 'annulled':
+      return <StatusTag tone="outline" icon="block" text={T.annulled} />;
   }
 }
 
@@ -107,12 +109,13 @@ interface RowProps {
   readonly onEnd: (relationship: PartyRelationship) => void;
 }
 
-function RowMenu({ row, canEnd, onEnd }: Omit<RowProps, 'today'>) {
-  // Terminada: sin menú (terminal, UX-MDM-001 §5.4).
+function RowMenu({ row, today, canEnd, onEnd }: RowProps) {
+  // Terminada o anulada: sin menú (terminal, UX-MDM-001 §5.4).
   if (!canEnd || !canEndRelationship(row.relationship)) return null;
+  const label = annulmentDate(row.relationship, today) === null ? T.end : T.annul;
   return (
     <div data-relationship-menu={row.relationship.id}>
-      <ActionMenu scrollable label={T.moreActions(row.other)} items={[{ id: 'end', label: T.end, onSelect: () => onEnd(row.relationship) }]} />
+      <ActionMenu scrollable label={T.moreActions(row.other)} items={[{ id: 'end', label, onSelect: () => onEnd(row.relationship) }]} />
     </div>
   );
 }
@@ -143,7 +146,7 @@ function RelationshipsTable({ code, rows, ...rest }: { readonly code: string; re
       rowKey={(row) => row.relationship.id}
       columns={columns}
       preference={preference}
-      rowActions={{ label: T.rowActions, render: (row) => <RowMenu row={row} canEnd={rest.canEnd} onEnd={rest.onEnd} /> }}
+      rowActions={{ label: T.rowActions, render: (row) => <RowMenu row={row} {...rest} /> }}
     />
   );
 }
@@ -159,13 +162,19 @@ function RelationshipCards({ rows, ...rest }: { readonly rows: readonly RowData[
               <OtherLink row={row} />
             </span>
             <RelationshipStatusTag relationship={row.relationship} today={rest.today} />
-            <span className="text-body-medium text-on-surface-variant tabular-nums">{`${T.from} ${row.from} – ${row.to}`}</span>
+            <span className="text-body-medium text-on-surface-variant tabular-nums">{isAnnulled(row.relationship) ? `${T.from} ${row.from}` : `${T.from} ${row.from} – ${row.to}`}</span>
           </div>
-          <RowMenu row={row} canEnd={rest.canEnd} onEnd={rest.onEnd} />
+          <RowMenu row={row} {...rest} />
         </li>
       ))}
     </ul>
   );
+}
+
+/** Hasta cuándo vale: una anulada no llegó a valer, y su «hasta» anterior al «desde» no se enseña. */
+function endText(relationship: PartyRelationship): string {
+  if (isAnnulled(relationship)) return T.never;
+  return relationship.validTo === null ? T.open : formatCivilDate(relationship.validTo);
 }
 
 function useRows(partyId: string, items: readonly PartyRelationship[], today: string): readonly RowData[] {
@@ -178,7 +187,7 @@ function useRows(partyId: string, items: readonly PartyRelationship[], today: st
       otherId: otherPartyId,
       other: otherPartyText(relationship, partyId),
       from: formatCivilDate(relationship.validFrom),
-      to: relationship.validTo === null ? T.open : formatCivilDate(relationship.validTo),
+      to: endText(relationship),
     };
   });
 }
@@ -193,7 +202,7 @@ function RelationshipList({ partyId, code, items, ...rest }: { readonly items: r
  * Sección «Relaciones» (US-MDM-011; UX-MDM-001 §5.4; UI-MDM-001 §2.5 y §3.3): R-01 con la organización en cualquiera
  * de los dos extremos, cargada al abrir la pestaña. Tipo con su sentido en una sola columna («Matriz de»), la otra organización como
  * enlace a su ficha (código y razón social vienen en la lectura, 0.13.0, G-566), tipo, vigencia y estado. «Solo vigentes»
- * (encendido) filtra en el servidor (`currentOnly`). «Nueva relación» (D-MDM-06) y «Terminar» por fila (D-MDM-11).
+ * (encendido) filtra en el servidor (`currentOnly`). «Nueva relación» (D-MDM-06) y «Terminar» por fila, o «Anular» si aún no empezó (D-MDM-11).
  * Un error al leer se queda en esta sección.
  */
 export function RelationshipsPanel({ partyId, code, today, start, canEnd, onEnd }: Props) {

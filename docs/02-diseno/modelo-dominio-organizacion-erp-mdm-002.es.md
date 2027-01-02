@@ -269,7 +269,7 @@ Un rol **no** es un saco de atributos libres: ese es el camino a un Party genér
 | `INV-PTY-09` | Como mucho un establecimiento principal activo por Party | Dominio e índice único filtrado |
 | `INV-PTY-10` | Activo y cerrado son ejes independientes en el establecimiento: cerrado es terminal, inactivo es reversible (regla de `Branch` que se conserva) | Dominio |
 | `INV-PTY-11` | Una Party `Archived` o `Merged` no se modifica ni se reactiva | Dominio |
-| `INV-PTY-12` | Una relación no une una Party consigo misma, y no hay dos relaciones del mismo tipo y sentido con vigencias solapadas | Dominio e índice |
+| `INV-PTY-12` | Una relación no une una Party consigo misma, y no hay dos relaciones del mismo tipo y sentido con vigencias solapadas. Una anulada antes de empezar termina el día anterior a su inicio y no ocupa ninguna fecha ([D-141](../../DECISIONS.md#decisiones-locales)) | Dominio e índice |
 | `INV-PTY-13` | `(systemCode, systemInstance, externalObjectType, externalKey)` apunta a un solo objeto de MDM dentro de su tenant | Índice único sobre `ExternalReferences`, con `TenantId` |
 | `INV-PTY-34` | `companyPartyId` es una Party del mismo tenant con rol `INTERNAL_COMPANY` vigente, distinta de la propia, y no se usa en el rol `INTERNAL_COMPANY` | Dominio y aplicación |
 | `INV-PTY-35` | Una Party tiene como mucho una clasificación vigente por esquema | Dominio |

@@ -51,6 +51,6 @@ public static class RelationshipKindErrors
     // 409
     public const string RoleTypeInactive = "relationship_kind.role_type_inactive";
 
-    /// <summary>Hay relaciones vigentes que dependen de un rol que se quita.</summary>
+    /// <summary>Hay relaciones vigentes, o que aún no empiezan, que dependen de un rol que se quita.</summary>
     public const string RoleInUse = "relationship_kind.role_in_use";
 }

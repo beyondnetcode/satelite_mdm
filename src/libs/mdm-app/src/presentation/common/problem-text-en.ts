@@ -728,8 +728,8 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     hint: 'Reactivate it in “Role types” or choose another.',
   },
   'relationship_kind.role_in_use': {
-    message: 'Current relationships depend on a role you are removing: their business partners would no longer meet the rule.',
-    hint: 'Review the list of affected relationships: assign those business partners another allowed role or end the relationships before removing it.',
+    message: 'Current or upcoming relationships depend on a role you are removing: their business partners would no longer meet the rule.',
+    hint: 'Review the list of affected relationships: assign those business partners another allowed role, or end or annul the relationships before removing it.',
   },
   'identifier_scheme.already_active': {
     message: 'This document type was already active. Someone else changed it recently.',

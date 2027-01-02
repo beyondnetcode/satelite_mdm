@@ -398,3 +398,52 @@ describe('D-MDM-11 Terminar relación (US-MDM-011)', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('No tienes permiso para esta acción.');
   });
 });
+
+describe('D-MDM-11 Anular una relación que aún no empieza (D-141)', () => {
+  function storeWithUpcoming() {
+    const store = new MdmMockStore();
+    const relationship = [...store.relationships.values()].find((item) => item.fromPartyId === ORG_PARTY_ID && item.status === 'Active');
+    if (relationship === undefined) throw new Error('Semilla inesperada');
+    Object.assign(relationship, { validFrom: '2099-01-15', validTo: null });
+    return { store, relationship };
+  }
+
+  async function openAnnul(user: User) {
+    await user.click(await screen.findByRole('switch', { name: 'Solo vigentes' }));
+    await rowWith('ORG', NAVIERA);
+    await user.click(screen.getByRole('button', { name: `Más acciones de la relación con ${NAVIERA}` }));
+    expect(screen.queryByRole('menuitem', { name: 'Terminar' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Anular' }));
+    return screen.findByRole('dialog', { name: '¿Anular la relación?' });
+  }
+
+  it('no pide fecha, envía el día anterior al inicio y la fila queda «Anulada», sin «hasta»', async () => {
+    const { store, relationship } = storeWithUpcoming();
+    const ended = vi.fn<MdmGateway['endRelationship']>();
+    const decorateGateway = (base: MdmGateway) => overrideGateway(base, { endRelationship: (...args) => (ended(...args), base.endRelationship(...args)) });
+    const { user } = await openRelationships('ORG', { store, decorateGateway });
+    const dialog = await openAnnul(user);
+    expect(dialog).toHaveTextContent('Empezaría el 15/01/2099 y no llegará a estar vigente ningún día. No se puede deshacer.');
+    expect(within(dialog).queryByRole('textbox', { name: /Termina el/ })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motivo (opcional)' }), 'Se registró por error');
+    await user.click(within(dialog).getByRole('button', { name: 'Anular relación' }));
+
+    expect(await screen.findByText('Relación anulada.')).toBeInTheDocument();
+    expect(ended).toHaveBeenCalledWith(relationship.id, { validTo: '2099-01-14', reason: 'Se registró por error' }, 1);
+    await waitFor(async () => expect(within(await rowWith('ORG', NAVIERA)).getByText('Anulada')).toBeInTheDocument());
+    const row = await rowWith('ORG', NAVIERA);
+    expect(within(row).queryByText('14/01/2099')).not.toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: /Más acciones/ })).not.toBeInTheDocument();
+  });
+
+  it('si empezó con el diálogo abierto, el 400 del «hasta» lo dice y no se anula', async () => {
+    const { store, relationship } = storeWithUpcoming();
+    const started = new MdmProblemError({ ...BASE, status: 400, code: 'validation.failed', errors: { validTo: ['validation.valid_to_before_valid_from'] } }, 'prueba-rel');
+    const decorateGateway = (base: MdmGateway) => overrideGateway(base, { endRelationship: () => Promise.reject(started) });
+    const { user } = await openRelationships('ORG', { store, decorateGateway });
+    const dialog = await openAnnul(user);
+    await user.click(within(dialog).getByRole('button', { name: 'Anular relación' }));
+    expect(await within(dialog).findByText('No se pudo anular: la relación ya empezó.')).toBeInTheDocument();
+    expect(relationship.status).toBe('Active');
+  });
+});

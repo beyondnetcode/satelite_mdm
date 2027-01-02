@@ -18,6 +18,7 @@ export interface PartyRelationship extends Audit {
   readonly toParty: PartyLabel;
   readonly kindCode: string;
   readonly validFrom: string;
+  /** El día anterior a `validFrom` si se anuló antes de empezar (0.41.0). */
   readonly validTo: string | null;
   readonly isCurrent: boolean;
   readonly status: RelationshipStatus;

@@ -7,7 +7,7 @@ import {
   type StartRelationshipRequest,
   type WriteResult,
 } from '@mdm/contracts';
-import { overlaps } from './clock.ts';
+import { addDays, overlaps } from './clock.ts';
 import { checkReason, found, optionalDate, requireDate, requireOrderedValidity, requireText, type MockContext } from './context.ts';
 import { checkExternalReferenceKey } from './external-system-writes.ts';
 import { conflict, invalid, preconditionFailed, roleRuleBroken, unprocessable } from './errors.ts';
@@ -105,12 +105,15 @@ function touch(record: RelationshipRecord | ExternalReferenceRecord, context: Mo
   return { version: record.version };
 }
 
-/** R-04. */
+/** R-04. `validTo` omitido es hoy; en una que aún no empezó, `validFrom − 1`, que la anula. Una que ya empezó no se anula (0.41.0). */
 export function endRelationship(context: MockContext, relationshipId: string, request: EndValidityRequest, ifMatch: number): WriteResult {
-  const validTo = requireDate('validTo', request.validTo, context.clock.today());
+  const today = context.clock.today();
+  const requested = optionalDate('validTo', request.validTo);
   checkReason(request.reason);
   const relationship = found(context.store.relationships.get(relationshipId));
-  requireOrderedValidity(relationship.validFrom, validTo);
+  const annulment = relationship.validFrom > today ? addDays(relationship.validFrom, -1) : null;
+  const validTo = requested ?? annulment ?? today;
+  if (validTo !== annulment) requireOrderedValidity(relationship.validFrom, requested);
   if (relationship.version !== ifMatch) preconditionFailed();
   if (relationship.status === 'Ended') conflict('party_relationship.already_ended');
   relationship.status = 'Ended';
