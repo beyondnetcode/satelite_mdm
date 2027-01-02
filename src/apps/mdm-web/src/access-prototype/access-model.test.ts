@@ -120,6 +120,14 @@ describe('MDM suma los roles en la sede del filtro y los traduce a acciones de s
     expect(callao.can('party.read')).toBe(false);
   });
 
+  it('quien solo edita Parties no suspende, archiva, vence, termina ni cierra; el predeterminado, sí (G-798)', () => {
+    const reserved = ['organization.suspend', 'organization.archive', 'identifier.expire', 'role.terminate', 'establishment.close'] as const;
+    const editor = access('u-carla', WITH_UMS, 'sede-lima');
+    expect(editor.can('establishment.maintain')).toBe(true);
+    expect(reserved.filter((action) => editor.can(action))).toEqual([]);
+    expect(reserved.filter((action) => access('u-ana', WITHOUT_UMS, null).can(action))).toEqual(reserved);
+  });
+
   it('en «Todas las sedes», Carla no tiene nada que valga en las tres sedes', () => {
     const scope = grantIn((opened('u-carla', WITH_UMS) as Extract<MdmEntry, { kind: 'roles' }>).grants, null);
     expect(scope).toEqual({ everything: false, functions: new Set() });
