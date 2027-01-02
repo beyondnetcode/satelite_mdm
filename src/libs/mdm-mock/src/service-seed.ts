@@ -1,4 +1,5 @@
 import type { ServiceHistoryEntry, ServiceStatus, SyncStatus, UsageKind, UsageStatus } from '@mdm/contracts';
+import { seedDate, type SeedDate } from './seed-dates.ts';
 import { mockUuid } from './store.ts';
 import type { ServiceRecord, ServiceReferenceRecord, ServiceSeedData, ServiceUsageRecord, TaxTreatmentRecord } from './service-store.ts';
 
@@ -48,7 +49,7 @@ export const SERVICE_IDS = {
 interface SeedTreatment {
   readonly affectation: string;
   readonly detraction?: string;
-  readonly from: string;
+  readonly from: SeedDate;
   readonly to?: string;
 }
 
@@ -78,7 +79,7 @@ interface SeedService {
   readonly profile?: string;
   /** «Es servicio integral logístico»; sin él, `false`. */
   readonly integrated?: boolean;
-  readonly validFrom?: string;
+  readonly validFrom?: SeedDate;
   readonly validTo?: string;
   readonly status: ServiceStatus;
   readonly usages: readonly SeedUsage[];
@@ -101,7 +102,7 @@ function treatment({ affectation, detraction, from, to }: SeedTreatment): TaxTre
     countryCode: 'PE',
     taxAffectationTypeCode: affectation,
     detractionCode: detraction ?? null,
-    validFrom: from,
+    validFrom: seedDate(from),
     validTo: to ?? null,
   };
 }
@@ -166,7 +167,7 @@ function descriptiveOf(seed: SeedService) {
     invoiceDescription: seed.invoiceDescription ?? null,
     additionalDataProfileCode: seed.profile ?? null,
     isIntegratedLogisticsService: seed.integrated ?? false,
-    validFrom: seed.validFrom ?? null,
+    validFrom: seed.validFrom === undefined ? null : seedDate(seed.validFrom),
     validTo: seed.validTo ?? null,
   };
 }
@@ -428,9 +429,9 @@ const SEEDS: readonly SeedService[] = [
     category: 'TRANSPORT',
     unit: 'CONTAINER',
     profile: 'TRANSPORT',
-    validFrom: '2027-01-01',
+    validFrom: { startsInMonths: 1 },
     status: 'Active',
-    usages: [{ kind: 'SALE', treatments: [{ affectation: 'PE-10', detraction: 'PE-027', from: '2027-01-01' }] }],
+    usages: [{ kind: 'SALE', treatments: [{ affectation: 'PE-10', detraction: 'PE-027', from: { startsInMonths: 1 } }] }],
     createdBy: jorge,
     createdAt: '2026-10-01T14:00:00.000+00:00',
     activated: { requestedBy: jorge, requestedAt: '2026-10-02T14:00:00.000+00:00', approvedBy: carmen, at: '2026-10-03T14:00:00.000+00:00' },

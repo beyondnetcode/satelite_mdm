@@ -20,7 +20,7 @@ const { parse } = require('yaml');
 export const EXCEPCIONES = {};
 
 /** Rutas que no son del negocio y ningún contrato describe. */
-const FUERA_DE_CONTRATO = new Set(['GET /health', 'GET /health/outbox']);
+const FUERA_DE_CONTRATO = new Set(['GET /health', 'GET /health/outbox', 'GET /health/tenant-erasures']);
 
 /** Extensión que ASP.NET añade a todo Problem Details; ningún contrato la nombra. */
 const EXTENSIONES = new Set(['traceId']);
@@ -157,7 +157,7 @@ function contrastarPeticion({ contrato, operacion, puntero }, intercambio) {
  * @param documentos  nombre de archivo → OpenAPI ya leído
  * @param rutas       «MÉTODO /ruta/{}» que la API sirve
  * @param intercambios  peticiones con su respuesta
- * @returns `fallos` bloquea; `toleradas` son las diferencias de los contratos con excepción
+ * @returns `fallos` bloquea; `toleradas` son las diferencias de los contratos con excepción; `sinContrato`, lo que no se compara
  */
 export function contrastar({ documentos, rutas, intercambios, excepciones = EXCEPCIONES }) {
   const contratos = Object.entries(documentos).map(([nombre, documento]) => new Contrato(nombre, documento));
@@ -176,6 +176,7 @@ export function contrastar({ documentos, rutas, intercambios, excepciones = EXCE
   const fallos = new Map();
   const toleradas = new Map();
   let conformes = 0;
+  const sinContrato = [];
   const anotar = (archivo, texto, prueba) => {
     const destino = Object.hasOwn(excepciones, archivo) ? toleradas : fallos;
     const previo = destino.get(texto);
@@ -187,8 +188,11 @@ export function contrastar({ documentos, rutas, intercambios, excepciones = EXCE
   }
   for (const intercambio of intercambios) {
     const servida = servidas.find(({ metodo, patron }) => metodo === intercambio.method && patron.test(intercambio.path));
-    // Sin ruta: son las pruebas de 401, 404 y 405 sobre rutas que no existen.
-    if (servida?.contrato === undefined) continue;
+    // Sin contrato: la sonda de salud y las pruebas de 401, 404 y 405 sobre rutas que no existen. No hay con qué compararlas.
+    if (servida?.contrato === undefined) {
+      sinContrato.push(`${intercambio.method} ${intercambio.path} ${intercambio.status}`);
+      continue;
+    }
     servida.exito ||= intercambio.status < 300 || intercambio.status === 304;
     const errores = [...contrastarRespuesta(servida.contrato, intercambio), ...contrastarPeticion(servida.contrato, intercambio)];
     if (errores.length === 0) conformes += 1;
@@ -204,7 +208,7 @@ export function contrastar({ documentos, rutas, intercambios, excepciones = EXCE
       fallos.set(archivo, { archivo, texto: `${archivo} ya cumple su contrato: retira su excepción (${gap})`, veces: 1 });
     }
   }
-  return { fallos: [...fallos.values()], toleradas: [...toleradas.values()], rutas: servidas.length, intercambios: intercambios.length, conformes };
+  return { fallos: [...fallos.values()], toleradas: [...toleradas.values()], rutas: servidas.length, intercambios: intercambios.length, conformes, sinContrato };
 }
 
 function lineas(archivo) {
@@ -220,7 +224,9 @@ function principal(carpeta) {
     rutas: lineas(join(carpeta, 'rutas.txt')),
     intercambios: lineas(join(carpeta, 'intercambios.jsonl')).map((linea) => JSON.parse(linea)),
   });
-  console.log(`  ${resultado.rutas} rutas servidas, ${resultado.intercambios} respuestas, ${resultado.conformes} conformes.`);
+  const comparadas = resultado.intercambios - resultado.sinContrato.length;
+  console.log(`  ${resultado.rutas} rutas servidas, ${comparadas} respuestas comparadas, ${resultado.conformes} conformes.`);
+  console.log(`  Sin contrato con que compararlas: ${resultado.sinContrato.length}${resultado.sinContrato.map((linea) => `\n      ${linea}`).join('')}`);
   for (const [archivo, gap] of Object.entries(EXCEPCIONES)) {
     const cuantas = resultado.toleradas.filter((diferencia) => diferencia.archivo === archivo).length;
     console.log(`  Excepción: ${archivo} tiene ${cuantas} diferencias que no bloquean hasta ${gap}.`);

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — configuración regional por país y monedas (Regional)
-  version: 0.2.0
+  version: 0.2.1
   summary: Contrato API-MDM-006 de mdm-api para la moneda, la hora, el formato y las medidas que se proponen en cada país.
   description: |
     Documento máquina del contrato `API-MDM-006` (Borrador). Construido en mdm-api. El modelo de datos está en `MD-MDM-003` §5.10.
@@ -15,6 +15,9 @@ info:
 
     Son datos de la plataforma, iguales para todos los tenants (D-069): los lee cualquier tenant con `regional.read`; RS-03 y RS-05 a RS-08
     exigen `regional.approve` y además que el portador sea del tenant interno; un tenant cliente recibe 403.
+
+    0.2.1 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
+    datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
 
     0.2.0 (2026-12-31, D-108): RS-05 a RS-08 mantienen el catálogo de monedas. RS-03 solo admite monedas activas.
     0.1.1 (2026-12-31, D-101): declara la licencia, como los demás contratos. El servidor no cambia.
@@ -52,6 +55,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/regional-settings/{countryCode}:
     parameters:
@@ -76,6 +80,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [RegionalSettings]
       operationId: putCountrySettings
@@ -113,6 +118,7 @@ paths:
         '412': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/currencies:
     get:
@@ -138,6 +144,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [RegionalSettings]
       operationId: registerCurrency
@@ -165,6 +172,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/currencies/{code}:
     parameters:
@@ -195,6 +203,7 @@ paths:
         '412': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/currencies/{code}/deactivate:
     parameters:
@@ -225,6 +234,7 @@ paths:
         '412': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/currencies/{code}/activate:
     parameters:
@@ -254,6 +264,7 @@ paths:
         '412': { $ref: '#/components/responses/Problem' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
 components:
   securitySchemes:
@@ -306,6 +317,21 @@ components:
       schema: { type: string }
 
   responses:
+    TenantDataErasure:
+      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      headers:
+        Retry-After:
+          description: Segundos.
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code:
+                    enum: [tenant.data_erasure_in_progress]
     Problem:
       description: Problem Details (RFC 9457).
       content:

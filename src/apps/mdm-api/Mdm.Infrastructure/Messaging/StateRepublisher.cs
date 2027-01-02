@@ -12,6 +12,10 @@ namespace Mdm.Infrastructure.Messaging;
 public sealed class StateRepublisher(IServiceScopeFactory scopes, IOptions<KafkaOptions> options) : IStateRepublisher
 {
     private const int Chunk = 500;
+
+    /// <summary>Cuántas veces seguidas puede ceder un tramo ante otra transacción.</summary>
+    private const int MaxDeadlocks = 5;
+
     private static readonly string[] IgnoredFilters = [MdmDbContext.TenantFilter];
 
     public bool IsEnabled => options.Value.Enabled;
@@ -63,29 +67,46 @@ public sealed class StateRepublisher(IServiceScopeFactory scopes, IOptions<Kafka
 
     /// <summary>
     /// Por tramos, cada uno en una transacción de lectura repetible: quien cambie una de esas filas espera a que su estado esté en el outbox, y
-    /// el suyo queda detrás. Sin eso, el último registro de la clave podría ser el viejo.
+    /// el suyo queda detrás. Sin eso, el último registro de la clave podría ser el viejo. Quien cambia una ubicación o un servicio bloquea sus
+    /// partes y su fila en otro orden, como el borrado por partes de un tenant (D-127): si se cruzan y pierde el tramo, se repite.
     /// </summary>
     private async Task<int> RepublishAsync<TRow>(
         Func<MdmDbContext, Guid, IQueryable<TRow>> next, Func<TRow, (Guid Id, OutboxMessageRecord Message)> describe, CancellationToken ct)
         where TRow : class
     {
-        var (last, count) = (Guid.Empty, 0);
+        var (last, count, deadlocks) = (Guid.Empty, 0, 0);
         while (true)
         {
-            await using var scope = scopes.CreateAsyncScope();
-            var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
-            await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);
-            var rows = await next(context, last).Take(Chunk).AsNoTrackingWithIdentityResolution().ToListAsync(ct).ConfigureAwait(false);
-            if (rows.Count == 0)
+            try
             {
-                return count;
-            }
+                var described = await RepublishChunkAsync(context => next(context, last), describe, ct).ConfigureAwait(false);
+                if (described.Count == 0)
+                {
+                    return count;
+                }
 
-            var described = rows.Select(describe).ToList();
-            context.OutboxMessages.AddRange(described.Select(d => d.Message));
-            await context.SaveChangesAsync(ct).ConfigureAwait(false);
-            await transaction.CommitAsync(ct).ConfigureAwait(false);
-            (last, count) = (described[^1].Id, count + rows.Count);
+                (last, count, deadlocks) = (described[^1], count + described.Count, 0);
+            }
+            catch (Exception ex) when (SqlServerErrors.IsDeadlock(ex) && deadlocks < MaxDeadlocks)
+            {
+                deadlocks++;
+            }
         }
+    }
+
+    /// <summary>Un tramo, con su contexto y su transacción. Devuelve de qué filas dejó el estado, en su orden.</summary>
+    private async Task<List<Guid>> RepublishChunkAsync<TRow>(
+        Func<MdmDbContext, IQueryable<TRow>> next, Func<TRow, (Guid Id, OutboxMessageRecord Message)> describe, CancellationToken ct)
+        where TRow : class
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
+        await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct).ConfigureAwait(false);
+        var rows = await next(context).Take(Chunk).AsNoTrackingWithIdentityResolution().ToListAsync(ct).ConfigureAwait(false);
+        var described = rows.ConvertAll(row => describe(row));
+        context.OutboxMessages.AddRange(described.Select(d => d.Message));
+        await context.SaveChangesAsync(ct).ConfigureAwait(false);
+        await transaction.CommitAsync(ct).ConfigureAwait(false);
+        return described.ConvertAll(d => d.Id);
     }
 }

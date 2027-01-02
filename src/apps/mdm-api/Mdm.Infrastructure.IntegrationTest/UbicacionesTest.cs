@@ -68,7 +68,7 @@ public sealed class UbicacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBa
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
 
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, Reset), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, Reset));
 
         var locations = new LocationRepository(context);
         (await locations.GetAsync(old.LocationId)).Should().BeNull();
@@ -78,7 +78,7 @@ public sealed class UbicacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBa
         kept.Establishments.Single().Data.Should().Match<EstablishmentData>(d => d.LocationId == null && d.Address == Yard.Address);
 
         context.ChangeTracker.Clear();
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, null));
         (await context.Locations.CountAsync()).Should().Be(0);
         (await context.LocationIdentifiers.CountAsync()).Should().Be(0);
         // La base es de toda la colección: lo borrado aquí no se confirma.
@@ -144,7 +144,7 @@ public sealed class UbicacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBa
         await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, Reset.AddDays(1)));
         context.ChangeTracker.Clear();
 
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, Reset), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, Reset));
 
         var sites = await context.Establishments.AsNoTracking().Where(e => e.PartyId == one.PartyId || e.PartyId == two.PartyId || e.PartyId == three.PartyId).ToDictionaryAsync(e => e.PartyId);
         sites[one.PartyId].Should().Match<EstablishmentRecord>(e => e.GeoPlaceId == place && e.PlacedAt == Reset.AddHours(1));

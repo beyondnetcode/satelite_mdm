@@ -17,6 +17,7 @@ using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Messaging;
 using Mdm.Infrastructure.Persistence;
 using Mdm.Infrastructure.Persistence.Records;
+using Mdm.Application.Geography.Imports;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -365,6 +366,167 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
             .Should().HaveCount(2).And.OnlyContain(p => p.StatusId == PlaceStatus.Active.Id);
     }
 
+    /// <summary>G-818: el reintento trae solo las filas que fallaron; una vez cargadas, o con una edición posterior, ya no traería nada.</summary>
+    [Fact]
+    public async Task Un_archivo_repetido_trae_las_filas_que_fallaron_al_aplicarse_y_no_pisa_una_edicion_posterior()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        await using var context = Fixture.CreateContext();
+        var processor = services.GetRequiredService<GeoImportProcessor>();
+        await RegisterCountryAsync(new NewCountry("GT", "GTM", "320", new NewPlace("Guatemala", "es") { Source = new SourceCitation("ISO", null) }));
+        await ImportAsync(services, Header + ",GT,PRQ,Puerto Quetzal,Puerto Quetzal,ES,AI,1-------,0401,,,\n,GT,STC,Santo Tomas,Santo Tomas,IZ,AI,1-------,0401,,,\n", "2026-1");
+        const string Csv = Header + ",GT,PRQ,Puerto Quetzal,Puerto Quetzal,ES,AI,1--4----,0401,,,\n,GT,PBR,Puerto Barrios,Puerto Barrios,IZ,AI,1-------,0401,,,\n";
+
+        // Puerto Quetzal cambia entre la aprobación y la aplicación, y la baja de Santo Tomás también choca: fallan las dos; Puerto Barrios entra.
+        var first = await UploadAsync(services, Csv, "2026-2");
+        await processor.ProcessNextAsync(CancellationToken.None);
+        await ApproveAsync(first, isStale: false);
+        await context.GeoPlaces.Where(p => p.PathSegment == "GTPRQ" || p.PathSegment == "GTSTC").ExecuteUpdateAsync(s => s.SetProperty(p => p.Version, p => p.Version + 1));
+        await processor.ProcessNextAsync(CancellationToken.None);
+        (await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == first)).Should()
+            .Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.AppliedWithErrors.Id && b.AppliedCount == 1 && b.FailedCount == 2);
+        (await BringsSomethingNewAsync(Csv)).Should().BeTrue();
+
+        // Antes de reintentar, alguien corrige a mano lo que sí se cargó.
+        await context.GeoPlaces.Where(p => p.PathSegment == "GTPBR").ExecuteUpdateAsync(s => s.SetProperty(p => p.IataCode, "PBR").SetProperty(p => p.Version, p => p.Version + 1));
+        var retry = await UploadAsync(services, Csv, "2026-2");
+        await processor.ProcessNextAsync(CancellationToken.None);
+        (await context.ImportDiffs.AsNoTracking().Where(d => d.ImportId == retry).Select(d => new { d.CodeValue, d.KindId }).ToListAsync())
+            .Should().ContainSingle("lo aplicado no vuelve, y una baja no se propone").Which.Should().Be(new { CodeValue = (string?)"GTPRQ", KindId = (byte)DiffKind.Changed.Id });
+
+        // Una edición posterior aprobada mientras tanto deja el reintento desactualizado, y el archivo ya no se admite.
+        await ImportLaterAsync(Header + ",GT,PRQ,Puerto Quetzal,Puerto Quetzal,ES,AI,1---5---,0401,,,\n,GT,PBR,Puerto Barrios,Puerto Barrios,IZ,AI,1-------,0401,,,\n");
+        (await new GeoImportRepository(context, TimeProvider.System).IsStaleAsync(retry, CancellationToken.None)).Should().BeTrue();
+        await context.ImportBatches.Where(b => b.Id == retry).ExecuteUpdateAsync(s => s.SetProperty(b => b.StatusId, (byte)ImportStatus.Rejected.Id));
+        (await BringsSomethingNewAsync(Csv)).Should().BeFalse("cargar la anterior encima devolvería datos viejos");
+
+        // Sin esa edición, el reintento se aplica y ya no queda nada.
+        await context.ImportBatches.Where(b => b.SourceVersion == LaterVersion).ExecuteUpdateAsync(s => s.SetProperty(b => b.StatusId, (byte)ImportStatus.Rejected.Id));
+        (await ImportAsync(services, Csv, "2026-2")).Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applied.Id && b.ChangedCount == 1 && b.AddedCount == 0 && b.AppliedCount == 1);
+        (await BringsSomethingNewAsync(Csv)).Should().BeFalse("el reintento ya lo cargó");
+
+        async Task ImportLaterAsync(string csv)
+        {
+            var id = await UploadAsync(services, csv, LaterVersion);
+            await context.ImportBatches.Where(b => b.Id == id).ExecuteUpdateAsync(s => s.SetProperty(b => b.DataCutoffDate, Today.AddMonths(6)));
+            await processor.ProcessNextAsync(CancellationToken.None);
+            await ApproveAsync(id, isStale: false);
+            await processor.ProcessNextAsync(CancellationToken.None);
+        }
+    }
+
+    private const string LaterVersion = "G-818-posterior";
+
+    /// <summary>La pregunta de IM-02 para un archivo ya aplicado, con lo que hay en la base.</summary>
+    private async Task<bool> BringsSomethingNewAsync(string csv)
+    {
+        await using var context = Fixture.CreateContext();
+        var repository = new GeoImportRepository(context, TimeProvider.System);
+        var content = UnLocodeFile.Read(Encoding.UTF8.GetBytes(csv));
+        var earlier = await repository.ListEarlierAsync(UnLocode.Source, ImportFile.Create("unlocode.csv", Encoding.UTF8.GetBytes(csv)).Sha256, CancellationToken.None);
+        var lines = RepeatedFile.LinesLeftOut(content, await EarlierUploads.LoadAsync(repository, earlier, CancellationToken.None));
+        var ports = await repository.ListPortsAsync([.. content.Lines.Select(l => l.Code).OfType<string>()], CancellationToken.None);
+        return RepeatedFile.BringsSomethingNew(content, new ImportScope(ports, await repository.ListActiveCountriesAsync(CancellationToken.None), null) { OnlyLines = lines });
+    }
+
+    /// <summary>G-797 (6): bajo una división desactivada se anota como error al comparar; al reactivarla, el mismo archivo lo trae.</summary>
+    [Fact]
+    public async Task Un_puerto_desactivado_bajo_una_division_desactivada_no_sale_como_cambio_hasta_que_se_reactiva()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        await using var context = Fixture.CreateContext();
+        await RegisterCountryAsync(new NewCountry("VE", "VEN", "862", new NewPlace("Venezuela", "es") { Source = new SourceCitation("ISO", null) }));
+        const string First = Header + ",VE,LAG,La Guaira,La Guaira,X,AI,1-------,0401,,,\n";
+        const string Second = First + ",VE,PBL,Puerto Cabello,Puerto Cabello,G,AI,1-------,0401,,,\n";
+        await ImportAsync(services, First, "2026-1");
+        var division = await AddLocalityAsync("VE");
+        await context.GeoPlaces.Where(p => p.PathSegment == "VELAG").ExecuteUpdateAsync(s => s.SetProperty(p => p.ParentId, division).SetProperty(p => p.StatusId, (byte)PlaceStatus.Inactive.Id));
+        await SetStatusAsync(context, division, PlaceStatus.Inactive);
+
+        (await ImportAsync(services, Second, "2026-2")).Should()
+            .Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applied.Id && b.AddedCount == 1 && b.ChangedCount == 0 && b.ErrorCount == 1 && b.FailedCount == 0);
+        (await BringsSomethingNewAsync(Second)).Should().BeFalse("la división sigue desactivada");
+
+        await SetStatusAsync(context, division, PlaceStatus.Active);
+        (await BringsSomethingNewAsync(Second)).Should().BeTrue();
+        (await ImportAsync(services, Second, "2026-2")).Should()
+            .Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applied.Id && b.AddedCount == 0 && b.ChangedCount == 1 && b.ErrorCount == 0 && b.AppliedCount == 1);
+        (await context.GeoPlaces.AsNoTracking().SingleAsync(p => p.PathSegment == "VELAG")).StatusId.Should().Be((byte)PlaceStatus.Active.Id);
+    }
+
+    /// <summary>G-797 (1): un tramo espera a quien está cambiando lugares a mano, y comprueba después lo que dejó.</summary>
+    [Fact]
+    public async Task Un_lote_espera_a_que_termine_un_cambio_a_mano_y_no_carga_bajo_lo_que_desactivo()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        await using var context = Fixture.CreateContext();
+        var processor = services.GetRequiredService<GeoImportProcessor>();
+        await RegisterCountryAsync(new NewCountry("CR", "CRI", "188", new NewPlace("Costa Rica", "es") { Source = new SourceCitation("ISO", null) }));
+        var id = await UploadAsync(services, Header + ",CR,LIO,Puerto Limon,Puerto Limon,L,AI,1-------,0401,,,\n", "2026-1");
+        await processor.ProcessNextAsync(CancellationToken.None);
+        await ApproveAsync(id, isStale: false);
+
+        await using var manual = Fixture.CreateContext();
+        var turn = await SessionLock.WaitAsync(manual, SessionLock.PlaceTree, CancellationToken.None);
+        Task<bool> applying;
+        try
+        {
+            applying = Task.Run(() => processor.ProcessNextAsync(CancellationToken.None));
+            await UntilTurnIsAwaitedAsync(applying);
+            await manual.GeoPlaces.Where(p => p.Path == "CR").ExecuteUpdateAsync(s => s.SetProperty(p => p.StatusId, (byte)PlaceStatus.Inactive.Id));
+            await manual.Countries.Where(c => c.Alpha2 == "CR").ExecuteUpdateAsync(s => s.SetProperty(c => c.StatusId, (byte)PlaceStatus.Inactive.Id));
+        }
+        finally
+        {
+            await turn.DisposeAsync();
+        }
+
+        (await applying).Should().BeTrue();
+        (await context.ImportBatches.AsNoTracking().SingleAsync(b => b.Id == id)).Should()
+            .Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.AppliedWithErrors.Id && b.AppliedCount == 0 && b.FailedCount == 1);
+        (await context.GeoPlaces.AsNoTracking().AnyAsync(p => p.PathSegment == "CRLIO")).Should().BeFalse();
+        await using var free = await SessionLock.TryAcquireAsync(manual, SessionLock.PlaceTree, CancellationToken.None);
+        free.Should().NotBeNull("el turno se suelta al terminar el tramo");
+    }
+
+    /// <summary>Hasta que el motor tiene a alguien esperando un bloqueo con nombre; si no llega a verse, falla diciéndolo.</summary>
+    private async Task UntilTurnIsAwaitedAsync(Task applying)
+    {
+        await using var observer = Fixture.CreateContext();
+        for (var i = 0; i < 500 && !applying.IsCompleted; i++)
+        {
+            var waiting = await observer.Database
+                .SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM sys.dm_tran_locks WHERE resource_type = 'APPLICATION' AND request_status = 'WAIT' AND resource_database_id = DB_ID()").SingleAsync();
+            if (waiting > 0)
+            {
+                return;
+            }
+
+            await Task.Delay(20);
+        }
+
+        throw new InvalidOperationException($"La importación no llegó a esperar el turno; quedó en {applying.Status}.");
+    }
+
+    /// <summary>Un lugar que puede contener al puerto: una localidad del país, que no pide escalera de divisiones.</summary>
+    private async Task<Guid> AddLocalityAsync(string country)
+    {
+        await using var context = Fixture.CreateContext();
+        await using var repository = new GeoPlaceRepository(context);
+        var id = await context.Countries.Where(c => c.Alpha2 == country).Select(c => c.Id).SingleAsync();
+        var parent = await repository.GetParentAsync(id, CancellationToken.None);
+        var place = GeoPlace.RegisterLocality(new NewPlace("Litoral", "es") { Source = new SourceCitation("ISO", null) }, parent, new SiblingFacts(false, [])).Value;
+        await repository.AddAsync(place, "ana", CancellationToken.None);
+        await context.SaveChangesAsync();
+        return place.State.Id;
+    }
+
+    private static Task SetStatusAsync(MdmDbContext context, Guid place, PlaceStatus status) =>
+        context.GeoPlaces.Where(p => p.Id == place).ExecuteUpdateAsync(s => s.SetProperty(p => p.StatusId, (byte)status.Id));
+
     private async Task RegisterCountryAsync(NewCountry country)
     {
         await using var context = Fixture.CreateContext();
@@ -583,7 +745,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
     private async Task EraseTenantAsync()
     {
         await using var context = Fixture.CreateContext(Tenant);
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, null));
     }
 
     /// <summary>La copia tiene de cada lugar lo mismo que la base.</summary>

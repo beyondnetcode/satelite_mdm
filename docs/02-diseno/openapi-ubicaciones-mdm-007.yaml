@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.7.0
+  version: 0.7.1
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -16,6 +16,9 @@ info:
     Cada cambio se publica en mdm.location.state (`asyncapi-ubicaciones-mdm-008.yaml`, D-077).
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
+
+    0.7.1 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
+    datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
 
     0.7.0 (2026-12-31, D-120, aditiva): EV-01 admite dataset Services, los servicios (mdm.service.state), de todos o de un tenant.
     0.6.0 (2026-12-31, D-118, aditiva): LO-09 incluye los lugares de llenado, con kind FILLING_SITE. Su isActive es cierto solo en estado Active. Un
@@ -98,6 +101,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Locations]
       operationId: registerLocation
@@ -124,6 +128,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '429': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /locations/duplicate-candidates:
     get:
@@ -167,6 +172,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /locations/point-proposals:
     post:
@@ -197,7 +203,7 @@ paths:
         '429': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
         '503':
-          description: geocoding.not_configured o geocoding.unavailable. El punto se escribe a mano.
+          description: geocoding.not_configured o geocoding.unavailable, y el punto se escribe a mano; o tenant.data_erasure_in_progress, como en toda operación.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/ProblemDetails' }
@@ -222,6 +228,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Locations]
       operationId: changeLocation
@@ -255,6 +262,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /locations/{locationId}/deactivate:
     parameters:
@@ -285,6 +293,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /locations/{locationId}/activate:
     parameters:
@@ -315,6 +324,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /locations/{locationId}/identifiers:
     parameters:
@@ -349,6 +359,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /locations/{locationId}/identifiers/{identifierId}/end:
     parameters:
@@ -383,6 +394,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /locations/{locationId}/uses:
     parameters:
@@ -402,6 +414,7 @@ paths:
         '403': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /catalogs/location-types:
     get:
@@ -427,6 +440,7 @@ paths:
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /event-republications:
     post:
@@ -492,6 +506,21 @@ components:
       schema: { type: string }
 
   responses:
+    TenantDataErasure:
+      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      headers:
+        Retry-After:
+          description: Segundos.
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code:
+                    enum: [tenant.data_erasure_in_progress]
     Problem:
       description: Problem Details (RFC 9457).
       content:

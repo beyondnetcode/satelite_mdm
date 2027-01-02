@@ -110,37 +110,10 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
         LogCompared(id, diffs.Count);
     }
 
-    private static async Task<ImportScope> ScopeOfAsync(MdmDbContext context, string? country, CancellationToken ct)
+    private async Task<ImportScope> ScopeOfAsync(MdmDbContext context, string? country, CancellationToken ct)
     {
-        var (trade, active, official) = ((byte)PlaceType.TradeLocation.Id, (byte)PlaceStatus.Active.Id, (byte)PlaceNameKind.Transliterated.Id);
-        var manual = (byte)TradeOrigin.Manual.Id;
-        var rows = await context.GeoPlaces.AsNoTracking()
-            .Where(p => p.TypeId == trade && (country == null || p.PathSegment.StartsWith(country)))
-            .Select(p => new
-            {
-                Place = p,
-                Functions = p.Functions.Select(f => f.FunctionCode).ToList(),
-                Plain = p.Names.Where(n => n.KindId == official && n.ValidTo == null).Select(n => n.Name).FirstOrDefault(),
-            })
-            .AsSplitQuery()
-            .ToListAsync(ct).ConfigureAwait(false);
-        var ports = rows.ToDictionary(
-            r => r.Place.PathSegment,
-            r => new KnownPort(
-                r.Place.Id,
-                r.Place.Version,
-                new PublishedPort(
-                    r.Place.PathSegment, r.Place.OfficialName, string.Concat(r.Functions.Order(StringComparer.Ordinal)), ReferenceNames.Of<UneceStatus>(r.Place.UneceStatusId))
-                {
-                    PlainName = r.Plain,
-                    StatusDate = r.Place.UneceStatusDate,
-                    Iata = r.Place.IataCode,
-                    Latitude = r.Place.Latitude,
-                    Longitude = r.Place.Longitude,
-                },
-                r.Place.StatusId == active,
-                r.Place.TradeOriginId == manual),
-            StringComparer.Ordinal);
+        var active = (byte)PlaceStatus.Active.Id;
+        var ports = await new GeoImportRepository(context, clock).ListPortsAsync(country, ct).ConfigureAwait(false);
         var countries = await context.Countries.AsNoTracking().Where(c => c.StatusId == active).Select(c => c.Alpha2).ToListAsync(ct).ConfigureAwait(false);
         return new ImportScope(ports, countries.ToHashSet(StringComparer.Ordinal), country);
     }
@@ -204,6 +177,8 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
             return;
         }
 
+        // Nadie registra, mueve ni desactiva un lugar entre la comprobación y el guardado. Se suelta entre tramos, para no frenar los cambios a mano.
+        await using var turn = await SessionLock.WaitAsync(context, SessionLock.PlaceTree, ct).ConfigureAwait(false);
         var batch = await context.ImportBatches.SingleAsync(b => b.Id == work.Id, ct).ConfigureAwait(false);
         var now = clock.GetUtcNow();
         var stamp = new ImportStamp(batch.DecidedBy!, now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond)), BusinessClock.PlatformToday(clock), batch.SourceVersion);

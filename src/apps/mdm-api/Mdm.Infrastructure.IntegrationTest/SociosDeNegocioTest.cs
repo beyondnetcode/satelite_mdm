@@ -217,7 +217,7 @@ public sealed class SociosDeNegocioTest(MsSqlContainerFixture fixture) : MsSqlTe
         await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, reset.AddDays(1)));
         await SetCreatedAsync(context, company.PartyId, reset);
 
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(tenant, reset), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(tenant, reset));
 
         var repository = new PartyRepository(context);
         (await repository.GetAsync(company.PartyId)).Should().BeNull();
@@ -225,7 +225,7 @@ public sealed class SociosDeNegocioTest(MsSqlContainerFixture fixture) : MsSqlTe
         (await repository.GetAsync(customer.PartyId)).Should().Match<Party>(p => p.Version == 2 && p.Roles.Single().RoleTypeCode == "SUPPLIER");
 
         context.ChangeTracker.Clear();
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(tenant, null));
         (await context.Parties.CountAsync()).Should().Be(0);
         (await context.Parties.IgnoreQueryFilters().AnyAsync(p => p.Id == foreign.PartyId)).Should().BeTrue("es de otro tenant");
         // La base es de toda la colección: lo borrado aquí no se confirma.

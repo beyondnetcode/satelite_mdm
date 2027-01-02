@@ -322,7 +322,7 @@ describe('Servicios habilitados por unidad (API-MDM-004 0.12.0 S-28, ADR-0296 D1
     await user.click(within(await rowOf('Contenedores vacíos')).getByRole('button', { name: 'Ver servicios de Contenedores vacíos (propuesta)' }));
     const region = await screen.findByRole('region', { name: 'Servicios habilitados en Contenedores vacíos (propuesta)' });
     const sales = within(region).getByRole('list', { name: 'Servicios de venta de Contenedores vacíos (propuesta)' });
-    expect(within(sales).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['AGEN-MARITIMO', 'EMISION-BLdesde 01/12/2027', 'MOV-PATIO-VACIO', 'REPARACION-CNT']);
+    expect(within(sales).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['AGEN-MARITIMO', 'EMISION-BLdesde 01/01/2028', 'MOV-PATIO-VACIO', 'REPARACION-CNT']);
     expect(within(region).queryByText('AGEN-ADUANA-IMP')).not.toBeInTheDocument();
   });
 

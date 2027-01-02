@@ -1,3 +1,4 @@
+import { seedDate, type SeedDate } from './seed-dates.ts';
 import type { MdmMockStore, PartyBusinessUnitRecord, PartyBusinessUnitSystemRecord } from './store.ts';
 
 /*
@@ -9,8 +10,7 @@ import type { MdmMockStore, PartyBusinessUnitRecord, PartyBusinessUnitSystemReco
  * visibilidad de servicios para esos dos Tenants y exige el sistema SIL conciliado por una unidad (`organizacion_arch#ADR-0296` D4);
  * los Contenedores vacíos de ORG no lo usan, para que la regla tenga una unidad fuera del perfil. Todas se pueden crear por los casos de uso BU-03 a BU-05 con el rol vigente hoy, como las repite `seed-demo`.
  *
- * Las fechas siguen la regla de la semilla para que el estado no cambie entre el reloj fijo de las pruebas (2026-10-24) y el de
- * hoy: pasado ≤ 2026-09-30, futuro ≥ 2026-12-01.
+ * Fechas: lo pasado es fijo (≤ 2026-09-30) y lo programado se cuenta desde hoy (`seed-dates.ts`, G-799).
  */
 
 /** UUID determinista como `mockUuid` del almacén, sin importarlo (el almacén importa esta semilla). */
@@ -23,7 +23,7 @@ const AUDIT = { createdAt: '2026-09-15T14:00:00.000+00:00', createdBy: 'carga-in
 interface SystemSpec {
   readonly systemCode: string;
   readonly systemInstanceCode?: string;
-  readonly addedOn: string;
+  readonly addedOn: SeedDate;
   readonly removedOn?: string;
 }
 
@@ -31,7 +31,7 @@ interface AssignmentSpec {
   /** Código de la organización de la semilla. */
   readonly party: string;
   readonly businessUnitCode: string;
-  readonly validFrom: string;
+  readonly validFrom: SeedDate;
   readonly validTo?: string;
   readonly ended?: { readonly at: string; readonly by: string };
   readonly observations?: string;
@@ -68,14 +68,14 @@ const SPECS: readonly AssignmentSpec[] = [
       { systemCode: 'TMS', addedOn: '2024-03-01' },
     ],
   },
-  // Programada: empieza tras el reloj de las pruebas y el de hoy.
+  // Programada: empieza siempre después de hoy (G-799).
   {
     party: 'UNILOG',
     businessUnitCode: 'DEPOT',
-    validFrom: '2027-01-01',
+    validFrom: { startsInMonths: 1 },
     systems: [
-      { systemCode: 'WMS', addedOn: '2027-01-01' },
-      { systemCode: 'SIL', addedOn: '2027-01-01' },
+      { systemCode: 'WMS', addedOn: { startsInMonths: 1 } },
+      { systemCode: 'SIL', addedOn: { startsInMonths: 1 } },
     ],
   },
   // Terminada (BU-05) con el rol aún vigente: la pestaña la muestra como historia; su sistema se quitó el día siguiente al fin.
@@ -95,7 +95,7 @@ function systemRecord(spec: SystemSpec, sequence: number): PartyBusinessUnitSyst
     systemCode: spec.systemCode,
     systemInstanceCode: spec.systemInstanceCode ?? null,
     status: spec.removedOn === undefined ? 'InUse' : 'Removed',
-    addedOn: spec.addedOn,
+    addedOn: seedDate(spec.addedOn),
     removedOn: spec.removedOn ?? null,
   };
 }
@@ -105,7 +105,7 @@ function assignmentRecord(spec: AssignmentSpec, ids: { readonly id: string; read
     ...ids,
     businessUnitCode: spec.businessUnitCode,
     status: spec.ended === undefined ? 'Active' : 'Ended',
-    validFrom: spec.validFrom,
+    validFrom: seedDate(spec.validFrom),
     validTo: spec.validTo ?? null,
     observations: spec.observations ?? null,
     endedAt: spec.ended?.at ?? null,

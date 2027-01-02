@@ -1,6 +1,7 @@
 import { MdmProblemError, type ImportDiffQuery, type RegisterTradeLocationRequest, type TradeLocationQuery } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
 import { fixedClock } from './clock.ts';
+import { computeDiffs } from './geo-imports.ts';
 import { LISTING_FILTERS } from './listing-rules.ts';
 import { MockMdmGateway } from './mock-gateway.ts';
 import { MdmMockStore } from './store.ts';
@@ -180,6 +181,17 @@ describe('IM-01 a IM-07: importación de UN/LOCODE con revisión y aprobación',
     const huge = new File(['x'], 'grande.csv');
     Object.defineProperty(huge, 'size', { value: 60 * 1024 * 1024 });
     expect((await failure(mock.uploadImport({ file: huge, metadata }))).problem).toMatchObject({ status: 413, code: 'request.payload_too_large' });
+  });
+
+  it('un puerto desactivado bajo un lugar desactivado se anota como error y no se propone (G-797)', () => {
+    const store = new MdmMockStore();
+    const ports = [...store.geoPlaces.values()];
+    const salaverry = ports.find((place) => place.tradeLocation?.unLocode === 'PESVY');
+    const parent = store.geoPlaces.get(salaverry?.parentId ?? '');
+    if (salaverry === undefined || parent === undefined) throw new Error('Falta PESVY o su padre');
+    expect(computeDiffs(store, 'PE').find((diff) => diff.codeValue === 'PESVY')?.kind).toBe('Changed');
+    parent.status = 'Inactive';
+    expect(computeDiffs(store, 'PE').find((diff) => diff.codeValue === 'PESVY')).toMatchObject({ kind: 'Error', requiresDecision: false, targetPlaceId: null, applyStatus: 'Skipped' });
   });
 
   it('rechazar exige motivo y es terminal; el analista no aprueba (403)', async () => {

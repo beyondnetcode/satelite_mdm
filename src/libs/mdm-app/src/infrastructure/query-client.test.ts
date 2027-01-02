@@ -15,6 +15,10 @@ describe('caché de servidor de MDM: reintento de lecturas', () => {
     const problem = problemOf(500, 'server.unexpected_error', { title: 'Error', detail: null, instance: null, errors: {} });
     if (problem === null) throw new Error('Problem Details inválido');
     expect(shouldRetryRead(0, new MdmProblemError(problem, 'c'))).toBe(false);
+    // Un 503 con su código no se repite solo: el borrado puede durar minutos (D-127).
+    const erasing = problemOf(503, 'tenant.data_erasure_in_progress', { title: 'Borrando', detail: null, instance: null, errors: {} });
+    if (erasing === null) throw new Error('Problem Details inválido');
+    expect(shouldRetryRead(0, new MdmProblemError(erasing, 'c'))).toBe(false);
     expect(shouldRetryRead(0, new TypeError('fallo de programación'))).toBe(false);
   });
 

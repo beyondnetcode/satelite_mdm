@@ -28,6 +28,12 @@ public static class ApplicationErrors
         public const string TenantIdNotAllowed = "validation.tenant_id_not_allowed";
     }
 
+    public static class Tenants
+    {
+        /// <summary>SSM pidió borrar los datos del tenant y aún no se ha terminado (D-127).</summary>
+        public const string DataErasureInProgress = "tenant.data_erasure_in_progress";
+    }
+
     /// <summary>Errores de forma de los datos de entrada de una consulta o comando.</summary>
     public static class Validation
     {

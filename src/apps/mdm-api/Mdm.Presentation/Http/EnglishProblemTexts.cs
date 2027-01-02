@@ -47,6 +47,7 @@ internal static class EnglishProblemTexts
     private static (string Error, string Title, string Detail)[] Common() =>
     [
         (DomainErrorStatusMapper.ValidationFailed, "The request is not valid", "Correct the fields listed in errors and try again."),
+        (ApplicationErrors.Tenants.DataErasureInProgress, "The company's data is being deleted", "The company asked to start over. Try again once the deletion has finished."),
         (ApplicationErrors.Events.NotConfigured, "Event publishing is not configured", "This environment has no Kafka to publish to."),
         (ApplicationErrors.Events.RepublishInProgress, "A republication is already running", "Wait for it to finish and request it again."),
         (DomainErrorStatusMapper.PreconditionRequired, "The If-Match precondition is missing", "Writing requires If-Match with the current ETag of the resource; If-Match: * is not accepted."),

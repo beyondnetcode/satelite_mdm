@@ -442,11 +442,11 @@ describe('MockMdmGateway — maestro de servicios (API-MDM-004)', () => {
       const tax = { countryCode: 'PE', taxAffectationTypeCode: 'PE-10', detractionCode: null, validFrom: TODAY, validTo: null as string | null };
       const purchase = { kind: 'PURCHASE' as const, requiredSupplierRoleTypeCode: null };
       expect(await failure(api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validTo: '2026-12-31' }] }, await version()))).toMatchObject({ code: 'service.activation.requirements_unmet' });
-      await api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validFrom: '2027-01-01' }] }, await version());
+      await api.addServiceUsage(id, { ...purchase, taxTreatments: [{ ...tax, validFrom: '2027-02-01' }] }, await version());
       const added = (await api.getService(id)).usages.find((usage) => usage.kind === 'PURCHASE')?.taxTreatments[0];
-      expect(added?.validFrom).toBe('2027-01-01');
+      expect(added?.validFrom).toBe('2027-02-01');
       // El de venta empieza con el servicio: vencerlo ese mismo día vale, porque ese día todavía rige.
-      await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: treatment.id }, { validTo: '2027-01-01', reason: null }, await version());
+      await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: treatment.id }, { validTo: '2027-02-01', reason: null }, await version());
       const early = await api.addServiceTaxTreatment(id, 'SALE', { ...tax, validTo: '2026-12-31' }, await version());
       await api.endServiceTaxTreatment({ serviceId: id, usageKind: 'SALE', taxTreatmentId: early.id }, { validTo: TODAY, reason: null }, early.version);
     });

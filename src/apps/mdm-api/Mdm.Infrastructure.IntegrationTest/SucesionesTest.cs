@@ -85,7 +85,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         // Corregida la dirección, deja de estar pendiente; borrados los datos del tenant, tampoco queda su decisión.
         await after.Locations.Where(l => l.Id == mine).ExecuteUpdateAsync(s => s.SetProperty(l => l.GeoPlaceId, absorbing));
         (await reads.CountAffectedAsync(id, CancellationToken.None)).Should().Be((0, 1));
-        await new SqlServerTenantDataEraser(after).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(after, new TenantErasure(Tenant, null));
         (await after.SuccessionAddressReviews.CountAsync()).Should().Be(0);
     }
 
@@ -107,7 +107,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         await using var context = Fixture.CreateContext(Tenant);
         await context.Establishments.Where(e => e.Id == after).ExecuteUpdateAsync(s => s.SetProperty(e => e.PlacedAt, (DateTimeOffset?)null));
         (await AffectedAsync(id)).Should().BeEquivalentTo([before, after]);
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, null));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         (await AffectedAsync(id)).Should().Equal(late);
         await using var context = Fixture.CreateContext(Tenant);
         (await context.Establishments.Where(e => e.Id == late).Select(e => e.PlacedAt).SingleAsync()).Should().NotBeNull();
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, null));
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         await using var context = Fixture.CreateContext(Tenant);
         await context.Locations.Where(l => l.Id == moved).ExecuteUpdateAsync(s => s.SetProperty(l => l.PlacedAt, (DateTimeOffset?)null));
         (await AffectedLocationsAsync(id)).Should().BeEquivalentTo([before, moved]);
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, null));
     }
 
     private async Task<IEnumerable<Guid>> AffectedLocationsAsync(Guid succession)

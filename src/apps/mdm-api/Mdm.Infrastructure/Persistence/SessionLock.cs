@@ -15,8 +15,9 @@ internal sealed class SessionLock : IAsyncDisposable
     public const string Republish = "mdm.outbox.republish";
     public const string Imports = "mdm_geo.imports";
     public const string Successions = "mdm_geo.successions";
+    public const string TenantErasures = "mdm.tenant_erasures";
 
-    /// <summary>Quién cuelga de quién: registrar, mover, desactivar y reactivar un lugar, y aplicar una sucesión.</summary>
+    /// <summary>Quién cuelga de quién: registrar, mover, desactivar y reactivar un lugar, y aplicar una sucesión o un tramo de una importación.</summary>
     public const string PlaceTree = "mdm_geo.place_tree";
 
     /// <summary>Los códigos tributarios: lo comparten las escrituras de servicios, que los leen, y lo toma entero quien los mantiene (D-119).</summary>

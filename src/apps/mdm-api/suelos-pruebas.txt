@@ -55,7 +55,10 @@
 # 2027-01-01: suben tres por los archivos que se vuelven a subir (D-126), con el total medido con Docker.
 # 2027-01-01: suben dos porque un archivo repetido trae solo lo que quedó fuera (D-126), con el total medido con Docker.
 # 2027-01-01: suben tres por aprobar un archivo repetido y por los países que nadie miró (D-126), y Infrastructure.IntegrationTest uno más por el borrado desde Kafka (G-735), con el total medido con Docker.
-# 2027-01-02: Presentation.IntegrationTest sube a 888 por las lecturas de quien ve servicios y las relaciones de otros tenants (D-133, D-134), con el total medido con Docker.
+# 2027-01-01: suben por el borrado por partes de los datos de un tenant (D-127), con el total medido con Docker.
+# 2027-01-02: Presentation.IntegrationTest sube a 903 por los casos compartidos con el simulador (G-715), con el total medido con Docker.
+# 2027-01-02: suben tres por reintentar las filas que fallaron y por la espera al aplicar una importación (D-131), con el total medido con Docker.
+# 2027-01-02: suben Application.Test a 477 y Presentation.IntegrationTest a 913 por las lecturas de quien ve servicios y las relaciones de otros tenants (D-133, D-134), con el total de las cinco medido con D-127 y D-131 juntas.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -63,7 +66,7 @@
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
 Mdm.Domain.Test 629
-Mdm.Application.Test 475
+Mdm.Application.Test 477
 Mdm.Infrastructure.Test 137
-Mdm.Infrastructure.IntegrationTest 169
-Mdm.Presentation.IntegrationTest 888
+Mdm.Infrastructure.IntegrationTest 207
+Mdm.Presentation.IntegrationTest 913

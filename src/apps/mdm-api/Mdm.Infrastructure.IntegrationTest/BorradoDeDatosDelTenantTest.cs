@@ -21,7 +21,7 @@ namespace Mdm.Infrastructure.IntegrationTest;
 /// <summary>
 /// Cuando SSM pide borrar los datos de un tenant, MDM borra sus socios con sus sedes, y nada más: ni lo que
 /// el tenant cargó después de pedir empezar de cero, ni otro tenant, ni los datos de la plataforma, ni la auditoría (ADR-0016). Va por el consumidor real y el contenedor de
-/// <c>AddInfrastructure</c>, sin tenant de petición: solo falta Kafka.
+/// <c>AddInfrastructure</c>, sin tenant de petición: solo falta Kafka. Después trabaja el proceso que borra (D-127); cómo lo hace está en <see cref="BorradoPorLotesTest"/>.
 /// </summary>
 [Collection(MsSqlCollection.Name)]
 public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture)
@@ -47,6 +47,15 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
     }
 
     private async Task<(ProjectionOutcome? Outcome, string? Error)> ConsumeAsync(State state, Guid? eventId = null)
+    {
+        var result = await HandleAsync(state, eventId);
+        await using var eraser = new ProcesoDeBorrado(Fixture);
+        await eraser.RunAsync(Ct);
+        return result;
+    }
+
+    /// <summary>Solo el mensaje: el borrado queda pendiente.</summary>
+    private async Task<(ProjectionOutcome? Outcome, string? Error)> HandleAsync(State state, Guid? eventId = null)
     {
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -364,40 +373,92 @@ public sealed class BorradoDeDatosDelTenantTest(MsSqlContainerFixture fixture) :
         projection.IsOperative.Should().BeFalse();
     }
 
-    [Fact]
-    public async Task Si_el_borrado_falla_no_se_borra_ni_se_confirma_nada()
+    private async Task<TenantErasureRecord?> PendingAsync()
     {
-        RequireSqlServer();
-        await ConsumeAsync(new State(_tenant, 1));
-        await SeedAsync(_tenant, "C" + Unique, Before);
-        var before = await FootprintAsync(_tenant);
+        await using var context = Fixture.CreateContext(Guid.Empty);
+        return await context.TenantErasures.AsNoTracking().SingleOrDefaultAsync(e => e.TenantId == _tenant, Ct);
+    }
+
+    /// <summary>Mientras dura la prueba, esa sentencia sobre una fila del tenant falla.</summary>
+    private async Task WithTriggerAsync(string on, Func<Task> run)
+    {
         await using var admin = Fixture.CreateContext(Guid.Empty);
-        // El último borrado del socio falla cuando ya salieron sus roles, sus sedes y sus identificadores.
 #pragma warning disable EF1002 // El único valor es un Guid de la propia prueba, y un DDL no admite parámetros.
-        await admin.Database.ExecuteSqlRawAsync($"CREATE TRIGGER [mdm].[TR_Prueba] ON [mdm].[Parties] AFTER DELETE AS IF EXISTS (SELECT 1 FROM deleted WHERE [TenantId] = '{_tenant}') THROW 51000, 'Borrado impedido', 1;", Ct);
+        await admin.Database.ExecuteSqlRawAsync(
+            $"CREATE TRIGGER [mdm].[TR_Prueba] ON {on} AS IF EXISTS (SELECT 1 FROM {(on.EndsWith("DELETE", StringComparison.Ordinal) ? "deleted" : "inserted")} WHERE [TenantId] = '{_tenant}') THROW 51000, 'Borrado impedido', 1;", Ct);
 #pragma warning restore EF1002
         try
         {
-            var (outcome, error) = await ConsumeAsync(new State(_tenant, 2, Reset));
-
-            outcome.Should().BeNull("va a la DLQ");
-            error.Should().Contain("Borrado impedido");
+            await run();
         }
         finally
         {
             await admin.Database.ExecuteSqlRawAsync("DROP TRIGGER [mdm].[TR_Prueba]", CancellationToken.None);
         }
+    }
+
+    [Fact]
+    public async Task El_mensaje_guarda_la_proyeccion_y_la_orden_y_repetirlo_no_ordena_otra_vez()
+    {
+        RequireSqlServer();
+        await HandleAsync(new State(_tenant, 1));
+        await SeedAsync(_tenant, "M" + Unique, Before);
+        var before = await FootprintAsync(_tenant);
+        var eventId = Guid.NewGuid();
+
+        (await HandleAsync(new State(_tenant, 2, Reset), eventId)).Outcome.Should().Be(ProjectionOutcome.Updated);
+        (await HandleAsync(new State(_tenant, 2, Reset), eventId)).Outcome.Should().Be(ProjectionOutcome.Duplicate);
+
+        (await PendingAsync()).Should().Match<TenantErasureRecord>(e => e.CreatedUntil == Reset && e.Revision == 1);
+        (await FootprintAsync(_tenant)).Should().Be(before, "el mensaje solo apunta el borrado");
+        await ConsumeAsync(new State(_tenant, 2, Reset), eventId);
+        (await PendingAsync()).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Si_no_se_puede_apuntar_el_borrado_tampoco_se_guarda_la_proyeccion()
+    {
+        RequireSqlServer();
+        await HandleAsync(new State(_tenant, 1));
+
+        await WithTriggerAsync("[mdm].[TenantErasures] AFTER INSERT", async () =>
+        {
+            var (outcome, error) = await HandleAsync(new State(_tenant, 2, Reset));
+
+            outcome.Should().BeNull("va a la DLQ");
+            error.Should().Contain("Borrado impedido");
+        });
+
+        (await PendingAsync()).Should().BeNull();
+        (await ProjectionAsync(_tenant)).Should().Match<TenantProjection>(p => p.SourceSequence == 1 && p.DataResetAt == null);
+    }
+
+    [Fact]
+    public async Task Si_un_lote_falla_no_parte_a_nadie_y_termina_cuando_se_corrige_la_causa()
+    {
+        RequireSqlServer();
+        await HandleAsync(new State(_tenant, 1));
+        await SeedAsync(_tenant, "C" + Unique, Before);
+        var before = await FootprintAsync(_tenant);
+        await HandleAsync(new State(_tenant, 2, Reset));
+
+        // El borrado del socio falla cuando ya salieron sus roles, sus sedes y sus identificadores.
+        await WithTriggerAsync("[mdm].[Parties] AFTER DELETE", async () =>
+        {
+            await using var eraser = new ProcesoDeBorrado(Fixture, ahead: TimeSpan.Zero);
+            await eraser.RunAsync(Ct);
+        });
 
         (await FootprintAsync(_tenant)).Should().Be(before);
-        var projection = await ProjectionAsync(_tenant);
-        projection.SourceSequence.Should().Be(1);
-        projection.DataResetAt.Should().BeNull();
+        (await ProjectionAsync(_tenant)).SourceSequence.Should().Be(2);
+        (await PendingAsync()).Should().Match<TenantErasureRecord>(e => e.Attempts == 1 && e.LastError == "Borrado impedido" && e.NextAttemptAt > e.RequestedAt);
 
-        // Corregida la causa, un estado posterior repite la petición: borra lo de entonces y conserva lo cargado después.
         var kept = await SeedOneAsync("G" + Unique, After);
-        (await ConsumeAsync(new State(_tenant, 3, Reset))).Outcome.Should().Be(ProjectionOutcome.Updated);
+        await using var again = new ProcesoDeBorrado(Fixture);
+        await again.RunAsync(Ct);
         await using var check = Fixture.CreateContext(_tenant);
         (await check.Parties.Select(p => p.Id).ToListAsync(Ct)).Should().Equal(kept);
+        (await PendingAsync()).Should().BeNull();
     }
 
     [Fact]
