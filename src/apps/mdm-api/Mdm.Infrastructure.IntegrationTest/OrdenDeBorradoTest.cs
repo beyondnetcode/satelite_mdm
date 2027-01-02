@@ -11,13 +11,23 @@ namespace Mdm.Infrastructure.IntegrationTest;
 
 /// <summary>D-127: pedir el borrado de un tenant solo deja una fila pendiente, y dos peticiones se funden en ella.</summary>
 [Collection(MsSqlCollection.Name)]
-public sealed class OrdenDeBorradoTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture)
+public sealed class OrdenDeBorradoTest(MsSqlContainerFixture fixture) : MsSqlTestBase(fixture), IAsyncDisposable
 {
     private static readonly DateTimeOffset Reset = new DateTimeOffset(2026, 12, 24, 10, 0, 0, TimeSpan.Zero).AddTicks(1_234_567);
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private readonly Guid _tenant = Guid.NewGuid();
+
+    /// <summary>La base es de toda la colección: que no lo trabaje el proceso de otra prueba.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (Fixture.IsAvailable)
+        {
+            await using var context = Fixture.CreateContext(Guid.Empty);
+            await context.TenantErasures.Where(e => e.TenantId == _tenant).ExecuteDeleteAsync(CancellationToken.None);
+        }
+    }
 
     private static Task OrderAsync(MdmDbContext context, Guid tenant, DateTimeOffset? until) =>
         new SqlServerTenantErasureOrder(context, TimeProvider.System).EraseAsync(new TenantErasure(tenant, until), Ct);

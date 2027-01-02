@@ -97,10 +97,10 @@ public sealed class SistemasExternosTest(MsSqlContainerFixture fixture) : MsSqlT
         await context.ExternalSystems.Where(s => s.Id == old.ExternalSystemId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, Reset));
         await context.ExternalSystems.Where(s => s.Id == recent.ExternalSystemId).ExecuteUpdateAsync(s => s.SetProperty(x => x.CreatedAt, Reset.AddMilliseconds(1)));
 
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, Reset), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, Reset));
         (await context.ExternalSystems.Select(s => s.Id).ToListAsync()).Should().Contain(recent.ExternalSystemId).And.NotContain(old.ExternalSystemId);
 
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(Tenant, null));
         (await context.ExternalSystems.CountAsync()).Should().Be(0);
         (await context.ExternalSystemInstances.CountAsync()).Should().Be(0);
         (await context.ExternalSystemObjectTypes.CountAsync()).Should().Be(0);

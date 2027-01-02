@@ -8,7 +8,7 @@ namespace Mdm.Infrastructure.Messaging;
 /// <summary>
 /// Añade al outbox el estado de cada lugar, cada ubicación y cada servicio que se va a guardar. Vive en el guardado del contexto y no en cada caso de uso:
 /// así ninguna escritura deja sin avisar a quien mantiene una copia. Lo que se escribe con SQL directo no pasa por aquí y avisa por su cuenta
-/// (<see cref="SqlServerTenantDataEraser"/>).
+/// (<see cref="Mdm.Infrastructure.TenantErasures.ErasureData"/>).
 /// </summary>
 internal static class OutboxCapture
 {

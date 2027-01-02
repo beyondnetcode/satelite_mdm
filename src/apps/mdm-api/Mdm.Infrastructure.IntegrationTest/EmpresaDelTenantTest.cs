@@ -136,7 +136,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
         await using var context = Fixture.CreateContext(_tenant);
         await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, Reset.AddHours(hours)));
 
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(_tenant, Reset), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(_tenant, Reset));
 
         (await context.Parties.AnyAsync()).Should().Be(kept);
         (await RowAsync() is not null).Should().Be(kept);
@@ -156,7 +156,7 @@ public sealed class EmpresaDelTenantTest(MsSqlContainerFixture fixture) : MsSqlT
         await new SqlServerUnitOfWork(context).SaveChangesAsync(TestContext.Current.CancellationToken);
         context.ChangeTracker.Clear();
 
-        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(gone, null), CancellationToken.None);
+        await ProcesoDeBorrado.EraseAsync(context, new TenantErasure(gone, null));
 
         (await context.TenantCompanies.AnyAsync()).Should().BeFalse();
         (await context.Parties.AnyAsync()).Should().BeFalse();

@@ -1,3 +1,5 @@
+using Mdm.Application.TenantErasures;
+using Mdm.Infrastructure.TenantErasures;
 using Doukast.Tenancy.Projection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -112,8 +114,9 @@ public static class DependencyInjection
         // Proyección del tenant de SSM (D-033): lectura siempre; consumidor solo con TenantProjection:BootstrapServers.
         services.AddTenantProjection<MdmDbContext>(configuration);
 
-        // Borrado de los datos de un tenant cuando SSM lo pide: usa el mismo DbContext del alcance que el consumidor.
-        services.AddScoped<ITenantDataEraser, SqlServerTenantDataEraser>();
+        // Cuando SSM pide borrar los datos de un tenant, se apunta con el mismo DbContext del alcance que el consumidor; los borra un proceso de fondo (D-127).
+        services.AddScoped<ITenantDataEraser, SqlServerTenantErasureOrder>();
+        services.AddScoped<ITenantErasures, TenantErasureMonitor>();
         AddGeocoding(services, configuration);
         AddBackgroundWork(services, configuration);
         return services;
@@ -134,7 +137,7 @@ public static class DependencyInjection
         services.AddSingleton<IGeocoder>(sp => new AmazonGeocoder(client, options, sp.GetRequiredService<ILogger<AmazonGeocoder>>()));
     }
 
-    /// <summary>Las importaciones y las sucesiones se trabajan en toda réplica que no lo apague; los eventos, solo si hay un Kafka configurado (D-077).</summary>
+    /// <summary>Las importaciones, las sucesiones y los borrados de un tenant se trabajan en toda réplica que no lo apague; los eventos, solo si hay un Kafka configurado (D-077).</summary>
     private static void AddBackgroundWork(IServiceCollection services, IConfiguration configuration)
     {
         services.AddSingleton<GeoImportProcessor>();
@@ -147,6 +150,15 @@ public static class DependencyInjection
         if ((configuration.GetSection(SuccessionOptions.Section).Get<SuccessionOptions>() ?? new SuccessionOptions()).WorkerEnabled)
         {
             services.AddHostedService<SuccessionWorker>();
+        }
+
+        var erasures = configuration.GetSection(TenantErasureOptions.Section);
+        services.Configure<TenantErasureOptions>(erasures);
+        services.AddSingleton<TenantErasureSettings>();
+        services.AddSingleton<TenantErasureProcessor>();
+        if ((erasures.Get<TenantErasureOptions>() ?? new TenantErasureOptions()).WorkerEnabled)
+        {
+            services.AddHostedService<TenantErasureWorker>();
         }
 
         var kafka = configuration.GetSection(KafkaOptions.Section);

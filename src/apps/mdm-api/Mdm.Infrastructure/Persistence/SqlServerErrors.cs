@@ -17,6 +17,13 @@ internal static partial class SqlServerErrors
     /// <summary>Violación de restricción PRIMARY KEY o UNIQUE.</summary>
     private const int UniqueConstraintViolation = 2627;
 
+    /// <summary>Violación de clave foránea o de una restricción CHECK.</summary>
+    private const int ConstraintConflict = 547;
+
+    private const int DeadlockVictim = 1205;
+    private const int LockTimeout = 1222;
+    private const int CommandTimeout = -2;
+
     private static readonly string[] KnownIndexes =
     [
         DuplicateKeyConflictException.CountrySettings,
@@ -72,6 +79,14 @@ internal static partial class SqlServerErrors
             };
         return true;
     }
+
+    /// <summary>¿Apunta todavía algo a lo que se borra?</summary>
+    public static bool IsConstraintConflict(Exception exception) => NumberOf(exception) == ConstraintConflict;
+
+    /// <summary>¿Se cedió ante otra transacción o se agotó el tiempo? Con menos filas puede salir bien.</summary>
+    public static bool IsContention(Exception exception) => NumberOf(exception) is DeadlockVictim or LockTimeout or CommandTimeout;
+
+    private static int? NumberOf(Exception exception) => (exception as SqlException ?? exception.InnerException as SqlException)?.Number;
 
     [GeneratedRegex("'((?:UX|UQ|PK)_[^']+)'")]
     private static partial Regex ConstraintNamePattern();
