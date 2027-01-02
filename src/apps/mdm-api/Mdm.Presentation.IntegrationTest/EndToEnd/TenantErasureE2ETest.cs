@@ -91,7 +91,7 @@ public sealed class TenantErasureE2ETest(MdmApiFixture fixture) : EndToEndTestBa
     {
         RequireApi();
         await Fixture.ProjectTenantAsync(_tenant);
-        var body = new { code = NewCode("E"), name = "Patio", locationTypeCode = "WAREHOUSE", countryCode = "PE", address = new { line1 = "Av. Uno 1", localityText = "Callao" } };
+        var body = new { code = NewCode("E"), name = "Patio", locationTypeCode = "WAREHOUSE", countryCode = "CO", address = new { line1 = "Cra. 1", localityText = "Cartagena" } };
         using (var created = await SendAsync(new Call(HttpMethod.Post, "/api/v1/locations") { Token = TokenOf(_tenant), Body = body }))
         {
             created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync(Ct));
