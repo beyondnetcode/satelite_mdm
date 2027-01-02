@@ -66,4 +66,4 @@ Mdm.Domain.Test 629
 Mdm.Application.Test 472
 Mdm.Infrastructure.Test 137
 Mdm.Infrastructure.IntegrationTest 204
-Mdm.Presentation.IntegrationTest 892
+Mdm.Presentation.IntegrationTest 893
