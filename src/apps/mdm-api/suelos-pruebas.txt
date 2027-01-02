@@ -58,6 +58,7 @@
 # 2027-01-01: suben por el borrado por partes de los datos de un tenant (D-127), con el total medido con Docker.
 # 2027-01-02: suben cuatro por las reglas de activación y los turnos de las escrituras (D-129, D-130), con el total medido con Docker.
 # 2027-01-02: suben cuatro por los valores y el contraste de los códigos tributarios y los nombres confirmados (D-135, D-136); los dos con contenedor, con el total descubierto.
+# 2027-01-02: suben cuatro por la auditoría que la base no deja modificar ni borrar (D-139); los dos con contenedor, con el total descubierto.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -65,7 +66,7 @@
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
 Mdm.Domain.Test 641
-Mdm.Application.Test 478
-Mdm.Infrastructure.Test 137
-Mdm.Infrastructure.IntegrationTest 214
-Mdm.Presentation.IntegrationTest 913
+Mdm.Application.Test 480
+Mdm.Infrastructure.Test 138
+Mdm.Infrastructure.IntegrationTest 224
+Mdm.Presentation.IntegrationTest 914

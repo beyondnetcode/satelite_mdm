@@ -6,7 +6,7 @@ namespace Mdm.Infrastructure.Persistence;
 /// <summary>
 /// Pista de auditoría sobre <c>mdm.AuditEntries</c> (ADR-0016): solo añade al <c>DbContext</c> de la
 /// petición, de modo que el asiento se confirma en la misma transacción que el agregado. No hay ruta de
-/// modificación ni de borrado, y el <c>DbContext</c> rechaza ambas. El tenant lo sella el contexto.
+/// modificación ni de borrado, y el <c>DbContext</c> y la propia tabla rechazan ambas. El tenant lo sella el contexto.
 /// </summary>
 internal sealed class SqlServerAuditTrail(MdmDbContext dbContext, TimeProvider clock) : IAuditTrail
 {
@@ -26,6 +26,7 @@ internal sealed class SqlServerAuditTrail(MdmDbContext dbContext, TimeProvider c
             ValuesAfter = entry.Change?.After,
             ActorId = entry.ActorId,
             Reason = entry.Reason,
+            CorrelationId = entry.CorrelationId,
             // datetimeoffset(3): se trunca aquí para que lo leído sea igual a lo escrito.
             OccurredAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMillisecond)),
         });

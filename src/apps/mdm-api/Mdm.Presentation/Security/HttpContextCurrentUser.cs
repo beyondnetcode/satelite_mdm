@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Mdm.Application.Common;
 
 namespace Mdm.Presentation.Security;
@@ -18,4 +19,7 @@ internal sealed class HttpContextCurrentUser(IHttpContextAccessor accessor) : IC
                 : null;
         }
     }
+
+    public string? CorrelationId =>
+        accessor.HttpContext is { } http ? Activity.Current?.TraceId.ToHexString() ?? http.TraceIdentifier : null;
 }

@@ -15,14 +15,22 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
     public const string TableName = "AuditEntries";
     public const int ActionLength = 64;
     public const int SubjectCodeLength = 50;
+    public const int CorrelationIdLength = 100;
+
+    /// <summary>Trigger que rechaza <c>UPDATE</c> y <c>DELETE</c> (D-139). Lo crea la migración <c>AuditoriaInmutable</c>: EF Core no genera triggers.</summary>
+    public const string AppendOnlyTrigger = "TR_AuditEntries_AppendOnly";
 
     public void Configure(EntityTypeBuilder<AuditEntryRecord> builder)
     {
         // Cada asiento describe algo de un tenant (un socio, una ubicación) o un país, nunca los dos ni ninguno.
-        builder.ToTable(TableName, MdmDbContext.Schema, table => table.HasCheckConstraint(
-            "CK_AuditEntries_Subject",
-            "([OrganizationId] IS NOT NULL AND [CountryCode] IS NULL)"
-            + " OR ([OrganizationId] IS NULL AND [CountryCode] IS NOT NULL AND [BranchId] IS NULL)"));
+        builder.ToTable(TableName, MdmDbContext.Schema, table =>
+        {
+            table.HasCheckConstraint(
+                "CK_AuditEntries_Subject",
+                "([OrganizationId] IS NOT NULL AND [CountryCode] IS NULL)"
+                + " OR ([OrganizationId] IS NULL AND [CountryCode] IS NOT NULL AND [BranchId] IS NULL)");
+            table.HasTrigger(AppendOnlyTrigger);
+        });
 
         builder.HasKey(x => x.Id).HasName("PK_AuditEntries");
         builder.Property(x => x.Id).ValueGeneratedNever();
@@ -34,6 +42,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(x => x.CountryCode).HasMaxLength(CountryCode.Length).IsFixedLength().IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation);
         // Sin restricción entre las tres: comprobarla recorrería toda la tabla con ella bloqueada, y una réplica anterior no las escribe.
         builder.Property(x => x.SubjectCode).HasMaxLength(SubjectCodeLength);
+        builder.Property(x => x.CorrelationId).HasMaxLength(CorrelationIdLength);
         builder.Property(x => x.OccurredAt).HasColumnType(AuditColumns.InstantType).IsRequired();
 
         // Historia de lo que describe el asiento dentro de su tenant, en orden cronológico.

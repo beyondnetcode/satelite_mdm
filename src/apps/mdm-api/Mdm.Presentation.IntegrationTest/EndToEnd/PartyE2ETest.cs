@@ -441,4 +441,20 @@ public sealed class PartyE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fixtu
             removal.StatusCode.Should().Be(HttpStatusCode.PreconditionFailed);
         }
     }
+
+    /// <summary>D-139: el asiento lleva el <c>trace-id</c> de la petición; si quien llama no manda ninguno, lo pone el servidor.</summary>
+    [Fact]
+    public async Task El_asiento_de_auditoria_lleva_la_correlacion_de_su_peticion()
+    {
+        RequireApi();
+        const string trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+        var partner = await CreatePartnerAsync();
+        Client.DefaultRequestHeaders.Add("traceparent", $"00-{trace}-00f067aa0ba902b7-01");
+        await ActAsync(partner, new Step(HttpMethod.Post, "/suspend", new { reason = "Prueba" }));
+
+        var trail = await AuditTrailOfAsync(partner);
+
+        trail.Single(a => a.Action == "party.suspended").CorrelationId.Should().Be(trace);
+        trail.Single(a => a.Action == "party.registered").CorrelationId.Should().MatchRegex("^[0-9a-f]{32}$").And.NotBe(trace);
+    }
 }

@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(31);
+        applied.Should().HaveCount(32);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_ContrasteYValoresDeTributos");
+        applied.Last().Should().EndWith("_AuditoriaInmutable");
         history.Should().Equal("mdm");
     }
 
