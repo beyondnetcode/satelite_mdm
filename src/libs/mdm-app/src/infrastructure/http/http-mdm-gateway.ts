@@ -360,7 +360,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     reactivateEstablishment: (partyId, establishmentId, request, ifMatch) => write('POST', `${establishment(partyId, establishmentId)}/reactivate`, ifMatch, lean(request)),
     closeEstablishment: (partyId, establishmentId, ifMatch) => write('DELETE', establishment(partyId, establishmentId), ifMatch),
     reportEstablishmentsWithoutPlace: (limit, options) => get('/establishments/without-place', { limit }, options?.signal),
-    linkEstablishmentPlaces: async (request, limit) => (await transport.request('POST', '/establishments/place-link', { query: { limit }, body: lean(request) })).body as never,
+    linkEstablishmentPlaces: async (request, limit) => (await transport.request('POST', '/establishments/place-link', { query: { limit }, body: lean(request), savesNothing: !request.apply })).body as never,
     listEstablishmentsByPlace: (placeId, query, options) =>
       get(`/establishments/by-place/${segment(placeId)}`, { limit: query.limit, cursor: query.cursor }, options?.signal),
     // --- Ubicaciones (API-MDM-007) ---
@@ -377,7 +377,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     findSimilarSiteLocations: ({ point, ...query }, options) =>
       get('/locations/duplicate-candidates', { ...query, latitude: point?.latitude, longitude: point?.longitude }, options?.signal),
     listSiteLocationTypes: (options) => get('/catalogs/location-types', undefined, options?.signal),
-    proposeSiteLocationPoints: async (request) => (await transport.request('POST', '/locations/point-proposals', { body: lean(request) })).body as never,
+    proposeSiteLocationPoints: async (request) => (await transport.request('POST', '/locations/point-proposals', { body: lean(request), savesNothing: true })).body as never,
     listRelationships: (query, options) =>
       get(
         '/party-relationships',
@@ -679,7 +679,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     previewDangerousGoodsImport: async (file) => {
       const form = new FormData();
       form.append('file', file, file.name);
-      return (await transport.request('POST', `${dangerousGoodsImports}/preview`, { body: form })).body as never;
+      return (await transport.request('POST', `${dangerousGoodsImports}/preview`, { body: form, savesNothing: true })).body as never;
     },
     executeDangerousGoodsImport: async (request) => {
       const form = new FormData();
@@ -749,6 +749,6 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     activateProduct: (productId, ifMatch) => write('POST', `/logistics/products/${encodeURIComponent(productId)}/activate`, ifMatch),
     deactivateProduct: (productId, ifMatch) => write('POST', `/logistics/products/${encodeURIComponent(productId)}/deactivate`, ifMatch),
     importPortInstitutions: async (request) =>
-      (await transport.request('POST', '/logistics/port-institutions/imports', { query: { dryRun: request.dryRun }, body: new Blob([request.file], { type: 'text/csv; charset=utf-8' }) })).body as never,
+      (await transport.request('POST', '/logistics/port-institutions/imports', { query: { dryRun: request.dryRun }, body: new Blob([request.file], { type: 'text/csv; charset=utf-8' }), savesNothing: request.dryRun })).body as never,
   };
 }

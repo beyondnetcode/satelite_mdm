@@ -291,8 +291,17 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
         batch.GetProperty("counts").GetProperty("changed").GetInt32().Should().Be(1);
         batch.GetProperty("counts").GetProperty("removed").GetInt32().Should().Be(0);
         using var diffs = await SendAsync(Get(retry + "/diffs"));
-        (await JsonOf(diffs)).GetProperty("items").EnumerateArray().Should().ContainSingle().Which.GetProperty("codeValue").GetString().Should().Be("HNPCR");
-        (await ReviewAsync(retry + "/approve", version)).Dispose();
+        var diff = (await JsonOf(diffs)).GetProperty("items").EnumerateArray().Should().ContainSingle().Subject;
+        diff.GetProperty("codeValue").GetString().Should().Be("HNPCR");
+
+        // Solo cambia el código IATA, pero la fila falló: hay que decidirla antes de aprobar (G-841).
+        diff.GetProperty("requiresDecision").GetBoolean().Should().BeTrue();
+        using var undecided = await ReviewAsync(retry + "/approve", version);
+        await ShouldBeProblemAsync(undecided, HttpStatusCode.Conflict, "geo.import.not_reviewed");
+        using var decided = await ReviewAsync(retry + "/diff-decisions", version, new { decisions = new[] { new { diffId = diff.GetProperty("id").GetGuid(), decision = "Accept" } } });
+        decided.StatusCode.Should().Be(HttpStatusCode.NoContent, await decided.Content.ReadAsStringAsync(Ct));
+        using var approved = await ReviewAsync(retry + "/approve", VersionOf(decided));
+        approved.StatusCode.Should().Be(HttpStatusCode.Accepted, await approved.Content.ReadAsStringAsync(Ct));
         await WaitForAsync(retry, "Applied");
         using var again = await UploadAsync(Encoding.UTF8.GetBytes(Csv), Metadata);
         await ShouldBeProblemAsync(again, HttpStatusCode.Conflict, "geo.import.duplicate_file");

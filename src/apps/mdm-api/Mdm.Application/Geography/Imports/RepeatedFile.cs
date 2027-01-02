@@ -42,6 +42,13 @@ public static class RepeatedFile
         return content.Lines.GroupBy(l => l.Code?[..2], l => l.Number).SelectMany(g => LeftOutOf(g.Key, [.. g], earlier)).ToHashSet();
     }
 
+    /// <summary>Las líneas que fallaron al aplicarse en alguna de las cargas anteriores del archivo.</summary>
+    public static IReadOnlySet<int> LinesThatFailed(EarlierUploads earlier)
+    {
+        ArgumentNullException.ThrowIfNull(earlier);
+        return earlier.UnloadedLines.Values.SelectMany(l => l).Where(l => l.IsFailure).Select(l => l.Number).ToHashSet();
+    }
+
     /// <summary>
     /// ¿Se aprobó ya, de ese país, una edición posterior a la del archivo repetido? Falso si el archivo no se había cargado antes. Se pregunta al subir,
     /// al comparar y al aprobar: la posterior puede aprobarse mientras el lote repetido está en revisión.

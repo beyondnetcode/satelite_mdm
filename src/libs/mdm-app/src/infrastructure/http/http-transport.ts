@@ -38,6 +38,11 @@ export interface RequestOptions {
    * (IM-02). Nunca acorta el del transporte.
    */
   readonly timeoutMs?: number;
+  /**
+   * No guarda nada aunque no sea un `GET` (una vista previa, un ensayo): sin respuesta, se trata como una lectura. Por omisión, todo lo
+   * que no es `GET` es una escritura.
+   */
+  readonly savesNothing?: boolean;
 }
 
 /** Respuesta de éxito: el cuerpo ya interpretado (o `null` si no lo hay) y la versión del `ETag`, si vino. */
@@ -59,6 +64,8 @@ export interface TransportConfig {
   readonly readCookie?: (name: string) => string | null;
   /** Qué hacer cuando el gateway responde 401 (por defecto, avisar al anfitrión: «Tu sesión terminó»). */
   readonly onUnauthenticated?: () => void;
+  /** Una escritura se quedó sin respuesta y no se sabe si se guardó (D-138): lo que hay en pantalla puede estar atrasado. */
+  readonly onUnansweredWrite?: () => void;
   /** Tiempo límite de cada petición; por omisión, el del transporte común (se acorta en las pruebas). */
   readonly timeoutMs?: number;
 }
@@ -128,14 +135,14 @@ const SYNTHETIC_CODE: Readonly<Record<number, string>> = {
  * API puso en `X-Transaction-Id` y con el que ya cosió sus logs y trazas; si no llegó (el gateway o un proxy respondió antes), el
  * de `X-Correlation-Id` y, en último caso, la correlación que se envió.
  */
-function failure(reply: GatewayReply): Error {
+function failure(reply: GatewayReply, mayHaveSaved: boolean): Error {
   const transactionId = reply.headers.get('x-transaction-id');
   const correlation = reply.reference;
   if (reply.status === 429) return new GatewayThrottledError(correlation, parseRetryAfter(reply.headers.get('Retry-After')));
   const problem = parseProblemDetails(reply.body);
   if (problem !== null) return new MdmProblemError(problem, transactionId ?? problem.instance ?? correlation);
   // El gateway dejó de esperar (504) o el servicio no contestó a tiempo (408): un tiempo agotado, que no se reintenta (G-1373).
-  if (isGatewayFailure(reply.status)) return new MdmNetworkError(correlation, { timedOut: reply.status === 504 || reply.status === 408 });
+  if (isGatewayFailure(reply.status)) return new MdmNetworkError(correlation, { timedOut: reply.status === 504 || reply.status === 408, mayHaveSaved });
   // El BFF o un proxy puede rechazar sin Problem Details (sesión vencida, ruta inexistente): se conserva el estado.
   const code = SYNTHETIC_CODE[reply.status];
   if (code !== undefined) {
@@ -179,7 +186,7 @@ function bodyOf(body: unknown): BodyInit | undefined {
   return body instanceof FormData || body instanceof Blob ? body : JSON.stringify(body);
 }
 
-export function createHttpTransport({ baseUrl, fetchFn, readCookie, onUnauthenticated, timeoutMs }: TransportConfig): HttpTransport {
+export function createHttpTransport({ baseUrl, fetchFn, readCookie, onUnauthenticated, onUnansweredWrite, timeoutMs }: TransportConfig): HttpTransport {
   const common = { baseUrl, protocol: SUITE_GATEWAY_PROTOCOL, fetchFn, readCookie, onUnauthenticated, language: getLocale };
   const gateway = createGatewayFetch({ ...common, correlationPrefix: CORRELATION_PREFIX, timeoutMs });
   // El tiempo límite es de cada transporte, así que una espera distinta pide otro; se guarda para que su numeración siga.
@@ -191,24 +198,35 @@ export function createHttpTransport({ baseUrl, fetchFn, readCookie, onUnauthenti
     patient.set(limit, known);
     return known;
   }
+
+  async function exchange(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, options: RequestOptions): Promise<TransportResponse> {
+    const mayHaveSaved = method !== 'GET' && options.savesNothing !== true;
+    let reply: GatewayReply;
+    try {
+      reply = await gatewayFor(options.timeoutMs).send(method, `${path}${buildQuery(options.query)}`, {
+        headers: headersOf(options),
+        body: bodyOf(options.body),
+        signal: options.signal,
+        responseType: options.accept === undefined ? 'json' : 'blob',
+      });
+    } catch (error) {
+      // Una petición cancelada no es un fallo de red: React Query la descarta por su cuenta.
+      if (!(error instanceof GatewayInterruption)) throw error;
+      throw new MdmNetworkError(error.correlation, { cause: error, timedOut: error.kind === 'timeout', mayHaveSaved });
+    }
+    // Un 401 ya lo avisó el transporte común: el gateway no pudo renovar la sesión y se reinicia sin recargar.
+    if (!reply.ok) throw failure(reply, mayHaveSaved);
+    return { status: reply.status, body: reply.body ?? null, etagVersion: parseEtagVersion(reply.headers.get('ETag')) };
+  }
+
   return {
     async request(method, path, options = {}) {
-      let reply: GatewayReply;
       try {
-        reply = await gatewayFor(options.timeoutMs).send(method, `${path}${buildQuery(options.query)}`, {
-          headers: headersOf(options),
-          body: bodyOf(options.body),
-          signal: options.signal,
-          responseType: options.accept === undefined ? 'json' : 'blob',
-        });
+        return await exchange(method, path, options);
       } catch (error) {
-        // Una petición cancelada no es un fallo de red: React Query la descarta por su cuenta.
-        if (!(error instanceof GatewayInterruption)) throw error;
-        throw new MdmNetworkError(error.correlation, { cause: error, timedOut: error.kind === 'timeout' });
+        if (error instanceof MdmNetworkError && error.mayHaveSaved) onUnansweredWrite?.();
+        throw error;
       }
-      // Un 401 ya lo avisó el transporte común: el gateway no pudo renovar la sesión y se reinicia sin recargar.
-      if (!reply.ok) throw failure(reply);
-      return { status: reply.status, body: reply.body ?? null, etagVersion: parseEtagVersion(reply.headers.get('ETag')) };
     },
   };
 }

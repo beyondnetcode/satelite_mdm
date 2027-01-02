@@ -154,3 +154,38 @@ describe('un tenant cuyos datos se están borrando (D-127)', () => {
     await expect(transport.request('GET', '/parties')).rejects.toMatchObject({ problem: { status: 503, code: 'tenant.data_erasure_in_progress' } });
   });
 });
+
+describe('una escritura sin respuesta (D-138): no se sabe si se guardó', () => {
+  const offline: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+  const answering = (status: number): typeof fetch => () => Promise.resolve(new Response(null, { status }));
+
+  async function errorOf(fetchFn: typeof fetch, method: 'GET' | 'POST' | 'PUT' | 'DELETE', savesNothing?: boolean) {
+    const onUnansweredWrite = vi.fn();
+    const http = createHttpTransport({ baseUrl: '/api/mdm', fetchFn, readCookie: () => null, onUnansweredWrite });
+    const error: unknown = await http.request(method, '/parties', savesNothing === undefined ? {} : { savesNothing }).catch((caught: unknown) => caught);
+    return { error, calls: onUnansweredWrite.mock.calls.length };
+  }
+
+  it.each(['POST', 'PUT', 'DELETE'] as const)('%s: ni la red caída ni un 502, 503, 504 o 408 dicen que no se guardó, y se avisa para refrescar', async (method) => {
+    for (const fetchFn of [offline, answering(502), answering(503), answering(504), answering(408)]) {
+      const { error, calls } = await errorOf(fetchFn, method);
+      expect(error).toMatchObject({ name: 'MdmNetworkError', mayHaveSaved: true });
+      expect(problemText(error).message).toBe('No recibimos respuesta del servidor y no sabemos si se guardó.');
+      expect(calls).toBe(1);
+    }
+  });
+
+  it('una lectura, o lo que no guarda nada aunque sea POST, conserva su texto y no refresca', async () => {
+    for (const { error, calls } of [await errorOf(offline, 'GET'), await errorOf(answering(504), 'GET'), await errorOf(offline, 'POST', true)]) {
+      expect(error).toMatchObject({ name: 'MdmNetworkError', mayHaveSaved: false });
+      expect(problemText(error)).toEqual({ message: 'No hay conexión con el servidor. No se guardó nada.', hint: 'Reintenta.', reload: false });
+      expect(calls).toBe(0);
+    }
+  });
+
+  it('un rechazo con respuesta no es una escritura sin respuesta', async () => {
+    const { error, calls } = await errorOf(answering(403), 'POST');
+    expect(error).toBeInstanceOf(MdmProblemError);
+    expect(calls).toBe(0);
+  });
+});

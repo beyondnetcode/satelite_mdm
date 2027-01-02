@@ -1,7 +1,7 @@
 import { MdmNetworkError, problemFrom, type MdmErrorCode, type PartyStatus } from '@mdm/contracts';
 import { formatCivilDate, getLocale, localized } from '@suite/ui';
 import { GatewayThrottledError } from '../../application/gateway-errors.ts';
-import { EN_ENTRIES, EN_NETWORK, EN_UNEXPECTED, EN_VALIDATION_DETAIL, enThrottledText, englishRoleList } from './problem-text-en.ts';
+import { EN_ENTRIES, EN_NETWORK, EN_UNANSWERED_WRITE, EN_UNEXPECTED, EN_VALIDATION_DETAIL, enThrottledText, englishRoleList } from './problem-text-en.ts';
 
 /**
  * Microcopy de los errores del contrato (UX-MDM-001 §6.1). El `code` y el `instance` no se muestran: se registran.
@@ -1534,6 +1534,12 @@ const ES_NETWORK: ProblemText = {
   hint: 'Reintenta.',
   reload: false,
 };
+/** Una escritura sin respuesta (D-138). Sin «Recargar»: con la versión vieja, repetir lo que sí se guardó da `412` y no lo duplica. */
+const ES_UNANSWERED_WRITE: ProblemText = {
+  message: 'No recibimos respuesta del servidor y no sabemos si se guardó.',
+  hint: 'Antes de repetirlo, comprueba si el cambio ya está. Si lo que ves no se actualiza, recarga la página.',
+  reload: false,
+};
 const ES_UNEXPECTED: ProblemText = {
   message: 'No pudimos completar la acción. No se guardó nada.',
   hint: 'Reintenta; si se repite, avisa a soporte con la hora.',
@@ -1541,6 +1547,7 @@ const ES_UNEXPECTED: ProblemText = {
 };
 
 const networkText = (): ProblemText => (getLocale() === 'en' ? EN_NETWORK : ES_NETWORK);
+const unansweredWriteText = (): ProblemText => (getLocale() === 'en' ? EN_UNANSWERED_WRITE : ES_UNANSWERED_WRITE);
 const unexpectedText = (): ProblemText => (getLocale() === 'en' ? EN_UNEXPECTED : ES_UNEXPECTED);
 
 /** 429 del gateway (G-977): no se perdió nada; se dice cuánto esperar si el gateway lo indicó. */
@@ -1562,7 +1569,7 @@ function validationDetail(problem: NonNullable<ReturnType<typeof problemFrom>>):
 
 /** Fallos de transporte (red o límite del gateway): no son respuestas del contrato. */
 function transportText(error: unknown): ProblemText | null {
-  if (error instanceof MdmNetworkError) return networkText();
+  if (error instanceof MdmNetworkError) return error.mayHaveSaved ? unansweredWriteText() : networkText();
   return error instanceof GatewayThrottledError ? throttledText(error.retryAfterSeconds) : null;
 }
 

@@ -301,6 +301,7 @@ export const LOCATION_PICKER_TEXTS = localized({
     count: (count: number) => `${String(count)} ${count === 1 ? 'sitio' : 'sitios'}`,
     similarTitle: 'Puede que ya esté registrado',
     similarItem: (name: string, reasons: string) => `${name} (${reasons})`,
+    similarMore: (shown: number) => `Hay más: aquí están los ${String(shown)} que más se parecen.`,
     pick: (code: string) => `Usar ${code}`,
   },
   en: {
@@ -310,6 +311,7 @@ export const LOCATION_PICKER_TEXTS = localized({
     count: (count: number) => `${String(count)} ${count === 1 ? 'site' : 'sites'}`,
     similarTitle: 'It may already be registered',
     similarItem: (name: string, reasons: string) => `${name} (${reasons})`,
+    similarMore: (shown: number) => `There are more: these are the ${String(shown)} closest matches.`,
     pick: (code: string) => `Use ${code}`,
   },
 });

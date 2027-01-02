@@ -223,6 +223,26 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(calls[9]?.init.body).toBe('{}');
   });
 
+  it('solo las vistas previas, los ensayos y las propuestas de puntos se tratan como lecturas si no hay respuesta (D-138)', async () => {
+    const { gateway } = harness(() => Promise.reject(new TypeError('Failed to fetch')));
+    const file = new File(['x'], 'x.csv');
+    const point = { countryCode: 'PE', geoPlaceId: null, address: { line1: 'Av. Real 100', line2: null, reference: null, postalCode: null, administrativeArea: null, locality: null, dependentLocality: null } };
+    const outcomes = await Promise.all(
+      [
+        gateway.linkEstablishmentPlaces({ apply: false, expectedLinkable: null }, 50),
+        gateway.proposeSiteLocationPoints(point as never),
+        gateway.previewDangerousGoodsImport(file),
+        gateway.importPortInstitutions({ file, dryRun: true }),
+        gateway.linkEstablishmentPlaces({ apply: true, expectedLinkable: 1 }, 50),
+        gateway.executeDangerousGoodsImport({ file, expectedSha256: 'a', expectedCatalogVersion: 1 }),
+        gateway.importPortInstitutions({ file, dryRun: false }),
+        gateway.registerParty({} as never),
+        gateway.archiveParty('p1', 1),
+      ].map((call: Promise<unknown>) => call.then(() => null, (error: unknown) => (error instanceof MdmNetworkError ? error.mayHaveSaved : error))),
+    );
+    expect(outcomes).toEqual([false, false, false, false, true, true, true, true, true]);
+  });
+
   it('P-23 y P-24 (0.9.0): informe con `limit`; el enlace masivo sin If-Match, simulación por omisión y sin nulos en el cuerpo', async () => {
     const report = { dryRun: true, totalWithoutPlace: 0, linkableCount: 0, reviewCount: 0, linkedCount: 0, linkable: [], review: [], skipped: [] };
     const { calls, gateway } = harness(() => json(report));

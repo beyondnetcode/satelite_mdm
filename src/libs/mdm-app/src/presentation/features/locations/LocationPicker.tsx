@@ -1,4 +1,4 @@
-import type { SimilarLocation, SimilarLocationQuery, SiteLocation } from '@mdm/contracts';
+import type { SimilarLocations, SimilarLocationQuery, SiteLocation } from '@mdm/contracts';
 import { Button, InlineNotice } from '@suite/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -87,7 +87,7 @@ export function LocationPicker({ fieldId, label = T.label, locationId, onPick, a
 }
 
 /** Los sitios que se parecen a lo que se escribe (LO-10). Es una ayuda: si falla, no estorba. */
-export function useSimilarLocations(query: SimilarLocationQuery | null): readonly SimilarLocation[] {
+export function useSimilarLocations(query: SimilarLocationQuery | null): SimilarLocations {
   const gateway = useMdmGateway();
   const { role } = useMdmSession();
   // Por valor: la consulta se arma en cada pintado y el retardo se reiniciaría siempre.
@@ -95,13 +95,14 @@ export function useSimilarLocations(query: SimilarLocationQuery | null): readonl
   // Aserción justificada: `key` es la consulta serializada dos líneas arriba.
   const settled = key === '' ? null : (JSON.parse(key) as SimilarLocationQuery);
   const similar = useQuery({ ...siteLocationQueries.similar(gateway, role, settled ?? EMPTY_QUERY), enabled: settled !== null });
-  return settled === null || query === null ? [] : (similar.data?.items ?? []);
+  return settled === null || query === null ? NONE_SIMILAR : (similar.data ?? NONE_SIMILAR);
 }
 
+const NONE_SIMILAR: SimilarLocations = { items: [], hasMore: false };
 const EMPTY_QUERY: SimilarLocationQuery = { countryCode: '', name: null, geoPlaceId: null, line1: null, point: null, excludeId: null };
 
 /** Aviso, que no bloquea, de que el sitio puede estar ya registrado; con `onUse`, deja elegirlo. */
-export function SimilarNotice({ items, onUse }: { readonly items: readonly SimilarLocation[]; readonly onUse?: (locationId: string) => void }) {
+export function SimilarNotice({ similar: { items, hasMore }, onUse }: { readonly similar: SimilarLocations; readonly onUse?: (locationId: string) => void }) {
   return (
     <div aria-live="polite">
       {items.length > 0 && (
@@ -114,6 +115,7 @@ export function SimilarNotice({ items, onUse }: { readonly items: readonly Simil
               </li>
             ))}
           </ul>
+          {hasMore && <p className="mt-1">{T.similarMore(items.length)}</p>}
         </InlineNotice>
       )}
     </div>

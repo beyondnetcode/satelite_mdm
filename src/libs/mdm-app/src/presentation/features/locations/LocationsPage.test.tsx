@@ -57,6 +57,19 @@ describe('Sitios (API-MDM-007)', () => {
     expect(siteOf(store, 'PATIO-NORTE')?.point).toMatchObject({ latitude: -11.95, longitude: -77.12, source: 'Manual', precision: 'Address' });
   });
 
+  it.each([true, false])('avisa de los sitios parecidos y dice si hay más de los que enseña (LO-10, hasMore %s)', async (hasMore) => {
+    const { user } = renderMdm({
+      path: '/mdm/sites',
+      role: 'ANALISTA_DATOS_MAESTROS',
+      decorateGateway: (base) => ({ ...base, findSimilarSiteLocations: async (query, options) => ({ ...(await base.findSimilarSiteLocations(query, options)), hasMore }) }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nuevo sitio' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Nuevo sitio' });
+    await user.type(await within(sheet).findByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Almacén Lurín');
+    expect(await within(sheet).findByText('Puede que ya esté registrado')).toBeInTheDocument();
+    expect(within(sheet).queryAllByText('Hay más: aquí están los 1 que más se parecen.')).toHaveLength(hasMore ? 1 : 0);
+  });
+
   it('propone el punto desde la dirección, la persona elige y se guarda con su fuente (LO-12)', async () => {
     const { user, store } = renderMdm({ path: '/mdm/sites?q=ALM-LURIN', role: 'ANALISTA_DATOS_MAESTROS' });
     await chooseAction(user, 'ALM-LURIN', 'Editar');

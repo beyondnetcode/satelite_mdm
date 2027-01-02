@@ -1,5 +1,6 @@
-import { MdmProblemError, type MdmProblem } from '@mdm/contracts';
-import { describe, expect, it } from 'vitest';
+import { MdmNetworkError, MdmProblemError, type MdmProblem } from '@mdm/contracts';
+import { setLocale } from '@suite/ui';
+import { afterEach, describe, expect, it } from 'vitest';
 import { problemText, roleListText } from './problem-text.ts';
 
 const BASE = { title: 'Valor no admisible', detail: null, instance: 'prueba', errors: {} } as const;
@@ -75,5 +76,18 @@ describe('código sin microcopia propia (G-1465): la web usa el detail de la API
   it('un código con microcopia propia la conserva aunque la API traiga detail', () => {
     const problem: MdmProblem = { ...BASE, detail: 'Texto de la API', status: 409, code: 'party.archived' };
     expect(problemText(new MdmProblemError(problem, 'prueba')).message).toBe('Este socio de negocio está archivado y ya no se puede modificar.');
+  });
+});
+
+describe('sin respuesta del servidor (D-138)', () => {
+  afterEach(() => setLocale('es'));
+
+  it('de una escritura dice, en los dos idiomas, que no se sabe si se guardó y que se compruebe antes de repetir', () => {
+    const error = new MdmNetworkError('c', { mayHaveSaved: true });
+    expect(problemText(error)).toMatchObject({ message: 'No recibimos respuesta del servidor y no sabemos si se guardó.', reload: false });
+    expect(problemText(error).hint).toMatch(/^Antes de repetirlo, comprueba/);
+    setLocale('en');
+    expect(problemText(error).message).toBe('We got no response from the server and don’t know if it was saved.');
+    expect(problemText(new MdmNetworkError('c')).message).toBe('There is no connection to the server. Nothing was saved.');
   });
 });

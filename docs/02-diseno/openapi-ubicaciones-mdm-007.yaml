@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.7.1
+  version: 0.8.0
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -16,6 +16,8 @@ info:
     Cada cambio se publica en mdm.location.state (`asyncapi-ubicaciones-mdm-008.yaml`, D-077).
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
+
+    0.8.0 (aditiva; D-138, G-811, 2027-01-02): LO-10 dice con hasMore si hay más ubicaciones parecidas que las diez que devuelve.
 
     0.7.1 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
     datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
@@ -135,7 +137,7 @@ paths:
       tags: [Locations]
       operationId: findSimilarLocations
       summary: LO-10 Ubicaciones parecidas (L)
-      description: Aviso para no registrar dos veces el mismo sitio. Nunca impide registrar ni fusiona. Primero las que coinciden en más cosas.
+      description: Aviso para no registrar dos veces el mismo sitio. Nunca impide registrar ni fusiona. Devuelve como mucho diez, primero las que coinciden en más cosas; hasMore dice si hay más. No se pagina.
       parameters:
         - name: countryCode
           in: query
@@ -738,10 +740,12 @@ components:
         hasMore: { type: boolean }
     SimilarLocationList:
       type: object
-      required: [items]
+      required: [items, hasMore]
       properties:
+        hasMore: { type: boolean, description: Hay más ubicaciones parecidas que las devueltas. }
         items:
           type: array
+          maxItems: 10
           items:
             type: object
             required: [location, matchedBy]

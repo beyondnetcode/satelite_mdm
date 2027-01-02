@@ -16,6 +16,9 @@ public sealed record ImportScope(IReadOnlyDictionary<string, KnownPort> Ports, I
     /// <summary>Las líneas que se miran si el archivo ya se cargó antes; nulo si se mira entero.</summary>
     public IReadOnlySet<int>? OnlyLines { get; init; }
 
+    /// <summary>Las líneas que fallaron al aplicarse en otra carga del mismo archivo: su cambio pide siempre decisión, porque quizá deshaga una corrección a mano.</summary>
+    public IReadOnlySet<int> FailedLines { get; init; } = new HashSet<int>();
+
     public bool Includes(UnLocodeLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -41,7 +44,7 @@ public sealed record PlannedDiff(DiffKind Kind, int LineNumber, string? Code)
 
 /// <summary>
 /// Qué cambia una publicación de UN/LOCODE en MDM. Exigen decisión los cambios de nombre oficial, una reactivación, un lugar cargado a
-/// mano que UNECE ya publica y toda baja. Una baja solo se propone en los países que trae el archivo: subir una parte no da de baja al resto.
+/// mano que UNECE ya publica, toda baja y, al repetir un archivo, lo que falló al aplicarse. Una baja solo se propone en los países que trae el archivo: subir una parte no da de baja al resto.
 /// </summary>
 public static class UnLocodeComparison
 {
@@ -84,7 +87,7 @@ public static class UnLocodeComparison
             }
             else if (Changed(known, line.Port) is { } diff)
             {
-                yield return diff with { LineNumber = line.Number };
+                yield return diff with { LineNumber = line.Number, RequiresDecision = diff.RequiresDecision || scope.FailedLines.Contains(line.Number) };
             }
         }
     }

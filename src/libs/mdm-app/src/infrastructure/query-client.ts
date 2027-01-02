@@ -1,7 +1,7 @@
 import { MdmNetworkError } from '@mdm/contracts';
 import { SUITE_GATEWAY_PROTOCOL } from '@suite/contracts';
 import { READ_RETRIES, isGatewaySessionDown, markRefetchesAsBackground, onGatewaySessionRestored, retryDelay, shouldRetryRead as shouldRetry, type ReadFailureKind } from '@suite/http';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, type Query } from '@tanstack/react-query';
 
 export { READ_RETRIES };
 
@@ -52,4 +52,30 @@ export function createMdmQueryClient({ retryReads }: MdmQueryClientOptions = { r
   // navegar. La caché vive lo que la aplicación: la escucha no se retira.
   onGatewaySessionRestored(SUITE_GATEWAY_PROTOCOL, () => void client.refetchQueries({ predicate: (query) => query.state.status === 'error' }));
   return client;
+}
+
+/**
+ * Vuelve a leer una consulta que está en pantalla sin arriesgar lo que se ve. Lee una copia suya en una caché aparte: si tampoco hay
+ * respuesta, la pantalla no se entera y el dato queda como desactualizado. Con el error puesto, muchas pantallas cambian todo por «No
+ * pudimos cargar…», y con ellas se iría el formulario abierto. Un rechazo del servidor sí se repite en la consulta de verdad y se muestra.
+ */
+async function rereadKeepingData(apart: QueryClient, query: Query): Promise<void> {
+  const copy = apart.getQueryCache().build(apart, { ...query.options, queryKey: query.queryKey }, { ...query.state, fetchStatus: 'idle' });
+  try {
+    query.setData(await copy.fetch());
+  } catch (error) {
+    if (!(error instanceof MdmNetworkError)) await query.fetch().catch(() => undefined);
+  }
+}
+
+/**
+ * Tras una escritura sin respuesta (D-138): no se sabe qué cambió, así que todo lo leído queda desactualizado y lo que está en pantalla se
+ * vuelve a leer, para que la persona compruebe con datos del servidor.
+ */
+export async function refreshAfterUnansweredWrite(client: QueryClient): Promise<void> {
+  const shown = client.getQueryCache().findAll({ type: 'active', predicate: (query) => query.state.data !== undefined });
+  await client.invalidateQueries({ refetchType: 'none' });
+  const apart = new QueryClient();
+  await Promise.all(shown.map((query) => rereadKeepingData(apart, query)));
+  apart.clear();
 }

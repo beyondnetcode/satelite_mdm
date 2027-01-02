@@ -115,16 +115,24 @@ public sealed class UbicacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBa
         var store = new LocationReadStore(context);
         var here = new LocationLikeness("PE") { Latitude = south, Longitude = west };
 
-        var byAll = await store.FindSimilarAsync(here with { Name = "almacen " + Unique, Line1 = "almacen " + Unique }, Today, CancellationToken.None);
+        var (byAll, moreByAll) = await store.FindSimilarAsync(here with { Name = "almacen " + Unique, Line1 = "almacen " + Unique }, Today, CancellationToken.None);
+        moreByAll.Should().BeTrue("hay más vecinas que el límite");
         byAll.Should().HaveCount(LocationLikeness.MaxCandidates);
         byAll.Take(3).Select(c => c.Location.Id).Should().Equal(same, far, nearest);
         string.Join(',', byAll[0].MatchedBy).Should().Be("NAME,ADDRESS,POINT");
         string.Join(',', byAll[1].MatchedBy).Should().Be("NAME,ADDRESS");
 
-        var byPoint = await store.FindSimilarAsync(here, Today, CancellationToken.None);
+        var (byPoint, _) = await store.FindSimilarAsync(here, Today, CancellationToken.None);
         byPoint.Should().HaveCount(LocationLikeness.MaxCandidates);
         string[] expected = [Unique + "Y", .. Enumerable.Range(0, 9).Select(i => $"{Unique}A{i:00}")];
         byPoint.Select(c => c.Location.Code).Should().Equal(expected);
+
+        // De las catorce del punto quedan diez, justo el límite: no hay más.
+        string[] removed = [Unique + "X", Unique + "Y", Unique + "A00", Unique + "A01"];
+        await context.Locations.Where(l => removed.Contains(l.Code)).ExecuteDeleteAsync();
+        var exact = await store.FindSimilarAsync(here, Today, CancellationToken.None);
+        exact.Items.Should().HaveCount(LocationLikeness.MaxCandidates);
+        exact.HasMore.Should().BeFalse();
     }
 
     [Fact]

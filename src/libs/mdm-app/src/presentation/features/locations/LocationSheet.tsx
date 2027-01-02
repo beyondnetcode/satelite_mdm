@@ -297,7 +297,7 @@ function LocationForm({ item, cache, onClose, onShow, ancestorIds, types }: Form
         <SelectField fieldId={id('locationTypeCode')} label={F.type} required options={types} value={draft.locationTypeCode} error={errors.locationTypeCode} onChange={(event) => change({ locationTypeCode: event.target.value }, 'locationTypeCode')} />
       </fieldset>
       <WhereFields {...part} creating={item === null} placeRequired={isLocationPlaceRequired(draft, rulesFor(hasLadder))} />
-      <SimilarNotice items={similar} />
+      <SimilarNotice similar={similar} />
       <PointFields {...part} />
       <MoreFields {...part} ownId={item?.id ?? null} />
     </FormSheet>

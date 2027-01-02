@@ -392,8 +392,9 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         await context.GeoPlaces.Where(p => p.PathSegment == "GTPBR").ExecuteUpdateAsync(s => s.SetProperty(p => p.IataCode, "PBR").SetProperty(p => p.Version, p => p.Version + 1));
         var retry = await UploadAsync(services, Csv, "2026-2");
         await processor.ProcessNextAsync(CancellationToken.None);
-        (await context.ImportDiffs.AsNoTracking().Where(d => d.ImportId == retry).Select(d => new { d.CodeValue, d.KindId }).ToListAsync())
-            .Should().ContainSingle("lo aplicado no vuelve, y una baja no se propone").Which.Should().Be(new { CodeValue = (string?)"GTPRQ", KindId = (byte)DiffKind.Changed.Id });
+        (await context.ImportDiffs.AsNoTracking().Where(d => d.ImportId == retry).Select(d => new { d.CodeValue, d.KindId, d.RequiresDecision }).ToListAsync())
+            .Should().ContainSingle("lo aplicado no vuelve, y una baja no se propone")
+            .Which.Should().Be(new { CodeValue = (string?)"GTPRQ", KindId = (byte)DiffKind.Changed.Id, RequiresDecision = true }, "falló, aunque solo cambien sus funciones");
 
         // Una edición posterior aprobada mientras tanto deja el reintento desactualizado, y el archivo ya no se admite.
         await ImportLaterAsync(Header + ",GT,PRQ,Puerto Quetzal,Puerto Quetzal,ES,AI,1---5---,0401,,,\n,GT,PBR,Puerto Barrios,Puerto Barrios,IZ,AI,1-------,0401,,,\n");

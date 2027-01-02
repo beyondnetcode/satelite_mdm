@@ -1,6 +1,7 @@
 import type { MdmScope } from '@mdm/contracts';
 import type { NetworkSettings } from '@suite/contracts';
 import type { CommunicationNode } from '@suite/studio';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -24,9 +25,11 @@ async function headersSentWith(scope: MdmScope): Promise<Headers> {
   const fetchFn = vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
   vi.stubGlobal('fetch', fetchFn);
   render(
-    <MdmGatewayProvider settings={SETTINGS} actor="prueba" node={HTTP_NODE} scope={scope}>
-      <ReadRoleTypes />
-    </MdmGatewayProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MdmGatewayProvider settings={SETTINGS} actor="prueba" node={HTTP_NODE} scope={scope}>
+        <ReadRoleTypes />
+      </MdmGatewayProvider>
+    </QueryClientProvider>,
   );
   await waitFor(() => expect(fetchFn).toHaveBeenCalled());
   return new Headers(fetchFn.mock.calls[0]?.[1]?.headers);

@@ -1451,6 +1451,12 @@ export const EN_NETWORK: ProblemText = {
   reload: false,
 };
 
+export const EN_UNANSWERED_WRITE: ProblemText = {
+  message: 'We got no response from the server and don’t know if it was saved.',
+  hint: 'Before repeating it, check whether the change is already there. If what you see doesn’t update, reload the page.',
+  reload: false,
+};
+
 export const EN_UNEXPECTED: ProblemText = {
   message: 'We could not complete the action. Nothing was saved.',
   hint: 'Try again; if it happens again, tell support the time it occurred.',

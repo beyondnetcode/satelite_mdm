@@ -315,6 +315,7 @@ public sealed class LocationE2ETest(MdmApiFixture fixture) : EndToEndTestBase(fi
         all.Should().ContainSingle();
         all[0].GetProperty("location").GetProperty("id").GetGuid().Should().Be(id);
         Reasons(all[0]).Should().Equal("NAME", "ADDRESS", "POINT");
+        (await GetAsync($"{Locations}/duplicate-candidates?countryCode=PE&line1={Uri.EscapeDataString(line)}&geoPlaceId={place}")).GetProperty("hasMore").GetBoolean().Should().BeFalse();
         (await FindAsync($"line1={Uri.EscapeDataString(line)}")).Should().BeEmpty("la misma calle en otro lugar es otro sitio");
         (await FindAsync($"line1={Uri.EscapeDataString(line)}&geoPlaceId={place}&excludeId={id}")).Should().BeEmpty();
         await RejectedAsync(new Call(HttpMethod.Get, $"{Locations}/duplicate-candidates?countryCode=PE&latitude=norte"), HttpStatusCode.BadRequest, "validation.failed");

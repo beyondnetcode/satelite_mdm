@@ -19,7 +19,7 @@ import {
   type PointLicense,
   type ReasonRequest,
   type RegisterSiteLocationRequest,
-  type SimilarLocation,
+  type SimilarLocations,
   type SimilarLocationQuery,
   type SiteLocation,
   type SiteLocationInput,
@@ -149,10 +149,10 @@ function distanceOf(record: SiteLocationRecord, point: SimilarLocationQuery['poi
 }
 
 /** LO-10, en el orden de `mdm-api`: más coincidencias, mismo nombre, misma dirección, más cerca y, si siguen iguales, por código. */
-export function findSimilar(context: MockContext, query: SimilarLocationQuery): { readonly items: readonly SimilarLocation[] } {
+export function findSimilar(context: MockContext, query: SimilarLocationQuery): SimilarLocations {
   requireCountry('countryCode', query.countryCode);
   if (query.name === null && query.line1 === null && query.point === null) invalid('name', 'validation.duplicate_filter_required');
-  const items = [...context.store.siteLocations.values()]
+  const found = [...context.store.siteLocations.values()]
     .filter((record) => record.countryCode === query.countryCode && record.id !== query.excludeId)
     .map((record) => ({ record, matchedBy: reasonsOf(record, query), distance: distanceOf(record, query.point) }))
     .filter(({ matchedBy }) => matchedBy.length > 0)
@@ -163,9 +163,11 @@ export function findSimilar(context: MockContext, query: SimilarLocationQuery): 
         Number(b.matchedBy.includes('ADDRESS')) - Number(a.matchedBy.includes('ADDRESS')) ||
         (a.distance === b.distance ? 0 : a.distance - b.distance) ||
         a.record.code.localeCompare(b.record.code),
-    )
-    .slice(0, MAX_CANDIDATES);
-  return { items: items.map(({ record, matchedBy }) => ({ location: view(context, record), matchedBy })) };
+    );
+  return {
+    items: found.slice(0, MAX_CANDIDATES).map(({ record, matchedBy }) => ({ location: view(context, record), matchedBy })),
+    hasMore: found.length > MAX_CANDIDATES,
+  };
 }
 
 // --- Forma (`400`) ---

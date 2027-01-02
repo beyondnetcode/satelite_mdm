@@ -171,7 +171,7 @@ const SERVED: Readonly<Record<string, unknown>> = {
   },
   '/api/mdm/geo/places': placesUnder,
   // Al editar una dirección propia se mira si ya hay un sitio en ella (LO-10).
-  '/api/mdm/locations/duplicate-candidates': { items: [] },
+  '/api/mdm/locations/duplicate-candidates': { items: [], hasMore: false },
   [`/api/mdm/geo/places/${DISTRICTS.Lima}`]: {
     ...AUDIT, ...LIMA, levelLabel: 'Distrito', validFrom: null, validTo: null, isCurrent: true,
     names: [], geoReference: null, tradeLocation: null, successions: [], childCount: 0, license: LICENSE,
@@ -324,6 +324,23 @@ describe('socios de negocio con mdm-api', () => {
     expect(address).toMatchObject({ geoPlaceId: DISTRICTS.Miraflores, countryCode: 'PE' });
     for (const name of ['ubigeo', 'department', 'province', 'district', 'localityText', 'administrativeAreaText']) expect(address[name] ?? null, name).toBeNull();
     expect(unserved()).toEqual([]);
+  });
+
+  it('D-138: si un guardado se queda sin respuesta, lo dice, vuelve a pedir la ficha y no cierra el formulario aunque nada responda', async () => {
+    const { user } = renderMdm({ partyApi: true, path: party('establishments') });
+    await user.click(await screen.findByRole('button', { name: /CENTRAL/, expanded: false }));
+    await user.click(await screen.findByRole('menuitem', { name: /Editar/ }));
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(async () => expect(await within(dialog).findByRole('combobox', { name: 'Distrito (obligatorio)' })).toHaveDisplayValue('Lima'));
+    sent.length = 0;
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => answer(input, init).then(() => Promise.reject(new TypeError('Failed to fetch')))));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(await within(dialog).findByText('No recibimos respuesta del servidor y no sabemos si se guardó.')).toBeInTheDocument();
+    await waitFor(() => expect(toApi().some(({ method, path }) => method === 'GET' && path === `/api/mdm/parties/${PARTY_ID}`)).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(within(dialog).getByText('No recibimos respuesta del servidor y no sabemos si se guardó.')).toBeInTheDocument();
+    expect(screen.queryByText(/No se guardó nada/)).not.toBeInTheDocument();
+    expect(toApi().filter(({ method }) => method === 'PUT')).toHaveLength(1);
   });
 
   it('D-118: los lugares de llenado salen de la API y se editan, sin ofrecer los IMO que aún no tiene (G-801)', async () => {
