@@ -10,7 +10,7 @@ namespace Mdm.Presentation.Http;
 internal static class PartyLinkErrorSpecs
 {
     public static readonly FrozenDictionary<string, ProblemSpec> All =
-        NotFound().Concat(Unprocessable()).Concat(Conflicts()).ToFrozenDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
+        NotFound().Concat(Forbidden()).Concat(Unprocessable()).Concat(Conflicts()).ToFrozenDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
 
     /// <summary>Campo al que se atribuye cada código de validación.</summary>
     public static readonly FrozenDictionary<string, string> Fields = new Dictionary<string, string>
@@ -37,6 +37,12 @@ internal static class PartyLinkErrorSpecs
         (RelationshipKindErrors.NotFound, "Ningún tipo de relación tiene ese código."),
     }.Select(s => new KeyValuePair<string, ProblemSpec>(
         s.Code, new ProblemSpec(StatusCodes.Status404NotFound, "common.not_found", "Recurso no encontrado", s.Detail)));
+
+    private static IEnumerable<KeyValuePair<string, ProblemSpec>> Forbidden() =>
+    [
+        new(AssignmentListErrors.SystemFilterForbidden, new ProblemSpec(
+            StatusCodes.Status403Forbidden, "auth.forbidden", "No tienes permiso", "Buscar por sistema es para quien puede ver organizaciones.")),
+    ];
 
     private static IEnumerable<KeyValuePair<string, ProblemSpec>> Unprocessable() => new (string Code, string Title, string Detail)[]
     {

@@ -79,6 +79,7 @@ internal static class EnglishProblemTexts
         (PartyFillingSiteErrors.ZoneCodeNotUnique, CodeInUse, "Another zone of the site, even if inactive, uses that code."),
         (PartyFillingSiteErrors.ZoneAlreadyActive, "The zone is already active", "The zone is not inactive."),
         (PartyFillingSiteErrors.ZoneAlreadyInactive, "The zone is already inactive", "The zone is already inactive."),
+        (AssignmentListErrors.SystemFilterForbidden, "You do not have permission", "Searching by system is for those who can view organizations."),
         (PartyBusinessUnitErrors.BusinessUnitUnknown, "The business unit does not exist", "That business unit is not in the catalogue."),
         (PartyBusinessUnitErrors.BusinessUnitInactive, "The business unit is inactive", "An inactive business unit is not assigned to anyone else."),
         (PartyBusinessUnitErrors.SystemUnknown, "The system does not exist", "No external system of the tenant has that code."),

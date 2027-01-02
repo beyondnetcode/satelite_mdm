@@ -80,7 +80,12 @@ export const ROLE_RULES_DIALOG_TEXTS = localized({
     blockedBody:
       'Sus socios de negocio dejarían de cumplir la regla. Asígnales otro rol admitido o termina esas relaciones antes de quitarlo; mientras tanto, no se puede guardar.',
     blockedItem: (legalName: string, end: string, roles: string) => `${legalName} (${end}), con ${roles}`,
-    blockedMore: (shown: number, total: number) => `Se muestran ${shown} de ${total}.`,
+    blockedMore: (shown: number) => (shown === 1 ? 'Hay más en tu empresa: solo se muestra el primer socio.' : `Hay más en tu empresa: solo se muestran los ${shown} primeros.`),
+    /** Relaciones de otros tenants: cuántas, sin nombrarlas (G-788). */
+    blockedOthers: (others: number) =>
+      others === 1
+        ? '1 es de otra empresa de la suite. No se muestra de quién, y solo esa empresa puede cambiarla.'
+        : `${others} son de otras empresas de la suite. No se muestra de quién, y solo esas empresas pueden cambiarlas.`,
     ends: { from: 'Origen', to: 'Destino' },
   },
   en: {
@@ -103,7 +108,12 @@ export const ROLE_RULES_DIALOG_TEXTS = localized({
     blockedBody:
       'Their business partners would no longer meet the rule. Assign them another allowed role or end those relationships before removing it; until then, it cannot be saved.',
     blockedItem: (legalName: string, end: string, roles: string) => `${legalName} (${end}), with ${roles}`,
-    blockedMore: (shown: number, total: number) => `Showing ${shown} of ${total}.`,
+    blockedMore: (shown: number) => (shown === 1 ? 'There are more in your company: only the first partner is shown.' : `There are more in your company: only the first ${shown} are shown.`),
+    /** Relaciones de otros tenants: cuántas, sin nombrarlas (G-788). */
+    blockedOthers: (others: number) =>
+      others === 1
+        ? '1 belongs to another company in the suite. Its name is not shown, and only that company can change it.'
+        : `${others} belong to other companies in the suite. Their names are not shown, and only those companies can change them.`,
     ends: { from: 'Source', to: 'Target' },
   },
 });

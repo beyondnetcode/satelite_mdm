@@ -46,15 +46,19 @@ export function rolesText(codes: readonly string[], catalog: readonly PartyRoleT
 
 function BlockedNotice({ impact, catalog, kind }: { readonly impact: RelationshipKindImpact; readonly catalog: readonly PartyRoleType[]; readonly kind: RelationshipKind }) {
   const labels = { from: `${T.ends.from}, ${kind.fromLabel.toLowerCase()}`, to: `${T.ends.to}, ${kind.toLabel.toLowerCase()}` };
+  const others = impact.otherTenantsRelationshipCount ?? 0;
   return (
-    <InlineNotice severity="error" announce title={T.blockedTitle(impact.affectedCount)}>
+    <InlineNotice severity="error" announce title={T.blockedTitle(impact.affectedRelationshipCount ?? impact.affectedCount)}>
       <p>{T.blockedBody}</p>
-      <ul className="mt-2 list-disc ps-6">
-        {impact.items.map((item) => (
-          <li key={`${item.relationshipId}-${item.end}`}>{T.blockedItem(item.legalName, labels[item.end], rolesText(item.roleTypeCodes, catalog))}</li>
-        ))}
-      </ul>
-      {impact.affectedCount > impact.items.length && <p className="mt-1">{T.blockedMore(impact.items.length, impact.affectedCount)}</p>}
+      {impact.items.length > 0 && (
+        <ul className="mt-2 list-disc ps-6">
+          {impact.items.map((item) => (
+            <li key={`${item.relationshipId}-${item.end}`}>{T.blockedItem(item.legalName, labels[item.end], rolesText(item.roleTypeCodes, catalog))}</li>
+          ))}
+        </ul>
+      )}
+      {impact.hasMore && <p className="mt-1">{T.blockedMore(impact.items.length)}</p>}
+      {others > 0 && <p className="mt-1">{T.blockedOthers(others)}</p>}
     </InlineNotice>
   );
 }

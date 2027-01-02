@@ -54,8 +54,16 @@ public sealed class AuthorizationScopeSettings
     /// <summary>Volver a publicar eventos (D-096).</summary>
     public string EventsRepublish { get; set; } = string.Empty;
 
-    /// <summary>Scope exigido por la política, o <c>null</c> si la política no exige scope.</summary>
-    public string? ScopeFor(string policy) => ByPolicy().GetValueOrDefault(policy);
+    /// <summary>Scopes que conceden la política, cualquiera de ellos; vacío si la política no exige scope.</summary>
+    public IReadOnlyList<string> ScopesFor(string policy)
+    {
+        if (string.Equals(policy, MdmPolicies.ServiceLinkRead, StringComparison.Ordinal))
+        {
+            return [Read, ServicesRead];
+        }
+
+        return ByPolicy().TryGetValue(policy, out var scope) ? [scope] : [];
+    }
 
     public bool IsValid() => ByPolicy().Values.All(s => !string.IsNullOrWhiteSpace(s) && !s.Contains(' ', StringComparison.Ordinal));
 

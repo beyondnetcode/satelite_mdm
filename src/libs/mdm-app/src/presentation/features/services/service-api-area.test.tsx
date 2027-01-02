@@ -154,6 +154,31 @@ describe('«Servicios» con mdm-api', () => {
     expect(unserved()).toEqual([]);
   });
 
+  it('quien ve servicios y no organizaciones asocia una empresa y vincula con un sistema, sin pedir los socios', async () => {
+    const reduced = { id: UNIT.id, partyId: PARTY_ID, partyCode: 'REAL_SAC', partyLegalName: 'Real S.A.C.', businessUnitCode: 'DEPOT', validFrom: '2026-01-01', validTo: null };
+    vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const response = answer(input, init);
+      return sent.at(-1)?.path === '/api/mdm/business-unit-assignments'
+        ? Promise.resolve(new Response(JSON.stringify({ items: [reduced], nextCursor: null, hasMore: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+        : response;
+    }));
+    const { user, unmount } = renderMdm({ partyApi: true, role: 'RESPONSABLE_SERVICIOS', path: `/mdm/services/${SERVICE_ID}/business-units` });
+    await user.click(await screen.findByRole('button', { name: /Asociar/ }));
+    const sheet = await screen.findByRole('dialog');
+    await user.selectOptions(await within(sheet).findByRole('combobox', { name: /Unidad de negocio/ }), 'DEPOT');
+    const company = within(sheet).getByRole('combobox', { name: /Empresa/ });
+    await within(company).findByRole('option', { name: /Real S\.A\.C\./ });
+    await user.selectOptions(company, UNIT.id);
+    await user.click(within(sheet).getByRole('button', { name: /^Asociar/ }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ path: `${PATH}/usages/SALE/assignments`, body: { partyId: PARTY_ID, businessUnitCode: 'DEPOT' } }));
+    unmount();
+
+    renderMdm({ partyApi: true, role: 'RESPONSABLE_SERVICIOS', path: `/mdm/services/${SERVICE_ID}/references` });
+    await user.click(await screen.findByRole('button', { name: 'Vincular con un sistema externo' }));
+    expect(await within(await screen.findByRole('dialog')).findAllByText(/SAP de la API/)).not.toHaveLength(0);
+    expect(sent.some(({ path }) => path.startsWith('/api/mdm/parties'))).toBe(false);
+  });
+
   it('terminar una asociación escribe en la API con la versión del servicio', async () => {
     const { user } = open(`/mdm/services/${SERVICE_ID}/business-units`);
     await user.click(await screen.findByRole('button', { name: /REAL_SAC/, expanded: false }));

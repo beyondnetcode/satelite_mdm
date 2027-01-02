@@ -173,6 +173,76 @@ public sealed class UsageAssignmentE2ETest(MdmApiFixture fixture) : PartyLinksTe
         usage.GetProperty("assignments").EnumerateArray().Select(a => Text(a, "status")).Should().Equal("Ended");
     }
 
+    /// <summary>D-133: con ver y aprobar servicios, sin ver organizaciones, se eligen el sistema, la unidad y la empresa; nada más de ellas.</summary>
+    [Fact]
+    public async Task Quien_solo_ve_servicios_lee_lo_que_puede_asociar_y_nada_mas()
+    {
+        RequireApi();
+        const string Companies = "/api/v1/business-unit-assignments?businessUnitCode=DEPOT";
+        const string Systems = "/api/v1/catalogs/external-systems";
+        const string Units = "/api/v1/catalogs/business-units";
+        string TokenFor(Guid tenant) => Fixture.Issue(new TokenSpec
+        {
+            TenantClaim = tenant.ToString(), Subject = "solo-servicios", Scopes = [TestJwtIssuer.ServicesReadScope, TestJwtIssuer.ServicesApproveScope],
+        });
+        var (token, tokenOfB) = (TokenFor(TestJwtIssuer.TenantA), TokenFor(TestJwtIssuer.TenantB));
+        var seeded = await SeedAsync("L");
+        var system = "L" + Unique;
+        await CreatedAsync(new Call(HttpMethod.Post, Systems)
+        {
+            Body = new { code = system, name = "Sistema", origin = "GROUP", objectTypes = new[] { new { code = "SERVICE", name = "Servicio", appliesTo = new[] { "SERVICE" } } } },
+        });
+        async Task OperateAsync(object body)
+        {
+            using var assigned = await WriteAsync(seeded.Company, new Step(HttpMethod.Post, "/business-units", body));
+            assigned.StatusCode.Should().Be(HttpStatusCode.Created, await assigned.Content.ReadAsStringAsync(Ct));
+        }
+
+        var mine = $"{Companies}&partyId={seeded.Company.Id}";
+
+        Items(await ReadAsync(Systems, token)).Select(s => Text(s, "code")).Should().Contain(system);
+        Items(await ReadAsync(Units, token)).Select(u => Text(u, "code")).Should().Contain("DEPOT");
+        var company = Items(await ReadAsync(mine, token)).Single();
+        company.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo("id", "partyId", "partyCode", "partyLegalName", "businessUnitCode", "validFrom", "validTo");
+        (Text(company, "partyCode"), Text(company, "validFrom")).Should().Be((Unique + "L", Day(-10)));
+        Items(await ReadAsync(mine)).Single().TryGetProperty("systems", out _).Should().BeTrue("quien ve organizaciones la recibe entera");
+
+        // La vencida no se puede asociar y no sale; la programada, sí.
+        await OperateAsync(new { businessUnitCode = "TRANSPORT", validFrom = Day(-9), validTo = Day(-1) });
+        await OperateAsync(new { businessUnitCode = "EMPTY_CONTAINERS", validFrom = Day(5) });
+        var byCompany = $"/api/v1/business-unit-assignments?partyId={seeded.Company.Id}";
+        Items(await ReadAsync(byCompany, token)).Select(a => Text(a, "businessUnitCode")).Should().Equal("DEPOT", "EMPTY_CONTAINERS");
+        Items(await ReadAsync(byCompany)).Should().HaveCount(3);
+
+        // Otro tenant no ve ni el sistema ni la empresa.
+        Items(await ReadAsync(Systems, tokenOfB)).Select(s => Text(s, "code")).Should().NotContain(system);
+        Items(await ReadAsync(mine, tokenOfB)).Should().BeEmpty();
+
+        // Ni las fichas, ni buscar por sistema, ni escribir.
+        foreach (var call in new[]
+        {
+            new Call(HttpMethod.Get, "/api/v1/parties"), new Call(HttpMethod.Get, seeded.Company.Url), new Call(HttpMethod.Get, seeded.Company.Url + "/business-units"),
+            new Call(HttpMethod.Get, $"{Companies}&systemCode={system}"),
+            new Call(HttpMethod.Get, $"{Systems}/{system}"), new Call(HttpMethod.Get, Units + "/DEPOT"),
+            new Call(HttpMethod.Post, Systems) { Body = new { code = "X" } }, new Call(HttpMethod.Put, $"{Systems}/{system}") { Body = new { name = "X" }, IfMatch = Quote(1) },
+            new Call(HttpMethod.Post, $"{Systems}/{system}/deactivate") { IfMatch = Quote(1) },
+            new Call(HttpMethod.Post, Units) { Body = new { code = "X" } }, new Call(HttpMethod.Put, Units + "/DEPOT") { Body = new { name = "X" }, IfMatch = Quote(1) },
+            new Call(HttpMethod.Post, seeded.Company.Url + "/business-units") { Body = new { businessUnitCode = "TRANSPORT" }, IfMatch = Quote(1) },
+        })
+        {
+            await RejectedAsync(call with { Token = token }, HttpStatusCode.Forbidden, "auth.forbidden");
+        }
+
+        // Con lo que leyó asocia la empresa.
+        var body = new { partyId = company.GetProperty("partyId").GetGuid(), businessUnitCode = Text(company, "businessUnitCode") };
+        await CreatedAsync(Add(seeded, 3, body) with { Token = token });
+
+        // Una empresa suspendida deja de ofrecerse aquí; quien ve organizaciones la sigue viendo.
+        await ActAsync(seeded.Company, new Step(HttpMethod.Post, "/suspend"));
+        Items(await ReadAsync(mine, token)).Should().BeEmpty();
+        Items(await ReadAsync(mine)).Should().ContainSingle();
+    }
+
     [Fact]
     public async Task Las_lecturas_rechazan_lo_ilegible_y_otro_tenant_no_ve_nada()
     {

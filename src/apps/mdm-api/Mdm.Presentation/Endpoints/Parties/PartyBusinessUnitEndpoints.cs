@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Mdm.Application.Parties.Commands;
 using Mdm.Application.Parties.DTOs;
@@ -56,7 +57,7 @@ internal static class PartyBusinessUnitEndpoints
     }
 
     public static void MapBusinessUnitAssignmentSearch(this IEndpointRouteBuilder app) =>
-        app.MapGet("/api/v1/business-unit-assignments", SearchAsync).WithTags("Parties").RequireAuthorization(MdmPolicies.Read);
+        app.MapGet("/api/v1/business-unit-assignments", SearchAsync).WithTags("Parties").RequireAuthorization(MdmPolicies.ServiceLinkRead);
 
     // BU-01
     private static async Task<IResult> ListAsync([AsParameters] PartyCall c)
@@ -102,14 +103,15 @@ internal static class PartyBusinessUnitEndpoints
             PartyOf(c), version => new ChangeBusinessUnitAssignmentCommand(c.PartyId, version, c.PartId, input)).ConfigureAwait(false);
     }
 
-    // BU-06
-    private static async Task<IResult> SearchAsync([AsParameters] RootCall c)
+    // BU-06: quien ve servicios pero no organizaciones recibe solo lo que puede asociar, sin más datos de la empresa (D-133).
+    private static async Task<IResult> SearchAsync([AsParameters] RootCall c, [FromServices] IAuthorizationService authorization)
     {
         if (LinkQueryRules.FirstUnreadable(c.Http) is { } unreadable)
         {
             return unreadable;
         }
 
+        var seesParties = (await authorization.AuthorizeAsync(c.Http.User, null, MdmPolicies.Read).ConfigureAwait(false)).Succeeded;
         var query = c.Http.Request.Query;
         var page = await c.Sender.Send(
             new SearchBusinessUnitAssignmentsQuery
@@ -123,11 +125,18 @@ internal static class PartyBusinessUnitEndpoints
                 AsOf = QueryValues.Date(query["asOf"]),
                 Limit = QueryValues.Number(query["limit"]),
                 Cursor = QueryValues.Text(query["cursor"]),
+                AssociableOnly = !seesParties,
             },
             c.Ct).ConfigureAwait(false);
-        return page.IsFailure
-            ? page.ToProblem(c.Http)
-            : TypedResults.Ok(new CursorResponse<BusinessUnitAssignmentDto>(page.Value.Items, page.Value.NextCursor, page.Value.HasMore));
+        if (page.IsFailure)
+        {
+            return page.ToProblem(c.Http);
+        }
+
+        return seesParties
+            ? TypedResults.Ok(new CursorResponse<BusinessUnitAssignmentDto>(page.Value.Items, page.Value.NextCursor, page.Value.HasMore))
+            : TypedResults.Ok(new CursorResponse<AssociableCompanyDto>(
+                [.. page.Value.Items.Select(AssociableCompanyDto.From)], page.Value.NextCursor, page.Value.HasMore));
     }
 
     /// <summary>La versión de la Party, las de los dos catálogos y el día; con «i», si ese día no es hoy y solo cuentan los intervalos.</summary>

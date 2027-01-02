@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.38.4
+  version: 0.39.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,13 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.39.0 (aditiva, expand; D-133, D-134, G-788, G-804, G-808, 2027-01-02): C-09, C-27 y BU-06 se leen también con service.read
+    (x-alternative-permission), porque de ahí salen el sistema, la unidad y la empresa que se vinculan a un servicio. Sus fichas (C-35, C-36), las
+    demás lecturas de Party y todas las escrituras piden lo de siempre. Quien tiene service.read y no party.read recibe en BU-06 AssociableCompany: solo
+    las asignaciones que siguen vivas hoy, de empresas activas, con su código, su razón social y su vigencia; buscar por systemCode le responde
+    403. Con party.read, BU-06 no cambia. C-25 añade affectedRelationshipCount y otherTenantsRelationshipCount, que cuentan relaciones y no extremos;
+    la segunda, las de otros tenants, que items no nombra.
 
     0.38.4 (corrección; D-118, G-741, 2026-12-31): mdm-api implementa X-01 a X-04. Las referencias de los servicios (API-MDM-004, S-22 a S-24) piden
     otro permiso y no salen por aquí: X-02 con mdmObjectType SERVICE responde 400 validation.mdm_object_type_invalid, y X-03 y X-04 responden 404. La
@@ -1983,12 +1990,15 @@ paths:
       tags: [BusinessUnits]
       operationId: searchBusinessUnitAssignments
       x-required-permission: party.read
+      x-alternative-permission: service.read
       summary: BU-06 Consulta transversal de asignaciones de unidades de negocio (0.24.0)
       description: |
         ADR-0283 D2: exige partyId, businessUnitCode o systemCode; sin ninguno, 422 validation.filter_required con requiredFilters.
         systemInstanceCode solo con systemCode (400 validation.failed con validation.filter_combination_invalid). Por cursor, ordenada
         por (businessUnitCode, partyCode, id), limit de 1 a 200 (50 por omisión), sin total (ADR-0261). Con systemCode, las
         asignaciones que usan el sistema (y su instancia) en asOf. asOf es un día, no un rango.
+        Con service.read y sin party.read (0.39.0), cada elemento es un AssociableCompany, solo salen las que se pueden asociar hoy a un
+        servicio (no terminadas ni vencidas, de una empresa activa) y systemCode responde 403 auth.forbidden.
       parameters:
         - name: partyId
           in: query
@@ -2863,6 +2873,7 @@ paths:
       tags: [Catalogs]
       operationId: listBusinessUnits
       x-required-permission: party.read
+      x-alternative-permission: service.read
       summary: C-27 Unidades de negocio del grupo (0.24.0)
       description: Catálogo completo, sin filtro mínimo ni paginación (exento de D-090, DA-12). ETag = suma de las versiones de todas las unidades.
       parameters:
@@ -3017,6 +3028,7 @@ paths:
       tags: [Catalogs]
       operationId: listExternalSystems
       x-required-permission: party.read
+      x-alternative-permission: service.read
       summary: C-09 Sistemas externos (sistema, instancias y tipos de objeto)
       description: |
         Catálogo administrable contra el que se validan las referencias externas (X-02 y S-23 de
@@ -5703,6 +5715,19 @@ components:
             partyCode: { $ref: '#/components/schemas/Code' }
             partyLegalName: { $ref: '#/components/schemas/LegalName' }
             partyStatus: { $ref: '#/components/schemas/PartyStatus' }
+    AssociableCompany:
+      type: object
+      description: Elemento de BU-06 para quien tiene service.read y no party.read (0.39.0). La empresa que se puede asociar a un servicio y desde cuándo.
+      required: [id, partyId, partyCode, partyLegalName, businessUnitCode, validFrom, validTo]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid, description: El de la asignación de la unidad; una empresa puede tener dos periodos. }
+        partyId: { type: string, format: uuid, description: 'El que pide S-26 de API-MDM-004.' }
+        partyCode: { $ref: '#/components/schemas/Code' }
+        partyLegalName: { $ref: '#/components/schemas/LegalName' }
+        businessUnitCode: { $ref: '#/components/schemas/CatalogCode' }
+        validFrom: { type: string, format: date }
+        validTo: { type: [string, 'null'], format: date }
     BusinessUnitAssignmentPageItems:
       type: object
       required: [items]
@@ -5710,7 +5735,10 @@ components:
         items:
           type: array
           maxItems: 200
-          items: { $ref: '#/components/schemas/BusinessUnitAssignment' }
+          items:
+            anyOf:
+              - $ref: '#/components/schemas/BusinessUnitAssignment'
+              - $ref: '#/components/schemas/AssociableCompany'
     FillingSiteKind:
       type: object
       description: Tipo de lugar de llenado (C-26, DA-08). Solo lectura; los propuestos llevan «(propuesta)» en el nombre.
@@ -5795,6 +5823,8 @@ components:
         kindCode: { $ref: '#/components/schemas/CatalogCode' }
         relationshipCount: { type: integer, minimum: 0, description: 'Relaciones del tipo vigentes hoy.' }
         affectedCount: { type: integer, minimum: 0, description: 'Extremos que dejarían de cumplir la regla propuesta.' }
+        affectedRelationshipCount: { type: integer, minimum: 0, description: '0.39.0. Relaciones afectadas de todos los tenants; una con sus dos extremos afectados cuenta una vez.' }
+        otherTenantsRelationshipCount: { type: integer, minimum: 0, description: '0.39.0. De ellas, las de otros tenants; items no las trae.' }
         items:
           type: array
           items: { $ref: '#/components/schemas/RelationshipKindImpactItem' }

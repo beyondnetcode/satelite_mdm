@@ -1,4 +1,5 @@
 import {
+  BUSINESS_UNIT_ASSIGNMENTS_LIMIT_MAX,
   MdmContractError,
   type BusinessUnitCreatedResponse,
   type ContactTypeCreatedResponse,
@@ -487,6 +488,8 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     assignBusinessUnit: (partyId, request, ifMatch) => create<CreatedResponse>(partyBusinessUnits(partyId), lean(request), ifMatch),
     changeBusinessUnitAssignment: (partyId, assignmentId, request, ifMatch) => write('PUT', partyBusinessUnit(partyId, assignmentId), ifMatch, lean(request)),
     endBusinessUnitAssignment: (partyId, assignmentId, request, ifMatch) => write('POST', `${partyBusinessUnit(partyId, assignmentId)}/end`, ifMatch, lean(request)),
+    listAssociableCompanies: (businessUnitCode, options) =>
+      get('/business-unit-assignments', { businessUnitCode, limit: BUSINESS_UNIT_ASSIGNMENTS_LIMIT_MAX }, options?.signal),
     searchBusinessUnitAssignments: (query, options) =>
       get(
         '/business-unit-assignments',

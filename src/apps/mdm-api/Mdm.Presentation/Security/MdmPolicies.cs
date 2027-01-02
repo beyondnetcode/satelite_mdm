@@ -69,6 +69,12 @@ public static class MdmPolicies
     /// </summary>
     public const string TaxCatalogAdmin = "mdm.servicios.administrar-tributos";
 
+    /// <summary>
+    /// Leer lo que se elige al vincular o asociar un servicio: los sistemas externos (C-09), las unidades de negocio (C-27) y las empresas que las
+    /// operan (BU-06). Basta ver organizaciones o ver servicios (D-133). Solo para esos <c>GET</c>.
+    /// </summary>
+    public const string ServiceLinkRead = "mdm.servicios.leer-vinculables";
+
     /// <summary>Leer los tenants de la suite (<c>tenant.read</c>, D-082). Cuáles ve cada uno lo decide su tipo, no el scope.</summary>
     public const string TenantsRead = "mdm.inquilinos.leer";
 
@@ -82,7 +88,7 @@ public static class MdmPolicies
     internal static readonly string[] All =
     [
         Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, PartyCatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove,
-        ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TaxCatalogAdmin, TenantsRead, EventsRepublish,
+        ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TaxCatalogAdmin, ServiceLinkRead, TenantsRead, EventsRepublish,
     ];
 
     /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>

@@ -95,13 +95,11 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "GET", ReferencesUrl + PartId, TestJwtIssuer.ReadScope },
         { "DELETE", ReferencesUrl + PartId, TestJwtIssuer.UpdateScope },
         { "GET", "/api/v1/catalogs/identifier-schemes", TestJwtIssuer.ReadScope },
-        { "GET", SystemsUrl, TestJwtIssuer.ReadScope },
         { "GET", SystemUrl, TestJwtIssuer.ReadScope },
         { "POST", SystemsUrl, TestJwtIssuer.CatalogAdminScope },
         { "PUT", SystemUrl, TestJwtIssuer.CatalogAdminScope },
         { "POST", SystemUrl + "/deactivate", TestJwtIssuer.CatalogAdminScope },
         { "POST", SystemUrl + "/activate", TestJwtIssuer.CatalogAdminScope },
-        { "GET", BusinessUnitsUrl, TestJwtIssuer.ReadScope },
         { "GET", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.ReadScope },
         { "POST", BusinessUnitsUrl, TestJwtIssuer.CatalogAdminScope },
         { "PUT", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.CatalogAdminScope },
@@ -112,7 +110,6 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "POST", AssignmentsUrl, TestJwtIssuer.UpdateScope },
         { "PUT", AssignmentsUrl + PartId, TestJwtIssuer.UpdateScope },
         { "POST", AssignmentsUrl + PartId + "/end", TestJwtIssuer.UpdateScope },
-        { "GET", "/api/v1/business-unit-assignments?businessUnitCode=DEPOT", TestJwtIssuer.ReadScope },
         { "GET", RelationshipsUrl + "?kindCode=PARENT_OF", TestJwtIssuer.ReadScope },
         { "GET", RelationshipsUrl + PartId, TestJwtIssuer.ReadScope },
         { "POST", RelationshipsUrl, TestJwtIssuer.UpdateScope },
@@ -280,6 +277,32 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
 
         // Pasa la autorización: lo que responda después (200, 404, 428, 400) ya no es 401 ni 403.
         response.StatusCode.Should().NotBe(HttpStatusCode.Forbidden).And.NotBe(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>Las tres lecturas que bastan con ver organizaciones o ver servicios (D-133).</summary>
+    public static TheoryData<string, string, bool> Vinculables()
+    {
+        var others = string.Join(' ', TestJwtIssuer.AllScopes.Where(s => s is not (TestJwtIssuer.ReadScope or TestJwtIssuer.ServicesReadScope)));
+        var cases = new TheoryData<string, string, bool>();
+        foreach (var url in new[] { SystemsUrl, BusinessUnitsUrl, "/api/v1/business-unit-assignments?businessUnitCode=DEPOT" })
+        {
+            cases.Add(url, TestJwtIssuer.ReadScope, true);
+            cases.Add(url, TestJwtIssuer.ServicesReadScope, true);
+            cases.Add(url, others, false);
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(Vinculables))]
+    public async Task Lo_que_se_vincula_a_un_servicio_lo_lee_quien_ve_organizaciones_o_ve_servicios(string url, string scopes, bool passes)
+    {
+        using var response = await SendAsync("GET", url, new Principal(scopes));
+        using var withoutTenant = await SendAsync("GET", url, new Principal(scopes, "sin-tenant"));
+
+        (response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)).Should().Be(passes, "respondió {0}", response.StatusCode);
+        withoutTenant.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Theory]
