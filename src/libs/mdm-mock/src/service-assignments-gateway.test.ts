@@ -1,6 +1,6 @@
 import { MdmProblemError, withResponseValidation, type MdmGateway, type MdmRole, type ServiceUsageAssignmentSearchQuery } from '@mdm/contracts';
 import { describe, expect, it } from 'vitest';
-import { fixedClock } from './clock.ts';
+import { addDays, fixedClock } from './clock.ts';
 import { MockMdmGateway } from './mock-gateway.ts';
 import { ORG_PARTY_ID } from './seed.ts';
 import { SERVICE_IDS } from './service-seed.ts';
@@ -87,9 +87,10 @@ describe('S-26: asociar el uso a una empresa del grupo y una de sus unidades', (
     expect(await add('9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d', 'DEPOT')).toMatchObject({ status: 422, code: 'service.usage_assignment.party_unknown' });
     expect(await add(ORG_PARTY_ID, 'NO_EXISTE')).toMatchObject({ status: 422, code: 'service.usage_assignment.business_unit_unknown' });
     expect(await add(ORG_PARTY_ID, 'TRANSPORT')).toMatchObject({ status: 422, code: 'service.usage_assignment.business_unit_not_assigned' });
-    // La unidad de UNILOG empieza el 2027-01-01: hoy no está asignada; desde esa fecha, sí.
+    // La unidad de UNILOG está programada: hoy no está asignada; desde que empieza, sí.
+    const start = [...store.businessUnitAssignments.values()].find((item) => item.partyId === partyIdOf(store, 'UNILOG') && item.businessUnitCode === 'DEPOT')?.validFrom ?? null;
     expect(await add(partyIdOf(store, 'UNILOG'), 'DEPOT')).toMatchObject({ status: 422, code: 'service.usage_assignment.business_unit_not_assigned' });
-    expect(await api.addServiceUsageAssignment(SERVICE_IDS.oceanFreight, 'SALE', addRequest(store, partyIdOf(store, 'UNILOG'), 'DEPOT', '2027-01-01'), version)).toMatchObject({ version: version + 1 });
+    expect(await api.addServiceUsageAssignment(SERVICE_IDS.oceanFreight, 'SALE', addRequest(store, partyIdOf(store, 'UNILOG'), 'DEPOT', start), version)).toMatchObject({ version: version + 1 });
   });
 
   it('con la empresa suspendida, hoy no opera la unidad: no se asocia y la que tenía deja de contar, como en mdm-api (D-120)', async () => {
@@ -186,7 +187,7 @@ describe('S-27: terminar una asociación (terminal, sin borrado físico)', () =>
     expect(await failure(api.endServiceUsageAssignment({ ...target, serviceId: SERVICE_IDS.oceanFreight }, { validTo: null, reason: null }, version))).toMatchObject({ status: 404 });
     await api.endServiceUsageAssignment(target, { validTo: null, reason: null }, version);
     const ended = (await api.listServiceUsageAssignments(SERVICE_IDS.storage, 'SALE', { status: 'ended', asOf: null })).items[0];
-    expect(ended).toMatchObject({ validFrom: '2027-01-01', validTo: '2026-12-31' });
+    expect(ended).toMatchObject({ validFrom: scheduled.validFrom, validTo: addDays(scheduled.validFrom, -1) });
   });
 });
 

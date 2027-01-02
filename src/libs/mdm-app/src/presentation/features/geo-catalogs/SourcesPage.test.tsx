@@ -14,7 +14,7 @@ afterAll(() => {
 });
 
 async function openSources(options: Omit<MdmRenderOptions, 'path'> = {}) {
-  const rendered = renderMdm({ ...options, path: '/mdm/geography/sources' });
+  const rendered = renderMdm({ role: 'RESPONSABLE_MDM', ...options, path: '/mdm/geography/sources' });
   await screen.findByRole('heading', { level: 1, name: 'Fuentes y licencias' });
   await screen.findByText(/^\d+ fuentes?$/);
   return rendered;

@@ -14,6 +14,7 @@ import { MdmMockStore } from './store.ts';
 
 const PROVINCE_ID = '90000000-0000-4000-8000-000000000003';
 const PORT_ID = '90000000-0000-4000-8000-000000000006';
+const FIJI = { alpha2: 'FJ', alpha3: 'FJI', numeric: '242', officialName: 'Fiyi', englishName: null, validFrom: null, sourceCode: 'ISO', sourceVersion: null };
 
 function gateway(store = new MdmMockStore()) {
   return new MockMdmGateway({ store, clock: fixedClock('2026-10-26'), actor: 'geo.test' });
@@ -135,23 +136,15 @@ describe('MockMdmGateway — geografía', () => {
     })).rejects.toMatchObject({ problem: { code: 'geo.code.duplicate', status: 409 } });
   });
 
-  it('permite al analista registrar países para mantener el árbol geográfico', async () => {
-    const analyst = new MockMdmGateway({
-      store: new MdmMockStore(),
-      clock: fixedClock('2026-10-26'),
-      role: 'ANALISTA_DATOS_MAESTROS',
-    });
-    const created = await analyst.registerCountry({
-      alpha2: 'FJ',
-      alpha3: 'FJI',
-      numeric: '242',
-      officialName: 'Fiyi',
-      englishName: null,
-      validFrom: null,
-      sourceCode: 'ISO',
-      sourceVersion: null,
-    });
-    expect((await analyst.getCountry('FJ')).placeId).toBe(created.id);
+  it('no deja al analista registrar países: es del responsable (D-116)', async () => {
+    const analyst = new MockMdmGateway({ store: new MdmMockStore(), clock: fixedClock('2026-10-26'), role: 'ANALISTA_DATOS_MAESTROS' });
+    await expect(analyst.registerCountry(FIJI)).rejects.toMatchObject({ problem: { status: 403, code: 'auth.forbidden' } });
+  });
+
+  it('el responsable de Geografía registra países', async () => {
+    const owner = new MockMdmGateway({ store: new MdmMockStore(), clock: fixedClock('2026-10-26'), role: 'RESPONSABLE_GEOGRAFIA' });
+    const created = await owner.registerCountry(FIJI);
+    expect((await owner.getCountry('FJ')).placeId).toBe(created.id);
   });
 
   it('registra una localidad sin código canónico con el segmento de su nombre (D-1044)', async () => {
