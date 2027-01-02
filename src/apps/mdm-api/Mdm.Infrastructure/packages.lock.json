@@ -24,9 +24,9 @@
       },
       "Doukast.Tenancy.Projection": {
         "type": "Direct",
-        "requested": "[0.6.0, )",
-        "resolved": "0.6.0",
-        "contentHash": "Mbz2hS+ClItEotrTo8AWQrmDo00awCeLHVC96y1Z2SgbFsVj9r6TMnrrihlFUmvoLRAH18uHJxAAuWjuejYOvA==",
+        "requested": "[0.7.0, )",
+        "resolved": "0.7.0",
+        "contentHash": "d5u77LlnJgKWYJhElleMypCYWJMlW2JnStY6P+DfhwA7RVil1zGkMQVsmPVZCFQ3+UUI1YvBl9Ai4bxJJbmUsA==",
         "dependencies": {
           "Confluent.Kafka": "2.16.0",
           "Microsoft.EntityFrameworkCore": "10.0.7",
