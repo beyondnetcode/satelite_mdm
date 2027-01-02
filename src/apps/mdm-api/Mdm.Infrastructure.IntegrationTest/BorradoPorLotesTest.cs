@@ -151,7 +151,7 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
             await using var replica = new ProcesoDeBorrado(Fixture, 2);
             await replica.RunUntilCutAsync(++cuts, Ct);
             var left = await WholeAsync();
-            left.Where(x => x.Key != keptService && x.Key != keptCustomer).Should().OnlyContain(x => whole[x.Key] == x.Value, "corte {0}", cuts);
+            left.Where(x => x.Key != keptService && x.Key != keptCustomer && whole[x.Key] != x.Value).Should().BeEmpty("corte {0}", cuts);
             cuts.Should().BeLessThan(100);
         }
 
@@ -358,7 +358,7 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
     public async Task Cada_ubicacion_y_servicio_borrado_deja_una_sola_baja()
     {
         RequireSqlServer();
-        var service = await ServiceAsync("S");
+        var service = await ServiceAsync("SV");
         var locations = new List<Guid>();
         for (var i = 0; i < 5; i++)
         {
@@ -405,12 +405,18 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
         var republisher = new StateRepublisher(eraser.Services.GetRequiredService<IServiceScopeFactory>(), eraser.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<KafkaOptions>>());
         var erasing = eraser.RunAsync(Ct);
         var published = 0;
-        while (!erasing.IsCompleted)
+        try
         {
-            published += await republisher.LocationsAsync(_tenant, Ct) + await republisher.ServicesAsync(_tenant, Ct);
+            while (!erasing.IsCompleted)
+            {
+                published += await republisher.LocationsAsync(_tenant, Ct) + await republisher.ServicesAsync(_tenant, Ct);
+            }
         }
-
-        await erasing;
+        finally
+        {
+            // Aunque falle: un borrado en marcha retendría el turno de las pruebas siguientes.
+            await erasing;
+        }
 
         published.Should().BePositive();
         foreach (var key in keys)
@@ -495,7 +501,7 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
     {
         RequireSqlServer();
         await PartyAsync("A");
-        await ServiceAsync("S");
+        await ServiceAsync("SV");
         await OrderAsync(null);
         await using var context = Fixture.CreateContext(_tenant);
         await using (var transaction = await context.Database.BeginTransactionAsync(Ct))

@@ -93,8 +93,10 @@ public sealed class LugaresAManoTest(MsSqlContainerFixture fixture) : MsSqlTestB
     public async Task Un_pais_se_desactiva_en_sus_dos_tablas_y_solo_sin_lugares_activos()
     {
         RequireSqlServer();
-        var country = await CountryAsync("US");
-        var port = await RegisterAsync(parent => GeoPlace.RegisterPort(Port("USMIA"), parent), country);
+
+        // Uno propio: en los del catálogo, las importaciones de otras pruebas dejan puertos activos.
+        var country = await RegisterAsync(_ => Result<GeoPlace>.Success(GeoPlace.RegisterCountry(new NewCountry("PY", "PRY", "600", Named("Paraguay")) { EnglishName = "Paraguay" })), Guid.Empty);
+        var port = await RegisterAsync(parent => GeoPlace.RegisterPort(Port("PYASU"), parent), country);
 
         (await DeactivateAsync(country)).Should().Be("geo.place.has_children");
         (await DeactivateAsync(port)).Should().BeNull();
@@ -102,7 +104,7 @@ public sealed class LugaresAManoTest(MsSqlContainerFixture fixture) : MsSqlTestB
 
         await using var context = Fixture.CreateContext();
         (await context.Countries.AsNoTracking().SingleAsync(c => c.Id == country)).StatusId.Should().Be((byte)PlaceStatus.Inactive.Id);
-        var read = (await new ReferenceReadStore(context).GetCountryAsync("US", new DateOnly(2026, 6, 15), CancellationToken.None))!;
+        var read = (await new ReferenceReadStore(context).GetCountryAsync("PY", new DateOnly(2026, 6, 15), CancellationToken.None))!;
         read.Summary.Version.Should().Be((await context.GeoPlaces.AsNoTracking().SingleAsync(p => p.Id == country)).Version, "el país se cambia con la versión de su lugar");
         (await ChangeAsync(port, async (p, r) => p.Reactivate(await r.GetParentAsync(country, CancellationToken.None)))).Should().Be("geo.place.parent_inactive");
         (await ChangeAsync(country, (p, _) => Task.FromResult(p.Reactivate(null)))).Should().BeNull();
