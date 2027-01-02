@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.40.0
+  version: 0.41.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,11 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.41.0 (cambia el servidor y añade un campo; D-141, G-800, 2027-01-02): R-04 anula una relación que aún no empezó, como BU-05: su validTo queda en
+    validFrom − 1, y es el que se aplica sin validTo (antes, 400). Una que ya empezó se termina como hasta ahora. La anulada sale con status Ended y
+    validTo anterior a validFrom: quien calcule días de vigencia debe admitirlo. C-24 y C-25 cuentan también las relaciones que aún no
+    empiezan, con los roles del día en que empiezan; cada elemento de C-25 dice su validFrom. Ningún permiso ni código de error cambia.
 
     0.40.0 (cambia el servidor; D-140, G-798, 2027-01-02): P-05, P-06, P-07, P-10, P-15 y P-22 piden party.approve en lugar de party.maintain.
     UMS lo emite como mdm_aprobar_organizaciones.approve y solo lo recibe el responsable: quien solo tiene party.maintain recibe ahora 403
@@ -2136,7 +2141,7 @@ paths:
           schema: { $ref: '#/components/schemas/CatalogCode' }
         - name: currentOnly
           in: query
-          description: Solo relaciones vigentes hoy.
+          description: Solo relaciones vigentes hoy. Deja fuera las que aún no empiezan, las terminadas y las anuladas.
           schema: { type: boolean, default: false }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
@@ -2215,7 +2220,11 @@ paths:
       operationId: endPartyRelationship
       x-required-permission: party.maintain
       summary: R-04 Termina una relación
-      description: If-Match con la versión de la relación. Evento PartyRelationshipEnded.
+      description: |
+        If-Match con la versión de la relación. Evento PartyRelationshipEnded. validTo omitido es hoy. Una relación que aún no empezó
+        se anula (0.41.0): validTo omitido, o validFrom − 1, la deja Ended sin ningún día de vigencia, y deja de contar para el solape,
+        el ciclo y los roles en uso. Cualquier otro validTo anterior a validFrom, o ese mismo si ya empezó, es 400
+        validation.valid_to_before_valid_from. Ya terminada o anulada, 409 party_relationship.already_ended.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -3418,8 +3427,8 @@ paths:
         Party ni de ninguna relación. Orden: 400 → 404 → 412 → 422 (relationship_kind.role_type_unknown, un código que
         el catálogo de tipos de rol no tiene; relationship_kind.end_rule_required, un extremo con `fromRoleRequired` o
         `toRoleRequired` quedaría vacío) → 409 (relationship_kind.role_type_inactive, se añade un tipo de rol
-        desactivado; relationship_kind.role_in_use, hay relaciones vigentes que dependen de un rol que se quita: C-25
-        dice cuáles). Solo rige para relaciones nuevas (R-02); no termina ni cambia ninguna relación existente.
+        desactivado; relationship_kind.role_in_use, hay relaciones vigentes o por empezar (0.41.0) que dependen de un rol que
+        se quita: C-25 dice cuáles). Solo rige para relaciones nuevas (R-02); no termina ni cambia ninguna relación existente.
       parameters:
         - $ref: '#/components/parameters/IfMatch'
       requestBody:
@@ -3448,12 +3457,13 @@ paths:
       tags: [Catalogs]
       operationId: getRelationshipKindRoleRulesImpact
       x-required-permission: party.catalog_admin
-      summary: C-25 Relaciones vigentes que dependen de los roles que la regla propuesta quita (0.21.0)
+      summary: C-25 Relaciones vigentes o por empezar que dependen de los roles que la regla propuesta quita (0.21.0)
       description: |
-        Contrasta la regla **propuesta** con las relaciones del tipo vigentes hoy (estado Active y vigencia que cubre
-        la fecha de hoy en Lima). Un extremo depende de un rol que se quita si su organización tiene hoy un rol vigente
-        de los que salen y ninguno de los que quedan; un extremo que queda sin regla no tiene dependientes.
-        `relationshipCount` (relaciones vigentes del tipo) y `affectedCount` (extremos afectados) son del tipo entero;
+        Contrasta la regla **propuesta** con las relaciones del tipo vigentes hoy en Lima y, desde 0.41.0, las que aún no empiezan
+        (estado Active y «hasta» sin pasar). Un extremo depende de un rol que se quita si su organización tiene un rol vigente
+        de los que salen y ninguno de los que quedan; un extremo que queda sin regla no tiene dependientes. Los roles se miran
+        hoy o, si la relación aún no empieza, el día en que empieza. `relationshipCount` (relaciones del tipo, vigentes o por
+        empezar) y `affectedCount` (extremos afectados) son del tipo entero;
         `items`, los extremos afectados por cursor, ordenados por `(code, relationshipId, end)`. Si `affectedCount` > 0,
         C-24 con la misma regla responde 409 relationship_kind.role_in_use. No cambia nada.
       parameters:
@@ -5029,7 +5039,7 @@ components:
             toParty: { $ref: '#/components/schemas/PartyLabel' }
             kindCode: { $ref: '#/components/schemas/CatalogCode' }
             validFrom: { type: string, format: date }
-            validTo: { type: [string, 'null'], format: date }
+            validTo: { type: [string, 'null'], format: date, description: '0.41.0. Anterior a validFrom (el día de antes) en una relación anulada antes de empezar.' }
             isCurrent: { type: boolean }
             status: { $ref: '#/components/schemas/RelationshipStatus' }
             version: { $ref: '#/components/schemas/Version' }
@@ -5956,7 +5966,7 @@ components:
       required: [kindCode, relationshipCount, affectedCount, items, nextCursor, hasMore]
       properties:
         kindCode: { $ref: '#/components/schemas/CatalogCode' }
-        relationshipCount: { type: integer, minimum: 0, description: 'Relaciones del tipo vigentes hoy.' }
+        relationshipCount: { type: integer, minimum: 0, description: 'Relaciones del tipo vigentes hoy o, desde 0.41.0, por empezar.' }
         affectedCount: { type: integer, minimum: 0, description: 'Extremos que dejarían de cumplir la regla propuesta.' }
         affectedRelationshipCount: { type: integer, minimum: 0, description: '0.39.0. Relaciones afectadas de todos los tenants; una con sus dos extremos afectados cuenta una vez.' }
         otherTenantsRelationshipCount: { type: integer, minimum: 0, description: '0.39.0. De ellas, las de otros tenants; items no las trae.' }
@@ -5974,8 +5984,9 @@ components:
         partyId: { type: string, format: uuid }
         code: { type: string, description: Código de la organización del extremo. }
         legalName: { type: string }
+        validFrom: { type: string, format: date, description: '0.41.0. Desde cuándo rige la relación; posterior a hoy si aún no empieza.' }
         roleTypeCodes:
           type: array
           minItems: 1
-          description: Roles que se quitan y que la organización tiene vigentes hoy.
+          description: Roles que se quitan y que la organización tiene vigentes hoy o, si la relación aún no empieza, el día en que empieza.
           items: { $ref: '#/components/schemas/CatalogCode' }

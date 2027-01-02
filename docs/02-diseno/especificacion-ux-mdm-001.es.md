@@ -492,7 +492,7 @@ Wireframe `compact`:
 | Identificadores | Tabla: país, esquema, valor, primario, desde, hasta, vigente. Interruptor «Mostrar vencidos» (apagado) | «Agregar identificador» (D-MDM-02); «Vencer» por fila (D-MDM-03). Sin editar ni borrar | P-03, P-08 |
 | Roles | Tabla: tipo (nombre del catálogo y código), estado, desde, hasta, vigente. Un rol `Active` no vigente se marca «Fuera de vigencia» | «Asignar rol» (D-MDM-04); por fila: suspender, reactivar, «Terminar» (D-MDM-10) | P-03, P-11, C-02 |
 | Establecimientos | Filtro segmentado por pestañas secundarias «Activos», «Inactivos», «Cerrados», «Todos»; código, nombre, tipo, anexo SUNAT (solo en Perú, D-100), principal, distrito. Detalle con dirección completa y sus referencias externas | «Abrir establecimiento» (D-MDM-05); por elemento: editar, desactivar, reactivar, «Cerrar» (D-MDM-09) | P-03, P-16, P-17, C-03 |
-| Relaciones | Tabla: sentido en texto («Es matriz de», «Es filial de»), otra organización (enlace a su ficha), tipo, desde, hasta, estado. Interruptor «Solo vigentes» (encendido) | «Nueva relación» (D-MDM-06); «Terminar» por fila (D-MDM-11) | R-01 (`partyId`, `currentOnly`), C-04 |
+| Relaciones | Tabla: sentido en texto («Es matriz de», «Es filial de»), otra organización (enlace a su ficha), tipo, desde, hasta, estado. Interruptor «Solo vigentes» (encendido) | «Nueva relación» (D-MDM-06); «Terminar» por fila, o «Anular» si aún no empieza (D-MDM-11, [D-141](../../DECISIONS.md#decisiones-locales)) | R-01 (`partyId`, `currentOnly`), C-04 |
 | Referencias externas | Tabla: objeto (la organización o el establecimiento por código), sistema, instancia, tipo de objeto, clave, estado de sincronización (`Linked`, `PendingSync`, `SyncFailed`, `Unlinked`), última versión sincronizada. `SyncFailed` se muestra con etiqueta de error, pero sin causa ni reintento: el contrato no los expone (**SUPUESTO [SU-MDM-17](#8-supuestos-y-gaps)**, [G-568](../../GAPS.md)) | «Vincular» (D-MDM-07); «Desvincular» por fila (D-MDM-12) | X-01 (`partyId`) |
 | Historial | Línea de tiempo derivada: alta y última actualización de la organización; identificadores vencidos, roles terminados, establecimientos cerrados (`closedAt`, `closedBy`), relaciones terminadas y referencias desvinculadas, cada uno con su fecha | Solo lectura | Derivado de las anteriores; no hay endpoint de historial ([G-565](../../GAPS.md)) |
 
@@ -634,7 +634,7 @@ Wireframe `expanded`:
 | D-MDM-08 Archivar organización | — | Cuántos roles vigentes y establecimientos activos tiene, porque archivar no los termina ni los cierra ([G-572](../../GAPS.md)) |
 | D-MDM-09 Cerrar establecimiento | — | Si es el principal, lo dice; si tiene referencias externas vinculadas, cuántas |
 | D-MDM-10 Terminar rol | «Termina el» (por defecto hoy; entre «desde» y el «hasta» vigente) | Vigencia actual del rol |
-| D-MDM-11 Terminar relación | «Termina el» (por defecto hoy) | Las dos organizaciones y el tipo |
+| D-MDM-11 Terminar relación | «Termina el» (por defecto hoy); al anular, ninguna fecha | Las dos organizaciones y el tipo |
 | D-MDM-12 Desvincular referencia | — | Sistema, instancia y clave; aviso de que la clave no podrá vincularse a otro objeto ([G-574](../../GAPS.md)) |
 
 ### 5.7 P-MDM-04 — Tipos de rol
@@ -785,6 +785,7 @@ Los datos entre llaves de `overlap` y `principal_exists` salen de la ficha carga
 | D-MDM-09 | ¿Cerrar el establecimiento {código}? | El cierre es definitivo: no se puede reabrir y el código {código} no podrá volver a usarse en esta organización. {Si es principal: «Es el establecimiento principal; la organización quedará sin principal.»} {Si tiene referencias: «Tiene {n} referencias externas vinculadas.»} | Cerrar establecimiento | _Snackbar_ «Establecimiento {código} cerrado.» |
 | D-MDM-10 | ¿Terminar el rol {tipo}? | El rol dejará de estar vigente desde el día siguiente a la fecha de término y no se podrá reactivar. Para volver a tenerlo habrá que asignarlo de nuevo. | Terminar rol | _Snackbar_ «Rol {tipo} terminado el {fecha}.» |
 | D-MDM-11 | ¿Terminar la relación? | {Organización A} dejará de ser {tipo} de {Organización B} desde el día siguiente a la fecha de término. No se puede deshacer. | Terminar relación | _Snackbar_ «Relación terminada.» |
+| D-MDM-11 | ¿Anular la relación? | Empezaría el {fecha} y no llegará a estar vigente ningún día. No se puede deshacer. | Anular relación | _Snackbar_ «Relación anulada.» |
 | D-MDM-12 | ¿Desvincular la clave {clave}? | {Sistema} {instancia} dejará de corresponder a {objeto}. La clave no podrá vincularse a otro objeto. | Desvincular | _Snackbar_ «Referencia desvinculada.» |
 | D-MDM-03 | ¿Vencer el identificador {esquema} {valor}? | Dejará de estar vigente desde el día siguiente a la fecha indicada. No se edita ni se borra: si estaba mal, agrega uno nuevo. | Vencer | _Snackbar_ «Identificador vencido.» |
 | D-MDM-13 | ¿Suspender {código}? | Mientras esté suspendida no se podrán asignar ni reactivar roles, ni abrir ni reactivar establecimientos. Podrás activarla de nuevo. | Suspender | Aviso de suspendida en la ficha |

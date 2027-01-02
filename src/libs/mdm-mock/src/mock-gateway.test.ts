@@ -611,6 +611,25 @@ describe('relaciones (INV-PTY-12) y referencias externas (INV-PTY-13)', () => {
     await expectProblem(api.startRelationship({ ...request, toPartyId: '00000000-0000-4000-8000-000000000000' }), 422, 'party_relationship.party_not_found');
   });
 
+  it('la que aún no empezó se anula con el día anterior a su inicio y deja libre su vigencia; la que ya empezó no (D-141)', async () => {
+    const api = gateway();
+    const acme = await partyWithRole(api, 'ACME', 'INTERNAL_COMPANY');
+    const request = { fromPartyId: ORG_PARTY_ID, toPartyId: acme.id, kindCode: 'PARENT_OF', validFrom: '2099-01-01', validTo: null };
+    const upcoming = await api.startRelationship(request);
+    // Solo el día anterior la anula: otro más antiguo no es un «hasta» posible.
+    await expectProblem(api.endRelationship(upcoming.id, { validTo: '2098-12-30', reason: null }, 1), 400, 'validation.failed');
+    await expectProblem(api.startRelationship(request), 409, 'party_relationship.overlap');
+    await api.endRelationship(upcoming.id, { validTo: null, reason: null }, 1);
+    const page = await api.listRelationships({ partyId: ORG_PARTY_ID, kindCode: 'PARENT_OF', currentOnly: false, page: 1, pageSize: 50 });
+    expect(page.items.find((item) => item.id === upcoming.id)).toMatchObject({ status: 'Ended', isCurrent: false, validFrom: '2099-01-01', validTo: '2098-12-31', version: 2 });
+    await expectProblem(api.endRelationship(upcoming.id, { validTo: null, reason: null }, 2), 409, 'party_relationship.already_ended');
+
+    const again = await api.startRelationship(request);
+    await api.endRelationship(again.id, { validTo: '2098-12-31', reason: null }, 1);
+    const started = await api.startRelationship({ ...request, validFrom: '2026-01-01' });
+    await expectProblem(api.endRelationship(started.id, { validTo: '2025-12-31', reason: null }, 1), 400, 'validation.failed');
+  });
+
   it('una relación jerárquica que cerraría un ciclo es 422 party_relationship.cycle; las de agencia no se revisan', async () => {
     const api = gateway();
     const acme = await partyWithRole(api, 'ACME', 'INTERNAL_COMPANY');

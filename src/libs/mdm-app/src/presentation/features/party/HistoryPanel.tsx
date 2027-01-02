@@ -55,6 +55,8 @@ function describe(event: HistoryEvent, { party, roleNames, kinds }: Describe): {
     case 'relationshipEnded': {
       return { text: T.relationshipEnded(relationshipSentence(event.relationship, party.id, kinds), otherPartyText(event.relationship, party.id)), actor: null };
     }
+    case 'relationshipAnnulled':
+      return { text: T.relationshipAnnulled(relationshipSentence(event.relationship, party.id, kinds), otherPartyText(event.relationship, party.id)), actor: event.actor };
     case 'referenceUnlinked': {
       const { reference } = event;
       const line = R.line(reference.systemCode, reference.systemInstance, reference.externalObjectType, reference.externalKey);

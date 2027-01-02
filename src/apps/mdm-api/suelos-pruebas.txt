@@ -64,14 +64,15 @@
 # 2027-01-02: Presentation.IntegrationTest sube a 953 por las acciones reservadas al responsable (D-140), con el total de las cinco medido tras unir D-129 a D-136.
 # 2027-01-02: Application.Test sube a 484 por lo que falló al aplicarse y pide siempre decisión (D-138), con el total de las cinco medido tras unir D-129 a D-140.
 # 2027-01-02: suben cuatro por la auditoría que la base no deja modificar ni borrar (D-139), con el total de las cinco medido tras unir D-129 a D-140; Application.Test, otra vez tras unir la rama de G-842.
+# 2027-01-02: suben cuatro por las relaciones que se anulan antes de empezar (D-141); los de contenedor, con el total que lista --list-tests.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 641
-Mdm.Application.Test 486
+Mdm.Domain.Test 650
+Mdm.Application.Test 487
 Mdm.Infrastructure.Test 138
-Mdm.Infrastructure.IntegrationTest 229
-Mdm.Presentation.IntegrationTest 954
+Mdm.Infrastructure.IntegrationTest 232
+Mdm.Presentation.IntegrationTest 956

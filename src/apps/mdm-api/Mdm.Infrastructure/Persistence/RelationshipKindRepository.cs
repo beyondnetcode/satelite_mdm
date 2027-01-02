@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.PartyRelationships;
+using Mdm.Domain.Kernel;
 using Mdm.Domain.Parties;
 using Mdm.Domain.PartyRelationships;
 using Mdm.Infrastructure.Persistence.Records;
@@ -77,14 +78,19 @@ internal sealed class RelationshipEndRow
 
     public required Guid PartyId { get; init; }
 
+    public required DateOnly ValidFrom { get; init; }
+
+    /// <summary>Cuándo se miran los roles de su socio: hoy o, si la relación aún no empieza, el día en que empieza, como al iniciarla.</summary>
+    public required DateOnly Day { get; init; }
+
     public required string Code { get; init; }
 
     public required string LegalName { get; init; }
 }
 
 /// <summary>
-/// Qué extremos de relaciones vigentes dejarían de cumplir una regla: su socio tiene hoy un rol de los que salen y ninguno de los que quedan. Un
-/// extremo que queda sin regla no tiene ninguno.
+/// Qué extremos de relaciones vigentes, o que aún no empiezan (D-141), dejarían de cumplir una regla: su socio tiene ese día un rol de los que
+/// salen y ninguno de los que quedan. Un extremo que queda sin regla no tiene ninguno.
 /// </summary>
 internal sealed class RoleRuleImpact(MdmDbContext db, ProposedRules proposed)
 {
@@ -94,46 +100,52 @@ internal sealed class RoleRuleImpact(MdmDbContext db, ProposedRules proposed)
         return r => r.StatusId == active && r.ValidFrom <= day && (r.ValidTo == null || r.ValidTo >= day);
     }
 
-    public IQueryable<PartyRelationshipRecord> Current() =>
-        db.PartyRelationships.AsNoTracking().Where(r => r.KindCode == proposed.Kind.Code).Where(IsCurrent(proposed.Day));
+    /// <summary>Las activas del tipo que no han vencido: vigentes ese día o por empezar.</summary>
+    public IQueryable<PartyRelationshipRecord> Live()
+    {
+        var (day, active) = (proposed.Day, (byte)RelationshipStatus.Active.Id);
+        return db.PartyRelationships.AsNoTracking()
+            .Where(r => r.KindCode == proposed.Kind.Code && r.StatusId == active && (r.ValidTo == null || r.ValidTo >= day));
+    }
 
     public string[] RemovedFrom(RelationshipEnd end) => [.. proposed.Kind.Rules.Of(end).Except(proposed.Rules.Of(end))];
 
     /// <summary>Los del tenant de la petición, o los de todos si quien llama quita el filtro.</summary>
     public IQueryable<RelationshipEndRow> Affected()
     {
-        var from = Current().Join(Losing(RelationshipEnd.From), r => r.FromPartyId, p => p.Id, (r, p) => new RelationshipEndRow
+        var day = proposed.Day;
+        var from = Live().Join(db.Parties.AsNoTracking(), r => r.FromPartyId, p => p.Id, (r, p) => new RelationshipEndRow
         {
-            RelationshipId = r.Id, TenantId = r.TenantId, EndId = 1, PartyId = p.Id, Code = p.Code, LegalName = p.LegalName,
+            RelationshipId = r.Id, TenantId = r.TenantId, EndId = 1, PartyId = p.Id, ValidFrom = r.ValidFrom, Day = r.ValidFrom > day ? r.ValidFrom : day, Code = p.Code, LegalName = p.LegalName,
         });
-        var to = Current().Join(Losing(RelationshipEnd.To), r => r.ToPartyId, p => p.Id, (r, p) => new RelationshipEndRow
+        var to = Live().Join(db.Parties.AsNoTracking(), r => r.ToPartyId, p => p.Id, (r, p) => new RelationshipEndRow
         {
-            RelationshipId = r.Id, TenantId = r.TenantId, EndId = 2, PartyId = p.Id, Code = p.Code, LegalName = p.LegalName,
+            RelationshipId = r.Id, TenantId = r.TenantId, EndId = 2, PartyId = p.Id, ValidFrom = r.ValidFrom, Day = r.ValidFrom > day ? r.ValidFrom : day, Code = p.Code, LegalName = p.LegalName,
         });
-        return from.Concat(to);
+        return Losing(from, RelationshipEnd.From).Concat(Losing(to, RelationshipEnd.To));
     }
 
-    /// <summary>Los roles vigentes de esas Parties que salen de un extremo.</summary>
+    /// <summary>Los roles activos de esas Parties que salen de un extremo, en cualquier fecha.</summary>
     public IQueryable<PartyRoleRecord> Held(RelationshipEnd end)
     {
         var removed = RemovedFrom(end);
-        return CurrentRoles().Where(r => removed.Contains(r.RoleTypeCode));
+        return ActiveRoles().Where(r => removed.Contains(r.RoleTypeCode));
     }
 
-    private IQueryable<PartyRecord> Losing(RelationshipEnd end)
+    private IQueryable<RelationshipEndRow> Losing(IQueryable<RelationshipEndRow> rows, RelationshipEnd end)
     {
         var kept = proposed.Rules.Of(end).ToArray();
         var hasRule = kept.Length > 0;
-        var (held, current) = (Held(end), CurrentRoles());
-        return db.Parties.AsNoTracking().Where(p => hasRule
-            && held.Any(r => r.PartyId == p.Id)
-            && !current.Any(r => r.PartyId == p.Id && kept.Contains(r.RoleTypeCode)));
+        var (held, active) = (Held(end), ActiveRoles());
+        return rows.Where(x => hasRule
+            && held.Any(r => r.PartyId == x.PartyId && r.ValidFrom <= x.Day && (r.ValidTo == null || r.ValidTo >= x.Day))
+            && !active.Any(r => r.PartyId == x.PartyId && kept.Contains(r.RoleTypeCode) && r.ValidFrom <= x.Day && (r.ValidTo == null || r.ValidTo >= x.Day)));
     }
 
-    private IQueryable<PartyRoleRecord> CurrentRoles()
+    private IQueryable<PartyRoleRecord> ActiveRoles()
     {
-        var (day, active) = (proposed.Day, (byte)PartyRoleStatus.Active.Id);
-        return db.PartyRoles.AsNoTracking().Where(r => r.StatusId == active && r.ValidFrom <= day && (r.ValidTo == null || r.ValidTo >= day));
+        var active = (byte)PartyRoleStatus.Active.Id;
+        return db.PartyRoles.AsNoTracking().Where(r => r.StatusId == active);
     }
 }
 
@@ -150,7 +162,7 @@ internal sealed class RelationshipKindImpactReadStore(MdmDbContext dbContext) : 
         ArgumentNullException.ThrowIfNull(proposed);
         ArgumentNullException.ThrowIfNull(window);
         var impact = new RoleRuleImpact(dbContext, proposed);
-        var current = await impact.Current().IgnoreQueryFilters(AllTenants).CountAsync(ct).ConfigureAwait(false);
+        var live = await impact.Live().IgnoreQueryFilters(AllTenants).CountAsync(ct).ConfigureAwait(false);
         var affected = await impact.Affected().IgnoreQueryFilters(AllTenants).CountAsync(ct).ConfigureAwait(false);
         var (mine, others) = await CountRelationshipsAsync(impact, ct).ConfigureAwait(false);
         var query = impact.Affected();
@@ -163,7 +175,7 @@ internal sealed class RelationshipKindImpactReadStore(MdmDbContext dbContext) : 
         var rows = await query.OrderBy(x => x.Code).ThenBy(x => x.RelationshipId).ThenBy(x => x.EndId).Take(window.Take + 1).ToListAsync(ct).ConfigureAwait(false);
         var page = rows.Take(window.Take).ToList();
         var items = await DescribeAsync(page, impact, ct).ConfigureAwait(false);
-        return new ImpactRows(current, affected, items)
+        return new ImpactRows(live, affected, items)
         {
             AffectedRelationshipCount = mine + others,
             OtherTenantsRelationshipCount = others,
@@ -183,21 +195,22 @@ internal sealed class RelationshipKindImpactReadStore(MdmDbContext dbContext) : 
 
     private static async Task<IReadOnlyList<RelationshipKindImpactItemDto>> DescribeAsync(List<RelationshipEndRow> page, RoleRuleImpact impact, CancellationToken ct)
     {
-        var held = new Dictionary<int, ILookup<Guid, string>>();
+        var held = new Dictionary<int, ILookup<Guid, (string Code, Validity Validity)>>();
         foreach (var end in new[] { RelationshipEnd.From, RelationshipEnd.To })
         {
             var ids = page.Where(x => x.EndId == end.Id).Select(x => x.PartyId).Distinct().ToArray();
             var roles = ids.Length == 0
                 ? []
-                : await impact.Held(end).Where(r => ids.Contains(r.PartyId)).Select(r => new { r.PartyId, r.RoleTypeCode }).Distinct().ToListAsync(ct).ConfigureAwait(false);
-            held[end.Id] = roles.ToLookup(r => r.PartyId, r => r.RoleTypeCode);
+                : await impact.Held(end).Where(r => ids.Contains(r.PartyId)).Select(r => new { r.PartyId, r.RoleTypeCode, r.ValidFrom, r.ValidTo }).ToListAsync(ct).ConfigureAwait(false);
+            held[end.Id] = roles.ToLookup(r => r.PartyId, r => (r.RoleTypeCode, new Validity(r.ValidFrom, r.ValidTo)));
         }
 
         return [.. page.Select(x => new RelationshipKindImpactItemDto(
             x.RelationshipId, (x.EndId == RelationshipEnd.From.Id ? RelationshipEnd.From : RelationshipEnd.To).Name, x.PartyId, x.Code)
         {
             LegalName = x.LegalName,
-            RoleTypeCodes = [.. held[x.EndId][x.PartyId].Order(StringComparer.Ordinal)],
+            ValidFrom = x.ValidFrom,
+            RoleTypeCodes = [.. held[x.EndId][x.PartyId].Where(r => r.Validity.Includes(x.Day)).Select(r => r.Code).Distinct().Order(StringComparer.Ordinal)],
         })];
     }
 }

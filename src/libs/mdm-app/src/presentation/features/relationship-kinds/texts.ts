@@ -1,4 +1,4 @@
-import { localized } from '@suite/ui';
+import { formatCivilDate, localized } from '@suite/ui';
 
 /**
  * Microcopy de P-MDM-07 «Tipos de relación» (UX-MDM-001 §5.8, US-MDM-015; API-MDM-002 0.21.0 §3.9.1, D-971). Propuesta sin validar
@@ -71,15 +71,17 @@ export const ROLE_RULES_DIALOG_TEXTS = localized({
     noRoles: 'No hay tipos de rol activos para socios de negocio.',
     saved: 'Roles admitidos guardados.',
     conflict: 'Otra persona cambió los roles de este tipo de relación mientras editabas. Tus cambios siguen aquí.',
-    checking: 'Comprobando las relaciones vigentes…',
+    checking: 'Comprobando las relaciones…',
     /** C-25: extremos que dejarían de cumplir la regla. */
     blockedTitle: (affected: number) =>
       affected === 1
-        ? '1 relación vigente depende de un rol que quitas.'
-        : `${affected} relaciones vigentes dependen de los roles que quitas.`,
+        ? '1 relación vigente o por empezar depende de un rol que quitas.'
+        : `${affected} relaciones vigentes o por empezar dependen de los roles que quitas.`,
     blockedBody:
-      'Sus socios de negocio dejarían de cumplir la regla. Asígnales otro rol admitido o termina esas relaciones antes de quitarlo; mientras tanto, no se puede guardar.',
+      'Sus socios de negocio dejarían de cumplir la regla. Asígnales otro rol admitido, o termina esas relaciones (anúlalas, si aún no empiezan), antes de quitarlo; mientras tanto, no se puede guardar.',
     blockedItem: (legalName: string, end: string, roles: string) => `${legalName} (${end}), con ${roles}`,
+    /** La relación aún no empieza (D-141): va detrás de la línea anterior. */
+    blockedUpcoming: (date: string) => `; empieza el ${formatCivilDate(date)}`,
     blockedMore: (shown: number) => (shown === 1 ? 'Hay más en tu empresa: solo se muestra el primer socio.' : `Hay más en tu empresa: solo se muestran los ${shown} primeros.`),
     /** Relaciones de otros tenants: cuántas, sin nombrarlas (G-788). */
     blockedOthers: (others: number) =>
@@ -99,15 +101,16 @@ export const ROLE_RULES_DIALOG_TEXTS = localized({
     noRoles: 'There are no active role types for business partners.',
     saved: 'Allowed roles saved.',
     conflict: 'Someone else changed the roles of this relationship kind while you were editing. Your changes are still here.',
-    checking: 'Checking current relationships…',
+    checking: 'Checking relationships…',
     /** C-25: extremos que dejarían de cumplir la regla. */
     blockedTitle: (affected: number) =>
       affected === 1
-        ? '1 current relationship depends on a role you are removing.'
-        : `${affected} current relationships depend on the roles you are removing.`,
+        ? '1 current or upcoming relationship depends on a role you are removing.'
+        : `${affected} current or upcoming relationships depend on the roles you are removing.`,
     blockedBody:
-      'Their business partners would no longer meet the rule. Assign them another allowed role or end those relationships before removing it; until then, it cannot be saved.',
+      'Their business partners would no longer meet the rule. Assign them another allowed role, or end those relationships (annul them if they have not started), before removing it; until then, it cannot be saved.',
     blockedItem: (legalName: string, end: string, roles: string) => `${legalName} (${end}), with ${roles}`,
+    blockedUpcoming: (date: string) => `; starts on ${formatCivilDate(date)}`,
     blockedMore: (shown: number) => (shown === 1 ? 'There are more in your company: only the first partner is shown.' : `There are more in your company: only the first ${shown} are shown.`),
     /** Relaciones de otros tenants: cuántas, sin nombrarlas (G-788). */
     blockedOthers: (others: number) =>

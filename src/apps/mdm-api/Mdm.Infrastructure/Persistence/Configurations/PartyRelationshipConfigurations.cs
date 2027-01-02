@@ -13,7 +13,9 @@ internal sealed class PartyRelationshipConfiguration : IEntityTypeConfiguration<
         builder.ToTable("PartyRelationships", MdmDbContext.Schema, table =>
         {
             table.HasCheckConstraint("CK_PartyRelationships_Ends", "[FromPartyId] <> [ToPartyId]");
-            table.HasCheckConstraint("CK_PartyRelationships_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+            // Anulada antes de empezar: terminada el día anterior a su «desde» (D-141), como en PartyBusinessUnits.
+            table.HasCheckConstraint(
+                "CK_PartyRelationships_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom] OR ([StatusId] = 2 AND [ValidTo] = DATEADD(day, -1, [ValidFrom]))");
             table.HasCheckConstraint("CK_PartyRelationships_StatusId", $"[StatusId] IN ({ReferenceColumns.IdsOf<RelationshipStatus>()})");
             table.HasCheckConstraint("CK_PartyRelationships_Ended", "[StatusId] = 1 OR [ValidTo] IS NOT NULL");
             table.HasCheckConstraint("CK_PartyRelationships_Version", "[Version] >= 1");

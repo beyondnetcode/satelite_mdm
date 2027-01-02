@@ -79,6 +79,6 @@ internal static class PartyLinkErrorSpecs
         (PartyRelationshipErrors.Overlap, "Ya están relacionados en esas fechas", "Coincide con otra relación del mismo tipo entre los mismos dos socios."),
         (PartyRelationshipErrors.AlreadyEnded, "La relación ya terminó", "Terminar es definitivo: inicia otra relación."),
         (RelationshipKindErrors.RoleTypeInactive, "El tipo de rol está inactivo", "Un tipo de rol inactivo no se añade a una regla."),
-        (RelationshipKindErrors.RoleInUse, "Hay relaciones vigentes que dependen de ese rol", "Termínalas o conserva el rol. La consulta de impacto dice cuáles son."),
+        (RelationshipKindErrors.RoleInUse, "Hay relaciones vigentes o por empezar que dependen de ese rol", "Termínalas o anúlalas, o conserva el rol. La consulta de impacto dice cuáles son."),
     }.Select(s => new KeyValuePair<string, ProblemSpec>(s.Code, new ProblemSpec(StatusCodes.Status409Conflict, s.Code, s.Title, s.Detail)));
 }

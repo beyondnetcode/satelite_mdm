@@ -3,6 +3,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Parties.Abstractions;
+using Mdm.Application.PartyRelationships;
 using Mdm.Domain.ExternalSystems;
 using Mdm.Domain.Kernel;
 using Mdm.Domain.Kernel.ValueObjects;
@@ -76,6 +77,25 @@ public sealed class UnidadesYRelacionesTest(MsSqlContainerFixture fixture) : MsS
         return started.Value.RelationshipId;
     }
 
+    /// <summary>Una relación que empieza en diez días y se anula antes (D-141).</summary>
+    internal static async Task<Guid> AnnulledAsync(MsSqlContainerFixture fixture, Guid tenant, (Guid From, Guid To) ends)
+    {
+        await using var context = fixture.CreateContext(tenant);
+        var repository = new PartyRelationshipRepository(context);
+        var terms = new RelationshipTerms(ends.From, ends.To, "PARENT_OF", new Validity(Today.AddDays(10), null));
+        var relationship = PartyRelationship.Start(terms, (await repository.GetFactsAsync(terms, Ct)) with { Overlaps = false }, Actor).Value;
+        await repository.AddAsync(relationship, Ct);
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+
+        await using var second = fixture.CreateContext(tenant);
+        repository = new PartyRelationshipRepository(second);
+        var stored = (await repository.GetAsync(relationship.RelationshipId, Ct))!;
+        stored.End(null, Today, Actor).IsSuccess.Should().BeTrue();
+        await repository.UpdateAsync(stored, Ct);
+        await new SqlServerUnitOfWork(second).SaveChangesAsync(Ct);
+        return relationship.RelationshipId;
+    }
+
     private static string NewRuc()
     {
         int[] weights = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
@@ -131,6 +151,7 @@ public sealed class UnidadesYRelacionesTest(MsSqlContainerFixture fixture) : MsS
     {
         RequireSqlServer();
         var mine = await SeedAsync(Fixture, _tenant, "A" + Unique);
+        var sister = await SeedAsync(Fixture, _tenant, "C" + Unique);
         var foreign = await SeedAsync(Fixture, MsSqlContainerFixture.ProjectedTenants[1], "B" + Unique);
 
         async Task RejectsAsync(string constraint, Action<MdmDbContext> change)
@@ -149,8 +170,81 @@ public sealed class UnidadesYRelacionesTest(MsSqlContainerFixture fixture) : MsS
 
         await RejectsAsync("FK_PartyRelationships_ToPartyId", c => c.PartyRelationships.Add(Relation(mine.Company, foreign.Company)));
         await RejectsAsync("CK_PartyRelationships_Ends", c => c.PartyRelationships.Add(Relation(mine.Company, mine.Company)));
+        // Solo una terminada, y solo el día anterior a su «desde» (D-141).
+        foreach (var (status, end) in new[] { ((byte)1, -1), ((byte)2, -2) })
+        {
+            var inverted = Relation(mine.Company, sister.Company);
+            (inverted.StatusId, inverted.ValidTo) = (status, Today.AddDays(end));
+            await RejectsAsync("CK_PartyRelationships_Validity", c => c.PartyRelationships.Add(inverted));
+        }
+
         await RejectsAsync("FK_PartyBusinessUnitSystems_ExternalSystemId", c => c.PartyBusinessUnitSystems.Add(Use(foreign.System)));
         await RejectsAsync("UX_PartyBusinessUnitSystems_InUse", c => c.PartyBusinessUnitSystems.Add(Use(mine.System)));
+    }
+
+    /// <summary>D-141: se lee como anulada, no cuenta como vigente ningún día y deja libres sus fechas y su sentido.</summary>
+    [Fact]
+    public async Task Una_relacion_anulada_se_lee_como_tal_y_no_bloquea_otra_en_sus_fechas()
+    {
+        RequireSqlServer();
+        var (a, b) = (await SeedAsync(Fixture, _tenant, "A" + Unique), await SeedAsync(Fixture, _tenant, "B" + Unique));
+        var id = await AnnulledAsync(Fixture, _tenant, (a.Company, b.Company));
+        await using var context = Fixture.CreateContext(_tenant);
+        var store = new PartyRelationshipReadStore(context);
+        var from = Today.AddDays(10);
+
+        foreach (var day in new[] { from.AddDays(-1), from, from.AddDays(1) })
+        {
+            (await store.GetAsync(id, day, Ct))!.Should().Match<PartyRelationshipDto>(r => r.Status == "Ended" && !r.IsCurrent && r.ValidFrom == from && r.ValidTo == from.AddDays(-1) && r.Version == 2);
+            (await store.ListAsync(new RelationshipFilter(day) { PartyId = a.Company, CurrentOnly = true }, new RelationshipWindow(10), Ct)).Items.Should().BeEmpty();
+        }
+
+        var facts = await new PartyRelationshipRepository(context).GetFactsAsync(new RelationshipTerms(a.Company, b.Company, "PARENT_OF", new Validity(from, null)), Ct);
+        var reverse = await new PartyRelationshipRepository(context).GetFactsAsync(new RelationshipTerms(b.Company, a.Company, "PARENT_OF", new Validity(from, null)), Ct);
+        (facts.Overlaps, reverse.ClosesCycle).Should().Be((false, false));
+    }
+
+    /// <summary>
+    /// D-141: los roles de una relación por empezar se miran el día en que empieza, no hoy; la anulada no cuenta. De un tenant y sin su filtro.
+    /// </summary>
+    [Fact]
+    public async Task El_impacto_mira_los_roles_de_una_relacion_por_empezar_el_dia_en_que_empieza()
+    {
+        RequireSqlServer();
+        var (a, b) = (await SeedAsync(Fixture, _tenant, "A" + Unique), await SeedAsync(Fixture, _tenant, "B" + Unique));
+        var from = Today.AddDays(10);
+        await using var context = Fixture.CreateContext(_tenant);
+        var kind = (await new RelationshipKindRepository(context).GetAsync("PARENT_OF", Ct))!;
+        var proposed = new ProposedRules(kind, new RoleRules(["SUPPLIER"], kind.Rules.To), Today);
+        async Task<List<RelationshipKindImpactItemDto>> AffectedAsync() =>
+            [.. (await new RelationshipKindImpactReadStore(context).GetAsync(proposed, new ImpactWindow(200), Ct)).Items.Where(i => i.PartyId == a.Company)];
+        async Task<bool> IsInUseAsync() => (await new RelationshipKindRepository(context).GetFactsAsync(kind, (proposed.Rules, Today), Ct)).IsInUse;
+        async Task GiveSupplierAsync(DateOnly since, DateOnly? until)
+        {
+            await context.PartyRoles.Where(r => r.PartyId == a.Company && r.RoleTypeCode == "SUPPLIER").ExecuteDeleteAsync(Ct);
+            context.PartyRoles.Add(new PartyRoleRecord
+            {
+                Id = Guid.NewGuid(), TenantId = _tenant, PartyId = a.Company, RoleTypeCode = "SUPPLIER", StatusId = 1, ValidFrom = since, ValidTo = until,
+            });
+            await context.SaveChangesAsync(Ct);
+            context.ChangeTracker.Clear();
+        }
+
+        await AnnulledAsync(Fixture, _tenant, (a.Company, b.Company));
+        (await AffectedAsync()).Should().BeEmpty("la anulada no cuenta");
+
+        var terms = new RelationshipTerms(a.Company, b.Company, "PARENT_OF", new Validity(from, null));
+        var repository = new PartyRelationshipRepository(context);
+        await repository.AddAsync(PartyRelationship.Start(terms, await repository.GetFactsAsync(terms, Ct), Actor).Value, Ct);
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+        context.ChangeTracker.Clear();
+
+        (await AffectedAsync()).Should().ContainSingle().Which.Should().Match<RelationshipKindImpactItemDto>(i => i.ValidFrom == from && i.End == "from" && i.RoleTypeCodes.Single() == "INTERNAL_COMPANY");
+        (await IsInUseAsync()).Should().BeTrue();
+        await GiveSupplierAsync(Today, from.AddDays(-1));
+        (await AffectedAsync()).Should().ContainSingle("el rol que queda vence antes de que empiece");
+        await GiveSupplierAsync(from, null);
+        (await AffectedAsync()).Should().BeEmpty("ese día ya tiene uno de los que quedan, aunque hoy no");
     }
 
     [Fact]
@@ -208,10 +302,10 @@ public sealed class UnidadesYRelacionesTest(MsSqlContainerFixture fixture) : MsS
         var (one, two) = (new PartyRelationshipRepository(first), new PartyRelationshipRepository(second));
         var (mine, theirs) = ((await one.GetAsync(id, Ct))!, (await two.GetAsync(id, Ct))!);
 
-        mine.End(Today, Actor).IsSuccess.Should().BeTrue();
+        mine.End(Today, Today, Actor).IsSuccess.Should().BeTrue();
         await one.UpdateAsync(mine, Ct);
         await new SqlServerUnitOfWork(first).SaveChangesAsync(Ct);
-        theirs.End(Today, Actor).IsSuccess.Should().BeTrue();
+        theirs.End(Today, Today, Actor).IsSuccess.Should().BeTrue();
         await two.UpdateAsync(theirs, Ct);
 
         var save = () => new SqlServerUnitOfWork(second).SaveChangesAsync(Ct);

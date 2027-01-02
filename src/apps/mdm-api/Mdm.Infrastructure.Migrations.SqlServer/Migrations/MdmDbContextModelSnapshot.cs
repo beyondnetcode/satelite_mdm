@@ -3144,7 +3144,7 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                             t.HasCheckConstraint("CK_PartyRelationships_StatusId", "[StatusId] IN (1, 2)");
 
-                            t.HasCheckConstraint("CK_PartyRelationships_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom]");
+                            t.HasCheckConstraint("CK_PartyRelationships_Validity", "[ValidTo] IS NULL OR [ValidTo] >= [ValidFrom] OR ([StatusId] = 2 AND [ValidTo] = DATEADD(day, -1, [ValidFrom]))");
 
                             t.HasCheckConstraint("CK_PartyRelationships_Version", "[Version] >= 1");
                         });

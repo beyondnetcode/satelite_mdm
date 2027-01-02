@@ -741,7 +741,7 @@ export const DIALOG_TEXTS = localized({
 export const RELATIONSHIP_TEXTS = localized({
   es: {
     currentOnly: 'Solo vigentes',
-    currentOnlyHelp: 'Apágalo para ver también las terminadas y las que ya vencieron.',
+    currentOnlyHelp: 'Apágalo para ver también las que aún no empiezan, las terminadas, las anuladas y las que ya vencieron.',
     start: 'Nueva relación',
     /** §6.4. */
     noneCurrent: 'No hay relaciones vigentes con otros socios de negocio.',
@@ -772,8 +772,12 @@ export const RELATIONSHIP_TEXTS = localized({
     future: (date: string) => `Fuera de vigencia · empieza el ${formatCivilDate(date)}`,
     expired: (date: string | null) => (date === null ? 'Fuera de vigencia' : `Fuera de vigencia · venció el ${formatCivilDate(date)}`),
     ended: 'Terminada',
+    /** Terminada antes de empezar (D-141). */
+    annulled: 'Anulada',
+    never: '—',
     moreActions: (other: string) => `Más acciones de la relación con ${other}`,
     end: 'Terminar',
+    annul: 'Anular',
     // D-MDM-06.
     startTitle: 'Nueva relación',
     startSubmit: 'Registrar',
@@ -815,12 +819,19 @@ export const RELATIONSHIP_TEXTS = localized({
     reason: 'Motivo (opcional)',
     endConfirm: 'Terminar relación',
     endedOk: 'Relación terminada.',
+    /** La misma orden sobre una que aún no empezó: no lleva fecha (D-141). */
+    annulTitle: '¿Anular la relación?',
+    annulBody: (date: string) => `Empezaría el ${formatCivilDate(date)} y no llegará a estar vigente ningún día. No se puede deshacer.`,
+    annulConfirm: 'Anular relación',
+    annulledOk: 'Relación anulada.',
+    annulTooLate: 'No se pudo anular: la relación ya empezó.',
+    annulTooLateHint: 'Cierra este aviso, recarga la ficha y termínala con su fecha.',
     /** D-MDM-14 de una relación (propuesta: §6.1 solo redacta el de la organización). */
     conflict: 'Otra persona cambió esta relación mientras la revisabas.',
   },
   en: {
     currentOnly: 'Current only',
-    currentOnlyHelp: 'Turn it off to also see ended and expired relationships.',
+    currentOnlyHelp: 'Turn it off to also see relationships that have not started, and ended, annulled and expired ones.',
     start: 'New relationship',
     noneCurrent: 'There are no current relationships with other business partners.',
     none: 'This business partner has no relationships with other business partners.',
@@ -843,8 +854,11 @@ export const RELATIONSHIP_TEXTS = localized({
     future: (date: string) => `Not in effect · starts on ${formatCivilDate(date)}`,
     expired: (date: string | null) => (date === null ? 'Not in effect' : `Not in effect · expired on ${formatCivilDate(date)}`),
     ended: 'Ended',
+    annulled: 'Annulled',
+    never: '—',
     moreActions: (other: string) => `More actions for the relationship with ${other}`,
     end: 'End',
+    annul: 'Annul',
     startTitle: 'New relationship',
     startSubmit: 'Register',
     kindField: 'Relationship type',
@@ -879,6 +893,12 @@ export const RELATIONSHIP_TEXTS = localized({
     reason: 'Reason (optional)',
     endConfirm: 'End relationship',
     endedOk: 'Relationship ended.',
+    annulTitle: 'Annul the relationship?',
+    annulBody: (date: string) => `It was to start on ${formatCivilDate(date)} and will never be in effect. This can't be undone.`,
+    annulConfirm: 'Annul relationship',
+    annulledOk: 'Relationship annulled.',
+    annulTooLate: 'It could not be annulled: the relationship has already started.',
+    annulTooLateHint: 'Close this notice, reload the record and end it with a date.',
     conflict: 'Someone else changed this relationship while you were reviewing it.',
   },
 });
@@ -1030,6 +1050,7 @@ export const HISTORY_TEXTS = localized({
     roleTerminated: (name: string) => `Rol ${name} terminado`,
     establishmentClosed: (code: string) => `Establecimiento ${code} cerrado`,
     relationshipEnded: (sentence: string, other: string) => `Relación terminada: ${sentence.toLocaleLowerCase('es')} ${other}`,
+    relationshipAnnulled: (sentence: string, other: string) => `Relación anulada antes de empezar: ${sentence.toLocaleLowerCase('es')} ${other}`,
     referenceUnlinked: (line: string) => `Referencia externa ${line} desvinculada`,
     /** Fecha civil de fin de vigencia: el contrato no da el instante. */
     onDate: (date: string) => `Vigente hasta el ${formatCivilDate(date)}`,
@@ -1049,6 +1070,7 @@ export const HISTORY_TEXTS = localized({
     roleTerminated: (name: string) => `Role ${name} terminated`,
     establishmentClosed: (code: string) => `Establishment ${code} closed`,
     relationshipEnded: (sentence: string, other: string) => `Relationship ended: ${sentence.toLocaleLowerCase('en')} ${other}`,
+    relationshipAnnulled: (sentence: string, other: string) => `Relationship annulled before it started: ${sentence.toLocaleLowerCase('en')} ${other}`,
     referenceUnlinked: (line: string) => `External reference ${line} unlinked`,
     onDate: (date: string) => `In effect until ${formatCivilDate(date)}`,
   },

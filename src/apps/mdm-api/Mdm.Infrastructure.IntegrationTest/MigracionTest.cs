@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(32);
+        applied.Should().HaveCount(33);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_AuditoriaInmutable");
+        applied.Last().Should().EndWith("_AnularRelacionesFuturas");
         history.Should().Equal("mdm");
     }
 
@@ -543,6 +543,52 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         await context.Database.ExecuteSqlRawAsync("UPDATE [mdm_geo].[ImportBatches] SET [StatusId] = 9 WHERE [StatusId] <> 7");
         await revert();
         (await ((Func<Task>)(() => AddAsync(1))).Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(2601, "el índice anterior tampoco admite repetir uno aplicado");
+    }
+
+    /// <summary>D-141: con datos va y vuelve sin tocar una fila; con una relación anulada no vuelve, y no cambia nada.</summary>
+    [Fact]
+    public async Task AnularRelacionesFuturas_va_y_vuelve_con_datos_y_no_revierte_mientras_haya_una_anulada()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmAnularRelaciones" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("AuditoriaInmutable");
+        // Las claves foráneas no: la restricción de las fechas sigue puesta.
+        await context.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE [mdm].[PartyRelationships] NOCHECK CONSTRAINT [FK_PartyRelationships_FromPartyId];
+            ALTER TABLE [mdm].[PartyRelationships] NOCHECK CONSTRAINT [FK_PartyRelationships_ToPartyId];
+            """);
+        Task<int> AddAsync(int status, string from, string? to) => context.Database.ExecuteSqlAsync($"""
+            INSERT INTO [mdm].[PartyRelationships] ([Id], [TenantId], [FromPartyId], [ToPartyId], [KindCode], [StatusId], [ValidFrom], [ValidTo], [Version], [CreatedAt], [CreatedBy], [AuditTimeSpan])
+            VALUES (NEWID(), NEWID(), NEWID(), NEWID(), 'PARENT_OF', {status}, {from}, {to}, 1, SYSDATETIMEOFFSET(), N'ana', N'')
+            """);
+        Task<List<string>> RowsAsync() => context.Database.SqlQueryRaw<string>(
+            "SELECT CONCAT([StatusId], '/', [ValidFrom], '/', [ValidTo]) AS [Value] FROM [mdm].[PartyRelationships]").ToListAsync();
+        Task<List<bool>> UntrustedAsync() => context.Database.SqlQueryRaw<bool>(
+            "SELECT is_not_trusted AS [Value] FROM sys.check_constraints WHERE name = N'CK_PartyRelationships_Validity'").ToListAsync();
+        var annul = () => AddAsync(2, "2027-03-01", "2027-02-28");
+        await AddAsync(1, "2026-01-01", null);
+        await AddAsync(2, "2026-01-01", "2026-01-01");
+        await AddAsync(1, "2030-01-01", "2030-12-31");
+        var before = await RowsAsync();
+        (await annul.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("CK_PartyRelationships_Validity");
+
+        await migrator.MigrateAsync("AnularRelacionesFuturas");
+        (await RowsAsync()).Should().BeEquivalentTo(before);
+        (await UntrustedAsync()).Should().Equal(false);
+        await annul.Should().NotThrowAsync();
+        var revert = () => migrator.MigrateAsync("AuditoriaInmutable");
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+        (await RowsAsync()).Should().BeEquivalentTo([.. before, "2/2027-03-01/2027-02-28"]);
+        await annul.Should().NotThrowAsync("la restricción nueva sigue puesta");
+
+        await context.Database.ExecuteSqlRawAsync("DELETE FROM [mdm].[PartyRelationships] WHERE [ValidTo] < [ValidFrom]");
+        await revert.Should().NotThrowAsync();
+        (await RowsAsync()).Should().BeEquivalentTo(before);
+        (await annul.Should().ThrowAsync<SqlException>()).Which.Message.Should().Contain("CK_PartyRelationships_Validity");
+        await migrator.MigrateAsync("AnularRelacionesFuturas");
+        (await RowsAsync()).Should().BeEquivalentTo(before);
     }
 
     private static Task<List<string>> OldTablesAsync(MdmDbContext context) => context.Database.SqlQueryRaw<string>(

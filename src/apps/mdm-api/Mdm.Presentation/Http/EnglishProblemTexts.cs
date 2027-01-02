@@ -113,7 +113,7 @@ internal static class EnglishProblemTexts
         (RelationshipKindErrors.RoleTypeUnknown, "The role type does not exist", "One of the role types is not in the catalogue."),
         (RelationshipKindErrors.EndRuleRequired, "That end cannot be left without roles", "The relationship type requires at least one role at that end."),
         (RelationshipKindErrors.RoleTypeInactive, "The role type is inactive", "An inactive role type is not added to a rule."),
-        (RelationshipKindErrors.RoleInUse, "There are current relationships that depend on that role", "End them, or keep the role. The impact query says which ones they are."),
+        (RelationshipKindErrors.RoleInUse, "There are current or upcoming relationships that depend on that role", "End or annul them, or keep the role. The impact query says which ones they are."),
     ];
 
     private static (string Error, string Title, string Detail)[] Parties() =>

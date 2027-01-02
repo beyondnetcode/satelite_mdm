@@ -22,7 +22,7 @@ public sealed record RoleRules(IReadOnlyList<string> From, IReadOnlyList<string>
 /// <summary>Cómo se llama el tipo y el papel de cada extremo.</summary>
 public sealed record KindLabels(string Name, string From, string To);
 
-/// <summary>Lo que solo la base sabe al cambiar la regla: los tipos de rol, por si están activos, y si alguna relación vigente depende de un rol que sale.</summary>
+/// <summary>Lo que solo la base sabe al cambiar la regla: los tipos de rol, por si están activos, y si alguna relación vigente o por empezar depende de un rol que sale.</summary>
 public sealed record RoleRuleFacts(IReadOnlyDictionary<string, bool> RoleTypes, bool IsInUse);
 
 /// <summary>Foto persistida de un tipo de relación.</summary>

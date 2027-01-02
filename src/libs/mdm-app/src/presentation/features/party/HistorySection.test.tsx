@@ -30,6 +30,20 @@ describe('Historial derivado (UX-MDM-001 §5.4; SU-MDM-11, G-565)', () => {
     expect(items[4]).toMatch(/^Alta del socio de negocio.*por carga-inicial$/);
   });
 
+  it('una relación anulada cuenta cuándo se anuló y quién, no un «Vigente hasta» que nunca fue (D-141)', async () => {
+    const store = new MdmMockStore();
+    const relationship = [...store.relationships.values()].find((item) => item.fromPartyId === ORG_PARTY_ID && item.status === 'Active');
+    if (relationship === undefined) throw new Error('Semilla inesperada');
+    Object.assign(relationship, { status: 'Ended', validFrom: '2027-03-01', validTo: '2027-02-28', updatedAt: '2026-10-20T14:00:00.000+00:00', updatedBy: 'aarroyo' });
+    await openPartySection('ORG', { store, section: 'history' });
+    const timeline = await screen.findByRole('list', { name: 'Historial de ORG' });
+    const annulled = within(timeline)
+      .getAllByRole('listitem')
+      .find((item) => item.textContent.startsWith('Relación anulada antes de empezar: es agente de NAVIERA-PACIFICO'));
+    expect(annulled).toHaveTextContent(/por aarroyo$/);
+    expect(annulled).not.toHaveTextContent('Vigente hasta');
+  });
+
   it('una referencia desvinculada aparece con su objeto; no se inventan eventos de lo vigente', async () => {
     const store = new MdmMockStore();
     const [reference] = store.externalReferences.values();

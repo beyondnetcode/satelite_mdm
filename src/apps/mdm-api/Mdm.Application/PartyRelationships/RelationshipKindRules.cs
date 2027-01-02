@@ -34,10 +34,16 @@ public sealed record GetRoleRulesImpactQuery(string Code) : IQuery<RelationshipK
     public string? Cursor { get; init; }
 }
 
-/// <summary>Extremo de una relación vigente que dejaría de cumplir la regla propuesta; <c>RoleTypeCodes</c>, los que salen y tiene vigentes hoy.</summary>
+/// <summary>
+/// Extremo de una relación vigente o por empezar que dejaría de cumplir la regla propuesta; <c>RoleTypeCodes</c>, los que salen y tiene vigentes
+/// hoy o, si aún no empieza, el día en que empieza.
+/// </summary>
 public sealed record RelationshipKindImpactItemDto(Guid RelationshipId, string End, Guid PartyId, string Code)
 {
     public required string LegalName { get; init; }
+
+    /// <summary>El «desde» de la relación: posterior a hoy si aún no empieza.</summary>
+    public DateOnly ValidFrom { get; init; }
 
     public IReadOnlyList<string> RoleTypeCodes { get; init; } = [];
 }
@@ -77,7 +83,7 @@ public sealed record ProposedRules(RelationshipKind Kind, RoleRules Rules, DateO
 /// <summary>Puerto de lectura de lo que rompería una regla de roles.</summary>
 public interface IRelationshipKindImpactReadStore
 {
-    /// <summary>Relaciones vigentes ese día que dependen de un rol que el tipo perdería con esa regla.</summary>
+    /// <summary>Relaciones vigentes ese día, o que empiezan después, que dependen de un rol que el tipo perdería con esa regla.</summary>
     Task<ImpactRows> GetAsync(ProposedRules proposed, ImpactWindow window, CancellationToken ct);
 }
 

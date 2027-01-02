@@ -88,6 +88,74 @@ public sealed class PartyRelationshipE2ETest(MdmApiFixture fixture) : PartyLinks
         Items(await ReadAsync($"{Root}?partyId={parent.Id}&limit=10", TokenOfB)).Should().BeEmpty();
     }
 
+    /// <summary>D-141: con fecha o sin ella, con su versión; deja de bloquear y se lee como anulada.</summary>
+    [Fact]
+    public async Task Una_relacion_que_no_empezo_se_anula_y_otra_ocupa_sus_fechas()
+    {
+        RequireApi();
+        var (parent, child) = (await CompanyAsync("M"), await CompanyAsync("F"));
+        var start = StartOn(parent, child, (Day(20), null));
+        Call End(Guid id, string? ifMatch, object? body = null) => new(HttpMethod.Post, $"{Root}/{id}/end") { IfMatch = ifMatch, Body = body };
+
+        var id = await StartedAsync(start);
+        (await ReadAsync($"{Root}/{id}")).GetProperty("isCurrent").GetBoolean().Should().BeFalse();
+        await RejectedAsync(StartOn(child, parent, (Day(20), null)), HttpStatusCode.UnprocessableEntity, "party_relationship.cycle");
+        await RejectedAsync(End(id, null), HttpStatusCode.PreconditionRequired, "precondition.required");
+        await InvalidAsync(End(id, Quote(1), new { validTo = Day(18) }), "validTo", "validation.valid_to_before_valid_from");
+        await RejectedAsync(End(id, Quote(7)), HttpStatusCode.PreconditionFailed, "precondition.failed");
+        (await WrittenAsync(End(id, Quote(1), new { validTo = Day(19), reason = "Se registró por error" }))).Should().Be(2);
+
+        var annulled = await ReadAsync($"{Root}/{id}");
+        (Text(annulled, "status"), Text(annulled, "validFrom"), Text(annulled, "validTo"), annulled.GetProperty("isCurrent").GetBoolean()).Should().Be(("Ended", Day(20), Day(19), false));
+        await RejectedAsync(End(id, Quote(2)), HttpStatusCode.Conflict, "party_relationship.already_ended");
+
+        var second = await StartedAsync(start);
+        (await WrittenAsync(End(second, Quote(1)))).Should().Be(2, "sin fecha también la anula");
+        Text(await ReadAsync($"{Root}/{second}"), "validTo").Should().Be(Day(19));
+        await StartedAsync(StartOn(child, parent, (Day(20), null)));
+        Items(await ReadAsync($"{Root}?partyId={parent.Id}&limit=10")).Should().HaveCount(3, "las anuladas se siguen leyendo");
+    }
+
+    /// <summary>D-141: C-25 cuenta y nombra la relación por empezar, C-24 la respeta y anularla deja quitar el rol.</summary>
+    [Fact]
+    public async Task Un_rol_del_que_depende_una_relacion_que_no_empezo_no_se_quita_hasta_anularla()
+    {
+        RequireApi();
+        const string Url = Kinds + "/AGENT_OF/role-rules/impact?fromRoleTypeCodes=FREIGHT_FORWARDER,SHIPPING_AGENT&limit=200";
+        async Task<Partner> OwnAsync(string suffix, params object[] roles)
+        {
+            var body = await CreatedAsync(new Call(HttpMethod.Post, PartiesUrl) { Body = PartyBody(Unique + suffix, NewRuc(), roles), Token = InternalToken });
+            return new Partner(body.GetProperty("id").GetGuid(), Unique + suffix, string.Empty);
+        }
+
+        static (int, int, int) CountsOf(JsonElement i) =>
+            (i.GetProperty("relationshipCount").GetInt32(), i.GetProperty("affectedCount").GetInt32(), i.GetProperty("affectedRelationshipCount").GetInt32());
+
+        var before = CountsOf(await ReadAsync(Url, InternalToken));
+        var (agent, principal) = (await OwnAsync("A", new { roleTypeCode = "CUSTOMS_BROKER" }), await OwnAsync("R"));
+        var id = await StartedAsync(new Call(HttpMethod.Post, Root)
+        {
+            Body = new { fromPartyId = agent.Id, toPartyId = principal.Id, kindCode = "AGENT_OF", validFrom = Day(30) },
+            Token = InternalToken,
+        });
+
+        var impact = await ReadAsync(Url, InternalToken);
+        CountsOf(impact).Should().Be((before.Item1 + 1, before.Item2 + 1, before.Item3 + 1));
+        var item = Items(impact).Single(i => i.GetProperty("relationshipId").GetGuid() == id);
+        (Text(item, "code"), Text(item, "validFrom"), item.GetProperty("roleTypeCodes")[0].GetString()).Should().Be((agent.Code, Day(30), "CUSTOMS_BROKER"));
+        var version = await KindVersionAsync("AGENT_OF");
+        await RejectedAsync(
+            new Call(HttpMethod.Put, Kinds + "/AGENT_OF/role-rules")
+            {
+                Body = new { fromRoleTypeCodes = new[] { "FREIGHT_FORWARDER", "SHIPPING_AGENT" }, toRoleTypeCodes = Array.Empty<string>() }, IfMatch = Quote(version), Token = InternalToken,
+            },
+            HttpStatusCode.Conflict,
+            "relationship_kind.role_in_use");
+
+        await WrittenAsync(new Call(HttpMethod.Post, $"{Root}/{id}/end") { IfMatch = Quote(1), Token = InternalToken });
+        CountsOf(await ReadAsync(Url, InternalToken)).Should().Be(before);
+    }
+
     [Fact]
     public async Task Dos_altas_iguales_a_la_vez_dejan_una_sola()
     {

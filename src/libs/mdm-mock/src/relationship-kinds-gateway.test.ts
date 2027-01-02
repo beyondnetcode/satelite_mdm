@@ -87,6 +87,27 @@ describe('C-24: cambiar los roles admitidos', () => {
     expect(unchanged.affectedCount).toBe(0);
   });
 
+  it('una relación que aún no empieza cuenta y bloquea con los roles de su primer día; anulada, deja de hacerlo (D-141)', async () => {
+    const store = new MdmMockStore();
+    const api = gateway({ store });
+    const agent = [...store.relationships.values()].find((item) => item.kindCode === 'AGENT_OF' && item.status === 'Active');
+    if (agent === undefined) throw new Error('Semilla inesperada');
+    for (const [id, item] of store.relationships) if (item.kindCode === 'AGENT_OF' && item !== agent) store.relationships.delete(id);
+    Object.assign(agent, { validFrom: '2027-03-01', validTo: null });
+    const role = store.parties.get(agent.fromPartyId)?.roles.find((item) => item.roleTypeCode === 'SHIPPING_AGENT');
+    if (role === undefined) throw new Error('Semilla inesperada');
+    Object.assign(role, { validFrom: '2027-02-01' });
+    const proposal = { fromRoleTypeCodes: ['CUSTOMS_BROKER', 'FREIGHT_FORWARDER'], toRoleTypeCodes: [] };
+    const ask = () => api.getRelationshipKindImpact('AGENT_OF', { ...proposal, limit: 50, cursor: null });
+
+    expect(await ask()).toMatchObject({ relationshipCount: 1, affectedCount: 1, items: [{ relationshipId: agent.id, validFrom: '2027-03-01', roleTypeCodes: ['SHIPPING_AGENT'] }] });
+    expect(await problemOf(api.changeRelationshipKindRoleRules('AGENT_OF', proposal, 1))).toEqual({ status: 409, code: 'relationship_kind.role_in_use' });
+
+    await api.endRelationship(agent.id, { validTo: null, reason: null }, agent.version);
+    expect(await ask()).toMatchObject({ relationshipCount: 0, affectedCount: 0, items: [] });
+    await expect(api.changeRelationshipKindRoleRules('AGENT_OF', proposal, 1)).resolves.toEqual({ version: 2 });
+  });
+
   it('C-25 pagina por cursor y rechaza un cursor de otra propuesta', async () => {
     const api = gateway();
     const proposal = { fromRoleTypeCodes: ['FREIGHT_FORWARDER'], toRoleTypeCodes: [] };
