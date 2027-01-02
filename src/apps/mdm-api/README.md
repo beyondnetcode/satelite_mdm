@@ -180,7 +180,9 @@ Los puertos que ya estaban cambian de estado con la importación siguiente. **Si
 
 La migración `ArchivosQueSeVuelvenASubir` ([D-126](../../../DECISIONS.md#decisiones-locales)) cambia el índice que impide repetir un archivo y no toca ningún dato. Aplícala antes de desplegar `mdm-api`: la versión anterior funciona con ella puesta y sigue sin admitir repetidos.
 
-IM-02 admite otra vez un archivo ya aplicado cuando ahora se puede cargar una línea que quedó fuera. **El lote nuevo trae solo lo que quedó fuera:** no propone bajas ni toca lo que ya se cargó, así que las correcciones hechas a mano se conservan. Si faltaba un país, entran todos sus lugares. Lo que sigue sin poder cargarse vuelve a salir como error. Dos casos siguen sin admitirse ([G-818](../../../GAPS.md)).
+IM-02 admite otra vez un archivo ya aplicado cuando ahora se puede cargar una línea que quedó fuera. **El lote nuevo trae solo lo que quedó fuera:** no propone bajas ni toca lo que ese archivo ya cargó, así que esas correcciones hechas a mano se conservan. Una línea que quedó fuera y corresponde a un lugar que MDM ya tenía sí sale como cambio: revísala antes de aprobar. Si faltaba un país, o la carga anterior se acotó a otro, se miran todas sus líneas. Lo que sigue sin poder cargarse vuelve a salir como error. Las filas que fallaron al aplicarse aún no se reintentan así ([G-818](../../../GAPS.md)).
+
+Si entretanto se aprueba una edición posterior del mismo país, aprobar el lote repetido responde 409 `geo.import.stale`: rechaza el lote o excluye sus diferencias con IM-05.
 
 **Vuelta atrás.** Basta con volver a la versión anterior de `mdm-api`; el índice nuevo no le estorba. La migración (destino: `FechaDelLugarDeLaUbicacion`) solo se revierte si ningún archivo se cargó dos veces. Si alguno se cargó, se detiene con el error 51000 sin cambiar nada: déjala puesta.
 

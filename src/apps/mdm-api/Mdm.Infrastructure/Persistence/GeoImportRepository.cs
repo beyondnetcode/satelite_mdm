@@ -38,7 +38,8 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
         var rows = await dbContext.ImportDiffs.AsNoTracking().Where(d => importIds.Contains(d.ImportId) && d.KindId == error)
             .Select(d => new { d.ImportId, d.LineNumber, d.CodeValue }).ToListAsync(ct).ConfigureAwait(false);
 
-        // El aviso de un país no lleva código. Su texto no sirve para reconocerlo: cambió de una versión a otra.
+        // El aviso de un país no lleva código. Su texto no sirve para reconocerlo: cambió de una versión a otra. Las líneas con código ilegible tampoco
+        // llevan código, pero no se confunden: siguen sin país y no caen entre las de ninguno. Si el lector llega a admitir más formas de código, revisa esto.
         return rows.GroupBy(d => d.ImportId).ToDictionary(
             g => g.Key, IReadOnlyList<UnloadedLine> (g) => [.. g.Select(d => new UnloadedLine(d.LineNumber, IsWholeCountry: d.CodeValue is null))]);
     }
