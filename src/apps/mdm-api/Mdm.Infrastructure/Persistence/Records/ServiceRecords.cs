@@ -187,12 +187,25 @@ public abstract class TaxCatalogRecord : ServiceCatalogRecord
     /// <summary>El de la fuente oficial, sin el prefijo del país.</summary>
     public string OfficialCode { get; set; } = string.Empty;
 
-    /// <summary>De la carga inicial, sin contrastar todavía con la fuente (G-682).</summary>
+    /// <summary>De la carga inicial. No cambia, aunque alguien lo contraste con la fuente.</summary>
     public bool Seeded { get; set; }
 
     public DateTimeOffset? FirstActivatedAt { get; set; }
 
     public string? FirstActivatedBy { get; set; }
+
+    public DateTimeOffset? VerifiedAt { get; set; }
+
+    public string? VerifiedBy { get; set; }
+
+    /// <summary>
+    /// Versión del código para la que vale la marca. Una réplica anterior a D-135 cambia el código sin conocer estas columnas: sube
+    /// <c>Version</c> y esta se queda atrás, así que la marca deja de valer en vez de dar por contrastada una tasa que nadie miró.
+    /// </summary>
+    public long? VerifiedVersion { get; set; }
+
+    /// <summary>¿Lo guardado es lo que alguien contrastó? <c>VerifiedAt</c> y <c>VerifiedBy</c> no se leen sin preguntarlo.</summary>
+    public bool IsVerified() => VerifiedAt is not null && VerifiedVersion == Version;
 }
 
 /// <summary>Fila de <c>mdm.TaxAffectationTypes</c>.</summary>

@@ -93,7 +93,7 @@ const CREATED = { createdAt: 'text', updatedAt: 'text?' } as const;
 const CREATED_OPTIONAL = { createdAt: 'text?', updatedAt: 'text?' } as const;
 const CATALOG_ITEM = { code: 'text', name: 'text', description: 'text?', isActive: 'flag' } as const;
 const LOGISTICS_ITEM = { code: 'text', name: 'text', validFrom: 'text?', validTo: 'text?', status: 'text', seeded: 'flag', firstActivatedAt: 'text?' } as const;
-const TAX_ITEM = { ...CATALOG_ITEM, countryCode: 'text', officialCode: 'text', seeded: 'flag', firstActivatedAt: 'text?' } as const;
+const TAX_ITEM = { ...CATALOG_ITEM, countryCode: 'text', officialCode: 'text', seeded: 'flag', firstActivatedAt: 'text?', verifiedAt: 'text?' } as const;
 
 /** Las sedes son una entidad propia: no se repiten dentro del socio de negocio. */
 type BusinessPartner = Omit<Party, 'establishments'> & Pick<PartySummary, 'primaryIdentifier' | 'currentRoleTypeCodes'>;

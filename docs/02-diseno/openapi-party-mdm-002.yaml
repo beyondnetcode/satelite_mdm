@@ -15,6 +15,13 @@ info:
     auth.forbidden. Terminar una clasificación (P-31), desactivar y reactivar sedes (P-20, P-21) y los lugares de llenado siguen con
     party.maintain. Ningún campo cambia. Antes de desplegar mdm-api, UMS debe tener la opción en todos los tenants.
 
+    0.39.2 (datos, sin cambios de contrato; D-136, G-787, G-802, 2027-01-02): negocio confirmó los nombres de la carga inicial y dejan de llevar
+    «(propuesta)»: Depósito, Contenedores vacíos y Transportes; Fundo, Planta de empaque, Almacén y Otro. Los códigos no cambian. Un nombre corregido a
+    mano se conserva. Ningún campo cambia.
+
+    0.39.1 (cambia el servidor; D-130, G-789, 2027-01-02): una escritura que no obtiene su turno responde 503 server.busy con Retry-After, y no 500: R-02 (iniciar una
+    relación) y C-24 (roles de un tipo). No guardó nada y puede repetirse. Ningún campo cambia.
+
     0.39.0 (aditiva, expand; D-133, D-134, G-788, G-804, G-808, 2027-01-02): C-09, C-27 y BU-06 se leen también con service.read
     (x-alternative-permission), porque de ahí salen el sistema, la unidad y la empresa que se vinculan a un servicio. Sus fichas (C-35, C-36), las
     demás lecturas de Party y todas las escrituras piden lo de siempre. Quien tiene service.read y no party.read recibe en BU-06 AssociableCompany: solo
@@ -3341,8 +3348,8 @@ paths:
       x-required-permission: party.read
       summary: C-26 Tipos de lugar de llenado (0.23.0, solo lectura, DA-08)
       description: |
-        Catálogo de solo lectura. La migración no siembra nada: los cuatro tipos propuestos (PACKING_PLANT, WAREHOUSE, FIELD,
-        OTHER) solo se siembran en Desarrollo con «(propuesta)» en el nombre hasta que negocio los valide.
+        Catálogo de solo lectura. La carga inicial trae cuatro tipos, confirmados por negocio (D-136): FIELD (Fundo), PACKING_PLANT (Planta de
+        empaque), WAREHOUSE (Almacén) y OTHER (Otro).
       parameters:
         - $ref: '#/components/parameters/IncludeInactive'
         - $ref: '#/components/parameters/IfNoneMatch'
@@ -3683,7 +3690,10 @@ components:
 
   responses:
     TenantDataErasure:
-      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      description: |
+        tenant.data_erasure_in_progress: se están borrando los datos del tenant del portador (D-127). server.busy: solo en una
+        escritura, que no obtuvo su turno porque otra sobre los mismos datos no terminó a tiempo; no guardó nada y puede
+        repetirse (D-130). Retry-After dice cuándo volver a intentarlo; no reintentes en bucle.
       headers:
         Retry-After:
           description: Segundos.
@@ -3696,7 +3706,7 @@ components:
               - type: object
                 properties:
                   code:
-                    enum: [tenant.data_erasure_in_progress]
+                    enum: [tenant.data_erasure_in_progress, server.busy]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:
@@ -5696,7 +5706,7 @@ components:
         updatedBy: { oneOf: [{ $ref: '#/components/schemas/Actor' }, { type: 'null' }] }
       example:
         code: DEPOT
-        name: Depósito (propuesta)
+        name: Depósito
         description: Depósito temporal y almacenamiento de carga.
         isActive: true
         version: 1
@@ -5866,13 +5876,13 @@ components:
               - $ref: '#/components/schemas/AssociableCompany'
     FillingSiteKind:
       type: object
-      description: Tipo de lugar de llenado (C-26, DA-08). Solo lectura; los propuestos llevan «(propuesta)» en el nombre.
+      description: Tipo de lugar de llenado (C-26, DA-08). Solo lectura.
       required: [code, name, isActive]
       properties:
         code: { $ref: '#/components/schemas/CatalogCode' }
         name: { type: string, maxLength: 200 }
         isActive: { type: boolean }
-      example: { code: PACKING_PLANT, name: Planta o packing (propuesta), isActive: true }
+      example: { code: PACKING_PLANT, name: Planta de empaque, isActive: true }
     EstablishmentKind:
       type: object
       required: [code, name, isSupported, isActive]

@@ -1,4 +1,5 @@
 import { formatCivilDate, intlLocale, localized } from '@suite/ui';
+import type { DetractionRate } from '@mdm/contracts';
 import type { RateField, TaxCatalogField, TaxCatalogIssue, TaxCatalogKind } from '../../../domain/tax-catalog-form.ts';
 
 /**
@@ -121,6 +122,7 @@ export const TAX_CATALOG_TEXTS = localized({
     activate: 'Activar',
     deactivate: 'Desactivar',
     reactivate: 'Reactivar',
+    verify: 'Marcar como contrastado',
     onlyPlatform: 'Los códigos tributarios son los mismos para todas las empresas de la suite y los cambia quien la opera.',
     noPermission: 'Mantener los catálogos tributarios requiere el permiso de aprobar servicios. Pide acceso al responsable de MDM.',
     rateToday: (rate: number | null) => (rate === null ? 'Sin tasa vigente' : `${rate.toLocaleString(intlLocale())} %`),
@@ -142,6 +144,7 @@ export const TAX_CATALOG_TEXTS = localized({
     activate: 'Activate',
     deactivate: 'Deactivate',
     reactivate: 'Reactivate',
+    verify: 'Mark as verified',
     onlyPlatform: 'Tax codes are the same for every company in the suite, and whoever operates it changes them.',
     noPermission: 'Maintaining tax catalogs requires the permission to approve services. Ask the MDM owner for access.',
     rateToday: (rate: number | null) => (rate === null ? 'No rate in force' : `${rate.toLocaleString(intlLocale())} %`),
@@ -171,12 +174,14 @@ export const TAX_CATALOG_STATE_TEXTS = localized({
   es: {
     active: 'Activo',
     unverified: 'Sin verificar',
+    verified: 'Contrastado el',
     unactivated: 'Sin activar',
     inactive: 'Inactivo',
   },
   en: {
     active: 'Active',
     unverified: 'Unverified',
+    verified: 'Verified on',
     unactivated: 'Not activated',
     inactive: 'Inactive',
   },
@@ -196,7 +201,7 @@ export const TAX_CATALOG_DIALOG_TEXTS = localized({
     name: 'Nombre',
     nameHelp: 'La descripción de la fuente oficial.',
     ratesTitle: 'Tasa por tramos',
-    ratesHelp: 'Cada tramo es la tasa que rige desde una fecha (la de la resolución de SUNAT). Para una tasa nueva, pon «Hasta» al tramo vigente el día anterior y añade otro. La tasa vale para todos los servicios que usan el código.',
+    ratesHelp: 'Cada tramo es la tasa que rige desde una fecha (la de la resolución de SUNAT). Para una tasa nueva, pon «Hasta» al tramo vigente el día anterior y añade otro. La tasa vale para todos los servicios que usan el código. También puedes corregir un tramo pasado: queda guardado quién lo cambió y qué valor tenía.',
     ratesNone: 'Sin tramos: el código no tiene tasa vigente.',
     addRate: 'Añadir tramo',
     removeRate: (index: number) => `Quitar el tramo ${index + 1}`,
@@ -215,6 +220,13 @@ export const TAX_CATALOG_DIALOG_TEXTS = localized({
     reactivateBody: 'Vuelve a ofrecerse en tributaciones nuevas.',
     reactivateConfirm: 'Reactivar',
     toggleConflict: 'Este registro cambió mientras lo veías.',
+    verifyTitle: (code: string) => `¿Marcar ${code} como contrastado?`,
+    verifyBody: 'Confírmalo solo si comprobaste estos valores con la fuente oficial. Quedará guardado quién lo hizo y cuándo. Si después cambia el nombre o un tramo, la marca se quita.',
+    verifyConfirm: 'Marcar como contrastado',
+    verifyOfficial: (official: string) => `Código oficial ${official}`,
+    verifyDone: (code: string) => `${code} queda marcado como contrastado.`,
+    verifyReloaded: 'Estos son los valores guardados ahora. Revísalos antes de confirmar.',
+    verifiedWarning: 'Este código está contrastado con la fuente oficial. Si cambias el nombre o un tramo, la marca se quita.',
   },
   en: {
     createTitle: (kind: KindTexts) => kind.newItem,
@@ -229,7 +241,7 @@ export const TAX_CATALOG_DIALOG_TEXTS = localized({
     name: 'Name',
     nameHelp: 'The description from the official source.',
     ratesTitle: 'Rate by brackets',
-    ratesHelp: 'Each bracket is the rate in force from a date (that of the SUNAT resolution). For a new rate, set «To» on the current bracket to the previous day and add another. The rate applies to every service that uses the code.',
+    ratesHelp: 'Each bracket is the rate in force from a date (that of the SUNAT resolution). For a new rate, set «To» on the current bracket to the previous day and add another. The rate applies to every service that uses the code. You can also correct a past bracket: who changed it and its previous value are kept.',
     ratesNone: 'No brackets: the code has no rate in force.',
     addRate: 'Add bracket',
     removeRate: (index: number) => `Remove bracket ${index + 1}`,
@@ -248,6 +260,13 @@ export const TAX_CATALOG_DIALOG_TEXTS = localized({
     reactivateBody: 'It is offered again in new tax setups.',
     reactivateConfirm: 'Reactivate',
     toggleConflict: 'This record changed while you were viewing it.',
+    verifyTitle: (code: string) => `Mark ${code} as verified?`,
+    verifyBody: 'Confirm only if you checked these values against the official source. Who did it and when will be kept. If the name or a bracket changes later, the mark is removed.',
+    verifyConfirm: 'Mark as verified',
+    verifyOfficial: (official: string) => `Official code ${official}`,
+    verifyDone: (code: string) => `${code} is now marked as verified.`,
+    verifyReloaded: 'These are the values saved now. Review them before confirming.',
+    verifiedWarning: 'This code has been verified against the official source. If you change the name or a bracket, the mark is removed.',
   },
 });
 
@@ -332,4 +351,9 @@ export function taxCatalogIssueText(field: TaxCatalogField | RateField, issue: T
 /** «Desde el 01/04/2018», «01/04/2018 – 31/12/2025». */
 export function rateValidity(from: string, to: string | null): string {
   return to === null ? VARIABLE_ISSUES.validFrom(formatCivilDate(from)) : `${formatCivilDate(from)} – ${formatCivilDate(to)}`;
+}
+
+/** Todos los tramos en una línea: «12 % desde el 01/04/2018». */
+export function rateSummary(rates: readonly DetractionRate[]): string {
+  return rates.map((rate) => `${rate.ratePercent} % ${rateValidity(rate.validFrom, rate.validTo).toLowerCase()}`).join('; ');
 }

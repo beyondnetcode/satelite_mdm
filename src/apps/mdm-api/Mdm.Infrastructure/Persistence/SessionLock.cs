@@ -1,4 +1,6 @@
 using System.Data;
+using System.Diagnostics;
+using Mdm.Application.Common.Exceptions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,14 +22,27 @@ internal sealed class SessionLock : IAsyncDisposable
     /// <summary>Quién cuelga de quién: registrar, mover, desactivar y reactivar un lugar, y aplicar una sucesión o un tramo de una importación.</summary>
     public const string PlaceTree = "mdm_geo.place_tree";
 
-    /// <summary>Los códigos tributarios: lo comparten las escrituras de servicios, que los leen, y lo toma entero quien los mantiene (D-119).</summary>
-    public const string TaxCatalogs = "mdm.tax_catalogs";
+    /// <summary>
+    /// Los catálogos de los servicios (códigos tributarios, categorías y unidades): lo comparten las escrituras de servicios, que los leen, y lo toma
+    /// entero quien los mantiene (D-119, D-130). Uno solo para todos: así nadie espera en cruz. Conserva el nombre con que nació, para que durante un
+    /// despliegue una réplica anterior siga esperando a esta.
+    /// </summary>
+    public const string ServiceCatalogs = "mdm.tax_catalogs";
+
+    /// <summary>Las altas de identificadores de ubicación de un tenant, de una en una (D-130).</summary>
+    public static string LocationIdentifiersOf(Guid tenantId) => $"mdm.location_identifiers.{tenantId}";
 
     /// <summary>Las altas de relaciones de un tenant, de una en una (D-114).</summary>
     public static string RelationshipsOf(Guid tenantId) => $"mdm.party_relationships.{tenantId}";
 
     /// <summary>La regla de roles de un tipo de relación: la comparten las altas y la toma entera quien la cambia (D-114).</summary>
     public static string RulesOf(string kindCode) => $"mdm.relationship_kind.{kindCode}";
+
+    /// <summary>
+    /// Cuánto espera su turno una petición, en total aunque tome dos. Menos que los quince segundos con que la web corta una petición por omisión:
+    /// así llega el 503 y no un error de red (D-130).
+    /// </summary>
+    public static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
 
     private const string Exclusive = "Exclusive";
     private const string Shared = "Shared";
@@ -50,19 +65,40 @@ internal sealed class SessionLock : IAsyncDisposable
         return isHeld ? taken : null;
     }
 
-    /// <summary>Espera su turno hasta quince segundos; si no llega, falla como cualquier espera agotada en la base.</summary>
-    public static Task<SessionLock> WaitAsync(MdmDbContext context, string name, CancellationToken ct) => WaitAsync(context, name, Exclusive, ct);
+    /// <summary>Espera su turno hasta <see cref="Patience"/>; si no llega, <see cref="TurnTimeoutException"/>, que la API responde con un 503.</summary>
+    public static Task<SessionLock> WaitAsync(MdmDbContext context, string name, CancellationToken ct) => WaitAsync(context, (name, Exclusive, Patience), ct);
 
     /// <summary>Como <see cref="WaitAsync(MdmDbContext, string, CancellationToken)"/>, pero a la vez que otros que también lo comparten.</summary>
-    public static Task<SessionLock> WaitSharedAsync(MdmDbContext context, string name, CancellationToken ct) => WaitAsync(context, name, Shared, ct);
+    public static Task<SessionLock> WaitSharedAsync(MdmDbContext context, string name, CancellationToken ct) => WaitAsync(context, (name, Shared, Patience), ct);
 
-#pragma warning disable S107 // Dónde, qué bloqueo, en qué modo y cuánto se espera.
-    private static async Task<SessionLock> WaitAsync(MdmDbContext context, string name, string mode, CancellationToken ct)
+    /// <summary>
+    /// Dos turnos seguidos, el primero entero y el segundo compartido, que se reparten <see cref="Patience"/>: el segundo espera lo que quede. Si no
+    /// llega, suelta el primero.
+    /// </summary>
+    public static async Task<(SessionLock First, SessionLock Second)> WaitBothAsync(
+        MdmDbContext context, (string Exclusive, string Shared) names, CancellationToken ct)
     {
-        var (taken, isHeld) = await AcquireAsync(context, name, mode, 15_000, ct).ConfigureAwait(false);
-        return isHeld ? taken : throw new TimeoutException($"No se obtuvo el bloqueo '{name}' a tiempo.");
+        var started = Stopwatch.GetTimestamp();
+        var first = await WaitAsync(context, names.Exclusive, ct).ConfigureAwait(false);
+        try
+        {
+            var left = Patience - Stopwatch.GetElapsedTime(started);
+            return (first, await WaitAsync(context, (names.Shared, Shared, left > TimeSpan.Zero ? left : TimeSpan.Zero), ct).ConfigureAwait(false));
+        }
+        catch
+        {
+            await first.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
+    private static async Task<SessionLock> WaitAsync(MdmDbContext context, (string Name, string Mode, TimeSpan Patience) turn, CancellationToken ct)
+    {
+        var (taken, isHeld) = await AcquireAsync(context, turn.Name, turn.Mode, (int)turn.Patience.TotalMilliseconds, ct).ConfigureAwait(false);
+        return isHeld ? taken : throw new TurnTimeoutException($"No se obtuvo el bloqueo '{turn.Name}' a tiempo.");
+    }
+
+#pragma warning disable S107 // Dónde, qué bloqueo, en qué modo y cuánto se espera.
     private static async Task<(SessionLock Taken, bool IsHeld)> AcquireAsync(MdmDbContext context, string name, string mode, int timeout, CancellationToken ct)
 #pragma warning restore S107
     {

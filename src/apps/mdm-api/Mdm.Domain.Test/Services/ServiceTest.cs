@@ -164,6 +164,75 @@ public sealed class ServiceTest
         service.Usages.Should().OnlyContain(u => u.EverActivated);
     }
 
+    /// <summary>D-129: el creador, quien edita, quien pide y quien decide.</summary>
+    [Fact]
+    public void Quien_edito_el_borrador_tampoco_la_decide_aunque_se_retire_y_la_pida_otro()
+    {
+        var service = Draft().Value;
+        service.Change(Data() with { Name = "Otro" }, By("beto")).IsSuccess.Should().BeTrue();
+        service.RequestActivation(null, By("carla")).IsSuccess.Should().BeTrue();
+
+        ErrorOf(service.ApproveActivation(null, By("beto"))).Should().Be(ServiceErrors.SelfApproval);
+        ErrorOf(service.RejectActivation("No", By("beto"))).Should().Be(ServiceErrors.SelfApproval);
+        service.WithdrawActivation(null, By("carla")).IsSuccess.Should().BeTrue();
+        service.RequestActivation(null, By("carla")).IsSuccess.Should().BeTrue();
+        ErrorOf(service.ApproveActivation(null, By("beto"))).Should().Be(ServiceErrors.SelfApproval, "retirar y volver a pedir no borra a quien editó");
+
+        service.RejectActivation("Falta un dato", By("diana")).IsSuccess.Should().BeTrue();
+        service.RequestActivation(null, By("carla")).IsSuccess.Should().BeTrue();
+        service.ApproveActivation(null, By("diana")).IsSuccess.Should().BeTrue("rechazarla no es editar el borrador");
+    }
+
+    [Fact]
+    public void Los_que_editaron_antes_de_leerlo_cuentan_igual()
+    {
+        var draft = Requested();
+        var service = Service.Load(new ServiceSnapshot(draft.ServiceId, "DIST-Z5", draft.Data, draft.Status)
+        {
+            Audit = draft.Audit.GetValue(),
+            Version = draft.Version,
+            Usages = draft.Usages,
+            Request = draft.Request,
+            DraftEditors = ["beto"],
+        });
+
+        service.CheckSecondUser(ActorId.Create("beto")).Should().Be(ServiceErrors.SelfApproval);
+        service.CheckSecondUser(ActorId.Create("diana")).Should().BeNull();
+    }
+
+    /// <summary>D-129: activar mira el mismo día que S-13, S-17 y S-19.</summary>
+    [Fact]
+    public void Un_tratamiento_que_vencio_ayer_no_vale_para_activar_aunque_cubriera_el_inicio()
+    {
+        NewUsage Until(DateOnly to) => Usage(UsageKind.SALE, Tax() with { Validity = new Validity(new DateOnly(2026, 1, 1), to) });
+        var expired = Draft(null, Until(Today.AddDays(-1))).Value;
+
+        var failed = expired.RequestActivation(null, By());
+
+        failed.Error.Should().Be(ServiceErrors.RequirementsUnmet);
+        failed.Details.Single(d => d.Key == "unmetRequirements").Value.Should().BeEquivalentTo(new[] { ActivationRequirements.TreatmentMissing });
+        var lastDay = Draft(null, Until(Today)).Value;
+        lastDay.RequestActivation(null, By()).IsSuccess.Should().BeTrue();
+        ErrorOf(lastDay.ApproveActivation(null, By("bruno") with { Today = Today.AddDays(1) })).Should().Be(ServiceErrors.RequirementsUnmet, "venció mientras esperaba");
+        lastDay.ApproveActivation(null, By("bruno")).IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Si_aun_no_empieza_cuenta_el_tratamiento_de_su_inicio_y_un_codigo_desactivado_que_ya_vencio_no_estorba()
+    {
+        var start = Today.AddDays(30);
+        var future = Draft(Data() with { ValidFrom = start }, Usage(UsageKind.SALE, Tax() with { Validity = new Validity(start, null) })).Value;
+        future.RequestActivation(null, By()).IsSuccess.Should().BeTrue();
+        future.ApproveActivation(null, By("bruno")).IsSuccess.Should().BeTrue();
+
+        var renewed = Draft(null, Usage(
+            UsageKind.SALE,
+            Tax(detraction: "PE_037") with { Validity = new Validity(new DateOnly(2026, 1, 1), Today.AddDays(-1)) },
+            Tax() with { Validity = new Validity(Today, null) })).Value;
+        var later = Catalogs with { Detractions = new Dictionary<string, TaxCode> { ["PE_037"] = new("PE", false) } };
+        renewed.RequestActivation(null, By(catalogs: later)).IsSuccess.Should().BeTrue();
+    }
+
     [Fact]
     public void Lo_que_falta_para_activar_llega_con_todos_sus_motivos()
     {

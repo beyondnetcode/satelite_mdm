@@ -14,6 +14,8 @@ internal sealed record ServiceCategoryWrite(string Code, long ExpectedVersion, s
 /// <summary>
 /// Secuencia común de las escrituras de una categoría: existe (404), la versión coincide (412) y las reglas lo permiten (422 y 409). Una que
 /// falla no guarda nada ni deja asiento. Es un dato de la plataforma: lo autoriza la presentación, solo al tenant interno (D-069).
+///
+/// <para>Un cambio no coincide con la escritura de un servicio, que lee el catálogo para saber si puede usar un código: o va antes o va después.</para>
 /// </summary>
 internal sealed class ServiceCategoryWriter(IServiceCategoryRepository categories, IUnitOfWork unitOfWork, RequestAudit audit)
 {
@@ -25,25 +27,29 @@ internal sealed class ServiceCategoryWriter(IServiceCategoryRepository categorie
             return Fail(actor.Error);
         }
 
-        var category = await categories.GetAsync(write.Code, ct).ConfigureAwait(false);
-        if (category is null)
+        var turn = await categories.LockAsync(ct).ConfigureAwait(false);
+        await using (turn.ConfigureAwait(false))
         {
-            return Fail(ServiceCategoryErrors.NotFound);
-        }
+            var category = await categories.GetAsync(write.Code, ct).ConfigureAwait(false);
+            if (category is null)
+            {
+                return Fail(ServiceCategoryErrors.NotFound);
+            }
 
-        if (category.Version != write.ExpectedVersion)
-        {
-            return Fail(ApplicationErrors.VersionMismatch);
-        }
+            if (category.Version != write.ExpectedVersion)
+            {
+                return Fail(ApplicationErrors.VersionMismatch);
+            }
 
-        var outcome = change(category, actor.Value);
-        if (outcome.IsFailure)
-        {
-            return Fail(outcome.Error);
-        }
+            var outcome = change(category, actor.Value);
+            if (outcome.IsFailure)
+            {
+                return Fail(outcome.Error);
+            }
 
-        await categories.UpdateAsync(category, ct).ConfigureAwait(false);
-        return await SaveAsync(category, new AuditEntry(write.AuditAction, category.CategoryId, null, actor.Value.GetValue(), null), ct).ConfigureAwait(false);
+            await categories.UpdateAsync(category, ct).ConfigureAwait(false);
+            return await SaveAsync(category, new AuditEntry(write.AuditAction, category.CategoryId, null, actor.Value.GetValue(), null), ct).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Alta: no hay versión que comprobar. El código de una desactivada tampoco está libre.</summary>

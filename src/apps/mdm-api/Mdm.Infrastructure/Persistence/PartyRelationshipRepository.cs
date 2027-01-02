@@ -29,16 +29,9 @@ internal sealed class PartyRelationshipRepository(MdmDbContext dbContext) : IPar
     public async Task<IAsyncDisposable> LockStartsAsync(string kindCode, CancellationToken cancellationToken = default)
     {
         // Siempre en este orden: el tenant y después el tipo. Quien cambia la regla solo toma el tipo, así que nadie se bloquea en cruz.
-        var tenant = await SessionLock.WaitAsync(dbContext, SessionLock.RelationshipsOf(dbContext.CurrentTenantId), cancellationToken).ConfigureAwait(false);
-        try
-        {
-            return new StartTurn(tenant, await SessionLock.WaitSharedAsync(dbContext, SessionLock.RulesOf(kindCode), cancellationToken).ConfigureAwait(false));
-        }
-        catch
-        {
-            await tenant.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
+        var (tenant, rules) = await SessionLock.WaitBothAsync(
+            dbContext, (SessionLock.RelationshipsOf(dbContext.CurrentTenantId), SessionLock.RulesOf(kindCode)), cancellationToken).ConfigureAwait(false);
+        return new StartTurn(tenant, rules);
     }
 
     public async Task<RelationshipFacts> GetFactsAsync(RelationshipTerms terms, CancellationToken cancellationToken = default)

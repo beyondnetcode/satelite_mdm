@@ -185,10 +185,12 @@ export const CONFLICT_CODES = [
   'tax_affectation_type.official_code_not_unique',
   'tax_affectation_type.already_active',
   'tax_affectation_type.already_inactive',
+  'tax_affectation_type.already_verified',
   'detraction_code.code_not_unique',
   'detraction_code.official_code_not_unique',
   'detraction_code.already_active',
   'detraction_code.already_inactive',
+  'detraction_code.already_verified',
   // Catálogos de operación logística (API-MDM-005 0.2.0 §5).
   'logistics.code_not_unique',
   'logistics.regime_inactive',
@@ -471,6 +473,8 @@ const SINGLE_STATUS_CODES = {
   'geocoding.unavailable': 503,
   // Mientras MDM borra los datos del tenant no lo atiende (D-127). Con su código, la lectura no se repite sola.
   'tenant.data_erasure_in_progress': 503,
+  // Otra escritura sobre los mismos datos no terminó a tiempo: no se guardó nada y puede repetirse (D-130).
+  'server.busy': 503,
 } as const;
 type SingleStatusCodes = typeof SINGLE_STATUS_CODES;
 export type TransversalCode = keyof SingleStatusCodes;

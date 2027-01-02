@@ -562,7 +562,7 @@ Es otro contexto, con su propio esquema ([D-070](../../DECISIONS.md#decisiones-l
 
 - **Son datos de la plataforma** ([D-069](../../DECISIONS.md#decisiones-locales)): no llevan `TenantId` ni filtro por tenant. Los protege la autorización.
 - **`Position` no tiene índice único:** reordenar intercambia posiciones y el motor las vería repetidas a medio camino. El orden sin huecos lo garantiza el agregado, que reemplaza la lista entera.
-- **Auditoría:** cada cambio deja un asiento en `mdm.AuditEntries` con `CountryCode`, en la misma transacción. `OrganizationId` pasa a admitir nulo y `CK_AuditEntries_Subject` exige exactamente uno de los dos.
+- **Auditoría:** cada cambio deja un asiento en `mdm.AuditEntries` con `CountryCode`, en la misma transacción. `OrganizationId` pasa a admitir nulo y `CK_AuditEntries_Subject` exige exactamente uno de los dos. Los asientos de los códigos tributarios llevan además `SubjectCode`, `ValuesBefore` y `ValuesAfter` (JSON); en los demás, y en los anteriores a [D-135](../../DECISIONS.md#decisiones-locales), son nulos.
 - **Carga inicial:** 14 monedas y nueve países con su configuración, insertados una sola vez por la migración con el autor `carga-inicial`. Los valores de cada país están sin confirmar ([G-729](../../GAPS.md)).
 
 ### 5.11 `mdm.UnitsOfMeasure` (construida)
@@ -624,8 +624,8 @@ Es del contexto de servicios, esquema `mdm`; se describe aquí porque ese contex
 
 | Tabla | Clave | Guarda |
 | :--- | :--- | :--- |
-| `TaxAffectationTypes` · `DetractionCodes` | `Code` | `CountryCode`, `OfficialCode` (único por país), nombre, estado, `Seeded`, la primera activación, `Version` y auditoría. Ni `Code` ni `OfficialCode` cambian ni se reutilizan. `Seeded` dice que vino de la carga inicial, sin contrastar; ninguna escritura lo cambia. Sin `Id`: la auditoría los nombra con uno derivado del catálogo y del código |
-| `DetractionRates` | `DetractionCode`, `ValidFrom` | `RatePercent` `decimal(5,2)`, de 0 a 100. Solo se cargan las tasas con fecha citada. Que dos tramos no se solapen lo garantiza el agregado, no la base. Editar reemplaza los tramos, sin guardar los anteriores ([G-806](../../GAPS.md)) |
+| `TaxAffectationTypes` · `DetractionCodes` | `Code` | `CountryCode`, `OfficialCode` (único por país), nombre, estado, `Seeded`, la primera activación, `Version` y auditoría. Ni `Code` ni `OfficialCode` cambian ni se reutilizan. `Seeded` dice que vino de la carga inicial; ninguna escritura lo cambia. `VerifiedAt`, `VerifiedBy` y `VerifiedVersion` (las tres o ninguna, `CK_…_Verification`): quién contrastó sus valores con la fuente oficial, cuándo y en qué versión; la marca vale solo si `VerifiedVersion` es la `Version` actual ([D-135](../../DECISIONS.md#decisiones-locales)). Sin `Id`: la auditoría los nombra con uno derivado del catálogo y del código, y desde D-135 guarda además el código |
+| `DetractionRates` | `DetractionCode`, `ValidFrom` | `RatePercent` `decimal(5,2)`, de 0 a 100. Solo se cargan las tasas con fecha citada. Que dos tramos no se solapen lo garantiza el agregado, no la base. Editar reemplaza los tramos, también los vencidos; los anteriores quedan en el asiento de auditoría ([D-135](../../DECISIONS.md#decisiones-locales)) |
 | `AdditionalDataProfiles` | `Code` | Nombre, descripción y estado |
 
 ### 5.12 `mdm.Locations`, `LocationIdentifiers` y `LocationTypes` (construidas)
@@ -718,7 +718,7 @@ Que dos asignaciones o dos relaciones iguales no se solapen, que no haya ciclos 
 
 Lugares donde se llenan contenedores dentro de una sede, con sus zonas ([D-118](../../DECISIONS.md#decisiones-locales)). Son parte del agregado `Party` y no tienen versión propia; contrato: [API-MDM-002](./openapi-party-mdm-002.yaml). Las crea la migración `LugaresDeLlenado`. Las claves foráneas a datos del tenant incluyen `TenantId`.
 
-**`FillingSiteKinds`**: catálogo de la plataforma, con clave `Code` (`varchar(50)`), nombre, estado, `Version` y auditoría. Carga inicial: `FIELD`, `OTHER`, `PACKING_PLANT` y `WAREHOUSE`.
+**`FillingSiteKinds`**: catálogo de la plataforma, con clave `Code` (`varchar(50)`), nombre, estado, `Version` y auditoría. Carga inicial: `FIELD` (Fundo), `OTHER` (Otro), `PACKING_PLANT` (Planta de empaque) y `WAREHOUSE` (Almacén), con los nombres confirmados ([D-136](../../DECISIONS.md#decisiones-locales)).
 
 **`FillingSites`**:
 

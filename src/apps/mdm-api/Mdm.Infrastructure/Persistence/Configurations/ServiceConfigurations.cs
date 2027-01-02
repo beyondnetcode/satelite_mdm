@@ -251,6 +251,11 @@ internal sealed class ServiceTaxCatalogConfiguration :
         builder.Property(x => x.OfficialCode).HasMaxLength(10).IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation).IsRequired();
         builder.Property(x => x.FirstActivatedAt).HasColumnType(AuditColumns.InstantType);
         builder.Property(x => x.FirstActivatedBy).HasMaxLength(AuditColumns.ActorLength);
+        builder.Property(x => x.VerifiedAt).HasColumnType(AuditColumns.InstantType);
+        builder.Property(x => x.VerifiedBy).HasMaxLength(AuditColumns.ActorLength);
+        builder.ToTable(t => t.HasCheckConstraint(
+            $"CK_{table}_Verification",
+            "([VerifiedAt] IS NULL AND [VerifiedBy] IS NULL AND [VerifiedVersion] IS NULL) OR ([VerifiedAt] IS NOT NULL AND [VerifiedBy] IS NOT NULL AND [VerifiedVersion] IS NOT NULL)"));
         builder.HasIndex(x => new { x.CountryCode, x.OfficialCode }).IsUnique().HasDatabaseName($"UX_{table}_CountryCode_OfficialCode");
     }
 

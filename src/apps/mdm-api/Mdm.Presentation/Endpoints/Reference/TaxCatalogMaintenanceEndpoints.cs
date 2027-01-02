@@ -36,7 +36,7 @@ public sealed record TaxCatalogRequest(string? Code, string? Name)
 public sealed record TaxCatalogCreatedResponse(string CountryCode, string Code, long Version);
 
 /// <summary>
-/// Ficha y mantenimiento de los tipos de afectación y de los códigos de detracción (SC-16 a SC-25 de API-MDM-004, D-119). Son un dato de la
+/// Ficha y mantenimiento de los tipos de afectación y de los códigos de detracción (SC-16 a SC-27 de API-MDM-004, D-119, D-135). Son un dato de la
 /// plataforma: los lee cualquiera y solo los cambia el tenant interno. Toda escritura menos el alta exige <c>If-Match</c>.
 /// </summary>
 internal static class TaxCatalogMaintenanceEndpoints
@@ -64,6 +64,10 @@ internal static class TaxCatalogMaintenanceEndpoints
             .RequireAuthorization(MdmPolicies.TaxCatalogAdmin);
         catalog.MapSwitch(One + "/activate", kind, active: true);
         catalog.MapSwitch(One + "/deactivate", kind, active: false);
+        // SC-26 y SC-27
+        catalog.MapPost(One + "/verify", ([AsParameters] TaxCatalogCall c) =>
+            WriteAsync(c, null, version => new VerifyTaxCatalogEntryCommand(KeyOf(kind, c), version)))
+            .RequireAuthorization(MdmPolicies.TaxCatalogAdmin);
         return catalog;
     }
 

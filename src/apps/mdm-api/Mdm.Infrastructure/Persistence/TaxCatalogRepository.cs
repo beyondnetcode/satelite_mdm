@@ -9,12 +9,12 @@ namespace Mdm.Infrastructure.Persistence;
 
 /// <summary>
 /// Repositorio de <c>mdm.TaxAffectationTypes</c> y de <c>mdm.DetractionCodes</c> con sus tramos. Lee rastreado, escribe por diferencias y confirma
-/// con la unidad de trabajo. Ni <c>Seeded</c> ni la descripción se tocan: editar un código no lo contrasta con la fuente (G-682).
+/// con la unidad de trabajo. Ni <c>Seeded</c> ni la descripción se tocan: contrastar un código no cambia de dónde vino (G-807).
 /// </summary>
 internal sealed class TaxCatalogRepository(MdmDbContext dbContext) : ITaxCatalogRepository
 {
     public async Task<IAsyncDisposable> LockAsync(CancellationToken cancellationToken = default) =>
-        await SessionLock.WaitAsync(dbContext, SessionLock.TaxCatalogs, cancellationToken).ConfigureAwait(false);
+        await SessionLock.WaitAsync(dbContext, SessionLock.ServiceCatalogs, cancellationToken).ConfigureAwait(false);
 
     public async Task<TaxCatalogEntry?> GetAsync(TaxCatalogKey key, CancellationToken cancellationToken = default)
     {
@@ -69,6 +69,9 @@ internal sealed class TaxCatalogRepository(MdmDbContext dbContext) : ITaxCatalog
         row.Version = entry.Version;
         row.FirstActivatedAt = entry.FirstActivation?.At;
         row.FirstActivatedBy = entry.FirstActivation?.By;
+        row.VerifiedAt = entry.Verification?.At;
+        row.VerifiedBy = entry.Verification?.By;
+        row.VerifiedVersion = entry.Verification is null ? null : entry.Version;
         if (row is DetractionCodeRecord detraction)
         {
             ApplyRates(entry.Rates, detraction);
@@ -100,6 +103,7 @@ internal sealed class TaxCatalogRepository(MdmDbContext dbContext) : ITaxCatalog
         Audit = new AuditProps { CreatedBy = row.CreatedBy ?? string.Empty, CreatedAt = Instants.ToUtcDateTime(row.CreatedAt ?? DateTimeOffset.UnixEpoch), TimeSpan = string.Empty },
         Version = row.Version,
         FirstActivation = row.FirstActivatedAt is { } at ? new FirstTaxActivation(at, row.FirstActivatedBy) : null,
+        Verification = row.IsVerified() ? new TaxVerification(row.VerifiedAt!.Value, row.VerifiedBy!) : null,
         Rates = row is DetractionCodeRecord detraction
             ? [.. detraction.Rates.Select(r => new DetractionRate(r.RatePercent, new Validity(r.ValidFrom, r.ValidTo)))]
             : [],

@@ -23,9 +23,9 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
             .SqlQueryRaw<string>("SELECT OBJECT_SCHEMA_NAME(OBJECT_ID(N'mdm.__EFMigrationsHistory')) AS [Value]")
             .ToListAsync();
 
-        applied.Should().HaveCount(30);
+        applied.Should().HaveCount(31);
         applied.First().Should().EndWith("_InitialCreate");
-        applied.Last().Should().EndWith("_BorradosDeTenantPendientes");
+        applied.Last().Should().EndWith("_ContrasteYValoresDeTributos");
         history.Should().Equal("mdm");
     }
 
@@ -279,6 +279,90 @@ public sealed class MigracionTest(MsSqlContainerFixture fixture) : MsSqlTestBase
         await revert.Should().NotThrowAsync();
         await migrator.MigrateAsync("LugaresDeLlenado");
         (await context.FillingSiteKinds.Select(k => k.Code).ToListAsync()).Should().BeEquivalentTo("FIELD", "OTHER", "PACKING_PLANT", "WAREHOUSE");
+    }
+
+    private const string ConfirmedNames = """
+        SELECT CONCAT([Code] COLLATE DATABASE_DEFAULT, '=', [Name] COLLATE DATABASE_DEFAULT, '/', [Version]) AS [Value] FROM [mdm].[BusinessUnits]
+        UNION ALL SELECT CONCAT([Code] COLLATE DATABASE_DEFAULT, '=', [Name] COLLATE DATABASE_DEFAULT, '/', [Version]) FROM [mdm].[FillingSiteKinds]
+        """;
+
+    /// <summary>D-136: los nombres confirmados, iguales en una base nueva y en una que ya tenía la carga.</summary>
+    [Fact]
+    public async Task ContrasteYValoresDeTributos_deja_los_nombres_confirmados_en_una_base_nueva()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmNombresNuevos" }.ConnectionString);
+        await context.GetService<IMigrator>().MigrateAsync("ContrasteYValoresDeTributos");
+
+        (await context.Database.SqlQueryRaw<string>(ConfirmedNames).ToListAsync()).Should().BeEquivalentTo(
+            "DEPOT=Depósito/1", "EMPTY_CONTAINERS=Contenedores vacíos/1", "TRANSPORT=Transportes/1",
+            "FIELD=Fundo/1", "OTHER=Otro/1", "PACKING_PLANT=Planta de empaque/1", "WAREHOUSE=Almacén/1");
+    }
+
+    [Fact]
+    public async Task ContrasteYValoresDeTributos_no_pisa_lo_corregido_a_mano_ni_toca_los_asientos_y_vuelve_atras_si_no_pierde_nada()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmNombresConfirmados" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("BorradosDeTenantPendientes");
+        // Uno con otro nombre, uno con el definitivo ya puesto a mano, uno que solo cambió las mayúsculas y uno editado sin tocar el nombre.
+        await context.Database.ExecuteSqlRawAsync("""
+            UPDATE [mdm].[BusinessUnits] SET [Name] = N'Depósito temporal', [Version] = 2 WHERE [Code] = 'DEPOT';
+            UPDATE [mdm].[BusinessUnits] SET [Name] = N'Transportes', [Version] = 2 WHERE [Code] = 'TRANSPORT';
+            UPDATE [mdm].[FillingSiteKinds] SET [Name] = N'FUNDO (PROPUESTA)', [Version] = 2 WHERE [Code] = 'FIELD';
+            UPDATE [mdm].[BusinessUnits] SET [IsActive] = 0, [Version] = 3 WHERE [Code] = 'EMPTY_CONTAINERS';
+            INSERT INTO [mdm].[AuditEntries] ([Id], [TenantId], [Action], [OrganizationId], [ActorId], [OccurredAt])
+            VALUES (NEWID(), NEWID(), N'detraction_code.changed', NEWID(), N'ana', SYSDATETIMEOFFSET());
+            """);
+
+        await migrator.MigrateAsync("ContrasteYValoresDeTributos");
+        string[] migrated =
+        [
+            "DEPOT=Depósito temporal/2", "TRANSPORT=Transportes/2", "FIELD=FUNDO (PROPUESTA)/2", "EMPTY_CONTAINERS=Contenedores vacíos/3",
+            "OTHER=Otro/1", "PACKING_PLANT=Planta de empaque/1", "WAREHOUSE=Almacén/1",
+        ];
+        (await context.Database.SqlQueryRaw<string>(ConfirmedNames).ToListAsync()).Should().BeEquivalentTo(migrated);
+        (await context.Database.SqlQueryRaw<int>(
+            "SELECT COUNT(*) AS [Value] FROM [mdm].[AuditEntries] WHERE [SubjectCode] IS NULL AND [ValuesBefore] IS NULL AND [ValuesAfter] IS NULL").ToListAsync()).Should().Equal(1);
+
+        // Una réplica anterior sigue escribiendo sus asientos sin las columnas nuevas.
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO [mdm].[AuditEntries] ([Id], [TenantId], [Action], [OrganizationId], [ActorId], [OccurredAt])
+            VALUES (NEWID(), NEWID(), N'detraction_code.changed', NEWID(), N'ana', SYSDATETIMEOFFSET())
+            """);
+
+        await migrator.MigrateAsync("BorradosDeTenantPendientes");
+        (await context.Database.SqlQueryRaw<string>(ConfirmedNames).ToListAsync()).Should().BeEquivalentTo(
+            "DEPOT=Depósito temporal/2", "TRANSPORT=Transportes/2", "FIELD=FUNDO (PROPUESTA)/2", "EMPTY_CONTAINERS=Contenedores vacíos/3",
+            "OTHER=Otro (propuesta)/1", "PACKING_PLANT=Planta de empaque (propuesta)/1", "WAREHOUSE=Almacén (propuesta)/1");
+        await migrator.MigrateAsync("ContrasteYValoresDeTributos");
+        (await context.Database.SqlQueryRaw<string>(ConfirmedNames).ToListAsync()).Should().BeEquivalentTo(migrated);
+    }
+
+    [Theory]
+    [InlineData(
+        "INSERT INTO [mdm].[AuditEntries] ([Id], [TenantId], [Action], [OrganizationId], [SubjectCode], [ValuesAfter], [ActorId], [OccurredAt]) VALUES (NEWID(), NEWID(), N'detraction_code.changed', NEWID(), N'PE-037', N'x', N'ana', SYSDATETIMEOFFSET())",
+        "DELETE FROM [mdm].[AuditEntries]")]
+    [InlineData(
+        "UPDATE [mdm].[DetractionCodes] SET [VerifiedAt] = SYSDATETIMEOFFSET(), [VerifiedBy] = N'ana', [VerifiedVersion] = 1 WHERE [Code] = 'PE-037'",
+        "UPDATE [mdm].[DetractionCodes] SET [VerifiedAt] = NULL, [VerifiedBy] = NULL, [VerifiedVersion] = NULL")]
+    public async Task ContrasteYValoresDeTributos_no_revierte_si_perderia_valores_o_marcas(string save, string discard)
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext();
+        context.Database.SetConnectionString(new SqlConnectionStringBuilder(Fixture.ConnectionString) { InitialCatalog = "MdmValoresDeTributos" }.ConnectionString);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("ContrasteYValoresDeTributos");
+        await context.Database.ExecuteSqlRawAsync(save);
+        var revert = () => migrator.MigrateAsync("BorradosDeTenantPendientes");
+
+        (await revert.Should().ThrowAsync<SqlException>()).Which.Number.Should().Be(51000);
+
+        await context.Database.ExecuteSqlRawAsync(discard);
+        await revert.Should().NotThrowAsync();
     }
 
     [Fact]

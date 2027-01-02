@@ -863,6 +863,10 @@ const ES_ENTRIES = {
     message: 'Este tipo de afectación ya estaba desactivado. Otra persona lo cambió hace poco.',
     reload: true,
   },
+  'tax_affectation_type.already_verified': {
+    message: 'Este tipo de afectación ya estaba contrastado. Otra persona lo marcó hace poco.',
+    reload: true,
+  },
   'detraction_code.code_not_unique': {
     message: 'Este código ya identifica a otro código de detracción, en este u otro país. Un código no se reutiliza, aunque esté inactivo.',
     hint: 'Usa otro código.',
@@ -890,6 +894,10 @@ const ES_ENTRIES = {
   },
   'detraction_code.already_inactive': {
     message: 'Este código de detracción ya estaba desactivado. Otra persona lo cambió hace poco.',
+    reload: true,
+  },
+  'detraction_code.already_verified': {
+    message: 'Este código de detracción ya estaba contrastado. Otra persona lo marcó hace poco.',
     reload: true,
   },
   'detraction_code.rate_invalid': {
@@ -1433,6 +1441,10 @@ const ES_ENTRIES = {
   },
   'precondition.failed': {
     message: 'Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.',
+  },
+  'server.busy': {
+    message: 'Otra persona está guardando un cambio sobre los mismos datos. No se guardó nada.',
+    hint: 'Espera unos segundos y vuelve a intentarlo.',
   },
   'server.unexpected_error': {
     message: 'No pudimos completar la acción. No se guardó nada.',

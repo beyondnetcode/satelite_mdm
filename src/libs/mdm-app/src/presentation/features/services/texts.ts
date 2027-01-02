@@ -214,7 +214,7 @@ export const DETAIL_TEXTS = localized({
     pendingTitle: 'Pendiente de aprobación',
     pendingBody: (by: string, at: string) => `Solicitada el ${at} por ${by}.`,
     pendingComment: (comment: string) => `Comentario: «${comment}»`,
-    selfApprovalNote: 'La activación debe aprobarla otra persona: tú diste de alta o solicitaste este servicio.',
+    selfApprovalNote: 'La activación debe aprobarla otra persona: tú diste de alta, editaste o solicitaste este servicio.',
     approve: 'Aprobar activación',
     reject: 'Rechazar',
     withdraw: 'Retirar solicitud',
@@ -250,7 +250,7 @@ export const DETAIL_TEXTS = localized({
     pendingTitle: 'Pending approval',
     pendingBody: (by: string, at: string) => `Requested on ${at} by ${by}.`,
     pendingComment: (comment: string) => `Comment: “${comment}”`,
-    selfApprovalNote: 'Someone else must approve the activation: you created or requested this service.',
+    selfApprovalNote: 'Someone else must approve the activation: you created, edited or requested this service.',
     approve: 'Approve activation',
     reject: 'Reject',
     withdraw: 'Withdraw request',
@@ -684,8 +684,10 @@ const REQUIREMENT_TEXTS = localized({
     noOpenUsage: 'Ningún uso está abierto.',
     taxMissing: (usages: readonly string[]) =>
       usages.length === 0
-        ? 'Un uso no tiene tributación vigente en la fecha de inicio.'
-        : `${usages.map((usage) => `El uso ${usage}`).join(' y ')} no tiene tributación vigente en la fecha de inicio.`,
+        ? 'Un uso no tiene tributación vigente hoy o, si el servicio aún no empezó, en su fecha de inicio.'
+        : `${usages.map((usage) => `El uso ${usage}`).join(' y ')} no tiene tributación vigente hoy o, si el servicio aún no empezó, en su fecha de inicio.`,
+    withdrawnCode:
+      'El uso lleva una afectación o una detracción desactivada y nunca se ha publicado: no se puede abrir con ella. Vence ese tratamiento y añade otro con un código activo.',
     taxCodeInactive: 'Un tratamiento usa una afectación o una detracción desactivada.',
     other: 'Falta un requisito de activación.',
     untaxedUsage: (usages: readonly string[]) =>
@@ -698,8 +700,10 @@ const REQUIREMENT_TEXTS = localized({
     noOpenUsage: 'No usage is open.',
     taxMissing: (usages: readonly string[]) =>
       usages.length === 0
-        ? 'A usage has no current taxes on the start date.'
-        : `${usages.map((usage) => `The ${usage} usage`).join(' and ')} ${usages.length === 1 ? 'has' : 'have'} no current taxes on the start date.`,
+        ? 'A usage has no taxes in force today or, if the service hasn’t started yet, on its start date.'
+        : `${usages.map((usage) => `The ${usage} usage`).join(' and ')} ${usages.length === 1 ? 'has' : 'have'} no taxes in force today or, if the service hasn’t started yet, on its start date.`,
+    withdrawnCode:
+      'The usage has a deactivated tax category or detraction and has never been published: it can’t be opened with it. End that treatment and add another with an active code.',
     taxCodeInactive: 'A treatment uses a deactivated tax category or detraction.',
     other: 'An activation requirement is missing.',
     untaxedUsage: (usages: readonly string[]) =>
@@ -710,6 +714,11 @@ const REQUIREMENT_TEXTS = localized({
 /** Un uso que se abre en un servicio publicado sin tributación el día que cuenta (S-13 y S-17, G-785). */
 export function untaxedUsageText(usages: readonly UsageKind[]): string {
   return REQUIREMENT_TEXTS.untaxedUsage(usages.map((kind) => USAGE_LABEL[kind]));
+}
+
+/** Un uso que se abriría por primera vez con un código tributario desactivado (S-17, G-785). */
+export function withdrawnCodeText(): string {
+  return REQUIREMENT_TEXTS.withdrawnCode;
 }
 
 export function requirementText(requirement: string, usages: readonly UsageKind[]): { readonly text: string; readonly tab: 'details' | 'usages' } {

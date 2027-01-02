@@ -52,6 +52,9 @@ public sealed class TaxCatalogEntry : AggregateRoot<TaxCatalogEntry, TaxCatalogE
     /// <summary>Nula si nunca se activó desde MDM: los de la carga inicial nacieron activos.</summary>
     public FirstTaxActivation? FirstActivation => Props.FirstActivation;
 
+    /// <summary>Nula si nadie lo contrastó con la fuente oficial, o si su nombre o sus tramos cambiaron después (G-807).</summary>
+    public TaxVerification? Verification => Props.Verification;
+
     public AuditValueObject Audit => Props.Audit;
 
     private TaxCatalogErrorSet Errors => Props.Key.Kind.Errors;
@@ -90,7 +93,10 @@ public sealed class TaxCatalogEntry : AggregateRoot<TaxCatalogEntry, TaxCatalogE
         }));
     }
 
-    /// <summary>Cambia el nombre y, si llegan, reemplaza todos los tramos, también con el código desactivado. Con estado, lo deja además en él: es una sola versión.</summary>
+    /// <summary>
+    /// Cambia el nombre y, si llegan, reemplaza todos los tramos, también los pasados y con el código desactivado. Con estado, lo deja además en él:
+    /// es una sola versión. Si el nombre o los tramos quedan distintos, lo contrastado ya no es lo guardado y la marca se retira (D-135).
+    /// </summary>
     public Result Change(TaxCatalogChange change, TaxCatalogOperation operation)
     {
         ArgumentNullException.ThrowIfNull(change);
@@ -98,7 +104,9 @@ public sealed class TaxCatalogEntry : AggregateRoot<TaxCatalogEntry, TaxCatalogE
         var error = change.Name.FirstErrorCode() ?? (sameCode ? null : Errors.CodeImmutable) ?? change.Rates.FirstErrorCode();
         return Write(operation, error, () =>
         {
-            SetProps(Props with { Name = change.Name, Rates = change.Rates ?? Props.Rates });
+            var rates = change.Rates ?? Props.Rates;
+            var isSame = change.Name.GetValue() == Name.GetValue() && rates.GetValue().SequenceEqual(Rates);
+            SetProps(Props with { Name = change.Name, Rates = rates, Verification = isSame ? Verification : null });
             SetStatus(change.Status ?? Status, operation);
         });
     }
@@ -107,6 +115,11 @@ public sealed class TaxCatalogEntry : AggregateRoot<TaxCatalogEntry, TaxCatalogE
 
     /// <summary>Deja de ofrecerse. Los tratamientos que lo usan lo conservan.</summary>
     public Result Deactivate(TaxCatalogOperation operation) => Switch(TaxCatalogStatus.Inactive, Errors.AlreadyInactive, operation);
+
+    /// <summary>Deja constancia de quién lo contrastó con la fuente oficial y cuándo, también con el código desactivado. No cambia de dónde vino.</summary>
+    public Result Verify(TaxCatalogOperation operation) =>
+        Write(operation, Verification is null ? null : Errors.AlreadyVerified, () =>
+            SetProps(Props with { Verification = new TaxVerification(operation.Now, operation.Actor.GetValue()) }));
 
     private static string? CheckCodes(NewTaxCatalogEntry entry)
     {

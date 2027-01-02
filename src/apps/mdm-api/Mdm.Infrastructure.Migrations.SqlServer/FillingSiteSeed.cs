@@ -4,7 +4,7 @@ namespace Mdm.Infrastructure.Migrations.SqlServer;
 
 /// <summary>
 /// Carga inicial de los tipos de lugar de llenado (C-26, D-118), los del prototipo (<c>libs/mdm-mock</c>). Llevan «(propuesta)» porque el negocio
-/// aún no los confirmó (G-802). Sin ellos no se podría abrir ningún lugar: el catálogo es de solo lectura.
+/// aún no los había confirmado; se la quita después <see cref="ConfirmedNamesSeed"/> (D-136). Esta carga ya se aplicó: no se edita. Sin ellos no se podría abrir ningún lugar: el catálogo es de solo lectura.
 /// </summary>
 internal static class FillingSiteSeed
 {

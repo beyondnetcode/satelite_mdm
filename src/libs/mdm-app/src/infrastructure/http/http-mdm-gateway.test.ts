@@ -396,7 +396,7 @@ describe('cliente HTTP de MdmGateway', () => {
     expect(calls[3]?.init.body).toBeUndefined();
   });
 
-  it('catálogos tributarios (SC-16 a SC-25, 0.10.0): país y código en la ruta, el PUT con el código y los tramos, activar sin cuerpo', async () => {
+  it('catálogos tributarios (SC-16 a SC-27): país y código en la ruta, el PUT con el código y los tramos, activar sin cuerpo', async () => {
     const { calls, gateway } = harness((call) =>
       call.init.method === 'POST' && (call.url.endsWith('/tax-affectation-types') || call.url.endsWith('/detraction-codes'))
         ? json({ countryCode: 'PE', code: 'PE-99', version: 1 }, { status: 201 })
@@ -412,6 +412,8 @@ describe('cliente HTTP de MdmGateway', () => {
     await expect(gateway.changeDetractionCode(key, { code: 'PE-99', name: 'Y', rates }, 1)).resolves.toEqual({ version: 3 });
     await gateway.activateDetractionCode(key, 2);
     await gateway.deactivateDetractionCode(key, 3);
+    await gateway.verifyTaxAffectationType(key, 4);
+    await gateway.verifyDetractionCode(key, 4);
     expect(calls.map((call) => `${call.init.method ?? ''} ${call.url}`)).toEqual([
       'POST /api/mdm/catalogs/tax-affectation-types',
       'PUT /api/mdm/catalogs/tax-affectation-types/PE/PE-99',
@@ -421,6 +423,8 @@ describe('cliente HTTP de MdmGateway', () => {
       'PUT /api/mdm/catalogs/detraction-codes/PE/PE-99',
       'POST /api/mdm/catalogs/detraction-codes/PE/PE-99/activate',
       'POST /api/mdm/catalogs/detraction-codes/PE/PE-99/deactivate',
+      'POST /api/mdm/catalogs/tax-affectation-types/PE/PE-99/verify',
+      'POST /api/mdm/catalogs/detraction-codes/PE/PE-99/verify',
     ]);
     const body = calls[5]?.init.body;
     expect(typeof body === 'string' ? JSON.parse(body) : body).toEqual({ code: 'PE-99', name: 'Y', rates });

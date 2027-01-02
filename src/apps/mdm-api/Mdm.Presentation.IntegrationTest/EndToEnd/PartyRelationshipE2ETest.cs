@@ -164,19 +164,29 @@ public sealed class PartyRelationshipE2ETest(MdmApiFixture fixture) : PartyLinks
             return new Partner(body.GetProperty("id").GetGuid(), Unique + suffix, string.Empty);
         }
 
+        // La base es común a las pruebas: se mira lo que añade esta.
+        async Task<int> WithoutRuleAsync() =>
+            (await ReadAsync(Kinds + "/GROUP_MEMBER_OF/role-rules/impact?fromRoleTypeCodes=&toRoleTypeCodes=SUPPLIER", InternalToken)).GetProperty("affectedCount").GetInt32();
+
+        var before = await WithoutRuleAsync();
         var group = new { roleTypeCode = "INTERNAL_COMPANY" };
         var (member, head) = (await OwnAsync("1", group), await OwnAsync("2", group, new { roleTypeCode = "SUPPLIER" }));
         var id = await StartedAsync(As(Start(member, head, kind: "GROUP_MEMBER_OF")));
 
-        var impact = await ReadAsync(Kinds + "/GROUP_MEMBER_OF/role-rules/impact?fromRoleTypeCodes=SUPPLIER&toRoleTypeCodes=CUSTOMER&limit=1", InternalToken);
-        var item = Items(impact).Single();
-        (Text(item, "code"), Text(item, "end"), item.GetProperty("relationshipId").GetGuid(), item.GetProperty("roleTypeCodes")[0].GetString())
-            .Should().Be((member.Code, "from", id, "INTERNAL_COMPANY"));
-        var rest = await ReadAsync(
-            Kinds + "/GROUP_MEMBER_OF/role-rules/impact?fromRoleTypeCodes=SUPPLIER&toRoleTypeCodes=CUSTOMER&limit=1&cursor=" + Uri.EscapeDataString(Text(impact, "nextCursor")!), InternalToken);
-        (Text(Items(rest).Single(), "code"), Text(Items(rest).Single(), "end")).Should().Be((head.Code, "to"));
-        (await ReadAsync(Kinds + "/GROUP_MEMBER_OF/role-rules/impact?fromRoleTypeCodes=&toRoleTypeCodes=SUPPLIER", InternalToken)).GetProperty("affectedCount").GetInt32()
-            .Should().Be(0, "sin regla no hay dependientes, y la cabeza conserva un rol admitido");
+        // Se recorren todas las páginas, de una en una.
+        const string Impact = Kinds + "/GROUP_MEMBER_OF/role-rules/impact?fromRoleTypeCodes=SUPPLIER&toRoleTypeCodes=CUSTOMER&limit=1";
+        var items = new List<JsonElement>();
+        for (var next = Impact; next.Length > 0;)
+        {
+            var page = await ReadAsync(next, InternalToken);
+            items.Add(Items(page).Should().ContainSingle().Subject);
+            next = Text(page, "nextCursor") is { } cursor ? Impact + "&cursor=" + Uri.EscapeDataString(cursor) : string.Empty;
+        }
+
+        var own = items.Where(i => i.GetProperty("relationshipId").GetGuid() == id).ToList();
+        own.Select(i => (Text(i, "code"), Text(i, "end"))).Should().Equal((member.Code, "from"), (head.Code, "to"));
+        own[0].GetProperty("roleTypeCodes")[0].GetString().Should().Be("INTERNAL_COMPANY");
+        (await WithoutRuleAsync()).Should().Be(before, "sin regla no hay dependientes, y la cabeza conserva un rol admitido");
         await RejectedAsync(As(new Call(HttpMethod.Get, Kinds + "/NO_EXISTE/role-rules/impact")), HttpStatusCode.NotFound, "common.not_found");
     }
 

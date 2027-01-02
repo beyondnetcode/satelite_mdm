@@ -36,7 +36,7 @@ describe('P-MDM-10 Unidades de negocio', () => {
     await openCatalog();
     const table = await screen.findByRole('table', { name: /^Unidades de negocio/ });
     expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Código', 'Nombre', 'Descripción', 'Estado', 'Acciones']);
-    expect(within(table).getByText('Depósito (propuesta)')).toBeInTheDocument();
+    expect(within(table).getByText('Depósito')).toBeInTheDocument();
     expect(within(table).getByText('EMPTY_CONTAINERS')).toBeInTheDocument();
     expect(screen.getByText('3 unidades de negocio')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Mostrar inactivas' })).toBeInTheDocument();
@@ -46,7 +46,7 @@ describe('P-MDM-10 Unidades de negocio', () => {
     const { user } = await openCatalog();
     const table = await screen.findByRole('table', { name: /^Unidades de negocio/ });
     await user.click(within(table).getByRole('button', { name: 'DEPOT' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Editar la unidad de negocio Depósito (propuesta)' });
+    const dialog = await screen.findByRole('dialog', { name: 'Editar la unidad de negocio Depósito' });
     await user.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
     await waitFor(() => expect(within(table).getByRole('button', { name: 'DEPOT' })).toHaveFocus());
   });
@@ -86,21 +86,21 @@ describe('P-MDM-10 Unidades de negocio', () => {
         },
       });
     const { user, store } = await openCatalog({ decorateGateway });
-    await rowAction(user, 'Depósito (propuesta)', 'Desactivar');
-    const confirm = await screen.findByRole('dialog', { name: '¿Desactivar la unidad de negocio Depósito (propuesta)?' });
+    await rowAction(user, 'Depósito', 'Desactivar');
+    const confirm = await screen.findByRole('dialog', { name: '¿Desactivar la unidad de negocio Depósito?' });
     expect(await within(confirm).findByText('Una empresa del grupo la tiene vigente.')).toBeInTheDocument();
     expect(within(confirm).getByText(/Las empresas que ya la tienen la conservan/)).toBeInTheDocument();
     await waitFor(() => expect(within(confirm).getByRole('button', { name: 'Cancelar' })).toHaveFocus());
     await user.click(within(confirm).getByRole('button', { name: 'Desactivar' }));
-    expect(await screen.findByText('Unidad de negocio Depósito (propuesta) desactivada.')).toBeInTheDocument();
+    expect(await screen.findByText('Unidad de negocio Depósito desactivada.')).toBeInTheDocument();
     expect(deactivate).toHaveBeenCalledWith(1);
     expect(store.businessUnits.get('DEPOT')?.isActive).toBe(false);
   });
 
   it('«Ver empresas» abre BU-06 con la unidad: las empresas que la operan hoy, con enlace a su pestaña', async () => {
     const { user } = await openCatalog();
-    await rowAction(user, 'Transportes (propuesta)', 'Ver empresas');
-    const dialog = await screen.findByRole('dialog', { name: 'Empresas que operan Transportes (propuesta)' });
+    await rowAction(user, 'Transportes', 'Ver empresas');
+    const dialog = await screen.findByRole('dialog', { name: 'Empresas que operan Transportes' });
     const link = await within(dialog).findByRole('link', { name: 'ORG TRANSPORTES S.A.C.' });
     expect(link).toHaveAttribute('href', expect.stringContaining('section=business-units'));
     expect(within(dialog).getByText('ERP · PRD-100, TMS')).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe('P-MDM-10 Unidades de negocio', () => {
       scopes: ['mdm_ver_catalogos_de_partes.view', 'mdm_gestionar_catalogos_de_partes.manage', 'mdm_ver_servicios.view'],
       decorateGateway: (base) => overrideGateway(base, { searchBusinessUnitAssignments: search }),
     });
-    await user.click(await screen.findByRole('button', { name: 'Más acciones de la unidad de negocio Depósito (propuesta)' }));
+    await user.click(await screen.findByRole('button', { name: 'Más acciones de la unidad de negocio Depósito' }));
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar', 'Desactivar']);
     await user.click(screen.getByRole('menuitem', { name: 'Desactivar' }));
     const dialog = await screen.findByRole('dialog');
@@ -124,8 +124,8 @@ describe('P-MDM-10 Unidades de negocio', () => {
     const store = new MdmMockStore();
     store.businessUnitAssignments.clear();
     const { user } = await openCatalog({ store });
-    await rowAction(user, 'Depósito (propuesta)', 'Ver empresas');
-    const dialog = await screen.findByRole('dialog', { name: 'Empresas que operan Depósito (propuesta)' });
+    await rowAction(user, 'Depósito', 'Ver empresas');
+    const dialog = await screen.findByRole('dialog', { name: 'Empresas que operan Depósito' });
     expect(await within(dialog).findByText('Ninguna empresa del grupo la opera hoy.')).toBeInTheDocument();
   });
 });

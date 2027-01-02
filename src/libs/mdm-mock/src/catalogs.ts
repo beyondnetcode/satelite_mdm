@@ -488,14 +488,14 @@ function externalDemoSystem(
  * 2026-11-04. SUPUESTO a validar por el responsable de datos maestros; ninguno es fijo en el código.
  */
 /**
- * Tipos de lugar de llenado (DA-08): catálogo de solo lectura sembrado con «(propuesta)» hasta que negocio los valide,
- * como en `mdm-api` (solo en Desarrollo).
+ * Tipos de lugar de llenado (DA-08): catálogo de solo lectura, con los nombres que confirmó el propietario (D-136), como en
+ * `mdm-api`.
  */
 export const FILLING_SITE_KINDS: readonly FillingSiteKind[] = [
-  { code: 'FIELD', name: 'Fundo (propuesta)', isActive: true },
-  { code: 'OTHER', name: 'Otro (propuesta)', isActive: true },
-  { code: 'PACKING_PLANT', name: 'Planta de empaque (propuesta)', isActive: true },
-  { code: 'WAREHOUSE', name: 'Almacén (propuesta)', isActive: true },
+  { code: 'FIELD', name: 'Fundo', isActive: true },
+  { code: 'OTHER', name: 'Otro', isActive: true },
+  { code: 'PACKING_PLANT', name: 'Planta de empaque', isActive: true },
+  { code: 'WAREHOUSE', name: 'Almacén', isActive: true },
 ];
 
 export const CONTACT_TYPES: readonly ContactType[] = [
@@ -506,12 +506,11 @@ export const CONTACT_TYPES: readonly ContactType[] = [
 ];
 
 /**
- * Unidades de negocio de la demostración (PROP-MDM-006 §10, DA-13): las tres que nombró el propietario, marcadas
- * «(propuesta)» porque no son dato oficial; `seed-proposals` las siembra solo en Desarrollo. Fuera de Development el
- * catálogo nace vacío y el responsable da de alta las reales con C-28.
+ * Unidades de negocio de la demostración (PROP-MDM-006 §10, DA-13): las tres que nombró y confirmó el propietario
+ * (D-136), como en `mdm-api`. El responsable corrige sus nombres o da de alta otras con C-28 y C-29.
  */
 export const BUSINESS_UNITS: readonly BusinessUnit[] = [
-  { code: 'DEPOT', name: 'Depósito (propuesta)', description: 'Depósito temporal y almacenamiento de carga.', isActive: true, version: 1, createdAt: '2026-11-05T15:00:00.000+00:00', createdBy: 'mdm-seed', updatedAt: null, updatedBy: null },
-  { code: 'EMPTY_CONTAINERS', name: 'Contenedores vacíos (propuesta)', description: 'Depósito, inspección y reparación de contenedores vacíos.', isActive: true, version: 1, createdAt: '2026-11-05T15:00:00.000+00:00', createdBy: 'mdm-seed', updatedAt: null, updatedBy: null },
-  { code: 'TRANSPORT', name: 'Transportes (propuesta)', description: 'Transporte terrestre de carga y contenedores.', isActive: true, version: 1, createdAt: '2026-11-05T15:00:00.000+00:00', createdBy: 'mdm-seed', updatedAt: null, updatedBy: null },
+  { code: 'DEPOT', name: 'Depósito', description: 'Depósito temporal y almacenamiento de carga.', isActive: true, version: 1, createdAt: '2026-11-05T15:00:00.000+00:00', createdBy: 'mdm-seed', updatedAt: null, updatedBy: null },
+  { code: 'EMPTY_CONTAINERS', name: 'Contenedores vacíos', description: 'Depósito, inspección y reparación de contenedores vacíos.', isActive: true, version: 1, createdAt: '2026-11-05T15:00:00.000+00:00', createdBy: 'mdm-seed', updatedAt: null, updatedBy: null },
+  { code: 'TRANSPORT', name: 'Transportes', description: 'Transporte terrestre de carga y contenedores.', isActive: true, version: 1, createdAt: '2026-11-05T15:00:00.000+00:00', createdBy: 'mdm-seed', updatedAt: null, updatedBy: null },
 ];

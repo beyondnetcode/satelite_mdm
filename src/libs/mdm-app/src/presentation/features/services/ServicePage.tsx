@@ -113,7 +113,7 @@ interface NoticeProps {
 
 /**
  * Avisos de estado (UI-MDM-003 §3): la solicitud pendiente con «Aprobar activación» y «Rechazar» para quien puede
- * aprobar y no la pidió ni dio de alta el servicio; «Retirar solicitud» para el solicitante; el resto, solo el aviso. A
+ * aprobar y no la pidió, ni dio de alta el servicio, ni cambió su borrador; «Retirar solicitud» para el solicitante; el resto, solo el aviso. A
  * quien no puede aprobar lo suyo se le dice por qué (`service.activation.self_approval`).
  */
 function ServiceNotices({ service, viewer, open }: NoticeProps) {
@@ -121,7 +121,7 @@ function ServiceNotices({ service, viewer, open }: NoticeProps) {
   const request = service.activationRequest;
   if (request !== null) {
     const role = approvalRole(service, viewer);
-    const own = role === 'requester' || role === 'creator';
+    const own = role === 'requester' || role === 'creator' || role === 'editor';
     return (
       <InlineNotice
         severity="info"
