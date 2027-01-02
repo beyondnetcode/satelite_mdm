@@ -187,8 +187,9 @@ public sealed class TaxCatalogHandlersTest : HandlerFixture
         entry.Verification!.By.Should().Be(ActorName);
         var saved = Appended.Should().ContainSingle().Which;
         saved.Action.Should().Be("detraction_code.verified");
-        saved.Change!.Before.Should().NotContain("verifiedBy");
-        saved.Change.After.Should().Contain($"\"verifiedBy\":\"{ActorName}\"");
+        saved.ActorId.Should().Be(ActorName);
+        saved.Change!.Before.Should().NotContain("verifiedAt");
+        saved.Change.After.Should().Contain("\"verifiedAt\":").And.NotContain("verifiedBy").And.NotContain(ActorName, "quién lo hizo solo consta en el asiento");
     }
 
     [Fact]
