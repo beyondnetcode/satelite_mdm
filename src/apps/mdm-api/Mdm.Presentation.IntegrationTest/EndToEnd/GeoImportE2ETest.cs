@@ -5,7 +5,11 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
+using Mdm.Domain.Geography.Imports;
+using Mdm.Infrastructure.Persistence;
 using Mdm.Presentation.IntegrationTest.Support;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Mdm.Presentation.IntegrationTest.EndToEnd;
 
@@ -256,6 +260,42 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
         using var decided = await ReviewAsync(repeated + "/diff-decisions", version, new { decisions = new[] { new { diffId = diff, decision = "Exclude" } } });
         decided.StatusCode.Should().Be(HttpStatusCode.NoContent, await decided.Content.ReadAsStringAsync(Ct));
         await ApproveAsync(repeated);
+    }
+
+    /// <summary>G-818: una fila que falló al aplicarse se reintenta con el mismo archivo; sin nada nuevo que cargar, sigue el 409.</summary>
+    [Fact]
+    public async Task Un_archivo_aplicado_con_errores_se_vuelve_a_subir_solo_si_trae_algo_de_lo_que_fallo()
+    {
+        RequireApi();
+        const string Csv = ",HN,PCR,Puerto Cortes,Puerto Cortes,CR,AI,1-------,0401,,,\n,HN,TEA,Tela,Tela,AT,AI,1-------,0401,,,\n";
+        var honduras = new { alpha2 = "HN", alpha3 = "HND", numeric = "340", officialName = "Honduras", englishName = "Honduras", sourceCode = "ISO" };
+        using var country = await SendAsync(new Call(HttpMethod.Post, "/api/v1/geo/countries") { Token = TokenOf("ana"), Body = honduras });
+        country.StatusCode.Should().Be(HttpStatusCode.Created, await country.Content.ReadAsStringAsync(Ct));
+        var first = await ImportAsync(Csv);
+        (await ReviewAsync(first + "/approve", (await WaitForAsync(first, "ReadyForReview")).Version)).Dispose();
+        await WaitForAsync(first, "Applied");
+
+        // Como si Puerto Cortés hubiera fallado; en MDM está igual que en el archivo.
+        using var scope = Fixture.Factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MdmDbContext>();
+        var id = Guid.Parse(first[^36..]);
+        await context.ImportDiffs.Where(d => d.ImportId == id && d.CodeValue == "HNPCR").ExecuteUpdateAsync(s => s.SetProperty(d => d.ApplyStatusId, (byte)DiffApplyStatus.Failed.Id), Ct);
+        await context.ImportBatches.Where(b => b.Id == id).ExecuteUpdateAsync(s => s.SetProperty(b => b.StatusId, (byte)ImportStatus.AppliedWithErrors.Id), Ct);
+        using var nothing = await UploadAsync(Encoding.UTF8.GetBytes(Csv), Metadata);
+        await ShouldBeProblemAsync(nothing, HttpStatusCode.Conflict, "geo.import.duplicate_file");
+
+        // Ahora los dos puertos difieren del archivo, pero solo uno había fallado.
+        await context.GeoPlaces.Where(p => p.PathSegment == "HNPCR" || p.PathSegment == "HNTEA").ExecuteUpdateAsync(s => s.SetProperty(p => p.IataCode, "XXX"), Ct);
+        var retry = await ImportAsync(Csv);
+        var (batch, version) = await WaitForAsync(retry, "ReadyForReview");
+        batch.GetProperty("counts").GetProperty("changed").GetInt32().Should().Be(1);
+        batch.GetProperty("counts").GetProperty("removed").GetInt32().Should().Be(0);
+        using var diffs = await SendAsync(Get(retry + "/diffs"));
+        (await JsonOf(diffs)).GetProperty("items").EnumerateArray().Should().ContainSingle().Which.GetProperty("codeValue").GetString().Should().Be("HNPCR");
+        (await ReviewAsync(retry + "/approve", version)).Dispose();
+        await WaitForAsync(retry, "Applied");
+        using var again = await UploadAsync(Encoding.UTF8.GetBytes(Csv), Metadata);
+        await ShouldBeProblemAsync(again, HttpStatusCode.Conflict, "geo.import.duplicate_file");
     }
 
     [Fact]

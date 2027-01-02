@@ -41,7 +41,7 @@ function resultsView(data: ServicePage | undefined, error: unknown, isError: boo
   return data.totalCount === 0 ? { kind: 'empty', page: data } : { kind: 'results', page: data };
 }
 
-/** Sin empresa, unidad, sede ni sábana: quien no ve organizaciones en `mdm-api` no puede elegir la empresa (G-808). */
+/** Sin empresa, unidad, sede ni sábana: quien no ve organizaciones en `mdm-api` no puede elegir la empresa (G-845). */
 const NO_SLICE: Partial<ServiceSearch> = { partyId: null, businessUnitCode: null, establishmentId: null, sheet: false };
 /** Sin sede: S-28 no acota por ella en `mdm-api`, que no la guarda en la asociación (D-120). */
 const NO_SITE: Partial<ServiceSearch> = { establishmentId: null };

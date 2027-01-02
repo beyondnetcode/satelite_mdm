@@ -12,6 +12,7 @@ import { parseContactType, parseContactTypeCreatedResponse, parsePartyContactsOf
 import { parseRelationshipKindImpact } from './relationship-kinds.ts';
 import {
   parseBusinessUnit,
+  parseAssociableCompanyPage,
   parseBusinessUnitAssignmentPage,
   parseBusinessUnitCreatedResponse,
   parsePartyBusinessUnitOf,
@@ -378,6 +379,7 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
       checked('BU-04', written, base.changeBusinessUnitAssignment(partyId, assignmentId, request, ifMatch)),
     endBusinessUnitAssignment: (partyId, assignmentId, request, ifMatch) => checked('BU-05', written, base.endBusinessUnitAssignment(partyId, assignmentId, request, ifMatch)),
     searchBusinessUnitAssignments: (query, options) => checked('BU-06', parseBusinessUnitAssignmentPage, base.searchBusinessUnitAssignments(query, options)),
+    listAssociableCompanies: (businessUnitCode, options) => checked('BU-06', parseAssociableCompanyPage, base.listAssociableCompanies(businessUnitCode, options)),
     // Catálogos de contenedor (API-MDM-005 0.3.0, CT, CZ y CX).
     listContainerTypes: (filter, options) => checked('CT-01', parseContainerTypeList, base.listContainerTypes(filter, options)),
     getContainerType: (code, options) => checked('CT-03', parseContainerType, base.getContainerType(code, options)),

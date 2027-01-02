@@ -1,6 +1,6 @@
 import type { CatalogPage } from './catalogs.ts';
 import type { CreatedResponse, ExpectedVersion, ReadOptions, WriteResult } from './gateway.ts';
-import { array, boolean, civilDate, failure, instant, integer, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
+import { absentAsNull, array, boolean, civilDate, failure, instant, integer, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
 import type { Audit } from './party.ts';
 import { PARTY_STATUSES, SYSTEM_ORIGINS, type PartyStatus, type SystemOrigin } from './vocabulary.ts';
 
@@ -202,6 +202,29 @@ export interface BusinessUnitAssignmentPage {
   readonly hasMore: boolean;
 }
 
+/**
+ * Empresa que opera una unidad, con lo justo para asociarla a un servicio (BU-06, 0.39.0, D-133). Quien ve servicios pero no
+ * organizaciones solo recibe esto, ya sin lo que no se puede asociar; `status` y `partyStatus` llegan `null`.
+ */
+export interface AssociableCompany {
+  /** Id de la asignación de la unidad: una empresa puede tener dos periodos. */
+  readonly id: string;
+  readonly partyId: string;
+  readonly partyCode: string;
+  readonly partyLegalName: string;
+  readonly businessUnitCode: string;
+  readonly validFrom: string;
+  readonly validTo: string | null;
+  readonly status: PartyBusinessUnitStatus | null;
+  readonly partyStatus: PartyStatus | null;
+}
+
+export interface AssociableCompanyPage {
+  readonly items: readonly AssociableCompany[];
+  readonly nextCursor: string | null;
+  readonly hasMore: boolean;
+}
+
 /** Filtros de BU-01: ficha acotada de una Party, sin filtro mínimo (excepción de fichas, G-167). */
 export interface PartyBusinessUnitQuery {
   /** `null` es `all`. */
@@ -385,6 +408,26 @@ export const parseBusinessUnitAssignmentPage: Parser<BusinessUnitAssignmentPage>
   hasMore: boolean,
 });
 
+/** BU-06 leído solo por sus empresas: admite la fila entera y la reducida. */
+export const parseAssociableCompanyPage: Parser<AssociableCompanyPage> = object<AssociableCompanyPage>({
+  items: array(
+    object<AssociableCompany>({
+      id: uuid,
+      partyId: uuid,
+      partyCode: text({ min: 1, max: 100 }),
+      partyLegalName: text({ min: 1, max: 200 }),
+      businessUnitCode: assignmentShape.businessUnitCode,
+      validFrom: civilDate,
+      validTo: nullable(civilDate),
+      status: absentAsNull(assignmentShape.status),
+      partyStatus: absentAsNull(oneOf(PARTY_STATUSES)),
+    }),
+    BUSINESS_UNIT_ASSIGNMENTS_LIMIT_MAX,
+  ),
+  nextCursor: nullable(text({ min: 1, max: 500 })),
+  hasMore: boolean,
+});
+
 // --- Puerto ---
 
 /**
@@ -417,4 +460,6 @@ export interface BusinessUnitGateway {
   endBusinessUnitAssignment(partyId: string, assignmentId: string, request: EndBusinessUnitAssignmentRequest, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** BU-06: consulta transversal por cursor; exige `partyId`, `businessUnitCode` o `systemCode`. */
   searchBusinessUnitAssignments(query: BusinessUnitAssignmentQuery, options?: ReadOptions): Promise<BusinessUnitAssignmentPage>;
+  /** BU-06 por la unidad, para elegir la empresa que se asocia a un servicio: basta ver servicios (D-133). */
+  listAssociableCompanies(businessUnitCode: string, options?: ReadOptions): Promise<AssociableCompanyPage>;
 }

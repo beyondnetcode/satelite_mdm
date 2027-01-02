@@ -69,8 +69,15 @@ export interface ServiceRecord extends AuditRecord {
   readonly history: ServiceHistoryEntry[];
 }
 
-/** Lo que no cambia el borrador: crearlo y lo que le pasa a su solicitud. */
-const NOT_EDITS: ReadonlySet<string> = new Set(['ServiceDrafted', 'ServiceActivationRequested', 'ServiceActivationRequestWithdrawn', 'ServiceActivationRejected']);
+/** Lo que no cuenta como editar el borrador: crearlo, lo que le pasa a su solicitud y las empresas asociadas, que no se aprueban (D-129). */
+const NOT_EDITS: ReadonlySet<string> = new Set([
+  'ServiceDrafted',
+  'ServiceActivationRequested',
+  'ServiceActivationRequestWithdrawn',
+  'ServiceActivationRejected',
+  'ServiceUsageAssigned',
+  'ServiceUsageAssignmentEnded',
+]);
 
 /** Quién, aparte de quien lo creó, cambió el borrador, en orden y sin repetir (G-785). Solo vale con la solicitud pendiente: entonces toda la bitácora es de antes de activarse. */
 export function draftEditors(service: ServiceRecord): readonly string[] {

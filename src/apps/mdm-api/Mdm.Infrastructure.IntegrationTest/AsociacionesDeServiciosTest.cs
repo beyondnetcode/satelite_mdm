@@ -63,6 +63,44 @@ public sealed class AsociacionesDeServiciosTest(MsSqlContainerFixture fixture) :
 
     internal static NewUsageAssignment Depot(Guid company, DateOnly? from = null, DateOnly? to = null) => new(new CompanyUnit(company, "DEPOT"), new Validity(from ?? Assigned, to));
 
+    private async Task WriteAsync(Guid id, string actor, Func<Service, ServiceOperation, Result> change)
+    {
+        await using var context = Fixture.CreateContext(_tenant);
+        var repository = new ServiceRepository(context);
+        var service = (await repository.GetAsync(id, Ct))!;
+        var result = change(service, await OperationAsync(repository) with { Actor = ActorId.Create(actor) });
+        result.IsSuccess.Should().BeTrue(result.IsFailure ? result.Error : string.Empty);
+        await repository.UpdateAsync(service, Ct);
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+    }
+
+    /// <summary>Asociar y terminar no es editar (D-129): quien aprueba puede hacerlo, también con la activación ya pedida, y decidirla después.</summary>
+    [Fact]
+    public async Task Quien_asocia_una_empresa_en_el_borrador_puede_aprobarlo()
+    {
+        RequireSqlServer();
+        var company = (await UnidadesYRelacionesTest.SeedAsync(Fixture, _tenant, "E" + Unique)).Company;
+        Guid service;
+        await using (var context = Fixture.CreateContext(_tenant))
+        {
+            var draft = await ServiciosTest.DraftAsync(context, "E" + Unique);
+            await new ServiceRepository(context).AddAsync(draft, Ct);
+            await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+            service = draft.ServiceId;
+        }
+
+        var id = (await AssignAsync(Fixture, _tenant, (service, UsageKind.SALE), Depot(company))).Value;
+        await WriteAsync(service, "ana", (s, o) => s.RequestActivation(null, o));
+        await WriteAsync(service, "bruno", (s, o) => s.EndAssignment(new AssignmentRef(UsageKind.SALE, id), new AssignmentEnd(Today, null), o));
+
+        await using (var context = Fixture.CreateContext(_tenant))
+        {
+            (await new ServiceReadStore(context).GetAsync(service, Today, Ct))!.ActivationRequest!.EditedBy.Should().BeEmpty();
+        }
+
+        await WriteAsync(service, "bruno", (s, o) => s.ApproveActivation(null, o));
+    }
+
     [Fact]
     public async Task Se_guarda_se_lee_igual_y_terminarla_la_conserva()
     {

@@ -45,6 +45,12 @@ public sealed record RelationshipKindImpactItemDto(Guid RelationshipId, string E
 /// <summary>C-25. Los conteos son de todos los tenants, porque la regla también; las filas, solo de los socios del tenant que pregunta.</summary>
 public sealed record RelationshipKindImpactDto(string KindCode, int RelationshipCount, int AffectedCount, IReadOnlyList<RelationshipKindImpactItemDto> Items)
 {
+    /// <summary>Relaciones afectadas de todos los tenants; <c>AffectedCount</c> cuenta extremos.</summary>
+    public int AffectedRelationshipCount { get; init; }
+
+    /// <summary>De ellas, las de otros tenants: se cuentan y no se nombran (ADR-0010).</summary>
+    public int OtherTenantsRelationshipCount { get; init; }
+
     public string? NextCursor { get; init; }
 
     public bool HasMore { get; init; }
@@ -58,6 +64,10 @@ public sealed record ImpactWindow(int Take, ImpactPosition? After = null);
 /// <summary>Conteos, filas leídas y la posición de la última, si hay más.</summary>
 public sealed record ImpactRows(int RelationshipCount, int AffectedCount, IReadOnlyList<RelationshipKindImpactItemDto> Items)
 {
+    public int AffectedRelationshipCount { get; init; }
+
+    public int OtherTenantsRelationshipCount { get; init; }
+
     public ImpactPosition? Last { get; init; }
 }
 
@@ -115,6 +125,8 @@ internal sealed class GetRoleRulesImpactQueryHandler(IRelationshipKindRepository
         var rows = await store.GetAsync(proposed, new ImpactWindow(request.Limit ?? DefaultLimit, after), cancellationToken).ConfigureAwait(false);
         return Result<RelationshipKindImpactDto>.Success(new RelationshipKindImpactDto(kind!.Code, rows.RelationshipCount, rows.AffectedCount, rows.Items)
         {
+            AffectedRelationshipCount = rows.AffectedRelationshipCount,
+            OtherTenantsRelationshipCount = rows.OtherTenantsRelationshipCount,
             NextCursor = rows.Last is null ? null : OpaqueCursor.Write(rows.Last, fingerprint),
             HasMore = rows.Last is not null,
         });

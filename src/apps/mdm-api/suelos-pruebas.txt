@@ -56,8 +56,11 @@
 # 2027-01-01: suben dos porque un archivo repetido trae solo lo que quedó fuera (D-126), con el total medido con Docker.
 # 2027-01-01: suben tres por aprobar un archivo repetido y por los países que nadie miró (D-126), y Infrastructure.IntegrationTest uno más por el borrado desde Kafka (G-735), con el total medido con Docker.
 # 2027-01-01: suben por el borrado por partes de los datos de un tenant (D-127), con el total medido con Docker.
-# 2027-01-02: suben cuatro por las reglas de activación y los turnos de las escrituras (D-129, D-130), con el total medido con Docker.
-# 2027-01-02: suben cuatro por los valores y el contraste de los códigos tributarios y los nombres confirmados (D-135, D-136); los dos con contenedor, con el total descubierto.
+# 2027-01-02: Presentation.IntegrationTest sube a 903 por los casos compartidos con el simulador (G-715), con el total medido con Docker.
+# 2027-01-02: suben tres por reintentar las filas que fallaron y por la espera al aplicar una importación (D-131), con el total medido con Docker.
+# 2027-01-02: suben Application.Test a 477 y Presentation.IntegrationTest a 913 por las lecturas de quien ve servicios y las relaciones de otros tenants (D-133, D-134), con el total de las cinco medido con D-127 y D-131 juntas.
+# 2027-01-02: suben cuatro por las reglas de activación y los turnos de las escrituras (D-129, D-130), con el total de las cinco medido con D-131, D-133 y D-134 juntas.
+# 2027-01-02: suben cuatro por los valores y el contraste de los códigos tributarios y los nombres confirmados (D-135, D-136), con el total de las cinco medido tras unir D-129 a D-134.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -65,7 +68,7 @@
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
 Mdm.Domain.Test 641
-Mdm.Application.Test 478
+Mdm.Application.Test 483
 Mdm.Infrastructure.Test 137
-Mdm.Infrastructure.IntegrationTest 214
-Mdm.Presentation.IntegrationTest 913
+Mdm.Infrastructure.IntegrationTest 219
+Mdm.Presentation.IntegrationTest 934

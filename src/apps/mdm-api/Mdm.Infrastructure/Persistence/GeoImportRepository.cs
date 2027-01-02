@@ -16,6 +16,7 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
     private static readonly byte Rejected = (byte)ImportStatus.Rejected.Id;
     private static readonly byte Approved = (byte)ImportStatus.Approved.Id;
     private static readonly byte Applied = (byte)ImportStatus.Applied.Id;
+    private static readonly byte Trade = (byte)PlaceType.TradeLocation.Id;
     private static readonly byte AppliedWithErrors = (byte)ImportStatus.AppliedWithErrors.Id;
 
     public Task<bool> SourceExistsAsync(string sourceCode, CancellationToken ct) =>
@@ -34,8 +35,9 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
 
     public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct)
     {
-        var error = (byte)DiffKind.Error.Id;
-        var rows = await dbContext.ImportDiffs.AsNoTracking().Where(d => importIds.Contains(d.ImportId) && d.KindId == error)
+        // Una baja que falló no tiene línea, así que no vuelve: un archivo repetido no propone bajas.
+        var (error, failed) = ((byte)DiffKind.Error.Id, (byte)DiffApplyStatus.Failed.Id);
+        var rows = await dbContext.ImportDiffs.AsNoTracking().Where(d => importIds.Contains(d.ImportId) && (d.KindId == error || d.ApplyStatusId == failed))
             .Select(d => new { d.ImportId, d.LineNumber, d.CodeValue }).ToListAsync(ct).ConfigureAwait(false);
 
         // El aviso de un país no lleva código. Su texto no sirve para reconocerlo: cambió de una versión a otra. Las líneas con código ilegible tampoco
@@ -48,6 +50,50 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
     {
         var active = (byte)PlaceStatus.Active.Id;
         return await dbContext.Countries.AsNoTracking().Where(c => c.StatusId == active).Select(c => c.Alpha2).ToHashSetAsync(StringComparer.Ordinal, ct).ConfigureAwait(false);
+    }
+
+    public Task<IReadOnlyDictionary<string, KnownPort>> ListPortsAsync(IReadOnlyCollection<string> codes, CancellationToken ct) =>
+        KnownPortsAsync(dbContext.GeoPlaces.Where(p => codes.Contains(p.PathSegment)), ct);
+
+    /// <summary>Los de un país, o todos.</summary>
+    public Task<IReadOnlyDictionary<string, KnownPort>> ListPortsAsync(string? country, CancellationToken ct) =>
+        KnownPortsAsync(dbContext.GeoPlaces.Where(p => country == null || p.PathSegment.StartsWith(country)), ct);
+
+    private async Task<IReadOnlyDictionary<string, KnownPort>> KnownPortsAsync(IQueryable<GeoPlaceRecord> places, CancellationToken ct)
+    {
+        var (active, plain) = ((byte)PlaceStatus.Active.Id, (byte)PlaceNameKind.Transliterated.Id);
+
+        // Con un campo estático, EF escribe el tipo como constante; con un parámetro, SQL Server no usaría el índice filtrado de los puertos.
+        var rows = await places.AsNoTracking().Where(p => p.TypeId == Trade)
+            .Select(p => new
+            {
+                Place = p,
+                Functions = p.Functions.Select(f => f.FunctionCode).ToList(),
+                Plain = p.Names.Where(n => n.KindId == plain && n.ValidTo == null).Select(n => n.Name).FirstOrDefault(),
+                IsParentActive = dbContext.GeoPlaces.Any(c => c.Id == p.ParentId && c.StatusId == active),
+            })
+            .AsSplitQuery()
+            .ToListAsync(ct).ConfigureAwait(false);
+        return rows.ToDictionary(
+            r => r.Place.PathSegment,
+            r => new KnownPort(
+                r.Place.Id,
+                r.Place.Version,
+                new PublishedPort(
+                    r.Place.PathSegment, r.Place.OfficialName, string.Concat(r.Functions.Order(StringComparer.Ordinal)), ReferenceNames.Of<UneceStatus>(r.Place.UneceStatusId))
+                {
+                    PlainName = r.Plain,
+                    StatusDate = r.Place.UneceStatusDate,
+                    Iata = r.Place.IataCode,
+                    Latitude = r.Place.Latitude,
+                    Longitude = r.Place.Longitude,
+                },
+                r.Place.StatusId == active,
+                r.Place.TradeOriginId == (byte)TradeOrigin.Manual.Id)
+            {
+                IsParentActive = r.IsParentActive,
+            },
+            StringComparer.Ordinal);
     }
 
     public async Task AddAsync(GeoImport import, CancellationToken ct)
