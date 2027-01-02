@@ -181,8 +181,13 @@ export function hasTreatmentOn(usage: { readonly taxTreatments: readonly TaxTrea
   return usage.taxTreatments.some((item) => isWithin(item.validFrom, item.validTo, date));
 }
 
+/** El día en que un servicio necesita tributación: hoy, o su inicio si aún no empezó (G-785, G-790). */
+export function taxDay(service: ServiceRecord, today: string): string {
+  return service.validFrom !== null && service.validFrom > today ? service.validFrom : today;
+}
+
 /** ¿Usa el tratamiento, desde la fecha, una afectación o una detracción desactivada? */
-function usesInactiveCode(context: MockContext, item: TaxTreatmentRecord, date: string): boolean {
+export function usesInactiveCode(context: MockContext, item: TaxTreatmentRecord, date: string): boolean {
   if (item.validTo !== null && item.validTo < date) return false;
   const { taxAffectationTypes, detractionCodes } = context.store;
   if (taxAffectationTypes.get(item.taxAffectationTypeCode)?.isActive !== true) return true;
@@ -201,13 +206,13 @@ function descriptiveRequirements(context: MockContext, service: ServiceRecord): 
 
 /**
  * `INV-SRV-03` (§3.2 regla 4): nombre; categoría y unidad activas; `validFrom`; un uso `Open` y, por cada uno, un
- * tratamiento vigente en `validFrom`, del país que sea (D-097); ningún código tributario desactivado.
+ * tratamiento vigente en `taxDay`, del país que sea (D-097); ningún código tributario desactivado.
  */
 export function unmetRequirements(context: MockContext, service: ServiceRecord): { readonly requirements: ActivationRequirement[]; readonly kinds: UsageKind[] } {
   const requirements = descriptiveRequirements(context, service);
   const open = service.usages.filter((usage) => usage.status === 'Open');
   if (open.length === 0) requirements.push('no_open_usage');
-  const date = service.validFrom ?? context.clock.today();
+  const date = taxDay(service, context.clock.today());
   const kinds = open.filter((usage) => !hasTreatmentOn(usage, date)).map((usage) => usage.kind);
   if (kinds.length > 0) requirements.push('usage_tax_treatment_missing');
   if (service.usages.some((usage) => usage.taxTreatments.some((item) => usesInactiveCode(context, item, date)))) requirements.push('tax_code_inactive');

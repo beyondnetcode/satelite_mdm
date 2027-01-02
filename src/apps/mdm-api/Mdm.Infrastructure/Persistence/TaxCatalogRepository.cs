@@ -14,7 +14,7 @@ namespace Mdm.Infrastructure.Persistence;
 internal sealed class TaxCatalogRepository(MdmDbContext dbContext) : ITaxCatalogRepository
 {
     public async Task<IAsyncDisposable> LockAsync(CancellationToken cancellationToken = default) =>
-        await SessionLock.WaitAsync(dbContext, SessionLock.TaxCatalogs, cancellationToken).ConfigureAwait(false);
+        await SessionLock.WaitAsync(dbContext, SessionLock.ServiceCatalogs, cancellationToken).ConfigureAwait(false);
 
     public async Task<TaxCatalogEntry?> GetAsync(TaxCatalogKey key, CancellationToken cancellationToken = default)
     {

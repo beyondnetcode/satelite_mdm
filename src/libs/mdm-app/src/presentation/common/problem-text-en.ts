@@ -1398,6 +1398,10 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   'precondition.failed': {
     message: 'Someone else changed this business partner while you were editing. Your changes are still here.',
   },
+  'server.busy': {
+    message: 'Someone else is saving a change to the same data. Nothing was saved.',
+    hint: 'Wait a few seconds and try again.',
+  },
   'server.unexpected_error': {
     message: 'We could not complete the action. Nothing was saved.',
     hint: 'Try again; if it happens again, tell support the time it occurred.',

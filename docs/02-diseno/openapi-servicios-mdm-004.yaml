@@ -1,13 +1,19 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.21.3
+  version: 0.22.0
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.22.0 (D-129, D-130; G-785, G-789, G-790, 2027-01-02). Cambia el servidor: (1) S-06 y S-08 miran el tratamiento de cada uso abierto hoy o, si el
+    servicio aún no empezó, en su validFrom, como S-13, S-17 y S-19; antes, siempre en validFrom (INV-SRV-03). (2) S-17 que publica un uso por primera vez
+    exige además sus códigos tributarios activos: si no, 409 service.activation.requirements_unmet con tax_code_inactive y el uso en usageKinds. (3) S-08 y S-09
+    responden 403 service.activation.self_approval también a quien cambió el borrador. Aditiva: activationRequest.editedBy dice quiénes son, y una
+    escritura que no obtiene su turno responde 503 server.busy con Retry-After, y no 500; no guardó nada y puede repetirse.
 
     0.21.3 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
     datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
@@ -166,8 +172,8 @@ info:
     dueño. Usos y tratamientos comparten la versión del servicio; la referencia externa tiene versión propia.
 
     Activación con aprobación de un segundo usuario (ADR-0267 D7): S-06 solicita, S-08 aprueba y S-09
-    rechaza. Aprobar o rechazar siendo quien dio de alta el servicio o quien solicitó la activación es
-    403 service.activation.self_approval.
+    rechaza. Aprobar o rechazar siendo quien dio de alta el servicio, quien cambió su borrador o quien solicitó la
+    activación es 403 service.activation.self_approval.
 
     Permisos supuestos (G-680): service.read (L), service.maintain (M), service.approve (A) y service.catalog_admin
     (C, categorías y unidades de medida; incluye L, D-996). Cada
@@ -404,7 +410,8 @@ paths:
       operationId: requestServiceActivation
       summary: S-06 Solicita la activación de un borrador
       description: |
-        Comprueba INV-SRV-03 (409 service.activation.requirements_unmet con unmetRequirements) y congela el
+        Comprueba INV-SRV-03 (409 service.activation.requirements_unmet con unmetRequirements); el tratamiento de cada uso
+        abierto se mira hoy o, si el servicio aún no empezó, en su validFrom (0.22.0). Congela el
         borrador hasta que se apruebe, rechace o retire. Evento ServiceActivationRequested (propuesta).
       x-permission: service.maintain
       parameters:
@@ -452,7 +459,7 @@ paths:
       operationId: approveServiceActivation
       summary: S-08 Aprueba la activación (segundo usuario)
       description: |
-        El sub del portador no puede ser createdBy ni activationRequest.requestedBy
+        El sub del portador no puede ser createdBy, ni activationRequest.requestedBy, ni estar en activationRequest.editedBy
         (403 service.activation.self_approval, evaluado tras el 404 y antes del 412). Vuelve a comprobar
         INV-SRV-03; si falla, 409 service.activation.requirements_unmet y la solicitud sigue pendiente.
         Efecto: status Active, firstActivatedAt, activatedBy. Evento ServiceActivated.
@@ -694,7 +701,8 @@ paths:
       description: |
         En un servicio publicado (Active o Blocked) exige un tratamiento del uso, de cualquier país, vigente hoy o, si el
         servicio aún no empezó, en su validFrom: si no, 409 service.activation.requirements_unmet con usage_tax_treatment_missing
-        (0.20.0). Evento ServiceUsageUnblocked.
+        (0.20.0). Si el uso se publica así por primera vez (everActivated false), exige además que sus tratamientos sin terminar
+        usen códigos activos: si no, el mismo 409 con tax_code_inactive (0.22.0). Evento ServiceUsageUnblocked.
       x-permission: service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -1793,7 +1801,10 @@ components:
 
   responses:
     TenantDataErasure:
-      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      description: |
+        tenant.data_erasure_in_progress: se están borrando los datos del tenant del portador (D-127). server.busy: solo en una
+        escritura, que no obtuvo su turno porque otra sobre los mismos datos no terminó a tiempo; no guardó nada y puede
+        repetirse (D-130). Retry-After dice cuándo volver a intentarlo; no reintentes en bucle.
       headers:
         Retry-After:
           description: Segundos.
@@ -1806,7 +1817,7 @@ components:
               - type: object
                 properties:
                   code:
-                    enum: [tenant.data_erasure_in_progress]
+                    enum: [tenant.data_erasure_in_progress, server.busy]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:
@@ -1872,7 +1883,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/ProblemDetails' }
     ActivationForbidden:
-      description: auth.forbidden, o service.activation.self_approval si aprueba o rechaza quien dio de alta o solicitó.
+      description: auth.forbidden, o service.activation.self_approval si aprueba o rechaza quien dio de alta, cambió el borrador o solicitó.
       content:
         application/problem+json:
           schema:
@@ -1887,7 +1898,7 @@ components:
             type: /problems/service-activation-self-approval
             title: La activación la aprueba otra persona
             status: 403
-            detail: Quien dio de alta el servicio o solicitó su activación no puede aprobarla ni rechazarla.
+            detail: Quien dio de alta el servicio, lo editó en borrador o pidió su activación no puede aprobarla ni rechazarla.
             instance: /api/v1/services/4e2b8d10-7a3c-4f61-b9d2-0c5e1f7a9b34/activation-request/approve
             code: service.activation.self_approval
     NotFound:
@@ -2433,11 +2444,18 @@ components:
           items: { $ref: '#/components/schemas/TaxTreatment' }
     ActivationRequest:
       type: object
-      required: [requestedBy, requestedAt, comment]
+      required: [requestedBy, requestedAt, comment, editedBy]
       properties:
         requestedBy: { $ref: '#/components/schemas/Actor' }
         requestedAt: { type: string, format: date-time }
         comment: { type: [string, 'null'], maxLength: 500 }
+        editedBy:
+          type: array
+          description: |
+            0.22.0. Quienes, aparte de createdBy, cambiaron el borrador, sin repetir y en orden: tampoco aprueban ni rechazan. Cuenta todo cambio del
+            servicio, de sus usos y de sus tratamientos; no, asociar una empresa o terminar su asociación, ni solicitar, retirar o
+            rechazar la activación.
+          items: { $ref: '#/components/schemas/Actor' }
     Audit:
       type: object
       required: [createdAt, createdBy, updatedAt, updatedBy]

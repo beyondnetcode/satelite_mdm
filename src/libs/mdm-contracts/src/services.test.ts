@@ -33,7 +33,7 @@ const SERVICE = {
       ],
     },
   ],
-  activationRequest: { requestedBy: 'analista.mdm', requestedAt: '2026-10-27T16:00:00.000+00:00', comment: 'Alta para la tarifa de exportación de noviembre' },
+  activationRequest: { requestedBy: 'analista.mdm', requestedAt: '2026-10-27T16:00:00.000+00:00', comment: 'Alta para la tarifa de exportación de noviembre', editedBy: ['otra.persona'] },
   firstActivatedAt: null,
   activatedBy: null,
   activationRequestedBy: null,

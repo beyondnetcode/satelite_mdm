@@ -24,9 +24,9 @@ export type ServiceMenuCommand = 'requestActivation' | 'discard' | 'block' | 'un
 
 /**
  * Quién mira una solicitud pendiente (§3, «Aviso de aprobación»): quien puede aprobarla, quien la solicitó (retira),
- * quien dio de alta el servicio (no aprueba lo suyo) o el resto (solo el aviso).
+ * quien dio de alta el servicio o cambió su borrador (no aprueban lo suyo) o el resto (solo el aviso).
  */
-export type ApprovalRole = 'approver' | 'requester' | 'creator' | 'viewer';
+export type ApprovalRole = 'approver' | 'requester' | 'creator' | 'editor' | 'viewer';
 
 const available: CommandState = { kind: 'available' };
 
@@ -35,12 +35,8 @@ export function approvalRole(service: Service, viewer: Viewer): ApprovalRole | n
   if (request === null) return null;
   if (request.requestedBy === viewer.userId) return 'requester';
   if (service.createdBy === viewer.userId) return 'creator';
+  if (request.editedBy.includes(viewer.userId)) return 'editor';
   return viewer.can('service.approve') ? 'approver' : 'viewer';
-}
-
-/** ¿Quien mira dio de alta o solicitó? Entonces no puede aprobar (`service.activation.self_approval`). */
-export function isOwnRequest(service: Service, userId: string): boolean {
-  return service.createdBy === userId || service.activationRequest?.requestedBy === userId;
 }
 
 /** Menú «Acciones» por estado y permiso; lo congelado por la solicitud va deshabilitado con su motivo. */

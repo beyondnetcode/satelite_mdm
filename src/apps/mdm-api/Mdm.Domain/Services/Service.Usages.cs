@@ -68,15 +68,18 @@ public sealed partial class Service
         usage => CheckEditable() ?? (CanTransitionTo(usage.Status, UsageStatus.Blocked) ? null : ServiceErrors.UsageAlreadyBlocked),
         usage => (usage with { Status = UsageStatus.Blocked }, [Event(ServiceEventTypes.UsageBlocked, new() { Usage = kind, Reason = reason })]));
 
-    /// <summary>S-17: lo vuelve a abrir. En un servicio publicado pide su tratamiento, como al añadirlo, y ya no se podrá retirar.</summary>
+    /// <summary>
+    /// S-17: lo vuelve a abrir. En un servicio publicado pide su tratamiento, como al añadirlo, y ya no se podrá retirar. Si es la primera vez que se
+    /// publica, pide además que sus códigos tributarios se ofrezcan, como la activación (D-129); uno que ya se publicó los conserva.
+    /// </summary>
     public Result UnblockUsage(UsageKind kind, string? reason, ServiceOperation operation)
     {
         ArgumentNullException.ThrowIfNull(operation);
         string? Check(ServiceUsage usage) =>
             CheckEditable() ?? (CanTransitionTo(usage.Status, UsageStatus.Open) ? null : ServiceErrors.UsageNotBlocked);
-        if (FindUsage(kind) is { } blocked && Check(blocked) is null && IsUntaxed(blocked, operation.Today))
+        if (FindUsage(kind) is { } blocked && Check(blocked) is null && UnmetToOpen(blocked, operation) is { Count: > 0 } unmet)
         {
-            return Unmet([ActivationRequirements.TreatmentMissing], [kind]);
+            return Unmet(unmet, [kind]);
         }
 
         return ChangeUsage(kind, operation, Check, usage => (
@@ -150,11 +153,23 @@ public sealed partial class Service
     private static TaxTreatment Ended(TaxTreatment treatment, DateOnly validTo) =>
         treatment with { Data = treatment.Data with { Validity = treatment.Data.Validity with { To = validTo } } };
 
-    /// <summary>El día en que un servicio publicado necesita tributación: hoy, o su inicio si aún no empezó.</summary>
+    /// <summary>El día en que un servicio que se activa o ya publicado necesita tributación: hoy, o su inicio si aún no empezó.</summary>
     private DateOnly TaxDay(DateOnly today) => Data.ValidFrom is { } from && from > today ? from : today;
 
     /// <summary>¿Quedaría abierto sin tributación en un servicio publicado?</summary>
     private bool IsUntaxed(ServiceUsage usage, DateOnly today) => IsLive && !usage.HasTreatmentOn(TaxDay(today));
+
+    /// <summary>Lo que le falta a un uso bloqueado para abrirse. En un borrador, nada: lo comprueba la activación.</summary>
+    private List<string> UnmetToOpen(ServiceUsage usage, ServiceOperation operation)
+    {
+        var isFirstPublication = IsLive && !usage.EverActivated;
+        (bool Unmet, string Name)[] rules =
+        [
+            (IsUntaxed(usage, operation.Today), ActivationRequirements.TreatmentMissing),
+            (isFirstPublication && UsesWithdrawnCode(usage, TaxDay(operation.Today), operation.Catalogs), ActivationRequirements.TaxCodeInactive),
+        ];
+        return [.. rules.Where(r => r.Unmet).Select(r => r.Name)];
+    }
 
     private string? CheckLastCurrent((ServiceUsage Usage, TaxTreatment Treatment) target, DateOnly validTo, DateOnly today)
     {

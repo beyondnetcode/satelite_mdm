@@ -48,6 +48,11 @@ public static class DomainErrorStatusMapper
             ApplicationErrors.Tenants.DataErasureInProgress,
             "Se están borrando los datos de la empresa",
             "La empresa pidió empezar de cero. Vuelve a intentarlo cuando termine el borrado."),
+        [ApplicationErrors.Server.Busy] = new(
+            StatusCodes.Status503ServiceUnavailable,
+            ApplicationErrors.Server.Busy,
+            "Hay otra operación sobre los mismos datos",
+            "No se guardó nada. Espera lo que indica Retry-After y reintenta."),
         [ApplicationErrors.Events.RepublishInProgress] = new(
             StatusCodes.Status409Conflict,
             ApplicationErrors.Events.RepublishInProgress,

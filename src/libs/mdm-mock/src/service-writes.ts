@@ -31,7 +31,7 @@ import {
   type ServiceContext,
   type ServiceEvent,
 } from './service-rules.ts';
-import type { ServiceRecord, ServiceUsageRecord } from './service-store.ts';
+import { draftEditors, type ServiceRecord, type ServiceUsageRecord } from './service-store.ts';
 
 /** Escrituras del servicio: alta, edición, descarte, activación con segundo usuario y ciclo de vida (S-02 a S-12). */
 
@@ -279,9 +279,10 @@ export function withdrawActivation(context: ServiceContext, serviceId: string, r
   });
 }
 
-/** Regla del segundo usuario (§3.2 regla 1): ni quien dio de alta ni quien solicitó. */
+/** Regla del segundo usuario (§3.2 regla 1): ni quien dio de alta, ni quien solicitó, ni quien cambió el borrador. */
 function assertSecondUser(context: ServiceContext, service: ServiceRecord): void {
-  if (service.createdBy === context.actor || service.activationRequest?.requestedBy === context.actor) selfApproval();
+  const own = service.createdBy === context.actor || service.activationRequest?.requestedBy === context.actor;
+  if (own || (service.activationRequest !== null && draftEditors(service).includes(context.actor))) selfApproval();
 }
 
 /** S-08: aprueba; el servicio pasa a `Active` y sus usos abiertos quedan activados. */

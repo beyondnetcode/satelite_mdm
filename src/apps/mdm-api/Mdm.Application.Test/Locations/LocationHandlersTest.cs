@@ -34,6 +34,8 @@ public sealed class LocationHandlersTest
     private readonly Mock<ICurrentUser> _user = new();
     private readonly Mock<TimeProvider> _clock = new();
     private readonly List<AuditEntry> _audit = [];
+    private readonly Mock<IAsyncDisposable> _turn = new();
+    private readonly List<string> _steps = [];
     private readonly LocationWriter _writer;
 
     public LocationHandlersTest()
@@ -48,6 +50,8 @@ public sealed class LocationHandlersTest
         _locations.Setup(l => l.GetCatalogsAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(new LocationCatalogs(new HashSet<string> { "CONTAINER_YARD" }, new HashSet<string> { "PE" }));
         _locations.Setup(l => l.ChainOfAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _locations.Setup(l => l.LockIdentifiersAsync(It.IsAny<CancellationToken>())).Callback(() => _steps.Add("retener")).ReturnsAsync(_turn.Object);
+        _turn.Setup(t => t.DisposeAsync()).Callback(() => _steps.Add("soltar"));
         _writer = new LocationWriter(_locations.Object, addresses.Object, _unitOfWork.Object, new RequestAudit(_user.Object, trail.Object), new(_clock.Object));
     }
 
@@ -135,6 +139,22 @@ public sealed class LocationHandlersTest
         _audit.Skip(1).Should().Equal(
             new AuditEntry(AuditActions.LocationIdentifierAdded, location.LocationId, added.Value.Id, "ana", null),
             new AuditEntry(AuditActions.LocationIdentifierEnded, location.LocationId, added.Value.Id, "ana", "baja"));
+    }
+
+    /// <summary>D-130: entre buscar uno igual y guardar el nuevo, nadie más añade identificadores en el tenant; las demás escrituras no esperan.</summary>
+    [Fact]
+    public async Task Solo_el_alta_de_un_identificador_retiene_las_demas_y_hasta_guardar()
+    {
+        var location = await StoredAsync();
+        _locations.Setup(l => l.IdentifierExistsAsync(It.IsAny<LocationIdentifierKey>(), It.IsAny<Validity>(), It.IsAny<CancellationToken>()))
+            .Callback(() => _steps.Add("buscar")).ReturnsAsync(false);
+        _unitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => _steps.Add("guardar")).Returns(Task.CompletedTask);
+
+        (await new AddLocationIdentifierCommandHandler(_writer).Handle(
+            new AddLocationIdentifierCommand(location.LocationId, 1, new LocationIdentifierInput("INTERNAL", "A-1")), Ct)).IsSuccess.Should().BeTrue();
+        (await new SetLocationActiveCommandHandler(_writer).Handle(new SetLocationActiveCommand(location.LocationId, 2, false), Ct)).IsSuccess.Should().BeTrue();
+
+        _steps.Should().Equal("retener", "buscar", "guardar", "soltar", "guardar");
     }
 
     [Fact]

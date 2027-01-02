@@ -1,6 +1,7 @@
 import { checkExternalReferenceKey } from './external-system-writes.ts';
 import { requireFreeKey } from './link-writes.ts';
 import type {
+  ActivationRequirement,
   CreatedResponse,
   EndValidityRequest,
   LinkServiceExternalReferenceRequest,
@@ -29,6 +30,8 @@ import {
   requireApproverOnceActivated,
   requireOrdered,
   shapeTreatment,
+  taxDay,
+  usesInactiveCode,
   validateSupplierRole,
   validateTreatment,
   writeService,
@@ -60,14 +63,19 @@ function isLive(service: ServiceRecord): boolean {
   return service.status === 'Active' || service.status === 'Blocked';
 }
 
-/** El día en que un servicio publicado necesita tributación: hoy, o su inicio si aún no empezó (G-785). */
-function taxDay(service: ServiceRecord, today: string): string {
-  return service.validFrom !== null && service.validFrom > today ? service.validFrom : today;
-}
-
 /** Nunca un uso abierto sin tributación en un servicio publicado (§3.4): `409` con el uso que la necesita. */
 function requireTaxed(context: ServiceContext, service: ServiceRecord, usage: ServiceUsageRecord): void {
   if (isLive(service) && !hasTreatmentOn(usage, taxDay(service, context.clock.today()))) requirementsUnmet(['usage_tax_treatment_missing'], [usage.kind]);
+}
+
+/** Abrir un uso bloqueado: con su tributación y, si se publica por primera vez, sin códigos desactivados (G-785). */
+function requireOpenable(context: ServiceContext, service: ServiceRecord, usage: ServiceUsageRecord): void {
+  if (!isLive(service)) return;
+  const day = taxDay(service, context.clock.today());
+  const unmet: ActivationRequirement[] = [];
+  if (!hasTreatmentOn(usage, day)) unmet.push('usage_tax_treatment_missing');
+  if (!usage.everActivated && usage.taxTreatments.some((item) => usesInactiveCode(context, item, day))) unmet.push('tax_code_inactive');
+  if (unmet.length > 0) requirementsUnmet(unmet, [usage.kind]);
 }
 
 /** S-13: añade el uso que falta; en un servicio publicado, con su tratamiento, del país que sea, en el mismo cuerpo. */
@@ -151,7 +159,7 @@ export function setUsageBlocked(context: ServiceContext, { serviceId, kind, bloc
       if (blocked && usage.status === 'Blocked') conflict('service.usage.already_blocked');
       if (!blocked && usage.status === 'Open') conflict('service.usage.not_blocked');
       if (!blocked) {
-        requireTaxed(context, service, usage);
+        requireOpenable(context, service, usage);
         usage.everActivated ||= isLive(service);
       }
       usage.status = blocked ? 'Blocked' : 'Open';

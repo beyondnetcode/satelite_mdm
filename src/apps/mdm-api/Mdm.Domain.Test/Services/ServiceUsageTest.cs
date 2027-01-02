@@ -157,6 +157,37 @@ public sealed class ServiceUsageTest
         service.UnblockUsage(UsageKind.SALE, null, By("bruno")).IsSuccess.Should().BeTrue();
     }
 
+    /// <summary>D-129: un uso bloqueado en el borrador se publica por primera vez al desbloquearlo.</summary>
+    [Theory]
+    [InlineData("PE_10")]
+    [InlineData("PE_037")]
+    public void Un_uso_no_se_publica_por_primera_vez_con_un_codigo_desactivado_y_uno_ya_publicado_si_se_desbloquea(string withdrawn)
+    {
+        var service = Draft(null, Usage(), Usage(UsageKind.PURCHASE, Tax(detraction: "PE_037"))).Value;
+        service.BlockUsage(UsageKind.PURCHASE, null, By()).IsSuccess.Should().BeTrue();
+        service.RequestActivation(null, By()).IsSuccess.Should().BeTrue();
+        service.ApproveActivation(null, By("bruno")).IsSuccess.Should().BeTrue();
+        service.BlockUsage(UsageKind.SALE, null, By("bruno")).IsSuccess.Should().BeTrue();
+        var later = Catalogs with
+        {
+            Affectations = new Dictionary<string, TaxCode> { ["PE_10"] = new("PE", withdrawn != "PE_10") },
+            Detractions = new Dictionary<string, TaxCode> { ["PE_037"] = new("PE", withdrawn != "PE_037") },
+        };
+        var version = service.Version;
+
+        var unmet = service.UnblockUsage(UsageKind.PURCHASE, null, By("bruno", later));
+
+        unmet.Error.Should().Be(ServiceErrors.RequirementsUnmet);
+        unmet.Details.ToDictionary(d => d.Key, d => d.Value).Should().BeEquivalentTo(new Dictionary<string, object>
+        {
+            ["unmetRequirements"] = new[] { ActivationRequirements.TaxCodeInactive },
+            ["usageKinds"] = new[] { "PURCHASE" },
+        });
+        service.Version.Should().Be(version);
+        service.UnblockUsage(UsageKind.SALE, null, By("bruno", later)).IsSuccess.Should().BeTrue("ya se publicó: conserva sus códigos");
+        service.UnblockUsage(UsageKind.PURCHASE, null, By("bruno")).IsSuccess.Should().BeTrue();
+    }
+
     [Fact]
     public void Un_uso_de_un_borrador_se_desbloquea_sin_tributacion()
     {

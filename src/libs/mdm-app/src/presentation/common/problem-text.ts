@@ -1434,6 +1434,10 @@ const ES_ENTRIES = {
   'precondition.failed': {
     message: 'Otra persona cambió este socio de negocio mientras editabas. Tus cambios siguen aquí.',
   },
+  'server.busy': {
+    message: 'Otra persona está guardando un cambio sobre los mismos datos. No se guardó nada.',
+    hint: 'Espera unos segundos y vuelve a intentarlo.',
+  },
   'server.unexpected_error': {
     message: 'No pudimos completar la acción. No se guardó nada.',
     hint: 'Reintenta; si se repite, avisa a soporte con la hora.',

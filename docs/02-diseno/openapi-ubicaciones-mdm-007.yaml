@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.7.1
+  version: 0.7.2
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -16,6 +16,10 @@ info:
     Cada cambio se publica en mdm.location.state (`asyncapi-ubicaciones-mdm-008.yaml`, D-077).
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
+
+    0.7.2 (cambia el servidor; D-130, G-794, G-789, 2027-01-02): dos altas simultáneas del mismo identificador en fechas que se solapan ya no entran las dos: la segunda
+    responde 409 location.identifier.duplicate, también si llevan fecha de fin. Si no obtiene su turno, 503 server.busy con Retry-After, y no 500: no
+    guardó nada y puede repetirse. Ningún campo cambia.
 
     0.7.1 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
     datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
@@ -507,7 +511,10 @@ components:
 
   responses:
     TenantDataErasure:
-      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      description: |
+        tenant.data_erasure_in_progress: se están borrando los datos del tenant del portador (D-127). server.busy: solo en una
+        escritura, que no obtuvo su turno porque otra sobre los mismos datos no terminó a tiempo; no guardó nada y puede
+        repetirse (D-130). Retry-After dice cuándo volver a intentarlo; no reintentes en bucle.
       headers:
         Retry-After:
           description: Segundos.
@@ -520,7 +527,7 @@ components:
               - type: object
                 properties:
                   code:
-                    enum: [tenant.data_erasure_in_progress]
+                    enum: [tenant.data_erasure_in_progress, server.busy]
     Problem:
       description: Problem Details (RFC 9457).
       content:

@@ -12,6 +12,9 @@ public sealed record ServiceSnapshot(Guid Id, string Code, ServiceData Data, Ser
     public ActivationRequest? Request { get; init; }
 
     public FirstActivation? Activation { get; init; }
+
+    /// <summary>Quién cambió el borrador, según su historial; hace falta mientras hay una solicitud que decidir.</summary>
+    public IReadOnlyList<string> DraftEditors { get; init; } = [];
 }
 
 /// <summary>Estado propio del servicio, inmutable: cada cambio produce una copia. El código no cambia nunca.</summary>
@@ -33,6 +36,8 @@ public sealed record ServiceProps : IProps
 
     public FirstActivation? Activation { get; init; }
 
+    public IReadOnlyList<string> DraftEditors { get; init; } = [];
+
     object ICloneable.Clone() => this with { };
 
     internal static ServiceProps From(ServiceSnapshot snapshot) => new()
@@ -45,5 +50,6 @@ public sealed record ServiceProps : IProps
         Usages = [.. snapshot.Usages],
         Request = snapshot.Request,
         Activation = snapshot.Activation,
+        DraftEditors = [.. snapshot.DraftEditors],
     };
 }
