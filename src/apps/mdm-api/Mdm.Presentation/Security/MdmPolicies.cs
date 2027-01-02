@@ -19,8 +19,14 @@ public static class MdmPolicies
     /// <summary>Modificar un socio o una ubicación, y dar de alta y modificar las sedes de un socio.</summary>
     public const string Update = "mdm.organizacion.modificar";
 
-    /// <summary>Suspender, activar y archivar socios; desactivar, reactivar y cerrar sedes; activar y desactivar ubicaciones.</summary>
+    /// <summary>Desactivar y reactivar sedes y ubicaciones; desactivar, reactivar y cerrar lugares de llenado.</summary>
     public const string Lifecycle = "mdm.organizacion.ciclo-vida";
+
+    /// <summary>
+    /// Lo que se reserva al responsable (D-140): suspender, activar y archivar socios, vencer identificadores, terminar roles y cerrar sedes
+    /// (<c>party.approve</c> de API-MDM-002).
+    /// </summary>
+    public const string PartyApprove = "mdm.organizacion.aprobar";
 
     /// <summary>Mantener los catálogos de socios que son del tenant: hoy, los sistemas externos (<c>party.catalog_admin</c> de API-MDM-002).</summary>
     public const string CatalogAdmin = "mdm.catalogos.administrar";
@@ -87,7 +93,7 @@ public static class MdmPolicies
     /// <summary>Todas las políticas que se registran.</summary>
     internal static readonly string[] All =
     [
-        Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, PartyCatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove,
+        Tenant, Read, Create, Update, Lifecycle, PartyApprove, CatalogAdmin, PartyCatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove,
         ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TaxCatalogAdmin, ServiceLinkRead, TenantsRead, EventsRepublish,
     ];
 

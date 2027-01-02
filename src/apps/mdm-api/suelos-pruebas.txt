@@ -59,6 +59,7 @@
 # 2027-01-02: Presentation.IntegrationTest sube a 903 por los casos compartidos con el simulador (G-715), con el total medido con Docker.
 # 2027-01-02: suben tres por reintentar las filas que fallaron y por la espera al aplicar una importación (D-131), con el total medido con Docker.
 # 2027-01-02: suben Application.Test a 477 y Presentation.IntegrationTest a 913 por las lecturas de quien ve servicios y las relaciones de otros tenants (D-133, D-134), con el total de las cinco medido con D-127 y D-131 juntas.
+# 2027-01-02: Presentation.IntegrationTest sube a 932 por las acciones reservadas al responsable (D-140), con el total descubierto.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -69,4 +70,4 @@ Mdm.Domain.Test 629
 Mdm.Application.Test 477
 Mdm.Infrastructure.Test 137
 Mdm.Infrastructure.IntegrationTest 207
-Mdm.Presentation.IntegrationTest 913
+Mdm.Presentation.IntegrationTest 932

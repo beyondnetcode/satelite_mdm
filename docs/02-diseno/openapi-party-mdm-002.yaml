@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de partes (Party)
-  version: 0.39.0
+  version: 0.40.0
   summary: Contrato API-MDM-002 de mdm-api para Party, identificadores, roles, establecimientos, relaciones, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-002` (Borrador). Publica 102 operaciones. El simulador `mdm-mock` parte
@@ -9,6 +9,11 @@ info:
     F-01 a F-15 y C-26 desde 0.23.0; BU-01 a BU-06 y C-27 a C-31 desde 0.24.0; C-32 a C-36 desde 0.28.0).
     La prosa y el porqué de cada regla están en `contrato-api-party-mdm-002.es.md`;
     el dominio en `DOM-MDM-002`. Es la fuente del mock `mdm-mock` del frontend (D-044).
+
+    0.40.0 (cambia el servidor; D-140, G-798, 2027-01-02): P-05, P-06, P-07, P-10, P-15 y P-22 piden party.approve en lugar de party.maintain.
+    UMS lo emite como mdm_aprobar_organizaciones.approve y solo lo recibe el responsable: quien solo tiene party.maintain recibe ahora 403
+    auth.forbidden. Terminar una clasificación (P-31), desactivar y reactivar sedes (P-20, P-21) y los lugares de llenado siguen con
+    party.maintain. Ningún campo cambia. Antes de desplegar mdm-api, UMS debe tener la opción en todos los tenants.
 
     0.39.0 (aditiva, expand; D-133, D-134, G-788, G-804, G-808, 2027-01-02): C-09, C-27 y BU-06 se leen también con service.read
     (x-alternative-permission), porque de ahí salen el sistema, la unidad y la empresa que se vinculan a un servicio. Sus fichas (C-35, C-36), las
@@ -515,7 +520,7 @@ paths:
     delete:
       tags: [Parties]
       operationId: archiveParty
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-07 Archiva la Party (terminal, borrado lógico)
       description: If-Match con la versión de la Party. Evento PartyArchived.
       parameters:
@@ -679,7 +684,7 @@ paths:
     post:
       tags: [Parties]
       operationId: suspendParty
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-05 Suspende la Party
       description: If-Match con la versión de la Party. Evento PartySuspended.
       parameters:
@@ -704,7 +709,7 @@ paths:
     post:
       tags: [Parties]
       operationId: activateParty
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-06 Reactiva una Party suspendida
       description: If-Match con la versión de la Party. Evento PartyActivated.
       parameters:
@@ -786,7 +791,7 @@ paths:
     post:
       tags: [Identifiers]
       operationId: expirePartyIdentifier
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-10 Vence un identificador
       description: If-Match con la versión de la Party. Evento PartyIdentifierExpired.
       parameters:
@@ -921,7 +926,7 @@ paths:
     post:
       tags: [Roles]
       operationId: terminatePartyRole
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-15 Termina un rol (terminal)
       description: If-Match con la versión de la Party. Evento PartyRoleTerminated.
       parameters:
@@ -1054,7 +1059,7 @@ paths:
     delete:
       tags: [Establishments]
       operationId: closeEstablishment
-      x-required-permission: party.maintain
+      x-required-permission: party.approve
       summary: P-22 Cierra un establecimiento (terminal)
       description: If-Match con la versión de la Party. Evento EstablishmentClosed.
       parameters:
