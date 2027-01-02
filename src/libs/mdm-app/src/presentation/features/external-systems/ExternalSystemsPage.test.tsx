@@ -86,6 +86,12 @@ describe('P-MDM-05 Sistemas: consulta (G-564)', () => {
     expect(within(dialog).getAllByRole('link', { name: 'ORG S.A.' })[0]).toHaveAttribute('href', expect.stringContaining('section=business-units'));
   });
 
+  it('quien ve servicios y no organizaciones no tiene «Ver unidades que lo usan» (D-133)', async () => {
+    const { user } = await openCatalog({ role: 'RESPONSABLE_MDM', scopes: ['mdm_ver_catalogos_de_partes.view', 'mdm_gestionar_catalogos_de_partes.manage', 'mdm_ver_servicios.view'] });
+    await user.click(screen.getByRole('button', { name: 'Más acciones del sistema ERP corporativo' }));
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Editar', 'Desactivar']);
+  });
+
   it('por defecto solo los activos; «Mostrar inactivos» incluye los desactivados con su estado en texto', async () => {
     const store = new MdmMockStore();
     for (const system of store.externalSystems.values()) system.isActive = false;

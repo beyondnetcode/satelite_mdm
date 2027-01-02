@@ -1,4 +1,4 @@
-import type { BusinessUnitAssignment, ServiceUsageAssignment, ServiceUsageAssignmentSearchItem, UsageKind } from '@mdm/contracts';
+import type { AssociableCompany, ServiceUsageAssignment, ServiceUsageAssignmentSearchItem, UsageKind } from '@mdm/contracts';
 import { isCivilDate, previousDay } from './field-rules.ts';
 
 /**
@@ -22,10 +22,11 @@ export interface CompanyChoice {
 /**
  * Empresas del selector: las asignaciones `Active` de la unidad que no vencieron antes de hoy ni están anuladas, de
  * organizaciones activas, por nombre. Lo vencido o terminado no se ofrece: la asociación exige la unidad vigente en «desde».
+ * Sin estados (quien no ve organizaciones), el servidor ya quitó lo que no se puede asociar.
  */
-export function companyChoices(assignments: readonly BusinessUnitAssignment[], today: string): readonly CompanyChoice[] {
+export function companyChoices(assignments: readonly AssociableCompany[], today: string): readonly CompanyChoice[] {
   return assignments
-    .filter((item) => item.status === 'Active' && item.partyStatus === 'Active' && (item.validTo === null || (item.validTo >= today && item.validTo >= item.validFrom)))
+    .filter((item) => item.status !== 'Ended' && (item.partyStatus ?? 'Active') === 'Active' && (item.validTo === null || (item.validTo >= today && item.validTo >= item.validFrom)))
     .map((item) => ({ id: item.id, partyId: item.partyId, partyCode: item.partyCode, partyLegalName: item.partyLegalName, validFrom: item.validFrom, validTo: item.validTo }))
     .toSorted((a, b) => a.partyLegalName.localeCompare(b.partyLegalName, 'es') || a.validFrom.localeCompare(b.validFrom));
 }

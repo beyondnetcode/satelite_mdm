@@ -43,6 +43,9 @@ public sealed record AssignmentFilter(AssignmentDay Day)
     public AssignmentStatusFilter Status { get; init; }
 
     public bool EffectiveOnly { get; init; }
+
+    /// <summary>Las que siguen vivas hoy, vigentes o programadas, de una empresa activa; sea cual sea el día en que se evalúan.</summary>
+    public bool AssociableOnly { get; init; }
 }
 
 /// <summary>Última fila vista.</summary>

@@ -19,6 +19,7 @@ import type {
   ClassifyPartyRequest,
   AssignBusinessUnitRequest,
   BusinessUnit,
+  AssociableCompanyPage,
   BusinessUnitAssignmentPage,
   BusinessUnitAssignmentQuery,
   BusinessUnitCreatedResponse,
@@ -1766,6 +1767,13 @@ export class MockMdmGateway implements MdmGateway {
   endBusinessUnitAssignment(partyId: string, assignmentId: string, request: EndBusinessUnitAssignmentRequest, ifMatch: number): Promise<WriteResult> {
     return this.logisticsWrite('BU-05', request, bodies.END_BUSINESS_UNIT_ASSIGNMENT, (context) =>
       businessUnits.endBusinessUnitAssignment(context, { partyId, id: assignmentId }, request, ifMatch),
+    );
+  }
+
+  listAssociableCompanies(businessUnitCode: string, options?: ReadOptions): Promise<AssociableCompanyPage> {
+    return this.searchBusinessUnitAssignments(
+      { partyId: null, businessUnitCode, systemCode: null, systemInstanceCode: null, status: 'all', effectiveOnly: false, asOf: null, limit: 200, cursor: null },
+      options,
     );
   }
 

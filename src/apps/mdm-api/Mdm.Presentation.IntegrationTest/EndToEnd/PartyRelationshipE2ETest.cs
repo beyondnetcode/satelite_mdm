@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using FluentAssertions;
 using Mdm.Presentation.IntegrationTest.Support;
 
@@ -177,5 +178,43 @@ public sealed class PartyRelationshipE2ETest(MdmApiFixture fixture) : PartyLinks
         (await ReadAsync(Kinds + "/GROUP_MEMBER_OF/role-rules/impact?fromRoleTypeCodes=&toRoleTypeCodes=SUPPLIER", InternalToken)).GetProperty("affectedCount").GetInt32()
             .Should().Be(0, "sin regla no hay dependientes, y la cabeza conserva un rol admitido");
         await RejectedAsync(As(new Call(HttpMethod.Get, Kinds + "/NO_EXISTE/role-rules/impact")), HttpStatusCode.NotFound, "common.not_found");
+    }
+
+    /// <summary>G-788: cuántas relaciones son de otros tenants, contadas una vez aunque dependan sus dos extremos, y sin nombrar a nadie.</summary>
+    [Fact]
+    public async Task El_impacto_dice_cuantas_relaciones_son_de_otros_tenants_sin_nombrarlos()
+    {
+        RequireApi();
+        const string Url = Kinds + "/GROUP_MEMBER_OF/role-rules/impact?fromRoleTypeCodes=SUPPLIER&toRoleTypeCodes=CUSTOMER&limit=2";
+        async Task<Partner> MemberAsync(string suffix, string token)
+        {
+            var body = await CreatedAsync(new Call(HttpMethod.Post, PartiesUrl) { Body = PartyBody(Unique + suffix, NewRuc(), new { roleTypeCode = "INTERNAL_COMPANY" }), Token = token });
+            return new Partner(body.GetProperty("id").GetGuid(), Unique + suffix, string.Empty);
+        }
+
+        async Task RelateAsync(string token, string head, params string[] members)
+        {
+            var to = await MemberAsync(head, token);
+            foreach (var member in members)
+            {
+                await StartedAsync(Start(await MemberAsync(member, token), to, "GROUP_MEMBER_OF") with { Token = token });
+            }
+        }
+
+        static (int All, int Others) CountsOf(JsonElement impact) =>
+            (impact.GetProperty("affectedRelationshipCount").GetInt32(), impact.GetProperty("otherTenantsRelationshipCount").GetInt32());
+
+        // La base es común a las pruebas: se mira lo que añade esta.
+        var before = await ReadAsync(Url, InternalToken);
+        await RelateAsync(InternalToken, "P0", "P1", "P2", "P3");
+        await RelateAsync(TokenOfB, "Z0", "Z1", "Z2");
+
+        var impact = await ReadAsync(Url, InternalToken);
+        (CountsOf(impact).All - CountsOf(before).All, CountsOf(impact).Others - CountsOf(before).Others).Should().Be((5, 2));
+        (impact.GetProperty("affectedCount").GetInt32() - before.GetProperty("affectedCount").GetInt32()).Should().Be(10, "cuenta los dos extremos de cada una");
+        var every = await ReadAsync(Url.Replace("limit=2", "limit=200", StringComparison.Ordinal), InternalToken);
+        Items(every).Select(i => Text(i, "code")).Should().Contain([Unique + "P0", Unique + "P1"]);
+        every.GetRawText().Should().NotContain(Unique + "Z");
+        CountsOf(every).Should().Be(CountsOf(impact), "la página no cambia el total");
     }
 }

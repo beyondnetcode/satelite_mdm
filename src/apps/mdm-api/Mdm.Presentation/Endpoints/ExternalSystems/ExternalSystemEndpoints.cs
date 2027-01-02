@@ -45,7 +45,7 @@ public sealed record ExternalSystemRequest(string? Code, string? Name)
 public sealed record ExternalSystemCreatedResponse(Guid Id, string Code, long Version);
 
 /// <summary>
-/// Catálogo de sistemas externos del tenant (C-09 a C-13 y C-35 de API-MDM-002, D-106). Lo lee quien lee socios; lo mantiene quien
+/// Catálogo de sistemas externos del tenant (C-09 a C-13 y C-35 de API-MDM-002, D-106). Lo lee quien lee socios, y la lista también quien lee servicios (D-133); lo mantiene quien
 /// administra catálogos. Toda escritura menos el alta exige <c>If-Match</c>.
 /// </summary>
 public static class ExternalSystemEndpoints
@@ -57,7 +57,7 @@ public static class ExternalSystemEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
         var systems = app.MapGroup(Root).WithTags("ExternalSystems");
-        systems.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.Read);
+        systems.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.ServiceLinkRead);
         systems.MapPost("/", RegisterAsync).RequireAuthorization(MdmPolicies.CatalogAdmin);
         systems.MapGet(One, GetAsync).RequireAuthorization(MdmPolicies.Read);
         systems.MapPut(One, ([AsParameters] ExternalSystemCall c, [FromBody] ExternalSystemRequest? body) =>

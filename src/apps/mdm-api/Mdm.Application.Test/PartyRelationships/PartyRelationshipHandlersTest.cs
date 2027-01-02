@@ -149,11 +149,12 @@ public sealed class PartyRelationshipHandlersTest : HandlerFixture
         var store = new Mock<IRelationshipKindImpactReadStore>();
         ProposedRules? asked = null;
         store.Setup(s => s.GetAsync(It.IsAny<ProposedRules>(), It.IsAny<ImpactWindow>(), It.IsAny<CancellationToken>()))
-            .Callback<ProposedRules, ImpactWindow, CancellationToken>((p, _, _) => asked = p).ReturnsAsync(new ImpactRows(4, 1, []));
+            .Callback<ProposedRules, ImpactWindow, CancellationToken>((p, _, _) => asked = p).ReturnsAsync(new ImpactRows(4, 1, []) { AffectedRelationshipCount = 1, OtherTenantsRelationshipCount = 1 });
 
         var impact = (await new GetRoleRulesImpactQueryHandler(_kinds.Object, store.Object, _clock).Handle(new GetRoleRulesImpactQuery("AGENT_OF") { To = ["CUSTOMER"] }, Ct)).Value;
 
         (impact.RelationshipCount, impact.AffectedCount, impact.HasMore).Should().Be((4, 1, false));
+        (impact.AffectedRelationshipCount, impact.OtherTenantsRelationshipCount).Should().Be((1, 1));
         (asked!.Rules.From.Count, asked.Rules.To.Single(), asked.Day).Should().Be((0, "CUSTOMER", Today));
     }
 }

@@ -113,7 +113,41 @@ describe('P-MDM-07 Tipos de relación: editar roles (C-24, C-25)', () => {
 
     expect(await within(dialog).findByText(/relaci(ón|ones) vigentes? dependen? de/)).toBeInTheDocument();
     expect(within(dialog).getAllByText(/AGENCIA MARÍTIMA DEL SUR S\.A\.C\. \(Origen, agente\), con Agente marítimo/).length).toBeGreaterThan(0);
+    expect(within(dialog).queryByText(/otras? empresas? de la suite/)).not.toBeInTheDocument();
     expect(changeRelationshipKindRoleRules).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { others: 2, total: 5, text: /^2 son de otras empresas de la suite/ },
+    { others: 1, total: 4, text: /^1 es de otra empresa de la suite/ },
+  ])('con 3 relaciones propias y $others ajenas dice cuántas son de otras empresas, sin nombrarlas', async ({ others, total, text }) => {
+    const own = ['UNO', 'DOS', 'TRES'].map((name, index) => ({
+      relationshipId: `0196f000-0000-7000-8000-00000000000${String(index)}`,
+      end: 'from' as const,
+      partyId: `0196f000-0000-7000-8000-00000000001${String(index)}`,
+      code: name,
+      legalName: `Propia ${name}`,
+      roleTypeCodes: ['SHIPPING_AGENT'],
+    }));
+    const getRelationshipKindImpact = vi.fn<MdmGateway['getRelationshipKindImpact']>().mockResolvedValue({
+      kindCode: 'AGENT_OF',
+      relationshipCount: 9,
+      affectedCount: total + others,
+      affectedRelationshipCount: total,
+      otherTenantsRelationshipCount: others,
+      items: own,
+      nextCursor: null,
+      hasMore: false,
+    });
+    const { user } = await openCatalog({ decorateGateway: (base) => overrideGateway(base, { getRelationshipKindImpact }) });
+    const dialog = await openEditor(user, 'Agente de');
+    await user.click(within(endOf(dialog, /Origen: Agente/)).getByRole('checkbox', { name: /Agente marítimo/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+
+    expect(await within(dialog).findByText(`${String(total)} relaciones vigentes dependen de los roles que quitas.`)).toBeInTheDocument();
+    expect(within(dialog).getByText(text)).toBeInTheDocument();
+    expect(within(dialog).getAllByRole('listitem').map((item) => item.textContent)).toEqual(own.map(({ legalName }) => expect.stringContaining(legalName) as string));
+    expect(within(dialog).queryByText(/Hay más en tu empresa/)).not.toBeInTheDocument();
   });
 
   it('un 412 ofrece recargar y conserva el borrador', async () => {

@@ -26,7 +26,7 @@ public sealed record CatalogItemCreatedResponse(string Code, long Version);
 
 /// <summary>
 /// Catálogo de unidades de negocio (C-27 a C-31 y C-36 de API-MDM-002, D-114). Es un dato de la plataforma: lo lee cualquier tenant y solo lo
-/// cambia el interno. Toda escritura menos el alta exige <c>If-Match</c>.
+/// cambia el interno. La lista la lee también quien ve servicios (D-133). Toda escritura menos el alta exige <c>If-Match</c>.
 /// </summary>
 internal static class BusinessUnitEndpoints
 {
@@ -35,7 +35,7 @@ internal static class BusinessUnitEndpoints
     public static void MapBusinessUnitEndpoints(this IEndpointRouteBuilder app)
     {
         var units = app.MapGroup(Root).WithTags("PartyCatalogs");
-        units.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.Read);
+        units.MapGet("/", ListAsync).RequireAuthorization(MdmPolicies.ServiceLinkRead);
         units.MapGet("/{code}", GetAsync).RequireAuthorization(MdmPolicies.Read);
         units.MapPost("/", RegisterAsync).RequireAuthorization(MdmPolicies.PartyCatalogAdmin);
         units.MapPut("/{code}", ChangeAsync).RequireAuthorization(MdmPolicies.PartyCatalogAdmin);
