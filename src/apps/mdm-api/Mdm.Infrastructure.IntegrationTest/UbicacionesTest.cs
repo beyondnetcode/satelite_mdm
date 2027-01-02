@@ -134,18 +134,21 @@ public sealed class UbicacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBa
         await using var context = Fixture.CreateContext(Tenant);
         await using var transaction = await context.Database.BeginTransactionAsync();
         var place = await context.GeoPlaces.OrderBy(p => p.Id).Select(p => p.Id).FirstAsync();
-        var (placed, free) = (await AddAsync(context, "G"), await AddAsync(context, "H"));
+        var (placed, free, old) = (await AddAsync(context, "G"), await AddAsync(context, "H"), await AddAsync(context, "I"));
         var (one, two) = (await AddPartyWithSiteAsync(context, (Unique + "G", "98765433"), placed.LocationId), await AddPartyWithSiteAsync(context, (Unique + "H", "98765434"), free.LocationId));
+        var three = await AddPartyWithSiteAsync(context, (Unique + "I", "98765435"), old.LocationId);
         await context.Locations.ExecuteUpdateAsync(s => s.SetProperty(l => l.CreatedAt, Reset));
-        await context.Locations.Where(l => l.Id == placed.LocationId).ExecuteUpdateAsync(s => s
+        await context.Locations.Where(l => l.Id == placed.LocationId).ExecuteUpdateAsync(s => s.SetProperty(l => l.PlacedAt, Reset.AddHours(1)));
+        await context.Locations.Where(l => l.Id == placed.LocationId || l.Id == old.LocationId).ExecuteUpdateAsync(s => s
             .SetProperty(l => l.GeoPlaceId, place).SetProperty(l => l.LocalityText, (string?)null).SetProperty(l => l.AdministrativeAreaText, (string?)null));
         await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, Reset.AddDays(1)));
         context.ChangeTracker.Clear();
 
         await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, Reset), CancellationToken.None);
 
-        var sites = await context.Establishments.AsNoTracking().Where(e => e.PartyId == one.PartyId || e.PartyId == two.PartyId).ToDictionaryAsync(e => e.PartyId);
-        sites[one.PartyId].Should().Match<EstablishmentRecord>(e => e.GeoPlaceId == place && e.PlacedAt == Reset);
+        var sites = await context.Establishments.AsNoTracking().Where(e => e.PartyId == one.PartyId || e.PartyId == two.PartyId || e.PartyId == three.PartyId).ToDictionaryAsync(e => e.PartyId);
+        sites[one.PartyId].Should().Match<EstablishmentRecord>(e => e.GeoPlaceId == place && e.PlacedAt == Reset.AddHours(1));
+        sites[three.PartyId].Should().Match<EstablishmentRecord>(e => e.GeoPlaceId == place && e.PlacedAt == Reset, "sin esa fecha vale cuándo se creó la ubicación");
         sites[two.PartyId].Should().Match<EstablishmentRecord>(e => e.GeoPlaceId == null && e.PlacedAt == null);
         await transaction.RollbackAsync();
     }

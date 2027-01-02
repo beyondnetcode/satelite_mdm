@@ -98,7 +98,7 @@ function reviewOf(review: ReviewRecord | undefined): Pick<AffectedAddress, 'revi
 function affectedOf(store: MdmMockStore, record: SuccessionRecord): readonly AffectedAddress[] {
   if (record.status === 'Rejected') return [];
   const places = affectedPlaces(record);
-  // Lo que se puso en el lugar después de que cambiara no está afectado; si no se sabe cuándo, sí (G-768).
+  // Lo que se puso en el lugar después de que cambiara no está afectado; si no se sabe cuándo, sí, salvo la ubicación que se creó después (G-768, G-814).
   const isAffected = (placeId: string | null, since: string | null): placeId is string => {
     const appliedAt = placeId === null ? undefined : places.get(placeId);
     return appliedAt !== undefined && (appliedAt === null || since === null || Date.parse(since) < Date.parse(appliedAt));
@@ -111,7 +111,7 @@ function affectedOf(store: MdmMockStore, record: SuccessionRecord): readonly Aff
       .map((site) => view({ reviewId: site.id, ownerType: 'Establishment', partyId: party.id, establishmentId: site.id, locationId: null, code: site.code }, site.address.geoPlaceId ?? '')),
   );
   const locations = [...store.siteLocations.values()]
-    .filter((item) => isAffected(item.geoPlaceId, item.createdAt))
+    .filter((item) => isAffected(item.geoPlaceId, item.placedAt ?? item.createdAt))
     .map((item) => view({ reviewId: item.id, ownerType: 'Location', partyId: null, establishmentId: null, locationId: item.id, code: item.code }, item.geoPlaceId ?? ''));
   return [...sites, ...locations].toSorted((a, b) => a.reviewId.localeCompare(b.reviewId));
 }

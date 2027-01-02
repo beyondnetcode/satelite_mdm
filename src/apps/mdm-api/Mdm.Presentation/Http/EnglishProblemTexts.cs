@@ -210,7 +210,7 @@ internal static class EnglishProblemTexts
         (GeoImportErrors.SourceUnknown, "The source does not exist", "sourceCode is not one of the MDM sources."),
         (GeoImportErrors.FileUnsupported, "MDM cannot read this file", "Today only the UNECE UN/LOCODE publication in CSV (UNLOCODE_CSV format) can be imported, on its own or in its zip."),
         (GeoImportErrors.DiffNotFound, "A difference does not belong to this batch", "No decision was saved: review the diffId values and try again."),
-        (GeoImportErrors.DuplicateFile, "That file was already uploaded", "Another batch of the same source has exactly that file."),
+        (GeoImportErrors.DuplicateFile, "That file was already uploaded", "Another batch of the same source has exactly that file, and uploading it again would not load anything that was missing."),
         (GeoImportErrors.NotReady, "The batch is not ready for review", "Wait until it is in ReadyForReview; if it failed, upload the file again."),
         (GeoImportErrors.AlreadyDecided, "The batch was already decided", "Someone already approved or rejected it."),
         (GeoImportErrors.NotReviewed, "There are differences left to decide", "Accept or exclude all those that need a decision and approve again."),

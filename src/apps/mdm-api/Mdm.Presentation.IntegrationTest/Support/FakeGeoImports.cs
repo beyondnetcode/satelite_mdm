@@ -23,7 +23,13 @@ public sealed class FakeGeoImports : ITradeLocationReadStore, IGeoImportReadStor
 
     public Task<bool> SourceExistsAsync(string sourceCode, CancellationToken ct) => Task.FromResult(true);
 
-    public Task<bool> FileExistsAsync(string sourceCode, byte[] sha256, CancellationToken ct) => Task.FromResult(true);
+    public Task<IReadOnlyList<EarlierImport>> ListEarlierAsync(string sourceCode, byte[] sha256, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<EarlierImport>>([new EarlierImport(Guid.NewGuid(), IsSameFile: true, IsFinished: false)]);
+
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>>(new Dictionary<Guid, IReadOnlyList<UnloadedLine>>());
+
+    public Task<IReadOnlySet<string>> ListActiveCountriesAsync(CancellationToken ct) => Task.FromResult<IReadOnlySet<string>>(new HashSet<string>());
 
     public Task AddAsync(GeoImport import, CancellationToken ct) => Task.CompletedTask;
 

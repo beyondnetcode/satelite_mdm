@@ -20,6 +20,8 @@ public sealed record UploadGeoImportCommand(string FileName, byte[] Content, Imp
 internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports, IUnitOfWork unitOfWork, RequestAudit audit)
     : ICommandHandler<UploadGeoImportCommand, ImportAcceptedDto>
 {
+    private static readonly Dictionary<string, KnownPort> NoPorts = [];
+
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<ImportAcceptedDto>> Handle(UploadGeoImportCommand request, CancellationToken cancellationToken)
     {
@@ -64,13 +66,28 @@ internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports
         }
 
         // Solo la publicación de UNECE tiene lector. Un archivo ilegible se rechaza aquí, antes de guardarlo.
-        var isReadable = source == UnLocode.Source && upload.Format == ImportFormat.UnlocodeCsv && UnLocodeFile.Read(upload.File.Content).Failure is null;
-        if (!isReadable)
+        var content = source == UnLocode.Source && upload.Format == ImportFormat.UnlocodeCsv ? UnLocodeFile.Read(upload.File.Content) : null;
+        if (content is not { Failure: null })
         {
             return GeoImportErrors.FileUnsupported;
         }
 
-        return await imports.FileExistsAsync(source, upload.File.Sha256, ct).ConfigureAwait(false) ? GeoImportErrors.DuplicateFile : null;
+        return await IsRepeatedAsync(upload, content, ct).ConfigureAwait(false) ? GeoImportErrors.DuplicateFile : null;
+    }
+
+    /// <summary>Con un lote del mismo archivo sin terminar, siempre se repite. Si ya se aplicó, salvo que ahora se pueda cargar algo más de él.</summary>
+    private async Task<bool> IsRepeatedAsync(ImportUpload upload, UnLocodeContent content, CancellationToken ct)
+    {
+        var earlier = await imports.ListEarlierAsync(upload.SourceCode, upload.File.Sha256, ct).ConfigureAwait(false);
+        var same = earlier.Where(i => i.IsSameFile).ToList();
+        if (same.Count == 0 || same.Exists(i => !i.IsFinished))
+        {
+            return same.Count > 0;
+        }
+
+        var leftOut = RepeatedFile.LinesLeftOut(content, await EarlierUploads.LoadAsync(imports, earlier, ct).ConfigureAwait(false));
+        var countries = await imports.ListActiveCountriesAsync(ct).ConfigureAwait(false);
+        return !RepeatedFile.BringsSomethingNew(content, new ImportScope(NoPorts, countries, upload.CountryCode) { OnlyLines = leftOut });
     }
 
     private static Result<ImportAcceptedDto> Fail(string error) => Result<ImportAcceptedDto>.Failure(error);

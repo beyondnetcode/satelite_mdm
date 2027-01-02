@@ -127,6 +127,57 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
     }
 
+    [Fact]
+    public async Task Una_ubicacion_puesta_en_el_lugar_despues_de_que_cambiara_no_esta_afectada_aunque_ya_existiera()
+    {
+        RequireSqlServer();
+        var (divided, other) = (await PlaceAsync("250102"), await PlaceAsync("250103"));
+        var (before, moved) = (await OpenLocationAsync("P", divided), await OpenLocationAsync("Q", other));
+        var id = await ApproveAsync(await ProposeAsync(SuccessionType.Split, Continues(divided), new SuccessionParticipant(Guid.NewGuid(), other, ParticipantRole.Successor)));
+        await ApplyAllAsync();
+
+        await MoveLocationAsync(before, divided, "Otro nombre");
+        await MoveLocationAsync(moved, divided, "Trasladada");
+        (await AffectedLocationsAsync(id)).Should().Equal(before);
+
+        // Sin fecha, como en lo guardado antes de tenerla, vale cuándo se creó.
+        await using var context = Fixture.CreateContext(Tenant);
+        await context.Locations.Where(l => l.Id == moved).ExecuteUpdateAsync(s => s.SetProperty(l => l.PlacedAt, (DateTimeOffset?)null));
+        (await AffectedLocationsAsync(id)).Should().BeEquivalentTo([before, moved]);
+        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+    }
+
+    private async Task<IEnumerable<Guid>> AffectedLocationsAsync(Guid succession)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var page = await new SuccessionReadStore(context, new(TimeProvider.System)).ListAffectedAsync((succession, null), new StoreSlice<AddressPosition>(null, 50), CancellationToken.None);
+        return page.Items.Select(a => a.LocationId!.Value);
+    }
+
+    private static LocationData PatioAt(Guid place, string name) => new(name, "CONTAINER_YARD", "PE") { GeoPlaceId = place, Lines = new AddressLines("Av. 1"), Validity = new Validity(Past, null) };
+
+    private async Task<Guid> OpenLocationAsync(string suffix, Guid place)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var repository = new LocationRepository(context);
+        var operation = new LocationOperation(Actor, Today, await repository.GetCatalogsAsync(), new LocationFacts { Address = Placed.Address });
+        var location = Location.Register(Code.Create(Unique + suffix), PatioAt(place, "Patio"), operation).Value;
+        await repository.AddAsync(location);
+        await context.SaveChangesAsync();
+        return location.LocationId;
+    }
+
+    private async Task MoveLocationAsync(Guid id, Guid place, string name)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var repository = new LocationRepository(context);
+        var location = (await repository.GetAsync(id))!;
+        var operation = new LocationOperation(Actor, Today, await repository.GetCatalogsAsync(), new LocationFacts { Address = Placed.Address });
+        location.Change(PatioAt(place, name), operation).IsSuccess.Should().BeTrue();
+        await repository.UpdateAsync(location);
+        await context.SaveChangesAsync();
+    }
+
     private async Task<IEnumerable<Guid>> AffectedAsync(Guid succession)
     {
         await using var context = Fixture.CreateContext(Tenant);

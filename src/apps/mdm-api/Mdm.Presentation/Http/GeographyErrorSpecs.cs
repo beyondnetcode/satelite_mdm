@@ -43,7 +43,7 @@ internal static class GeographyErrorSpecs
         [GeoImportErrors.DiffNotFound] = Unprocessable(
             GeoImportErrors.DiffNotFound, "Una diferencia no es de este lote", "No se guardó ninguna decisión: revisa los diffId y reintenta."),
         [GeoImportErrors.DuplicateFile] = Conflict(
-            GeoImportErrors.DuplicateFile, "Ese archivo ya se subió", "Otro lote de la misma fuente tiene exactamente ese archivo."),
+            GeoImportErrors.DuplicateFile, "Ese archivo ya se subió", "Otro lote de la misma fuente tiene exactamente ese archivo, y volver a subirlo no cargaría nada que faltara."),
         [GeoImportErrors.NotReady] = Conflict(
             GeoImportErrors.NotReady, "El lote no está listo para revisar", "Espera a que esté en ReadyForReview; si falló, sube el archivo de nuevo."),
         [GeoImportErrors.AlreadyDecided] = Conflict(

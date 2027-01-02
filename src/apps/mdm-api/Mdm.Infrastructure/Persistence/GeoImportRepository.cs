@@ -1,4 +1,5 @@
 using Mdm.Application.Common.Exceptions;
+using Mdm.Application.Geography.Imports;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
@@ -13,12 +14,41 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
 {
     private static readonly byte Failed = (byte)ImportStatus.Failed.Id;
     private static readonly byte Rejected = (byte)ImportStatus.Rejected.Id;
+    private static readonly byte Approved = (byte)ImportStatus.Approved.Id;
+    private static readonly byte Applied = (byte)ImportStatus.Applied.Id;
+    private static readonly byte AppliedWithErrors = (byte)ImportStatus.AppliedWithErrors.Id;
 
     public Task<bool> SourceExistsAsync(string sourceCode, CancellationToken ct) =>
         dbContext.SourceLicenses.AsNoTracking().AnyAsync(s => s.Code == sourceCode, ct);
 
-    public Task<bool> FileExistsAsync(string sourceCode, byte[] sha256, CancellationToken ct) => dbContext.ImportBatches.AsNoTracking()
-        .AnyAsync(b => b.Source.Code == sourceCode && b.FileSha256 == sha256 && b.StatusId != Failed && b.StatusId != Rejected, ct);
+    public async Task<IReadOnlyList<EarlierImport>> ListEarlierAsync(string sourceCode, byte[] sha256, CancellationToken ct) => await dbContext.ImportBatches.AsNoTracking()
+        .Where(b => b.Source.Code == sourceCode && b.StatusId != Failed && b.StatusId != Rejected)
+        .Select(b => new EarlierImport(b.Id, b.FileSha256 == sha256, b.StatusId == Applied || b.StatusId == AppliedWithErrors)
+        {
+            IsApproved = b.StatusId >= Approved,
+            DataCutoffDate = b.DataCutoffDate,
+            CountryCode = b.CountryCode,
+            UploadedAt = b.UploadedAt,
+        })
+        .ToListAsync(ct).ConfigureAwait(false);
+
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct)
+    {
+        var error = (byte)DiffKind.Error.Id;
+        var rows = await dbContext.ImportDiffs.AsNoTracking().Where(d => importIds.Contains(d.ImportId) && d.KindId == error)
+            .Select(d => new { d.ImportId, d.LineNumber, d.CodeValue }).ToListAsync(ct).ConfigureAwait(false);
+
+        // El aviso de un país no lleva código. Su texto no sirve para reconocerlo: cambió de una versión a otra. Las líneas con código ilegible tampoco
+        // llevan código, pero no se confunden: siguen sin país y no caen entre las de ninguno. Si el lector llega a admitir más formas de código, revisa esto.
+        return rows.GroupBy(d => d.ImportId).ToDictionary(
+            g => g.Key, IReadOnlyList<UnloadedLine> (g) => [.. g.Select(d => new UnloadedLine(d.LineNumber, IsWholeCountry: d.CodeValue is null))]);
+    }
+
+    public async Task<IReadOnlySet<string>> ListActiveCountriesAsync(CancellationToken ct)
+    {
+        var active = (byte)PlaceStatus.Active.Id;
+        return await dbContext.Countries.AsNoTracking().Where(c => c.StatusId == active).Select(c => c.Alpha2).ToHashSetAsync(StringComparer.Ordinal, ct).ConfigureAwait(false);
+    }
 
     public async Task AddAsync(GeoImport import, CancellationToken ct)
     {
@@ -101,6 +131,17 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
         var (exclude, added) = ((byte)DiffDecision.Exclude.Id, (byte)DiffKind.Added.Id);
         var diffs = dbContext.ImportDiffs.AsNoTracking().Where(d => d.ImportId == importId && (d.DecisionId == null || d.DecisionId != exclude));
         return await diffs.AnyAsync(d => dbContext.GeoPlaces.Any(p => p.Id == d.TargetPlaceId && p.Version != d.BaselineVersion), ct).ConfigureAwait(false)
-            || await diffs.AnyAsync(d => d.KindId == added && dbContext.OfficialCodes.Any(c => c.Scheme.Code == UnLocode.Scheme && c.Value == d.CodeValue), ct).ConfigureAwait(false);
+            || await diffs.AnyAsync(d => d.KindId == added && dbContext.OfficialCodes.Any(c => c.Scheme.Code == UnLocode.Scheme && c.Value == d.CodeValue), ct).ConfigureAwait(false)
+            || await IsSupersededAsync(importId, diffs, ct).ConfigureAwait(false);
+    }
+
+    private async Task<bool> IsSupersededAsync(Guid importId, IQueryable<ImportDiffRecord> diffs, CancellationToken ct)
+    {
+        // Un error no se aplica: no cuenta su país.
+        var error = (byte)DiffKind.Error.Id;
+        var countries = await diffs.Where(d => d.KindId != error && d.CodeValue != null).Select(d => d.CodeValue!.Substring(0, 2)).Distinct().ToListAsync(ct).ConfigureAwait(false);
+        var upload = await dbContext.ImportBatches.AsNoTracking().Where(b => b.Id == importId).Select(b => new { b.Source.Code, b.FileSha256 }).SingleAsync(ct).ConfigureAwait(false);
+        var earlier = await ListEarlierAsync(upload.Code, upload.FileSha256, ct).ConfigureAwait(false);
+        return countries.Exists(c => RepeatedFile.IsSuperseded(c, earlier));
     }
 }

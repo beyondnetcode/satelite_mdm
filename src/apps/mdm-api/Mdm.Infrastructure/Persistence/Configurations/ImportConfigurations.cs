@@ -41,10 +41,10 @@ internal sealed class ImportConfiguration :
         builder.Property(x => x.FailureReason).HasMaxLength(ReasonLength);
         builder.Property(x => x.Version).ValueGeneratedNever().IsConcurrencyToken();
 
-        // Un lote que falló o se rechazó no impide volver a subir su archivo.
+        // Dos lotes sin terminar no llevan el mismo archivo. Si uno ya se aplicó, decide la subida: solo se admite si trae algo nuevo (D-126).
         builder.HasIndex(x => new { x.SourceLicenseId, x.FileSha256 })
             .IsUnique()
-            .HasFilter("[StatusId] <> 4 AND [StatusId] <> 9")
+            .HasFilter("[StatusId] <> 4 AND [StatusId] <> 7 AND [StatusId] <> 8 AND [StatusId] <> 9")
             .HasDatabaseName(DuplicateKeyConflictException.GeoImportFile);
         builder.HasIndex(x => new { x.StatusId, x.UploadedAt }).HasDatabaseName("IX_ImportBatches_StatusId_UploadedAt");
         builder.HasOne(x => x.Source).WithMany().HasForeignKey(x => x.SourceLicenseId).OnDelete(DeleteBehavior.NoAction).HasConstraintName("FK_ImportBatches_SourceLicenseId");

@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text;
 using FluentAssertions;
 using Mdm.Application.Geography.Imports;
+using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 
@@ -169,5 +170,48 @@ public sealed class UnLocodeImportTest
 
         Compare(Csv, []).Single(d => d.Kind == DiffKind.Error).Error.Should().Contain("XZ").And.Contain("2 lugares");
         Compare(Csv, [], "CL").Should().ContainSingle().Which.Code.Should().Be("CLVAP");
+    }
+
+    private const string Repeated = ",PE,CLL,Callao,Callao,CAL,AI,1--4----,0401,,,\n,PE,PAI,Paita,Paita,PIU,RR,1,,,,\n,PE,ILO,Ilo,Ilo,MOQ,ZZ,1,,,,\n,CL,VAP,Valparaiso,Valparaiso,VS,AI,1,,,,\n,CL,ANF,Antofagasta,Antofagasta,AN,AI,1,,,,\n";
+
+    private static EarlierImport Load(int day, string? country = null) =>
+        new(Guid.NewGuid(), IsSameFile: true, IsFinished: true) { IsApproved = true, UploadedAt = new DateTimeOffset(2026, 7, day, 0, 0, 0, TimeSpan.Zero), CountryCode = country };
+
+    private static IReadOnlySet<int> LeftOut(params (EarlierImport Import, UnloadedLine[] Lines)[] loads) => RepeatedFile.LinesLeftOut(
+        Read(Repeated), new EarlierUploads([.. loads.Select(l => l.Import)], loads.ToDictionary(l => l.Import.Id, IReadOnlyList<UnloadedLine> (l) => l.Lines)));
+
+    [Fact]
+    public void De_un_archivo_ya_cargado_queda_por_cargar_lo_ilegible_y_el_pais_entero_que_faltaba()
+    {
+        UnloadedLine[] first = [new(2, IsWholeCountry: false), new(3, IsWholeCountry: false), new(4, IsWholeCountry: true)];
+
+        LeftOut((Load(1), first)).Should().BeEquivalentTo([2, 3, 4, 5], "el aviso del país solo lleva su primera línea");
+        LeftOut((Load(1), first), (Load(2), [new(3, IsWholeCountry: false)])).Should().BeEquivalentTo([3], "la segunda carga recuperó lo demás");
+        LeftOut((Load(1), first), (Load(2, "CL"), [])).Should().BeEquivalentTo([2, 3], "la segunda solo miró Chile");
+        LeftOut((Load(1), [new(5, IsWholeCountry: false)]), (Load(2), [new(5, IsWholeCountry: true)]))
+            .Should().BeEquivalentTo([5], "si el país falta después, lo que la primera ya cargó no vuelve");
+    }
+
+    [Fact]
+    public void De_un_archivo_cargado_solo_para_un_pais_quedan_por_cargar_los_demas()
+    {
+        LeftOut((Load(1, "CL"), [])).Should().BeEquivalentTo([1, 2, 3], "nadie miró Perú");
+        LeftOut((Load(1, "CL"), []), (Load(2), [new(3, IsWholeCountry: false)])).Should().BeEquivalentTo([3], "la segunda ya miró Perú");
+
+        var later = new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: true) { IsApproved = true, DataCutoffDate = new DateOnly(2026, 12, 1), CountryCode = "PE" };
+        LeftOut((Load(1, "CL"), []), (later, [])).Should().BeEmpty("Perú ya tiene una edición posterior");
+    }
+
+    [Fact]
+    public void Lo_que_queda_por_cargar_se_compara_solo_y_sin_proponer_bajas()
+    {
+        KnownPort[] known = [Known(Callao with { Functions = "1" }), Known(Callao with { Code = "PECHM" }), Known(Callao with { Code = "CLIQQ" })];
+        List<PlannedDiff> CompareOnly(IReadOnlySet<int>? lines) =>
+            [.. UnLocodeComparison.Compare(Read(Repeated), new ImportScope(known.ToDictionary(k => k.Port.Code), Countries, null) { OnlyLines = lines })];
+
+        CompareOnly(null).Select(d => d.Kind).Should().Contain([DiffKind.Changed, DiffKind.Removed], "la primera carga mira el archivo entero");
+
+        CompareOnly(new HashSet<int> { 2, 3, 4, 5 }).Select(d => (d.Kind, d.Code)).Should()
+            .Equal((DiffKind.Added, "PEPAI"), (DiffKind.Error, "PEILO"), (DiffKind.Added, "CLVAP"), (DiffKind.Added, "CLANF"));
     }
 }

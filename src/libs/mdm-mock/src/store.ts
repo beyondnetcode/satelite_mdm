@@ -308,6 +308,8 @@ export interface SiteLocationRecord extends AuditRecord {
   status: SiteLocationStatus;
   version: number;
   geoPlaceId: string | null;
+  /** Cuándo se le puso su lugar; nulo o ausente, sin lugar o no se sabe (G-814). */
+  placedAt?: string | null;
   address: AddressRecord | null;
   point: GeoPoint | null;
   parentLocationId: string | null;

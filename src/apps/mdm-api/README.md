@@ -172,15 +172,27 @@ La migración `EstadosUneceQueFaltaban` ([D-123](../../../DECISIONS.md#decisione
 2. Despliega la web nueva.
 3. Pide recargar las pestañas de MDM que estén abiertas: siguen con la web anterior hasta que se recargan.
 
-Los puertos que ya estaban cambian de estado con la importación siguiente. El mismo archivo no se admite dos veces ([G-815](../../../GAPS.md)).
+Los puertos que ya estaban cambian de estado con la importación siguiente. **Si ya aplicaste la edición 2025-1,** vuelve a subir el mismo archivo para cargar lo que quedó fuera (ver [Volver a subir un archivo ya aplicado](#volver-a-subir-un-archivo-ya-aplicado)).
 
 **Vuelta atrás.** Mientras no se haya cargado ningún puerto de esos, basta con volver a la versión anterior de `mdm-api` y de la web y, si se quiere, revertir la migración (destino: `FechaDelLugarDeLaSede`). Después ya no: la versión anterior falla al leerlos, y la migración se detiene con el error 51000 porque darles otro estado sería inventar lo que dice UNECE. Las salidas son corregir hacia delante, restaurar la copia anterior a la importación o que una persona les dé a mano, con TL-04, uno de los once estados anteriores. Antes de volver, rechaza también los lotes de UN/LOCODE que estén en revisión.
+
+### Volver a subir un archivo ya aplicado
+
+La migración `ArchivosQueSeVuelvenASubir` ([D-126](../../../DECISIONS.md#decisiones-locales)) cambia el índice que impide repetir un archivo y no toca ningún dato. Aplícala antes de desplegar `mdm-api`: la versión anterior funciona con ella puesta y sigue sin admitir repetidos.
+
+IM-02 admite otra vez un archivo ya aplicado cuando ahora se puede cargar una línea que quedó fuera. **El lote nuevo trae solo lo que quedó fuera:** no propone bajas ni toca lo que ese archivo ya cargó, así que esas correcciones hechas a mano se conservan. Una línea que quedó fuera y corresponde a un lugar que MDM ya tenía sí sale como cambio: revísala antes de aprobar. Si faltaba un país, o la carga anterior se acotó a otro, se miran todas sus líneas. Lo que sigue sin poder cargarse vuelve a salir como error. Las filas que fallaron al aplicarse aún no se reintentan así ([G-818](../../../GAPS.md)).
+
+Si entretanto se aprueba una edición posterior del mismo país, aprobar el lote repetido responde 409 `geo.import.stale`: rechaza el lote o excluye sus diferencias con IM-05.
+
+**Vuelta atrás.** Basta con volver a la versión anterior de `mdm-api`; el índice nuevo no le estorba. La migración (destino: `FechaDelLugarDeLaUbicacion`) solo se revierte si ningún archivo se cargó dos veces. Si alguno se cargó, se detiene con el error 51000 sin cambiar nada: déjala puesta.
 
 ### Fecha del lugar de una sede
 
 La migración `FechaDelLugarDeLaSede` ([D-122](../../../DECISIONS.md#decisiones-locales)) añade una columna que admite nulo y no toca ningún dato. Aplícala antes de desplegar `mdm-api`: la versión anterior funciona con ella puesta, pero no escribe la fecha; si cambia el lugar de una sede que ya la tenía, deja la antigua.
 
 **Vuelta atrás.** Basta con volver a la versión anterior de `mdm-api`; la columna no le estorba. Si además se revierte la migración (destino: `EventoDeServicios`), se pierden esas fechas y ningún otro dato: al volver a aplicarla, esas sedes salen otra vez como afectadas si su lugar cambió.
+
+La migración `FechaDelLugarDeLaUbicacion` ([D-125](../../../DECISIONS.md#decisiones-locales)) hace lo mismo con las ubicaciones, con el mismo orden y la misma vuelta atrás (destino: `EstadosUneceQueFaltaban`). Al perder la fecha, vuelve a contar cuándo se creó la ubicación.
 
 ### Proyección del tenant de SSM
 

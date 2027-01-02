@@ -13,7 +13,7 @@
 > **Decisiones que lo enmarcan:** [D-047](../../DECISIONS.md#decisiones-locales) (alcance de la geografía) y [D-048](../../DECISIONS.md#decisiones-locales) (ubigeo INEI canónico, ISO 3166-1 alfa-2 y UN/LOCODE, revisión humana de sucesiones e importaciones, uso interno por licencias, responsable del catálogo)
 > **Modelo de datos:** [MD-MDM-003](../02-diseno/modelo-datos-geografia-mdm-003.es.md)
 > **Documento máquina:** [OpenAPI 3.1](../02-diseno/openapi-geografia-mdm-003.yaml), fuente del mock del frontend
-> **Versión vigente del contrato:** 0.24.1, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
+> **Versión vigente del contrato:** 0.25.0, en el OpenAPI de diseño, que es la única copia. **Esta prosa describe la 0.1.0 y está atrasada:** ver «Qué cambió desde la 0.1.0»
 > **Estado:** Borrador. No se construye mientras ADR-MDM-002 siga en `Borrador` ([D-047](../../DECISIONS.md#decisiones-locales), consecuencia 3), salvo las lecturas que el propietario ordenó ([D-075](../../DECISIONS.md#decisiones-locales)). Hub del área: [MDM — Datos Maestros](../02-diseno/hub-mdm.es.md)
 
 ---
@@ -35,7 +35,7 @@
 | `validFrom` de nombres y códigos | Siempre viene | Se omite si la fuente no dice desde cuándo |
 | Código de varios lugares (PL-02) | `409` | El `409` añade `candidateSchemes` |
 | `asOf` | El catálogo tal como era ese día | En `mdm-api`, lo vigente ese día con su nombre oficial, su estado y su padre de entonces ([D-104](../../DECISIONS.md#decisiones-locales)). `sort=path` ordena por la ruta de hoy |
-| Direcciones afectadas (SU-04, SU-06) | Lista guardada al aprobar, comparando el ubigeo de texto | Se calculan al leer, con el lugar de cada sede y de cada ubicación; cada tenant ve las suyas. Una sede puesta después del cambio en un lugar que sigue existiendo no sale ([D-122](../../DECISIONS.md#decisiones-locales)) |
+| Direcciones afectadas (SU-04, SU-06) | Lista guardada al aprobar, comparando el ubigeo de texto | Se calculan al leer, con el lugar de cada sede y de cada ubicación; cada tenant ve las suyas. Una sede o una ubicación puestas después del cambio en un lugar que sigue existiendo no salen ([D-122](../../DECISIONS.md#decisiones-locales), [D-125](../../DECISIONS.md#decisiones-locales)) |
 | Decidir una dirección (SU-07) | Permiso de aprobar Geografía y versión de la sucesión | Permiso de mantener socios y versión de la dirección en la lista |
 | SU-03 y PZ-03 | Pueden responder `304` | Responden siempre `200` |
 | Puertos a mano (TL-02, TL-04) | Permiso M, sin motivo | Permiso A, con motivo obligatorio ([D-117](../../DECISIONS.md#decisiones-locales)) |
@@ -238,8 +238,8 @@ Un país cuya política dice `usesPostalCode: false` no admite zonas (`422` `geo
 - En `UNLOCODE_CSV`, un lugar con `X` en la columna «Change» se carga con `uneceStatus: XX`, sea cual sea su estado: UNECE lo retirará en una edición próxima y no sirve en documentos (RN-GEO-08).
 - En `UNLOCODE_CSV`, los lugares con estado `RR` (solicitud rechazada), `QQ` (sin verificar desde su alta) o `UR` (a pedido de un usuario, sin aprobación oficial), o sin estado, se cargan tal como los publica UNECE; sin estado, `uneceStatus` es nulo. No sirven en documentos ([D-123](../../DECISIONS.md#decisiones-locales)). Los significados son los de [`datahub.io/core/un-locode`](https://datahub.io/core/un-locode); la Recomendación 16 vigente no los define.
 - Una `SuccessionProposed` aceptada **no** aplica la sucesión: crea una sucesión `Proposed` (SU-02) que sigue su propia revisión.
-- Si el canónico cambió desde que se calcularon las diferencias (otro lote aplicado, una edición manual de un lugar afectado), aprobar responde `409` `geo.import.stale` y hay que recalcular subiendo de nuevo el archivo.
-- El mismo archivo (huella SHA-256) de la misma fuente no se sube dos veces (`409` `geo.import.duplicate_file`).
+- Si el canónico cambió desde que se calcularon las diferencias (otro lote aplicado, una edición manual de un lugar afectado), aprobar responde `409` `geo.import.stale` y hay que recalcular subiendo de nuevo el archivo. El lote de un archivo repetido responde lo mismo si ya se aprobó una edición con fecha de corte posterior de un país con diferencias sin excluir: se excluyen esas diferencias o se rechaza el lote ([D-126](../../DECISIONS.md#decisiones-locales)).
+- El mismo archivo (huella SHA-256) de la misma fuente no se sube dos veces (`409` `geo.import.duplicate_file`). **Se admite otra vez** si el lote anterior ya se aplicó y MDM puede cargar ahora una línea que quedó fuera, porque ya la sabe leer, porque ya tiene activo su país o porque todas las cargas se acotaron a otros países; no, si ese país ya tiene aprobada una edición con fecha de corte posterior ([D-126](../../DECISIONS.md#decisiones-locales)). El lote nuevo trae solo lo que quedó fuera, sin proponer bajas ni volver a mirar lo demás, y se revisa como cualquier otro.
 - Tamaño máximo del archivo **propuesto**: 50 MB (`413`); formatos admitidos por fuente en el catálogo de esquemas, por definir ([G-627](../../GAPS.md)).
 
 ### 3.9 Catálogo de esquemas de código y fuentes
@@ -562,10 +562,10 @@ Formato `geo.<recurso>.<regla>`, segmentos en `snake_case`, como en API-MDM-002 
 | `geo.source.code_duplicate` | `409` | Catálogo | Alta de fuente con código existente |
 | `geo.source.evidence_required` | `422` | D-048 punto 4 | Pasar a redistribuible sin `confirmedOn` ni `evidenceRef` |
 | `geo.import.file_unsupported` | `422` | MDM-002 D10 | Formato desconocido o archivo ilegible para ese formato |
-| `geo.import.duplicate_file` | `409` | MDM-002 D10 | Misma fuente y misma huella SHA-256 que un lote previo no rechazado |
+| `geo.import.duplicate_file` | `409` | MDM-002 D10 | Misma fuente y misma huella SHA-256 que un lote previo no rechazado ni fallido, sin nada nuevo que cargar (§3.8) |
 | `geo.import.not_ready` | `409` | Ciclo | Decidir o aprobar un lote que no está `ReadyForReview` |
 | `geo.import.not_reviewed` | `409` | ADR-0266 D5; RN-GEO-11 | Aprobar con diferencias que exigen decisión y no la tienen |
-| `geo.import.stale` | `409` | MDM-002 D10 | El canónico cambió desde que se calcularon las diferencias |
+| `geo.import.stale` | `409` | MDM-002 D10 | El canónico cambió desde que se calcularon las diferencias, o un archivo repetido choca con una edición posterior ya aprobada (§3.8) |
 | `geo.import.already_decided` | `409` | Ciclo | Aprobar o rechazar un lote ya aprobado o rechazado |
 | `geo.import.diff_not_found` | `422` | Referencia por id | Un `diffId` de IM-05 no es de este lote |
 | `geo.license.restricted` | `403` | ADR-0266 D7; D-048 punto 4 | Un cliente de distribución externa (§8.3) pide un dato cuya licencia es `InternalOnly` |

@@ -47,12 +47,16 @@ internal static class LocationRecordMapper
         row.Name = data.Name;
         row.TypeCode = data.TypeCode;
         row.CountryCode = data.CountryCode;
-        row.GeoPlaceId = data.GeoPlaceId;
         row.ParentLocationId = data.ParentLocationId;
         (row.ValidFrom, row.ValidTo) = data.Validity;
         row.StatusId = (byte)location.Status.Id;
         row.Version = location.Version;
         AuditMapper.Apply(location.Audit.GetValue(), row);
+        if (row.GeoPlaceId != data.GeoPlaceId)
+        {
+            (row.GeoPlaceId, row.PlacedAt) = (data.GeoPlaceId, data.GeoPlaceId is null ? null : row.UpdatedAt ?? row.CreatedAt);
+        }
+
         Apply(data.Lines, row);
         Apply(data.Point, row);
         foreach (var item in location.Identifiers)

@@ -92,6 +92,28 @@ describe('sucesiones', () => {
     await expect(ana.getSuccession(id)).resolves.toMatchObject({ affectedAddressCount: before });
   });
 
+  it('una ubicación puesta en el lugar después de que cambiara no está afectada, aunque ya existiera (G-814)', async () => {
+    const kit = setup();
+    const { ana, bruno, as, store, byCode } = kit;
+    const ate = byCode('150103').id;
+    const site = [...store.siteLocations.values()].find((item) => item.geoPlaceId !== null && item.geoPlaceId !== ate && item.address !== null);
+    if (site === undefined || site.address === null) throw new Error('La semilla debe traer una ubicación fuera de Ate');
+    const { id } = await ana.proposeSuccession({
+      type: 'Split', legalAct: 'Ley de prueba', effectiveOn: TODAY, note: null,
+      participants: [{ ...NONE, placeId: ate, role: 'Predecessor', continues: true }, { ...NONE, placeId: byCode('150140').id, role: 'Successor' }],
+    });
+    await bruno.approveSuccession(id, { reason: null }, 1);
+    const count = (await ana.getSuccession(id)).affectedAddressCount ?? 0;
+
+    const address = { line1: site.address.line1, line2: null, localityText: null, administrativeAreaText: null, postalCode: null, reference: null };
+    const { name, locationTypeCode, countryCode, parentLocationId, validFrom, validTo } = site;
+    await as('ana', '2027-01-20').changeSiteLocation(site.id, { name, locationTypeCode, countryCode, geoPlaceId: ate, address, point: null, parentLocationId, validFrom, validTo }, site.version);
+    await expect(ana.getSuccession(id)).resolves.toMatchObject({ affectedAddressCount: count });
+
+    site.placedAt = null;
+    await expect(ana.getSuccession(id)).resolves.toMatchObject({ affectedAddressCount: count + 1 });
+  });
+
   it('quien propone no decide, y lo aprobado espera a su fecha', async () => {
     const kit = setup();
     const { ana, bruno, as, byCode } = kit;
