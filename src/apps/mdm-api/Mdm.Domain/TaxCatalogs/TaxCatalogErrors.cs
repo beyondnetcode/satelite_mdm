@@ -41,4 +41,7 @@ public sealed record TaxCatalogErrorSet(string Prefix)
     public string AlreadyActive => Prefix + ".already_active";
 
     public string AlreadyInactive => Prefix + ".already_inactive";
+
+    /// <summary>Ya consta quién lo contrastó y nada cambió desde entonces.</summary>
+    public string AlreadyVerified => Prefix + ".already_verified";
 }

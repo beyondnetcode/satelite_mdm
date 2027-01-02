@@ -73,9 +73,9 @@ describe('BU-UC-01: catálogo de unidades (C-27 a C-31)', () => {
     const { api } = setup();
     const { items } = await api.listBusinessUnits({ includeInactive: true });
     expect(items.map((unit) => [unit.code, unit.name, unit.isActive, unit.version])).toEqual([
-      ['DEPOT', 'Depósito (propuesta)', true, 1],
-      ['EMPTY_CONTAINERS', 'Contenedores vacíos (propuesta)', true, 1],
-      ['TRANSPORT', 'Transportes (propuesta)', true, 1],
+      ['DEPOT', 'Depósito', true, 1],
+      ['EMPTY_CONTAINERS', 'Contenedores vacíos', true, 1],
+      ['TRANSPORT', 'Transportes', true, 1],
     ]);
     expect(catalogVersionSum(items)).toBe(3);
   });
@@ -134,7 +134,7 @@ describe('BU-UC-05: unidades de una empresa (BU-01, BU-02 y la ficha)', () => {
       ['DEPOT', 'Current', true, 'ERP:PROD,SIL:-,WMS:-'],
       ['EMPTY_CONTAINERS', 'Current', true, 'CNS:-,ERP:PROD'],
     ]);
-    expect(party.businessUnits[0]).toMatchObject({ partyVersion: party.version, asOf: TODAY, effectiveness: 'full', businessUnitName: 'Depósito (propuesta)', endedAt: null });
+    expect(party.businessUnits[0]).toMatchObject({ partyVersion: party.version, asOf: TODAY, effectiveness: 'full', businessUnitName: 'Depósito', endedAt: null });
     expect(party.businessUnits[0]?.systems[0]).toMatchObject({ systemName: 'ERP corporativo', systemOrigin: 'GROUP', systemInstanceName: 'Producción', status: 'InUse', inUseOnAsOf: true });
   });
 

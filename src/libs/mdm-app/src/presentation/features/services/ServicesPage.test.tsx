@@ -137,7 +137,7 @@ describe('P-SRV-01 Servicios', () => {
     expect(screen.getByRole('columnheader', { name: 'Sede' })).toBeInTheDocument();
     const storage = rowOf('ALM-DIA');
     expect(within(storage).getByText('ORG S.A.')).toBeInTheDocument();
-    expect(within(storage).getByText('Depósito (propuesta)')).toBeInTheDocument();
+    expect(within(storage).getByText('Depósito')).toBeInTheDocument();
     expect(within(storage).getByText('Sede Callao')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Empresa interna' }));
     await user.click(await screen.findByRole('menuitemradio', { name: 'ORG S.A. (ORG)' }));

@@ -67,7 +67,13 @@ public sealed class TaxCatalogHandlersTest : HandlerFixture
         (await RegisterAsync(New())).Value.Should().Be(new TaxCatalogWritten("PE", "PE-019", 1));
 
         (added!.Status, added.Name.GetValue(), added.Rates.Count).Should().Be((TaxCatalogStatus.Inactive, "Arrendamiento", 1));
-        Appended.Should().ContainSingle().Which.Should().Be(new AuditEntry("detraction_code.registered", added.EntryId, null, ActorName, null));
+        Appended.Should().ContainSingle().Which.Should().Be(new AuditEntry("detraction_code.registered", added.EntryId, null, ActorName, null)
+        {
+            Change = new AuditedChange(
+                "PE-019",
+                null,
+                """{"officialCode":"019","name":"Arrendamiento","isActive":false,"version":1,"rates":[{"ratePercent":10,"validFrom":"2026-01-01"}]}"""),
+        });
         _isLocked.Should().BeFalse();
     }
 
@@ -151,6 +157,40 @@ public sealed class TaxCatalogHandlersTest : HandlerFixture
         Appended.Select(a => a.Action).Should().Equal("detraction_code.activated", "detraction_code.deactivated");
     }
 
+    /// <summary>G-805 y G-806: un tramo vencido se corrige, y el asiento guarda todos los de antes y todos los de después.</summary>
+    [Fact]
+    public async Task Corregir_un_tramo_vencido_deja_los_valores_de_antes_y_de_despues()
+    {
+        Stored();
+        var ended = Start.AddDays(30);
+        await ChangeAsync(1, null, Rate(10, ended), new DetractionRateInput(4, ended.AddDays(1), null));
+        await ChangeAsync(2, null, Rate(9.5m, ended), new DetractionRateInput(4, ended.AddDays(1), null));
+
+        const string Current = """{"ratePercent":4,"validFrom":"2026-02-01"}""";
+        var change = Appended[^1].Change!;
+        change.SubjectCode.Should().Be("PE-019");
+        change.Before.Should().Be($$"""{"officialCode":"019","name":"Otro nombre","isActive":false,"version":2,"rates":[{"ratePercent":10,"validFrom":"2026-01-01","validTo":"2026-01-31"},{{Current}}]}""");
+        change.After.Should().Be($$"""{"officialCode":"019","name":"Otro nombre","isActive":false,"version":3,"rates":[{"ratePercent":9.5,"validFrom":"2026-01-01","validTo":"2026-01-31"},{{Current}}]}""");
+    }
+
+    [Fact]
+    public async Task Contrastar_deja_su_asiento_y_no_se_repite()
+    {
+        var entry = Stored();
+        Task<Result<TaxCatalogWritten>> VerifyAsync(long version) =>
+            new VerifyTaxCatalogEntryCommandHandler(_writer).Handle(new VerifyTaxCatalogEntryCommand(Key, version), Ct);
+
+        (await VerifyAsync(9)).Error.Should().Be(ApplicationErrors.VersionMismatch);
+        (await VerifyAsync(1)).Value.Version.Should().Be(2);
+        (await VerifyAsync(2)).Error.Should().Be("detraction_code.already_verified");
+
+        entry.Verification!.By.Should().Be(ActorName);
+        var saved = Appended.Should().ContainSingle().Which;
+        saved.Action.Should().Be("detraction_code.verified");
+        saved.Change!.Before.Should().NotContain("verifiedBy");
+        saved.Change.After.Should().Contain($"\"verifiedBy\":\"{ActorName}\"");
+    }
+
     [Fact]
     public async Task Sin_usuario_no_se_guarda()
     {
@@ -174,6 +214,8 @@ public sealed class TaxCatalogHandlersTest : HandlerFixture
         Errors(register.Validate(New() with { OfficialCode = "12345678901" })).Should().Equal(TaxCatalogErrors.Validation.OfficialCodeTooLong);
         Errors(new ChangeTaxCatalogEntryCommandValidator().Validate(new ChangeTaxCatalogEntryCommand(Key, 0, " ")))
             .Should().Equal(ApplicationErrors.Validation.ExpectedVersionInvalid, DomainErrors.Validation.NameRequired);
+        Errors(new VerifyTaxCatalogEntryCommandValidator().Validate(new VerifyTaxCatalogEntryCommand(Key, 0)))
+            .Should().Equal(ApplicationErrors.Validation.ExpectedVersionInvalid);
         Errors(new SetTaxCatalogEntryActiveCommandValidator().Validate(new SetTaxCatalogEntryActiveCommand(Key, 0, true)))
             .Should().Equal(ApplicationErrors.Validation.ExpectedVersionInvalid);
     }

@@ -72,8 +72,8 @@ public sealed record UnitOfMeasureDto(
 public sealed record ServiceCategoryDto(string Code, string Name, string? Description, bool IsActive, long Version, AuditDto Audit);
 
 /// <summary>
-/// Lo común de un código tributario (SC-03 y SC-04 de API-MDM-004). <c>Seeded</c>: viene de la carga inicial y el responsable aún no lo contrastó con
-/// la fuente oficial (G-682); por eso tampoco dice cuándo se activó.
+/// Lo común de un código tributario (SC-03 y SC-04 de API-MDM-004). <c>Seeded</c>: viene de la carga inicial, y eso no cambia; por eso tampoco dice
+/// cuándo se activó. Si alguien lo contrastó con la fuente oficial lo dice <c>VerifiedAt</c> (G-807).
 /// </summary>
 public abstract record TaxCatalogDto(string Code, string Name, string CountryCode, string OfficialCode, bool IsActive, long Version)
 {
@@ -84,6 +84,11 @@ public abstract record TaxCatalogDto(string Code, string Name, string CountryCod
     public DateTimeOffset? FirstActivatedAt { get; init; }
 
     public string? FirstActivatedBy { get; init; }
+
+    /// <summary>Nulo si nadie lo contrastó, o si su nombre o sus tramos cambiaron después.</summary>
+    public DateTimeOffset? VerifiedAt { get; init; }
+
+    public string? VerifiedBy { get; init; }
 
     public DateTimeOffset? CreatedAt { get; init; }
 

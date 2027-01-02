@@ -210,11 +210,14 @@ export interface UnitOfMeasure extends ServiceCatalogEntry, UnitMeasure {
  * tolerancia: una respuesta anterior a la 0.10.0 no la trae y vale como «no sembrado, sin activar anotado».
  */
 export interface TaxCatalogRecordFields {
-  /** De la carga inicial, sin verificar contra la fuente oficial (G-682). */
+  /** De la carga inicial; no cambia nunca. Si alguien lo contrastó con la fuente oficial lo dice `verifiedAt`. */
   readonly seeded: boolean;
   /** `null` hasta la primera activación: distingue «Sin activar» de «Inactivo». */
   readonly firstActivatedAt: string | null;
   readonly firstActivatedBy: string | null;
+  /** 0.23.0: cuándo se contrastó con la fuente oficial. `null` si nadie lo hizo o si el nombre o un tramo cambiaron después. */
+  readonly verifiedAt: string | null;
+  readonly verifiedBy: string | null;
 }
 
 export interface TaxAffectationType extends ServiceCatalogEntry, TaxCatalogRecordFields {
@@ -421,6 +424,8 @@ const taxRecordShape = {
   seeded: absentAs(boolean, false),
   firstActivatedAt: absentAs(nullable(instant), null),
   firstActivatedBy: absentAs(nullable(actor), null),
+  verifiedAt: absentAs(nullable(instant), null),
+  verifiedBy: absentAs(nullable(actor), null),
 } as const;
 
 export const parseTaxAffectationType: Parser<TaxAffectationType> = object<TaxAffectationType>({

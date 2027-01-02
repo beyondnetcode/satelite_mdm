@@ -58,7 +58,7 @@ describe('Ficha del servicio: pestaña «Empresas y unidades» (lectura)', () =>
     expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Empresa', 'Unidad de negocio', 'Sedes', 'Vigencia', 'Estado', 'Acciones']);
     const current = await rowOf('ORG', /Depósito/);
     expect(within(current).getByText('Sede Callao')).toBeInTheDocument();
-    expect(within(current).getByText('Depósito (propuesta)')).toBeInTheDocument();
+    expect(within(current).getByText('Depósito')).toBeInTheDocument();
     expect(within(current).getByText('Desde 01/03/2024')).toBeInTheDocument();
     expect(within(current).getByText('Vigente')).toBeInTheDocument();
     expect(within(await rowOf('UNILOG', /Depósito/)).getByText('Programada')).toBeInTheDocument();
@@ -127,7 +127,7 @@ describe('Asociar empresa y unidad (S-26)', () => {
     // UNILOG tiene la unidad programada: también se ofrece, para asociar desde que empiece.
     expect(within(company).getByRole('option', { name: /\(UNILOG\) · desde 01\/01\/2027/ })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Asociar' }));
-    expect(await screen.findByText('Servicio asociado a ORG · Depósito (propuesta).')).toBeInTheDocument();
+    expect(await screen.findByText('Servicio asociado a ORG · Depósito.')).toBeInTheDocument();
     expect(within(await rowOf('ORG', /Depósito/)).getByText('Vigente')).toBeInTheDocument();
     const usage = store.services.get(SERVICE_IDS.oceanFreight)?.usages.find((item) => item.kind === 'SALE');
     expect(usage?.assignments).toEqual([expect.objectContaining({ partyId: ORG_PARTY_ID, businessUnitCode: 'DEPOT', status: 'Active', establishmentIds: [] })]);
@@ -196,9 +196,9 @@ describe('Terminar una asociación (S-27)', () => {
     const store = new MdmMockStore();
     const { user } = openTab(SERVICE_IDS.storage, { store });
     const row = await rowOf('ORG', /Depósito/);
-    await user.click(within(row).getByRole('button', { name: 'Acciones de ORG · Depósito (propuesta)' }));
+    await user.click(within(row).getByRole('button', { name: 'Acciones de ORG · Depósito' }));
     await user.click(screen.getByRole('menuitem', { name: 'Terminar' }));
-    const confirm = await screen.findByRole('dialog', { name: '¿Terminar la asociación con ORG · Depósito (propuesta)?' });
+    const confirm = await screen.findByRole('dialog', { name: '¿Terminar la asociación con ORG · Depósito?' });
     expect(within(confirm).getByText(/No se puede reactivar/)).toBeInTheDocument();
     await user.type(within(confirm).getByRole('textbox', { name: /Motivo/ }), 'La unidad deja de ofrecerlo');
     await user.click(within(confirm).getByRole('button', { name: 'Terminar' }));
@@ -211,9 +211,9 @@ describe('Terminar una asociación (S-27)', () => {
   it('una programada propone el día anterior a su inicio y queda anulada (G-1828)', async () => {
     const { user } = openTab(SERVICE_IDS.storage);
     const row = await rowOf('UNILOG', /Depósito/);
-    await user.click(within(row).getByRole('button', { name: 'Acciones de UNILOG · Depósito (propuesta)' }));
+    await user.click(within(row).getByRole('button', { name: 'Acciones de UNILOG · Depósito' }));
     await user.click(screen.getByRole('menuitem', { name: 'Terminar' }));
-    const confirm = await screen.findByRole('dialog', { name: '¿Terminar la asociación con UNILOG · Depósito (propuesta)?' });
+    const confirm = await screen.findByRole('dialog', { name: '¿Terminar la asociación con UNILOG · Depósito?' });
     expect(within(confirm).getByRole('textbox', { name: /Termina el/ })).toHaveValue('31/12/2026');
     await user.click(within(confirm).getByRole('button', { name: 'Terminar' }));
     expect(await screen.findByText('Asociación terminada.')).toBeInTheDocument();
@@ -227,7 +227,7 @@ describe('La empresa de la asociación abre su hoja (patrón de la suite)', () =
     const company = within(await rowOf('ORG', /Depósito/)).getByRole('button', { name: 'ORG' });
     expect(company).toHaveAttribute('aria-haspopup', 'dialog');
     await approver.user.click(company);
-    const own = await screen.findByRole('dialog', { name: 'ORG · Depósito (propuesta)' });
+    const own = await screen.findByRole('dialog', { name: 'ORG · Depósito' });
     expect(within(own).getByText('Venta')).toBeInTheDocument();
     expect(within(own).getByText('Sede Callao')).toBeInTheDocument();
     expect(within(own).getByText('Vigente')).toBeInTheDocument();
@@ -237,7 +237,7 @@ describe('La empresa de la asociación abre su hoja (patrón de la suite)', () =
 
     const analyst = openTab(SERVICE_IDS.storage, { role: 'ANALISTA_DATOS_MAESTROS' });
     await analyst.user.click(within(await rowOf('UNILOG', /Depósito/)).getByRole('button', { name: 'UNILOG' }));
-    const details = await screen.findByRole('dialog', { name: 'UNILOG · Depósito (propuesta)' });
+    const details = await screen.findByRole('dialog', { name: 'UNILOG · Depósito' });
     expect(within(details).getByText('Programada')).toBeInTheDocument();
     expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
     await analyst.user.click(within(details).getByRole('button', { name: 'Cerrar' }));
@@ -247,7 +247,7 @@ describe('La empresa de la asociación abre su hoja (patrón de la suite)', () =
   it('compact: la empresa de la tarjeta abre la hoja de detalles', async () => {
     const { user } = openTab(SERVICE_IDS.storage, { role: 'ANALISTA_DATOS_MAESTROS', width: WIDTHS.compact });
     await user.click(await screen.findByRole('button', { name: 'ORG' }));
-    const details = await screen.findByRole('dialog', { name: 'ORG · Depósito (propuesta)' });
+    const details = await screen.findByRole('dialog', { name: 'ORG · Depósito' });
     expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

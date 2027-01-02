@@ -590,17 +590,19 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
       get('/catalogs/detraction-codes', { countryCode: filter.countryCode, includeInactive: filter.includeInactive ? true : null }, options?.signal),
     listAdditionalDataProfiles: (filter, options) =>
       get('/catalogs/additional-data-profiles', { includeInactive: filter.includeInactive ? true : null }, options?.signal),
-    // Catálogos tributarios (SC-16 a SC-25, 0.10.0): la ruta lleva país y código; el cuerpo, el del contrato.
+    // Catálogos tributarios (SC-16 a SC-27): la ruta lleva país y código; el cuerpo, el del contrato.
     getTaxAffectationType: (key, options) => get(affectation(key), undefined, options?.signal),
     createTaxAffectationType: (request) => create<TaxCatalogCreatedResponse>('/catalogs/tax-affectation-types', request),
     changeTaxAffectationType: (key, request, ifMatch) => write('PUT', affectation(key), ifMatch, request),
     activateTaxAffectationType: (key, ifMatch) => write('POST', `${affectation(key)}/activate`, ifMatch),
     deactivateTaxAffectationType: (key, ifMatch) => write('POST', `${affectation(key)}/deactivate`, ifMatch),
+    verifyTaxAffectationType: (key, ifMatch) => write('POST', `${affectation(key)}/verify`, ifMatch),
     getDetractionCode: (key, options) => get(detraction(key), undefined, options?.signal),
     createDetractionCode: (request) => create<TaxCatalogCreatedResponse>('/catalogs/detraction-codes', request),
     changeDetractionCode: (key, request, ifMatch) => write('PUT', detraction(key), ifMatch, request),
     activateDetractionCode: (key, ifMatch) => write('POST', `${detraction(key)}/activate`, ifMatch),
     deactivateDetractionCode: (key, ifMatch) => write('POST', `${detraction(key)}/deactivate`, ifMatch),
+    verifyDetractionCode: (key, ifMatch) => write('POST', `${detraction(key)}/verify`, ifMatch),
     // Catálogos de operación logística (API-MDM-005 0.2.0 §3.1 y §3.2): el cuerpo conserva el `null` de lo opcional
     // (código SUNAT, «Vigente hasta»); desactivar el tipo sin motivo no lleva cuerpo.
     listOperationTypes: (filter, options) =>

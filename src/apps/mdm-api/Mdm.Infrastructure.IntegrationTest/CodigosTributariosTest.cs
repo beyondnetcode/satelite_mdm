@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Mdm.Application.Common;
 using Mdm.Application.Common.Exceptions;
 using Mdm.Application.Reference.DTOs;
 using Mdm.Domain.Kernel;
@@ -151,6 +152,86 @@ public sealed class CodigosTributariosTest(MsSqlContainerFixture fixture) : MsSq
         var act = () => new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
 
         await act.Should().ThrowAsync<ConcurrencyConflictException>();
+    }
+
+    /// <summary>Como lo guarda la aplicación: el código y su asiento, en la misma unidad de trabajo.</summary>
+    private static async Task SaveAuditedAsync(MdmDbContext context, TaxCatalogEntry entry, AuditedChange change)
+    {
+        await new TaxCatalogRepository(context).UpdateAsync(entry, Ct);
+        new SqlServerAuditTrail(context, TimeProvider.System).Append(new AuditEntry("detraction_code.changed", entry.EntryId, null, Actor.GetValue(), null) { Change = change });
+        await new SqlServerUnitOfWork(context).SaveChangesAsync(Ct);
+    }
+
+    private async Task WriteAsync(string code, Func<TaxCatalogEntry, Result> change)
+    {
+        await using var context = Fixture.CreateContext();
+        var entry = (await new TaxCatalogRepository(context).GetAsync(KeyOf(code), Ct))!;
+        change(entry).IsSuccess.Should().BeTrue();
+        await SaveAuditedAsync(context, entry, new AuditedChange(code, "{}", "{}"));
+    }
+
+    /// <summary>G-805 y G-806. El tramo que se corrige venció el 30 de junio de 2026.</summary>
+    [Fact]
+    public async Task Corregir_un_tramo_vencido_se_guarda_con_su_asiento_y_si_no_se_guarda_no_lo_deja()
+    {
+        RequireSqlServer();
+        await SaveNewAsync(New(TaxCatalogKind.DetractionCode, "EC-D1", "D1"));
+        var corrected = new TaxCatalogChange(
+            Name.Create("Código de prueba"), null, RateSchedule.Create([Rate(9.5m, new(2026, 1, 1), new(2026, 6, 30)), Rate(8m, new(2026, 7, 1))]));
+        await using var late = Fixture.CreateContext();
+        var stale = (await new TaxCatalogRepository(late).GetAsync(KeyOf("EC-D1"), Ct))!;
+        await using (var context = Fixture.CreateContext())
+        {
+            var entry = (await new TaxCatalogRepository(context).GetAsync(KeyOf("EC-D1"), Ct))!;
+            entry.Change(corrected, Operation).IsSuccess.Should().BeTrue();
+            await SaveAuditedAsync(context, entry, new AuditedChange("EC-D1", """{"antes":"10,25 – ñ"}""", """{"después":9.5}"""));
+        }
+
+        stale.Activate(Operation).IsSuccess.Should().BeTrue();
+        var losing = () => SaveAuditedAsync(late, stale, new AuditedChange("EC-D1", "{}", "{}"));
+        await losing.Should().ThrowAsync<ConcurrencyConflictException>();
+
+        (await ReadAsync("EC-D1"))!.Rates.Select(r => r.RatePercent).Should().Equal(9.5m, 8m);
+        await using var reader = Fixture.CreateContext();
+        var saved = (await reader.AuditEntries.AsNoTracking().Where(a => a.SubjectCode == "EC-D1").ToListAsync(Ct)).Should().ContainSingle("la escritura que falló no deja asiento").Which;
+        (saved.ValuesBefore, saved.ValuesAfter, saved.ActorId).Should().Be(("""{"antes":"10,25 – ñ"}""", """{"después":9.5}""", Actor.GetValue()));
+        saved.OccurredAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public async Task Contrastar_se_guarda_y_editar_la_tasa_lo_retira()
+    {
+        RequireSqlServer();
+        await SaveNewAsync(New(TaxCatalogKind.DetractionCode, "EC-E1", "E1"));
+
+        await WriteAsync("EC-E1", entry => entry.Verify(Operation));
+        var verified = (await ReadAsync("EC-E1"))!;
+        (verified.VerifiedAt, verified.VerifiedBy, verified.Version).Should().Be((Operation.Now, Actor.GetValue(), 2));
+
+        await WriteAsync("EC-E1", entry => entry.Activate(Operation));
+        (await ReadAsync("EC-E1"))!.VerifiedBy.Should().Be(Actor.GetValue(), "activarlo no cambia lo que se contrastó");
+
+        await ChangeAsync(KeyOf("EC-E1"), Rate(4m, new(2026, 1, 1)));
+        var changed = (await ReadAsync("EC-E1"))!;
+        (changed.VerifiedAt, changed.VerifiedBy).Should().Be((null, null));
+    }
+
+    /// <summary>Durante un despliegue, una réplica anterior cambia la tasa y sube la versión sin conocer la marca.</summary>
+    [Fact]
+    public async Task Lo_que_cambia_una_replica_anterior_deja_de_estar_contrastado()
+    {
+        RequireSqlServer();
+        await SaveNewAsync(New(TaxCatalogKind.DetractionCode, "EC-F1", "F1"));
+        await WriteAsync("EC-F1", entry => entry.Verify(Operation));
+        await using (var old = Fixture.CreateContext())
+        {
+            await old.Database.ExecuteSqlRawAsync(
+                "UPDATE [mdm].[DetractionRates] SET [RatePercent] = 3 WHERE [DetractionCode] = 'EC-F1'; UPDATE [mdm].[DetractionCodes] SET [Version] = 3 WHERE [Code] = 'EC-F1'", Ct);
+        }
+
+        (await ReadAsync("EC-F1"))!.VerifiedBy.Should().BeNull();
+        await WriteAsync("EC-F1", entry => entry.Verify(Operation));
+        (await ReadAsync("EC-F1"))!.VerifiedBy.Should().Be(Actor.GetValue(), "se puede volver a contrastar");
     }
 
     /// <summary>Como lo pide cada petición que lo toma entero.</summary>

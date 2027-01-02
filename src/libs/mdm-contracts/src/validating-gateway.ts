@@ -307,17 +307,19 @@ export function withResponseValidation(base: MdmGateway): MdmGateway {
     changeUnitOfMeasure: (code, request, ifMatch) => checked('SC-13', written, base.changeUnitOfMeasure(code, request, ifMatch)),
     activateUnitOfMeasure: (code, ifMatch) => checked('SC-14', written, base.activateUnitOfMeasure(code, ifMatch)),
     deactivateUnitOfMeasure: (code, ifMatch) => checked('SC-15', written, base.deactivateUnitOfMeasure(code, ifMatch)),
-    // Catálogos tributarios (0.10.0, SC-16 a SC-25).
+    // Catálogos tributarios (0.10.0, SC-16 a SC-27).
     getTaxAffectationType: (key, options) => checked('SC-17', parseTaxAffectationType, base.getTaxAffectationType(key, options)),
     createTaxAffectationType: (request) => checked('SC-16', parseTaxCatalogCreatedResponse, base.createTaxAffectationType(request)),
     changeTaxAffectationType: (key, request, ifMatch) => checked('SC-18', written, base.changeTaxAffectationType(key, request, ifMatch)),
     activateTaxAffectationType: (key, ifMatch) => checked('SC-19', written, base.activateTaxAffectationType(key, ifMatch)),
     deactivateTaxAffectationType: (key, ifMatch) => checked('SC-20', written, base.deactivateTaxAffectationType(key, ifMatch)),
+    verifyTaxAffectationType: (key, ifMatch) => checked('SC-26', written, base.verifyTaxAffectationType(key, ifMatch)),
     getDetractionCode: (key, options) => checked('SC-22', parseDetractionCode, base.getDetractionCode(key, options)),
     createDetractionCode: (request) => checked('SC-21', parseTaxCatalogCreatedResponse, base.createDetractionCode(request)),
     changeDetractionCode: (key, request, ifMatch) => checked('SC-23', written, base.changeDetractionCode(key, request, ifMatch)),
     activateDetractionCode: (key, ifMatch) => checked('SC-24', written, base.activateDetractionCode(key, ifMatch)),
     deactivateDetractionCode: (key, ifMatch) => checked('SC-25', written, base.deactivateDetractionCode(key, ifMatch)),
+    verifyDetractionCode: (key, ifMatch) => checked('SC-27', written, base.verifyDetractionCode(key, ifMatch)),
     // Catálogos de operación logística (API-MDM-005 0.2.0, OT-01 a OT-06 y RG-01 a RG-06).
     listOperationTypes: (filter, options) => checked('OT-01', parseOperationTypeList, base.listOperationTypes(filter, options)),
     getOperationType: (code, options) => checked('OT-03', parseOperationType, base.getOperationType(code, options)),

@@ -234,12 +234,14 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
         { "PUT", AffectationUrl, TestJwtIssuer.ServicesApproveScope },
         { "POST", AffectationUrl + "/activate", TestJwtIssuer.ServicesApproveScope },
         { "POST", AffectationUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope },
+        { "POST", AffectationUrl + "/verify", TestJwtIssuer.ServicesApproveScope },
         { "GET", DetractionsUrl, TestJwtIssuer.ServicesReadScope },
         { "GET", DetractionUrl, TestJwtIssuer.ServicesReadScope },
         { "POST", DetractionsUrl, TestJwtIssuer.ServicesApproveScope },
         { "PUT", DetractionUrl, TestJwtIssuer.ServicesApproveScope },
         { "POST", DetractionUrl + "/activate", TestJwtIssuer.ServicesApproveScope },
         { "POST", DetractionUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope },
+        { "POST", DetractionUrl + "/verify", TestJwtIssuer.ServicesApproveScope },
         { "GET", "/api/v1/catalogs/additional-data-profiles", TestJwtIssuer.ServicesReadScope },
         { "GET", "/api/v1/suite-tenants", TestJwtIssuer.TenantsReadScope },
         { "GET", "/api/v1/suite-tenants/0b9c7e0e-2f4a-4c39-9a51-1f0d7a3e9c19", TestJwtIssuer.TenantsReadScope },
@@ -304,6 +306,7 @@ public sealed class AuthorizationPolicyTest : IClassFixture<SmokeApiFactory>
     [InlineData("PUT", DetractionUrl, TestJwtIssuer.ServicesApproveScope)]
     [InlineData("POST", DetractionUrl + "/activate", TestJwtIssuer.ServicesApproveScope)]
     [InlineData("POST", DetractionUrl + "/deactivate", TestJwtIssuer.ServicesApproveScope)]
+    [InlineData("POST", DetractionUrl + "/verify", TestJwtIssuer.ServicesApproveScope)]
     [InlineData("POST", BusinessUnitsUrl, TestJwtIssuer.CatalogAdminScope)]
     [InlineData("PUT", BusinessUnitsUrl + "/DEPOT", TestJwtIssuer.CatalogAdminScope)]
     [InlineData("POST", BusinessUnitsUrl + "/DEPOT/deactivate", TestJwtIssuer.CatalogAdminScope)]

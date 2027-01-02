@@ -180,7 +180,7 @@ describe('P-MDM-01 Socios de negocio', () => {
     await user.click(screen.getByRole('button', { name: 'Opciones de búsqueda' }));
     const dialog = screen.getByRole('dialog', { name: 'Opciones de búsqueda' });
     await user.click(within(dialog).getByRole('button', { name: /Unidad de negocio/ }));
-    await user.click(await within(dialog).findByRole('checkbox', { name: 'Depósito (propuesta)' }));
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Depósito' }));
     await user.keyboard('{Escape}');
     await user.click(within(dialog).getByRole('button', { name: 'Buscar' }));
     await waitFor(() => expect(calls).toHaveBeenLastCalledWith(expect.objectContaining({ businessUnitCodes: ['DEPOT'] })));

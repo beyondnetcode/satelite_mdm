@@ -315,6 +315,7 @@ internal static class EnglishProblemTexts
         (errors.OfficialCodeNotUnique, "The official code is already in use", $"Another {noun} of the country, even a deactivated one, has that official code."),
         (errors.AlreadyActive, "It is already active", $"The {noun} is not deactivated."),
         (errors.AlreadyInactive, "It is already deactivated", $"The {noun} is already in the deactivated state."),
+        (errors.AlreadyVerified, "It is already verified", $"Nobody has changed the {noun} since it was checked against the official source."),
     ];
 
     private static (string Error, string Title, string Detail)[] Services() =>

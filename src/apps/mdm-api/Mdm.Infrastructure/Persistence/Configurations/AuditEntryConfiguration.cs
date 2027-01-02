@@ -14,6 +14,7 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
 {
     public const string TableName = "AuditEntries";
     public const int ActionLength = 64;
+    public const int SubjectCodeLength = 50;
 
     public void Configure(EntityTypeBuilder<AuditEntryRecord> builder)
     {
@@ -31,6 +32,8 @@ internal sealed class AuditEntryConfiguration : IEntityTypeConfiguration<AuditEn
         builder.Property(x => x.ActorId).HasMaxLength(AuditColumns.ActorLength).IsRequired();
         builder.Property(x => x.Reason).HasMaxLength(LifecycleReason.MaxLength);
         builder.Property(x => x.CountryCode).HasMaxLength(CountryCode.Length).IsFixedLength().IsUnicode(false).UseCollation(ReferenceColumns.BinaryCollation);
+        // Sin restricción entre las tres: comprobarla recorrería toda la tabla con ella bloqueada, y una réplica anterior no las escribe.
+        builder.Property(x => x.SubjectCode).HasMaxLength(SubjectCodeLength);
         builder.Property(x => x.OccurredAt).HasColumnType(AuditColumns.InstantType).IsRequired();
 
         // Historia de lo que describe el asiento dentro de su tenant, en orden cronológico.

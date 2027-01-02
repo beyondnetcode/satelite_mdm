@@ -102,7 +102,7 @@ describe('Ficha: cuándo se ve la pestaña «Unidades de negocio» (DA-11)', () 
     expect(screen.getByText('No disponible mientras el rol Empresa del grupo esté suspendido.')).toBeInTheDocument();
     expect(within(await rowOf('Depósito')).getByText('No efectiva')).toBeInTheDocument();
     // Terminar y editar siguen disponibles (§3.8).
-    expect(screen.getByRole('button', { name: 'Acciones de la unidad Depósito (propuesta)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Acciones de la unidad Depósito' })).toBeInTheDocument();
   });
 
   it('el consultor ve la pestaña en solo lectura', async () => {
@@ -143,7 +143,7 @@ describe('BU-UC-02: asignar una unidad con sus sistemas (D-MDM-20)', () => {
     const { user } = await openUnits('ORG', { store, decorateGateway });
     const dialog = await openAssign(user);
     expect(within(dialog).getByText('ORG S.A. · Empresa del grupo desde 01/01/1978')).toBeInTheDocument();
-    await chooseUnit(user, dialog, 'Transportes (propuesta)');
+    await chooseUnit(user, dialog, 'Transportes');
     await user.click(within(dialog).getByRole('button', { name: /Sistemas que usa/ }));
     const panel = within(dialog).getByRole('group', { name: 'Sistemas que usa' });
     expect(within(panel).queryByRole('checkbox', { name: /^SAP/ })).not.toBeInTheDocument();
@@ -154,7 +154,7 @@ describe('BU-UC-02: asignar una unidad con sus sistemas (D-MDM-20)', () => {
     await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Instancia de ERP (opcional)' }), 'PRD-100');
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
 
-    expect(await screen.findByText('Unidad Transportes (propuesta) asignada.')).toBeInTheDocument();
+    expect(await screen.findByText('Unidad Transportes asignada.')).toBeInTheDocument();
     expect(assign).toHaveBeenCalledWith(7);
     const created = [...store.businessUnitAssignments.values()].find((item) => item.partyId === ORG_PARTY_ID && item.businessUnitCode === 'TRANSPORT');
     expect(created?.systems.map((system) => `${system.systemCode}:${system.systemInstanceCode ?? '-'}`)).toEqual(['TMS:-', 'ERP:PRD-100']);
@@ -184,8 +184,8 @@ describe('BU-UC-02: asignar una unidad con sus sistemas (D-MDM-20)', () => {
     const dialog = await openAssign(user);
     await user.click(within(dialog).getByRole('combobox', { name: /Unidad de negocio/ }));
     const options = (await within(dialog).findAllByRole('option')).map((option) => option.textContent);
-    expect(options).toContain('Transportes (propuesta)');
-    expect(options).not.toContain('Depósito (propuesta)');
+    expect(options).toContain('Transportes');
+    expect(options).not.toContain('Depósito');
   });
 
   it('el 409 overlap del servidor va en el campo de la unidad, con el borrador intacto', async () => {
@@ -193,7 +193,7 @@ describe('BU-UC-02: asignar una unidad con sus sistemas (D-MDM-20)', () => {
       overrideGateway(base, { assignBusinessUnit: (partyId, request, ifMatch) => base.assignBusinessUnit(partyId, { ...request, businessUnitCode: 'DEPOT' }, ifMatch) });
     const { user } = await openUnits('ORG', { decorateGateway });
     const dialog = await openAssign(user);
-    await chooseUnit(user, dialog, 'Transportes (propuesta)');
+    await chooseUnit(user, dialog, 'Transportes');
     await user.click(within(dialog).getByRole('button', { name: 'Asignar' }));
     expect(await within(dialog).findByRole('link', { name: /^La empresa ya tiene esta unidad de negocio en esas fechas/ })).toBeInTheDocument();
   });
@@ -217,9 +217,9 @@ describe('BU-UC-03 y BU-UC-04: editar y terminar una asignación (D-MDM-21, D-MD
   it('editar: unidad y «Desde» de solo lectura; quitar WMS y añadir YMS conserva la historia con la fecha de los cambios', async () => {
     const store = new MdmMockStore();
     const { user } = await openUnits('ORG', { store });
-    await rowAction(user, 'Depósito (propuesta)', 'Editar');
-    const dialog = await screen.findByRole('dialog', { name: 'Editar Depósito (propuesta)' });
-    expect(within(dialog).getByText('Depósito (propuesta) (DEPOT)')).toBeInTheDocument();
+    await rowAction(user, 'Depósito', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar Depósito' });
+    expect(within(dialog).getByText('Depósito (DEPOT)')).toBeInTheDocument();
     expect(within(dialog).queryByRole('combobox', { name: /Unidad de negocio/ })).not.toBeInTheDocument();
     expect(within(dialog).getByRole('textbox', { name: /Fecha de los cambios de sistemas/ })).toBeInTheDocument();
     await toggleSystems(user, dialog, [/^WMS/, /^YMS/]);
@@ -234,21 +234,21 @@ describe('BU-UC-03 y BU-UC-04: editar y terminar una asignación (D-MDM-21, D-MD
     const erp = store.externalSystems.get('ERP');
     if (erp !== undefined) erp.origin = 'CUSTOMER';
     const { user } = await openUnits('ORG', { store });
-    await rowAction(user, 'Depósito (propuesta)', 'Editar');
-    const dialog = await screen.findByRole('dialog', { name: 'Editar Depósito (propuesta)' });
+    await rowAction(user, 'Depósito', 'Editar');
+    const dialog = await screen.findByRole('dialog', { name: 'Editar Depósito' });
     expect(await within(dialog).findByText(/ERP está inactivo o pasó a ser de clientes: se conserva/)).toBeInTheDocument();
   });
 
   it('terminar: confirmación terminal con «Termina el» y motivo; la unidad pasa a la historia y sus sistemas también', async () => {
     const store = new MdmMockStore();
     const { user } = await openUnits('ORG', { store });
-    await rowAction(user, 'Contenedores vacíos (propuesta)', 'Terminar');
-    const confirm = await screen.findByRole('dialog', { name: '¿Terminar Contenedores vacíos (propuesta) en ORG S.A.?' });
+    await rowAction(user, 'Contenedores vacíos', 'Terminar');
+    const confirm = await screen.findByRole('dialog', { name: '¿Terminar Contenedores vacíos en ORG S.A.?' });
     await waitFor(() => expect(within(confirm).getByRole('button', { name: 'Cancelar' })).toHaveFocus());
     expect(within(confirm).getByText(/No se puede reactivar: para volver a operarla, asígnala de nuevo/)).toBeInTheDocument();
     await user.type(within(confirm).getByRole('textbox', { name: /Motivo/ }), 'Cierre del depósito de vacíos');
     await user.click(within(confirm).getByRole('button', { name: 'Terminar' }));
-    expect(await screen.findByText('Unidad Contenedores vacíos (propuesta) terminada.')).toBeInTheDocument();
+    expect(await screen.findByText('Unidad Contenedores vacíos terminada.')).toBeInTheDocument();
     const ended = [...store.businessUnitAssignments.values()].find((item) => item.partyId === ORG_PARTY_ID && item.businessUnitCode === 'EMPTY_CONTAINERS');
     expect(ended).toMatchObject({ status: 'Ended' });
     expect(ended?.systems.every((system) => system.status === 'Removed')).toBe(true);
@@ -261,7 +261,7 @@ describe('BU-UC-09 y BU-UC-10: el rol habilitante y sus unidades', () => {
     await user.click(await screen.findByRole('button', { name: /Más acciones del rol Empresa del grupo/ }));
     await user.click(screen.getByRole('menuitem', { name: 'Terminar' }));
     const confirm = await screen.findByRole('dialog', { name: '¿Terminar el rol Empresa del grupo?' });
-    expect(within(confirm).getByText('Se terminarán también sus 2 unidades de negocio: Depósito (propuesta), Contenedores vacíos (propuesta).')).toBeInTheDocument();
+    expect(within(confirm).getByText('Se terminarán también sus 2 unidades de negocio: Depósito, Contenedores vacíos.')).toBeInTheDocument();
   });
 
   it('tras renovar el rol, ofrece volver a asignar las unidades del anterior con sus sistemas precargados', async () => {
@@ -270,9 +270,9 @@ describe('BU-UC-09 y BU-UC-10: el rol habilitante y sus unidades', () => {
     const party = [...store.parties.values()].find((item) => item.code === 'UNILOG');
     party?.roles.push({ roleId: store.newId(), roleTypeCode: 'INTERNAL_COMPANY', status: 'Active', validFrom: '2026-01-01', validTo: null });
     const { user } = await openUnits('UNILOG', { store });
-    await user.click(await screen.findByRole('button', { name: 'Volver a asignar Depósito (propuesta)' }));
+    await user.click(await screen.findByRole('button', { name: 'Volver a asignar Depósito' }));
     const dialog = await screen.findByRole('dialog', { name: 'Asignar unidad de negocio' });
-    expect(within(dialog).getByRole('combobox', { name: /Unidad de negocio/ })).toHaveValue('Depósito (propuesta)');
+    expect(within(dialog).getByRole('combobox', { name: /Unidad de negocio/ })).toHaveValue('Depósito');
     expect(within(dialog).getByRole('button', { name: /Sistemas que usa/ })).toHaveTextContent(/WMS/);
   });
 });
@@ -291,15 +291,15 @@ describe('Servicios habilitados por unidad (API-MDM-004 0.12.0 S-28, ADR-0296 D1
     });
     const depot = await rowOf('Depósito');
     expect(search).not.toHaveBeenCalled();
-    const toggle = within(depot).getByRole('button', { name: 'Ver servicios de Depósito (propuesta)' });
+    const toggle = within(depot).getByRole('button', { name: 'Ver servicios de Depósito' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const region = await screen.findByRole('region', { name: 'Servicios habilitados en Depósito (propuesta)' });
-    const sales = within(region).getByRole('list', { name: 'Servicios de venta de Depósito (propuesta)' });
+    const region = await screen.findByRole('region', { name: 'Servicios habilitados en Depósito' });
+    const sales = within(region).getByRole('list', { name: 'Servicios de venta de Depósito' });
     expect(within(sales).queryAllByRole('link')).toHaveLength(0);
     expect(within(sales).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['AGEN-ADUANA-EXP', 'ALM-DIA', 'ALM-M3', 'MOV-CARGA-ALM']);
-    const purchases = within(region).getByRole('list', { name: 'Servicios de compra de Depósito (propuesta)' });
+    const purchases = within(region).getByRole('list', { name: 'Servicios de compra de Depósito' });
     // La compra terminada de AGEN-ADUANA-EXP no se lista como habilitada.
     expect(within(purchases).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['ALM-M3', 'CUADRILLA-HORA', 'MOV-CARGA-ALM']);
     expect(within(region).queryByRole('button', { name: /Asociar|Terminar|Editar/ })).not.toBeInTheDocument();
@@ -312,24 +312,24 @@ describe('Servicios habilitados por unidad (API-MDM-004 0.12.0 S-28, ADR-0296 D1
     const empty = await openUnits('ORG', {
       decorateGateway: (base) => overrideGateway(base, { searchServiceUsageAssignments: () => Promise.resolve({ items: [], nextCursor: null, hasMore: false }) }),
     });
-    await empty.user.click(within(await rowOf('Depósito')).getByRole('button', { name: 'Ver servicios de Depósito (propuesta)' }));
-    const scheduled = await screen.findByRole('region', { name: 'Servicios habilitados en Depósito (propuesta)' });
+    await empty.user.click(within(await rowOf('Depósito')).getByRole('button', { name: 'Ver servicios de Depósito' }));
+    const scheduled = await screen.findByRole('region', { name: 'Servicios habilitados en Depósito' });
     expect(within(scheduled).getByText('Ningún servicio de venta habilitado.')).toBeInTheDocument();
     expect(within(scheduled).getByText('Ningún servicio de compra habilitado.')).toBeInTheDocument();
     cleanup();
     // ORG · Contenedores vacíos: la venta terminada de AGEN-ADUANA-IMP no sale; las vigentes sí y la programada, con su «desde».
     const { user } = await openUnits('ORG');
-    await user.click(within(await rowOf('Contenedores vacíos')).getByRole('button', { name: 'Ver servicios de Contenedores vacíos (propuesta)' }));
-    const region = await screen.findByRole('region', { name: 'Servicios habilitados en Contenedores vacíos (propuesta)' });
-    const sales = within(region).getByRole('list', { name: 'Servicios de venta de Contenedores vacíos (propuesta)' });
+    await user.click(within(await rowOf('Contenedores vacíos')).getByRole('button', { name: 'Ver servicios de Contenedores vacíos' }));
+    const region = await screen.findByRole('region', { name: 'Servicios habilitados en Contenedores vacíos' });
+    const sales = within(region).getByRole('list', { name: 'Servicios de venta de Contenedores vacíos' });
     expect(within(sales).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['AGEN-MARITIMO', 'EMISION-BLdesde 01/12/2027', 'MOV-PATIO-VACIO', 'REPARACION-CNT']);
     expect(within(region).queryByText('AGEN-ADUANA-IMP')).not.toBeInTheDocument();
   });
 
   it('no abre la ficha ni ofrece asociar o terminar', async () => {
     const { user } = await openUnits('ORG');
-    await user.click(within(await rowOf('Depósito')).getByRole('button', { name: 'Ver servicios de Depósito (propuesta)' }));
-    const region = await screen.findByRole('region', { name: 'Servicios habilitados en Depósito (propuesta)' });
+    await user.click(within(await rowOf('Depósito')).getByRole('button', { name: 'Ver servicios de Depósito' }));
+    const region = await screen.findByRole('region', { name: 'Servicios habilitados en Depósito' });
     expect(within(region).queryAllByRole('link')).toHaveLength(0);
     expect(within(region).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'ALM-DIA' })).not.toBeInTheDocument();
@@ -337,7 +337,7 @@ describe('Servicios habilitados por unidad (API-MDM-004 0.12.0 S-28, ADR-0296 D1
 
   it('un error al leerlos se queda en la unidad', async () => {
     const { user } = await openUnits('ORG', { decorateGateway: (base) => overrideGateway(base, { searchServiceUsageAssignments: () => Promise.reject(forbiddenError()) }) });
-    await user.click(within(await rowOf('Depósito')).getByRole('button', { name: 'Ver servicios de Depósito (propuesta)' }));
+    await user.click(within(await rowOf('Depósito')).getByRole('button', { name: 'Ver servicios de Depósito' }));
     expect(await screen.findByRole('button', { name: /Reintentar/ })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: /^Unidades de negocio de ORG/ })).toBeInTheDocument();
   });
@@ -347,14 +347,14 @@ describe('El código de la unidad abre su hoja (patrón de la suite)', () => {
   it('quien edita abre la hoja de edición; quien consulta, la de detalles sin campos editables, y el foco vuelve al código', async () => {
     const owner = await openUnits('ORG');
     await owner.user.click(within(await rowOf('Depósito')).getByRole('button', { name: 'DEPOT' }));
-    expect(await screen.findByRole('dialog', { name: 'Editar Depósito (propuesta)' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Editar Depósito' })).toBeInTheDocument();
     owner.unmount();
 
     const consultant = await openUnits('ORG', { role: 'CONSULTOR' });
     const code = within(await rowOf('Depósito')).getByRole('button', { name: 'DEPOT' });
     expect(code).toHaveAttribute('aria-haspopup', 'dialog');
     await consultant.user.click(code);
-    const details = await screen.findByRole('dialog', { name: 'Unidad de negocio Depósito (propuesta)' });
+    const details = await screen.findByRole('dialog', { name: 'Unidad de negocio Depósito' });
     expect(within(details).getByText('DEPOT')).toBeInTheDocument();
     expect(within(details).getByText('WMS')).toBeInTheDocument();
     expect(within(details).getByText('Desde 01/03/2024')).toBeInTheDocument();
@@ -369,7 +369,7 @@ describe('El código de la unidad abre su hoja (patrón de la suite)', () => {
     const { user } = await openUnits('ORG', { role: 'CONSULTOR', width: WIDTHS.compact });
     const list = await screen.findByRole('list', { name: /^Unidades de negocio de ORG/ });
     await user.click(within(list).getByRole('button', { name: 'DEPOT' }));
-    const details = await screen.findByRole('dialog', { name: 'Unidad de negocio Depósito (propuesta)' });
+    const details = await screen.findByRole('dialog', { name: 'Unidad de negocio Depósito' });
     expect(within(details).queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

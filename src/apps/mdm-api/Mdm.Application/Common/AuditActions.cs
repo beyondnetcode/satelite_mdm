@@ -77,6 +77,7 @@ public static class AuditActions
         public const string Changed = "changed";
         public const string Activated = "activated";
         public const string Deactivated = "deactivated";
+        public const string Verified = "verified";
     }
 
     public static string OfTaxCatalog(TaxCatalogKind kind, string step)

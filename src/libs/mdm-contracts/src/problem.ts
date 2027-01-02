@@ -185,10 +185,12 @@ export const CONFLICT_CODES = [
   'tax_affectation_type.official_code_not_unique',
   'tax_affectation_type.already_active',
   'tax_affectation_type.already_inactive',
+  'tax_affectation_type.already_verified',
   'detraction_code.code_not_unique',
   'detraction_code.official_code_not_unique',
   'detraction_code.already_active',
   'detraction_code.already_inactive',
+  'detraction_code.already_verified',
   // Catálogos de operación logística (API-MDM-005 0.2.0 §5).
   'logistics.code_not_unique',
   'logistics.regime_inactive',

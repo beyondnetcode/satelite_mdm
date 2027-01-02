@@ -1,13 +1,19 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.22.0
+  version: 0.23.0
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.23.0 (aditiva; D-135, G-805, G-806, G-807, 2027-01-02): SC-26 y SC-27 marcan un tipo de afectación o un código de detracción como contrastado
+    con la fuente oficial. Su ficha y su lista dicen cuándo y quién en verifiedAt y verifiedBy, null si nadie lo hizo. Cambiar el nombre o un tramo
+    quita la marca; activar, desactivar o guardar lo mismo, no. seeded no cambia nunca: dice de dónde vino, no si se revisó. Códigos nuevos: 409
+    tax_affectation_type.already_verified y detraction_code.already_verified. Corregir un tramo ya vencido en SC-23 sigue admitido y desde ahora el
+    asiento de auditoría de cada escritura de estos catálogos guarda el código y los valores de antes y después. Este contrato no los sirve.
 
     0.22.0 (D-129, D-130; G-785, G-789, G-790, 2027-01-02). Cambia el servidor: (1) S-06 y S-08 miran el tratamiento de cada uso abierto hoy o, si el
     servicio aún no empezó, en su validFrom, como S-13, S-17 y S-19; antes, siempre en validFrom (INV-SRV-03). (2) S-17 que publica un uso por primera vez
@@ -211,7 +217,7 @@ tags:
   - name: ServiceCatalogs
     description: |
       Catálogos de servicio. Categorías y unidades, administrables desde la 0.9.0 (versión propia por fila); tipos de
-      afectación y códigos de detracción, desde la 0.10.0 (SC-16 a SC-25, clave país y código); perfiles, de solo lectura (G-682)
+      afectación y códigos de detracción, desde la 0.10.0 (SC-16 a SC-27, clave país y código); perfiles, de solo lectura (G-682)
 
 paths:
   /services:
@@ -1419,7 +1425,7 @@ paths:
       tags: [ServiceCatalogs]
       operationId: updateTaxAffectationType
       summary: SC-18 Cambia el nombre
-      description: Se admite también desactivado. Un code en el cuerpo distinto del de la ruta es 422 tax_affectation_type.code_immutable; país y officialCode no se editan (400 validation.field_not_allowed).
+      description: Se admite también desactivado. Un code en el cuerpo distinto del de la ruta es 422 tax_affectation_type.code_immutable; país y officialCode no se editan (400 validation.field_not_allowed). Si el nombre cambia, el código deja de constar como contrastado (0.23.0).
       x-permission: service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -1488,6 +1494,30 @@ paths:
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
         '503': { $ref: '#/components/responses/TenantDataErasure' }
+  /catalogs/tax-affectation-types/{countryCode}/{code}/verify:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: verifyTaxAffectationType
+      summary: SC-26 Marca el tipo de afectación como contrastado con la fuente oficial
+      description: 0.23.0. Sin cuerpo. Solo el tenant interno. Guarda quién y cuándo (verifiedBy, verifiedAt) y sube la versión; seeded no cambia. Vale para cualquier código, activo o no. Ya contrastado, 409 tax_affectation_type.already_verified. No hay operación para quitar la marca; la quita cambiar el nombre.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
+
   /catalogs/detraction-codes:
     get:
       tags: [ServiceCatalogs]
@@ -1563,7 +1593,7 @@ paths:
       tags: [ServiceCatalogs]
       operationId: updateDetractionCode
       summary: SC-23 Cambia el nombre y reemplaza los tramos de la tasa
-      description: Se admite también desactivado. Un code en el cuerpo distinto del de la ruta es 422 detraction_code.code_immutable; país y officialCode no se editan (400 validation.field_not_allowed).
+      description: Se admite también desactivado. Un code en el cuerpo distinto del de la ruta es 422 detraction_code.code_immutable; país y officialCode no se editan (400 validation.field_not_allowed). Un tramo ya vencido se puede corregir y cambia qué tasa rigió entonces para todos los servicios; la auditoría guarda los tramos de antes y de después, quién y cuándo. Si el nombre o un tramo cambia, el código deja de constar como contrastado (0.23.0).
       x-permission: service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -1618,6 +1648,29 @@ paths:
       operationId: deactivateDetractionCode
       summary: SC-25 Desactiva el código de detracción
       description: Sin cuerpo. Los tratamientos de los servicios que lo usan no cambian; ningún tratamiento nuevo puede elegirlo (INV-SRV-05). Ya inactivo, 409 detraction_code.already_inactive.
+      x-permission: service.approve
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      responses:
+        '204': { $ref: '#/components/responses/NoContent' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
+  /catalogs/detraction-codes/{countryCode}/{code}/verify:
+    parameters:
+      - $ref: '#/components/parameters/CountryCodePath'
+      - $ref: '#/components/parameters/TaxCatalogCodePath'
+    post:
+      tags: [ServiceCatalogs]
+      operationId: verifyDetractionCode
+      summary: SC-27 Marca el código de detracción como contrastado con la fuente oficial
+      description: 0.23.0. Sin cuerpo. Solo el tenant interno. Guarda quién y cuándo (verifiedBy, verifiedAt) y sube la versión; seeded no cambia. Vale para cualquier código, activo o no. Ya contrastado, 409 detraction_code.already_verified. No hay operación para quitar la marca; la quita cambiar el nombre o un tramo.
       x-permission: service.approve
       parameters:
         - $ref: '#/components/parameters/IfMatch'
@@ -2187,10 +2240,12 @@ components:
         - tax_affectation_type.official_code_not_unique
         - tax_affectation_type.already_active
         - tax_affectation_type.already_inactive
+        - tax_affectation_type.already_verified
         - detraction_code.code_not_unique
         - detraction_code.official_code_not_unique
         - detraction_code.already_active
         - detraction_code.already_inactive
+        - detraction_code.already_verified
         - service.unit_of_measure_locked
         - service.valid_from_locked
         - service.not_draft
@@ -2678,13 +2733,18 @@ components:
       allOf:
         - $ref: '#/components/schemas/CatalogAudit'
         - type: object
-          required: [seeded, firstActivatedAt, firstActivatedBy]
+          required: [seeded, firstActivatedAt, firstActivatedBy, verifiedAt, verifiedBy]
           properties:
             seeded:
               type: boolean
-              description: De la carga inicial, sin verificar contra la fuente oficial (G-682).
+              description: De la carga inicial. Dice de dónde vino y ninguna escritura lo cambia; si se contrastó está en verifiedAt.
             firstActivatedAt: { type: [string, 'null'], format: date-time }
             firstActivatedBy: { type: [string, 'null'], maxLength: 200 }
+            verifiedAt:
+              type: [string, 'null']
+              format: date-time
+              description: 0.23.0. Cuándo se contrastaron con la fuente oficial los valores guardados ahora; null si nadie lo hizo o cambiaron después.
+            verifiedBy: { type: [string, 'null'], maxLength: 200, description: 0.23.0. Quién lo hizo; null con verifiedAt null. }
     TaxAffectationType:
       allOf:
         - $ref: '#/components/schemas/CatalogEntry'

@@ -10,7 +10,7 @@ using Mdm.Presentation.IntegrationTest.Support;
 namespace Mdm.Presentation.IntegrationTest.EndToEnd;
 
 /// <summary>
-/// Mantenimiento de los códigos tributarios (SC-16 a SC-25 de API-MDM-004, D-119) por HTTP real y contra SQL Server. Los del Perú y los de Chile los
+/// Mantenimiento de los códigos tributarios (SC-16 a SC-27 de API-MDM-004, D-119, D-135) por HTTP real y contra SQL Server. Los del Perú y los de Chile los
 /// cuentan otras pruebas: aquí se crean en Ecuador, Bolivia y Colombia.
 /// </summary>
 [Collection(MdmApiCollection.Name)]
@@ -233,6 +233,49 @@ public sealed class TaxCatalogE2ETest(MdmApiFixture fixture) : EndToEndTestBase(
         await WrittenAsync(await StepAsync("/usages/PURCHASE/unblock"));
     }
 
+    /// <summary>G-807 y G-806: la marca dice quién y cuándo, y corregir un tramo vencido la retira y deja los valores de antes y de después.</summary>
+    [Theory]
+    [InlineData(Affectations, "tax_affectation_type", "BO-31")]
+    [InlineData(Detractions, "detraction_code", "CO-31")]
+    public async Task Contrastar_un_codigo_dice_quien_y_cuando_y_editarlo_lo_retira(string root, string prefix, string code)
+    {
+        RequireApi();
+        var isDetraction = root == Detractions;
+        object[] Rates(object percent) => [Rate(percent, "2018-04-01", "2019-12-31"), Rate(4, "2020-01-01")];
+        object New() => isDetraction
+            ? new { code, countryCode = code[..2], officialCode = code[3..], name = "Código", rates = Rates(10) }
+            : new { code, countryCode = code[..2], officialCode = code[3..], name = "Código" };
+        var url = await CreateAsync(root, New());
+        (await ReadAsync(url)).GetProperty("verifiedAt").ValueKind.Should().Be(JsonValueKind.Null);
+
+        await RejectedAsync(new Call(HttpMethod.Post, url + "/verify") { Token = InternalToken }, HttpStatusCode.PreconditionRequired, "precondition.required");
+        await RejectedAsync(Act(url + "/verify", 9), HttpStatusCode.PreconditionFailed, "precondition.failed");
+        await RejectedAsync(Act($"{root}/{code[..2]}/{code}9/verify", 1), HttpStatusCode.NotFound, "common.not_found");
+        (await WrittenAsync(Act(url + "/verify", 1))).Should().Be(2);
+        await RejectedAsync(Act(url + "/verify", 2), HttpStatusCode.Conflict, prefix + ".already_verified");
+
+        var verified = await ReadAsync(url);
+        verified.GetProperty("verifiedAt").GetDateTimeOffset().Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+        verified.GetProperty("verifiedBy").GetString().Should().NotBeNullOrWhiteSpace();
+        verified.GetProperty("seeded").GetBoolean().Should().BeFalse();
+
+        await WrittenAsync(Put(url, 2, isDetraction ? new { name = "Código", rates = Rates(9) } : new { name = "Código corregido" }));
+        var changed = await ReadAsync(url);
+        (changed.GetProperty("verifiedAt").ValueKind, changed.GetProperty("verifiedBy").ValueKind).Should().Be((JsonValueKind.Null, JsonValueKind.Null));
+
+        using var scope = Fixture.Factory.Services.CreateScope();
+        var last = await scope.ServiceProvider.GetRequiredService<MdmDbContext>().AuditEntries.IgnoreQueryFilters()
+            .Where(a => a.SubjectCode == code).OrderByDescending(a => a.OccurredAt).FirstAsync(Ct);
+        (last.Action, last.ActorId).Should().Be((prefix + ".changed", verified.GetProperty("verifiedBy").GetString()!));
+        last.ValuesBefore.Should().Contain("\"verifiedBy\"").And.Contain("\"name\":\"Código\"");
+        last.ValuesAfter.Should().NotContain("\"verifiedBy\"");
+        if (isDetraction)
+        {
+            JsonDocument.Parse(last.ValuesBefore!).RootElement.GetProperty("rates")[0].GetProperty("ratePercent").GetDecimal().Should().Be(10m);
+            JsonDocument.Parse(last.ValuesAfter!).RootElement.GetProperty("rates")[0].GetProperty("ratePercent").GetDecimal().Should().Be(9m);
+        }
+    }
+
     [Fact]
     public async Task Un_tenant_cliente_los_lee_pero_no_los_cambia_aunque_pueda_aprobar()
     {
@@ -242,6 +285,7 @@ public sealed class TaxCatalogE2ETest(MdmApiFixture fixture) : EndToEndTestBase(
             (await ReadAsync(url)).GetProperty("seeded").GetBoolean().Should().BeTrue();
             await RejectedAsync(new Call(HttpMethod.Put, url) { Body = new { name = "X" }, IfMatch = Quote(1) }, HttpStatusCode.Forbidden, "auth.forbidden");
             await RejectedAsync(new Call(HttpMethod.Post, url + "/deactivate") { IfMatch = Quote(1) }, HttpStatusCode.Forbidden, "auth.forbidden");
+            await RejectedAsync(new Call(HttpMethod.Post, url + "/verify") { IfMatch = Quote(1) }, HttpStatusCode.Forbidden, "auth.forbidden");
         }
 
         await RejectedAsync(new Call(HttpMethod.Post, Detractions) { Body = Body("EC-9", "9") }, HttpStatusCode.Forbidden, "auth.forbidden");

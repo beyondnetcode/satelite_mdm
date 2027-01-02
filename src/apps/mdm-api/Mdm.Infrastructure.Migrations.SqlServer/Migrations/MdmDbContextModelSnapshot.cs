@@ -246,8 +246,18 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("SubjectCode")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ValuesAfter")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ValuesBefore")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id")
                         .HasName("PK_AuditEntries");
@@ -899,6 +909,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("VerifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long?>("VerifiedVersion")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
@@ -915,6 +935,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                     b.ToTable("DetractionCodes", "mdm", t =>
                         {
+                            t.HasCheckConstraint("CK_DetractionCodes_Verification", "([VerifiedAt] IS NULL AND [VerifiedBy] IS NULL AND [VerifiedVersion] IS NULL) OR ([VerifiedAt] IS NOT NULL AND [VerifiedBy] IS NOT NULL AND [VerifiedVersion] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_DetractionCodes_Version", "[Version] >= 1");
                         });
                 });
@@ -4222,6 +4244,16 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("datetimeoffset(3)");
+
+                    b.Property<string>("VerifiedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<long?>("VerifiedVersion")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("Version")
                         .IsConcurrencyToken()
                         .HasColumnType("bigint");
@@ -4238,6 +4270,8 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                     b.ToTable("TaxAffectationTypes", "mdm", t =>
                         {
+                            t.HasCheckConstraint("CK_TaxAffectationTypes_Verification", "([VerifiedAt] IS NULL AND [VerifiedBy] IS NULL AND [VerifiedVersion] IS NULL) OR ([VerifiedAt] IS NOT NULL AND [VerifiedBy] IS NOT NULL AND [VerifiedVersion] IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_TaxAffectationTypes_Version", "[Version] >= 1");
                         });
                 });

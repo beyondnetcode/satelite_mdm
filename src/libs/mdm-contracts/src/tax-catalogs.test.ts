@@ -49,6 +49,9 @@ describe('catálogos tributarios (0.10.0)', () => {
     expect(parseOrNull(parseDetractionCode, legacy)).toMatchObject({ seeded: false, firstActivatedAt: null, rates: [] });
     expect(parseOrNull(parseDetractionCode, { ...PE027, rates: [{ ratePercent: 120, validFrom: '2018-04-01', validTo: null }] })).toBeNull();
     expect(parseOrNull(parseTaxAffectationType, { ...legacy, code: 'PE-10', officialCode: '10' })).toMatchObject({ seeded: false });
+    expect(parseOrNull(parseDetractionCode, PE027)).toMatchObject({ verifiedAt: null, verifiedBy: null });
+    const verified = { verifiedAt: '2027-01-02T15:00:00.000+00:00', verifiedBy: 'carmen.rios' };
+    expect(parseOrNull(parseDetractionCode, { ...PE027, ...verified })).toMatchObject(verified);
     expect(parseOrNull(parseTaxCatalogCreatedResponse, { countryCode: 'PE', code: 'PE-10', version: 1 })).toEqual({ countryCode: 'PE', code: 'PE-10', version: 1 });
   });
 
@@ -58,6 +61,8 @@ describe('catálogos tributarios (0.10.0)', () => {
       [422, 'detraction_code.rates_overlap'],
       [422, 'detraction_code.rate_invalid'],
       [409, 'detraction_code.already_inactive'],
+      [409, 'tax_affectation_type.already_verified'],
+      [409, 'detraction_code.already_verified'],
     ] as const) {
       expect(parseProblemDetails({ status, code, title: 'x' })?.code).toBe(code);
     }
