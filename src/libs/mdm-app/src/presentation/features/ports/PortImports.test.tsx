@@ -1,6 +1,7 @@
+import { MdmNetworkError } from '@mdm/contracts';
 import { MdmMockStore } from '@mdm/mock';
 import { screen, waitFor, within } from '@testing-library/react';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
@@ -65,6 +66,37 @@ describe('P-CEX-07 Importaciones de UN/LOCODE (US-CEX-025)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
     expect(await within(dialog).findByRole('link', { name: 'Abrir importación' })).toBeInTheDocument();
     expect(within(dialog).getAllByText('Este archivo de UNECE ya se importó.').length).toBeGreaterThan(0);
+  });
+
+  it('sin respuesta, dice que no se sabe si el archivo llegó, enlaza a Importaciones y vuelve a pedir la lista', async () => {
+    const listed = vi.fn();
+    const { user } = renderMdm({
+      path: '/mdm/ports/imports',
+      role: ANALYST,
+      decorateGateway: (base) => ({
+        ...base,
+        listImports: (query, options) => {
+          listed();
+          return base.listImports(query, options);
+        },
+        uploadImport: () => Promise.reject(new MdmNetworkError('mdm-http-upload-0001', { timedOut: true })),
+      }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Importar UN/LOCODE' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Importar UN/LOCODE' });
+    await user.upload(within(dialog).getByLabelText(/^Archivo/), new File(['PE,PEPIO,Pisco'], 'loc252csv.csv', { type: 'text/csv' }));
+    await user.type(within(dialog).getByRole('textbox', { name: /^Versión de la publicación/ }), '2025-2');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Fecha de corte del dato/ }), '31/12/2025');
+    await waitFor(() => expect(listed).toHaveBeenCalled());
+    const before = listed.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    const link = await within(dialog).findByRole('link', { name: 'Ver importaciones' });
+    expect(link).toHaveAttribute('href', '/mdm/ports/imports');
+    expect(within(dialog).getByLabelText(/^Archivo/)).toHaveAccessibleDescription(
+      'No recibimos respuesta y no sabemos si el archivo llegó. Compruébalo en «Importaciones» antes de volver a subirlo.',
+    );
+    expect(screen.queryByText(/No se guardó nada/)).not.toBeInTheDocument();
+    await waitFor(() => expect(listed.mock.calls.length).toBeGreaterThan(before));
   });
 });
 
