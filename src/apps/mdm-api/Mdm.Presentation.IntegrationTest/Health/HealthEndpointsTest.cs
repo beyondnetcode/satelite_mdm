@@ -31,4 +31,15 @@ public sealed class HealthEndpointsTest(SmokeApiFactory factory) : IClassFixture
         respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
         (await respuesta.Content.ReadFromJsonAsync<OutboxHealthResponse>(TestContext.Current.CancellationToken)).Should().Be(new OutboxHealthResponse("disabled", null, null));
     }
+
+    [Fact]
+    public async Task Sin_borrados_pendientes_su_sonda_responde_200()
+    {
+        using var client = factory.CreateClient();
+
+        var respuesta = await client.GetAsync(new Uri("/health/tenant-erasures", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        respuesta.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await respuesta.Content.ReadFromJsonAsync<TenantErasuresResponse>(TestContext.Current.CancellationToken)).Should().Be(new TenantErasuresResponse("ok", 0, null));
+    }
 }

@@ -15,6 +15,7 @@ internal sealed class SessionLock : IAsyncDisposable
     public const string Republish = "mdm.outbox.republish";
     public const string Imports = "mdm_geo.imports";
     public const string Successions = "mdm_geo.successions";
+    public const string TenantErasures = "mdm.tenant_erasures";
 
     /// <summary>Quién cuelga de quién: registrar, mover, desactivar y reactivar un lugar, y aplicar una sucesión.</summary>
     public const string PlaceTree = "mdm_geo.place_tree";

@@ -43,6 +43,11 @@ public static class DomainErrorStatusMapper
             ApplicationErrors.Events.NotConfigured,
             "La publicación de eventos no está configurada",
             "Este entorno no tiene un Kafka al que publicar."),
+        [ApplicationErrors.Tenants.DataErasureInProgress] = new(
+            StatusCodes.Status503ServiceUnavailable,
+            ApplicationErrors.Tenants.DataErasureInProgress,
+            "Se están borrando los datos de la empresa",
+            "La empresa pidió empezar de cero. Vuelve a intentarlo cuando termine el borrado."),
         [ApplicationErrors.Events.RepublishInProgress] = new(
             StatusCodes.Status409Conflict,
             ApplicationErrors.Events.RepublishInProgress,

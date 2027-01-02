@@ -469,6 +469,8 @@ const SINGLE_STATUS_CODES = {
   // Geocodificación (API-MDM-007 0.2.0, ADR-MDM-004): sin ella el punto se escribe a mano.
   'geocoding.not_configured': 503,
   'geocoding.unavailable': 503,
+  // Mientras MDM borra los datos del tenant no lo atiende (D-127). Con su código, la lectura no se repite sola.
+  'tenant.data_erasure_in_progress': 503,
 } as const;
 type SingleStatusCodes = typeof SINGLE_STATUS_CODES;
 export type TransversalCode = keyof SingleStatusCodes;
