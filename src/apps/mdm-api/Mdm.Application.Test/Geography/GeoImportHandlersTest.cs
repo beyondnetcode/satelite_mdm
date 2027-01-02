@@ -6,6 +6,7 @@ using Moq;
 using Mdm.Application.Common;
 using Mdm.Application.Geography.Abstractions;
 using Mdm.Application.Geography.DTOs;
+using Mdm.Application.Geography.Imports;
 using Mdm.Application.Geography.Imports.Abstractions;
 using Mdm.Application.Geography.Imports.Commands;
 using Mdm.Application.Geography.Imports.DTOs;
@@ -109,6 +110,29 @@ public sealed class GeoImportHandlersTest
         _imports.Setup(i => i.ListUnloadedLinesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(unloaded.ToDictionary(i => i.Id, IReadOnlyList<UnloadedLine> (_) => [new UnloadedLine(1, IsWholeCountry: false)]));
         _imports.Setup(i => i.ListActiveCountriesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<string> { "PE", "CL" });
+        HasPort(null);
+    }
+
+    /// <summary>Lo que MDM ya tiene del único puerto del archivo.</summary>
+    private void HasPort(KnownPort? port) => _imports.Setup(i => i.ListPortsAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+        .ReturnsAsync(port is null ? new Dictionary<string, KnownPort>() : new Dictionary<string, KnownPort> { [port.Port.Code] = port });
+
+    [Fact]
+    public async Task Un_archivo_ya_aplicado_no_se_repite_si_MDM_ya_tiene_lo_que_quedo_fuera_o_lo_que_lo_impidio_sigue()
+    {
+        var first = Same();
+        Earlier([first], first);
+        var published = UnLocodeFile.Read(Csv).Lines[0].Port!;
+        var same = new KnownPort(Guid.NewGuid(), 1, published, IsActive: true, IsManual: false);
+
+        HasPort(same);
+        (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "alguien ya lo dejó igual a mano");
+        HasPort(same with { IsActive = false, IsParentActive = false });
+        (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "su división sigue desactivada");
+        _added.Should().BeNull();
+
+        HasPort(same with { IsActive = false });
+        (await UploadAsync(Metadata)).IsSuccess.Should().BeTrue("la división ya está activa");
     }
 
     [Fact]

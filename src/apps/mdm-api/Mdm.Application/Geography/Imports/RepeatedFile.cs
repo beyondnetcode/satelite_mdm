@@ -1,8 +1,9 @@
 namespace Mdm.Application.Geography.Imports;
 
 using Mdm.Application.Geography.Imports.Abstractions;
+using Mdm.Domain.Geography.Imports;
 
-/// <summary>Las veces anteriores: los lotes de la fuente que siguen en pie y, de los que ya cargaron ese archivo, las líneas que no se cargaron.</summary>
+/// <summary>Las veces anteriores: los lotes de la fuente que siguen en pie y, de los que ya cargaron ese archivo, las líneas que no se cargaron o fallaron al aplicarse.</summary>
 public sealed record EarlierUploads(IReadOnlyList<EarlierImport> Imports, IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>> UnloadedLines)
 {
     public static async Task<EarlierUploads> LoadAsync(IGeoImportRepository imports, IReadOnlyList<EarlierImport> earlier, CancellationToken ct)
@@ -14,18 +15,21 @@ public sealed record EarlierUploads(IReadOnlyList<EarlierImport> Imports, IReadO
 }
 
 /// <summary>
-/// Qué queda por cargar de un archivo ya aplicado (D-126). Con esta regla se admite otra vez y con ella se compara: el lote nuevo solo mira lo que
+/// Qué queda por cargar de un archivo ya aplicado (D-126, D-131). Con esta regla se admite otra vez y con ella se compara: el lote nuevo solo mira lo que
 /// quedó fuera, porque en lo demás solo podría deshacer correcciones hechas a mano o volver a proponer lo que alguien excluyó.
 /// </summary>
 public static class RepeatedFile
 {
-    /// <summary>¿Se puede cargar ahora algo de lo que quedó fuera, porque MDM aprendió a leerlo, porque ya tiene su país o porque nadie lo miró?</summary>
-    public static bool BringsSomethingNew(UnLocodeContent content, ImportScope scope)
+    /// <summary>De las líneas del alcance, las que se saben leer y tienen su país activo: las únicas que podrían cargar algo.</summary>
+    public static IEnumerable<UnLocodeLine> Loadable(UnLocodeContent content, ImportScope scope)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(scope);
-        return content.Lines.Any(l => l.Port is not null && scope.Includes(l) && scope.Countries.Contains(l.Port.CountryCode));
+        return content.Lines.Where(l => l.Port is not null && scope.Includes(l) && scope.Countries.Contains(l.Port.CountryCode));
     }
+
+    /// <summary>¿Se puede cargar ahora algo del alcance? No, si MDM ya lo tiene igual o si lo que lo impidió sigue ahí: el lote nacería sin nada que aplicar.</summary>
+    public static bool BringsSomethingNew(UnLocodeContent content, ImportScope scope) => UnLocodeComparison.Compare(content, scope).Any(d => d.Kind != DiffKind.Error);
 
     /// <summary>
     /// Las líneas que dejaron fuera todas las cargas del archivo que miraron su país, y las de un país que no miró ninguna. Se puedan cargar ya o no:

@@ -22,7 +22,6 @@ internal sealed class PortApplier(MdmDbContext dbContext, ImportStamp stamp)
     private const string Changed = "El lugar cambió en MDM después de aprobar el lote.";
     private const string Taken = "Otro lugar ya tiene ese código.";
     private const string NoCountry = "MDM ya no tiene activo el país de este lugar.";
-    private const string InactiveParent = "El país o la división de este lugar está desactivado en MDM.";
 
     private static readonly byte Active = (byte)PlaceStatus.Active.Id;
 
@@ -128,7 +127,7 @@ internal sealed class PortApplier(MdmDbContext dbContext, ImportStamp stamp)
         }
         else if (place.StatusId != Active && !_activeParents.Contains(place.ParentId ?? Guid.Empty))
         {
-            return InactiveParent;
+            return UnLocodeComparison.InactiveParent;
         }
         else
         {
