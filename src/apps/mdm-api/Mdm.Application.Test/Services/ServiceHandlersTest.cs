@@ -26,6 +26,7 @@ public sealed class ServiceHandlersTest : HandlerFixture
     };
 
     private readonly Mock<IServiceRepository> _services = new();
+    private readonly Mock<IAsyncDisposable> _held = new();
     private readonly Mock<IServiceApprovalAccess> _access = new();
     private readonly BusinessClock _clock = new(TimeProvider.System);
     private readonly ServiceWriter _writer;
@@ -33,6 +34,7 @@ public sealed class ServiceHandlersTest : HandlerFixture
     public ServiceHandlersTest()
     {
         _writer = new ServiceWriter(_services.Object, _access.Object, UnitOfWork.Object, Audit, _clock);
+        _services.Setup(s => s.HoldTaxCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(_held.Object);
         _services.Setup(s => s.GetCatalogsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(Catalogs);
     }
 
@@ -89,6 +91,23 @@ public sealed class ServiceHandlersTest : HandlerFixture
         written.Should().Be(new ServiceWritten(added!.ServiceId, 3));
         (added.Code.GetValue(), added.Status, added.Usages.Count).Should().Be(("DIST-Z5", ServiceStatus.Draft, 1));
         Appended.Should().Equal(new AuditEntry(AuditActions.ServiceDrafted, added.ServiceId, null, ActorName, null));
+    }
+
+    /// <summary>INV-SRV-05: entre leer un código tributario y guardar el servicio que lo usa, nadie lo desactiva (D-119).</summary>
+    [Fact]
+    public async Task Los_codigos_tributarios_quedan_retenidos_desde_que_se_leen_hasta_guardar()
+    {
+        var steps = new List<string>();
+        _services.Setup(s => s.HoldTaxCatalogsAsync(It.IsAny<CancellationToken>())).Callback(() => steps.Add("retener")).ReturnsAsync(_held.Object);
+        _services.Setup(s => s.GetCatalogsAsync(It.IsAny<CancellationToken>())).Callback(() => steps.Add("leer")).ReturnsAsync(Catalogs);
+        UnitOfWork.Setup(u => u.SaveChangesAsync(It.IsAny<CancellationToken>())).Callback(() => steps.Add("guardar")).Returns(Task.CompletedTask);
+        _held.Setup(h => h.DisposeAsync()).Callback(() => steps.Add("soltar"));
+
+        await new DraftServiceCommandHandler(_writer).Handle(Draft(), Ct);
+        await ChangeAsync(Stored(), Input("Otro nombre"));
+        await ChangeAsync(Stored(), Input() with { CategoryCode = "NO" });
+
+        steps.Should().Equal("retener", "leer", "guardar", "soltar", "retener", "leer", "guardar", "soltar", "retener", "leer", "soltar");
     }
 
     [Fact]

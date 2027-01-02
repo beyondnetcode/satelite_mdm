@@ -98,6 +98,7 @@ public static class DomainErrorStatusMapper
         CurrencyErrorSpecs.All,
         UnitOfMeasureErrorSpecs.All,
         ServiceCategoryErrorSpecs.All,
+        TaxCatalogErrorSpecs.All,
         ServiceErrorSpecs.All,
     ];
 
@@ -112,6 +113,7 @@ public static class DomainErrorStatusMapper
         ExternalSystemErrorSpecs.Fields,
         CurrencyErrorSpecs.Fields,
         UnitOfMeasureErrorSpecs.Fields,
+        TaxCatalogErrorSpecs.Fields,
         ServiceErrorSpecs.Fields,
     ];
 

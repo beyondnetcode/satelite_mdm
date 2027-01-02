@@ -5,8 +5,8 @@ import type { MdmAction } from '../domain/permissions.ts';
 import type { MdmSession } from './session-context.ts';
 
 /*
- * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077), Geografía (D-079), la configuración regional con sus monedas (D-102), los sistemas externos (D-106), las unidades de medida (D-109), las categorías de servicio (D-110), los servicios (D-111), y las unidades de negocio y las relaciones entre socios con sus catálogos (D-114), los lugares de llenado de las sedes y las referencias externas de socios y servicios (D-118); el resto de MDM sigue en el simulador.
- * El corte es por ÁREA, no por operación: las pantallas de socios, «Tipos de rol», «Tipos de documento», «Tipos de relación», «Unidades de negocio», «Sitios», «Puertos», «Inquilinos» (D-082), «Geografía» (con sus sucesiones y zonas postales), «Configuración regional», «Monedas», «Sistemas externos», «Unidades de medida», «Categorías de servicio» y «Servicios» hablan solo
+ * SOCIOS DE NEGOCIO CON DATOS REALES (D-074, G-741). `mdm-api` sirve el núcleo del socio, los sitios, los puertos (D-077), Geografía (D-079), la configuración regional con sus monedas (D-102), los sistemas externos (D-106), las unidades de medida (D-109), las categorías de servicio (D-110), los servicios (D-111), los tipos de afectación y los códigos de detracción (D-119), las unidades de negocio y las relaciones entre socios con sus catálogos (D-114), y los lugares de llenado de las sedes y las referencias externas de socios y servicios (D-118); el resto de MDM sigue en el simulador.
+ * El corte es por ÁREA, no por operación: las pantallas de socios, «Tipos de rol», «Tipos de documento», «Tipos de relación», «Unidades de negocio», «Sitios», «Puertos», «Inquilinos» (D-082), «Geografía» (con sus sucesiones y zonas postales), «Configuración regional», «Monedas», «Sistemas externos», «Unidades de medida», «Categorías de servicio», «Afectaciones tributarias», «Detracciones» y «Servicios» hablan solo
  * con la API, con su propia caché, y las demás solo con el simulador. Así ninguna pantalla junta datos reales y de ejemplo.
  */
 

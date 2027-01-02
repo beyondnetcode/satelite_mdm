@@ -65,6 +65,7 @@ export const UMS_SCOPE_OF: Readonly<Partial<Record<MdmAction, string>>> = {
   'service.maintain': 'mdm_gestionar_servicios.manage',
   'service.approve': 'mdm_aprobar_servicios.approve',
   'serviceCatalog.maintain': 'mdm_gestionar_servicios.manage',
+  'taxCatalog.maintain': 'mdm_aprobar_servicios.approve',
 };
 
 /** `can` del rol acotado por los scopes del token: cada acción exige además el scope de su opción en UMS; sin opción, no se ofrece. */

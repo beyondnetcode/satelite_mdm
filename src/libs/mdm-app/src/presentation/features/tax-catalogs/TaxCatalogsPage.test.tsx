@@ -80,7 +80,7 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
     expect(calls).toBe(1);
   });
 
-  it('alta: el país como prefijo, el código repetido en su campo y nace «Sin activar» con «Activar»', async () => {
+  it('alta: el país como prefijo, el código y el oficial repetidos en su campo y nace «Sin activar» con «Activar»', async () => {
     const { user } = await open('/mdm/tax-affectation-types', 'Afectaciones tributarias');
     await search(user);
     await user.click(screen.getByRole('button', { name: 'Nuevo tipo de afectación' }));
@@ -88,12 +88,17 @@ describe('Afectaciones tributarias (UI-MDM-003 §7)', () => {
     const code = within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' });
     expect(code).toHaveValue('PE-');
     await user.type(code, '10');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Código oficial (obligatorio)' }), '10');
+    const official = within(dialog).getByRole('textbox', { name: 'Código oficial (obligatorio)' });
+    await user.type(official, '10');
     await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Otro');
     await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
     await waitFor(() => expect(code).toHaveAccessibleDescription(/ya identifica a otro tipo de afectación/));
     await user.clear(code);
     await user.type(code, 'pe-99');
+    await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
+    await waitFor(() => expect(official).toHaveAccessibleDescription(/ya es de otro tipo de afectación del mismo país/));
+    await user.clear(official);
+    await user.type(official, '99');
     await user.click(within(dialog).getByRole('button', { name: 'Crear' }));
     expect(await screen.findByText(/Tipo de afectación PE-99 creado/)).toBeInTheDocument();
     await waitFor(() => expect(within(rowOf('PE-99')).getByText('Sin activar')).toBeInTheDocument());

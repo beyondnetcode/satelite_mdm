@@ -38,14 +38,17 @@
 # 2026-12-31: suben cuatro por los puertos a mano y desactivar o reactivar un lugar (D-117), con el total medido con Docker.
 # 2026-12-31: suben cuatro por los lugares y países a mano (D-117, G-767), con el total medido con Docker.
 # 2027-01-01: suben los dos con contenedor por los puertos bajo un país desactivado (D-117), con el total de las cinco medido con todo junto.
+# 2026-12-31: suben cuatro por el mantenimiento de los códigos tributarios (D-119), con el total medido con Docker.
+# 2027-01-01: suben los dos de integración por el turno que se suelta al cancelar (D-119) y el cupo global de peticiones, con el total medido con Docker.
+# 2027-01-01: D-117 y D-119 juntas, más la cancelación de la espera en el turno de los lugares; el total de las cinco medido con todo junto.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 598
-Mdm.Application.Test 437
+Mdm.Domain.Test 617
+Mdm.Application.Test 451
 Mdm.Infrastructure.Test 132
-Mdm.Infrastructure.IntegrationTest 137
-Mdm.Presentation.IntegrationTest 818
+Mdm.Infrastructure.IntegrationTest 144
+Mdm.Presentation.IntegrationTest 863

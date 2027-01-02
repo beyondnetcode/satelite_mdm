@@ -63,6 +63,12 @@ public static class MdmPolicies
     /// <summary>Mantener las unidades de medida y las categorías de servicio (<c>service.catalog_admin</c>, D-109 y D-110). Son de la plataforma: también exige ser el tenant interno.</summary>
     public const string ServiceCatalogAdmin = "mdm.servicios.administrar-catalogos";
 
+    /// <summary>
+    /// Mantener los tipos de afectación y los códigos de detracción (D-119). Es el mismo <c>service.approve</c>, pero cambia datos de todos los
+    /// tenants: también exige ser el tenant interno, y por eso no es <see cref="ServicesApprove"/>, con el que un cliente aprueba los suyos.
+    /// </summary>
+    public const string TaxCatalogAdmin = "mdm.servicios.administrar-tributos";
+
     /// <summary>Leer los tenants de la suite (<c>tenant.read</c>, D-082). Cuáles ve cada uno lo decide su tipo, no el scope.</summary>
     public const string TenantsRead = "mdm.inquilinos.leer";
 
@@ -76,10 +82,10 @@ public static class MdmPolicies
     internal static readonly string[] All =
     [
         Tenant, Read, Create, Update, Lifecycle, CatalogAdmin, PartyCatalogAdmin, GeographyRead, GeographyMaintain, GeographyApprove, RegionalRead, RegionalApprove,
-        ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TenantsRead, EventsRepublish,
+        ServicesRead, ServicesMaintain, ServicesApprove, ServiceCatalogAdmin, TaxCatalogAdmin, TenantsRead, EventsRepublish,
     ];
 
     /// <summary>Las que cambian datos de la plataforma o alcanzan a todos los tenants: el scope no basta, hay que ser el tenant interno (D-069).</summary>
     internal static readonly string[] InternalOnly =
-        [PartyCatalogAdmin, GeographyMaintain, GeographyApprove, RegionalApprove, ServiceCatalogAdmin, EventsRepublish];
+        [PartyCatalogAdmin, GeographyMaintain, GeographyApprove, RegionalApprove, ServiceCatalogAdmin, TaxCatalogAdmin, EventsRepublish];
 }

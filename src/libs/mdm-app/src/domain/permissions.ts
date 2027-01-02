@@ -52,6 +52,7 @@ export const MDM_ACTIONS = [
   'service.maintain',
   'service.approve',
   'serviceCatalog.maintain',
+  'taxCatalog.maintain',
   'logistics.maintain',
   'logistics.approve',
   'vessel.maintain',
@@ -157,13 +158,15 @@ const GRANTS: Readonly<Record<MdmAction, readonly MdmRole[]>> = {
   // Maestro de servicios (API-MDM-004 §8, SU-UI-SRV-02, G-680): `service.maintain` del analista, del responsable de MDM y
   // del responsable de servicios.
   'service.maintain': [...ANALYST_AND_OWNER, SERVICE_OWNER],
-  // `service.approve` es del responsable de MDM y del responsable de servicios; también mantiene los catálogos tributarios
-  // (SC-16 a SC-25). Lo propio se oculta y el servidor responde `403` a quien aprueba lo que pidió (G-680).
+  // `service.approve` es del responsable de MDM y del responsable de servicios. Lo propio se oculta y el servidor responde `403` a quien aprueba lo que pidió (G-680).
   'service.approve': [...OWNER, SERVICE_OWNER],
   // Categorías de servicio y unidades de medida (SC-07 a SC-10 y SC-12 a SC-15, API-MDM-004 0.13.0, D-996):
   // `service.catalog_admin` de la analista, del responsable de MDM y del responsable de servicios, como
   // `party.catalog_admin`. El consultor las lee. La aprobación de servicios sigue en `service.approve`.
   'serviceCatalog.maintain': [...ANALYST_AND_OWNER, SERVICE_OWNER],
+  // Catálogos tributarios (SC-16 a SC-25): el mismo `service.approve`, con acción propia porque son dato de la plataforma y, a
+  // diferencia de aprobar sus servicios, un tenant cliente no los cambia (D-119).
+  'taxCatalog.maintain': [...OWNER, SERVICE_OWNER],
   // Catálogos de operación logística (API-MDM-005 §6, SUPUESTO G-1019): alta, corrección, activación y desactivación.
   'logistics.maintain': ANALYST_AND_OWNER,
   // Validar un sembrado (su primera activación) lo hace el responsable de MDM (decisión del propietario, 2026-11-03).

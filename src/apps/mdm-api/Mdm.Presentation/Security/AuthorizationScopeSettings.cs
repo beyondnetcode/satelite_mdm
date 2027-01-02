@@ -45,6 +45,9 @@ public sealed class AuthorizationScopeSettings
     /// <summary>Mantener las unidades de medida (D-109) y las categorías de servicio (D-110). Por omisión, el que UMS ya emite para «Servicios».</summary>
     public string ServiceCatalogAdmin { get; set; } = string.Empty;
 
+    /// <summary>Mantener los tipos de afectación y los códigos de detracción (D-119). Por omisión, el que UMS ya emite para aprobar en «Servicios».</summary>
+    public string TaxCatalogAdmin { get; set; } = string.Empty;
+
     /// <summary>Por omisión, el que UMS ya emite para «Inquilinos».</summary>
     public string TenantsRead { get; set; } = string.Empty;
 
@@ -73,6 +76,7 @@ public sealed class AuthorizationScopeSettings
         [MdmPolicies.ServicesMaintain] = ServicesMaintain,
         [MdmPolicies.ServicesApprove] = ServicesApprove,
         [MdmPolicies.ServiceCatalogAdmin] = ServiceCatalogAdmin,
+        [MdmPolicies.TaxCatalogAdmin] = TaxCatalogAdmin,
         [MdmPolicies.TenantsRead] = TenantsRead,
         [MdmPolicies.EventsRepublish] = EventsRepublish,
     };

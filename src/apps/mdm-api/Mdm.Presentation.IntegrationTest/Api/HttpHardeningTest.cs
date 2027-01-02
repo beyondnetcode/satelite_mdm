@@ -28,10 +28,44 @@ public sealed class HttpHardeningTest : IClassFixture<HttpHardeningTest.LowLimit
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             ArgumentNullException.ThrowIfNull(builder);
-            builder.UseSetting("HttpHardening:PermitsPerMinute", "1000");
             builder.UseSetting("HttpHardening:CreatePermitsPerMinute", "2");
             base.ConfigureWebHost(builder);
         }
+    }
+
+    /// <summary>API de humo con dos peticiones por minuto y sujeto en toda la API. El cupo va después del de la base, que lo sube para las demás pruebas.</summary>
+    private sealed class LowGlobalLimitApiFactory : SmokeApiFactory
+    {
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            base.ConfigureWebHost(builder);
+            builder.UseSetting("HttpHardening:PermitsPerMinute", "2");
+        }
+    }
+
+    [Fact]
+    public async Task Las_peticiones_por_encima_del_cupo_global_responden_429_y_otro_sujeto_pasa()
+    {
+        await using var factory = new LowGlobalLimitApiFactory();
+        using var client = factory.CreateClient();
+        async Task<HttpResponseMessage> ReadAsync(string subject)
+        {
+            using var request = Authenticated(HttpMethod.Get, "/api/v1/catalogs/tax-affectation-types", subject);
+            return await client.SendAsync(request, TestContext.Current.CancellationToken);
+        }
+
+        for (var i = 0; i < 2; i++)
+        {
+            using var allowed = await ReadAsync("lector");
+            allowed.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        using var rejected = await ReadAsync("lector");
+        using var other = await ReadAsync("otro-lector");
+
+        rejected.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);
+        rejected.Headers.RetryAfter!.Delta.Should().BePositive();
+        other.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

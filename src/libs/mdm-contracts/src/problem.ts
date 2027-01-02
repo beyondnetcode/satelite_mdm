@@ -182,9 +182,11 @@ export const CONFLICT_CODES = [
   'unit_of_measure.already_inactive',
   // Catálogos tributarios (API-MDM-004 0.10.0 §3.10).
   'tax_affectation_type.code_not_unique',
+  'tax_affectation_type.official_code_not_unique',
   'tax_affectation_type.already_active',
   'tax_affectation_type.already_inactive',
   'detraction_code.code_not_unique',
+  'detraction_code.official_code_not_unique',
   'detraction_code.already_active',
   'detraction_code.already_inactive',
   // Catálogos de operación logística (API-MDM-005 0.2.0 §5).

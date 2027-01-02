@@ -46,7 +46,7 @@ function rejectionMessages(error: unknown, kind: TaxCatalogKind): Messages | nul
   const prefix = PREFIX[kind];
   const code = (rule: string) => `${prefix}.${rule}` as MdmErrorCode;
   if (hasProblemCode(error, code('code_not_unique')) || hasProblemCode(error, code('code_invalid'))) return { code: problemSentence(error) };
-  if (hasProblemCode(error, code('official_code_invalid'))) return { officialCode: problemSentence(error) };
+  if (hasProblemCode(error, code('official_code_not_unique')) || hasProblemCode(error, code('official_code_invalid'))) return { officialCode: problemSentence(error) };
   if (hasProblemCode(error, 'detraction_code.rate_invalid') || hasProblemCode(error, 'detraction_code.rates_overlap')) return { rates: problemSentence(error) };
   const invalid = serverFieldIssue(error);
   if (invalid === null) return null;

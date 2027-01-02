@@ -47,6 +47,7 @@ public static class ReferenceEndpoints
         app.MapUnitOfMeasure();
         app.MapServiceCategory();
         app.MapTaxCatalogs();
+        app.MapTaxCatalogMaintenance();
         return app;
     }
 

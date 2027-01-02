@@ -150,7 +150,7 @@ export function MdmRoutes() {
         <Route key={area} path={`${area}/*`} element={<LegacyAddressRedirect area={area} />} />
       ))}
       <Route element={<AreaGuard />}>
-        {/* Socios de negocio, sus catálogos, sitios, puertos, Geografía, lo regional de cada país, los servicios, sus unidades de medida y sus categorías: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079, D-102, D-109 a D-111, D-114). */}
+        {/* Socios de negocio, sus catálogos, sitios, puertos, Geografía, lo regional de cada país, los servicios, sus unidades de medida, sus categorías y sus códigos tributarios: con `mdm-api` detrás, leen y escriben en ella (D-074, D-077, D-079, D-102, D-109 a D-111, D-114, D-119). */}
         <Route element={<PartyArea />}>
           <Route path="business-partners" element={<OrganizationsPage />} />
           <Route path="business-partners/new" element={<NewOrganizationPage />} />
@@ -183,13 +183,13 @@ export function MdmRoutes() {
           <Route path="services/:serviceId/:tab" element={<ServicePage />} />
           <Route path="service-categories" element={<ServiceCategoriesPage />} />
           <Route path="units-of-measure" element={<UnitsOfMeasurePage />} />
+          <Route path="tax-affectation-types" element={<TaxAffectationTypesPage />} />
+          <Route path="detraction-codes" element={<DetractionCodesPage />} />
         </Route>
         <Route path="settings" element={<ConfigurationHome />} />
         {ConfigurationPage !== null && <Route path="settings/communication" element={<ConfigurationPage />} />}
         {ConnectionsPage !== null && <Route path="settings/connections" element={<ConnectionsPage />} />}
         <Route path="contact-types" element={<ContactTypesPage />} />
-        <Route path="tax-affectation-types" element={<TaxAffectationTypesPage />} />
-        <Route path="detraction-codes" element={<DetractionCodesPage />} />
         {/* Una sola ruta con la pestaña opcional: cambiar de pestaña no vuelve a montar la pantalla ni pierde el foco. */}
         <Route path="operation-types/:tab?" element={<OperationTypesPage />} />
         <Route path="containers/:tab?" element={<ContainersPage />} />

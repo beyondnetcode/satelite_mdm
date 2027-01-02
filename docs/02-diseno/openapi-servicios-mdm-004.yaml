@@ -1,13 +1,20 @@
 openapi: 3.1.0
 info:
   title: MDM — maestro de servicios de venta y de compra
-  version: 0.20.1
+  version: 0.21.0
   summary: Contrato API-MDM-004 de mdm-api para servicios, activación con segundo usuario, usos, tributación, historial, referencias externas y catálogos.
   description: |
     Documento máquina del contrato `API-MDM-004` (Borrador, D-058). La prosa y el porqué de cada
     regla están en `contrato-api-servicios-mdm-004.es.md`; el dominio en `DOM-MDM-003`; la norma
     en ADR-0267 (aceptado por el propietario, pendiente de publicación en el plugin, G-679).
     Es la fuente del mock del frontend (pantalla «Servicios», UI-MDM-003).
+
+    0.21.0 (aditiva, PROPUESTA; D-119, G-741, 2026-12-31): mdm-api sirve SC-16 a SC-25. Los dos catálogos tributarios son dato de la
+    plataforma, iguales para todos los tenants, y solo el tenant interno escribe (D-069): a los demás, 403. Códigos nuevos en SC-16 y SC-21:
+    409 tax_affectation_type.official_code_not_unique y detraction_code.official_code_not_unique, si otro registro del país, también
+    desactivado, tiene ese officialCode. Un tramo sin ratePercent o sin validFrom es 400 validation.required en rates[i].<campo>. Orden de
+    los errores: 428, 400, 404, 412, 422 y 409. La tasa no se copia al servicio: cambiarla alcanza a todos los que usan el código. Siguen
+    sin servidor S-25 a S-28: la nota 0.12.0 decía que S-25 a S-28 estaban construidos en mdm-api, y no era cierto.
 
     0.20.1 (corrección; D-118, G-741, 2026-12-31): mdm-api sirve S-22 a S-24. En S-23, un servicio que no existe responde 404 antes de mirar el
     sistema, y el 422 declara external_reference.system_not_referenceable, que ya daba el simulador. La clave externa es única en el tenant
@@ -72,7 +79,7 @@ info:
     asociación viaja en mdm.service.state como usages[].assignments[] (también las terminadas, sin nombres; schemaVersion
     sigue en 2), documentado en webhooks y en asyncapi-servicios-mdm-001.yaml. isIntegratedLogisticsService no cambia: SIL
     admite servicios integrales de otras unidades de la misma empresa (decisión del propietario del 2026-11-06, D7.5) con el
-    dato que ya publica. S-25 a S-28 y assignments[] están construidos en mdm-api.
+    dato que ya publica. S-25 a S-28 y assignments[] no están construidos en mdm-api (corregido en la 0.21.0; G-741).
 
     0.11.0 (INCOMPATIBLE; decisión del propietario del 2026-11-04, D-960, organizacion_arch#ADR-0267 D8 enmienda 1.2.0 en curso):
     el paquete de servicio se sustituye por un booleano. El servicio gana isIntegratedLogisticsService (boolean): opcional en
@@ -1303,7 +1310,7 @@ paths:
       tags: [ServiceCatalogs]
       operationId: createTaxAffectationType
       summary: SC-16 Alta de un tipo de afectación en Inactive
-      description: Sin If-Match (crea el agregado). Código con el país como prefijo, inmutable y no reutilizable (409 tax_affectation_type.code_not_unique).
+      description: Sin If-Match (crea el agregado). Código con el país como prefijo, inmutable y no reutilizable (409 tax_affectation_type.code_not_unique). El officialCode tampoco se repite en el país (409 tax_affectation_type.official_code_not_unique).
       x-permission: service.approve
       requestBody:
         required: true
@@ -1441,7 +1448,7 @@ paths:
       tags: [ServiceCatalogs]
       operationId: createDetractionCode
       summary: SC-21 Alta de un código de detracción en Inactive
-      description: Sin If-Match (crea el agregado). Código con el país como prefijo, inmutable y no reutilizable (409 detraction_code.code_not_unique).
+      description: Sin If-Match (crea el agregado). Código con el país como prefijo, inmutable y no reutilizable (409 detraction_code.code_not_unique). El officialCode tampoco se repite en el país (409 detraction_code.official_code_not_unique).
       x-permission: service.approve
       requestBody:
         required: true
@@ -2085,9 +2092,11 @@ components:
         - unit_of_measure.already_active
         - unit_of_measure.already_inactive
         - tax_affectation_type.code_not_unique
+        - tax_affectation_type.official_code_not_unique
         - tax_affectation_type.already_active
         - tax_affectation_type.already_inactive
         - detraction_code.code_not_unique
+        - detraction_code.official_code_not_unique
         - detraction_code.already_active
         - detraction_code.already_inactive
         - service.unit_of_measure_locked

@@ -54,12 +54,16 @@ export interface CreateTaxAffectationTypeInput {
   readonly countryCode: string;
   readonly officialCode: string;
   readonly name: string;
+  /** Estado inicial, en la misma escritura. Ausente o `null`: `Inactive`. */
+  readonly active?: boolean | null;
 }
 
 /** SC-18: el `PUT` repite el código de la ruta (`422` `tax_affectation_type.code_immutable` si difiere). */
 export interface TaxAffectationTypeInput {
   readonly code: string;
   readonly name: string;
+  /** Estado pedido, en la misma escritura y versión. Ausente o `null`: no cambia. */
+  readonly active?: boolean | null;
 }
 
 /** Un tramo de la tasa tal como se envía. */

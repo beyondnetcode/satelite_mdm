@@ -43,6 +43,15 @@ public sealed class DuplicateKeyConflictException : Exception
     public const string CurrencyNumericCode = "UX_Currencies_NumericCode";
     public const string UnitOfMeasureCode = "AK_UnitsOfMeasure_Code";
     public const string ServiceCategoryCode = "AK_ServiceCategories_Code";
+
+    /// <summary>El código es la clave de su tabla; el oficial es único en su país.</summary>
+    public const string TaxAffectationTypeCode = "PK_TaxAffectationTypes";
+    public const string TaxAffectationTypeOfficialCode = "UX_TaxAffectationTypes_CountryCode_OfficialCode";
+    public const string DetractionCode = "PK_DetractionCodes";
+    public const string DetractionOfficialCode = "UX_DetractionCodes_CountryCode_OfficialCode";
+
+    /// <summary>Dos cambios a la vez que añaden un tramo con el mismo inicio.</summary>
+    public const string DetractionRate = "PK_DetractionRates";
     public const string BusinessUnitCode = "PK_BusinessUnits";
     public const string ServiceCode = "UX_Services_TenantId_Code";
 

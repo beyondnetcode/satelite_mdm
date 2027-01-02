@@ -54,6 +54,49 @@ describe('MockMdmGateway — catálogos tributarios (SC-16 a SC-25)', () => {
     expect(await failure(api.createTaxAffectationType(extra))).toMatchObject({ status: 400, errors: { isActive: ['validation.field_not_allowed'] } });
   });
 
+  it('active va en el alta y en el PUT, en la misma versión; sin él, el estado no cambia y la primera activación se anota una vez', async () => {
+    const api = gateway();
+    await api.createTaxAffectationType({ ...AFFECTATION, active: true });
+    const born = await api.getTaxAffectationType(PE99);
+    expect(born).toMatchObject({ isActive: true, version: 1 });
+    expect(born.firstActivatedAt).not.toBeNull();
+    await api.changeTaxAffectationType(PE99, { code: 'PE-99', name: 'Otro', active: null }, 1);
+    expect(await api.getTaxAffectationType(PE99)).toMatchObject({ isActive: true, version: 2 });
+    await api.changeTaxAffectationType(PE99, { code: 'PE-99', name: 'Otro', active: false }, 2);
+    expect(await api.getTaxAffectationType(PE99)).toMatchObject({ isActive: false, version: 3, firstActivatedAt: born.firstActivatedAt });
+
+    await api.createDetractionCode({ ...DETRACTION, active: null });
+    expect(await api.getDetractionCode(PE999)).toMatchObject({ isActive: false, firstActivatedAt: null });
+    await api.changeDetractionCode(PE999, { code: 'PE-999', name: 'Otro', rates: [], active: true }, 1);
+    const changed = await api.getDetractionCode(PE999);
+    expect(changed).toMatchObject({ isActive: true, version: 2, rates: [] });
+    expect(changed.firstActivatedAt).not.toBeNull();
+  });
+
+  it('SC-16 y SC-21: el código oficial no se repite en el país; sí entre catálogos y entre países', async () => {
+    const api = gateway();
+    expect(await failure(api.createTaxAffectationType({ ...AFFECTATION, officialCode: '10' }))).toMatchObject({ status: 409, code: 'tax_affectation_type.official_code_not_unique' });
+    expect(await failure(api.createDetractionCode({ ...DETRACTION, officialCode: '037' }))).toMatchObject({ status: 409, code: 'detraction_code.official_code_not_unique' });
+    await expect(api.createTaxAffectationType({ ...AFFECTATION, code: 'EC-10', countryCode: 'EC', officialCode: '10' })).resolves.toMatchObject({ code: 'EC-10' });
+  });
+
+  it('SC-21 y SC-23: el mismo orden que mdm-api: forma, existencia, versión, código, tasa, solape y repetido', async () => {
+    const api = gateway();
+    const body = (code: string, ...rates: readonly object[]) => ({ code, name: 'X', rates }) as Parameters<MdmGateway['changeDetractionCode']>[1];
+    const bad = { ratePercent: 200, validFrom: '2026-01-01', validTo: null };
+    const missing = { countryCode: 'PE', code: 'PE-998' };
+    expect(await failure(api.createDetractionCode({ ...DETRACTION, code: 'MAL', rates: [{ ...bad, validTo: '2025-01-01' }] }))).toMatchObject({ status: 400, errors: { 'rates[0].validTo': ['validation.valid_to_before_valid_from'] } });
+    expect(await failure(api.createDetractionCode({ ...DETRACTION, code: 'PE-037', rates: [bad] }))).toMatchObject({ status: 422, code: 'detraction_code.rate_invalid' });
+    // 8,2 × 100 no es exacto en coma flotante: sigue siendo una tasa de dos decimales.
+    await api.createDetractionCode({ ...DETRACTION, rates: [{ ratePercent: 8.2, validFrom: '2026-01-01', validTo: null }] });
+    expect(await failure(api.changeDetractionCode(missing, body('PE-1', { validFrom: '2026-01-01' }), 9))).toMatchObject({ status: 400, errors: { 'rates[0].ratePercent': ['validation.required'] } });
+    expect(await failure(api.changeDetractionCode(missing, body('PE-1', { ratePercent: 1 }), 9))).toMatchObject({ status: 400, errors: { 'rates[0].validFrom': ['validation.required'] } });
+    expect(await failure(api.changeDetractionCode(missing, body('PE-1', bad), 9))).toMatchObject({ status: 404 });
+    expect(await failure(api.changeDetractionCode(PE999, body('PE-1', bad), 9))).toMatchObject({ status: 412 });
+    expect(await failure(api.changeDetractionCode(PE999, body('PE-1', bad), 1))).toMatchObject({ status: 422, code: 'detraction_code.code_immutable' });
+    expect(await failure(api.changeDetractionCode(PE999, body('PE-999', bad, bad), 1))).toMatchObject({ status: 422, code: 'detraction_code.rate_invalid' });
+  });
+
   it('SC-18 a SC-20: If-Match, 422 code_immutable, 409 already_* y la primera activación anotada', async () => {
     const api = gateway();
     await api.createTaxAffectationType(AFFECTATION);
