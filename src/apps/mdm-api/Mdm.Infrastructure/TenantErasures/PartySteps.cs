@@ -12,7 +12,7 @@ internal sealed class PartySteps(ErasureData data)
         var erased = data.Erased<PartyRecord>();
         var ids = await ErasureData.TakeAsync(
             data.Own<PartyRelationshipRecord>().Where(r => erased.Any(p => p.Id == r.FromPartyId || p.Id == r.ToPartyId)).Select(r => r.Id), batch, ct).ConfigureAwait(false);
-        await data.Own<PartyRelationshipRecord>().Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<PartyRelationshipRecord>().Where(r => ids.Contains(r.Id)).EraseAsync(ct).ConfigureAwait(false);
         return ids.Count == 0 ? null : ids[^1];
     }
 
@@ -57,22 +57,22 @@ internal sealed class PartySteps(ErasureData data)
             return null;
         }
 
-        await data.Own<TenantCompanyRecord>().Where(c => ids.Contains(c.PartyId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ExternalReferenceRecord>().Where(x => x.PartyId != null && ids.Contains(x.PartyId.Value)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<TenantCompanyRecord>().Where(c => ids.Contains(c.PartyId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ExternalReferenceRecord>().Where(x => x.PartyId != null && ids.Contains(x.PartyId.Value)).EraseAsync(ct).ConfigureAwait(false);
         await data.EraseUnitsAsync(data.Own<PartyBusinessUnitRecord>().Where(a => ids.Contains(a.PartyId)), ct).ConfigureAwait(false);
         await ErasePartsAsync<PartyRoleRecord>(ids, ct).ConfigureAwait(false);
         var sites = data.Own<EstablishmentRecord>().Where(e => ids.Contains(e.PartyId));
-        await data.Own<EstablishmentPurposeRecord>().Where(x => sites.Any(e => e.Id == x.EstablishmentId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<EstablishmentPurposeRecord>().Where(x => sites.Any(e => e.Id == x.EstablishmentId)).EraseAsync(ct).ConfigureAwait(false);
         var fillingSites = data.Own<FillingSiteRecord>().Where(s => ids.Contains(s.PartyId));
-        await data.Own<FillingZoneRecord>().Where(z => fillingSites.Any(s => s.Id == z.FillingSiteId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<FillingZoneRecord>().Where(z => fillingSites.Any(s => s.Id == z.FillingSiteId)).EraseAsync(ct).ConfigureAwait(false);
         await ErasePartsAsync<FillingSiteRecord>(ids, ct).ConfigureAwait(false);
         await ErasePartsAsync<EstablishmentRecord>(ids, ct).ConfigureAwait(false);
         await ErasePartsAsync<PartyClassificationRecord>(ids, ct).ConfigureAwait(false);
         await ErasePartsAsync<PartyIdentifierRecord>(ids, ct).ConfigureAwait(false);
-        await data.Own<PartyRecord>().Where(p => ids.Contains(p.Id)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<PartyRecord>().Where(p => ids.Contains(p.Id)).EraseAsync(ct).ConfigureAwait(false);
         return ids[^1];
     }
 
     private Task ErasePartsAsync<TPart>(List<Guid> ids, CancellationToken ct)
-        where TPart : PartyPartRecord => data.Own<TPart>().Where(x => ids.Contains(x.PartyId)).ExecuteDeleteAsync(ct);
+        where TPart : PartyPartRecord => data.Own<TPart>().Where(x => ids.Contains(x.PartyId)).EraseAsync(ct);
 }

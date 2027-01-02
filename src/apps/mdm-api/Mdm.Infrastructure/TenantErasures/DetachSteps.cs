@@ -25,7 +25,7 @@ internal sealed class DetachSteps(ErasureData data)
 
         await data.Own<ServiceRecord>().Where(s => ids.Contains(s.Id))
             .ExecuteUpdateAsync(setters => setters.SetProperty(s => s.Version, s => s.Version + 1), ct).ConfigureAwait(false);
-        await assignments.Where(a => ids.Contains(a.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await assignments.Where(a => ids.Contains(a.ServiceId)).EraseAsync(ct).ConfigureAwait(false);
         await data.AnnounceServicesAsync(ids, ct).ConfigureAwait(false);
         return ids[^1];
     }
@@ -46,9 +46,9 @@ internal sealed class DetachSteps(ErasureData data)
 
         var roles = orphans.Where(r => ids.Contains(r.PartyId));
         await data.TouchPartiesAsync(ids, ct).ConfigureAwait(false);
-        await data.Own<ExternalReferenceRecord>().Where(x => roles.Any(r => r.Id == x.PartyRoleId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<ExternalReferenceRecord>().Where(x => roles.Any(r => r.Id == x.PartyRoleId)).EraseAsync(ct).ConfigureAwait(false);
         await data.EraseUnitsAsync(data.Own<PartyBusinessUnitRecord>().Where(a => roles.Any(r => r.Id == a.PartyRoleId)), ct).ConfigureAwait(false);
-        await roles.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await roles.EraseAsync(ct).ConfigureAwait(false);
         return ids[^1];
     }
 

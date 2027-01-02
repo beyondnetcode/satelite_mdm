@@ -16,12 +16,12 @@ internal sealed class CatalogSteps(ErasureData data)
             return null;
         }
 
-        await data.Own<ExternalReferenceRecord>().Where(r => r.ServiceId != null && ids.Contains(r.ServiceId.Value)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ServiceHistoryRecord>().Where(h => ids.Contains(h.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ServiceUsageAssignmentRecord>().Where(a => ids.Contains(a.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ServiceTaxTreatmentRecord>().Where(t => ids.Contains(t.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ServiceUsageRecord>().Where(u => ids.Contains(u.ServiceId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ServiceRecord>().Where(s => ids.Contains(s.Id)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<ExternalReferenceRecord>().Where(r => r.ServiceId != null && ids.Contains(r.ServiceId.Value)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ServiceHistoryRecord>().Where(h => ids.Contains(h.ServiceId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ServiceUsageAssignmentRecord>().Where(a => ids.Contains(a.ServiceId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ServiceTaxTreatmentRecord>().Where(t => ids.Contains(t.ServiceId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ServiceUsageRecord>().Where(u => ids.Contains(u.ServiceId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ServiceRecord>().Where(s => ids.Contains(s.Id)).EraseAsync(ct).ConfigureAwait(false);
         await data.AnnounceRemovedAsync(OutboxStreams.Service, ids, ct).ConfigureAwait(false);
         return ids[^1];
     }
@@ -43,8 +43,8 @@ internal sealed class CatalogSteps(ErasureData data)
             return null;
         }
 
-        await data.Own<LocationIdentifierRecord>().Where(i => ids.Contains(i.LocationId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<LocationRecord>().Where(l => ids.Contains(l.Id)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<LocationIdentifierRecord>().Where(i => ids.Contains(i.LocationId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<LocationRecord>().Where(l => ids.Contains(l.Id)).EraseAsync(ct).ConfigureAwait(false);
         await data.AnnounceRemovedAsync(OutboxStreams.Location, ids, ct).ConfigureAwait(false);
         return ids[^1];
     }
@@ -58,7 +58,7 @@ internal sealed class CatalogSteps(ErasureData data)
         var erased = data.Erased<ExternalSystemRecord>();
         var ids = await ErasureData.TakeAsync(
             data.Own<ExternalReferenceRecord>().Where(r => erased.Any(s => s.Id == r.ExternalSystemId)).Select(r => r.Id), batch, ct).ConfigureAwait(false);
-        await data.Own<ExternalReferenceRecord>().Where(r => ids.Contains(r.Id)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<ExternalReferenceRecord>().Where(r => ids.Contains(r.Id)).EraseAsync(ct).ConfigureAwait(false);
         return ids.Count == 0 ? null : ids[^1];
     }
 
@@ -76,7 +76,7 @@ internal sealed class CatalogSteps(ErasureData data)
 
         var theirs = data.Own<PartyBusinessUnitRecord>().Where(a => ids.Contains(a.PartyId));
         await data.TouchPartiesAsync(ids, ct).ConfigureAwait(false);
-        await uses.Where(u => theirs.Any(a => a.Id == u.AssignmentId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await uses.Where(u => theirs.Any(a => a.Id == u.AssignmentId)).EraseAsync(ct).ConfigureAwait(false);
         return ids[^1];
     }
 
@@ -89,9 +89,9 @@ internal sealed class CatalogSteps(ErasureData data)
             return null;
         }
 
-        await data.Own<ExternalSystemInstanceRecord>().Where(i => ids.Contains(i.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ExternalSystemObjectTypeRecord>().Where(t => ids.Contains(t.ExternalSystemId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await data.Own<ExternalSystemRecord>().Where(s => ids.Contains(s.Id)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await data.Own<ExternalSystemInstanceRecord>().Where(i => ids.Contains(i.ExternalSystemId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ExternalSystemObjectTypeRecord>().Where(t => ids.Contains(t.ExternalSystemId)).EraseAsync(ct).ConfigureAwait(false);
+        await data.Own<ExternalSystemRecord>().Where(s => ids.Contains(s.Id)).EraseAsync(ct).ConfigureAwait(false);
         return ids[^1];
     }
 
@@ -102,7 +102,7 @@ internal sealed class CatalogSteps(ErasureData data)
         var sites = data.Own<EstablishmentRecord>();
         var reviews = data.Own<SuccessionAddressReviewRecord>().Where(r => !locations.Any(l => l.Id == r.OwnerId) && !sites.Any(e => e.Id == r.OwnerId));
         var ids = await ErasureData.TakeAsync(reviews.Select(r => r.OwnerId).Distinct(), batch, ct).ConfigureAwait(false);
-        await reviews.Where(r => ids.Contains(r.OwnerId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await reviews.Where(r => ids.Contains(r.OwnerId)).EraseAsync(ct).ConfigureAwait(false);
         return ids.Count == 0 ? null : ids[^1];
     }
 }

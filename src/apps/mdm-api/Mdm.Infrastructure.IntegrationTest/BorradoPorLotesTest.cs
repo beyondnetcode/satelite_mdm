@@ -622,6 +622,32 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
         commits.Should().Be((2 * steps) + 3, "dos pasadas, la segunda vacía, y tres lotes de socios");
     }
 
+    /// <summary>Si el bloqueo subiera a la tabla, ningún otro tenant podría guardar un servicio hasta que se confirmara el lote.</summary>
+    [Fact]
+    public async Task Un_servicio_con_mucho_historial_no_bloquea_la_tabla_de_todos()
+    {
+        RequireSqlServer();
+        var service = await ServiceAsync("SV");
+        await using var context = Fixture.CreateContext(_tenant);
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO [mdm].[ServiceHistory] ([ServiceId], [Version], [TenantId], [EventType], [OccurredAt], [Actor])
+            SELECT TOP (9000) h.[ServiceId], g.[value], h.[TenantId], h.[EventType], h.[OccurredAt], h.[Actor]
+            FROM [mdm].[ServiceHistory] h CROSS JOIN GENERATE_SERIES(1000, 9999) g WHERE h.[ServiceId] = {service}
+            """,
+            Ct);
+        var before = await EscalationsAsync(context);
+        await OrderAsync(null);
+
+        await RunAsync();
+
+        (await context.ServiceHistory.AnyAsync(Ct)).Should().BeFalse();
+        (await EscalationsAsync(context)).Should().Be(before);
+    }
+
+    private static Task<long> EscalationsAsync(MdmDbContext context) => context.Database.SqlQueryRaw<long>(
+        "SELECT ISNULL(SUM(index_lock_promotion_count), 0) AS [Value] FROM sys.dm_db_index_operational_stats(DB_ID(), OBJECT_ID('mdm.ServiceHistory'), NULL, NULL)").SingleAsync(Ct);
+
     /// <summary>Durante el despliegue, una réplica anterior puede borrarlo todo en una transacción aunque haya un borrado pendiente.</summary>
     [Fact]
     public async Task Si_otro_lo_borro_todo_de_una_vez_el_pendiente_se_cierra()

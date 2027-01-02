@@ -43,8 +43,8 @@ internal sealed class ErasureData(MdmDbContext dbContext, TenantErasure erasure)
     /// <summary>Asignaciones de unidades de negocio (D-114), con los sistemas que usan.</summary>
     public async Task EraseUnitsAsync(IQueryable<PartyBusinessUnitRecord> units, CancellationToken ct)
     {
-        await Own<PartyBusinessUnitSystemRecord>().Where(s => units.Any(a => a.Id == s.AssignmentId)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
-        await units.ExecuteDeleteAsync(ct).ConfigureAwait(false);
+        await Own<PartyBusinessUnitSystemRecord>().Where(s => units.Any(a => a.Id == s.AssignmentId)).EraseAsync(ct).ConfigureAwait(false);
+        await units.EraseAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -55,7 +55,7 @@ internal sealed class ErasureData(MdmDbContext dbContext, TenantErasure erasure)
     {
         var keys = ids.ConvertAll(id => id.ToString());
         await dbContext.OutboxMessages.IgnoreQueryFilters(IgnoredFilters)
-            .Where(m => m.Stream == stream && keys.Contains(m.Key)).ExecuteDeleteAsync(ct).ConfigureAwait(false);
+            .Where(m => m.Stream == stream && keys.Contains(m.Key)).EraseAsync(ct).ConfigureAwait(false);
         var now = OutboxCapture.Now();
         dbContext.OutboxMessages.AddRange(ids.Select(id => stream == OutboxStreams.Location
             ? StateEvents.LocationRemoved(erasure.TenantId, id, now)
