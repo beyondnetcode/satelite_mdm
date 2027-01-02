@@ -121,6 +121,9 @@ public sealed class EstablishmentRecord : PartyPartRecord
 
     public Guid? GeoPlaceId { get; set; }
 
+    /// <summary>Cuándo se le puso ese lugar. Nulo sin lugar o si es anterior a que se guardara (G-768).</summary>
+    public DateTimeOffset? PlacedAt { get; set; }
+
     public string? LocalityText { get; set; }
 
     public string? AdministrativeAreaText { get; set; }

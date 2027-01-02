@@ -36,7 +36,10 @@ public sealed class TradeFunction : DomainEnumeration
     }
 }
 
-/// <summary>Estado de un código en UN/LOCODE. Su nombre es el código de dos letras de UNECE.</summary>
+/// <summary>
+/// Estado de un código en UN/LOCODE. Su nombre es el código de dos letras de UNECE. Algunos lugares se publican sin estado. Los significados de
+/// RR, QQ y UR son los de <c>status-indicators.csv</c> del conjunto <c>datahub.io/core/un-locode</c>; la Recomendación 16 vigente no los define.
+/// </summary>
 public sealed class UneceStatus : DomainEnumeration
 {
     public static readonly UneceStatus Am = new(1, "AM", isUsable: true);
@@ -50,6 +53,15 @@ public sealed class UneceStatus : DomainEnumeration
     public static readonly UneceStatus As = new(9, "AS", isUsable: true);
     public static readonly UneceStatus Aq = new(10, "AQ", isUsable: true);
     public static readonly UneceStatus Rn = new(11, "RN", isUsable: false);
+
+    /// <summary>Solicitud rechazada.</summary>
+    public static readonly UneceStatus Rr = new(12, "RR", isUsable: false);
+
+    /// <summary>Entrada original sin verificar desde su fecha de alta.</summary>
+    public static readonly UneceStatus Qq = new(13, "QQ", isUsable: false);
+
+    /// <summary>Incluida a pedido de un usuario, sin aprobación oficial.</summary>
+    public static readonly UneceStatus Ur = new(14, "UR", isUsable: false);
 
     private UneceStatus(int id, string name, bool isUsable) : base(id, name)
     {
@@ -79,11 +91,10 @@ public static class UnLocode
     public const string Scheme = "UN-LOCODE";
     public const string Source = "UNECE";
 
-    /// <summary>RN-GEO-08: el lugar está activo, UNECE aprobó el código y tiene una función de comercio.</summary>
-    public static bool IsUsableInTradeDocuments(PlaceStatus status, UneceStatus uneceStatus, IEnumerable<char> functions)
+    /// <summary>RN-GEO-08: el lugar está activo, UNECE aprobó el código y tiene una función de comercio. Sin estado, no consta que lo aprobara.</summary>
+    public static bool IsUsableInTradeDocuments(PlaceStatus status, UneceStatus? uneceStatus, IEnumerable<char> functions)
     {
         ArgumentNullException.ThrowIfNull(status);
-        ArgumentNullException.ThrowIfNull(uneceStatus);
-        return status == PlaceStatus.Active && uneceStatus.IsUsable && functions.Any(c => TradeFunction.Find(c)?.CountsForDocuments ?? false);
+        return status == PlaceStatus.Active && uneceStatus is { IsUsable: true } && functions.Any(c => TradeFunction.Find(c)?.CountsForDocuments ?? false);
     }
 }

@@ -43,7 +43,8 @@ interface PublicationEntry {
   readonly unLocode: string;
   readonly name: string;
   readonly functions: readonly TradeFunction[];
-  readonly uneceStatus: UneceStatus;
+  /** Nulo si se publica sin estado. */
+  readonly uneceStatus: UneceStatus | null;
   /** Ubigeo INEI del distrito que lo contiene, para el alta. */
   readonly ubigeo: string;
 }
@@ -51,7 +52,7 @@ interface PublicationEntry {
 /**
  * Publicación de ejemplo (no es la de UNECE): sobre la semilla produce un cambio de nombre por decidir (Paita → Paíta),
  * uno de funciones sin decisión (Matarani), una reactivación por decidir (Salaverry), un manual que UNECE ya publica
- * (Chancay), tres altas y una baja propuesta como desactivación (Desaguadero no figura).
+ * (Chancay), tres altas (Talara sin verificar y Chimbote sin estado, que no sirven en documentos) y una baja propuesta como desactivación (Desaguadero no figura).
  */
 export const UNECE_PUBLICATION: readonly PublicationEntry[] = [
   { unLocode: 'PECLL', name: 'Puerto del Callao', functions: ['SEAPORT'], uneceStatus: 'AA', ubigeo: '07' },
@@ -62,8 +63,8 @@ export const UNECE_PUBLICATION: readonly PublicationEntry[] = [
   { unLocode: 'PESVY', name: 'Salaverry', functions: ['SEAPORT'], uneceStatus: 'AI', ubigeo: '130109' },
   { unLocode: 'PECHY', name: 'Chancay', functions: ['SEAPORT', 'MULTIMODAL'], uneceStatus: 'AI', ubigeo: '150605' },
   { unLocode: 'PEPIO', name: 'Pisco', functions: ['SEAPORT'], uneceStatus: 'AI', ubigeo: '110501' },
-  { unLocode: 'PETYL', name: 'Talara', functions: ['SEAPORT', 'AIRPORT'], uneceStatus: 'AI', ubigeo: '200701' },
-  { unLocode: 'PECHM', name: 'Chimbote', functions: ['SEAPORT'], uneceStatus: 'AI', ubigeo: '021801' },
+  { unLocode: 'PETYL', name: 'Talara', functions: ['SEAPORT', 'AIRPORT'], uneceStatus: 'QQ', ubigeo: '200701' },
+  { unLocode: 'PECHM', name: 'Chimbote', functions: ['SEAPORT'], uneceStatus: null, ubigeo: '021801' },
 ];
 
 export interface ImportDiffRecord {

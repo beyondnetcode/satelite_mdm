@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using FluentAssertions;
@@ -92,7 +93,7 @@ public sealed class GeographyChangesE2ETest(MdmApiFixture fixture) : EndToEndTes
 
     private async Task<JsonElement> WaitForAppliedAsync(string url)
     {
-        for (var i = 0; i < 100; i++)
+        for (var waited = Stopwatch.StartNew(); waited.Elapsed < BackgroundPatience;)
         {
             var succession = await GetAsync(url);
             if (succession.GetProperty("status").GetString() == "Applied")

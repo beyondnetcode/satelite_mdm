@@ -243,6 +243,7 @@ internal sealed class SqlServerTenantDataEraser(MdmDbContext dbContext) : ITenan
                 .SetProperty(e => e.AddressLine2, e => erased.First(l => l.Id == e.LocationId).AddressLine2)
                 .SetProperty(e => e.AddressCountryCode, e => erased.First(l => l.Id == e.LocationId).CountryCode)
                 .SetProperty(e => e.GeoPlaceId, e => erased.First(l => l.Id == e.LocationId).GeoPlaceId)
+                .SetProperty(e => e.PlacedAt, e => erased.First(l => l.Id == e.LocationId).GeoPlaceId == null ? null : erased.First(l => l.Id == e.LocationId).CreatedAt)
                 .SetProperty(e => e.LocalityText, e => erased.First(l => l.Id == e.LocationId).LocalityText)
                 .SetProperty(e => e.AdministrativeAreaText, e => erased.First(l => l.Id == e.LocationId).AdministrativeAreaText)
                 .SetProperty(e => e.PostalCode, e => erased.First(l => l.Id == e.LocationId).PostalCode)

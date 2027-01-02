@@ -90,7 +90,7 @@ public sealed record PlaceSummaryResponse(
 /// Atributos de un lugar de comercio (<c>TradeLocationInfo</c>). Los lugares propios <c>ORG-SITE</c> aún no se construyen: sus campos van nulos.
 /// </summary>
 public sealed record TradeLocationResponse(
-    string UnLocode, IReadOnlyList<string> Functions, string UneceStatus, DateOnly? UneceStatusDate, string? IataCode, bool UsableInTradeDocuments, string Origin)
+    string UnLocode, IReadOnlyList<string> Functions, string? UneceStatus, DateOnly? UneceStatusDate, string? IataCode, bool UsableInTradeDocuments, string Origin)
 {
     public string? SiteCode { get; init; }
 

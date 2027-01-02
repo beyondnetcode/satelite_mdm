@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -37,7 +38,7 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
 
     private async Task<(JsonElement Body, long Version)> WaitForAsync(string url, params string[] statuses)
     {
-        for (var i = 0; i < 100; i++)
+        for (var waited = Stopwatch.StartNew(); waited.Elapsed < BackgroundPatience;)
         {
             using var response = await SendAsync(Get(url));
             var body = await JsonOf(response);
@@ -95,6 +96,31 @@ public sealed class GeoImportE2ETest(MdmApiFixture fixture) : EndToEndTestBase(f
         (await JsonOf(full)).GetProperty("geoReference").GetProperty("precision").GetString().Should().Be("Locality");
         using var border = await SendAsync(Get(InternalUrl + "ECTUL"));
         (await JsonOf(border)).GetProperty("tradeLocation").GetProperty("usableInTradeDocuments").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Un_puerto_que_UNECE_publica_sin_estado_se_carga_y_para_corregirlo_hay_que_darle_uno()
+    {
+        RequireApi();
+        var url = await ImportAsync(",CO,BUN,Buenaventura,Buenaventura,VAC,,1-------,0401,,,\n,CO,TLU,Tolu,Tolu,SUC,RR,1-------,0401,,,\n");
+        var (_, version) = await WaitForAsync(url, "ReadyForReview");
+        using var diffs = await SendAsync(Get(url + "/diffs"));
+        (await JsonOf(diffs)).GetProperty("items").EnumerateArray().Select(d => d.GetProperty("after").GetProperty("uneceStatus").GetString()).Should().Equal(null, "RR");
+        (await ReviewAsync(url + "/approve", version)).Dispose();
+        await WaitForAsync(url, "Applied");
+
+        using var listed = await SendAsync(Get(TradeUrl + "?countryCode=CO&uneceStatus=RR"));
+        (await JsonOf(listed)).GetProperty("items").EnumerateArray().Should().ContainSingle().Which.GetProperty("tradeLocation").GetProperty("unLocode").GetString().Should().Be("COTLU");
+        using var port = await SendAsync(Get(InternalUrl + "COBUN"));
+        var place = await JsonOf(port);
+        place.GetProperty("tradeLocation").GetProperty("uneceStatus").ValueKind.Should().Be(JsonValueKind.Null);
+        place.GetProperty("tradeLocation").GetProperty("usableInTradeDocuments").GetBoolean().Should().BeFalse();
+
+        var attributes = $"{TradeUrl}/{place.GetProperty("id").GetGuid()}/trade-attributes";
+        using var noStatus = await SendAsync(new Call(HttpMethod.Put, attributes) { Token = TokenOf("ana"), IfMatch = Quote(VersionOf(port)), Body = new { functions = new[] { "SEAPORT" }, reason = "Corrección" } });
+        await ShouldBeProblemAsync(noStatus, HttpStatusCode.BadRequest, "validation.failed");
+        using var changed = await SendAsync(new Call(HttpMethod.Put, attributes) { Token = TokenOf("ana"), IfMatch = Quote(VersionOf(port)), Body = new { functions = new[] { "SEAPORT" }, uneceStatus = "QQ", reason = "Corrección" } });
+        changed.StatusCode.Should().Be(HttpStatusCode.NoContent, await changed.Content.ReadAsStringAsync(Ct));
     }
 
     [Fact]

@@ -56,6 +56,9 @@ public sealed class Partner(Guid id, string code, string ruc)
 /// </summary>
 public abstract class EndToEndTestBase(MdmApiFixture fixture) : IDisposable
 {
+    /// <summary>Cuánto se espera a un proceso en segundo plano: más de los 30 segundos que puede dormir tras fallar varias veces seguidas (G-816).</summary>
+    protected static readonly TimeSpan BackgroundPatience = TimeSpan.FromSeconds(90);
+
     protected const string ProblemJson = "application/problem+json";
     protected const string PartiesUrl = "/api/v1/parties";
 

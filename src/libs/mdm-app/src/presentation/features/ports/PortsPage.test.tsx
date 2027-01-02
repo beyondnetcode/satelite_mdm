@@ -201,7 +201,7 @@ describe('P-CEX-06 Ficha del puerto (US-CEX-021 y 024)', () => {
   it('un puerto manual dice quién lo dio de alta; uno no válido dice por qué', async () => {
     const first = renderMdm({ path: '/mdm/ports/PECHY' });
     expect(await screen.findByText(/^Alta manual por carmen\.rios el /)).toBeInTheDocument();
-    expect(screen.getByText('Estado UNECE en estudio o no reconocido.')).toBeInTheDocument();
+    expect(screen.getByText('UNECE no lo da por aprobado.')).toBeInTheDocument();
     first.unmount();
     renderMdm({ path: '/mdm/ports/PEDES' });
     expect(await screen.findByText('Solo función frontera heredada.')).toBeInTheDocument();

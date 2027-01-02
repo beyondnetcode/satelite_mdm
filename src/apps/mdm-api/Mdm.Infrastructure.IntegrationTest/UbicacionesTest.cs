@@ -128,6 +128,29 @@ public sealed class UbicacionesTest(MsSqlContainerFixture fixture) : MsSqlTestBa
     }
 
     [Fact]
+    public async Task Al_borrar_la_ubicacion_la_sede_que_se_conserva_hereda_desde_cuando_esta_en_su_lugar()
+    {
+        RequireSqlServer();
+        await using var context = Fixture.CreateContext(Tenant);
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var place = await context.GeoPlaces.OrderBy(p => p.Id).Select(p => p.Id).FirstAsync();
+        var (placed, free) = (await AddAsync(context, "G"), await AddAsync(context, "H"));
+        var (one, two) = (await AddPartyWithSiteAsync(context, (Unique + "G", "98765433"), placed.LocationId), await AddPartyWithSiteAsync(context, (Unique + "H", "98765434"), free.LocationId));
+        await context.Locations.ExecuteUpdateAsync(s => s.SetProperty(l => l.CreatedAt, Reset));
+        await context.Locations.Where(l => l.Id == placed.LocationId).ExecuteUpdateAsync(s => s
+            .SetProperty(l => l.GeoPlaceId, place).SetProperty(l => l.LocalityText, (string?)null).SetProperty(l => l.AdministrativeAreaText, (string?)null));
+        await context.Parties.ExecuteUpdateAsync(s => s.SetProperty(p => p.CreatedAt, Reset.AddDays(1)));
+        context.ChangeTracker.Clear();
+
+        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, Reset), CancellationToken.None);
+
+        var sites = await context.Establishments.AsNoTracking().Where(e => e.PartyId == one.PartyId || e.PartyId == two.PartyId).ToDictionaryAsync(e => e.PartyId);
+        sites[one.PartyId].Should().Match<EstablishmentRecord>(e => e.GeoPlaceId == place && e.PlacedAt == Reset);
+        sites[two.PartyId].Should().Match<EstablishmentRecord>(e => e.GeoPlaceId == null && e.PlacedAt == null);
+        await transaction.RollbackAsync();
+    }
+
+    [Fact]
     public async Task La_base_impide_dos_identificadores_abiertos_iguales_y_un_punto_a_medias()
     {
         RequireSqlServer();

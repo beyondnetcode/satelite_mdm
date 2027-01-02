@@ -10,6 +10,7 @@ using Mdm.Domain.Geography.Successions;
 using Mdm.Domain.Kernel.ValueObjects;
 using Mdm.Domain.Locations;
 using Mdm.Domain.Kernel;
+using Mdm.Domain.Parties;
 using Mdm.Infrastructure.IntegrationTest.Infrastructure;
 using Mdm.Infrastructure.Persistence;
 using Mdm.Infrastructure.Persistence.Records;
@@ -86,6 +87,80 @@ public sealed class SucesionesTest(MsSqlContainerFixture fixture) : MsSqlTestBas
         (await reads.CountAffectedAsync(id, CancellationToken.None)).Should().Be((0, 1));
         await new SqlServerTenantDataEraser(after).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
         (await after.SuccessionAddressReviews.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Una_sede_puesta_en_el_lugar_despues_de_que_cambiara_no_esta_afectada()
+    {
+        RequireSqlServer();
+        var (divided, other) = (await PlaceAsync("240104"), await PlaceAsync("240105"));
+        var (before, moved) = (await OpenSiteAsync("76800001", divided), await OpenSiteAsync("76800002", other));
+        var id = await ApproveAsync(await ProposeAsync(SuccessionType.Split, Continues(divided), new SuccessionParticipant(Guid.NewGuid(), other, ParticipantRole.Successor)));
+        await ApplyAllAsync();
+        var after = await OpenSiteAsync("76800003", divided);
+        (await AffectedAsync(id)).Should().Equal(before);
+
+        // Guardar otra cosa no mueve la fecha; cambiar de lugar, sí. Y sin fecha, como en lo guardado antes de tenerla, cuenta.
+        await ChangeSiteAsync(before, divided, "Otro nombre");
+        await ChangeSiteAsync(moved, divided, "Trasladada");
+        (await AffectedAsync(id)).Should().Equal(before);
+        await using var context = Fixture.CreateContext(Tenant);
+        await context.Establishments.Where(e => e.Id == after).ExecuteUpdateAsync(s => s.SetProperty(e => e.PlacedAt, (DateTimeOffset?)null));
+        (await AffectedAsync(id)).Should().BeEquivalentTo([before, after]);
+        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task Una_sede_guardada_justo_despues_de_que_su_lugar_dejara_de_existir_si_esta_afectada()
+    {
+        RequireSqlServer();
+        var (ending, absorbing) = (await PlaceAsync("240202"), await PlaceAsync("240203"));
+        var id = await ApproveAsync(await ProposeAsync(SuccessionType.Merge, Ends(ending), Continues(absorbing)));
+        await ApplyAllAsync();
+
+        // Se validó cuando el lugar aún estaba activo y se guarda cuando ya no lo está.
+        var late = await OpenSiteAsync("76800004", ending);
+
+        (await AffectedAsync(id)).Should().Equal(late);
+        await using var context = Fixture.CreateContext(Tenant);
+        (await context.Establishments.Where(e => e.Id == late).Select(e => e.PlacedAt).SingleAsync()).Should().NotBeNull();
+        await new SqlServerTenantDataEraser(context).EraseAsync(new TenantErasure(Tenant, null), CancellationToken.None);
+    }
+
+    private async Task<IEnumerable<Guid>> AffectedAsync(Guid succession)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var page = await new SuccessionReadStore(context, new(TimeProvider.System)).ListAffectedAsync((succession, null), new StoreSlice<AddressPosition>(null, 50), CancellationToken.None);
+        return page.Items.Select(a => a.EstablishmentId!.Value);
+    }
+
+    private static readonly PartyFacts Placed = new() { Address = new AddressFacts { HasLadder = true, Place = new AddressPlace("PE", IsActive: true, IsAddressLevel: true) } };
+
+    private static EstablishmentData SiteAt(Guid place, string name) => new("BRANCH", name, new PostalAddress("Calle 1", "PE") { GeoPlaceId = place });
+
+    private async Task<Guid> OpenSiteAsync(string number, Guid place)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var repository = new PartyRepository(context);
+        var operation = new PartyOperation(Actor, Today, await repository.GetCatalogsAsync(), Placed);
+        var identifier = new NewIdentifier(new IdentifierKey("PE", "PE-PARTIDA", number), Today) { IsPrimary = true };
+        var party = Party.Register(new NewParty(PartyType.ORGANIZATION, Code.Create(Unique + number), new PartyNames("Socio", null), identifier, []), operation).Value;
+        party.OpenEstablishment(Code.Create("S1"), SiteAt(place, "Sede"), operation).IsSuccess.Should().BeTrue();
+        await repository.AddAsync(party);
+        await context.SaveChangesAsync();
+        return party.Establishments.Single().Id;
+    }
+
+    private async Task ChangeSiteAsync(Guid site, Guid place, string name)
+    {
+        await using var context = Fixture.CreateContext(Tenant);
+        var repository = new PartyRepository(context);
+        var owner = await context.Establishments.AsNoTracking().Where(e => e.Id == site).Select(e => e.PartyId).SingleAsync();
+        var party = (await repository.GetAsync(owner))!;
+        var operation = new PartyOperation(Actor, Today, await repository.GetCatalogsAsync(), Placed);
+        party.ChangeEstablishment(site, SiteAt(place, name), operation).IsSuccess.Should().BeTrue();
+        await repository.UpdateAsync(party);
+        await context.SaveChangesAsync();
     }
 
     [Fact]

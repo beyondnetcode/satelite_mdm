@@ -455,17 +455,17 @@ internal static class PlaceMapper
     /// <summary>Lo que UN/LOCODE dice del lugar; nulo si no es de comercio.</summary>
     public static TradeLocationDto? ToTradeLocation(GeoPlaceRecord row)
     {
-        if (row.UneceStatusId is not { } statusId)
+        if (row.TradeOriginId is not { } origin)
         {
             return null;
         }
 
         var functions = row.Functions.Select(f => f.FunctionCode[0]).ToList();
-        var status = DomainEnumeration.FromValue<UneceStatus>(statusId)!;
-        return new TradeLocationDto(row.PathSegment, TradeFunction.NamesOf(functions), status.Name, row.UneceStatusDate, row.IataCode)
+        var status = row.UneceStatusId is { } id ? DomainEnumeration.FromValue<UneceStatus>(id) : null;
+        return new TradeLocationDto(row.PathSegment, TradeFunction.NamesOf(functions), status?.Name, row.UneceStatusDate, row.IataCode)
         {
             UsableInTradeDocuments = UnLocode.IsUsableInTradeDocuments(DomainEnumeration.FromValue<PlaceStatus>(row.StatusId)!, status, functions),
-            Origin = ReferenceNames.Of<TradeOrigin>(row.TradeOriginId!.Value),
+            Origin = ReferenceNames.Of<TradeOrigin>(origin),
         };
     }
 

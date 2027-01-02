@@ -75,7 +75,7 @@ public sealed class GeoPlaceTest
         port.Version.Should().Be(port.PersistedVersion);
         port.ChangeTrade(new TradeData([TradeFunction.Road, TradeFunction.Seaport], UneceStatus.Rl)).IsSuccess.Should().BeTrue();
 
-        port.State.Should().Match<GeoPlaceState>(s => s.Version == 5 && s.Trade!.Status == UneceStatus.Rl && s.Trade.StatusDate == new DateOnly(2025, 1, 1) && s.Trade.Functions.Count == 2);
+        port.State.Should().Match<GeoPlaceState>(s => s.Version == 5 && s.Trade!.Status! == UneceStatus.Rl && s.Trade.StatusDate == new DateOnly(2025, 1, 1) && s.Trade.Functions.Count == 2);
     }
 
     [Fact]

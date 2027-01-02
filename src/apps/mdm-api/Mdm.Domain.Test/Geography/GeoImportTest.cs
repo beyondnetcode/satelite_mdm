@@ -22,11 +22,15 @@ public sealed class GeoImportTest
     [InlineData("Active", "AI", "0", false)]
     [InlineData("Active", "RQ", "1", false)]
     [InlineData("Active", "XX", "1", false)]
+    [InlineData("Active", "RR", "1", false)]
+    [InlineData("Active", "QQ", "1", false)]
+    [InlineData("Active", "UR", "1", false)]
+    [InlineData("Active", null, "1", false)]
     [InlineData("Inactive", "AI", "1", false)]
 #pragma warning disable S107 // Los datos de cada caso.
-    public void Un_codigo_sirve_en_documentos_si_esta_activo_aprobado_y_tiene_funcion_de_comercio(string place, string unece, string functions, bool expected) =>
+    public void Un_codigo_sirve_en_documentos_si_esta_activo_aprobado_y_tiene_funcion_de_comercio(string place, string? unece, string functions, bool expected) =>
 #pragma warning restore S107
-        UnLocode.IsUsableInTradeDocuments(GeographyLiterals.Find<PlaceStatus>(place)!, GeographyLiterals.Find<UneceStatus>(unece)!, functions).Should().Be(expected);
+        UnLocode.IsUsableInTradeDocuments(GeographyLiterals.Find<PlaceStatus>(place)!, GeographyLiterals.Find<UneceStatus>(unece), functions).Should().Be(expected);
 
     [Fact]
     public void Las_funciones_se_leen_por_su_caracter_y_una_desconocida_falla()

@@ -52,8 +52,8 @@ public sealed record PlaceCodeEntry(Guid Id, string SchemeCode, string Value)
     public bool IsOpen => ValidTo is null;
 }
 
-/// <summary>Lo que dice UNECE de un lugar de comercio, o lo que una persona dice por ella.</summary>
-public sealed record TradeData(IReadOnlyList<TradeFunction> Functions, UneceStatus Status)
+/// <summary>Lo que dice UNECE de un lugar de comercio, o lo que una persona dice por ella. El estado es nulo si UNECE lo publica sin él.</summary>
+public sealed record TradeData(IReadOnlyList<TradeFunction> Functions, UneceStatus? Status)
 {
     public DateOnly? StatusDate { get; init; }
 
