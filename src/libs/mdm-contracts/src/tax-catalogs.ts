@@ -4,7 +4,7 @@ import { catalogCode, countryCode } from './party.ts';
 import type { DetractionCode, DetractionRate, TaxAffectationType } from './services.ts';
 
 /**
- * Mantenimiento de los catálogos tributarios por país del maestro de servicios (API-MDM-004 0.10.0 §3.10, SC-16 a SC-25):
+ * Mantenimiento de los catálogos tributarios por país del maestro de servicios (API-MDM-004 0.10.0 §3.10, SC-16 a SC-27):
  * tipos de afectación del IGV (en Perú, SUNAT catálogo 07) y códigos de detracción (SUNAT catálogo 54), con el patrón
  * de los catálogos administrables de servicio (alta en `Inactive`, edición, activar y desactivar). La clave es
  * (país, código) y va en la ruta `/{countryCode}/{code}`; el código lleva el país como prefijo (`PE-10`), es inmutable y no se reutiliza; país y código oficial quedan fijos desde el alta; nada se
@@ -97,7 +97,7 @@ export const parseTaxCatalogCreatedResponse: Parser<TaxCatalogCreatedResponse> =
 });
 
 /**
- * Puerto de escritura y ficha de los catálogos tributarios (SC-16 a SC-25). Las listas son SC-03 y SC-04 del
+ * Puerto de escritura y ficha de los catálogos tributarios (SC-16 a SC-27). Las listas son SC-03 y SC-04 del
  * `ServiceGateway`. Toda escritura sobre un registro existente lleva su versión (`If-Match`); el alta no.
  */
 export interface TaxCatalogGateway {
@@ -111,6 +111,8 @@ export interface TaxCatalogGateway {
   activateTaxAffectationType(key: TaxCatalogKey, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** SC-20: los tratamientos de los servicios lo conservan. Sin cuerpo. */
   deactivateTaxAffectationType(key: TaxCatalogKey, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** SC-26: quien lo pide lo contrastó con la fuente oficial. Sin cuerpo. */
+  verifyTaxAffectationType(key: TaxCatalogKey, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** SC-22: con la tasa de hoy y sus tramos. */
   getDetractionCode(key: TaxCatalogKey, options?: ReadOptions): Promise<DetractionCode>;
   /** SC-21: alta en `Inactive`. */
@@ -121,4 +123,6 @@ export interface TaxCatalogGateway {
   activateDetractionCode(key: TaxCatalogKey, ifMatch: ExpectedVersion): Promise<WriteResult>;
   /** SC-25. Sin cuerpo. */
   deactivateDetractionCode(key: TaxCatalogKey, ifMatch: ExpectedVersion): Promise<WriteResult>;
+  /** SC-27: quien lo pide contrastó el nombre y los tramos con la fuente oficial. Sin cuerpo. */
+  verifyDetractionCode(key: TaxCatalogKey, ifMatch: ExpectedVersion): Promise<WriteResult>;
 }

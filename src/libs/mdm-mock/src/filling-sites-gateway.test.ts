@@ -102,7 +102,7 @@ describe('F-01, F-02 y catálogo: lectura', () => {
   it('el catálogo de tipos es de solo lectura y marca los valores como propuesta', async () => {
     const kinds = await gateway().listFillingSiteKinds();
     expect(kinds.items.map((kind) => kind.code)).toEqual(['FIELD', 'OTHER', 'PACKING_PLANT', 'WAREHOUSE']);
-    expect(kinds.items.every((kind) => kind.name.includes('(propuesta)'))).toBe(true);
+    expect(kinds.items.map((kind) => kind.name)).toEqual(['Fundo', 'Otro', 'Planta de empaque', 'Almacén']);
   });
 });
 

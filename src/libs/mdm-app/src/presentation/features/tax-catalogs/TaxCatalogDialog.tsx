@@ -12,6 +12,7 @@ import {
   emptyTaxCatalogDraft,
   hasErrors,
   isTaxCatalogDraftDirty,
+  isVerified,
   toChangeAffectation,
   toChangeDetraction,
   toCreateAffectation,
@@ -306,7 +307,10 @@ function TaxCatalogForm({ kind, row, countryCode, takenCodes, cache, onCreated, 
           />
         </>
       ) : (
-        <p className="text-body-large text-on-surface">{T.fixed(row.code, row.officialCode, row.countryCode)}</p>
+        <>
+          <p className="text-body-large text-on-surface">{T.fixed(row.code, row.officialCode, row.countryCode)}</p>
+          {isVerified(row) && <p className="text-body-medium text-on-surface-variant">{T.verifiedWarning}</p>}
+        </>
       )}
       <TextField
         fieldId={id('name')}

@@ -8,7 +8,7 @@ import { renderMdm, type MdmRenderOptions } from '../../../testing/mdm-harness.t
 const AFFECTATIONS = '/api/mdm/catalogs/tax-affectation-types';
 const DETRACTIONS = '/api/mdm/catalogs/detraction-codes';
 const AUDIT = { createdAt: null, createdBy: null, updatedAt: null, updatedBy: null };
-const ENTRY = { ...AUDIT, description: null, isActive: true, version: 1, countryCode: 'PE', seeded: true, firstActivatedAt: null, firstActivatedBy: null };
+const ENTRY = { ...AUDIT, description: null, isActive: true, version: 1, countryCode: 'PE', seeded: true, firstActivatedAt: null, firstActivatedBy: null, verifiedAt: null, verifiedBy: null };
 const DETRACTION = { ...ENTRY, code: 'PE-037', name: 'Servicios de la API', officialCode: '037', ratePercent: 12, rates: [{ ratePercent: 12, validFrom: '2018-04-01', validTo: null }] };
 
 const SERVED: Readonly<Record<string, unknown>> = {
@@ -90,6 +90,15 @@ describe('los catálogos tributarios con mdm-api', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Desactivar' }));
     await user.click(within(await screen.findByRole('dialog', { name: '¿Desactivar Gravado de la API?' })).getByRole('button', { name: 'Desactivar' }));
     await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toMatchObject({ path: `${AFFECTATIONS}/PE/PE-10/deactivate`, ifMatch: '"1"' }));
+  });
+
+  it('marca un código como contrastado con la versión leída', async () => {
+    const { user } = open('/mdm/detraction-codes');
+    await choosePeru(user);
+    await user.click(await screen.findByRole('button', { name: 'Más acciones de Servicios de la API' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Marcar como contrastado' }));
+    await user.click(within(await screen.findByRole('dialog', { name: '¿Marcar PE-037 como contrastado?' })).getByRole('button', { name: 'Marcar como contrastado' }));
+    await waitFor(() => expect(sent.find(({ method }) => method === 'POST')).toEqual({ method: 'POST', path: `${DETRACTIONS}/PE/PE-037/verify`, ifMatch: '"1"', body: null }));
   });
 
   it('un código oficial repetido se marca en su campo', async () => {

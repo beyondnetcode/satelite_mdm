@@ -177,4 +177,30 @@ describe('MockMdmGateway — catálogos tributarios (SC-16 a SC-25)', () => {
     await expect(analyst.getTaxAffectationType({ countryCode: 'PE', code: 'PE-10' })).resolves.toMatchObject({ code: 'PE-10' });
     await expect(gateway({ role: 'RESPONSABLE_MDM' }).createDetractionCode(DETRACTION)).resolves.toMatchObject({ code: 'PE-999' });
   });
+
+  it('SC-26 y SC-27: marcar deja quién y cuándo sin tocar seeded; cambiar el nombre o un tramo quita la marca, el estado no', async () => {
+    const api = gateway({ role: 'RESPONSABLE_MDM' });
+    const pe037 = { countryCode: 'PE', code: 'PE-037' };
+    const read = await api.getDetractionCode(pe037);
+    expect(read).toMatchObject({ seeded: true, verifiedAt: null, verifiedBy: null });
+    expect(await failure(api.verifyDetractionCode(pe037, read.version + 1))).toMatchObject({ status: 412 });
+    const { version } = await api.verifyDetractionCode(pe037, read.version);
+    const verified = await api.getDetractionCode(pe037);
+    expect(verified).toMatchObject({ seeded: true, verifiedBy: 'prueba' });
+    expect(verified.verifiedAt).not.toBeNull();
+    expect(await failure(api.verifyDetractionCode(pe037, version))).toMatchObject({ status: 409, code: 'detraction_code.already_verified' });
+
+    const off = await api.deactivateDetractionCode(pe037, version);
+    const same = await api.changeDetractionCode(pe037, { code: 'PE-037', name: read.name, rates: read.rates }, off.version);
+    expect((await api.getDetractionCode(pe037)).verifiedAt).toBe(verified.verifiedAt);
+    await api.changeDetractionCode(pe037, { code: 'PE-037', name: read.name, rates: [{ ratePercent: 10, validFrom: '2018-04-01', validTo: null }] }, same.version);
+    expect(await api.getDetractionCode(pe037)).toMatchObject({ seeded: true, verifiedAt: null, verifiedBy: null });
+
+    const pe10 = { countryCode: 'PE', code: 'PE-10' };
+    const marked = await api.verifyTaxAffectationType(pe10, (await api.getTaxAffectationType(pe10)).version);
+    expect(await failure(api.verifyTaxAffectationType(pe10, marked.version))).toMatchObject({ status: 409, code: 'tax_affectation_type.already_verified' });
+    await api.changeTaxAffectationType(pe10, { code: 'PE-10', name: 'Otro nombre' }, marked.version);
+    expect(await api.getTaxAffectationType(pe10)).toMatchObject({ verifiedAt: null, verifiedBy: null });
+    expect(await failure(gateway({ role: 'ANALISTA_DATOS_MAESTROS' }).verifyTaxAffectationType(pe10, 1))).toMatchObject({ status: 403, code: 'auth.forbidden' });
+  });
 });

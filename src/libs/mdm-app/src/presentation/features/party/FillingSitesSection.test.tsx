@@ -73,7 +73,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
       'Acciones',
     ]);
     const packing = await rowOf('Packing 1');
-    expect(await within(packing).findByText('Planta de empaque (propuesta)')).toBeInTheDocument();
+    expect(await within(packing).findByText('Planta de empaque')).toBeInTheDocument();
     expect(within(packing).getByText('L-S 06:00-18:00')).toBeInTheDocument();
     expect(within(packing).getByText('Activo')).toBeInTheDocument();
     // Por defecto, solo los activos.
@@ -101,7 +101,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
     await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'packing 2');
     expect(within(dialog).getByText('Se guardará como PACKING_2.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Packing 2');
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de lugar (obligatorio)' }), 'Planta de empaque (propuesta)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de lugar (obligatorio)' }), 'Planta de empaque');
     await user.click(within(dialog).getByRole('checkbox', { name: 'Apto para contenedor reefer' }));
     const latitude = within(dialog).getByRole('textbox', { name: 'Latitud' });
     await user.type(latitude, '-95');
@@ -129,7 +129,7 @@ describe('Establecimiento: pestaña «Lugares de llenado» (PROP-MDM-005 §7)', 
     const dialog = await openForm(user);
     await user.type(within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' }), 'OTRO');
     await user.type(within(dialog).getByRole('textbox', { name: 'Nombre (obligatorio)' }), 'Otro');
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de lugar (obligatorio)' }), 'Otro (propuesta)');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Tipo de lugar (obligatorio)' }), 'Otro');
     await user.click(within(dialog).getByRole('button', { name: 'Abrir' }));
     const code = within(dialog).getByRole('textbox', { name: 'Código (obligatorio)' });
     await waitFor(() => expect(code).toHaveAttribute('aria-invalid', 'true'));

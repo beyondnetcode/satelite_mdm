@@ -60,14 +60,15 @@
 # 2027-01-02: suben tres por reintentar las filas que fallaron y por la espera al aplicar una importación (D-131), con el total medido con Docker.
 # 2027-01-02: suben Application.Test a 477 y Presentation.IntegrationTest a 913 por las lecturas de quien ve servicios y las relaciones de otros tenants (D-133, D-134), con el total de las cinco medido con D-127 y D-131 juntas.
 # 2027-01-02: suben cuatro por las reglas de activación y los turnos de las escrituras (D-129, D-130), con el total de las cinco medido con D-131, D-133 y D-134 juntas.
+# 2027-01-02: suben cuatro por los valores y el contraste de los códigos tributarios y los nombres confirmados (D-135, D-136), con el total de las cinco medido tras unir D-129 a D-134.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
 # `--minimum-expected-tests` cuenta las saltadas dentro del total (medido con MTP 2026-10: total = ejecutadas + saltadas).
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
-Mdm.Domain.Test 635
-Mdm.Application.Test 481
+Mdm.Domain.Test 641
+Mdm.Application.Test 483
 Mdm.Infrastructure.Test 137
-Mdm.Infrastructure.IntegrationTest 212
-Mdm.Presentation.IntegrationTest 925
+Mdm.Infrastructure.IntegrationTest 219
+Mdm.Presentation.IntegrationTest 934

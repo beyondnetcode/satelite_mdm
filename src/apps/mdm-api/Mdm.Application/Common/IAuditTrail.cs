@@ -15,7 +15,16 @@ public sealed record AuditEntry(string Action, Guid? OrganizationId, Guid? Branc
 {
     /// <summary>Código ISO del país afectado (D-069), si la acción es sobre su configuración regional.</summary>
     public string? CountryCode { get; init; }
+
+    /// <summary>Lo que cambió, en las acciones que lo guardan: hoy, las de los códigos tributarios (G-805).</summary>
+    public AuditedChange? Change { get; init; }
 }
+
+/// <summary>Qué había antes y qué quedó, en JSON. Lo escribe quien conoce el dato; la pista solo lo guarda.</summary>
+/// <param name="SubjectCode">Código legible de lo afectado, p. ej. <c>PE-037</c>.</param>
+/// <param name="Before">Los valores anteriores; nulo en un alta.</param>
+/// <param name="After">Los valores que quedan.</param>
+public sealed record AuditedChange(string SubjectCode, string? Before, string After);
 
 /// <summary>
 /// Pista de auditoría de solo inserción (ADR-0016). Se guarda en la misma transacción que el agregado:

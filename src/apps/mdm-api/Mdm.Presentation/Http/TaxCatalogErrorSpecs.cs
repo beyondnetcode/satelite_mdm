@@ -3,7 +3,7 @@ using Mdm.Domain.TaxCatalogs;
 
 namespace Mdm.Presentation.Http;
 
-/// <summary>Errores de los catálogos tributarios (SC-16 a SC-25 de API-MDM-004). Cada catálogo los publica con su prefijo.</summary>
+/// <summary>Errores de los catálogos tributarios (SC-16 a SC-27 de API-MDM-004). Cada catálogo los publica con su prefijo.</summary>
 internal static class TaxCatalogErrorSpecs
 {
     public static readonly FrozenDictionary<string, ProblemSpec> All = Build().ToFrozenDictionary(s => s.Key, s => s.Value, StringComparer.Ordinal);
@@ -34,5 +34,6 @@ internal static class TaxCatalogErrorSpecs
         (errors.OfficialCodeNotUnique, StatusCodes.Status409Conflict, "El código oficial ya está en uso", $"Otro {noun} del país, aunque esté desactivado, tiene ese código oficial."),
         (errors.AlreadyActive, StatusCodes.Status409Conflict, "Ya está activo", $"El {noun} no está desactivado."),
         (errors.AlreadyInactive, StatusCodes.Status409Conflict, "Ya está desactivado", $"El {noun} ya se encuentra desactivado."),
+        (errors.AlreadyVerified, StatusCodes.Status409Conflict, "Ya está contrastado", $"Nadie cambió el {noun} desde que se contrastó con la fuente oficial."),
     ];
 }

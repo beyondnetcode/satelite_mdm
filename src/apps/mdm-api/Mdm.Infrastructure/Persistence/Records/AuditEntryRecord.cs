@@ -21,6 +21,15 @@ public sealed class AuditEntryRecord
     /// <summary>Código ISO del país cuya configuración regional cambió (D-069); nulo si el asiento es de un tenant.</summary>
     public string? CountryCode { get; set; }
 
+    /// <summary>Código legible de lo afectado. Nulo en los asientos que no guardan valores y en los anteriores a D-135.</summary>
+    public string? SubjectCode { get; set; }
+
+    /// <summary>Los valores anteriores, en JSON; nulo en un alta.</summary>
+    public string? ValuesBefore { get; set; }
+
+    /// <summary>Los que quedaron, en JSON.</summary>
+    public string? ValuesAfter { get; set; }
+
     public string ActorId { get; set; } = string.Empty;
 
     public string? Reason { get; set; }

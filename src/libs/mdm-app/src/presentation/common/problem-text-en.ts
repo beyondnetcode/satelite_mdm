@@ -842,6 +842,10 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
     message: 'This tax affectation type was already deactivated. Someone else changed it recently.',
     reload: true,
   },
+  'tax_affectation_type.already_verified': {
+    message: 'This tax affectation type was already verified. Someone else marked it recently.',
+    reload: true,
+  },
   'detraction_code.code_not_unique': {
     message: 'This code already identifies another detraction code, in this or another country. A code is never reused, even if it is inactive.',
     hint: 'Use a different code.',
@@ -869,6 +873,10 @@ export const EN_ENTRIES: Readonly<Record<ProblemEntryCode, ProblemEntry>> = {
   },
   'detraction_code.already_inactive': {
     message: 'This detraction code was already deactivated. Someone else changed it recently.',
+    reload: true,
+  },
+  'detraction_code.already_verified': {
+    message: 'This detraction code was already verified. Someone else marked it recently.',
     reload: true,
   },
   'detraction_code.rate_invalid': {

@@ -178,6 +178,51 @@ describe('Detracciones (UI-MDM-003 §7)', () => {
     await waitFor(() => expect(within(rowOf('PE-027')).getByText('4 %')).toBeInTheDocument());
   });
 
+  it('marcar como contrastado quita «Sin verificar» y dice cuándo; corregir un tramo pasado avisa y lo devuelve (G-805, G-807)', async () => {
+    const { user } = await open('/mdm/detraction-codes', 'Detracciones');
+    await search(user);
+    const name = 'Demás servicios gravados con el IGV';
+    expect(within(rowOf('PE-037')).getByText('Sin verificar')).toBeInTheDocument();
+    await openRowAction(user, name, 'Marcar como contrastado');
+    const confirm = await screen.findByRole('dialog', { name: '¿Marcar PE-037 como contrastado?' });
+    expect(within(confirm).getByText('Código oficial 037')).toBeInTheDocument();
+    expect(within(confirm).getByText(/12 % desde el 01\/04\/2018/)).toBeInTheDocument();
+    await user.click(within(confirm).getByRole('button', { name: 'Marcar como contrastado' }));
+    expect(await screen.findByText('PE-037 queda marcado como contrastado.')).toBeInTheDocument();
+    await waitFor(() => expect(within(rowOf('PE-037')).queryByText('Sin verificar')).not.toBeInTheDocument());
+    expect(within(rowOf('PE-037')).getByText(/Contrastado el/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: `Más acciones de ${name}` }));
+    expect(await screen.findByRole('menuitem', { name: 'Editar' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Marcar como contrastado' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('menuitem', { name: 'Editar' }));
+    const dialog = await screen.findByRole('dialog', { name: `Editar ${name}` });
+    expect(within(dialog).getByText(/Si cambias el nombre o un tramo, la marca se quita/)).toBeInTheDocument();
+    const rate = within(dialog).getByRole('textbox', { name: 'Tasa del tramo 1 (%) (obligatorio)' });
+    await user.clear(rate);
+    await user.type(rate, '10');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(within(rowOf('PE-037')).getByText('Sin verificar')).toBeInTheDocument());
+    expect(within(rowOf('PE-037')).queryByText(/Contrastado el/)).not.toBeInTheDocument();
+  });
+
+  it('si otra persona cambió los tramos, al recargar se ven los nuevos antes de confirmar', async () => {
+    const store = new MdmMockStore();
+    const { user } = await open('/mdm/detraction-codes', 'Detracciones', { store });
+    await search(user);
+    const pe037 = store.detractionCodes.get('PE-037');
+    if (pe037 === undefined) throw new Error('Falta la semilla');
+    store.detractionCodes.set('PE-037', { ...pe037, rates: [{ ratePercent: 9, validFrom: '2018-04-01', validTo: null }], version: pe037.version + 1 });
+    await openRowAction(user, pe037.name, 'Marcar como contrastado');
+    const dialog = await screen.findByRole('dialog', { name: '¿Marcar PE-037 como contrastado?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Marcar como contrastado' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Recargar y revisar' }));
+    expect(await within(dialog).findByText(/9 % desde el 01\/04\/2018/)).toBeInTheDocument();
+    expect(store.detractionCodes.get('PE-037')).toMatchObject({ verifiedAt: null });
+    await user.click(within(dialog).getByRole('button', { name: 'Marcar como contrastado' }));
+    expect(await screen.findByText('PE-037 queda marcado como contrastado.')).toBeInTheDocument();
+  });
+
   it('compact: tarjetas en vez de tabla', async () => {
     const { user } = await open('/mdm/detraction-codes', 'Detracciones', { width: WIDTHS.compact });
     await choosePeru(user);
