@@ -44,6 +44,9 @@ internal sealed class ProcesoDeBorrado : IAsyncDisposable
         set => _watcher.OnCommitted = value;
     }
 
+    /// <summary>Cuántas transacciones abrió esta réplica.</summary>
+    public int Started => _watcher.Started;
+
     /// <summary>Cuánto espera un bloqueo antes de fallar; sin él, lo que tarde el comando en agotarse.</summary>
     public TimeSpan? LockTimeout
     {
@@ -119,7 +122,16 @@ internal sealed class ProcesoDeBorrado : IAsyncDisposable
 
         public Func<int, Task>? OnCommitted { get; set; }
 
+        public int Started { get; private set; }
+
         public LockWatcher Locks { get; } = new();
+
+        public override ValueTask<DbTransaction> TransactionStartedAsync(
+            DbConnection connection, TransactionEndEventData eventData, DbTransaction result, CancellationToken cancellationToken = default)
+        {
+            Started++;
+            return ValueTask.FromResult(result);
+        }
 
         public override async Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData, CancellationToken cancellationToken = default)
         {

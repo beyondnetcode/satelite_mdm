@@ -425,6 +425,55 @@ public sealed class BorradoPorLotesTest(MsSqlContainerFixture fixture) : MsSqlTe
         }
     }
 
+    /// <summary>
+    /// Otra transacción cambia una parte de la ubicación y luego la ubicación, al revés de como las lee el tramo: un abrazo mortal que siempre pierde
+    /// el tramo. Al repetirlo sale lo que dejó la otra.
+    /// </summary>
+    [Fact]
+    public async Task Un_tramo_republicado_que_pierde_un_abrazo_mortal_se_repite()
+    {
+        RequireSqlServer();
+        var location = (await LugaresDeLlenadoTest.SeedAsync(Fixture, _tenant, "L" + Unique)).Location;
+        await using var replica = new ProcesoDeBorrado(Fixture);
+        var republisher = new StateRepublisher(replica.Services.GetRequiredService<IServiceScopeFactory>(), replica.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<KafkaOptions>>());
+        await using var other = Fixture.CreateContext(_tenant);
+        other.LocationIdentifiers.Add(new LocationIdentifierRecord { Id = Guid.NewGuid(), TenantId = _tenant, LocationId = location, Scheme = "GLN", Value = "G" + Unique, ValidFrom = new DateOnly(2026, 1, 1) });
+        await other.SaveChangesAsync(Ct);
+        await using var transaction = await other.Database.BeginTransactionAsync(Ct);
+        await other.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY HIGH", Ct);
+        await other.LocationIdentifiers.Where(i => i.LocationId == location).ExecuteDeleteAsync(Ct);
+
+        var republishing = republisher.LocationsAsync(_tenant, Ct);
+        await UntilSomeoneWaitsForAsync(other);
+        await other.Locations.Where(l => l.Id == location).ExecuteUpdateAsync(s => s.SetProperty(l => l.Version, l => l.Version + 1), Ct);
+        await transaction.CommitAsync(Ct);
+
+        (await republishing).Should().Be(1);
+        replica.Started.Should().Be(3, "el tramo perdido, el repetido y el último, vacío");
+        var version = await other.Locations.Select(l => l.Version).SingleAsync(Ct);
+        var last = (await MessagesAsync(location))[^1];
+        SequenceOf(last).Should().Be(version);
+        last.Payload.Should().NotContain("G" + Unique);
+    }
+
+    /// <summary>Hasta que otra conexión espere un bloqueo que retiene la de <paramref name="holder"/>.</summary>
+    private async Task UntilSomeoneWaitsForAsync(MdmDbContext holder)
+    {
+        var session = await holder.Database.SqlQueryRaw<int>("SELECT CAST(@@SPID AS int) AS [Value]").SingleAsync(Ct);
+        await using var monitor = Fixture.CreateContext(Guid.Empty);
+        for (var i = 0; i < 300; i++)
+        {
+            if (await monitor.Database.SqlQuery<int>($"SELECT CAST(session_id AS int) AS [Value] FROM sys.dm_exec_requests WHERE blocking_session_id = {session}").AnyAsync(Ct))
+            {
+                return;
+            }
+
+            await Task.Delay(50, Ct);
+        }
+
+        Assert.Fail("Nadie llegó a esperar.");
+    }
+
     [Fact]
     public async Task Un_tenant_que_falla_siempre_no_frena_a_otro_y_la_sonda_avisa()
     {
