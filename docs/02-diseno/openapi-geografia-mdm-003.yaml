@@ -1,13 +1,16 @@
 openapi: 3.1.0
 info:
   title: MDM — geografía de la suite (Geography)
-  version: 0.25.0
+  version: 0.25.1
   summary: Contrato API-MDM-003 de mdm-api para países, lugares, códigos oficiales, sucesiones, comercio exterior, zonas postales, importaciones, esquemas y fuentes.
   description: |
     Documento máquina del contrato `API-MDM-003` (Borrador). mdm-api sirve hoy CO-01 a CO-03, CO-05, CO-08, PL-01 a PL-10,
     PL-12, CD-01, CD-02, SC-01, SL-01, TL-01 a TL-04, TL-07, IM-01 a IM-07, SU-01 a SU-08 y PZ-01 a PZ-05; el resto lo sirve el simulador de la web. Es la única copia del contrato (G-745). La prosa y el porqué de cada regla están en `contrato-api-geografia-mdm-003.es.md`;
     el modelo de datos en `MD-MDM-003`. Deriva de PRD-MDM-002, ADR-MDM-002 (Borrador)
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
+
+    0.25.1 (aditiva; D-127, G-817, 2027-01-01): toda operación puede responder 503 tenant.data_erasure_in_progress con Retry-After mientras MDM borra los
+    datos del tenant porque SSM lo pidió. Un tenant eliminado sigue recibiendo 403 tenant-not-operative.
 
     0.25.0 (cambia el servidor; D-126, G-815, 2027-01-01): IM-02 admite otra vez un archivo ya aplicado si MDM puede cargar ahora una línea que la
     última carga dejó fuera: porque ya la sabe leer, porque ya tiene activo su país o porque esa carga se acotó a otro. Crea un lote nuevo, que trae solo lo que quedó
@@ -253,6 +256,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Countries]
       operationId: registerCountry
@@ -272,6 +276,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/countries/{countryCode}:
     parameters:
@@ -295,6 +300,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Countries]
       operationId: updateCountry
@@ -316,6 +322,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/countries/{countryCode}/address-format:
     parameters:
@@ -339,6 +346,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/countries/{countryCode}/territorial-schema:
     parameters:
@@ -362,6 +370,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Countries]
       operationId: putTerritorialSchema
@@ -387,6 +396,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places:
     get:
@@ -470,6 +480,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Places]
       operationId: registerPlace
@@ -492,6 +503,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/resolve:
     get:
@@ -521,6 +533,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}:
     parameters:
@@ -567,6 +580,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/official-name:
     parameters:
@@ -592,6 +606,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/names:
     parameters:
@@ -615,6 +630,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Places]
       operationId: addPlaceName
@@ -637,6 +653,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/names/{nameId}/expire:
     parameters:
@@ -659,6 +676,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/deactivate:
     parameters:
@@ -680,6 +698,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/reactivate:
     parameters:
@@ -701,6 +720,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/history:
     parameters:
@@ -728,6 +748,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/move:
     parameters:
@@ -755,6 +776,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/geo-reference:
     parameters:
@@ -781,6 +803,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/codes:
     parameters:
@@ -804,6 +827,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Codes]
       operationId: addPlaceCode
@@ -827,6 +851,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/places/{placeId}/codes/{codeId}/expire:
     parameters:
@@ -849,6 +874,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/code-correspondences:
     get:
@@ -888,6 +914,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Correspondences]
       operationId: registerCorrespondence
@@ -906,6 +933,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/code-correspondences/{correspondenceId}:
     parameters:
@@ -929,6 +957,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/code-correspondences/{correspondenceId}/expire:
     parameters:
@@ -950,6 +979,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/successions:
     get:
@@ -990,6 +1020,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Successions]
       operationId: proposeSuccession
@@ -1009,6 +1040,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/successions/{successionId}:
     parameters:
@@ -1029,6 +1061,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/successions/{successionId}/approve:
     parameters:
@@ -1059,6 +1092,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/successions/{successionId}/reject:
     parameters:
@@ -1081,6 +1115,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/successions/{successionId}/affected-addresses:
     parameters:
@@ -1110,6 +1145,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/successions/{successionId}/participants/{participantId}/retry:
     parameters:
@@ -1135,6 +1171,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/successions/{successionId}/affected-addresses/{reviewId}/resolve:
     parameters:
@@ -1165,6 +1202,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/trade-locations:
     get:
@@ -1220,6 +1258,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [TradeLocations]
       operationId: registerTradeLocation
@@ -1239,6 +1278,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/trade-locations/{placeId}:
     parameters:
@@ -1264,6 +1304,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/trade-locations/{placeId}/trade-attributes:
     parameters:
@@ -1291,6 +1332,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/trade-locations/{placeId}/sites:
     parameters:
@@ -1310,6 +1352,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [TradeLocations]
       operationId: registerSite
@@ -1329,6 +1372,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /internal/trade-locations/{unLocode}:
     parameters:
@@ -1360,6 +1404,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/postal-zones:
     get:
@@ -1394,6 +1439,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [PostalZones]
       operationId: registerPostalZone
@@ -1412,6 +1458,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/postal-zones/{postalZoneId}:
     parameters:
@@ -1432,6 +1479,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/postal-zones/{postalZoneId}/places:
     parameters:
@@ -1458,6 +1506,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/postal-zones/{postalZoneId}/expire:
     parameters:
@@ -1479,6 +1528,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/imports:
     get:
@@ -1506,6 +1556,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Imports]
       operationId: uploadImport
@@ -1542,6 +1593,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/imports/{importId}:
     parameters:
@@ -1565,6 +1617,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/imports/{importId}/diffs:
     parameters:
@@ -1599,6 +1652,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/imports/{importId}/diff-decisions:
     parameters:
@@ -1625,6 +1679,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/imports/{importId}/approve:
     parameters:
@@ -1652,6 +1707,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/imports/{importId}/reject:
     parameters:
@@ -1674,6 +1730,7 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/code-schemes:
     get:
@@ -1702,6 +1759,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Catalogs]
       operationId: registerCodeScheme
@@ -1721,6 +1779,7 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/code-schemes/{schemeCode}:
     parameters:
@@ -1744,6 +1803,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     put:
       tags: [Catalogs]
       operationId: updateCodeScheme
@@ -1769,6 +1829,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/code-schemes/{schemeCode}/deactivate:
     parameters:
@@ -1791,6 +1852,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/code-schemes/{schemeCode}/activate:
     parameters:
@@ -1813,6 +1875,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/sources:
     get:
@@ -1833,6 +1896,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
     post:
       tags: [Catalogs]
       operationId: registerSource
@@ -1850,6 +1914,7 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/sources/{sourceCode}:
     parameters:
@@ -1873,6 +1938,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
   /geo/sources/{sourceCode}/license:
     parameters:
@@ -1899,6 +1965,7 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableContent' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
         '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/TenantDataErasure' }
 
 components:
   securitySchemes:
@@ -2077,6 +2144,21 @@ components:
           schema: { $ref: '#/components/schemas/ExpireRequest' }
 
   responses:
+    TenantDataErasure:
+      description: Se están borrando los datos del tenant del portador (D-127). Retry-After dice cuándo volver a preguntar; no reintentes en bucle.
+      headers:
+        Retry-After:
+          description: Segundos.
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ProblemDetails'
+              - type: object
+                properties:
+                  code:
+                    enum: [tenant.data_erasure_in_progress]
     Created:
       description: Recurso creado. Cuerpo con el id creado y la versión del agregado dueño.
       headers:

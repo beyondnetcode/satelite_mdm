@@ -145,3 +145,12 @@ describe('alcance de la sesión en las peticiones', () => {
     expect(names.filter((name) => name.includes('tenant'))).toEqual([]);
   });
 });
+
+describe('un tenant cuyos datos se están borrando (D-127)', () => {
+  it('el 503 llega con su código, no como un fallo de la red que se repite', async () => {
+    const body = JSON.stringify({ status: 503, title: 'Se están borrando los datos', code: 'tenant.data_erasure_in_progress' });
+    const fetchFn: typeof fetch = () => Promise.resolve(new Response(body, { status: 503, headers: { 'Content-Type': 'application/problem+json', 'Retry-After': '30' } }));
+    const transport = createHttpTransport({ baseUrl: '/api/mdm', fetchFn, readCookie: () => null, timeoutMs: 5_000 });
+    await expect(transport.request('GET', '/parties')).rejects.toMatchObject({ problem: { status: 503, code: 'tenant.data_erasure_in_progress' } });
+  });
+});
