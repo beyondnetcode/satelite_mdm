@@ -810,7 +810,7 @@
         "dependencies": {
           "BeyondNetCode.Shell.Aop.DI": "[1.0.0, )",
           "Confluent.Kafka": "[2.16.0, )",
-          "Doukast.Tenancy.Projection": "[0.6.0, )",
+          "Doukast.Tenancy.Projection": "[0.7.0, )",
           "Mdm.Application": "[1.0.0, )",
           "Microsoft.EntityFrameworkCore.SqlServer": "[10.0.7, )"
         }
@@ -886,9 +886,9 @@
       },
       "Doukast.Tenancy.Projection": {
         "type": "CentralTransitive",
-        "requested": "[0.6.0, )",
-        "resolved": "0.6.0",
-        "contentHash": "Mbz2hS+ClItEotrTo8AWQrmDo00awCeLHVC96y1Z2SgbFsVj9r6TMnrrihlFUmvoLRAH18uHJxAAuWjuejYOvA==",
+        "requested": "[0.7.0, )",
+        "resolved": "0.7.0",
+        "contentHash": "d5u77LlnJgKWYJhElleMypCYWJMlW2JnStY6P+DfhwA7RVil1zGkMQVsmPVZCFQ3+UUI1YvBl9Ai4bxJJbmUsA==",
         "dependencies": {
           "Confluent.Kafka": "2.16.0",
           "Microsoft.EntityFrameworkCore": "10.0.7",

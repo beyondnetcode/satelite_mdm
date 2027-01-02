@@ -49,7 +49,7 @@
     <!-- EF Core sobre SQL Server; mismas versiones que organizacion-ums. Design solo lo referencia el proyecto de migraciones. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.7" />
     <!-- Proyección de solo lectura del tenant de SSM (D-033 de satelite_ssm; feed local hasta publicarse). -->
-    <PackageVersion Include="Doukast.Tenancy.Projection" Version="0.6.0" />
+    <PackageVersion Include="Doukast.Tenancy.Projection" Version="0.7.0" />
     <!-- Bus de la suite: Kafka. Cliente oficial de Confluent, el mismo que usa ssm-api (D-077). -->
     <PackageVersion Include="Confluent.Kafka" Version="2.16.0" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.7" />
