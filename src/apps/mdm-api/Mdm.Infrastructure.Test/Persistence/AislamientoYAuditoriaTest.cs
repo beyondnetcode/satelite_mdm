@@ -72,13 +72,14 @@ public sealed class AislamientoYAuditoriaTest
     [Fact]
     public void Una_tabla_sin_filtro_de_tenant_solo_puede_ser_de_la_plataforma_o_de_la_proyeccion()
     {
-        // D-069: quien añada una tabla con datos de un tenant y olvide el filtro lo descubre aquí.
+        // D-069: quien añada una tabla con datos de un tenant y olvide el filtro lo descubre aquí. La única excepción es la cola de borrados
+        // (D-127): la recorre un proceso sin tenant, no guarda datos del tenant y ninguna respuesta de la API enseña sus filas.
         using var context = ContextFor(TenantA);
 
         var unfiltered = context.GetService<IDesignTimeModel>().Model.GetEntityTypes()
             .Where(e => e.GetDeclaredQueryFilters().Count == 0)
             .Select(e => e.ClrType)
-            .Where(t => t.Namespace == typeof(PartyRecord).Namespace)
+            .Where(t => t.Namespace == typeof(PartyRecord).Namespace && t != typeof(TenantErasureRecord))
             .ToList();
 
         unfiltered.Should().NotBeEmpty().And.OnlyContain(t => typeof(IPlatformRecord).IsAssignableFrom(t));
