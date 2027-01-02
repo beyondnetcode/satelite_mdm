@@ -20,6 +20,8 @@ public sealed record UploadGeoImportCommand(string FileName, byte[] Content, Imp
 internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports, IUnitOfWork unitOfWork, RequestAudit audit)
     : ICommandHandler<UploadGeoImportCommand, ImportAcceptedDto>
 {
+    private const int PortChunk = 1000;
+
     private static readonly Dictionary<string, KnownPort> NoPorts = [];
 
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
@@ -87,7 +89,19 @@ internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports
 
         var leftOut = RepeatedFile.LinesLeftOut(content, await EarlierUploads.LoadAsync(imports, earlier, ct).ConfigureAwait(false));
         var countries = await imports.ListActiveCountriesAsync(ct).ConfigureAwait(false);
-        return !RepeatedFile.BringsSomethingNew(content, new ImportScope(NoPorts, countries, upload.CountryCode) { OnlyLines = leftOut });
+        var scope = new ImportScope(NoPorts, countries, upload.CountryCode) { OnlyLines = leftOut };
+
+        // Por tramos: casi siempre basta el primero, y no hace falta traer todos los puertos de MDM.
+        foreach (var chunk in RepeatedFile.Loadable(content, scope).Chunk(PortChunk))
+        {
+            var ports = await imports.ListPortsAsync([.. chunk.Select(l => l.Port!.Code)], ct).ConfigureAwait(false);
+            if (RepeatedFile.BringsSomethingNew(new UnLocodeContent(chunk), scope with { Ports = ports }))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static Result<ImportAcceptedDto> Fail(string error) => Result<ImportAcceptedDto>.Failure(error);

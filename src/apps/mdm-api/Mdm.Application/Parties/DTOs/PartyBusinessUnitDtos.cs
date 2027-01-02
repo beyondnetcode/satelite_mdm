@@ -84,6 +84,30 @@ public sealed record BusinessUnitAssignmentDto : PartyBusinessUnitDto
     public string PartyStatus { get; }
 }
 
+/// <summary>
+/// Fila de BU-06 para quien ve servicios pero no organizaciones (D-133): la empresa que se puede asociar y desde cuándo. Los dos identificadores son
+/// lo que S-26 pide y lo que distingue dos periodos de una misma empresa.
+/// </summary>
+public sealed record AssociableCompanyDto(Guid Id, Guid PartyId, string PartyCode, string PartyLegalName)
+{
+    public required string BusinessUnitCode { get; init; }
+
+    public DateOnly ValidFrom { get; init; }
+
+    public DateOnly? ValidTo { get; init; }
+
+    public static AssociableCompanyDto From(BusinessUnitAssignmentDto assignment)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+        return new AssociableCompanyDto(assignment.Id, assignment.PartyId, assignment.PartyCode, assignment.PartyLegalName)
+        {
+            BusinessUnitCode = assignment.BusinessUnitCode,
+            ValidFrom = assignment.ValidFrom,
+            ValidTo = assignment.ValidTo,
+        };
+    }
+}
+
 /// <summary>De qué depende lo que se lee de las asignaciones de una Party: su versión y las de los dos catálogos, cada una la suma de sus filas.</summary>
 public sealed record AssignmentSources(long Party, long BusinessUnits, long Systems);
 

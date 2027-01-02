@@ -1,4 +1,4 @@
-import { IMPORT_MAX_BYTES, hasProblemCode, problemFrom } from '@mdm/contracts';
+import { IMPORT_MAX_BYTES, MdmNetworkError, hasProblemCode, problemFrom } from '@mdm/contracts';
 import { DateField, ErrorSummary, TextField, useSnackbar } from '@suite/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
@@ -30,13 +30,20 @@ function fileIssue(file: File | null): string | undefined {
   return ACCEPTED.test(file.name) ? undefined : U.fileType;
 }
 
-/** El rechazo del servidor que pertenece al campo «Archivo». */
-function fileRejection(error: unknown): { readonly message: string; readonly duplicate: boolean } | null {
-  if (hasProblemCode(error, 'geo.import.duplicate_file')) return { message: U.duplicate, duplicate: true };
-  if (hasProblemCode(error, 'geo.import.file_unsupported')) return { message: U.fileUnreadable, duplicate: false };
+/** Lo que se dice en el campo «Archivo» y, si ayuda a seguir, el texto del enlace a Importaciones. */
+interface FileIssue {
+  readonly message: string;
+  readonly link: string | null;
+}
+
+/** El rechazo del servidor que pertenece al campo «Archivo», o que no contestó: entonces no se sabe si el lote quedó creado. */
+function fileRejection(error: unknown): FileIssue | null {
+  if (error instanceof MdmNetworkError) return { message: U.unanswered, link: U.openImports };
+  if (hasProblemCode(error, 'geo.import.duplicate_file')) return { message: U.duplicate, link: U.openDuplicate };
+  if (hasProblemCode(error, 'geo.import.file_unsupported')) return { message: U.fileUnreadable, link: null };
   const status = problemFrom(error)?.status;
-  if (status === 413) return { message: U.fileTooLarge, duplicate: false };
-  if (status === 415) return { message: U.fileType, duplicate: false };
+  if (status === 413) return { message: U.fileTooLarge, link: null };
+  if (status === 415) return { message: U.fileType, link: null };
   return null;
 }
 
@@ -58,12 +65,12 @@ export function ImportUploadSheet({ onClose }: { readonly onClose: () => void })
   const [version, setVersion] = useState('');
   const [cutoff, setCutoff] = useState('');
   const [errors, setErrors] = useState<Errors>({});
-  const [duplicate, setDuplicate] = useState(false);
+  const [importsLink, setImportsLink] = useState<string | null>(null);
   const saved = useRef(false);
 
   const submit = useSubmitAction(async (): Promise<SubmitResult> => {
     if (saved.current) return { kind: 'idle' };
-    setDuplicate(false);
+    setImportsLink(null);
     const found: Errors = {
       ...(fileIssue(file) === undefined ? {} : { file: fileIssue(file) }),
       ...(version.trim() === '' ? { version: U.versionRequired } : {}),
@@ -78,7 +85,12 @@ export function ImportUploadSheet({ onClose }: { readonly onClose: () => void })
     } catch (error: unknown) {
       const rejection = fileRejection(error);
       if (rejection !== null) {
-        setDuplicate(rejection.duplicate);
+        if (error instanceof MdmNetworkError) {
+          logProblem('IM-02', error);
+          // El archivo pudo llegar: la lista se vuelve a pedir para que el lote, si existe, se vea.
+          void queryClient.invalidateQueries({ queryKey: portKeys.imports(role) });
+        }
+        setImportsLink(rejection.link);
         setErrors({ file: rejection.message });
         return { kind: 'invalid' };
       }
@@ -136,12 +148,12 @@ export function ImportUploadSheet({ onClose }: { readonly onClose: () => void })
         onFile={(chosen) => {
           setFile(chosen);
           setErrors((previous) => ({ ...previous, file: undefined }));
-          setDuplicate(false);
+          setImportsLink(null);
         }}
       >
-        {duplicate && (
+        {importsLink !== null && (
           <Link to={PORT_IMPORTS_PATH} onClick={onClose} className="text-body-medium text-primary underline underline-offset-4">
-            {U.openDuplicate}
+            {importsLink}
           </Link>
         )}
       </FileField>

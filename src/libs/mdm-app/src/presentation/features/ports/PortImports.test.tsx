@@ -1,6 +1,7 @@
+import { MdmNetworkError } from '@mdm/contracts';
 import { MdmMockStore } from '@mdm/mock';
 import { screen, waitFor, within } from '@testing-library/react';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { installDialogPolyfill } from '../../../testing/dialog-polyfill.ts';
 import { renderMdm } from '../../../testing/mdm-harness.tsx';
 
@@ -66,6 +67,37 @@ describe('P-CEX-07 Importaciones de UN/LOCODE (US-CEX-025)', () => {
     expect(await within(dialog).findByRole('link', { name: 'Abrir importación' })).toBeInTheDocument();
     expect(within(dialog).getAllByText('Este archivo de UNECE ya se importó.').length).toBeGreaterThan(0);
   });
+
+  it('sin respuesta, dice que no se sabe si el archivo llegó, enlaza a Importaciones y vuelve a pedir la lista', async () => {
+    const listed = vi.fn();
+    const { user } = renderMdm({
+      path: '/mdm/ports/imports',
+      role: ANALYST,
+      decorateGateway: (base) => ({
+        ...base,
+        listImports: (query, options) => {
+          listed();
+          return base.listImports(query, options);
+        },
+        uploadImport: () => Promise.reject(new MdmNetworkError('mdm-http-upload-0001', { timedOut: true })),
+      }),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Importar UN/LOCODE' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Importar UN/LOCODE' });
+    await user.upload(within(dialog).getByLabelText(/^Archivo/), new File(['PE,PEPIO,Pisco'], 'loc252csv.csv', { type: 'text/csv' }));
+    await user.type(within(dialog).getByRole('textbox', { name: /^Versión de la publicación/ }), '2025-2');
+    await user.type(within(dialog).getByRole('textbox', { name: /^Fecha de corte del dato/ }), '31/12/2025');
+    await waitFor(() => expect(listed).toHaveBeenCalled());
+    const before = listed.mock.calls.length;
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    const link = await within(dialog).findByRole('link', { name: 'Ver importaciones' });
+    expect(link).toHaveAttribute('href', '/mdm/ports/imports');
+    expect(within(dialog).getByLabelText(/^Archivo/)).toHaveAccessibleDescription(
+      'No recibimos respuesta y no sabemos si el archivo llegó. Compruébalo en «Importaciones» antes de volver a subirlo.',
+    );
+    expect(screen.queryByText(/No se guardó nada/)).not.toBeInTheDocument();
+    await waitFor(() => expect(listed.mock.calls.length).toBeGreaterThan(before));
+  });
 });
 
 describe('P-CEX-08 Resumen y aprobación (US-CEX-026)', () => {
@@ -114,6 +146,20 @@ describe('P-CEX-08 Resumen y aprobación (US-CEX-026)', () => {
     await user.click(await screen.findByRole('button', { name: 'Aprobar importación' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Aprobar importación' }));
     expect(await screen.findByText('El catálogo cambió después de calcular estas diferencias. Sube de nuevo el archivo para recalcularlas.')).toBeInTheDocument();
+  });
+
+  it('un lote aplicado con errores dice cuántos fallaron y cómo reintentarlos', async () => {
+    const store = new MdmMockStore();
+    const batch = store.geoImports.get('9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d');
+    if (batch === undefined) throw new Error('Falta el lote de ejemplo');
+    batch.status = 'AppliedWithErrors';
+    for (const diff of batch.diffs) diff.applyStatus = 'Applied';
+    const [first] = batch.diffs;
+    if (first !== undefined) Object.assign(first, { applyStatus: 'Failed', applyError: 'El lugar cambió en MDM después de aprobar el lote.' });
+    renderMdm({ path: READY, role: OWNER, store });
+    expect(await screen.findByText('Importación aplicada con errores: 7 cambios aplicados, 1 fallido, 0 excluidos.')).toBeInTheDocument();
+    expect(screen.getByText(/sube otra vez el mismo archivo/)).toHaveTextContent('para conservar la corrección, excluye esa diferencia');
+    expect(await screen.findByText('El lugar cambió en MDM después de aprobar el lote.')).toBeInTheDocument();
   });
 
   it('rechazar exige motivo y deja el lote «Rechazado»', async () => {

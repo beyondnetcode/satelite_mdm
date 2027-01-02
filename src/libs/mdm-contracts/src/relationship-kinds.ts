@@ -1,4 +1,4 @@
-import { array, boolean, integer, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
+import { absentAsNull, array, boolean, integer, nullable, object, oneOf, text, uuid, type Parser } from './parse.ts';
 import { catalogCode } from './party.ts';
 
 /*
@@ -38,6 +38,10 @@ export interface RelationshipKindImpact {
   readonly relationshipCount: number;
   /** Extremos que dejarían de cumplir la regla propuesta: si es mayor que 0, C-24 responde `409` `relationship_kind.role_in_use`. */
   readonly affectedCount: number;
+  /** 0.39.0: relaciones afectadas, de todos los tenants. `null` si el servidor aún no lo dice. */
+  readonly affectedRelationshipCount: number | null;
+  /** 0.39.0: de ellas, las de otros tenants, que `items` no nombra. `null` si el servidor aún no lo dice. */
+  readonly otherTenantsRelationshipCount: number | null;
   readonly items: readonly RelationshipKindImpactItem[];
   readonly nextCursor: string | null;
   readonly hasMore: boolean;
@@ -55,6 +59,8 @@ export const parseRelationshipKindImpact: Parser<RelationshipKindImpact> = objec
   kindCode: catalogCode,
   relationshipCount: integer(0),
   affectedCount: integer(0),
+  affectedRelationshipCount: absentAsNull(integer(0)),
+  otherTenantsRelationshipCount: absentAsNull(integer(0)),
   items: array(
     object<RelationshipKindImpactItem>({
       relationshipId: uuid,

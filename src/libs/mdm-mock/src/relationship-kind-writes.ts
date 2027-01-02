@@ -159,6 +159,9 @@ export function getRelationshipKindImpact(context: MockContext, code: string, qu
     kindCode: kind.code,
     relationshipCount: currentRelationships(context, code),
     affectedCount: rows.length,
+    affectedRelationshipCount: new Set(rows.map((row) => row.item.relationshipId)).size,
+    // El simulador tiene un solo tenant.
+    otherTenantsRelationshipCount: 0,
     items: page.map((row) => row.item),
     nextCursor: hasMore && last !== undefined ? encodeCursor(last.key, fingerprint) : null,
     hasMore,

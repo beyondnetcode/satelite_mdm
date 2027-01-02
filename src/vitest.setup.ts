@@ -3,8 +3,8 @@ import { cleanup, configure, getConfig } from '@testing-library/react';
 import { createRequire } from 'node:module';
 import { afterEach } from 'vitest';
 
-// Los datos de ejemplo del simulador tienen fechas fijas: unas vigentes, otras ya vencidas y otras por empezar. Con el reloj real,
-// las que empezaban en 2027 dejaron de ser futuras al cambiar el año y las pruebas que las leen fallaron sin que nada cambiara.
+// Lo programado de los datos de ejemplo se cuenta desde hoy (G-799), pero queda una sucesión con fecha fija (`geo-changes.ts`) y hay
+// pruebas que escriben o leen fechas concretas: con el reloj real fallarían al pasar esos días sin que nada cambiara.
 // Aquí el reloj arranca siempre en esta fecha y avanza con normalidad. Una prueba que fije su hora con `vi.setSystemTime` la conserva.
 const TEST_CLOCK_START = Date.parse('2026-12-31T12:00:00-05:00');
 const realNow = Date.now.bind(Date);

@@ -448,6 +448,8 @@ export const UPLOAD_TEXTS = localized({
     fileUnreadable: 'El archivo no tiene el formato UN/LOCODE. Revisa que sea la publicación de UNECE.',
     duplicate: 'Este archivo de UNECE ya se importó.',
     openDuplicate: 'Abrir importación',
+    unanswered: 'No recibimos respuesta y no sabemos si el archivo llegó. Compruébalo en «Importaciones» antes de volver a subirlo.',
+    openImports: 'Ver importaciones',
     version: 'Versión de la publicación',
     versionHelp: 'Como la publica UNECE, por ejemplo «2025-1».',
     versionRequired: 'Indica la versión de la publicación.',
@@ -470,6 +472,8 @@ export const UPLOAD_TEXTS = localized({
     fileUnreadable: 'The file is not in UN/LOCODE format. Make sure it is the UNECE release.',
     duplicate: 'This UNECE file was already imported.',
     openDuplicate: 'Open import',
+    unanswered: 'We got no response and don\'t know if the file arrived. Check “Imports” before uploading it again.',
+    openImports: 'View imports',
     version: 'Release version',
     versionHelp: 'As published by UNECE, for example «2025-1».',
     versionRequired: 'Enter the release version.',
@@ -561,6 +565,9 @@ export const REVIEW_TEXTS = localized({
     rejectReasonRequired: 'Indica por qué rechazas la importación.',
     applied: (applied: number, excluded: number) =>
       `Importación aplicada: ${count(applied, 'cambio aplicado', 'cambios aplicados')}, ${count(excluded, 'excluido', 'excluidos')}.`,
+    appliedWithErrors: (applied: number, failed: number, excluded: number) =>
+      `Importación aplicada con errores: ${count(applied, 'cambio aplicado', 'cambios aplicados')}, ${count(failed, 'fallido', 'fallidos')}, ${count(excluded, 'excluido', 'excluidos')}.`,
+    retryFailed: 'Cada diferencia que falló dice por qué. Resuelve la causa y sube otra vez el mismo archivo: la importación nueva trae solo lo que quedó por cargar. Si falló porque alguien corrigió el lugar a mano, propone otra vez el dato de UNECE: para conservar la corrección, excluye esa diferencia o, si no ofrece «Excluir», rechaza la importación. Las bajas que fallaron no vuelven con ese archivo.',
     applying: 'Aplicando la importación…',
     rejected: 'Importación rechazada. Nada cambió en el catálogo.',
     decidedBy: (who: string, date: string) => `Decidido por ${who} el ${date}`,
@@ -619,6 +626,9 @@ export const REVIEW_TEXTS = localized({
     rejectReasonRequired: 'Enter why you are rejecting the import.',
     applied: (applied: number, excluded: number) =>
       `Import applied: ${count(applied, 'change applied', 'changes applied')}, ${String(excluded)} excluded.`,
+    appliedWithErrors: (applied: number, failed: number, excluded: number) =>
+      `Import applied with errors: ${count(applied, 'change applied', 'changes applied')}, ${String(failed)} failed, ${String(excluded)} excluded.`,
+    retryFailed: 'Each failed difference says why. Fix the cause and upload the same file again: the new import brings only what was left to load. If it failed because someone corrected the place by hand, it proposes the UNECE data again: to keep the correction, exclude that difference or, if it has no “Exclude” option, reject the import. Removals that failed do not come back with that file.',
     applying: 'Applying the import…',
     rejected: 'Import rejected. Nothing changed in the catalog.',
     decidedBy: (who: string, date: string) => `Decided by ${who} on ${date}`,

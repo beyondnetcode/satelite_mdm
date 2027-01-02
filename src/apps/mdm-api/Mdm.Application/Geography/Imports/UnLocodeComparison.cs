@@ -4,7 +4,11 @@ using Mdm.Domain.Geography;
 using Mdm.Domain.Geography.Imports;
 
 /// <summary>Un lugar de comercio que MDM ya tiene, con la versión que se comparó.</summary>
-public sealed record KnownPort(Guid PlaceId, long Version, PublishedPort Port, bool IsActive, bool IsManual);
+public sealed record KnownPort(Guid PlaceId, long Version, PublishedPort Port, bool IsActive, bool IsManual)
+{
+    /// <summary>¿Está activo el país o la división que lo contiene?</summary>
+    public bool IsParentActive { get; init; } = true;
+}
 
 /// <summary>Contra qué se compara: los lugares de comercio y los países activos de MDM y, si el lote se acotó, el país.</summary>
 public sealed record ImportScope(IReadOnlyDictionary<string, KnownPort> Ports, IReadOnlySet<string> Countries, string? CountryCode)
@@ -41,6 +45,9 @@ public sealed record PlannedDiff(DiffKind Kind, int LineNumber, string? Code)
 /// </summary>
 public static class UnLocodeComparison
 {
+    /// <summary>Por qué no se reactiva un lugar que cuelga de otro desactivado.</summary>
+    public const string InactiveParent = "El país o la división de este lugar está desactivado en MDM.";
+
     private const string OfficialName = "officialName";
     private const string Status = "status";
     private const string Origin = "origin";
@@ -69,6 +76,11 @@ public static class UnLocodeComparison
             else if (!scope.Ports.TryGetValue(line.Port.Code, out var known))
             {
                 yield return new PlannedDiff(DiffKind.Added, line.Number, line.Code) { Port = line.Port, After = ValuesOf(line.Port) };
+            }
+            else if (known is { IsActive: false, IsParentActive: false })
+            {
+                // Cargarlo lo reactivaría bajo un lugar desactivado, y al aplicarlo fallaría siempre.
+                yield return new PlannedDiff(DiffKind.Error, line.Number, line.Code) { Error = InactiveParent };
             }
             else if (Changed(known, line.Port) is { } diff)
             {

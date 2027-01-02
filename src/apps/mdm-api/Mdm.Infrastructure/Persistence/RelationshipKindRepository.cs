@@ -71,6 +71,8 @@ internal sealed class RelationshipEndRow
 {
     public required Guid RelationshipId { get; init; }
 
+    public required Guid TenantId { get; init; }
+
     public required int EndId { get; init; }
 
     public required Guid PartyId { get; init; }
@@ -102,11 +104,11 @@ internal sealed class RoleRuleImpact(MdmDbContext db, ProposedRules proposed)
     {
         var from = Current().Join(Losing(RelationshipEnd.From), r => r.FromPartyId, p => p.Id, (r, p) => new RelationshipEndRow
         {
-            RelationshipId = r.Id, EndId = 1, PartyId = p.Id, Code = p.Code, LegalName = p.LegalName,
+            RelationshipId = r.Id, TenantId = r.TenantId, EndId = 1, PartyId = p.Id, Code = p.Code, LegalName = p.LegalName,
         });
         var to = Current().Join(Losing(RelationshipEnd.To), r => r.ToPartyId, p => p.Id, (r, p) => new RelationshipEndRow
         {
-            RelationshipId = r.Id, EndId = 2, PartyId = p.Id, Code = p.Code, LegalName = p.LegalName,
+            RelationshipId = r.Id, TenantId = r.TenantId, EndId = 2, PartyId = p.Id, Code = p.Code, LegalName = p.LegalName,
         });
         return from.Concat(to);
     }
@@ -150,6 +152,7 @@ internal sealed class RelationshipKindImpactReadStore(MdmDbContext dbContext) : 
         var impact = new RoleRuleImpact(dbContext, proposed);
         var current = await impact.Current().IgnoreQueryFilters(AllTenants).CountAsync(ct).ConfigureAwait(false);
         var affected = await impact.Affected().IgnoreQueryFilters(AllTenants).CountAsync(ct).ConfigureAwait(false);
+        var (mine, others) = await CountRelationshipsAsync(impact, ct).ConfigureAwait(false);
         var query = impact.Affected();
         if (window.After is var (code, id, end))
         {
@@ -162,8 +165,20 @@ internal sealed class RelationshipKindImpactReadStore(MdmDbContext dbContext) : 
         var items = await DescribeAsync(page, impact, ct).ConfigureAwait(false);
         return new ImpactRows(current, affected, items)
         {
+            AffectedRelationshipCount = mine + others,
+            OtherTenantsRelationshipCount = others,
             Last = rows.Count > window.Take ? new ImpactPosition(page[^1].Code, page[^1].RelationshipId, page[^1].EndId) : null,
         };
+    }
+
+    /// <summary>Relaciones afectadas del tenant de la petición y de los demás: una con los dos extremos afectados cuenta una vez.</summary>
+    private async Task<(int Mine, int Others)> CountRelationshipsAsync(RoleRuleImpact impact, CancellationToken ct)
+    {
+        var tenant = dbContext.CurrentTenantId;
+        var counts = await impact.Affected().IgnoreQueryFilters(AllTenants)
+            .Select(x => new { x.RelationshipId, IsMine = x.TenantId == tenant }).Distinct()
+            .GroupBy(x => x.IsMine).Select(g => new { IsMine = g.Key, Count = g.Count() }).ToListAsync(ct).ConfigureAwait(false);
+        return (counts.Where(c => c.IsMine).Sum(c => c.Count), counts.Where(c => !c.IsMine).Sum(c => c.Count));
     }
 
     private static async Task<IReadOnlyList<RelationshipKindImpactItemDto>> DescribeAsync(List<RelationshipEndRow> page, RoleRuleImpact impact, CancellationToken ct)

@@ -1,4 +1,5 @@
 import {
+  BUSINESS_UNIT_ASSIGNMENTS_LIMIT_MAX,
   MdmContractError,
   type BusinessUnitCreatedResponse,
   type ContactTypeCreatedResponse,
@@ -48,6 +49,12 @@ function lean(value: unknown): unknown {
 }
 
 const segment = encodeURIComponent;
+
+/**
+ * Lo que espera IM-02: la publicación completa de UNECE tarda en enviarse y en compararse, y cortar antes deja a la persona sin
+ * saber si el lote se creó. Menos que los 100 s sin actividad que admite el gateway.
+ */
+const UPLOAD_TIMEOUT_MS = 90_000;
 
 /** Filtros y orden de P-01, comunes a la página por desplazamiento y a la de cursor (ADR-0261 D6). */
 function partyFilters(query: Omit<PartyQuery, 'page' | 'pageSize'>): Query {
@@ -300,7 +307,7 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
       const form = new FormData();
       form.append('file', request.file, request.file.name);
       form.append('metadata', new Blob([JSON.stringify(lean(request.metadata))], { type: 'application/json' }));
-      return (await transport.request('POST', '/geo/imports', { body: form })).body as never;
+      return (await transport.request('POST', '/geo/imports', { body: form, timeoutMs: UPLOAD_TIMEOUT_MS })).body as never;
     },
     getImport: (importId, options) => get(importPath(importId), undefined, options?.signal),
     listImportDiffs: (importId, query, options) =>
@@ -487,6 +494,8 @@ export function createHttpMdmGateway(transport: HttpTransport): MdmGateway {
     assignBusinessUnit: (partyId, request, ifMatch) => create<CreatedResponse>(partyBusinessUnits(partyId), lean(request), ifMatch),
     changeBusinessUnitAssignment: (partyId, assignmentId, request, ifMatch) => write('PUT', partyBusinessUnit(partyId, assignmentId), ifMatch, lean(request)),
     endBusinessUnitAssignment: (partyId, assignmentId, request, ifMatch) => write('POST', `${partyBusinessUnit(partyId, assignmentId)}/end`, ifMatch, lean(request)),
+    listAssociableCompanies: (businessUnitCode, options) =>
+      get('/business-unit-assignments', { businessUnitCode, limit: BUSINESS_UNIT_ASSIGNMENTS_LIMIT_MAX }, options?.signal),
     searchBusinessUnitAssignments: (query, options) =>
       get(
         '/business-unit-assignments',
