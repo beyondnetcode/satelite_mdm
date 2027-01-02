@@ -56,6 +56,16 @@ public sealed class MdmModelTest : IDisposable
         entity.GetTableName().Should().Be(table);
     }
 
+    /// <summary>D-139: el modelo conoce el trigger, y EF deja de usar en esa tabla la cláusula OUTPUT, que SQL Server no admite con él.</summary>
+    [Fact]
+    public void La_pista_de_auditoria_declara_su_trigger_y_no_usa_la_clausula_output()
+    {
+        var entity = Entity<AuditEntryRecord>();
+
+        entity.GetDeclaredTriggers().Select(t => t.GetDatabaseName()).Should().Equal("TR_AuditEntries_AppendOnly");
+        entity.IsSqlOutputClauseUsed().Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(typeof(CurrencyRecord), "mdm_regional", "Currencies")]
     [InlineData(typeof(CountryRecord), "mdm_geo", "Countries")]

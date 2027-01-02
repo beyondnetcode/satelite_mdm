@@ -224,11 +224,12 @@ public sealed class AislamientoYAuditoriaTest
         var clock = new FixedClock(new DateTimeOffset(2026, 12, 16, 10, 30, 15, 123, TimeSpan.Zero).AddTicks(4567));
         var trail = new SqlServerAuditTrail(context, clock);
 
-        trail.Append(new AuditEntry("party.suspended", Guid.NewGuid(), null, "rosa.medina", "Impago"));
+        trail.Append(new AuditEntry("party.suspended", Guid.NewGuid(), null, "rosa.medina", "Impago") { CorrelationId = "4bf92f3577b34da6a3ce929d0e0e4736" });
 
         var added = context.ChangeTracker.Entries<AuditEntryRecord>().Should().ContainSingle().Subject;
         added.State.Should().Be(EntityState.Added);
         added.Entity.Reason.Should().Be("Impago");
+        added.Entity.CorrelationId.Should().Be("4bf92f3577b34da6a3ce929d0e0e4736");
         added.Entity.OccurredAt.Should().Be(new DateTimeOffset(2026, 12, 16, 10, 30, 15, 123, TimeSpan.Zero));
         context.ChangeTracker.Entries().Should().HaveCount(1);
     }

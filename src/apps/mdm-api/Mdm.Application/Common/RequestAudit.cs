@@ -28,6 +28,10 @@ internal sealed class RequestAudit
     public void Record(AuditEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        _auditTrail.Append(entry with { Reason = string.IsNullOrWhiteSpace(entry.Reason) ? null : entry.Reason.Trim() });
+        _auditTrail.Append(entry with
+        {
+            Reason = string.IsNullOrWhiteSpace(entry.Reason) ? null : entry.Reason.Trim(),
+            CorrelationId = _currentUser.CorrelationId,
+        });
     }
 }

@@ -1,8 +1,8 @@
 namespace Mdm.Infrastructure.Persistence.Records;
 
 /// <summary>
-/// Fila de <c>mdm.AuditEntries</c>: asiento de la pista de auditoría de solo inserción (ADR-0016). El
-/// <c>DbContext</c> rechaza modificarla o borrarla; que el motor también lo impida está pendiente (G-670).
+/// Fila de <c>mdm.AuditEntries</c>: asiento de la pista de auditoría de solo inserción (ADR-0016). Rechazan
+/// modificarla o borrarla el <c>DbContext</c> y, aunque se entre por otra vía, el trigger <c>TR_AuditEntries_AppendOnly</c> (D-139).
 /// </summary>
 public sealed class AuditEntryRecord
 {
@@ -33,6 +33,9 @@ public sealed class AuditEntryRecord
     public string ActorId { get; set; } = string.Empty;
 
     public string? Reason { get; set; }
+
+    /// <summary>Petición que hizo el cambio; nulo en los asientos anteriores a D-139.</summary>
+    public string? CorrelationId { get; set; }
 
     public DateTimeOffset OccurredAt { get; set; }
 }

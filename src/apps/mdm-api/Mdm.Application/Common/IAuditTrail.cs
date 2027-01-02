@@ -18,6 +18,9 @@ public sealed record AuditEntry(string Action, Guid? OrganizationId, Guid? Branc
 
     /// <summary>Lo que cambió, en las acciones que lo guardan: hoy, las de los códigos tributarios (G-805).</summary>
     public AuditedChange? Change { get; init; }
+
+    /// <summary>Petición que hizo el cambio; lo pone <see cref="RequestAudit"/>, no el llamador (G-670).</summary>
+    public string? CorrelationId { get; init; }
 }
 
 /// <summary>Qué había antes y qué quedó, en JSON. Lo escribe quien conoce el dato; la pista solo lo guarda.</summary>

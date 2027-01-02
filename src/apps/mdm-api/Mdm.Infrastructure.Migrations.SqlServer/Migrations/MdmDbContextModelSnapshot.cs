@@ -229,6 +229,10 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
                     b.Property<Guid?>("BranchId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("CountryCode")
                         .HasMaxLength(2)
                         .IsUnicode(false)
@@ -271,8 +275,12 @@ namespace Mdm.Infrastructure.Migrations.SqlServer.Migrations
 
                     b.ToTable("AuditEntries", "mdm", t =>
                         {
+                            t.HasTrigger("TR_AuditEntries_AppendOnly");
+
                             t.HasCheckConstraint("CK_AuditEntries_Subject", "([OrganizationId] IS NOT NULL AND [CountryCode] IS NULL) OR ([OrganizationId] IS NULL AND [CountryCode] IS NOT NULL AND [BranchId] IS NULL)");
                         });
+
+                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("Mdm.Infrastructure.Persistence.Records.BusinessUnitRecord", b =>

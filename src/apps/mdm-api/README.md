@@ -249,6 +249,24 @@ SSM es el maestro único del tenant (D-033 de `satelite_ssm`). MDM guarda una co
 
 **Vuelta atrás.** Vuelve a la versión anterior de `mdm-api` y de la web y deja la migración puesta. Revertirla (destino: `BorradosDeTenantPendientes`) se detiene con el error 51000, sin borrar nada, si ya hay algún asiento con valores o algún código contrastado.
 
+### Auditoría que no se modifica ni se borra
+
+**Qué hace.** El trigger `TR_AuditEntries_AppendOnly` rechaza con el error 51670 cualquier `UPDATE` o `DELETE` sobre `mdm.AuditEntries`, también desde una consola y con cualquier usuario ([D-139](../../../DECISIONS.md#decisiones-locales), ADR-0016). Si iba en una transacción, se deshace entera. Cada asiento nuevo guarda además `CorrelationId`: el `trace-id` de la petición o, si no hay traza, el identificador que le da el servidor. Quien llama puede elegirlo con `traceparent`: sirve para seguir una petición, no como prueba. La IP no se guarda ([G-670](../../../GAPS-backlog.md)).
+
+**Qué no cubre** ([G-863](../../../GAPS.md)). Quien tiene permiso `ALTER` sobre la tabla (su dueño, `db_owner`, `db_ddladmin`, `sysadmin`) puede vaciarla con `TRUNCATE`, que no activa triggers, desactivar el trigger o eliminar la tabla. Mientras `mdm-api` y las migraciones usen el mismo usuario, la aplicación tiene ese permiso.
+
+**Recomendado cuando haya dos usuarios** ([G-322](../../../GAPS-backlog.md)). Uno aplica las migraciones y es dueño de las tablas; `mdm-api` usa otro, que no es dueño ni miembro de esos roles:
+
+```sql
+DENY UPDATE, DELETE, ALTER ON OBJECT::[mdm].[AuditEntries] TO [usuario_de_mdm_api];
+```
+
+Así tampoco puede usar `TRUNCATE` ni tocar el trigger. `DENY` no alcanza al dueño de la tabla ni a `sysadmin`, y hoy, con un solo usuario, no protegería.
+
+**Al desplegar.** Primero la migración `AuditoriaInmutable`, que va después de `ContrasteYValoresDeTributos` y solo añade una columna vacía y el trigger; la versión anterior funciona con ella puesta, sin guardar la correlación. Después `mdm-api`. Dura menos de un segundo también con un millón de asientos, pero necesita la tabla para ella sola: si una transacción abierta la está usando, espera, y detrás esperan todas las lecturas y escrituras de auditoría. Aplícala con poca actividad y sin importaciones en marcha. Con EF Core se corta a los 30 segundos, no deja nada a medias y se puede repetir. Con `sqlcmd` no hay límite: pon `SET LOCK_TIMEOUT 10000;` al principio del script y usa `-b`.
+
+**Vuelta atrás.** Vuelve a la versión anterior de `mdm-api` y deja la migración puesta: la protección sigue. **En la práctica, la migración no se puede revertir:** cada cambio que guarda la versión nueva lleva correlación y, con uno solo, revertirla (destino: `ContrasteYValoresDeTributos`) se detiene con el error 51000. El trigger impide además vaciar ese dato. Lo mismo pasa al revertir a cualquier migración anterior, que pasa antes por aquí. Si no hay ninguna correlación, quita el trigger y la columna, conserva los asientos y la base vuelve a admitir modificarlos y borrarlos; para antes todas las réplicas de la versión nueva. Si la reviertes con un script y `sqlcmd`, usa `-b`: sin él tampoco se pierde nada, pero `sqlcmd` termina con código 0 y el despliegue daría por buena una reversión que no se hizo ([G-322](../../../GAPS-backlog.md)).
+
 ### Escrituras que esperan su turno
 
 Algunas escrituras dependen de datos que otra puede estar cambiando: un servicio y sus catálogos, un identificador de ubicación, el árbol de lugares y las relaciones entre socios. Esperan hasta diez segundos en total (`SessionLock`, [D-130](../../../DECISIONS.md#decisiones-locales)). Si no llega, la respuesta es `503` con `code: server.busy` y `Retry-After: 5`: no se guardó nada y se puede repetir. Si aparece a menudo, alguna escritura tarda demasiado o una sesión se quedó con el turno: en SQL Server se ve en `sys.dm_tran_locks`, con `resource_type = 'APPLICATION'`.

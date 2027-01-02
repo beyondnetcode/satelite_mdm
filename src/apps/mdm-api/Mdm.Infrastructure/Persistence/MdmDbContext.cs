@@ -32,7 +32,7 @@ namespace Mdm.Infrastructure.Persistence;
 /// (<see cref="OutboxCapture"/>): ningún camino de escritura puede olvidarlo.</para>
 ///
 /// <para><b>Auditoría de solo inserción (ADR-0016).</b> Un asiento de <c>AuditEntries</c> solo se inserta: modificarlo o borrarlo lanza antes de
-/// llegar al motor. Se conserva también cuando SSM pide borrar los datos de un tenant (<see cref="Mdm.Infrastructure.TenantErasures.TenantErasureSteps"/>).</para>
+/// llegar al motor, y un trigger lo impide también en la base (D-139). Se conserva también cuando SSM pide borrar los datos de un tenant (<see cref="Mdm.Infrastructure.TenantErasures.TenantErasureSteps"/>).</para>
 /// </summary>
 public sealed class MdmDbContext : DbContext
 {
