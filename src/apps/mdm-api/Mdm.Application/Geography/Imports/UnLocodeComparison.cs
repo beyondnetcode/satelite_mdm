@@ -7,7 +7,17 @@ using Mdm.Domain.Geography.Imports;
 public sealed record KnownPort(Guid PlaceId, long Version, PublishedPort Port, bool IsActive, bool IsManual);
 
 /// <summary>Contra qué se compara: los lugares de comercio y los países activos de MDM y, si el lote se acotó, el país.</summary>
-public sealed record ImportScope(IReadOnlyDictionary<string, KnownPort> Ports, IReadOnlySet<string> Countries, string? CountryCode);
+public sealed record ImportScope(IReadOnlyDictionary<string, KnownPort> Ports, IReadOnlySet<string> Countries, string? CountryCode)
+{
+    /// <summary>Las líneas que se miran si el archivo ya se cargó antes; nulo si se mira entero.</summary>
+    public IReadOnlySet<int>? OnlyLines { get; init; }
+
+    public bool Includes(UnLocodeLine line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return (CountryCode is null || line.Code is null || line.Code.StartsWith(CountryCode, StringComparison.Ordinal)) && OnlyLines?.Contains(line.Number) != false;
+    }
+}
 
 /// <summary>Una diferencia calculada. <c>Before</c> y <c>After</c> llevan solo lo que cambia, con los nombres del contrato.</summary>
 public sealed record PlannedDiff(DiffKind Kind, int LineNumber, string? Code)
@@ -41,8 +51,11 @@ public static class UnLocodeComparison
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(scope);
-        var lines = content.Lines.Where(l => scope.CountryCode is null || l.Code is null || l.Code.StartsWith(scope.CountryCode, StringComparison.Ordinal)).ToList();
-        return LineDiffs(lines, scope).Concat(UnknownCountries(lines, scope)).Concat(Removals(lines, scope));
+        var lines = content.Lines.Where(scope.Includes).ToList();
+        var diffs = LineDiffs(lines, scope).Concat(UnknownCountries(lines, scope));
+
+        // Con parte de las líneas no se sabe qué dejó de publicarse, y la primera carga ya propuso esas bajas.
+        return scope.OnlyLines is null ? diffs.Concat(Removals(lines, scope)) : diffs;
     }
 
     private static IEnumerable<PlannedDiff> LineDiffs(IEnumerable<UnLocodeLine> lines, ImportScope scope)

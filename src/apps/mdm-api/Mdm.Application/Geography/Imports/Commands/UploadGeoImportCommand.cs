@@ -20,6 +20,8 @@ public sealed record UploadGeoImportCommand(string FileName, byte[] Content, Imp
 internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports, IUnitOfWork unitOfWork, RequestAudit audit)
     : ICommandHandler<UploadGeoImportCommand, ImportAcceptedDto>
 {
+    private static readonly Dictionary<string, KnownPort> NoPorts = [];
+
     [LoggerAspect(Type = typeof(IMdmLogger), LogDuration = true, LogException = true, LogArguments = [])]
     public async Task<Result<ImportAcceptedDto>> Handle(UploadGeoImportCommand request, CancellationToken cancellationToken)
     {
@@ -83,9 +85,9 @@ internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports
             return same.Count > 0;
         }
 
-        var unloaded = await imports.ListUnloadedLinesAsync([.. same.Select(i => i.Id)], ct).ConfigureAwait(false);
+        var leftOut = RepeatedFile.LinesLeftOut(content, await EarlierUploads.LoadAsync(imports, earlier, ct).ConfigureAwait(false));
         var countries = await imports.ListActiveCountriesAsync(ct).ConfigureAwait(false);
-        return !RepeatedFile.BringsSomethingNew(content, upload.CountryCode, new EarlierUploads(earlier, unloaded, countries));
+        return !RepeatedFile.BringsSomethingNew(content, new ImportScope(NoPorts, countries, upload.CountryCode) { OnlyLines = leftOut });
     }
 
     private static Result<ImportAcceptedDto> Fail(string error) => Result<ImportAcceptedDto>.Failure(error);

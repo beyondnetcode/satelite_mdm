@@ -107,7 +107,7 @@ public sealed class GeoImportHandlersTest
     {
         _imports.Setup(i => i.ListEarlierAsync("UNECE", It.IsAny<byte[]>(), It.IsAny<CancellationToken>())).ReturnsAsync(imports);
         _imports.Setup(i => i.ListUnloadedLinesAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(unloaded.ToDictionary(i => i.Id, IReadOnlySet<int> (_) => new HashSet<int> { 1 }));
+            .ReturnsAsync(unloaded.ToDictionary(i => i.Id, IReadOnlyList<UnloadedLine> (_) => [new UnloadedLine(1, IsWholeCountry: false)]));
         _imports.Setup(i => i.ListActiveCountriesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<string> { "PE", "CL" });
     }
 
@@ -155,12 +155,15 @@ public sealed class GeoImportHandlersTest
         (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "el otro lote sigue en curso");
         Earlier([first, Same(day: 2)], first);
         (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "la segunda carga ya lo recuperó");
-        Earlier([first, new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: true) { DataCutoffDate = first.DataCutoffDate.AddMonths(6) }], first);
+        Earlier([first, new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: false) { IsApproved = true, DataCutoffDate = first.DataCutoffDate.AddMonths(6) }], first);
         (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "hay una edición posterior");
         _added.Should().BeNull();
 
-        Earlier([first, new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: true) { DataCutoffDate = first.DataCutoffDate }], first);
+        Earlier([first, new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: true) { IsApproved = true, DataCutoffDate = first.DataCutoffDate }], first);
         (await UploadAsync(Metadata)).IsSuccess.Should().BeTrue("otra parte de la misma edición no es posterior");
+
+        Earlier([first, new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: false) { DataCutoffDate = first.DataCutoffDate.AddMonths(6) }], first);
+        (await UploadAsync(Metadata)).IsSuccess.Should().BeTrue("la edición posterior aún puede rechazarse");
     }
 
     [Fact]

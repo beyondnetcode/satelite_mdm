@@ -180,7 +180,7 @@ Los puertos que ya estaban cambian de estado con la importación siguiente. **Si
 
 La migración `ArchivosQueSeVuelvenASubir` ([D-126](../../../DECISIONS.md#decisiones-locales)) cambia el índice que impide repetir un archivo y no toca ningún dato. Aplícala antes de desplegar `mdm-api`: la versión anterior funciona con ella puesta y sigue sin admitir repetidos.
 
-IM-02 admite otra vez un archivo ya aplicado cuando ahora se puede cargar una línea que quedó fuera. **El lote nuevo compara el archivo entero:** también propone deshacer lo que se corrigió a mano después de la primera carga. Los cambios de función, estado, IATA o coordenadas no piden decisión propia, así que revisa las diferencias `Changed` antes de aprobar y excluye con IM-05 las que no quieras: la web solo deja decidir las que lo exigen ([G-818](../../../GAPS.md)).
+IM-02 admite otra vez un archivo ya aplicado cuando ahora se puede cargar una línea que quedó fuera. **El lote nuevo trae solo lo que quedó fuera:** no propone bajas ni toca lo que ya se cargó, así que las correcciones hechas a mano se conservan. Si faltaba un país, entran todos sus lugares. Lo que sigue sin poder cargarse vuelve a salir como error. Dos casos siguen sin admitirse ([G-818](../../../GAPS.md)).
 
 **Vuelta atrás.** Basta con volver a la versión anterior de `mdm-api`; el índice nuevo no le estorba. La migración (destino: `FechaDelLugarDeLaUbicacion`) solo se revierte si ningún archivo se cargó dos veces. Si alguno se cargó, se detiene con el error 51000 sin cambiar nada: déjala puesta.
 

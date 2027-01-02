@@ -11,6 +11,9 @@ public sealed record DiffDecisionInput(Guid DiffId, DiffDecision Decision);
 /// <summary>Un lote de la misma fuente que no se rechazó ni falló. <c>IsFinished</c>: ya se aplicó, con errores o sin ellos.</summary>
 public sealed record EarlierImport(Guid Id, bool IsSameFile, bool IsFinished)
 {
+    /// <summary>Alguien ya lo aprobó, aunque le falte terminar de aplicarse.</summary>
+    public bool IsApproved { get; init; }
+
     public DateOnly DataCutoffDate { get; init; }
 
     /// <summary>Nulo si el lote no se acotó a un país.</summary>
@@ -18,6 +21,9 @@ public sealed record EarlierImport(Guid Id, bool IsSameFile, bool IsFinished)
 
     public DateTimeOffset UploadedAt { get; init; }
 }
+
+/// <summary>Una línea que un lote no pudo cargar. <c>IsWholeCountry</c>: avisa de un país que MDM no tenía, y vale por todas las de ese país.</summary>
+public sealed record UnloadedLine(int Number, bool IsWholeCountry);
 
 /// <summary>Puerto de ESCRITURA de los lotes de importación. Confirma con la unidad de trabajo del alcance.</summary>
 public interface IGeoImportRepository
@@ -28,7 +34,7 @@ public interface IGeoImportRepository
     Task<IReadOnlyList<EarlierImport>> ListEarlierAsync(string sourceCode, byte[] sha256, CancellationToken ct);
 
     /// <summary>De cada lote, las líneas que no pudo cargar: las ilegibles y la primera de cada país que MDM no tenía activo.</summary>
-    Task<IReadOnlyDictionary<Guid, IReadOnlySet<int>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct);
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct);
 
     /// <summary>Los países activos en MDM, por su código de dos letras.</summary>
     Task<IReadOnlySet<string>> ListActiveCountriesAsync(CancellationToken ct);

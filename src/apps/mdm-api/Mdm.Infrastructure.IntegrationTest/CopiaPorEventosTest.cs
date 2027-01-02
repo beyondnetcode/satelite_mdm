@@ -302,6 +302,47 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         payloads[^1].Should().Contain("\"uneceStatus\":null").And.Contain("\"usableInTradeDocuments\":false");
     }
 
+    /// <summary>D-126: el lote de un archivo repetido trae solo lo que quedó fuera, y no toca lo que se corrigió después de la primera carga.</summary>
+    [Fact]
+    public async Task Un_archivo_repetido_trae_solo_lo_que_quedo_fuera_y_conserva_lo_corregido_a_mano()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        await using var context = Fixture.CreateContext();
+        Task SetCountryAsync(PlaceStatus status) =>
+            context.Countries.Where(c => c.Alpha2 == "BO").ExecuteUpdateAsync(s => s.SetProperty(c => c.StatusId, (byte)status.Id));
+        const string Csv = Header + ",US,NYC,New York,New York,NY,AI,1-------,0401,,,\n,US,LAX,Los Angeles,Los Angeles,CA,AI,1-------,0401,,,\n"
+            + ",US,ZRR,Rechazado,Rechazado,CA,RR,1-------,0401,,,\n,US,ZZS,Sin estado,Sin estado,CA,,1-------,0401,,,\n"
+            + ",BO,LPB,La Paz,La Paz,L,AI,----4---,0401,,,\n,BO,SRZ,Santa Cruz,Santa Cruz,S,AI,----4---,0401,,,\n";
+        await SetCountryAsync(PlaceStatus.Inactive);
+
+        // La primera carga, como la dejó la versión que no leía esos estados: sus líneas quedan anotadas como error.
+        var first = await UploadAsync(services, Csv, "2025-1");
+        var processor = services.GetRequiredService<GeoImportProcessor>();
+        await processor.ProcessNextAsync(CancellationToken.None);
+        await context.ImportDiffs.Where(d => d.ImportId == first && (d.CodeValue == "USZRR" || d.CodeValue == "USZZS")).ExecuteUpdateAsync(s => s
+            .SetProperty(d => d.KindId, (byte)DiffKind.Error.Id).SetProperty(d => d.ApplyStatusId, (byte)DiffApplyStatus.Skipped.Id)
+            .SetProperty(d => d.After, (string?)null).SetProperty(d => d.Published, (string?)null).SetProperty(d => d.ApplyError, "MDM no conoce el estado UNECE."));
+        await ApproveAsync(first, isStale: false);
+        await processor.ProcessNextAsync(CancellationToken.None);
+        (await context.GeoPlaces.AsNoTracking().Where(p => p.PathSegment.StartsWith("US") && p.Depth == 1).Select(p => p.PathSegment).ToListAsync()).Should().BeEquivalentTo("USNYC", "USLAX");
+
+        // Alguien corrige uno a mano, y MDM ya tiene el país que faltaba.
+        await context.GeoPlaces.Where(p => p.PathSegment == "USNYC")
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.IataCode, "JFK").SetProperty(p => p.UneceStatusId, (byte)UneceStatus.Rl.Id).SetProperty(p => p.Version, p => p.Version + 1));
+        await SetCountryAsync(PlaceStatus.Active);
+
+        var second = await ImportAsync(services, Csv, "2025-1");
+
+        second.Should().Match<ImportBatchRecord>(b => b.StatusId == ImportStatus.Applied.Id && b.AddedCount == 4 && b.ChangedCount == 0 && b.RemovedCount == 0 && b.ErrorCount == 0);
+        (await context.ImportDiffs.AsNoTracking().Where(d => d.ImportId == second.Id).OrderBy(d => d.LineNumber).Select(d => d.CodeValue).ToListAsync())
+            .Should().Equal("USZRR", "USZZS", "BOLPB", "BOSRZ");
+        (await context.GeoPlaces.AsNoTracking().SingleAsync(p => p.PathSegment == "USNYC"))
+            .Should().Match<GeoPlaceRecord>(p => p.IataCode == "JFK" && p.UneceStatusId == UneceStatus.Rl.Id && p.Version == 2, "la corrección se conserva");
+        (await context.GeoPlaces.AsNoTracking().Where(p => p.PathSegment == "USZRR" || p.PathSegment == "USZZS").OrderBy(p => p.PathSegment).Select(p => p.UneceStatusId).ToListAsync())
+            .Should().Equal((byte)UneceStatus.Rr.Id, null);
+    }
+
     [Fact]
     public async Task Si_Kafka_falla_el_mensaje_espera_con_su_error_y_otra_replica_no_barre_a_la_vez()
     {

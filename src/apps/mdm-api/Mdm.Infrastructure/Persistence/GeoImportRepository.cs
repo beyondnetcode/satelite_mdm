@@ -13,6 +13,7 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
 {
     private static readonly byte Failed = (byte)ImportStatus.Failed.Id;
     private static readonly byte Rejected = (byte)ImportStatus.Rejected.Id;
+    private static readonly byte Approved = (byte)ImportStatus.Approved.Id;
     private static readonly byte Applied = (byte)ImportStatus.Applied.Id;
     private static readonly byte AppliedWithErrors = (byte)ImportStatus.AppliedWithErrors.Id;
 
@@ -23,18 +24,22 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
         .Where(b => b.Source.Code == sourceCode && b.StatusId != Failed && b.StatusId != Rejected)
         .Select(b => new EarlierImport(b.Id, b.FileSha256 == sha256, b.StatusId == Applied || b.StatusId == AppliedWithErrors)
         {
+            IsApproved = b.StatusId >= Approved,
             DataCutoffDate = b.DataCutoffDate,
             CountryCode = b.CountryCode,
             UploadedAt = b.UploadedAt,
         })
         .ToListAsync(ct).ConfigureAwait(false);
 
-    public async Task<IReadOnlyDictionary<Guid, IReadOnlySet<int>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<Guid, IReadOnlyList<UnloadedLine>>> ListUnloadedLinesAsync(IReadOnlyCollection<Guid> importIds, CancellationToken ct)
     {
         var error = (byte)DiffKind.Error.Id;
         var rows = await dbContext.ImportDiffs.AsNoTracking().Where(d => importIds.Contains(d.ImportId) && d.KindId == error)
-            .Select(d => new { d.ImportId, d.LineNumber }).ToListAsync(ct).ConfigureAwait(false);
-        return rows.GroupBy(d => d.ImportId).ToDictionary(g => g.Key, IReadOnlySet<int> (g) => g.Select(d => d.LineNumber).ToHashSet());
+            .Select(d => new { d.ImportId, d.LineNumber, d.CodeValue }).ToListAsync(ct).ConfigureAwait(false);
+
+        // El aviso de un país no lleva código. Su texto no sirve para reconocerlo: cambió de una versión a otra.
+        return rows.GroupBy(d => d.ImportId).ToDictionary(
+            g => g.Key, IReadOnlyList<UnloadedLine> (g) => [.. g.Select(d => new UnloadedLine(d.LineNumber, IsWholeCountry: d.CodeValue is null))]);
     }
 
     public async Task<IReadOnlySet<string>> ListActiveCountriesAsync(CancellationToken ct)

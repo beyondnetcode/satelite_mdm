@@ -65,7 +65,7 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
         await AdvanceAsync(context, id, import => import.StartComparing(), ct).ConfigureAwait(false);
         await context.ImportDiffs.Where(d => d.ImportId == id).ExecuteDeleteAsync(ct).ConfigureAwait(false);
         var file = await context.ImportFiles.AsNoTracking().Where(f => f.ImportId == id).Select(f => f.Content).SingleAsync(ct).ConfigureAwait(false);
-        var country = await context.ImportBatches.Where(b => b.Id == id).Select(b => b.CountryCode).SingleAsync(ct).ConfigureAwait(false);
+        var upload = await context.ImportBatches.Where(b => b.Id == id).Select(b => new { b.CountryCode, b.FileSha256, SourceCode = b.Source.Code }).SingleAsync(ct).ConfigureAwait(false);
         var content = UnLocodeFile.Read(file);
         if (content.Failure is { } failure)
         {
@@ -73,7 +73,14 @@ public sealed partial class GeoImportProcessor(IServiceScopeFactory scopes, Time
             return;
         }
 
-        var diffs = UnLocodeComparison.Compare(content, await ScopeOfAsync(context, country, ct).ConfigureAwait(false)).ToList();
+        var repository = new GeoImportRepository(context, clock);
+        var earlier = await repository.ListEarlierAsync(upload.SourceCode, upload.FileSha256, ct).ConfigureAwait(false);
+        var isRepeated = earlier.Any(i => i is { IsSameFile: true, IsFinished: true });
+        var scope = await ScopeOfAsync(context, upload.CountryCode, ct).ConfigureAwait(false) with
+        {
+            OnlyLines = isRepeated ? RepeatedFile.LinesLeftOut(content, await EarlierUploads.LoadAsync(repository, earlier, ct).ConfigureAwait(false)) : null,
+        };
+        var diffs = UnLocodeComparison.Compare(content, scope).ToList();
         try
         {
             foreach (var chunk in diffs.Chunk(DiffChunk))

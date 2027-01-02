@@ -10,9 +10,9 @@ info:
     y ADR-0266 (Aceptado). Es la fuente del mock del frontend.
 
     0.25.0 (cambia el servidor; D-126, G-815, 2027-01-01): IM-02 admite otra vez un archivo ya aplicado si MDM puede cargar ahora una línea que la
-    última carga dejó fuera: porque ya la sabe leer o porque ya tiene activo su país. Crea un lote nuevo, que se compara entero y se revisa como
-    cualquier otro. Sigue respondiendo 409 geo.import.duplicate_file si el otro lote no terminó, si no hay nada nuevo que cargar o si ese país ya
-    tiene una edición con fecha de corte posterior. Ningún campo cambia.
+    última carga dejó fuera: porque ya la sabe leer o porque ya tiene activo su país. Crea un lote nuevo, que trae solo lo que quedó
+    fuera, sin proponer bajas, y se revisa como cualquier otro. Sigue respondiendo 409 geo.import.duplicate_file si el otro lote no terminó, si no
+    hay nada nuevo que cargar o si ese país ya tiene aprobada una edición con fecha de corte posterior. Ningún campo cambia.
 
     0.24.2 (cambia el servidor; D-125, G-814, 2027-01-01): SU-01, SU-03, SU-04 y SU-06 tampoco cuentan ni listan una ubicación a la que se le
     puso el lugar después de aplicarse el cambio, aunque ya existiera. Si no se sabe cuándo se le puso, vale cuándo se creó. Ningún campo cambia.
@@ -1514,7 +1514,8 @@ paths:
         proceso de mdm-api. Solo el formato UNLOCODE_CSV de la fuente UNECE tiene lector; otro formato, otra fuente o un archivo
         ilegible responden 422 geo.import.file_unsupported con el motivo en detail. Más de 50 MB, 413; sin multipart, 415.
         El mismo archivo de la misma fuente responde 409 geo.import.duplicate_file, salvo que su lote se rechazara o fallara, o que ya
-        se aplicara y MDM pueda cargar ahora una línea que quedó fuera (D-126).
+        se aplicara y MDM pueda cargar ahora una línea que quedó fuera (D-126). Ese lote
+        trae solo lo que quedó fuera: sin diferencias de lo demás y sin bajas.
       requestBody:
         required: true
         content:

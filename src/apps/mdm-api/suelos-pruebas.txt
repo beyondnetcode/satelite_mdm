@@ -52,6 +52,7 @@
 # 2027-01-01: Infrastructure.IntegrationTest sube a 163 por la sede que se guarda cuando su lugar ya no existe (D-122), con el total medido con Docker.
 # 2027-01-01: Infrastructure.IntegrationTest sube a 165 por la fecha del lugar de una ubicación (D-125), con el total medido con Docker.
 # 2027-01-01: suben tres por los archivos que se vuelven a subir (D-126), con el total medido con Docker.
+# 2027-01-01: suben dos porque un archivo repetido trae solo lo que quedó fuera (D-126), con el total medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
@@ -59,7 +60,7 @@
 # Por eso su suelo es el TOTAL descubierto, no las que corren sin Docker: detecta pruebas borradas en ambos
 # entornos. Con Docker deben pasar todas; sin él, la puerta verifica compilación y descubrimiento, no la lógica.
 Mdm.Domain.Test 629
-Mdm.Application.Test 468
+Mdm.Application.Test 470
 Mdm.Infrastructure.Test 137
-Mdm.Infrastructure.IntegrationTest 166
+Mdm.Infrastructure.IntegrationTest 167
 Mdm.Presentation.IntegrationTest 885
