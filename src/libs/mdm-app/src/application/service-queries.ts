@@ -1,4 +1,4 @@
-import { SERVICE_USAGE_ASSIGNMENTS_LIMIT_MAX, type MdmGateway, type MdmRole, type ServiceQuery, type UsageKind } from '@mdm/contracts';
+import { SERVICE_USAGE_ASSIGNMENTS_LIMIT_MAX, type MdmGateway, type MdmRole, type Service, type ServiceQuery, type UsageKind } from '@mdm/contracts';
 import { keepPreviousData, queryOptions, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useMdmGateway } from './gateway-context.ts';
@@ -140,6 +140,8 @@ export interface ServiceCache {
    * interfaz muestra la versión actual y nunca reintenta sola (UI-MDM-003 §3, «Concurrencia»).
    */
   readonly write: <T>(write: () => Promise<T>) => Promise<WriteOutcome<T>>;
+  /** Versión de la ficha tal como se leyó por última vez; `null` si no hay ninguna leída. */
+  readonly readVersion: () => number | null;
 }
 
 export function useServiceCache(serviceId: string): ServiceCache {
@@ -156,6 +158,7 @@ export function useServiceCache(serviceId: string): ServiceCache {
         if (outcome.kind !== 'rejected') await refresh();
         return outcome;
       },
+      readVersion: () => queryClient.getQueryData<Service>(serviceKey(role, serviceId))?.version ?? null,
     };
   }, [queryClient, role, serviceId]);
 }

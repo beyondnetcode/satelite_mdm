@@ -124,4 +124,7 @@ public sealed record LocationUseDto(string Kind, Guid Id, string Code, string Na
 /// <summary>Una ubicación que podría ser el mismo sitio, y en qué coincide.</summary>
 public sealed record LocationCandidateDto(LocationDto Location, IReadOnlyList<string> MatchedBy);
 
+/// <summary>Las que más se parecen, hasta <see cref="LocationLikeness.MaxCandidates"/>. <c>HasMore</c>: hay más que no vienen.</summary>
+public sealed record LocationCandidatesDto(IReadOnlyList<LocationCandidateDto> Items, bool HasMore);
+
 public sealed record LocationTypeDto(string Code, string Name, bool IsActive);

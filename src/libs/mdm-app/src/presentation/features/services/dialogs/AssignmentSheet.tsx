@@ -189,7 +189,7 @@ function AssignmentForm({ service, usageKind, cache, onClose, units }: FormProps
  * «Asociar empresa y unidad» (S-26, API-MDM-004 0.12.0, `organizacion_arch#ADR-0296` D1.1): unidad de negocio del catálogo → empresa
  * del grupo que la tiene asignada (BU-06 por la unidad, su filtro mínimo) → «Desde» dentro de esa asignación → «Hasta»
  * opcional. Sin sedes: S-26 no las admite; la sede de la asociación espera la decisión de G-1256 (G-1827). Escribe con la
- * versión del servicio que se pinta: un `412` recarga la ficha y avisa, sin reintentar; un `422` o `409` se explican en el
+ * versión del servicio con la que se abrió: un `412` recarga la ficha y avisa, sin reintentar; un `422` o `409` se explican en el
  * aviso del formulario. Carga el catálogo de unidades antes de abrir el formulario.
  */
 export function AssignmentSheet(props: Props) {

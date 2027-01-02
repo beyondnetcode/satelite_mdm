@@ -70,18 +70,20 @@ internal sealed class LocationReadStore(MdmDbContext dbContext) : ILocationReadS
     /// Primero la que coincide en más cosas; a igualdad, la del mismo nombre, la de la misma dirección y la más cercana. El código solo desempata.
     /// Se ordena antes de limitar: un sitio con muchas vecinas no debe ocultar la que más se parece.
     /// </summary>
-    public async Task<IReadOnlyList<LocationCandidateDto>> FindSimilarAsync(LocationLikeness likeness, DateOnly today, CancellationToken ct)
+    public async Task<LocationCandidatesDto> FindSimilarAsync(LocationLikeness likeness, DateOnly today, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(likeness);
-        var best = await Rows()
+        var found = await Rows()
             .Where(l => l.CountryCode == likeness.CountryCode && l.Id != likeness.ExcludeId)
             .Select(Compare(likeness))
             .Where(c => c.ByName || c.ByAddress || c.ByPoint)
             .OrderByDescending(c => (c.ByName ? 1 : 0) + (c.ByAddress ? 1 : 0) + (c.ByPoint ? 1 : 0))
             .ThenByDescending(c => c.ByName).ThenByDescending(c => c.ByAddress).ThenBy(c => c.Distance).ThenBy(c => c.Row.Code)
-            .Take(LocationLikeness.MaxCandidates).ToListAsync(ct).ConfigureAwait(false);
+            .Take(LocationLikeness.MaxCandidates + 1).ToListAsync(ct).ConfigureAwait(false);
+        var best = found.Take(LocationLikeness.MaxCandidates).ToList();
         var published = await PublishAsync([.. best.Select(c => c.Row)], today, ct).ConfigureAwait(false);
-        return [.. published.Zip(best, (location, c) => new LocationCandidateDto(location, ReasonsOf(c.ByName, c.ByAddress, c.ByPoint)))];
+        return new LocationCandidatesDto(
+            [.. published.Zip(best, (location, c) => new LocationCandidateDto(location, ReasonsOf(c.ByName, c.ByAddress, c.ByPoint)))], found.Count > best.Count);
     }
 
     public async Task<IReadOnlyList<LocationTypeDto>> ListTypesAsync(CancellationToken ct) =>

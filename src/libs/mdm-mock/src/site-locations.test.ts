@@ -149,7 +149,8 @@ describe('Ubicaciones del simulador, con las reglas de mdm-api (API-MDM-007)', (
     const { gateway, siteOf } = setup();
     const site = siteOf('ALM-LURIN');
     const none = { countryCode: 'PE', name: null, geoPlaceId: null, line1: null, point: null, excludeId: null };
-    const { items } = await gateway.findSimilarSiteLocations({ ...none, name: 'almacen lurin', geoPlaceId: site.geoPlaceId, line1: 'antigua panamericana sur KM 0' });
+    const { items, hasMore } = await gateway.findSimilarSiteLocations({ ...none, name: 'almacen lurin', geoPlaceId: site.geoPlaceId, line1: 'antigua panamericana sur KM 0' });
+    expect(hasMore).toBe(false);
     expect(items[0]).toMatchObject({ location: { code: 'ALM-LURIN' }, matchedBy: ['NAME', 'ADDRESS'] });
     await expect(gateway.findSimilarSiteLocations({ ...none, point: { latitude: -12.2745, longitude: -76.867 } })).resolves.toMatchObject({ items: [{ matchedBy: ['POINT'] }] });
     await expectCode(gateway.findSimilarSiteLocations(none), 'validation.failed');
@@ -162,7 +163,8 @@ describe('Ubicaciones del simulador, con las reglas de mdm-api (API-MDM-007)', (
     await register({ code: 'Y-CERCA', name: 'Otra', point: at(-16.5) });
     await register({ code: 'Z-LEJOS', name: 'Almacén único', point: at(-15.5) });
     const query = { countryCode: 'PE', name: 'almacen unico', geoPlaceId: null, line1: null, point: { latitude: -16.5, longitude: -72.5 }, excludeId: null };
-    const { items } = await gateway.findSimilarSiteLocations(query);
+    const { items, hasMore } = await gateway.findSimilarSiteLocations(query);
+    expect(hasMore).toBe(true);
     expect(items.map((item) => item.location.code)).toEqual(['Z-LEJOS', 'Y-CERCA', 'A-00', 'A-01', 'A-02', 'A-03', 'A-04', 'A-05', 'A-06', 'A-07']);
   });
 

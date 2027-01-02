@@ -152,10 +152,10 @@ export function DiffSection({ batch, filter, canDecide, onNotice, refresh }: Dif
     setDeciding(true);
     onNotice({ kind: 'none' });
     const outcome = await attemptWrite(() => gateway.decideImportDiffs(batch.id, { decisions }, batch.version));
-    setDeciding(false);
     if (outcome.kind === 'saved') {
       setSelected(new Set());
       await refresh();
+      setDeciding(false);
       snackbar.show({ text: R.decided(decisions.length) });
       return;
     }
@@ -165,21 +165,25 @@ export function DiffSection({ batch, filter, canDecide, onNotice, refresh }: Dif
       logProblem('IM-05', outcome.error);
       onNotice({ kind: 'error', error: outcome.error });
     }
+    // Hasta releer no se puede repetir: se enviaría con la versión nueva del lote lo que otra persona decidió y aún no se ve.
     await refresh();
+    setDeciding(false);
   }
 
   if (diffs.isError) return <LoadError subject="diferencias" error={diffs.error} onRetry={() => void diffs.refetch()} />;
   if (diffs.data === undefined) return <Skeleton className="h-28 w-full" />;
   const items = diffs.data.pages.flatMap((page) => page.items);
   const pagePending = pendingOf(items);
-  const all = (decision: DiffDecision) => [...selected].map((diffId) => ({ diffId, decision }));
+  // Lo marcado se conserva tras un 412 o un fallo, pero solo cuenta lo que sigue pendiente: lo demás ya lo decidió otra persona (D-138).
+  const chosen = pagePending.filter((diff) => selected.has(diff.id));
+  const all = (decision: DiffDecision) => chosen.map((diff) => ({ diffId: diff.id, decision }));
   return (
     <section aria-label={R.caption} className="flex flex-col gap-3">
       {canDecide && pagePending.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Checkbox label={R.selectPage} checked={pagePending.every((diff) => selected.has(diff.id))} readOnly={deciding} onChange={(checked) => setSelected(checked ? new Set(pagePending.map((diff) => diff.id)) : new Set())} />
-          <Button variant="outlined" disabled={selected.size === 0 || deciding} onClick={() => void decide(all('Accept'))}>{R.acceptSelected}</Button>
-          <Button variant="text" disabled={selected.size === 0 || deciding} onClick={() => void decide(all('Exclude'))}>{R.excludeSelected}</Button>
+          <Button variant="outlined" disabled={chosen.length === 0 || deciding} onClick={() => void decide(all('Accept'))}>{R.acceptSelected}</Button>
+          <Button variant="text" disabled={chosen.length === 0 || deciding} onClick={() => void decide(all('Exclude'))}>{R.excludeSelected}</Button>
         </div>
       )}
       {items.length === 0 ? (

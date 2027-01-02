@@ -193,7 +193,7 @@ La migración `ArchivosQueSeVuelvenASubir` ([D-126](../../../DECISIONS.md#decisi
 
 IM-02 admite otra vez un archivo ya aplicado cuando ahora se puede cargar una línea que quedó fuera. **El lote nuevo trae solo lo que quedó fuera:** no propone bajas ni toca lo que ese archivo ya cargó, así que esas correcciones hechas a mano se conservan. Una línea que quedó fuera y corresponde a un lugar que MDM ya tenía sí sale como cambio: revísala antes de aprobar. Si faltaba un país, o la carga anterior se acotó a otro, se miran todas sus líneas. Lo que sigue sin poder cargarse vuelve a salir como error.
 
-Las filas que fallaron al aplicarse («Aplicado con errores») se reintentan igual ([D-131](../../../DECISIONS.md#decisiones-locales)): resuelve la causa que dice cada una y sube el mismo archivo. Si una falló porque alguien cambió el lugar a mano, el lote nuevo propone otra vez el dato de UNECE: exclúyela con IM-05 para conservar la corrección. Las bajas que fallaron no vuelven ([G-839](../../../GAPS.md)).
+Las filas que fallaron al aplicarse («Aplicado con errores») se reintentan igual ([D-131](../../../DECISIONS.md#decisiones-locales)): resuelve la causa que dice cada una y sube el mismo archivo. Si una falló porque alguien cambió el lugar a mano, el lote nuevo propone otra vez el dato de UNECE y pide siempre decisión ([D-138](../../../DECISIONS.md#decisiones-locales)): exclúyela en la pantalla o con IM-05 para conservar la corrección. Las bajas que fallaron no vuelven ([G-839](../../../GAPS.md)).
 
 Si entretanto se aprueba una edición posterior del mismo país, aprobar el lote repetido responde 409 `geo.import.stale`: rechaza el lote o excluye sus diferencias con IM-05.
 

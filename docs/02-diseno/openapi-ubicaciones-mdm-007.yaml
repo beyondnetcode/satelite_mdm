@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MDM — ubicaciones del tenant (Location)
-  version: 0.7.2
+  version: 0.8.0
   summary: Contrato API-MDM-007 de mdm-api para los sitios físicos de un tenant, con su dirección, su punto y sus identificadores.
   description: |
     Documento máquina del contrato `API-MDM-007` (Borrador). Construido en mdm-api. La decisión está en `ADR-MDM-003` (Aceptado) y el
@@ -16,6 +16,8 @@ info:
     Cada cambio se publica en mdm.location.state (`asyncapi-ubicaciones-mdm-008.yaml`, D-077).
 
     No está en esta versión, y sí decidido en ADR-MDM-003: áreas geográficas y corredores.
+
+    0.8.0 (aditiva; D-138, G-811, 2027-01-02): LO-10 dice con hasMore si hay más ubicaciones parecidas que las diez que devuelve.
 
     0.7.2 (cambia el servidor; D-130, G-794, G-789, 2027-01-02): dos altas simultáneas del mismo identificador en fechas que se solapan ya no entran las dos: la segunda
     responde 409 location.identifier.duplicate, también si llevan fecha de fin. Si no obtiene su turno, 503 server.busy con Retry-After, y no 500: no
@@ -139,7 +141,7 @@ paths:
       tags: [Locations]
       operationId: findSimilarLocations
       summary: LO-10 Ubicaciones parecidas (L)
-      description: Aviso para no registrar dos veces el mismo sitio. Nunca impide registrar ni fusiona. Primero las que coinciden en más cosas.
+      description: Aviso para no registrar dos veces el mismo sitio. Nunca impide registrar ni fusiona. Devuelve como mucho diez, primero las que coinciden en más cosas; hasMore dice si hay más. No se pagina.
       parameters:
         - name: countryCode
           in: query
@@ -745,10 +747,12 @@ components:
         hasMore: { type: boolean }
     SimilarLocationList:
       type: object
-      required: [items]
+      required: [items, hasMore]
       properties:
+        hasMore: { type: boolean, description: Hay más ubicaciones parecidas que las devueltas. }
         items:
           type: array
+          maxItems: 10
           items:
             type: object
             required: [location, matchedBy]
