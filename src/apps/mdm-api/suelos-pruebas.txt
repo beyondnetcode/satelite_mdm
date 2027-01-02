@@ -64,7 +64,7 @@
 # 2027-01-02: Presentation.IntegrationTest sube a 953 por las acciones reservadas al responsable (D-140), con el total de las cinco medido tras unir D-129 a D-136.
 # 2027-01-02: Application.Test sube a 484 por lo que falló al aplicarse y pide siempre decisión (D-138), con el total de las cinco medido tras unir D-129 a D-140.
 # 2027-01-02: suben cuatro por la auditoría que la base no deja modificar ni borrar (D-139), con el total de las cinco medido tras unir D-129 a D-140; Application.Test, otra vez tras unir la rama de G-842.
-# 2027-01-02: suben cuatro por las relaciones que se anulan antes de empezar (D-141); los de contenedor, con el total que lista --list-tests.
+# 2027-01-02: suben cuatro por las relaciones que se anulan antes de empezar (D-141), con el total de las cinco medido con Docker.
 #
 # Los proyectos con contenedor (Infrastructure.IntegrationTest y las suites EndToEnd de
 # Presentation.IntegrationTest) necesitan Docker. Sin Docker se SALTAN con el motivo, y
