@@ -16,6 +16,7 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
     private static readonly byte Rejected = (byte)ImportStatus.Rejected.Id;
     private static readonly byte Approved = (byte)ImportStatus.Approved.Id;
     private static readonly byte Applied = (byte)ImportStatus.Applied.Id;
+    private static readonly byte Trade = (byte)PlaceType.TradeLocation.Id;
     private static readonly byte AppliedWithErrors = (byte)ImportStatus.AppliedWithErrors.Id;
 
     public Task<bool> SourceExistsAsync(string sourceCode, CancellationToken ct) =>
@@ -60,8 +61,10 @@ internal sealed class GeoImportRepository(MdmDbContext dbContext, TimeProvider c
 
     private async Task<IReadOnlyDictionary<string, KnownPort>> KnownPortsAsync(IQueryable<GeoPlaceRecord> places, CancellationToken ct)
     {
-        var (trade, active, plain) = ((byte)PlaceType.TradeLocation.Id, (byte)PlaceStatus.Active.Id, (byte)PlaceNameKind.Transliterated.Id);
-        var rows = await places.AsNoTracking().Where(p => p.TypeId == trade)
+        var (active, plain) = ((byte)PlaceStatus.Active.Id, (byte)PlaceNameKind.Transliterated.Id);
+
+        // Con un campo estático, EF escribe el tipo como constante; con un parámetro, SQL Server no usaría el índice filtrado de los puertos.
+        var rows = await places.AsNoTracking().Where(p => p.TypeId == Trade)
             .Select(p => new
             {
                 Place = p,

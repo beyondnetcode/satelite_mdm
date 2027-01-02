@@ -563,7 +563,7 @@ export const REVIEW_TEXTS = localized({
       `Importación aplicada: ${count(applied, 'cambio aplicado', 'cambios aplicados')}, ${count(excluded, 'excluido', 'excluidos')}.`,
     appliedWithErrors: (applied: number, failed: number, excluded: number) =>
       `Importación aplicada con errores: ${count(applied, 'cambio aplicado', 'cambios aplicados')}, ${count(failed, 'fallido', 'fallidos')}, ${count(excluded, 'excluido', 'excluidos')}.`,
-    retryFailed: 'Cada diferencia que falló dice por qué. Resuelve la causa y sube otra vez el mismo archivo: la importación nueva trae solo lo que quedó por cargar. Las bajas que fallaron no vuelven con ese archivo.',
+    retryFailed: 'Cada diferencia que falló dice por qué. Resuelve la causa y sube otra vez el mismo archivo: la importación nueva trae solo lo que quedó por cargar. Si falló porque alguien corrigió el lugar a mano, propone otra vez el dato de UNECE: para conservar la corrección, excluye esa diferencia o, si no ofrece «Excluir», rechaza la importación. Las bajas que fallaron no vuelven con ese archivo.',
     applying: 'Aplicando la importación…',
     rejected: 'Importación rechazada. Nada cambió en el catálogo.',
     decidedBy: (who: string, date: string) => `Decidido por ${who} el ${date}`,
@@ -624,7 +624,7 @@ export const REVIEW_TEXTS = localized({
       `Import applied: ${count(applied, 'change applied', 'changes applied')}, ${String(excluded)} excluded.`,
     appliedWithErrors: (applied: number, failed: number, excluded: number) =>
       `Import applied with errors: ${count(applied, 'change applied', 'changes applied')}, ${String(failed)} failed, ${String(excluded)} excluded.`,
-    retryFailed: 'Each failed difference says why. Fix the cause and upload the same file again: the new import brings only what was left to load. Removals that failed do not come back with that file.',
+    retryFailed: 'Each failed difference says why. Fix the cause and upload the same file again: the new import brings only what was left to load. If it failed because someone corrected the place by hand, it proposes the UNECE data again: to keep the correction, exclude that difference or, if it has no “Exclude” option, reject the import. Removals that failed do not come back with that file.',
     applying: 'Applying the import…',
     rejected: 'Import rejected. Nothing changed in the catalog.',
     decidedBy: (who: string, date: string) => `Decided by ${who} on ${date}`,

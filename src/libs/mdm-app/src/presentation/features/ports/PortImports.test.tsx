@@ -126,7 +126,7 @@ describe('P-CEX-08 Resumen y aprobación (US-CEX-026)', () => {
     if (first !== undefined) Object.assign(first, { applyStatus: 'Failed', applyError: 'El lugar cambió en MDM después de aprobar el lote.' });
     renderMdm({ path: READY, role: OWNER, store });
     expect(await screen.findByText('Importación aplicada con errores: 7 cambios aplicados, 1 fallido, 0 excluidos.')).toBeInTheDocument();
-    expect(screen.getByText(/sube otra vez el mismo archivo/)).toBeInTheDocument();
+    expect(screen.getByText(/sube otra vez el mismo archivo/)).toHaveTextContent('para conservar la corrección, excluye esa diferencia');
     expect(await screen.findByText('El lugar cambió en MDM después de aprobar el lote.')).toBeInTheDocument();
   });
 

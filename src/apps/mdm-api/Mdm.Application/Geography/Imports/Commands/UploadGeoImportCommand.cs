@@ -95,7 +95,7 @@ internal sealed class UploadGeoImportCommandHandler(IGeoImportRepository imports
         foreach (var chunk in RepeatedFile.Loadable(content, scope).Chunk(PortChunk))
         {
             var ports = await imports.ListPortsAsync([.. chunk.Select(l => l.Port!.Code)], ct).ConfigureAwait(false);
-            if (RepeatedFile.BringsSomethingNew(content, scope with { Ports = ports, OnlyLines = chunk.Select(l => l.Number).ToHashSet() }))
+            if (RepeatedFile.BringsSomethingNew(new UnLocodeContent(chunk), scope with { Ports = ports }))
             {
                 return false;
             }
