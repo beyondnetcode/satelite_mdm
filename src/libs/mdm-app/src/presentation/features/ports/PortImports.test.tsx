@@ -136,6 +136,91 @@ describe('P-CEX-08 Resumen y aprobación (US-CEX-026)', () => {
     expect(desaguadero?.status).toBe('Inactive');
   });
 
+  describe('decidir en bloque no pisa lo que otra persona decidió mientras tanto (D-138)', () => {
+    const LOT = '9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+    const OTHERS = 'Exclude';
+
+    /** Mientras se envía la primera decisión, otra persona excluye una de las marcadas; la primera acaba en 412 o sin respuesta. */
+    async function raced(mark: 'todas' | 'solo la suya', lostResponse: boolean) {
+      const store = new MdmMockStore();
+      const diffs = store.geoImports.get(LOT)?.diffs ?? [];
+      const theirs = diffs.find((diff) => diff.requiresDecision);
+      if (theirs === undefined) throw new Error('Falta la diferencia de ejemplo');
+      const sent: string[][] = [];
+      const { user } = renderMdm({
+        path: READY,
+        role: OWNER,
+        store,
+        decorateGateway: (base) => ({
+          ...base,
+          decideImportDiffs: async (id, request, version) => {
+            sent.push(request.decisions.map(({ diffId }) => diffId));
+            if (sent.length === 1) {
+              await base.decideImportDiffs(id, { decisions: [{ diffId: theirs.id, decision: OTHERS }] }, version);
+              if (lostResponse) throw new MdmNetworkError('mdm-http-0001', { mayHaveSaved: true });
+            }
+            return base.decideImportDiffs(id, request, version);
+          },
+        }),
+      });
+      await user.click(await screen.findByRole('checkbox', { name: mark === 'todas' ? 'Seleccionar las pendientes cargadas' : `Seleccionar ${theirs.codeValue}` }));
+      await user.click(screen.getByRole('button', { name: 'Aceptar las seleccionadas' }));
+      expect(await screen.findByText('3 requieren tu decisión')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('checkbox', { name: `Seleccionar ${theirs.codeValue}` })).not.toBeInTheDocument());
+      return { user, sent, theirs, decisionOfTheirs: () => diffs.find(({ id }) => id === theirs.id)?.decision };
+    }
+
+    it.each([['un 412', false], ['una escritura sin respuesta', true]])('tras %s, repetir envía solo lo marcado que sigue pendiente', async (_case, lostResponse) => {
+      const { user, sent, theirs, decisionOfTheirs } = await raced('todas', lostResponse);
+      const accept = screen.getByRole('button', { name: 'Aceptar las seleccionadas' });
+      await waitFor(() => expect(accept).toBeEnabled());
+      await user.click(accept);
+      await waitFor(() => expect(sent).toHaveLength(2));
+      expect(sent[0]).toContain(theirs.id);
+      expect(sent[1]).toEqual(sent[0]?.filter((id) => id !== theirs.id));
+      expect(await screen.findByText('3 diferencias decididas.')).toBeInTheDocument();
+      expect(decisionOfTheirs()).toBe(OTHERS);
+    });
+
+    it('mientras se vuelven a leer las diferencias no se puede repetir: lo de la otra persona aún no se ve', async () => {
+      let hold = false;
+      let release: () => void = () => undefined;
+      const { user } = renderMdm({
+        path: READY,
+        role: OWNER,
+        decorateGateway: (base) => ({
+          ...base,
+          listImportDiffs: async (...args) => {
+            if (hold) await new Promise<void>((resolve) => { release = resolve; });
+            return base.listImportDiffs(...args);
+          },
+          decideImportDiffs: async (id, request, version) => {
+            await base.decideImportDiffs(id, { decisions: request.decisions.slice(0, 1) }, version);
+            hold = true;
+            return base.decideImportDiffs(id, request, version);
+          },
+        }),
+      });
+      await user.click(await screen.findByRole('checkbox', { name: 'Seleccionar las pendientes cargadas' }));
+      await user.click(screen.getByRole('button', { name: 'Aceptar las seleccionadas' }));
+      expect(await screen.findByText('3 requieren tu decisión')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Aceptar las seleccionadas' })).toBeDisabled();
+      hold = false;
+      release();
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Aceptar las seleccionadas' })).toBeEnabled());
+    });
+
+    it('si nada de lo marcado sigue pendiente, no se envía nada', async () => {
+      const { user, sent, decisionOfTheirs } = await raced('solo la suya', false);
+      for (const name of ['Aceptar las seleccionadas', 'Excluir las seleccionadas']) {
+        await user.click(screen.getByRole('button', { name }));
+        expect(screen.getByRole('button', { name })).toBeDisabled();
+      }
+      expect(sent).toHaveLength(1);
+      expect(decisionOfTheirs()).toBe(OTHERS);
+    });
+  });
+
   it('si el catálogo cambió desde el cálculo, aprobar dice que se suba de nuevo el archivo', async () => {
     const store = new MdmMockStore();
     const batch = store.geoImports.get('9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d');
