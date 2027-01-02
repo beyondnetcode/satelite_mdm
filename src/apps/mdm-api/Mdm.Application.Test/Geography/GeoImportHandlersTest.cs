@@ -132,6 +132,18 @@ public sealed class GeoImportHandlersTest
     }
 
     [Fact]
+    public async Task Un_archivo_cargado_solo_para_un_pais_se_admite_otra_vez_para_los_demas()
+    {
+        Earlier([Same(country: "CL")]);
+
+        (await UploadAsync(Metadata)).IsSuccess.Should().BeTrue("nadie miró Perú");
+        (await UploadAsync(Metadata with { CountryCode = "PE" })).IsSuccess.Should().BeTrue();
+        (await UploadAsync(Metadata with { CountryCode = "CL" })).Error.Should().Be(GeoImportErrors.DuplicateFile);
+        Earlier([Same(country: "CL"), Same(day: 2, country: "PE")]);
+        (await UploadAsync(Metadata)).Error.Should().Be(GeoImportErrors.DuplicateFile, "la segunda ya miró Perú");
+    }
+
+    [Fact]
     public async Task Lo_que_sigue_sin_poder_cargarse_no_permite_repetir_el_archivo()
     {
         var first = Same();

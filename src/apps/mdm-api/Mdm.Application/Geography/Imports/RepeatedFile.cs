@@ -19,7 +19,7 @@ public sealed record EarlierUploads(IReadOnlyList<EarlierImport> Imports, IReadO
 /// </summary>
 public static class RepeatedFile
 {
-    /// <summary>¿Se puede cargar ahora algo de lo que quedó fuera, porque MDM aprendió a leerlo o porque ya tiene su país?</summary>
+    /// <summary>¿Se puede cargar ahora algo de lo que quedó fuera, porque MDM aprendió a leerlo, porque ya tiene su país o porque nadie lo miró?</summary>
     public static bool BringsSomethingNew(UnLocodeContent content, ImportScope scope)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -28,8 +28,8 @@ public static class RepeatedFile
     }
 
     /// <summary>
-    /// Las líneas que dejaron fuera todas las cargas del archivo que miraron su país, se puedan cargar ya o no: las que aún no, vuelven a quedar
-    /// anotadas. Nada de un país que ya tiene aprobada una edición posterior: cargar la anterior encima le devolvería datos viejos.
+    /// Las líneas que dejaron fuera todas las cargas del archivo que miraron su país, y las de un país que no miró ninguna. Se puedan cargar ya o no:
+    /// las que aún no, vuelven a quedar anotadas. Nada de un país que ya tiene aprobada una edición posterior: cargar la anterior encima le devolvería datos viejos.
     /// </summary>
     public static IReadOnlySet<int> LinesLeftOut(UnLocodeContent content, EarlierUploads earlier)
     {
@@ -55,11 +55,12 @@ public static class RepeatedFile
     private static IEnumerable<int> LeftOutOf(string? country, HashSet<int> lines, EarlierUploads earlier)
     {
         var loads = earlier.Imports.Where(i => i is { IsSameFile: true, IsFinished: true } && Covers(i, country)).ToList();
-        if (loads.Count == 0 || IsSuperseded(country, earlier.Imports))
+        if (IsSuperseded(country, earlier.Imports))
         {
             return [];
         }
 
+        // Si todas las cargas se acotaron a otros países, nadie miró este: queda entero por cargar.
         var unloaded = loads.ConvertAll(l => Expand(earlier.UnloadedLines.GetValueOrDefault(l.Id, []), lines));
         return lines.Where(n => unloaded.TrueForAll(u => u.Contains(n)));
     }

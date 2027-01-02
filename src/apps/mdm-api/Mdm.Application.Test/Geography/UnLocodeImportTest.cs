@@ -193,6 +193,16 @@ public sealed class UnLocodeImportTest
     }
 
     [Fact]
+    public void De_un_archivo_cargado_solo_para_un_pais_quedan_por_cargar_los_demas()
+    {
+        LeftOut((Load(1, "CL"), [])).Should().BeEquivalentTo([1, 2, 3], "nadie miró Perú");
+        LeftOut((Load(1, "CL"), []), (Load(2), [new(3, IsWholeCountry: false)])).Should().BeEquivalentTo([3], "la segunda ya miró Perú");
+
+        var later = new EarlierImport(Guid.NewGuid(), IsSameFile: false, IsFinished: true) { IsApproved = true, DataCutoffDate = new DateOnly(2026, 12, 1), CountryCode = "PE" };
+        LeftOut((Load(1, "CL"), []), (later, [])).Should().BeEmpty("Perú ya tiene una edición posterior");
+    }
+
+    [Fact]
     public void Lo_que_queda_por_cargar_se_compara_solo_y_sin_proponer_bajas()
     {
         KnownPort[] known = [Known(Callao with { Functions = "1" }), Known(Callao with { Code = "PECHM" }), Known(Callao with { Code = "CLIQQ" })];

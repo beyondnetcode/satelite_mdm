@@ -54,7 +54,7 @@ public static class UnLocodeComparison
         var lines = content.Lines.Where(scope.Includes).ToList();
         var diffs = LineDiffs(lines, scope).Concat(UnknownCountries(lines, scope));
 
-        // Con parte de las líneas no se sabe qué dejó de publicarse, y la primera carga ya propuso esas bajas.
+        // Con parte de las líneas no se sabe qué dejó de publicarse: un archivo repetido nunca propone bajas (D-126).
         return scope.OnlyLines is null ? diffs.Concat(Removals(lines, scope)) : diffs;
     }
 

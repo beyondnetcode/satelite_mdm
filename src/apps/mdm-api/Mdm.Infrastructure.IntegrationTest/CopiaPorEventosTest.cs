@@ -327,13 +327,7 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
         // Alguien corrige uno a mano, y MDM ya tiene el país que faltaba.
         await context.GeoPlaces.Where(p => p.PathSegment == "BOLPB")
             .ExecuteUpdateAsync(s => s.SetProperty(p => p.IataCode, "LPB").SetProperty(p => p.UneceStatusId, (byte)UneceStatus.Rl.Id).SetProperty(p => p.Version, p => p.Version + 1));
-        await using (var editing = Fixture.CreateContext())
-        {
-            await using var repository = new GeoPlaceRepository(editing);
-            var suriname = new NewPlace("Surinam", "es") { Source = new SourceCitation("ISO", null) };
-            await repository.AddAsync(GeoPlace.RegisterCountry(new NewCountry("SR", "SUR", "740", suriname)), "ana", CancellationToken.None);
-            await editing.SaveChangesAsync();
-        }
+        await RegisterCountryAsync(new NewCountry("SR", "SUR", "740", new NewPlace("Surinam", "es") { Source = new SourceCitation("ISO", null) }));
 
         var second = await ImportAsync(services, Csv, "2025-1");
 
@@ -344,6 +338,39 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
             .Should().Match<GeoPlaceRecord>(p => p.IataCode == "LPB" && p.UneceStatusId == UneceStatus.Rl.Id && p.Version == 2, "la corrección se conserva");
         (await context.GeoPlaces.AsNoTracking().Where(p => p.PathSegment == "BOZRR" || p.PathSegment == "BOZZS").OrderBy(p => p.PathSegment).Select(p => p.UneceStatusId).ToListAsync())
             .Should().Equal((byte)UneceStatus.Rr.Id, null);
+    }
+
+    /// <summary>D-126: lo que una carga acotada a un país no miró no consta como cargado.</summary>
+    [Fact]
+    public async Task Un_archivo_cargado_solo_para_un_pais_trae_despues_los_demas()
+    {
+        RequireSqlServer();
+        await using var services = Services();
+        await using var context = Fixture.CreateContext();
+        await RegisterCountryAsync(new NewCountry("PY", "PRY", "600", new NewPlace("Paraguay", "es") { Source = new SourceCitation("ISO", null) }));
+        await RegisterCountryAsync(new NewCountry("GY", "GUY", "328", new NewPlace("Guyana", "es") { Source = new SourceCitation("ISO", null) }));
+        const string Asuncion = ",PY,ASU,Asuncion,Asuncion,,AI,1-------,0401,,,\n";
+        const string Whole = Header + Asuncion + ",GY,GEO,Georgetown,Georgetown,DE,AI,1-------,0401,,,\n";
+        const string Other = Header + Asuncion + ",GY,LIN,Linden,Linden,UD,AI,1-------,0401,,,\n";
+        Task<List<string?>> DiffsAsync(ImportBatchRecord batch) =>
+            context.ImportDiffs.AsNoTracking().Where(d => d.ImportId == batch.Id).OrderBy(d => d.LineNumber).Select(d => d.CodeValue).ToListAsync();
+
+        (await DiffsAsync(await ImportAsync(services, Whole, "2026-1", "PY"))).Should().Equal("PYASU");
+        (await DiffsAsync(await ImportAsync(services, Whole, "2026-1"))).Should().Equal("GYGEO");
+
+        // Otra parte de la misma edición, ahora acotada las dos veces.
+        (await DiffsAsync(await ImportAsync(services, Other, "2026-1", "PY"))).Should().BeEmpty();
+        (await DiffsAsync(await ImportAsync(services, Other, "2026-1", "GY"))).Should().Equal("GYLIN");
+        (await context.GeoPlaces.AsNoTracking().Where(p => p.PathSegment == "GYGEO" || p.PathSegment == "GYLIN").ToListAsync())
+            .Should().HaveCount(2).And.OnlyContain(p => p.StatusId == PlaceStatus.Active.Id);
+    }
+
+    private async Task RegisterCountryAsync(NewCountry country)
+    {
+        await using var context = Fixture.CreateContext();
+        await using var repository = new GeoPlaceRepository(context);
+        await repository.AddAsync(GeoPlace.RegisterCountry(country), "ana", CancellationToken.None);
+        await context.SaveChangesAsync();
     }
 
     [Fact]
@@ -479,9 +506,11 @@ public sealed class CopiaPorEventosTest(MsSqlContainerFixture fixture) : MsSqlTe
     }
 
     /// <summary>Sube, compara, acepta todo lo que pide decisión, aprueba con otra persona y aplica.</summary>
-    private async Task<ImportBatchRecord> ImportAsync(ServiceProvider services, string csv, string version)
+#pragma warning disable S107 // El archivo, su edición y, si se acota, su país.
+    private async Task<ImportBatchRecord> ImportAsync(ServiceProvider services, string csv, string version, string? country = null)
+#pragma warning restore S107
     {
-        var id = await UploadAsync(services, csv, version);
+        var id = await UploadAsync(services, csv, version, country);
         var processor = services.GetRequiredService<GeoImportProcessor>();
         (await processor.ProcessNextAsync(CancellationToken.None)).Should().BeTrue();
         await ApproveAsync(id, isStale: false);

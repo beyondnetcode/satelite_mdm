@@ -329,7 +329,7 @@ export function uploadImport(context: MockContext, request: UploadImportRequest)
   if (!context.store.sources.has(sourceCode)) unprocessable('geo.source.unknown');
   if (FORMAT_OF_SOURCE[sourceCode] !== metadata.format) unprocessable('geo.import.file_unsupported');
   const sha = fingerprint(`${file.name}:${String(file.size)}`);
-  // El servidor admite otra vez un archivo ya aplicado si puede cargar algo que dejó fuera (D-126). Aquí ninguna línea queda fuera: siempre se repite.
+  // El servidor admite otra vez un archivo ya aplicado si puede cargar algo que dejó fuera (D-126). Aquí ninguna línea queda fuera y la web no acota por país: siempre se repite.
   if ([...context.store.geoImports.values()].some((batch) => batch.sourceCode === sourceCode && batch.fileSha256 === sha && batch.status !== 'Rejected')) conflict('geo.import.duplicate_file');
   const id = context.store.newId();
   context.store.geoImports.set(id, {
